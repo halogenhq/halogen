@@ -64,7 +64,7 @@ final class ListTable
 
     public function isTranslatable(): bool
     {
-        return array_any($this->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable);
+        return array_any($this->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable || Translations::current()->translatesRelated($column->column));
     }
 
     /**

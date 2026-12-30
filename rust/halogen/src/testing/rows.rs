@@ -11,6 +11,7 @@ use super::panel::TableOf;
 use crate::action::Input;
 use crate::dialog_options::choose;
 use crate::export::{Csv, ExportFormat, ExportRequest, ExportedColumn};
+use crate::form::translatable::asked_locale;
 use crate::i18n::Label;
 use crate::import::{self, Caps, Row, csv};
 use crate::resource::{ResourceAbility, TableQuery};
@@ -423,8 +424,10 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
             let query_string = self.query_string();
             let request = ExportRequest {
-                query: TableQuery::parse(query_string)
-                    .apply_defaults(&resource.schema().declared().table, query_string),
+                query: TableQuery {
+                    locale: asked_locale(query_string),
+                    ..TableQuery::parse(query_string).apply_defaults(&resource.schema().declared().table, query_string)
+                },
                 columns: choice.columns,
                 format: Some(Csv.id().to_owned()),
                 keys: choice.keys,

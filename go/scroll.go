@@ -34,10 +34,10 @@ func listQuery(r *web.Request, list *bind.Table) schema.TableQuery {
 	return query
 }
 
-// A table with translatable columns shows them in the page's content locale.
+// A table with translated columns shows them in the page's content locale.
 func queryOf(ctx context.Context, queryString string, list *bind.Table) schema.TableQuery {
 	query := bind.ParseQuery(queryString, list)
-	if len(list.Translatable) > 0 {
+	if list.ShowsTranslations(ctx) {
 		query.Locale = bind.ShownContentLocale(ctx)
 	}
 	if query.Layout == schema.ListLayoutCalendar {

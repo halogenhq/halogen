@@ -634,6 +634,11 @@ impl TableSpec {
                 }
             }
         }
+        let mut shows_related_translations = false;
+        for (position, column) in self.columns.iter().enumerate() {
+            shows_related_translations = shows_related_translations
+                || !hidden.contains(&position) && column.column().shows_related_translation().await;
+        }
         // A guest writes nothing, so the table offers them no action.
         let read_only = match &self.read_only {
             _ if user.is_none() => true,
@@ -656,6 +661,7 @@ impl TableSpec {
         Ok(TableAccess {
             hidden,
             filters,
+            shows_related_translations,
             read_only,
             expansion,
         })
@@ -666,6 +672,7 @@ impl TableSpec {
         let mut table = Self {
             columns: Vec::with_capacity(self.columns.len()),
             visibility_checked: true,
+            shows_related_translations: access.shows_related_translations,
             read_only: ReadOnly::Checked(access.read_only),
             expansion_access: access.expansion.clone(),
             ..self.clone()

@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\ExportBulkAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
+use Halogen\Export\Exporter;
 use Halogen\Form\Form;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -31,6 +33,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -615,4 +618,75 @@ it('labels the groups of a partition in the language of the page', function () {
     $values = Partition::by(Term::query(), (new Columns(Term::class))->main->summary)->count();
     expect(array_column($values, 'label'))->toBe(['bộ', 'Zebra', 'Beta', ''])
         ->and(array_column($values, 'value'))->toEqual([1, 1, 1, 1]);
+});
+
+/** @return class-string<TermResource> Of a list whose translated columns are related ones alone. */
+function relatedTerms(): string
+{
+    $resource = new class extends TermResource
+    {
+        public function slug(): string
+        {
+            return 'terms';
+        }
+
+        public function table(Columns $term): Table
+        {
+            return Table::make([
+                TextColumn::make($term->name),
+                TextColumn::relationship($term->main->summary)->sortable(), // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+                TextColumn::relationship($term->variants->summary), // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+            ])->toolbarActions([ExportBulkAction::make()]);
+        }
+
+        public function infolist(Columns $term): Infolist
+        {
+            return Infolist::make([TextEntry::relationship($term->main->summary)]); // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+        }
+
+        public function export(Columns $term): Exporter
+        {
+            $exporter = Exporter::make();
+
+            return config('lexicon.queued') === true ? $exporter->queued() : $exporter;
+        }
+    };
+
+    return $resource::class;
+}
+
+it('offers the languages of a list and an infolist whose translated columns are related ones', function () {
+    lexicon(resource: relatedTerms());
+    $term = newTerm('Dash', ['en' => 'A mark']);
+
+    expect(data_get(wire(propsOf(get('/lexicon/terms?locale=vi'), 'ResourcesIndexProps')), 'resource.table.locales.available.*.code'))->toBe(['en', 'vi'])
+        ->and(data_get(wire(propsOf(get('/lexicon/terms?locale=vi'), 'ResourcesIndexProps')), 'query.locale'))->toBe('vi')
+        ->and(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}?locale=vi"), 'ResourcesViewProps')), 'resource.infolist.locales.available.*.code'))->toBe(['en', 'vi']);
+});
+
+it('exports the texts of related records in the language of the list', function (bool $isQueued) {
+    config(['lexicon.queued' => $isQueued, 'queue.default' => 'database']);
+    lexicon(fn (Panel $panel) => $panel->contentLocale('en', 'English')->contentLocale('vi', 'Vietnamese')->translationDriver(TermTranslations::class)->databaseNotifications(), relatedTerms());
+    Storage::fake('local');
+    foreach (['One' => ['en' => 'Alpha', 'vi' => 'Zebra'], 'Two' => ['en' => 'Zulu', 'vi' => 'anh']] as $name => $summary) {
+        Term::query()->create(['name' => $name, 'main_id' => newTerm("Main {$name}", $summary)->id]);
+    }
+    $answer = from('http://localhost/lexicon/terms')->post('/lexicon/terms/exports', ['query' => 'locale=vi&sort=main__summary', 'columns' => ['name', 'main__summary']], ['X-Inertia' => 'true', 'X-Inertia-Version' => version('lexicon')]);
+    if ($isQueued) {
+        work();
+    }
+    $rows = $isQueued ? rowsOf((string) Storage::disk('local')->get(array_find(Storage::disk('local')->allFiles(), fn (string $file): bool => str_ends_with($file, '.csv')) ?? '')) : streamed($answer);
+
+    expect(array_slice($rows, 1, 2))->toBe([['Two', 'anh'], ['One', 'Zebra']]);
+})->with(['streamed' => false, 'queued' => true]);
+
+it('leaves a related record without a text out of a list of them', function () {
+    lexicon(resource: relatedTerms());
+    $main = newTerm('Main', ['en' => 'A mark']);
+    foreach ([['en' => 'Alpha'], ['fr' => 'Trait'], ['vi' => 'anh']] as $summary) {
+        Term::query()->create(['name' => 'Variant', 'summary' => $summary, 'main_id' => $main->id]);
+    }
+
+    $rows = array_column((array) data_get(wire(propsOf(get('/lexicon/terms?locale=vi'), 'ResourcesIndexProps')), 'records.data'), null, 'name');
+    expect(data_get($rows, 'Main.variants__summary'))->toEqualCanonicalizing(['Alpha', 'anh']);
 });

@@ -103,8 +103,7 @@ impl TableSpec {
                 expand_single: self.expand_single,
                 // A list page drops it in a panel that doesn't broadcast, and adds it in one that does.
                 live: self.live_auto.then_some(schema::Live { auto: true }),
-                locales: self
-                    .has_translatable_columns()
+                locales: (self.has_translatable_columns() || self.shows_related_translations)
                     .then(crate::form::translatable::current)
                     .flatten(),
                 ..schema::Table::default()

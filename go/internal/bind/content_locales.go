@@ -150,7 +150,7 @@ func translatesColumn(ctx context.Context, model reflect.Type, column string) bo
 }
 
 // What c, a translated column, shows of record in the request's shown content locale: its related record's text, nil
-// without one, or a list of them when the relationship relates many.
+// without one, or a list of those that have one when the relationship relates many.
 func (c RelatedColumn) translation(ctx context.Context, translations Translations, record any) (any, error) {
 	related, err := c.of(record)
 	if err != nil || related.IsZero() {
@@ -165,9 +165,11 @@ func (c RelatedColumn) translation(ctx context.Context, translations Translation
 	if related.Kind() != reflect.Slice {
 		return text(related.Interface()), nil
 	}
-	texts := make([]any, related.Len())
-	for i := range texts {
-		texts[i] = text(related.Index(i).Addr().Interface())
+	texts := []any{}
+	for i := range related.Len() {
+		if one := text(related.Index(i).Addr().Interface()); one != nil {
+			texts = append(texts, one)
+		}
 	}
 
 	return texts, nil
@@ -183,9 +185,6 @@ func RelatedTranslation(ctx context.Context, record any, relation Relation, colu
 		return nil, false, nil
 	}
 	shown, err := RelatedColumn{Relation: relation.Name, Column: column}.translation(ctx, translations, record)
-	if texts, ok := shown.([]any); ok {
-		shown = slices.DeleteFunc(texts, func(text any) bool { return text == nil })
-	}
 
 	return shown, true, err
 }

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Halogen\I18n;
 
+use Closure;
+use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\Schema\ContentLocale;
 use Halogen\Schema\FormLocales;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Context;
 use LogicException;
 
 /**
@@ -19,6 +22,8 @@ use LogicException;
  */
 final readonly class Translations
 {
+    private const string LIST = 'halogen.list_locale';
+
     /** @var array<string, string> The names of the languages, by their tags. */
     public array $names;
 
@@ -66,10 +71,26 @@ final readonly class Translations
             ?? $this->first();
     }
 
+    /**
+     * Runs work that reads the list whose query string is given, in the language that the list shows.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $work
+     * @return TResult
+     */
+    public static function ofList(string $query, Closure $work): mixed
+    {
+        parse_str($query, $asked);
+
+        /** @var TResult */
+        return Context::scope($work, hidden: [self::LIST => $asked['locale'] ?? '']);
+    }
+
     /** The one that a page shows: that which its `?locale=` names, or else the one that it starts in. */
     public function shown(mixed $asked = null): ?string
     {
-        $asked ??= request()->query->all()['locale'] ?? null;
+        $asked ??= Context::getHidden(self::LIST) ?? request()->query->all()['locale'] ?? null;
 
         return (is_string($asked) ? array_find($this->locales(), fn (string $one): bool => strcasecmp($one, $asked) === 0) : null) ?? $this->active();
     }
@@ -133,6 +154,12 @@ final readonly class Translations
     public function translates(Model $record, string $column): bool
     {
         return $this->driver?->isTranslatable($record, $column) ?? false;
+    }
+
+    /** Whether what a column or an entry shows is a related record's translated one. */
+    public function translatesRelated(mixed $source): bool
+    {
+        return $source instanceof RelatedColumn && $this->translates($source->holder(), $source->name());
     }
 
     /**

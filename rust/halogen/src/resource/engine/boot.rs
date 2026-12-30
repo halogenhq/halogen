@@ -205,7 +205,7 @@ fn cursor_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<St
                 "{owner} can't order its `{column}` groups by their labels: a cursor-paginated table orders by columns \
                  alone. Remove the group's `labels(..)` or `{paging}`"
             ));
-        } else if model.is_nullable(column) {
+        } else if model.is_nullable(column) || table.is_translatable(column) {
             problems.push(format!(
                 "{owner} can't group by `{column}`: a cursor-paginated table can't order by a column that holds NULL. \
                  Remove the group or `{paging}`"
@@ -224,6 +224,11 @@ fn cursor_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<St
                 problems.push(format!(
                     "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a total of related \
                      records. Remove `sortable()` or `{paging}`"
+                ));
+            } else if table.is_translatable(column) {
+                problems.push(format!(
+                    "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a translated column, which \
+                     holds NULL in a locale without a value. Remove `sortable()` or `{paging}`"
                 ));
             } else if model.is_nullable(column) && column == sortable {
                 problems.push(format!(

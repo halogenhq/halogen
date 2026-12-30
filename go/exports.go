@@ -11,6 +11,7 @@ import (
 	"io"
 	"iter"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
@@ -170,7 +171,11 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	at, listQuery := r.listOrigin(req, p), body.Query
 	if at.Relation != "" {
 		body.Query = namespacedQuery(body.Query, at.Relation)
+		if page, _ := url.ParseQuery(listQuery); page.Has("locale") {
+			body.Query += "&" + url.Values{"locale": page["locale"]}.Encode()
+		}
 	}
+	req = req.WithContext(p.forms(req, body.Query))
 	if _, err := rate.Attempt(req, "halogen.exports:"+files.Owner(auth.ID(req)), exportLimit); err != nil {
 		return web.Fail(err)
 	}
@@ -446,6 +451,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
 	}
+	req = req.WithContext(p.forms(req, pending.Request.Query))
 	sheet, format, err := r.chooseExport(req, p, pending.Request)
 	if err != nil {
 		return web.Fail(err)
@@ -666,7 +672,7 @@ func (r *resource) planExport(ctx context.Context, p *panel, export *queuedExpor
 	if _, err := r.frozenSheet(ctx, export); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, exportPlanTimeout)
+	ctx, cancel := context.WithTimeout(p.forms(ctx, export.Request.Query), exportPlanTimeout)
 	defer cancel()
 	keys, err := r.exportKeys(ctx, export.Request, 0)
 	if err != nil {
@@ -714,7 +720,7 @@ func (r *resource) writeExportRange(ctx context.Context, p *panel, export *queue
 	}
 
 	return writeStored(ctx, disk, export.part(index), func(w io.Writer) error {
-		return writePart(w, r.exportRows(ctx, sheet, export.Request, plain))
+		return writePart(w, r.exportRows(p.forms(ctx, export.Request.Query), sheet, export.Request, plain))
 	})
 }
 

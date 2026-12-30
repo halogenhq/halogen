@@ -211,7 +211,11 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         if *shown == self.parts.record.attribute(record, column)? {
             return self.translated(record, column);
         }
-        Ok(Some(translatable::text_in(&*driver, locales)))
+        Ok(Some(translatable::text_in(
+            &*driver,
+            &translatable::shown_or_own(),
+            locales,
+        )))
     }
 
     fn translation_driver(&self) -> Option<Arc<dyn TranslationDriver>> {

@@ -390,7 +390,7 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 			b.field = reflect.SliceOf(column.Type)
 		}
 		b.entry.Name = relation.Name + "__" + e.column
-		b.entry.State = related(relation, e.column)
+		b.entry.State, b.entry.RelatedColumn = related(relation, e.column), e.column
 	case sourceAggregate:
 		relation, err := probe.Relation(e.ptr)
 		if err != nil {

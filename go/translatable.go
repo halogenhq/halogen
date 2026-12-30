@@ -233,7 +233,7 @@ func (r *resource) translated() []translatedPart {
 		}
 	}
 	if r.resolved.entries.infolist != nil {
-		for _, entry := range r.resolved.entries.infolist.Translatable() {
+		for _, entry := range bind.TranslatableEntries(r.resolved.entries.infolist.Entries) {
 			parts = append(parts, translatedPart{part: "entry", column: entry})
 		}
 	}

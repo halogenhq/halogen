@@ -9,6 +9,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("tracks", |table| {
             table.id();
             table.json("title");
+            table.json("notes").nullable();
         })
         .await?;
     tx.schema()

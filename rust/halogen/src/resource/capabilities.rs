@@ -478,6 +478,13 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
+    /// The searchable JSON columns of related records that the resource's tables show, each by the name
+    /// that the table gives it, with the related model and its column, which the boot checks against the
+    /// panel's translation driver.
+    fn searched_related_maps(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+        Vec::new()
+    }
+
     /// What a row of the resource's list expands to, if anything.
     fn expansion(&self) -> Option<&InfolistSpec> {
         None

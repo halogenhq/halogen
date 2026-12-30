@@ -10,7 +10,7 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::search::table_relevance;
 use super::viewer::Viewer;
-use crate::form::translatable::{TranslationDriver, driver, related_text, title_locale};
+use crate::form::translatable::{TranslationDriver, driver, related_text, shown_or_own, title_locale};
 use crate::model_database::translation;
 use crate::resource::TableQuery;
 use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
@@ -23,6 +23,8 @@ pub struct ShownRelated {
     // The columns of related records that the panel's driver translates, by the names that the table gives them.
     translated: Vec<&'static str>,
     driver: Option<Arc<dyn TranslationDriver>>,
+    // The content locale that the list shows, in which an export's rows read after the request ends too.
+    locale: String,
 }
 
 impl fmt::Debug for ShownRelated {
@@ -81,13 +83,14 @@ impl ShownRelated {
             rows,
             translated,
             driver,
+            locale: shown_or_own(),
         })
     }
 
     // What the list shows of `held`, what the related records hold of the column that the table names `name`.
     pub(super) fn text(&self, name: &str, held: Value) -> Value {
         match &self.driver {
-            Some(driver) if self.translates(name) => related_text(&**driver, held),
+            Some(driver) if self.translates(name) => related_text(&**driver, &self.locale, held),
             _ => held,
         }
     }

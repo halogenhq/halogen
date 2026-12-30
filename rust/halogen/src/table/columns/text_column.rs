@@ -1,4 +1,4 @@
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::marker::PhantomData;
@@ -385,7 +385,12 @@ impl<M, V> TextColumn<M, V, Related> {
         M: HasRelation<R>,
         C: ModelColumn<<M as HasRelation<R>>::Related, Value = V>,
     {
-        Self::of_relation::<R>(RelationValue::Column(column.name()))
+        let mut shown = Self::of_relation::<R>(RelationValue::Column(column.name()));
+        shown
+            .spec
+            .column
+            .set_related(TypeId::of::<<M as HasRelation<R>>::Related>(), column.name());
+        shown
     }
 
     /// Lets users sort the table by this column, which joins the related table. The relation must
@@ -433,6 +438,9 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
+        if V::LOCALE_MAP {
+            self.spec.column.set_searches_locale_map();
+        }
         self.spec.column.set_searchable();
         self
     }
@@ -463,6 +471,9 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
+        if V::LOCALE_MAP {
+            self.spec.column.set_searches_locale_map();
+        }
         self.spec.column.set_searchable_individually();
         self
     }
