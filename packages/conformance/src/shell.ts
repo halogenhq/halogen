@@ -1,12 +1,15 @@
 import type { Notification, PanelTenant, TenantItem } from '@halogenhq/core';
+import { registerHalogenElement } from '@halogenhq/core/registry';
 import { HttpNetworkError } from '@inertiajs/core';
 import { screen, waitFor, within } from '@testing-library/dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tags } from '../elements';
 import {
     announced,
     click,
     described,
     find,
+    focus,
     get,
     press,
     recordVisits,
@@ -17,6 +20,7 @@ import {
     type,
 } from './harness';
 import { member, newsroom, panelPage } from './panel-page';
+import { posts, records } from './posts';
 import type { Mount } from './scene';
 import { scenePage } from './scene-page';
 
@@ -93,6 +97,34 @@ export function runShell({ mount }: ShellOptions): void {
                 await press(document.body, 'k', { code: 'KeyK', ctrlKey: true });
                 await get('option', 'Newsroom');
                 expect(screen.queryByRole('option', { name: 'Dashboard' })).toBeNull();
+            });
+
+            it("draws an item's icon, and its active one on its page, but none for a child or a group", async () => {
+                const [articles, comments] = newsroom.items;
+                const items = [articles, { ...comments, activeIcon: 'newspaper' }];
+                const groups = [{ ...newsroom, icon: 'newspaper', collapsible: true, items }];
+                const icon = async (name: string) => {
+                    const link = (await navigation()).getByRole('link', { name });
+                    return waitFor(() => {
+                        const drawing = link.querySelector('svg')?.innerHTML;
+                        expect(drawing).toBeTruthy();
+                        return drawing;
+                    });
+                };
+                await show({ navigation: groups }, { url: '/admin/posts' });
+                await icon('Dashboard');
+                expect(await icon('Comments')).not.toBe(await icon('Articles'));
+                const nav = await navigation();
+                expect(nav.getByRole('link', { name: 'Categories' }).querySelector('svg')).toBeNull();
+                const chevron = nav.getByRole('button', { name: 'Newsroom' }).querySelectorAll('svg');
+                expect(chevron, 'which its chevron alone marks').toHaveLength(1);
+                await show({ navigation: groups }, { url: '/admin/comments' });
+                expect(await icon('Comments')).toBe(await icon('Articles'));
+            });
+
+            it('starts collapsed as the user left it', async () => {
+                await show({ sidebar: { isCollapsed: true } });
+                expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
             });
 
             it('marks the item of a visit from the click until it lands or fails', async () => {
@@ -206,6 +238,136 @@ export function runShell({ mount }: ShellOptions): void {
                 await click(await toggle());
                 await close();
                 expect(await isOpen(), 'and what they chose stays').toBe('false');
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
+                await show({ assistant }, { user: member });
+                await open();
+                expect(await isOpen(), 'a wide window has room for both').toBe('true');
+            });
+        });
+
+        describe('has a heading, which', () => {
+            const titles = () => screen.getAllByRole('heading', { level: 1 }).map(said);
+
+            it('names the page that a slow visit goes to, and takes the focus as the visit lands', async () => {
+                for (const [to, label] of [
+                    ['/admin/comments', ['Comments']],
+                    ['/admin', ['Dashboard']],
+                    ['/admin/comments/1', []],
+                ] as const) {
+                    await show({}, { url: '/admin/posts' });
+                    await get('heading', 'Posts');
+                    await send('before', to);
+                    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).not.toBeNull());
+                    // The page that the visit leaves stays under it, hidden by a class.
+                    expect(titles()).toEqual([...label, 'Posts']);
+                    const page = { ...scenePage({ toasts: [] }), url: '/admin/posts' };
+                    document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'visit', page } }));
+                    await send('finish', to);
+                    const heading = await get('heading', 'Posts');
+                    await waitFor(() => expect(document.activeElement).toBe(heading));
+                    expect(titles()).toEqual(['Posts']);
+                }
+            });
+
+            it("stands beside a host's component, with the props that the page computed for it", async () => {
+                registerHalogenElement('HeadingNote', tags.hook, () => import('../elements'));
+                const hook = { hook: 'pageHeaderHeadingAfter', component: 'HeadingNote', propsKey: '0', props: null };
+                await show({ renderHooks: [hook] }, { props: { pageHookProps: { 0: { text: '2 old links' } } } });
+                await find({ text: '2 old links' });
+                expect(visits).toEqual([]);
+            });
+
+            it("has the record's name over it on a page of the record's own, unless it says it", async () => {
+                const at = (path: string) => `${location.origin}/admin/posts/1${path}`;
+                const subNavigation = [
+                    { label: 'View', url: at('') },
+                    { label: 'Tags', url: at('/tags'), isActive: true },
+                ];
+                const trail = [
+                    { title: 'Posts', url: '/admin/posts' },
+                    { title: 'Rust in production', url: at('') },
+                ];
+                const named = async () => {
+                    const header = (await get('heading')).closest<HTMLElement>('[data-halogen-page-header]')!;
+                    return within(header).queryByText('Rust in production', { selector: 'p' }) !== null;
+                };
+                const related = { relation: { name: 'tags' }, subNavigation };
+                const on = (title: string) =>
+                    show(
+                        {},
+                        {
+                            component: 'Halogen/Resources/Related',
+                            url: '/admin/posts/1/tags',
+                            props: {
+                                ...related,
+                                title,
+                                resource: { ...posts, relationManagers: [] },
+                                record: records[0],
+                                breadcrumbs: [...trail, { title: 'Tags' }],
+                            },
+                        },
+                    );
+                await on('Tags');
+                expect(await named()).toBe(true);
+                await on('Tags of Rust in production');
+                expect(await named()).toBe(false);
+            });
+
+            describe('scrolls under the top bar, where', () => {
+                let report: (rect: { height: number; top: number }, isIntersecting?: boolean) => Promise<void>;
+                beforeEach(() => {
+                    const watching = new Set<IntersectionObserverCallback>();
+                    vi.stubGlobal(
+                        'IntersectionObserver',
+                        class {
+                            constructor(private readonly callback: IntersectionObserverCallback) {}
+                            observe(target: Element) {
+                                if (target.tagName === 'H1') watching.add(this.callback);
+                            }
+                            unobserve() {}
+                            disconnect() {
+                                watching.delete(this.callback);
+                            }
+                        },
+                    );
+                    report = async (boundingClientRect, isIntersecting = false) => {
+                        const entry = { isIntersecting, boundingClientRect } as IntersectionObserverEntry;
+                        for (const callback of watching) callback([entry], {} as IntersectionObserver);
+                        await settle();
+                    };
+                });
+                afterEach(() => vi.unstubAllGlobals());
+                const under = { height: 28, top: -40 };
+                const inView = { height: 28, top: 80 };
+                const isNamed = async () => (await banner()).queryByText('Posts', { ignore: 'a, a *' }) !== null;
+
+                it('a phone reads its text, which is no second heading', async () => {
+                    onPhone();
+                    await show();
+                    expect(await isNamed()).toBe(false);
+                    await report({ height: 28, top: 900 });
+                    expect(await isNamed(), 'it is further down').toBe(false);
+                    await report({ height: 0, top: 0 });
+                    expect(await isNamed(), 'a slow visit hides it').toBe(false);
+                    await report(under);
+                    expect(await isNamed()).toBe(true);
+                    expect(titles()).toEqual(['Posts']);
+                    await report(inView, true);
+                    expect(await isNamed()).toBe(false);
+                });
+
+                it("a phone finds the page's actions at its foot, and in the header again as it scrolls back", async () => {
+                    onPhone();
+                    const publish = { name: 'publish', label: 'Publish', requiresConfirmation: false };
+                    await show({}, { page: 'view', headerActions: [publish] });
+                    const inHeader = async () =>
+                        (await get('button', 'Publish')).closest('[data-halogen-page-header]') !== null;
+                    expect(await inHeader()).toBe(true);
+                    await report(under);
+                    expect(await inHeader()).toBe(false);
+                    await report(inView, true);
+                    expect(await inHeader()).toBe(true);
+                });
             });
         });
 
@@ -223,7 +385,11 @@ export function runShell({ mount }: ShellOptions): void {
                 ];
                 for (const [index, next] of order.slice(1).entries()) expect(follows(order[index], next)).toBe(true);
                 expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
+                expect(order[3].textContent, 'a user without a photo has their initials').toContain('LT');
                 await scene.audit();
+                await click(order[3]);
+                // WebKit would widen the bar's row by a menu inside it.
+                expect((await get('banner')).contains(await get('menu'))).toBe(false);
             });
 
             it('takes the navigation, with each group as a disclosure of its items', async () => {
@@ -249,11 +415,20 @@ export function runShell({ mount }: ShellOptions): void {
 
             it('names the environment', async () => {
                 const environment = { label: 'Staging', color: 'warning' };
+                const line = () =>
+                    document.querySelector('[data-halogen-environment="line"][data-halogen-color="warning"]');
                 await show({ environment });
                 const [name] = await find({ text: 'Environment: Staging' });
                 expect(follows(name, (await banner()).getByRole('button', { name: 'Search' }))).toBe(true);
-                await show({ environment, withoutTopbar: true });
+                expect(line()).not.toBeNull();
+                await show({ environment, withoutTopbar: true }, { page: 'view' });
+                const [beside] = await find({ text: 'Environment: Staging' });
+                expect(follows(await crumbs(), beside)).toBe(true);
+                expect(line()).not.toBeNull();
+                const form = { columns: {}, components: [] };
+                await show({ environment }, { component: 'Halogen/Auth/Login', props: { form, url: '/admin/login' } });
                 await find({ text: 'Environment: Staging' });
+                expect(line(), 'a guest sees it too').not.toBeNull();
                 await show();
                 expect(screen.queryByText(/^Environment/)).toBeNull();
             });
@@ -319,10 +494,43 @@ export function runShell({ mount }: ShellOptions): void {
                 await show({ tenant: { ...forge, name: 'The Hammer' } }, { user: member });
                 const sidebar = within(await get('complementary', 'Sidebar'));
                 const button = await sidebar.findByRole('button', { name: /The Hammer/ });
+                expect(follows(sidebar.getByRole('link', { name: /The Forge/ }), button)).toBe(true);
                 expect(follows(button, sidebar.getByRole('navigation', { name: 'Navigation' }))).toBe(true);
                 expect((await banner()).queryByRole('button', { name: /The Hammer/ })).toBeNull();
                 await show({ tenant: { ...forge, name: 'The Hammer' }, withoutNavigation: true }, { user: member });
                 await (await banner()).findByRole('button', { name: /The Hammer/ });
+            });
+
+            it("shows the tenant's label and name, or its initials beside the page, and never the brand's logo again", async () => {
+                const shown = async (sidebar: object, tenant: object) => {
+                    await show({ tenant: { ...forge, ...tenant }, sidebar }, { user: member });
+                    const side = within(await get('complementary', 'Sidebar'));
+                    const button = await side.findByRole('button', { name: /The Hammer/ });
+                    expect(button.querySelector('img')).toBeNull();
+                    return button.textContent;
+                };
+                const hammer = { name: 'The Hammer', avatarUrl: '/storage/logos/hammer.svg' };
+                expect(await shown({}, hammer)).toMatch(/^\s*Current publication\s*The Hammer\s*$/);
+                expect(await shown({ isCollapsed: true }, { ...hammer, label: undefined })).toContain('TH');
+            });
+
+            it("stands between the host's components, which leave with it", async () => {
+                registerHalogenElement('MenuNote', tags.hook, () => import('../elements'));
+                const renderHooks = [
+                    { hook: 'tenantMenuBefore', component: 'MenuNote', props: { text: 'Before the menu' } },
+                    { hook: 'tenantMenuAfter', component: 'MenuNote', props: { text: 'After the menu' } },
+                ];
+                await show({ tenant: forge, renderHooks }, { user: member });
+                const trigger = await get('button', /The Forge/);
+                const [[before], [after]] = [
+                    await find({ text: 'Before the menu' }),
+                    await find({ text: 'After the menu' }),
+                ];
+                expect([follows(before, trigger), follows(trigger, after)]).toEqual([true, true]);
+                await show({ tenant: { ...forge, menu: undefined }, renderHooks }, { user: member });
+                await get('navigation', 'Navigation');
+                expect(screen.queryByRole('button', { name: /The Forge/ })).toBeNull();
+                expect(screen.queryByText('Before the menu')).toBeNull();
             });
 
             it('asks for the other tenants as it opens, unless the page has them or it switches none', async () => {
@@ -459,10 +667,71 @@ export function runShell({ mount }: ShellOptions): void {
             });
         });
 
+        it('marks its parts for a theme, with the state of each', async () => {
+            const state = (part: Element | null | undefined) => part?.getAttribute('data-halogen-state');
+            await show({ density: 'compact' }, { page: 'view', url: '/admin/categories/1' });
+            const [bar, sidebar] = [await get('banner'), await get('complementary', 'Sidebar')];
+            expect(bar.matches('[data-halogen-topbar]:has([data-halogen-breadcrumbs])')).toBe(true);
+            expect(bar.closest('[data-halogen-layout]')?.getAttribute('data-halogen-density')).toBe('compact');
+            expect([sidebar.hasAttribute('data-halogen-sidebar'), state(sidebar)]).toEqual([true, 'expanded']);
+            const nav = await navigation();
+            const item = (name: string) => nav.getByRole('link', { name }).closest('[data-halogen-navigation-item]');
+            expect(state(item('Articles')?.closest('[data-halogen-navigation-group]'))).toBe('expanded');
+            expect([state(item('Categories')), state(item('Articles'))]).toEqual(['active', 'inactive']);
+            await click(await toggle());
+            expect(state(sidebar)).toBe('collapsed');
+        });
+
         describe('has a sheet of its shortcuts, which', () => {
+            const open = async () => {
+                await navigation();
+                await press(document.activeElement!, '?', { code: 'Slash', shiftKey: true });
+                return within(await get('dialog', 'Keyboard shortcuts'));
+            };
+            const action = (name: string, label: string, keyBindings: string) =>
+                ({ type: 'action', name, label, keyBindings, requiresConfirmation: false }) as const;
+
+            it('names the keys of what can run here, on the row with the focus too', async () => {
+                const table = {
+                    ...posts.table,
+                    recordActions: [action('approve', 'Approve', 'a')],
+                };
+                await show(
+                    {},
+                    {
+                        resource: { table } as object,
+                        headerActions: [action('sync', 'Sync', 'mod+s'), action('archive', 'Archive', 'mod+e')],
+                        props: {
+                            actionStates: { sync: {}, archive: { disabled: true } },
+                        },
+                    },
+                );
+                await focus(await get('link', 'Rust in production'));
+                const sheet = await open();
+                const everywhere = sheet.getByRole('region', { name: 'Everywhere' });
+                expect(said(everywhere)).toMatch(/Open the command palette.*Control\+K/);
+                expect(said(everywhere)).toMatch(/Toggle sidebar.*Control\+B/);
+                const page = said(sheet.getByRole('region', { name: 'This page' }));
+                expect(page).toMatch(/Sync.*Control\+S/);
+                expect(page).toMatch(/Approve.*On the row that has the focus/);
+                expect(page).not.toContain('Archive');
+            });
+
+            it("lists a board's keys in place of a table's", async () => {
+                const query = { sort: [], filters: {}, searchColumns: {}, page: 1, perPage: 10, layout: 'board' };
+                const boardColumns = [{ value: 'draft', label: 'Draft', total: 2 }];
+                const table = { ...posts.table, board: { column: 'status' } };
+                await show({}, { resource: { table } as object, props: { query, boardColumns } });
+                const sheet = await open();
+                within(sheet.getByRole('region', { name: 'Cards of the board' })).getByText(
+                    'Move to the column on the left',
+                );
+                expect(sheet.queryByRole('region', { name: 'Rows of the table' })).toBeNull();
+            });
+
             it('opens on "?", lists what can run, turns single keys off, and closes on Escape', async () => {
                 await show();
-                await press(document.body, '?', { code: 'Slash', shiftKey: true });
+                await open();
                 const sheet = await get('dialog', 'Keyboard shortcuts');
                 await waitFor(() => expect(document.activeElement).toBe(sheet));
                 within(sheet).getByRole('region', { name: 'Everywhere' });
