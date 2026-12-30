@@ -7542,7 +7542,7 @@ export interface RecordUrls {
     [k: string]: string | null;
 }
 /**
- * A record's attributes, by column name, as the record's pages and tables receive them (D11), beside what the server adds under keys that start with `$`. The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.
+ * A record's attributes, by column name, as the record's pages and tables receive them (D11), beside what the server adds under keys that start with `$`. The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string. A column of the several records that a relationship relates is the list of their values, without one for a record that has none.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "ResourceRecord".

@@ -43,7 +43,7 @@ You may make the column :rust[`searchable`]:go[`Searchable`]:php[`searchable`], 
 
 ### Showing several related values
 
-If a record has many related records, the column shows a value from each. :go[Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, and a function that returns the field to show. ]You may shorten the list using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]:
+If a record has many related records, the column shows the value of each that has one. :go[Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, and a function that returns the field to show. ]You may shorten the list using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/list]{meta='title="src/admin/resources/customers.rs" preview="Two order numbers and the words and 2 more beside Ethan Carter, and one order number beside Poppy Turner."'}
 

@@ -88,7 +88,7 @@ func (w *Writer) Attribute(record any, name string) (jsontext.Value, error) {
 
 // Related returns the value of column of the record that relation, a
 // relationship of record by its name in JSON, relates to it, a list of the
-// values when it relates many, and null when it relates none.
+// values other than null when it relates many, and null when it relates none.
 func (w *Writer) Related(record any, relation, column string) (jsontext.Value, error) {
 	related := w.related(relation, column)
 	if err := w.read(record); err != nil {
@@ -246,7 +246,7 @@ func (w *Writer) pickLists(decoder *jsontext.Decoder, columns []*column) error {
 			return err
 		}
 		for _, column := range columns {
-			if column.value != nil {
+			if column.value != nil && column.value.Kind() != 'n' {
 				column.list = append(append(column.list, ','), column.value...)
 			}
 		}

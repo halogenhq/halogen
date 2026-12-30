@@ -545,11 +545,15 @@ pub fn related_peeks<'a>(table: &'a TableSpec, model: &ModelFacts) -> Vec<Relate
         .collect()
 }
 
-// A relation to many records, such as tags, holds the column of each.
+// A relation to many records, such as tags, holds the column of each that has a value.
 fn titles(related: Value, column: &str) -> Value {
     let title = |mut record: Value| record.get_mut(column).map_or(Value::Null, Value::take);
     match related {
-        Value::Array(records) => records.into_iter().map(title).collect(),
+        Value::Array(records) => records
+            .into_iter()
+            .map(title)
+            .filter(|title| !title.is_null())
+            .collect(),
         record => title(record),
     }
 }
@@ -673,3 +677,17 @@ pub trait RelatesSeveral {
 }
 
 impl<M, R, F, N, T> RelatesSeveral for RelatedTitle<M, R, F, N, T> {}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_list_of_related_records_leaves_out_those_without_a_value() {
+        let related = json!([{ "phone": "0238" }, { "phone": null }, {}]);
+        assert_eq!(titles(related, "phone"), json!(["0238"]));
+        assert_eq!(titles(json!({ "phone": null }), "phone"), Value::Null);
+    }
+}
