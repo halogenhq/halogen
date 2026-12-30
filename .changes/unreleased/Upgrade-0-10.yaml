@@ -1,0 +1,3 @@
+kind: Upgrade
+body: 'Upgrade to 0.10 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10), [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-10) and [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-10). It runs on Laravel 0.7 in Rust and Go, as 0.9 does, and on Laravel 13.49 or later in PHP.'
+time: 2026-12-30T22:00:00+07:00

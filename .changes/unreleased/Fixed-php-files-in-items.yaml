@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'In PHP, an update that sent a list back as the HTTP API, MCP or the assistant read it deleted the private files within its items. Related records keep their files, a JSON list that would lose one answers with a `422`, and `[]` removes a file.'
+body: '**Laravel PHP:** An update that sent a list back as the HTTP API, MCP or the assistant read it deleted the private files within its items. Related records keep their files, a JSON list that would lose one answers with a `422`, and `[]` removes a file.'
 time: 2026-12-30T21:30:00+07:00
