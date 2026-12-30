@@ -405,7 +405,7 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			}
 			source, ok := textOf(value)
 			if !ok {
-				return value, nil
+				return nil, nil
 			}
 			if e.rules != nil {
 				source = richtext.SanitizeHTML(source, e.rules)
