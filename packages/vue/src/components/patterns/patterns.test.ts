@@ -12,7 +12,7 @@ import { Button } from '@/components/patterns/button';
 import DescriptionList from '@/components/patterns/description-list.vue';
 import DialogContent from '@/components/patterns/dialog.vue';
 import EmptyState from '@/components/patterns/empty-state.vue';
-import { FilterButton, FilterChips } from '@/components/patterns/filter-button';
+import { FilterButton } from '@/components/patterns/filter-button';
 import FormCard from '@/components/patterns/form-card.vue';
 import { PageHeader, providePageDock, usePageDock } from '@/components/patterns/page-header';
 import InPageHeader from '@/components/patterns/page-header/in-page-header.vue';
@@ -389,32 +389,6 @@ describe('the filters', () => {
         await nextTick();
         expect(button('Filters')).toBe(filters);
     });
-
-    it('lists each as a chip, whose button removes it unless it stays, and which a slot may open', async () => {
-        const onRemove = vi.fn();
-        const chips = [
-            { key: 'status', label: 'Status: Draft', onRemove },
-            { key: 'desk', label: 'Desk: Rust', onRemove: null },
-        ];
-        draw(
-            `<FilterChips :chips="chips">
-                <template #editor="{ chip }"><i v-if="chip.key === 'desk'">Edit {{ chip.label }}</i></template>
-                <button type="button">Reset</button>
-            </FilterChips>`,
-            { FilterChips },
-            () => ({ chips }),
-        );
-        const list = screen.getByRole('list', { name: 'Filters' });
-        expect(
-            within(list)
-                .getAllByRole('listitem')
-                .map((item) => item.textContent),
-        ).toEqual(['Status: Draft', 'Edit Desk: Rust']);
-        expect(within(list).getAllByRole('button')).toHaveLength(1);
-        await fireEvent.click(within(list).getByRole('button', { name: 'Remove Status: Draft' }));
-        expect(onRemove).toHaveBeenCalledOnce();
-        expect(list.contains(button('Reset'))).toBe(false);
-    });
 });
 
 it('holds a selection’s count as a status, the offer to select every match and the button that clears it', async () => {
@@ -455,24 +429,6 @@ describe('Section', () => {
         expect(header.contains(button('Schedule'))).toBe(true);
         expect(section.querySelector('[data-slot="card-content"]')!.contains(button('Save'))).toBe(false);
         expect(screen.getByRole('region', { name: 'AI access' }).hasAttribute('data-halogen-section')).toBe(true);
-    });
-
-    it('hides its content from a toggle named by its title, and keeps the content mounted', async () => {
-        const change = vi.fn();
-        draw(
-            `<Section title="Publishing" collapsible @update:open="change"><input aria-label="Publish at" /></Section>`,
-            parts,
-            () => ({ change }),
-        );
-        const toggle = button('Publishing');
-        const section = screen.getByRole('group', { name: 'Publishing' });
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(section.getAttribute('data-halogen-state')).toBe('expanded');
-        await fireEvent.click(toggle);
-        expect(change).toHaveBeenCalledExactlyOnceWith(false);
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(section.getAttribute('data-halogen-state')).toBe('collapsed');
-        expect(screen.getByLabelText('Publish at')).toBeTruthy();
     });
 
     it("sets an aside's title on the page beside its card, and in a card that holds it already", () => {

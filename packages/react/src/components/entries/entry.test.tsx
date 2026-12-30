@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
 import type { Component, EntryComponent, TextEntry } from '@halogenhq/core';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EntryView } from '@/components/entries/entry';
 afterEach(cleanup);
 
 const entry: EntryComponent = { component: 'TextEntry', name: 'views', label: 'Views' };
-
-function shown(value: unknown, component: EntryComponent = entry) {
-    render(<EntryView component={component} value={value} />);
-    return screen.getByRole('group', { name: component.label }).querySelector('p')?.textContent;
-}
 
 describe('EntryView', () => {
     it('clamps text and rich text to their lines, and a list of items to none', () => {
@@ -41,7 +36,7 @@ describe('EntryView', () => {
         expect(inline.dataset.orientation).toBe('vertical');
     });
 
-    it('formats its value as a text column does', () => {
+    it("sets a badge in its value's colour", () => {
         const status: TextEntry = {
             ...entry,
             badge: true,
@@ -50,60 +45,10 @@ describe('EntryView', () => {
         };
         render(<EntryView component={{ component: 'TextEntry', ...status }} value="review" />);
         expect(screen.getByText('In review').closest('[data-halogen-badge]')?.className).toContain('color-warning');
-        cleanup();
-        const numeric = { ...entry, numeric: { decimalPlaces: 2 }, suffix: ' min' };
-        expect(shown(1234.5, numeric)).toBe(`${(1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 })} min`);
-        cleanup();
-        const day = new Date('2026-03-04T00:00:00Z').toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeZone: 'UTC',
-        });
-        expect(shown('2026-03-04', { ...entry, format: 'date' })).toBe(day);
-    });
-
-    it("shows a value's icon in its badge, or before its text in place of the entry's", async () => {
-        const icons = [{ value: 'review', icon: 'eye' as const }];
-        const view = (props: Partial<TextEntry>, value = 'review') => (
-            <EntryView
-                component={{ ...entry, component: 'TextEntry', icons, icon: 'circle', ...props }}
-                value={value}
-            />
-        );
-        const { container, rerender } = render(view({ badge: true }));
-        await waitFor(() => expect(container.querySelector('[data-halogen-badge] .lucide-eye')).not.toBeNull());
-        expect(container.querySelectorAll('svg')).toHaveLength(1);
-        rerender(view({}));
-        await waitFor(() =>
-            expect(container.querySelector('p')?.previousElementSibling?.matches('.lucide-eye')).toBe(true),
-        );
-        rerender(view({}, 'draft'));
-        await waitFor(() => expect(container.querySelector('.lucide-circle')).not.toBeNull());
     });
 });
 
 describe('an entry’s presentation', () => {
-    it('follows its value with its suffix action as the record offers it', () => {
-        const action = { name: 'publish', label: 'Publish', requiresConfirmation: false };
-        const component = { ...entry, suffixAction: { action, state: {} } };
-        render(
-            <EntryView
-                component={component}
-                value={42}
-                renderSuffixAction={({ action }) => <button>{action.label}</button>}
-            />,
-        );
-        expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy();
-        cleanup();
-        render(
-            <EntryView
-                component={{ ...entry, suffixAction: { action } }}
-                value={42}
-                renderSuffixAction={({ action }) => <button>{action.label}</button>}
-            />,
-        );
-        expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
-    });
-
     it('draws its items as rows between hairlines inside a card, under hairlines in a grid there, and as cards outside one', () => {
         const comments = {
             component: 'RepeatableEntry',

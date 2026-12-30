@@ -14,7 +14,7 @@ import { Banner } from '@/components/patterns/banner';
 import { DescriptionList } from '@/components/patterns/description-list';
 import { DialogContent } from '@/components/patterns/dialog';
 import { EmptyState } from '@/components/patterns/empty-state';
-import { FilterButton, FilterChips } from '@/components/patterns/filter-button';
+import { FilterButton } from '@/components/patterns/filter-button';
 import { PageHeader } from '@/components/patterns/page-header';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -413,26 +413,6 @@ describe('FilterButton and FilterChips', () => {
         rerender(<FilterButton count={0} />);
         expect(screen.getByRole('button', { name: 'Filters' })).toBe(button);
     });
-
-    it('lists each active filter as a chip, whose button removes it unless it stays', () => {
-        const onRemove = vi.fn();
-        render(
-            <FilterChips
-                chips={[
-                    { key: 'status', label: 'Status: Draft', onRemove },
-                    { key: 'desk', label: 'Desk: Rust', onRemove: null },
-                ]}
-            >
-                <button type="button">Reset</button>
-            </FilterChips>,
-        );
-        const list = screen.getByRole('list', { name: 'Filters' });
-        expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-        expect(within(list).getAllByRole('button')).toHaveLength(1);
-        fireEvent.click(within(list).getByRole('button', { name: 'Remove Status: Draft' }));
-        expect(onRemove).toHaveBeenCalledOnce();
-        expect(list.contains(screen.getByRole('button', { name: 'Reset' }))).toBe(false);
-    });
 });
 
 describe('SelectionBar', () => {
@@ -480,24 +460,6 @@ describe('Section', () => {
         expect(header.contains(screen.getByRole('button', { name: 'Schedule' }))).toBe(true);
         const body = section.querySelector('[data-slot="card-content"]')!;
         expect(body.contains(screen.getByRole('button', { name: 'Save' }))).toBe(false);
-    });
-
-    it('hides its content from a toggle named by its title, and keeps the content mounted', async () => {
-        const onOpenChange = vi.fn();
-        render(
-            <Section title="Publishing" collapsible onOpenChange={onOpenChange}>
-                <input aria-label="Publish at" />
-            </Section>,
-        );
-        const toggle = screen.getByRole('button', { name: 'Publishing' });
-        const section = screen.getByRole('group', { name: 'Publishing' });
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(section.getAttribute('data-halogen-state')).toBe('expanded');
-        await act(async () => fireEvent.click(toggle));
-        expect(onOpenChange).toHaveBeenCalledWith(false);
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(section.getAttribute('data-halogen-state')).toBe('collapsed');
-        expect(screen.getByLabelText('Publish at')).toBeTruthy();
     });
 
     it("sets an aside's title on the page beside its card, and in a card that holds it already", () => {

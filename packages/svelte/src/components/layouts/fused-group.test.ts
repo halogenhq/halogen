@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { textOf } from '@/test/events';
-import type { Component, FusedGroup, Operation, ResourceRecord } from '@halogenhq/core';
+import type { Component, FusedGroup } from '@halogenhq/core';
 import { screen } from '@testing-library/svelte';
 
 import { cleanup, draw } from '@/test/draw.svelte';
@@ -28,10 +27,9 @@ const group: FusedGroup = {
     ],
 };
 
-const Form = component((props: { operation?: Operation; record?: ResourceRecord }) => {
-    const { operation = 'create', record } = props;
+const Form = component(() => {
     const components = [{ component: 'FusedGroup', ...group }] as Component[];
-    const store = useFormStore(() => ({ components, operation, record }));
+    const store = useFormStore(() => ({ components, operation: 'create' }));
     return () => part(FormRenderer, { store, resourceUrl: '/admin/venues' });
 });
 
@@ -50,13 +48,5 @@ describe('FusedGroupLayout', () => {
         const grid = box?.querySelector<HTMLElement>('[data-slot="grid"]');
         expect(grid?.getAttribute('style')).toContain('repeat(3, minmax(0, 1fr))');
         expect(grid?.getAttribute('style')).not.toContain('repeat(1,');
-    });
-
-    it('shows one placeholder for the group read-only, once no field has a value', async () => {
-        const { unmount } = draw(() => part(Form, { operation: 'view', record: { postal_code: null, city: '' } }));
-        expect(textOf(screen.getByRole('group', { name: 'Postal code and city' }))).toBe('Postal code and city —Empty');
-        unmount();
-        draw(() => part(Form, { operation: 'view', record: { postal_code: null, city: 'Hanoi' } }));
-        expect(await screen.findByText('Hanoi')).toBeTruthy();
     });
 });

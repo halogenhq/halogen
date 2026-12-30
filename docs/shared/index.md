@@ -267,6 +267,7 @@ Each suite covers a part of the panel:
 | `runCorpus` | Every built-in component draws in each of its states, with the right icons and CSS hooks. Layouts follow the width of their container. |
 | `runElements` | Custom elements receive their properties, fields keep their labels, filters send their changes, layouts place their children and pages change the header. |
 | `runFields`, `runSelects`, `runDates`, `runUploads`, `runItems` | Each kind of field shows its value, takes what the user types or picks, and sends it in the right form. |
+| `runEditors` | The editors of Markdown, code and rich text write what the user types and what the toolbar changes. Images upload, and mentions, merge tags and custom blocks go in where the user is. |
 | `runForms`, `runLayouts` | Fields hide and change as others do, errors get the focus, and tabs and wizard steps open in order. |
 | `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. The browser remembers the last query, and a list without records says why. Selected rows are kept, including the ones that a user leaves out of all rows. |
 | `runTable`, `runFilters`, `runColumns` | Rows, groups, pages, summaries, the board and the phone's cards work, filters are filled and cleared, and cells can be edited. |
