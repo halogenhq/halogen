@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
@@ -25,6 +26,7 @@ use Halogen\Tests\Fixtures\Lexicon\Term;
 use Halogen\Tests\Fixtures\Lexicon\TermResource;
 use Halogen\Tests\Fixtures\Lexicon\TermTranslations;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
@@ -396,4 +398,129 @@ it('names a record by the same title in the rest of the panel', function () {
     expect(getJson('/lexicon/global-search?search=Dash&locale=vi')->assertOk()->json('0.results.0.title'))->toBe('Dấu')
         ->and(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit?locale=vi"), 'ResourcesEditProps')), 'optionLabels.main_id'))->toBe('Dấu')
         ->and(getJson('/lexicon/terms/fields/main_id/options?locale=vi')->assertOk()->json('*.label'))->toContain('Dấu');
+});
+
+it('names a record by the values that its form sends', function (array $filled, string $title) {
+    $resource = new class extends TermResource
+    {
+        /** @var array<string, string> */
+        public static array $filled = [];
+
+        public function slug(): string
+        {
+            return 'terms';
+        }
+
+        public function recordTitle(Columns $term): Column
+        {
+            return $term->summary;
+        }
+
+        public function infolist(Columns $term): ?Infolist
+        {
+            return null;
+        }
+
+        public function mutateBeforeFill(Model $record, array $attributes): array
+        {
+            return ['summary' => self::$filled] + $attributes;
+        }
+    };
+    $resource::$filled = $filled;
+    lexicon(resource: $resource::class);
+    $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu']);
+
+    expect(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit?locale=vi"), 'ResourcesEditProps')), 'record.$title'))->toBe($title)
+        ->and(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}?locale=vi"), 'ResourcesViewProps')), 'record.$title'))->toBe($title);
+})->with([
+    'the shown language' => [['en' => 'A line', 'vi' => 'Gạch'], 'Gạch'],
+    'the fallback' => [['en' => 'A line', 'vi' => ' '], 'A line'],
+    'neither' => [[], ''],
+]);
+
+it('names a record by a title that its form has a field for only where the form shows it', function (string $column) {
+    $resource = new class extends TermResource
+    {
+        public static string $column = 'name';
+
+        public function slug(): string
+        {
+            return 'terms';
+        }
+
+        public function recordTitle(Columns $term): Column
+        {
+            return self::$column === 'name' ? $term->name : $term->summary;
+        }
+
+        public function form(Columns $term): Form
+        {
+            return Form::make([
+                TextInput::make($term->name)->visibleFor(self::$column === 'name' ? 'proofread' : 'update'),
+                Textarea::make($term->summary)->translatable()->visibleFor(self::$column === 'name' ? 'update' : 'proofread'),
+            ]);
+        }
+
+        public function table(Columns $term): Table
+        {
+            return Table::make([TextColumn::make($term->is_featured)]);
+        }
+
+        public function infolist(Columns $term): ?Infolist
+        {
+            return null;
+        }
+    };
+    $resource::$column = $column;
+    lexicon(resource: $resource::class);
+    $term = newTerm('Dash', ['en' => 'Dash']);
+
+    foreach (['ResourcesEditProps' => '/edit', 'ResourcesViewProps' => ''] as $props => $page) {
+        $record = data_get(wire(propsOf(get("/lexicon/terms/{$term->id}{$page}"), $props)), 'record');
+        expect($record)->toHaveKey('id')->not->toHaveKey($column)->not->toHaveKey('$title');
+    }
+    expect(data_get(wire(propsOf(get('/lexicon/terms'), 'ResourcesIndexProps')), 'records.data.0.$title'))->toBe('Dash');
+})->with(['name', 'summary']);
+
+it('names a record by its title where the form has no field for it', function () {
+    $resource = new class extends TermResource
+    {
+        public function slug(): string
+        {
+            return 'terms';
+        }
+
+        public function form(Columns $term): Form
+        {
+            return Form::make([Textarea::make($term->summary)->translatable()]);
+        }
+    };
+    lexicon(resource: $resource::class);
+    $term = newTerm('Dash', ['en' => 'A mark']);
+
+    expect(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit"), 'ResourcesEditProps')), 'record.$title'))->toBe('Dash');
+});
+
+it('names a record by the title that its resource gives it, whatever the form shows', function () {
+    $resource = new class extends TermResource
+    {
+        public function slug(): string
+        {
+            return 'terms';
+        }
+
+        public function recordTitleUsing(Model $record): string
+        {
+            return "Term {$record->getKey()}";
+        }
+
+        public function form(Columns $term): Form
+        {
+            return Form::make([TextInput::make($term->name)->visibleFor('proofread')]);
+        }
+    };
+    lexicon(resource: $resource::class);
+    $term = newTerm('Dash', []);
+
+    expect(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit"), 'ResourcesEditProps')), 'record.$title'))->toBe("Term {$term->id}");
 });

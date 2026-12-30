@@ -25,4 +25,9 @@ final class TermPolicy
     {
         return true;
     }
+
+    public function proofread(): bool
+    {
+        return false;
+    }
 }
