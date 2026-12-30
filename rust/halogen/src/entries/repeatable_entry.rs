@@ -256,7 +256,8 @@ impl RepeatableEntrySpec {
         private_files: PrivateFiles,
         own: Option<&[bool]>,
     ) -> laravel::Result<()> {
-        let entries = resolving(self.item_entries());
+        let entries = self.item_entries();
+        let entries = resolving(&entries, &entries, Operation::View);
         for (index, item) in state.as_array_mut().into_iter().flatten().enumerate() {
             let private_files = match own {
                 Some(own) => PrivateFiles::shown(own.get(index).copied().unwrap_or_default()),
@@ -292,7 +293,7 @@ impl RepeatableEntrySpec {
             let attributes = self.attributes_of(&item)?;
             let mut access = access.clone();
             access.reject(&self.components, &item);
-            let shown = entry_states(entries.iter().copied(), Operation::View, &item, &attributes, &access)?;
+            let shown = entry_states(&entries, &entries, Operation::View, &item, &attributes, &access)?;
             states.push(serde_json::to_value(shown)?);
         }
         Ok(Value::Array(states))

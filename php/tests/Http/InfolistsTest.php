@@ -2,10 +2,16 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Section;
+use Halogen\Http\RecordEntries;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Halogen\Panels;
 use Halogen\Tests\DeskTestCase;
+use Halogen\Tests\Fixtures\Desk\DossierResource;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
@@ -105,6 +111,26 @@ it('loads a lazy section once it is asked for, and with the record in a modal', 
 
     expect(shownIn($page->inertiaProps('resource.infolist.components'), 'Discussion'))->toHaveKey('lazy', 'discussion');
 });
+
+it('shows a column as the entry with HTML renders it, whichever entry shows it', function (bool $isFirst, bool $isLazy) {
+    actingAs(user('admin'));
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('desk'));
+    $post = dossier(['title' => '<p class="lead">Nightly</p>']);
+    $resource = app(PanelResources::class)->get(DossierResource::class);
+    $title = (new Columns(Post::class))->title;
+    $html = TextEntry::make($title)->html();
+    $plain = TextEntry::make($title)->limit(40);
+    $source = $isLazy ? Section::make('Source')->lazy()->schema([$plain]) : $plain;
+    $infolist = Infolist::make($isFirst ? [$html, $source] : [$source, $html]);
+    $read = app(RecordEntries::class);
+
+    expect($read->whole($resource, $infolist, $post)->values->entries['title'])->toBe('<p>Nightly</p>')
+        ->and($read->peek($resource, $infolist, $post, ['title'])->states->values->entries['title'])->toBe('<p>Nightly</p>');
+})->with([
+    'HTML first' => [true, false],
+    'plain first' => [false, false],
+    'plain in a lazy section' => [true, true],
+]);
 
 it('refuses more items than the entry allows', function () {
     actingAs(user('admin'));

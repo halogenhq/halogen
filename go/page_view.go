@@ -103,7 +103,7 @@ type recordActions func(ctx context.Context, what string, named reflect.Type, ur
 
 func (r *resource) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
-	all, inForm := r.resolved.entries.form, true
+	all, inForm := bind.Sharing(r.resolved.entries.form, operation), true
 	if operation == schema.OperationView && r.resolved.entries.infolist != nil {
 		all, inForm = r.resolved.entries.infolist.Entries, false
 	}

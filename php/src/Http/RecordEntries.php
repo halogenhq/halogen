@@ -180,7 +180,7 @@ final readonly class RecordEntries
             && ! in_array($operation, $entry->shown->hiddenOn, true) && $entry->isSeen($shown)));
         $withheld = $this->load($record, $seen);
         $columns = self::columnsOf($seen, fn (string $name): bool => $this->isWithheld($resource, $shown, $entries, $record, $name));
-        $states = $this->read($shown, $seen, $this->values->attributes($record, $columns), fn (): Model => $record, $resource, $record, $withheld);
+        $states = $this->read($shown, $seen, $this->values->attributes($record, $columns), fn (): Model => $record, $resource, $record, $withheld, $operation);
         $peeks = array_filter(array_combine(
             array_map(fn (Entry $entry): string => $entry->name(), $seen),
             array_map(fn (Entry $entry): ?string => $entry instanceof TextEntry ? $this->peeks->url($entry, $record) : null, $seen),
@@ -232,24 +232,26 @@ final readonly class RecordEntries
      * @param  Model|null  $record  The record whose policy says who gets the URL of a file that isn't public.
      * @param  list<string>  $withheld  The entries whose records the user doesn't reach.
      */
-    private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
+    private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = [], ?Operation $operation = null): EntryStates
     {
         $values = $urls = $icons = $maximums = $currencies = [];
         $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), array_filter($entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable)));
         [$held, $locales] = $record === null ? [$held, []] : $this->values->translated($record, $names, $held);
         foreach ($entries as $entry) {
-            $source = $entry->column;
+            $renderer = $entry->renderer($operation);
+            $read = $renderer ?? $entry;
+            $source = $read->column;
             $value = match (true) {
                 in_array($entry->name(), $withheld, true) => null,
-                $entry instanceof RepeatableEntry => $this->items($shown, $entry, $held, $of, $resource, $record),
-                $entry instanceof FileEntry => $this->files->files($resource, $record, $entry, $held[$source->name()] ?? null, $of()),
+                $read instanceof RepeatableEntry => $this->items($shown, $read, $held, $of, $resource, $record),
+                $read instanceof FileEntry => $this->files->files($resource, $record, $read, $held[$source->name()] ?? null, $of()),
                 $source instanceof Computed => $this->values->computed(($source->state)($of())),
-                $entry instanceof ImageEntry => $this->files->images($resource, $record, $entry, $held[$source->name()] ?? null),
+                $read instanceof ImageEntry => $this->files->images($resource, $record, $read, $held[$source->name()] ?? null),
                 $source instanceof Column => $held[$source->name()] ?? null,
                 default => ! $source instanceof Relation && ($holder = $of()) instanceof Model ? $this->values->of($holder, $source) : null,
             };
-            if ($entry instanceof TextEntry && $entry->rendersHtml()) {
-                $value = $this->files->text($resource, $source instanceof Column ? $record : null, $entry, $value);
+            if ($renderer !== null) {
+                $value = $this->files->text($resource, $source instanceof Column ? $record : null, $renderer, $value);
             }
             $values[$entry->name()] = $value;
             if ($entry instanceof IconEntry && $entry->namesIcon()) {

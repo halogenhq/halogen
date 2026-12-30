@@ -11,7 +11,7 @@ use crate::accounts::current_password::takes_password;
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::{ComponentAbility, Decides};
-use crate::entries::{EntrySpec, InfolistAccess, entry_states};
+use crate::entries::{EntrySpec, InfolistAccess, entry_states, resolving};
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord};
 use crate::schema::{self, Operation, Responsive, Visibility, Width};
@@ -160,10 +160,10 @@ impl FormSpec {
         attributes: &Map<String, Value>,
         access: &FieldAccess,
     ) -> laravel::Result<schema::EntryStates> {
-        let entries = self.components.iter().flat_map(|component| component.entries());
+        let entries: Vec<_> = self.entries().collect();
         let access = InfolistAccess::hiding(access.entries.clone());
-        let mut states = entry_states(entries, operation, record, attributes, &access)?;
-        for entry in self.entries() {
+        let mut states = entry_states(&entries, &entries, operation, record, attributes, &access)?;
+        for entry in resolving(&entries, &entries, operation) {
             if let Some(state) = states.values.get_mut(entry.base().name()) {
                 entry.render(state);
             }

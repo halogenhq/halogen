@@ -41,6 +41,9 @@ type Entry struct {
 	// HTML is whether it shows its value as HTML, and File whether its value
 	// is the paths of files.
 	HTML, File bool
+	// RendersHTML is whether the server renders its text as HTML, Markdown
+	// too.
+	RendersHTML bool
 	// Files, when set, is the disk of those files, and FileNames the record's
 	// column that keeps their names, or "".
 	Files     *files.Storage
@@ -158,6 +161,45 @@ type Infolist struct {
 func (i Infolist) ConditionProblem(what string) error {
 	if slices.ContainsFunc(i.Adjustments, func(adjustment Adjustment) bool { return adjustment.ReadsRecord }) {
 		return fmt.Errorf("%s has a component with VisibleWhen or HiddenWhen, which read the record of a View page: show it in the resource's Infolist", what)
+	}
+
+	return nil
+}
+
+// Sharing returns entries, those of one form or infolist, on the page of
+// operation, or on any page without one, where an entry with Markdown or HTML gives its state to every
+// entry of its name, the last of several: a record has one value of a name.
+func Sharing(entries []Entry, operation schema.Operation) []Entry {
+	rendered := map[string]Entry{}
+	for _, entry := range entries {
+		if entry.RendersHTML && !entry.IsHiddenOn(operation) {
+			rendered[entry.Name] = entry
+		}
+	}
+	if len(rendered) == 0 {
+		return entries
+	}
+	shared := slices.Clone(entries)
+	for i, entry := range shared {
+		if from, ok := rendered[entry.Name]; ok {
+			shared[i].State, shared[i].Trend, shared[i].Translatable = from.State, nil, from.Translatable
+			shared[i].Relations, shared[i].RelatedColumn = from.Relations, from.RelatedColumn
+		}
+	}
+
+	return shared
+}
+
+// MarkupProblem says which of entries, those of owner, a form of its own
+// values, shows Markdown or HTML, which only a record's pages render.
+func MarkupProblem(entries []Entry, owner string) error {
+	for _, entry := range entries {
+		if entry.RendersHTML {
+			return fmt.Errorf("%s can't show the %s entry's Markdown or HTML, which only a record's pages render: move the entry out, or show its text", owner, entry.Name)
+		}
+		if err := MarkupProblem(entry.Items, owner); err != nil {
+			return err
+		}
 	}
 
 	return nil

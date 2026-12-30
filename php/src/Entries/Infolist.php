@@ -34,6 +34,7 @@ final class Infolist
             $component->hideWithin(new Shown);
         }
         $this->entries = Entry::within($components);
+        Entry::share($this->entries);
         foreach ([...$this->layouts(), ...$this->entries] as $component) {
             $component->shown->askRecord();
         }

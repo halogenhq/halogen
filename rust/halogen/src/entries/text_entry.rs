@@ -1603,6 +1603,33 @@ mod tests {
     }
 
     #[test]
+    fn a_plain_entry_shows_the_html_that_another_renders_of_its_column() {
+        let html = || TextEntry::new(Post::TITLE).html();
+        let plain = || TextEntry::new(Post::TITLE).limit(40);
+        let stored = json!({ "title": "<p class=\"lead\">Go</p>" });
+        for infolist in [
+            Infolist::new().components((html(), plain())),
+            Infolist::new().components((plain(), html())),
+        ] {
+            assert_eq!(shown(infolist, &stored), json!({ "title": "<p>Go</p>" }));
+        }
+
+        let source = Section::new("Source").lazy().schema((plain(),));
+        let infolist = Infolist::new().components((html(), source));
+        let (record, access) = (record(&Post), InfolistAccess::default());
+        let stored = stored.as_object().unwrap();
+        let states = ready(infolist.spec.lazy_entry_states("source", &record, stored, &access)).unwrap();
+        assert_eq!(Value::Object(states.values), json!({ "title": "<p>Go</p>" }));
+
+        let form = Form::<Post>::new().components((html(), plain()));
+        let states = form
+            .spec
+            .entry_states(Operation::Edit, &record, stored, &FieldAccess::default())
+            .unwrap();
+        assert_eq!(Value::Object(states.values), json!({ "title": "<p>Go</p>" }));
+    }
+
+    #[test]
     fn an_entry_of_a_form_renders_its_text() {
         let form = Form::<Post>::new().components((
             TextEntry::new(Post::TITLE).html(),
