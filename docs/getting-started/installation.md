@@ -42,7 +42,7 @@ List the driver of your [database](../reference/databases.md) in `laravel.Option
 
 :::php
 - PHP 8.4 or later
-- Laravel 13.47 or a later 13 release
+- Laravel 13.49 or a later 13 release
 - PostgreSQL, MySQL, MariaDB or SQLite
 
 Set the `DB_` variables of your `.env` to match your database.

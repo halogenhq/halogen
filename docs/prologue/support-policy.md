@@ -27,7 +27,7 @@ Each minor release of Halogen runs on one minor release of Laravel Rust and Lara
 
 The last column leads to the docs of that release on GitHub. A page there may name the file of a sample instead of showing it. Open the file at the same tag to read the code.
 
-To see which version your application has, run :rust[`cargo tree -p laravel-rust --depth 0`]:go[`go list -m go.laravel.com`]:php[`php artisan --version`]. :rust[If it's older than the one in the table, update Laravel first.]:go[If it's older than the one in the table, update Laravel first.]:php[If it's older than 13.47, update Laravel first.] A :rust[patch]:go[patch]:php[minor or patch] release of Laravel works without a release of Halogen.
+To see which version your application has, run :rust[`cargo tree -p laravel-rust --depth 0`]:go[`go list -m go.laravel.com`]:php[`php artisan --version`]. If it's older than the one in the table, update Laravel first. A :rust[patch]:go[patch]:php[minor or patch] release of Laravel works without a release of Halogen.
 
 ## Browsers [#browsers]
 

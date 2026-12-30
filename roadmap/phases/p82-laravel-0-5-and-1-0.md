@@ -29,7 +29,7 @@
 |---|---|---|
 | Laravel Rust | 0.7.0 | `rust/Cargo.toml`, each `plugins/*/rust/Cargo.toml`, and The Forge's theme and Redirects |
 | Laravel Go | 0.7.0 | the twelve `go.mod` files: the module, The Forge, Redirects, Shop and the eight plugins |
-| Laravel PHP | 13.47 or later | `php/composer.json` |
+| Laravel PHP | 13.49 or later | `php/composer.json` |
 
 **What breaks Halogen.**
 
