@@ -88,7 +88,14 @@ function answer(answers: ApprovalsWrite['answers']) {
         <Teleport v-if="tools" :to="tools">
             <NameTip v-if="messages.length > 0" :name="t('assistant.new')">
                 <template #render="{ props, children }">
-                    <Button variant="ghost" size="icon-sm" :disabled="reading" focusable-when-disabled v-bind="props" @click="startOver">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        :disabled="reading"
+                        focusable-when-disabled
+                        v-bind="props"
+                        @click="startOver"
+                    >
                         <component :is="children" />
                     </Button>
                 </template>
