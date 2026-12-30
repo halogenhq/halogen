@@ -151,6 +151,27 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(screen.queryByRole('group', { name: 'Words' })).toBeNull();
             });
 
+            it('with the HTML of an entry that the server rendered, and any other value as text', async () => {
+                const bio = { component: 'TextEntry', name: 'bio', label: 'Bio', html: true };
+                const speakers = {
+                    component: 'Repeater',
+                    name: 'speakers',
+                    label: 'Speakers',
+                    required: false,
+                    default: [],
+                    columns: {},
+                    children: [text('name', 'Name'), { ...bio, name: 'about', label: 'About' }],
+                };
+                await form.show([text('title', 'Title'), bio, speakers], {
+                    record: { title: 'Hello', bio: '<b>Ada</b>', speakers: [{ name: 'Grace', about: '<b>Grace</b>' }] },
+                });
+                const rendered = await get('group', 'Bio');
+                await waitFor(() => expect(rendered.querySelector('b')?.textContent).toBe('Ada'));
+                const typed = await get('group', 'About');
+                await waitFor(() => expect(said(typed)).toContain('<b>Grace</b>'));
+                expect(typed.querySelector('b')).toBeNull();
+            });
+
             it('as values on the View page', async () => {
                 const repeater = {
                     component: 'Repeater',

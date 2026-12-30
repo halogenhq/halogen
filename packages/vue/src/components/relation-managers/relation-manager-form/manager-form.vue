@@ -92,6 +92,7 @@ const store = useFormStore(() => ({
     operation: operation.value,
     // The table's row isn't the form's record.
     record: loading.value ? undefined : record,
+    hasEntryStates: true,
     endpoint: readOnly ? undefined : endpoint.value,
     live: readOnly ? undefined : live.value,
     locales: form.value.locales,

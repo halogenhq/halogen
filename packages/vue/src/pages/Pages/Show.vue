@@ -138,6 +138,7 @@ const store = useFormStore(() => ({
     components: components.value,
     operation: operation.value,
     record: record ?? undefined,
+    hasEntryStates: true,
     endpoint: endpoint.value,
     // A page authorizes its form's live fields and actions as its submit, which reads the form's state alone.
     live: page.submit ? { url: `${url.value}/form-state` } : undefined,

@@ -90,6 +90,7 @@
         operation,
         // The table's row isn't the form's record.
         record: loading ? undefined : record,
+        hasEntryStates: true,
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
         locales: form.locales,

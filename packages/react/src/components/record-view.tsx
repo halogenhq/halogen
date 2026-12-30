@@ -118,6 +118,7 @@ function ReadOnlyForm({
         components: resource.form.components,
         operation: 'view',
         record,
+        hasEntryStates: true,
         locales: resource.form.locales,
         address: url,
     });

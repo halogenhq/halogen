@@ -49,7 +49,7 @@
         return kept.length > 0 ? Object.fromEntries(kept) : undefined;
     }
     const starting = filled();
-    const store = useFormStore(() => ({ components: form.form.components, operation, record, draft: starting }));
+    const store = useFormStore(() => ({ components: form.form.components, operation, record, hasEntryStates: true, draft: starting }));
     const processing = useFormSelector(store, (state) => state.processing);
     $effect(() => {
         busy = processing.current;

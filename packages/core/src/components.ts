@@ -11,6 +11,7 @@ import type {
     LayoutRelationship,
     Operation,
 } from './contract.gen';
+import { sameItems } from './json';
 
 export const BUILTINS = [
     'TextInput',
@@ -316,6 +317,19 @@ export function shownComponents(components: Component[], operation?: Operation) 
                 component.hiddenOn.includes(operation)
             ),
     );
+}
+
+// `components` for values that the server didn't render: their entries show Markdown and HTML as text.
+/** @internal */
+export function entriesAsText(components: Component[]): Component[] {
+    const shown = components.map((component): Component => {
+        if (!isBuiltin(component) && !isCustomLayout(component)) return component;
+        if (component.component === 'TextEntry' && 'html' in component) return { ...component, html: undefined };
+        if (!('children' in component)) return component;
+        const children = entriesAsText(component.children);
+        return children === component.children ? component : { ...component, children };
+    });
+    return sameItems(shown, components) ? components : shown;
 }
 
 // The fields inside layouts too, built-ins and the host's. Entries write nothing, and the fields of a repeater's items
