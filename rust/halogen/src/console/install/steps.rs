@@ -8,12 +8,11 @@ use laravel::time::Timestamp;
 use super::features::{Feature, IMPORTED_ROWS, Migration, UserKey, WORKFLOWS};
 use super::user::{unset_columns, user_command};
 use super::{
-    CONSOLE, MIGRATIONS, MODELS, PANEL, PANEL_TEST, POLICIES, POLICY, RESOURCES, SKILL, SKILL_SOURCE, USER_COMMAND,
-    USER_MODEL,
+    CONSOLE, MIGRATIONS, MODELS, PANEL, POLICIES, POLICY, RESOURCES, SKILL, SKILL_SOURCE, USER_COMMAND, USER_MODEL,
 };
 use crate::console::edit;
 use crate::console::model::{Crate, Model};
-use crate::console::project::{Edit, Note, Project};
+use crate::console::project::{Edit, Note, PanelModule, Project};
 use crate::renderer::PanelRenderer;
 
 impl Project<'_> {
@@ -64,15 +63,18 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// Writes `tests/panel_boots.rs`, which runs the checks of the panel's boot in a test.
+    /// Writes `tests/admin/panel_boots.rs`, which runs the checks of the panel's boot in a test.
     pub(super) fn panel_test(&self, notes: &mut Vec<Note>) -> Result<(), String> {
-        if !self.exists(PANEL_TEST) {
-            self.write(PANEL_TEST, &self.render("panel.test.rs.stub", &[]))?;
-            notes.push(Note::Done(format!(
-                "Created {PANEL_TEST}, whose `panel_boots` test fails on what would stop the panel from booting."
-            )));
+        let test = self.test_file(&PanelModule::of(None), "panel_boots");
+        // Halogen 0.9 and before wrote it directly in `tests/`.
+        if self.exists(&test) || self.exists("tests/panel_boots.rs") {
+            return Ok(());
         }
-        Ok(())
+        self.write(&test, &self.render("panel.test.rs.stub", &[]))?;
+        notes.push(Note::Done(format!(
+            "Created {test}, whose `panel_boots` test fails on what would stop the panel from booting."
+        )));
+        self.declare_test(&test, notes)
     }
 
     /// Writes the models and the migration of `feature`'s tables, whose `user_id` is a `key`, exports

@@ -4,7 +4,7 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::model::{self, Crate, Declared};
-use super::project::{Flags, Note, PANEL, Project, report};
+use super::project::{Flags, Note, PANEL, PanelModule, Project, report};
 use super::stub::Uses;
 
 /// Create an action of a resource's rows, of its table's selection, or of a page's header, with its
@@ -81,14 +81,14 @@ struct Names {
     user: Named,
 }
 
-/// Writes `src/admin/actions/<name>.rs` and `tests/<name>_action.rs` under the project at `base`, and
+/// Writes `src/admin/actions/<name>.rs` and `tests/admin/<name>_action.rs` under the project at `base`, and
 /// exports the action from the `actions` module of the panel.
 pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags: &Flags) -> Result<Vec<Note>, String> {
     let action = name.studly();
     let snake = action.snake();
     let project = Project { base };
     let file = format!("src/admin/actions/{snake}.rs");
-    let test = format!("tests/{snake}_action.rs");
+    let test = project.test_file(&PanelModule::of(None), &format!("{snake}_action"));
     project.refuse_existing(&file, flags.force)?;
     project.refuse_existing(&test, flags.force)?;
 
@@ -221,6 +221,7 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
     let code = project.render(test_stub, &[&values[..], &[("uses", &test_uses.lines())]].concat());
     project.write(&test, &code)?;
     notes.push(Note::Done(format!("Created {test}.")));
+    project.declare_test(&test, &mut notes)?;
     let records = std::iter::once(user).chain(model).map(|named| named.name.as_str());
     project.check_factories(&krate, &test, records.collect(), &mut notes);
 
@@ -412,7 +413,7 @@ mod tests {
         );
         assert!(project.read("src/admin/mod.rs").contains("pub mod actions;"));
 
-        let test = project.read("tests/publish_action.rs");
+        let test = project.read("tests/admin/publish_action.rs");
         assert!(
             test.contains(
                 "use app::admin::actions::Publish;\nuse app::admin::resources::PostResource;\nuse \
@@ -427,7 +428,7 @@ mod tests {
         );
         assert!(
             notes.contains(&Note::Warn(
-                "tests/publish_action.rs creates its Post records with `Post::factory()`: give Post a factory before you run it."
+                "tests/admin/publish_action.rs creates its Post records with `Post::factory()`: give Post a factory before you run it."
                     .into()
             ))
         );
@@ -476,7 +477,7 @@ mod tests {
             project.read("src/admin/actions/mod.rs"),
             "mod publish_selected;\n\npub use publish_selected::{PublishSelected, PublishSelectedInput};\n"
         );
-        let test = project.read("tests/publish_selected_action.rs");
+        let test = project.read("tests/admin/publish_selected_action.rs");
         assert!(
             test.contains("use app::admin::actions::{PublishSelected, PublishSelectedInput};"),
             "{test}"
@@ -506,7 +507,7 @@ mod tests {
         assert!(action.contains("impl PageAction<SettingsPage> for PurgeCache {"));
         assert!(action.contains("fn definition(definition: ActionDefinition<()>) -> ActionDefinition<()> {"));
         assert!(action.contains("Ability::check(AdminPolicy::view_settings, Some(user), ()).await"));
-        let test = project.read("tests/purge_cache_action.rs");
+        let test = project.read("tests/admin/purge_cache_action.rs");
         assert!(
             test.contains(".call_page_action::<SettingsPage, PurgeCache>(())"),
             "{test}"
@@ -554,7 +555,7 @@ mod tests {
             "{action}"
         );
         assert!(!action.contains("Policy"), "{action}");
-        let test = project.read("tests/share_calendar_action.rs");
+        let test = project.read("tests/admin/share_calendar_action.rs");
         assert!(
             test.contains(".call_page_action::<CalendarPage, ShareCalendar>(ShareCalendarInput { note: None })"),
             "{test}"

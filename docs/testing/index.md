@@ -86,21 +86,43 @@ Add the trait `Halogen\Testing\InteractsWithPanels` to your tests, which gives t
 :::rust
 The browser sometimes asks for one part of a page again. To test such a request, send Inertia's headers and read the answer with `assert_halogen_partial_reload`. Send the panel's `asset_version` in the `x-inertia-version` header, or the panel answers `409`.
 
-Run your tests with `cargo test`. Every helper is in the [reference of `halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/).
+Every helper is in the [reference of `halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/).
 :::
 
 :::go
 Check the status of a response before you read its page. If your application has a `resources/js/pages` directory, Laravel's own `AssertInertia` fails on a page of the panel, because it looks for the page's file there.
 
-Run your tests with `go test ./...`. Every helper is in the [reference of `halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
+Every helper is in the [reference of `halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
 :::
 
 :::php
 The `@var` line tells your editor and PHPStan the type of `$this`. Your tests run without it.
 
 If a page isn't part of a resource, open it by its path in the panel, as in `$this->panel()->get('settings')`. You may also read any response of Laravel's with `HalogenPage::from`.
+:::
 
-Run your tests with `php artisan test`.
+### Running the tests
+
+:::rust
+Run all of your tests with `cargo test`. The commands of Halogen put the tests of the admin panel in `tests/admin/`, with a line for each file in its `main.rs`. Cargo builds the directory as one program with the name `admin`. To run a single file, name it after the program:
+
+```sh
+cargo test --test admin orders
+```
+
+The tests of another panel are in a directory of its own, such as `tests/wholesale/`. If you have a `tests/admin.rs` already, the directory is `tests/admin_panel/`, because Cargo needs a name of its own for each program.
+
+Your tests may be files directly in `tests/` too. Cargo builds each of those as a program of its own, which holds your application, Halogen and Laravel again. Many of them take more time to build and more space on your disk, so put a test of the panel in `tests/admin/` and add its line to `main.rs`, as in `mod orders;`.
+
+These programs are in `target/`, with everything else that Cargo builds and the debug information of your code. To empty the directory, run `cargo clean`. The next build then compiles every crate again. How much debug information you keep is a choice of the [profile](https://doc.rust-lang.org/cargo/reference/profiles.html#debug) in your `Cargo.toml`. Cargo's guide to [build performance](https://doc.rust-lang.org/cargo/guide/build-performance.html) compares the choices. An application from `laravel new` starts with the one that it recommends.
+:::
+
+:::go
+Run your tests with `go test ./...`. To run a single test, name it with `-run`, as in `go test ./tests -run TestOrders`.
+:::
+
+:::php
+Run your tests with `php artisan test`. To run a single file, name it with `--filter`, as in `php artisan test --filter=PendingOrdersTest`.
 :::
 
 ## Testing as each role
@@ -135,7 +157,7 @@ If your application has several panels, choose one by its ID, as in `$this->pane
 
 :rust[Halogen checks your panel when your application starts.]:go[Halogen checks your panel when your application starts.]:php[One test can check everything that your panel declares.] It finds mistakes such as two resources with the same address, or a filter on a column that doesn't exist. The installer writes this test for you:
 
-::include[../../rust/examples/shop/tests/panel_boots.rs#test-and-deploy/set-up-tests/smoke-tests-3]{meta='title="tests/panel_boots.rs"'}
+::include[../../rust/examples/shop/tests/admin/panel_boots.rs#test-and-deploy/set-up-tests/smoke-tests-3]{meta='title="tests/admin/panel_boots.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/set-up-tests/smoke-tests/tests/panel_test.go#test-and-deploy/set-up-tests/smoke-tests-3]{meta='title="tests/panel_test.go"'}
 

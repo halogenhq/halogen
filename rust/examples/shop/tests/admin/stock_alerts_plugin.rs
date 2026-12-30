@@ -67,7 +67,7 @@ async fn the_notice_counts_the_products_that_run_low(
         .assert_halogen()
         .assert_render_hook_props(
             "StockAlertsNotice",
-            include_str!("../resources/js/halogen/stock-alerts-notice.schema.json"),
+            include_str!("../../resources/js/halogen/stock-alerts-notice.schema.json"),
         )
         .await;
     assert_eq!(props["count"], 1);

@@ -92,11 +92,11 @@ For another database, add `--no-default-features --features mysql` or `--feature
 
 | Target | What it checks |
 |---|---|
-| `panel_boots` | The panel's configuration |
+| `admin` | The panel's configuration, and Stock alerts |
 | `smoke` | The cases of `conformance/http/smoke`, which every Shop answers, one test for each |
 | `samples` | The cases of `conformance/http/samples`, for the samples that need a database |
 | `mark_as_shipped`, `customer_view`, `product_view`, `schema_snapshots`, `filter_options`, `related_records`, `related_values` | The tutorial's examples and the features that the docs show |
-| `stock_alerts_plugin`, `plugin_crate` | Stock alerts, and the tests of a plugin crate |
+| `plugin_crate` | The tests of a plugin crate |
 | `compile_fail` | The rejected samples. The errors are those of the toolchain that `rust/rust-toolchain.toml` pins. `TRYBUILD=overwrite` writes them again |
 | Doctests | The Rust samples of the repository's README and of the `halogen` crate's |
 | `samples` of a docs crate | The test samples of its section |

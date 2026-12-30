@@ -279,15 +279,12 @@ fn target(base: &Path, model: &str, options: &Options) -> Result<Target, String>
     {
         return Err(format!("{name} has no `{title}` column to label its records."));
     }
+    let project = Project { base };
     let target = Target {
         found,
         resource: panel.file(&format!("resources/{module}.rs")),
-        test: match &panel.id {
-            None => format!("tests/{module}_resource.rs"),
-            Some(_) => format!("tests/{}_{module}_resource.rs", panel.name),
-        },
+        test: project.test_file(&panel, &module),
     };
-    let project = Project { base };
     project.refuse_existing(&target.resource, options.force)?;
     project.refuse_existing(&target.test, options.force)?;
     Ok(target)
@@ -302,8 +299,8 @@ struct Policy {
 
 /// Writes `resources/<plural>.rs` of the panel's module for `model` under the project at `base`, and registers
 /// it. It also writes a relation manager for each of the model's relations that list their records, and
-/// `tests/<plural>_resource.rs`, the resource's smoke test, or for a panel beside the admin
-/// panel, `tests/<panel>_<plural>_resource.rs`, which lists a record.
+/// `tests/<panel>/<plural>.rs`, the resource's smoke test, or for a panel beside the admin panel, a
+/// test that lists a record.
 pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
     let Options {
         record_title_attribute,
@@ -549,6 +546,7 @@ impl Project<'_> {
         );
         self.write(file, &code)?;
         notes.push(Note::Done(format!("Created {file}.")));
+        self.declare_test(file, notes)?;
         if policy.is_closed {
             notes.push(Note::Warn(format!(
                 "It is ignored while `{model}Policy` refuses everyone: write the policy, then remove \
@@ -710,7 +708,7 @@ mod tests {
             "use halogen::Panel;\n\npub struct BackOffice;\n\npub fn panel() -> Panel<User> {\n    \
              Panel::new(AdminPolicy::view_panel).id::<BackOffice>()\n}\n",
         );
-        project.write("tests/tags_resource.rs", "// the admin panel's\n");
+        project.write("tests/admin/tags.rs", "// the admin panel's\n");
         let admin = project.read(PANEL);
 
         let options = Options {
@@ -728,7 +726,7 @@ mod tests {
         assert!(panel.contains("pub mod resources;"), "{panel}");
         assert!(panel.contains(".resource::<resources::TagResource>()"), "{panel}");
         assert_eq!(project.read(PANEL), admin);
-        let test = project.read("tests/back_office_tags_resource.rs");
+        let test = project.read("tests/back_office/tags.rs");
         assert!(
             test.contains("use app::back_office::BackOffice;\nuse app::back_office::resources::TagResource;\n"),
             "{test}"
@@ -804,6 +802,37 @@ mod tests {
     }
 
     #[test]
+    fn the_tests_of_a_panel_are_modules_of_one_program() {
+        let project = blog();
+        project.write("src/models/tag.rs", TAG);
+        let make = |model| make(&project.0, model, &FORCE).unwrap();
+        let main = "tests/admin/main.rs";
+
+        make("Tag");
+        assert_eq!(project.read(main), "mod tags;\n");
+        project.write(main, "mod support;\nmod tags;\n");
+        make("User");
+        make("Tag");
+        assert_eq!(project.read(main), "mod support;\nmod tags;\nmod users;\n");
+
+        project.write(main, "mod support\n");
+        let notes = make("Tag");
+        assert_eq!(project.read(main), "mod support\n");
+        assert!(
+            notes.contains(&Note::Snippet(
+                format!("Declare the module in {main}"),
+                "mod tags;".to_owned()
+            )),
+            "{notes:?}"
+        );
+
+        // Cargo refuses `tests/admin.rs` and `tests/admin/main.rs` together.
+        project.write("tests/admin.rs", "");
+        make("Tag");
+        assert_eq!(project.read("tests/admin_panel/main.rs"), "mod tags;\n");
+    }
+
+    #[test]
     fn generates_and_registers_a_resource() {
         let project = blog();
         project.write("src/models/tag.rs", TAG);
@@ -845,7 +874,7 @@ mod tests {
             "No form field for `rank`: the generator writes no field for its type, so add one by hand if you need it."
                 .to_owned()
         )));
-        let test = project.read("tests/tags_resource.rs");
+        let test = project.read("tests/admin/tags.rs");
         assert!(
             test.contains("use app::admin::resources::TagResource;\nuse app::models::{Tag, User};\n"),
             "{test}"
@@ -862,7 +891,7 @@ mod tests {
         );
         assert!(
             notes.contains(&Note::Warn(
-                "tests/tags_resource.rs creates its Tag records with `Tag::factory()`: give Tag a factory before you run it."
+                "tests/admin/tags.rs creates its Tag records with `Tag::factory()`: give Tag a factory before you run it."
                     .to_owned()
             ))
         );
@@ -884,7 +913,7 @@ mod tests {
         assert!(!lacks_policy(&project.0, "Tag"));
         let policy = project.read("src/policies/tag.rs");
         assert_eq!(policy.matches("-> bool {\n        true\n").count(), 5, "{policy}");
-        assert!(!project.read("tests/tags_resource.rs").contains("#[ignore"));
+        assert!(!project.read("tests/admin/tags.rs").contains("#[ignore"));
         assert!(notes.contains(&Note::Warn(
             "Created src/policies/tag.rs, which lets every panel user view, create, update and delete tags: narrow it \
              to your rules before you deploy."
@@ -1128,8 +1157,8 @@ mod tests {
                 "#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name)]"
             )
         );
-        assert!(project.exists("tests/posts_resource.rs") && project.exists("tests/tags_resource.rs"));
-        assert!(!project.exists("tests/users_resource.rs"), "the users have a resource");
+        assert!(project.exists("tests/admin/posts.rs") && project.exists("tests/admin/tags.rs"));
+        assert!(!project.exists("tests/admin/users.rs"), "the users have a resource");
         assert!(
             notes.contains(&Note::Done("Created src/admin/resources/tags.rs.".to_owned())),
             "{notes:?}"

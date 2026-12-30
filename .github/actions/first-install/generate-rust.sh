@@ -38,12 +38,13 @@ laravel migrate
 laravel make:halogen-resource Visit 2>&1 | tee "$RUNNER_TEMP/visits.txt"
 grep 'laravel make:halogen-resource User' "$RUNNER_TEMP/visits.txt"
 # Its test needs a factory, and the panel's own tests boot the panel.
-rm tests/visits_resource.rs
+rm tests/admin/visits.rs
+sed -i '/^mod visits;$/d' tests/admin/main.rs
 
 laravel make:halogen-resource User
 # The tests of the resource need a policy that lets them in.
 sed -i 's/^        false$/        true/' src/policies/user.rs
-sed -i '/^#\[ignore = /d' tests/users_resource.rs
+sed -i '/^#\[ignore = /d' tests/admin/users.rs
 "$(dirname "$0")/verify-email.sh"
 
 # One build runs the rest.

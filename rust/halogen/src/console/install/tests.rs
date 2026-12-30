@@ -126,9 +126,10 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
     // The panel's own home shows until the application has a dashboard.
     assert!(!project.exists("src/admin/dashboard.rs"));
     assert_eq!(
-        project.read(PANEL_TEST),
+        project.read("tests/admin/panel_boots.rs"),
         project.project().render("panel.test.rs.stub", &[])
     );
+    assert_eq!(project.read("tests/admin/main.rs"), "mod panel_boots;\n");
     assert_eq!(
         project.read(CONSOLE),
         "mod inspire;\nmod make_halogen_user;\n\nuse laravel::schedule::{self, Schedule};\n"
@@ -177,6 +178,7 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
         CONSOLE,
         USER_COMMAND,
         MANIFEST,
+        "tests/admin/main.rs",
     ];
     let installed = files.map(|file| project.read(file));
     let notes = install(&project, Options::default());
@@ -218,6 +220,16 @@ fn adds_the_panel_to_existing_providers_and_policies() {
             .iter()
             .any(|note| matches!(note, Note::Warn(warning) if warning.contains("lets every user")))
     );
+}
+
+#[test]
+fn leaves_the_panels_test_of_an_older_install_where_it_is() {
+    let project = skeleton();
+    project.write("tests/panel_boots.rs", "// mine\n");
+
+    install(&project, Options::default());
+
+    assert!(!project.exists("tests/admin"));
 }
 
 #[test]

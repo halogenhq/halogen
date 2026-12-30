@@ -25,7 +25,6 @@ const MODELS: &str = "src/models/mod.rs";
 const MIGRATIONS: &str = "database/migrations";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
-const PANEL_TEST: &str = "tests/panel_boots.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
 const SKILLS: &str = ".agents/skills";
 const QUICKSTART: &str = "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart";

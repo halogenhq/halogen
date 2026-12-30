@@ -27,7 +27,7 @@ A report starts with `the panel at` and the panel's path, then `can't boot`. For
 
 The installer writes a test that starts the panel. It shows you the same report before you deploy:
 
-::include[../../rust/examples/shop/tests/panel_boots.rs#reference/boot-errors/2]{meta='title="tests/panel_boots.rs"'}
+::include[../../rust/examples/shop/tests/admin/panel_boots.rs#reference/boot-errors/2]{meta='title="tests/admin/panel_boots.rs"'}
 
 ## Compile errors [#compile-errors]
 
