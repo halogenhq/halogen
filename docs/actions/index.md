@@ -536,7 +536,7 @@ Use lowercase letters, digits and hyphens. :rust[An invalid ID doesn't compile.]
 
 You may run an action in a test as one of your users. This test ships an order and checks the message:
 
-::include[../../rust/examples/shop/docs/actions/tests/samples/index.rs#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_action.rs"'}
+::include[../../rust/examples/shop/docs/actions/tests/samples/index.rs#actions/index/write-an-action-5]{meta='title="tests/admin/mark_as_shipped_action.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/index/tests/mark_as_shipped_test.go#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_test.go"'}
 

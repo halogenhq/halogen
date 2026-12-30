@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Laravel Rust:** The commands write the tests of a panel as one program, `tests/admin/`, instead of a program for each file, which keeps `target/` smaller. [Existing tests](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10#tests-of-one-panel-in-one-program) work as they are.'
+time: 2026-12-30T08:00:00.000000+07:00

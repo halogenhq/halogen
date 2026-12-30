@@ -104,7 +104,7 @@ Some mistakes only show when the whole panel is put together, such as two resour
 
 :rust[If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](../reference/error-messages.rust.md) lists them. A test runs the same check, so you find out before you deploy:]:go[If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](../reference/error-messages.rust.md) lists them. A test runs the same check, so you find out before you deploy:]:php[While `APP_DEBUG` is on, a panel with a problem shows an error that says what to change. In production, the check is off. The test that the installer writes runs it, so you find out before you deploy:]
 
-::include[../../rust/examples/shop/tests/panel_boots.rs#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_boots.rs"'}
+::include[../../rust/examples/shop/tests/admin/panel_boots.rs#getting-started/how-it-works/type-safety-8]{meta='title="tests/admin/panel_boots.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/type-safety/tests/panel_test.go#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_test.go"'}
 

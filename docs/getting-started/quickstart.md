@@ -159,7 +159,7 @@ The policy is also asked when a request arrives, so nobody can delete the produc
 
 The generated test opens the list and the form, and creates, edits and deletes a product:
 
-::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial.rs#getting-started/tutorial/quickstart-7]{meta='title="tests/products_resource.rs"'}
+::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial.rs#getting-started/tutorial/quickstart-7]{meta='title="tests/admin/products.rs"'}
 
 ::include[../../go/examples/shop/admin/products_test.go#getting-started/tutorial/quickstart-7]{meta='title="admin/products_test.go"'}
 
@@ -173,7 +173,7 @@ Run it:
 
 :::rust
 ```sh
-cargo test --test products_resource
+cargo test --test admin products
 ```
 :::
 
