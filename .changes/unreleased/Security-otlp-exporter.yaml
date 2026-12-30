@@ -1,0 +1,3 @@
+kind: Security
+body: '**Laravel Go:** Halogen requires version 1.48.0 of the OpenTelemetry trace exporters, which Laravel brings. It fixes [GHSA-49pp-h3pg-v763](https://github.com/advisories/GHSA-49pp-h3pg-v763), [GHSA-fjhj-hvgg-j937](https://github.com/advisories/GHSA-fjhj-hvgg-j937) and [GHSA-g3pw-h497-xqr9](https://github.com/advisories/GHSA-g3pw-h497-xqr9).'
+time: 2026-12-30T12:35:00.000000+07:00
