@@ -27,6 +27,7 @@ use crate::form::{
 };
 use crate::model_database::is_null;
 use crate::resource::{BoxFuture, ErasedRecord};
+use crate::table::option_text;
 use crate::tenancy::ownership::owner_of;
 
 /// The condition that keeps the records of a model out of the trash of its resource in the panel, or
@@ -49,15 +50,15 @@ struct One {
 }
 
 impl ChildFact {
-    pub(super) fn name(&self) -> &'static str {
+    pub(in crate::resource) fn name(&self) -> &'static str {
         self.name
     }
 
-    pub(super) fn path(&self) -> &'static str {
+    pub(in crate::resource) fn path(&self) -> &'static str {
         self.path
     }
 
-    pub(super) fn nested_children(&self) -> &[Self] {
+    pub(in crate::resource) fn nested_children(&self) -> &[Self] {
         &self.nested
     }
 
@@ -115,6 +116,19 @@ impl ChildFact {
     ) -> laravel::Result<Vec<(ErasedRecord<'static>, Value)>> {
         let untrashed = untrashed(field.related_model()).await?;
         self.records.load(parent, field, untrashed, lock).await
+    }
+
+    // The related records of `parent` that the field edits, each with its key as an item carries it.
+    pub(in crate::resource) async fn keyed(
+        &self,
+        parent: &ErasedRecord<'_>,
+        field: &HasMany,
+        untrashed: Untrashed,
+    ) -> laravel::Result<Vec<(Option<String>, ErasedRecord<'static>)>> {
+        let records = self.kept(parent, field, untrashed, false).await?.into_iter();
+        Ok(records
+            .map(|(record, json)| (option_text(&json[field.key()]), record))
+            .collect())
     }
 
     // Whether the related record that `parent` has is in the trash, once `load_one` found none.

@@ -23,6 +23,8 @@ pub struct ErasedRecord<'a> {
     peeks: Option<Arc<BTreeMap<&'static str, String>>>,
     // Whether the entries show the URLs of its private files.
     private_files: bool,
+    // Whether they show those of each related record that a repeatable entry repeats, by the entry's name.
+    item_files: Option<Arc<BTreeMap<&'static str, Vec<bool>>>>,
 }
 
 enum Held<'a> {
@@ -40,6 +42,7 @@ impl<'a> ErasedRecord<'a> {
             trends: None,
             peeks: None,
             private_files: true,
+            item_files: None,
         }
     }
 
@@ -52,6 +55,7 @@ impl<'a> ErasedRecord<'a> {
             trends: None,
             peeks: None,
             private_files: true,
+            item_files: None,
         }
     }
 
@@ -173,6 +177,16 @@ impl<'a> ErasedRecord<'a> {
         self.private_files
     }
 
+    pub(crate) fn with_item_files(mut self, item_files: BTreeMap<&'static str, Vec<bool>>) -> Self {
+        self.item_files = (!item_files.is_empty()).then(|| Arc::new(item_files));
+        self
+    }
+
+    // What the related records' own policy says of each item of the entry `name`, where a resource has one.
+    pub(crate) fn item_files(&self, name: &str) -> Option<&[bool]> {
+        self.item_files.as_ref()?.get(name).map(Vec::as_slice)
+    }
+
     // The URL of the peek of the entry `name`.
     pub(crate) fn peek(&self, name: &str) -> Option<&str> {
         self.peeks.as_ref()?.get(name).map(String::as_str)
@@ -187,6 +201,7 @@ impl<'a> ErasedRecord<'a> {
             trends: self.trends.clone(),
             peeks: self.peeks.clone(),
             private_files: self.private_files,
+            item_files: self.item_files.clone(),
         }
     }
 

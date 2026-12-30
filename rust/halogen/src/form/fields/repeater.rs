@@ -29,6 +29,7 @@ use crate::model_column::ModelColumn;
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{self, Alignment, FormTransform};
+use crate::table::option_text;
 
 /// How many items a [`Repeater`] processes by default, as Filament's.
 pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
@@ -1368,6 +1369,8 @@ pub(crate) struct ItemField<'a> {
     pub(crate) path: String,
     pub(crate) item: String,
     pub(crate) values: &'a Map<String, Value>,
+    /// The related record whose value it is, or whose list holds it.
+    pub(crate) related: Option<RelatedKey>,
     // The item whose list holds this one: none in a list of the form's own.
     around: Option<Arc<ItemAround<'a>>>,
 }
@@ -1375,7 +1378,21 @@ pub(crate) struct ItemField<'a> {
 struct ItemAround<'a> {
     item: String,
     values: &'a Map<String, Value>,
+    related: Option<RelatedKey>,
     around: Option<Arc<ItemAround<'a>>>,
+}
+
+/// Which of the related records that a form edits one is: the field and the key of each from the form to it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct RelatedKey(Arc<[(String, String)]>);
+
+impl RelatedKey {
+    /// The one record of a layout has no key.
+    pub(crate) fn new(around: Option<&Self>, field: &str, has_many: &HasMany, key: Option<String>) -> Self {
+        let key = key.filter(|_| !has_many.is_one()).unwrap_or_default();
+        let outer = around.map_or(&[][..], |around| &around.0);
+        Self(outer.iter().cloned().chain([(field.to_owned(), key)]).collect())
+    }
 }
 
 impl<'a> ItemField<'a> {
@@ -1472,9 +1489,18 @@ fn collect_item_fields<'a>(
                 Some(around) => format!("{}.{}", around.item, field.name()),
                 None => field.name().to_owned(),
             };
+            let around_it = around.and_then(|around| around.related.as_ref());
+            let related = match items.has_many() {
+                Some(has_many) => {
+                    let key = item_values.get(has_many.key()).and_then(option_text);
+                    Some(RelatedKey::new(around_it, field.name(), has_many, key))
+                }
+                None => around_it.cloned(),
+            };
             let item = Arc::new(ItemAround {
                 item: items.item_path(&list, index),
                 values: item_values,
+                related: related.clone(),
                 around: around.cloned(),
             });
             for item_field in keep(kind.form.fields().collect()) {
@@ -1483,6 +1509,7 @@ fn collect_item_fields<'a>(
                     path: format!("{kind_path}{}", item_field.name()),
                     item: item.item.clone(),
                     values: item_values,
+                    related: related.clone(),
                     around: around.cloned(),
                 });
             }

@@ -43,7 +43,7 @@ impl<M> From<EntryRelation<M>> for EntryRelationSpec {
 }
 
 /// The items that a [`RepeatableEntry`](super::RepeatableEntry) repeats its entries for.
-pub(super) trait Items {
+pub(super) trait Items: Send + Sync {
     fn len(&self) -> usize;
 
     fn item<'a>(&'a self, entry: &'a str, index: usize) -> ErasedRecord<'a>;
