@@ -372,7 +372,8 @@ describe('what an item reads of the forms around it', () => {
 });
 
 describe('an entry with HTML', () => {
-    const entry = (props: object = {}) => ({ component: 'TextEntry', name: 'bio', label: 'Bio', ...props }) as Component;
+    const entry = (props: object = {}) =>
+        ({ component: 'TextEntry', name: 'bio', label: 'Bio', ...props }) as Component;
     const html = entry({ html: true });
     const section = (children: Component[]) => ({ component: 'Section', heading: 'Bio', children }) as Component;
     const repeated = (children: Component[]) =>
@@ -389,7 +390,8 @@ describe('an entry with HTML', () => {
 
     it('shows text beside a field of its name that shows on the page of its record', () => {
         const drawn = (field: object, entryStatesOn: Operation, shown = html) =>
-            open({ components: [text('bio', field), shown], operation: 'view', record, entryStatesOn }).form().components[1];
+            open({ components: [text('bio', field), shown], operation: 'view', record, entryStatesOn }).form()
+                .components[1];
         expect(drawn({}, 'edit')).toEqual(entry());
         expect(drawn({ hiddenOn: ['edit'] }, 'edit')).toBe(html);
         expect(drawn({}, 'view')).toBe(html);
@@ -397,10 +399,21 @@ describe('an entry with HTML', () => {
         expect(drawn(hidden, 'edit', entry({ html: true, ...hidden }))).toEqual(entry(hidden));
     });
 
-    it('shows text in an item, whatever the form holds', () => {
-        const speakers = { component: 'Repeater', name: 'speakers', label: 'Speakers', children: [text('bio'), html] };
-        const { session } = open({ components: [speakers as Component], record, entryStatesOn: 'edit' });
-        expect(session.item('speakers', 0).getSnapshot().components).toEqual([text('bio'), entry()]);
+    it('shows text in an item and in a related record, whatever the form holds', () => {
+        const holding = (children: Component[]) =>
+            [
+                { component: 'Repeater', name: 'speakers', label: 'Speakers', children },
+                {
+                    component: 'Builder',
+                    name: 'parts',
+                    label: 'Parts',
+                    blocks: [{ name: 'talk', label: 'Talk', children }],
+                },
+                { component: 'Group', relationship: { name: 'host', label: 'Host', key: 'id' }, children },
+            ] as Component[];
+        const { session, form } = open({ components: holding([html]), record, entryStatesOn: 'edit' });
+        expect(form().components).toEqual(holding([entry()]));
+        expect(session.item('speakers', 0).getSnapshot().components).toEqual([entry()]);
     });
 });
 
