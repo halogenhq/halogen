@@ -33,7 +33,7 @@
 - **Provider support (D60).** Count T56.17 as decided while U41 is open. The ledger records both MCP servers as stable (D68).
 - **Blocked tasks (D38).** For each task still waiting on an upstream ask, the maintainer decides whether 1.0 waits for it or ships it as a documented limitation; a limitation is stated on the docs page of its feature, and the task stays `blocked` in its phase, which the ledger then counts as decided.
 - **The Backlog.** Each row is taken by a phase and done, or kept for after 1.0 by the maintainer's decision, written on its row.
-- **The schema.** P18 T18.6 has re-frozen schema v1: `conformance/corpus/v1.sha256` matches the corpus, and builder parity and the contract's suites pass in Rust and in whatever Go builds.
+- **The schema.** P18 T18.6 has re-frozen schema v1: the corpus matches its checksums, and builder parity and the contract's suites pass in Rust and in whatever Go builds.
 - **The demo's coverage.** P43 T43.10 is done: every feature in the coverage map has its place, and each "Not placed" row says why.
 
 **T21.2 notes**

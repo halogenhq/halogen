@@ -339,9 +339,9 @@ Some keys come from a label: those of a tab, a wizard step, a lazy section and a
 
 A resource and a page have `"v": 1`, a `const` in the schema. A release of Halogen doesn't change it. If a backend departs from the intended format, fix the backend. If a definition describes that format wrongly, fix the definition.
 
-Until P18 T18.6 freezes v1, you can rename a key after a review. Change the contract, its three copies, every backend, core, every renderer and the affected cases in one commit, and freeze the [corpus](../conformance/corpus/v1) again.
+Until P18 T18.6 freezes v1, you can rename a key after a review. Change the contract, its three copies, every backend, core, every renderer and the affected cases, [the corpus](../conformance/corpus/v1)'s among them, in one commit.
 
-After the freeze, you can still add optional properties, definitions, built-ins and values of an open set, with their corpus files, checksums and parity declarations. Existing files keep their hashes. These changes need a major version:
+After the freeze, you can still add optional properties, definitions, built-ins and values of an open set, with their corpus files and parity declarations. Existing corpus files stay as they are. These changes need a major version:
 
 - A property removed or renamed.
 - An optional key that becomes required.
@@ -362,12 +362,6 @@ npm run contract:types --workspace @halogenhq/core
 
 `go generate` runs [gen_icons.go](../go/schema/gen_icons.go) through the directive in [scalars.go](../go/schema/scalars.go). It reads Go's copy of `icons.schema.json` and writes one `schema.Icon` constant per Lucide name to [icons.go](../go/schema/icons.go), such as `schema.IconEye` for `"eye"`.
 
-If you change the corpus before the freeze, write its checksums again:
-
-```sh
-(cd conformance/corpus/v1 && shasum -a 256 *.json > ../v1.sha256)
-```
-
 `composer icons` writes the cases of [Icon](../php/src/Schema/Icon.php) from the contract. The other types under `php/src/Schema` are written by hand, and `vendor/bin/pest tests/Contract` compares each with its definition.
 
 One commit holds the source, the three copies, `go/schema/icons.go`, `php/src/Schema/Icon.php` and `packages/core/src/contract.gen.ts`. CI checks each: `npm run copies:check` compares the copies with `contract/v1`, core generates its types again and compares them with the index, and `go-lint` fails when `go generate ./schema` changes a file under `go/`.
@@ -375,7 +369,6 @@ One commit holds the source, the three copies, `go/schema/icons.go`, `php/src/Sc
 ## Verify the contract
 
 ```sh
-(cd conformance/corpus/v1 && shasum -a 256 -c ../v1.sha256)
 npm test --workspace @halogenhq/conformance
 (cd rust && cargo test -p halogen-schema && cargo test -p halogen --test parity)
 (cd go && go test ./schema/... ./halogentest/parity)

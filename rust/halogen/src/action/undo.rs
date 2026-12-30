@@ -57,8 +57,7 @@ pub(crate) struct PendingUndo {
     resource: String,
     records: Vec<UndoRecord>,
     restores: Vec<String>,
-    // In seconds since the epoch. An undo that 0.5.0 offered has none.
-    #[serde(default)]
+    // In seconds since the epoch.
     expires_at: i64,
     // The assistant's call that offered it.
     #[serde(default)]
