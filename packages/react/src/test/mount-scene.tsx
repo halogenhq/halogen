@@ -9,7 +9,7 @@ import { toaster } from '@/components/toaster';
 import { appOptions } from '@/lib/panel-app';
 
 // The components read the scene's page through `usePage`.
-const page: ScenePage = { component: 'Halogen/Dashboard', url: '/admin', props: {} };
+const page: ScenePage = { component: 'Halogen/Dashboard', url: '/admin', props: {}, flash: {} };
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),

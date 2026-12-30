@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { h, type FunctionalComponent } from 'vue';
 import SceneView from '../../preview/scene-view.vue';
+import IdlePrompt from '@/components/idle-prompt.vue';
 import PasswordConfirmationPrompt from '@/components/password-confirmation-prompt.vue';
 import { toaster } from '@/components/toaster.vue';
 import Toasts from '@/components/toasts.vue';
@@ -41,11 +42,16 @@ afterEach(() => {
 // pages draw it with (`preview/scene-view.vue`), beside the app's toasts, on a page without a server. A
 // notification's scene has its own toaster, which the app's would double.
 export async function mount(scene: Scene, container: HTMLElement) {
-    const { component, url, props } = scenePage(scene);
+    const { component, url, props, flash } = scenePage(scene);
     showPage(url, props);
-    page.component = component;
+    Object.assign(page, { component, flash });
     const hasToaster = isScene(scene, 'notification');
-    const parts = () => [h(SceneView, { scene }), hasToaster ? null : h(Toasts), h(PasswordConfirmationPrompt)];
+    const parts = () => [
+        h(SceneView, { scene }),
+        hasToaster ? null : h(Toasts),
+        h(IdlePrompt),
+        h(PasswordConfirmationPrompt),
+    ];
     await render(parts, container);
     return () => {
         toaster.dismiss();
