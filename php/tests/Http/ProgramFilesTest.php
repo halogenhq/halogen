@@ -18,11 +18,6 @@ use function Pest\Laravel\actingAs;
 
 uses(RosterTestCase::class);
 
-beforeEach(function () {
-    $this->editor = WireTestCase::editor('admin');
-    $this->token = WireTestCase::token($this->editor, 'roster');
-});
-
 function keptPng(string $letter, string $directory = 'speakers', string $disk = 'local'): string
 {
     $path = kept($directory, $letter, 'png');
@@ -47,10 +42,12 @@ function sendRoster(string $token, Festival $festival, array $values): TestRespo
 }
 
 it('refuses a list that comes back without saying which item keeps its private file', function () {
+    /** @var RosterTestCase $this */
     $photo = keptPng('a');
     $speakers = [['name' => 'Ada', 'photo' => $photo, 'photo_name' => 'Ada.png'], ['name' => 'Grace', 'photo' => null, 'photo_name' => null]];
     $festival = festival(['speakers' => $speakers]);
 
+    /** @var list<array<string, mixed>> $read */
     $read = roster($this->token, $festival)->assertJsonPath('speakers.0.photo', null)->json('speakers');
     foreach ([$read, array_reverse($read), [['name' => 'Ada'], ['name' => 'Alan', 'photo' => null]]] as $sent) {
         $sent[1]['name'] = 'Alan';
@@ -62,6 +59,7 @@ it('refuses a list that comes back without saying which item keeps its private f
 });
 
 it('removes a private file of a list\'s item where the script says so', function () {
+    /** @var RosterTestCase $this */
     [$ada, $grace] = [keptPng('a'), keptPng('b')];
     $festival = festival(['speakers' => [['name' => 'Ada', 'photo' => $ada], ['name' => 'Grace', 'photo' => $grace]]]);
 
@@ -74,9 +72,11 @@ it('removes a private file of a list\'s item where the script says so', function
 });
 
 it('takes null for the files of a list that holds no private one', function () {
+    /** @var RosterTestCase $this */
     $portrait = keptPng('a', 'portraits', 'public');
     $festival = festival(['speakers' => [['name' => 'Ada', 'photo' => null]], 'sections' => [['type' => 'portrait', 'data' => ['name' => 'Ada', 'photo' => $portrait]]]]);
 
+    /** @var array{speakers: list<array<string, mixed>>, sections: list<array{type: string, data: array<string, mixed>}>} $read */
     $read = roster($this->token, $festival)->json();
     $read['speakers'][0]['name'] = 'Grace';
     $read['sections'][0]['data']['name'] = 'Grace';
@@ -88,28 +88,35 @@ it('takes null for the files of a list that holds no private one', function () {
 });
 
 it('keeps the private file of each related record that comes back, wherever it is in the list', function () {
+    /** @var RosterTestCase $this */
     [$doors, $talk] = [keptPng('a', 'posters'), keptPng('b', 'posters')];
     $festival = festival();
     $festival->slots()->create(['title' => 'Doors', 'poster' => $doors]);
     $festival->slots()->create(['title' => 'Talk', 'poster' => $talk]);
 
-    $slots = array_reverse(roster($this->token, $festival)->assertJsonPath('slots.*.poster', [null, null])->json('slots'));
+    /** @var list<array<string, mixed>> $read */
+    $read = roster($this->token, $festival)->assertJsonPath('slots.*.poster', [null, null])->json('slots');
+    $slots = array_reverse($read);
     $slots[1]['title'] = 'Doors open';
     sendRoster($this->token, $festival, ['slots' => [['title' => 'Coffee', 'poster' => null], ...$slots]])->assertOk();
     expect($festival->slots()->pluck('poster', 'title')->all())->toBe(['Doors open' => $doors, 'Talk' => $talk, 'Coffee' => null]);
 
-    [$first, $second] = roster($this->token, $festival)->json('slots');
+    /** @var array{array<string, mixed>, array<string, mixed>} $read */
+    $read = roster($this->token, $festival)->json('slots');
+    [$first, $second] = $read;
     sendRoster($this->token, $festival, ['slots' => [[...$first, 'poster' => []], $second]])->assertOk();
     expect($festival->slots()->pluck('poster', 'title')->all())->toBe(['Doors open' => null, 'Talk' => $talk]);
     Storage::disk('local')->assertMissing($doors)->assertExists($talk);
 });
 
 it('keeps the private file of the record that a layout writes', function () {
+    /** @var RosterTestCase $this */
     $plan = keptPng('a', 'plans');
     $hall = Hall::query()->create(['name' => 'Town hall', 'email' => 'hall@example.com', 'plan' => $plan]);
     $gig = Gig::query()->create(['title' => 'Opening', 'hall_id' => $hall->id]);
     $gigs = UserRecords::of(GigResource::class, $this->editor, 'roster');
 
+    /** @var array<string, mixed> $read */
     $read = $gigs->read($gig)->attributes['hall'];
     $gigs->update($gig, ['hall' => [...$read, 'name' => 'City hall']]);
     expect($read['plan'])->toBeNull()->and($hall->refresh()->only(['name', 'plan']))->toBe(['name' => 'City hall', 'plan' => $plan]);
@@ -126,19 +133,20 @@ it('keeps the files where an MCP client or the assistant sends back what it read
     $festival->slots()->create(['title' => 'Doors', 'poster' => $poster]);
     $at = ['resource' => 'festivals', 'key' => (string) $festival->id];
 
-    $call = fn (string $name, array $arguments): TestResponse => tool($this->token, $name, $arguments, path: '/roster/mcp');
-    $read = $call('get-record', $at)->json('result.structuredContent');
-    $refused = $call('update-record', [...$at, 'version' => $read['version'], 'values' => ['speakers' => $read['attributes']['speakers']]]);
-    expect($refused->json('result.isError'))->toBeTrue()->and($refused->getContent())->toContain('speakers.0.photo')->not->toContain($photo);
-    $call('update-record', [...$at, 'version' => $read['version'], 'values' => ['slots' => [[...$read['attributes']['slots'][0], 'title' => 'Doors open']]]]);
+    /** @var array{version: string, attributes: array{speakers: list<array<string, mixed>>, slots: list<array<string, mixed>>}} $read */
+    $read = tool($this->token, 'get-record', $at, path: '/roster/mcp')->json('result.structuredContent');
+    $refused = tool($this->token, 'update-record', [...$at, 'version' => $read['version'], 'values' => ['speakers' => $read['attributes']['speakers']]], path: '/roster/mcp');
+    expect($refused->json('result.isError'))->toBeTrue();
+    $refused->assertSee('speakers.0.photo')->assertDontSee($photo);
+    tool($this->token, 'update-record', [...$at, 'version' => $read['version'], 'values' => ['slots' => [[...$read['attributes']['slots'][0], 'title' => 'Doors open']]]], path: '/roster/mcp');
     expect($festival->slots()->sole()->only(['title', 'poster']))->toBe(['title' => 'Doors open', 'poster' => $poster]);
 
     actingAs($this->editor);
     $fake = $this->fakeAssistant(
         Reply::call('get-record', $at),
-        Reply::call('update-record', fn (array $read): array => [...$at, 'version' => $read['version'], 'values' => ['speakers' => $read['attributes']['speakers']]]),
+        Reply::call('update-record', fn (array $read): array => [...$at, 'version' => $read['version'], 'values' => ['speakers' => data_get($read, 'attributes.speakers')]]),
         Reply::call('get-record', $at),
-        Reply::call('update-record', fn (array $read): array => [...$at, 'version' => $read['version'], 'values' => ['slots' => [[...$read['attributes']['slots'][0], 'title' => 'Curtain']]]]),
+        Reply::call('update-record', fn (array $read): array => [...$at, 'version' => $read['version'], 'values' => ['slots' => [['id' => data_get($read, 'attributes.slots.0.id'), 'title' => 'Curtain', 'poster' => data_get($read, 'attributes.slots.0.poster')]]]]),
     );
     $chat = $this->panel('roster')->assistant();
     $asked = $chat->send('Change it')->assertProposed('update-record');
