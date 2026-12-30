@@ -38,6 +38,8 @@ A script downloads a file that a record holds from the [HTTP API](https://haloge
 - **Laravel PHP:** Halogen runs on Laravel 13.49 or a later 13 release, which closes two ways around the validation of a file ([#62714](https://github.com/laravel/framework/pull/62714), [#63011](https://github.com/laravel/framework/pull/63011)).
 - A private file of a related record shows to a user whom that record's own policy lets view it, in an infolist, a repeater and a layout.
 - The HTTP API gives the address of a file in place of its path: the public URL, or for a private file an address of the API that takes the same token. In PHP, a private file was left out. An update takes the addresses back in a list of items. [Upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10#reading-files-by-their-address)
+- A panel refuses to start when a text entry shows a related record's HTML with a private disk for its images. Show a column of the record itself.
+- A panel refuses to start when an entry shows Markdown or HTML in a list's item, a related record's layout, an action's modal, a filter's form or a dashboard's filters. Move the entry out, or show its text.
 
 ### Removed
 
@@ -83,6 +85,12 @@ A script downloads a file that a record holds from the [HTTP API](https://haloge
 - A page that Safari opens while the dashboard still loads stays, in place of giving way to the dashboard.
 - The HTTP API and the MCP server read a record whose infolist shows a private file in a PHP panel `withoutUi()`.
 - **Laravel PHP:** An update that sent a list back as the HTTP API, MCP or the assistant read it deleted the private files within its items. Related records keep their files, a JSON list that would lose one answers with a `422`, and `[]` removes a file.
+- A record's card in an AI client shows the HTML of an entry as its page does, for a resource that keeps fields from AI too.
+- A text entry renders its Markdown or HTML after it loads and translates the text, and a text entry or column of several related records renders the text of each.
+- An infolist that shows a column twice shows it as the entry with Markdown or HTML renders it.
+- A cell with Markdown or HTML waits for the server when an action shows its change right away.
+- An entry with Markdown or HTML shows the text as it is in a list's item, an action's modal, a custom block's form and a filter's form, which hold their own values.
+- A field keeps its stored text on a form that also shows it as an entry with Markdown or HTML, and the entry shows the text.
 
 [0.10.0]: https://github.com/halogenhq/halogen/compare/v0.9.0...v0.10.0
 
