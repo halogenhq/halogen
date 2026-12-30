@@ -9,6 +9,6 @@ const { title, value } = defineProps<{ title: string; value: string }>();
         <CodeBlockHeader>
             <CodeBlockTitle>{{ title }}</CodeBlockTitle>
         </CodeBlockHeader>
-        <CodeBlockContent wrap :aria-label="title" class="max-h-64" :code="value" />
+        <CodeBlockContent wrap role="group" :aria-label="title" class="max-h-64" :code="value" />
     </CodeBlock>
 </template>

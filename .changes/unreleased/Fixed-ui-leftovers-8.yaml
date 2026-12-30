@@ -1,0 +1,3 @@
+kind: Fixed
+body: A screen reader hears what the JSON of an assistant's step is, in place of a label that ARIA doesn't allow.
+time: 2026-12-30T20:08:00+07:00

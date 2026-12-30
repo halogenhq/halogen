@@ -1,7 +1,7 @@
 /** @module @internal */
 
 // `@halogenhq/core/activity`: what an entry of a record's activity says.
-import type { ActivityChange, ActivityEntry } from './contract.gen';
+import type { ActivityChange, ActivityEntry, ResourceRecord } from './contract.gen';
 import type { Translator } from './i18n';
 
 export { changeOptionLabel, changeParts, type ChangeParts, heldItems, type ItemChange } from './activity-items';
@@ -26,6 +26,12 @@ export function actorName(entry: ActivityEntry, t: Translator): string {
 export function activityLabel(entry: ActivityEntry, t: Translator): string {
     const others = (entry.batchSize ?? 1) - 1;
     return others < 1 ? entry.label : t('activity.with_others', { label: entry.label, count: others });
+}
+
+// The rows of the log, each named by its entry's record, or by what happened where it has none, instead of by its key.
+export function withEntryTitles<T extends { data: ResourceRecord[] }>(entries: T): T {
+    const data = entries.data.map((entry) => ({ ...entry, $title: String(entry.record ?? entry.label) }));
+    return { ...entries, data };
 }
 
 // In characters. A longer value shows behind a toggle.

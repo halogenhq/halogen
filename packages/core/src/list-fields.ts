@@ -2,7 +2,7 @@
 
 // `@halogenhq/core/list-fields`: what a repeater's and a builder's items may do and are named.
 import { shownFields } from './components';
-import type { BuilderBlock, Repeater, Alignment } from './contract.gen';
+import type { Alignment, BuilderBlock, Repeater, RepeaterColumn } from './contract.gen';
 import { valueText } from './field-text';
 import type { FormValues } from './form-values';
 import type { Locale, Translator } from './i18n';
@@ -66,6 +66,14 @@ export function blockGroups(blocks: BuilderBlock[]): BlockGroup[] {
         group.blocks.push(block);
     }
     return groups.filter((group) => group.blocks.length > 0);
+}
+
+// A column's width is its minimum too, so that a narrow form scrolls the table sideways rather than squeeze a column's
+// control. A column without one gives its room to the buttons of the row: the menu of moves and each extra action.
+export function columnSize({ width }: RepeaterColumn, { extraItemActions = [] }: Repeater, { buttons }: ListAbilities) {
+    if (width) return { width, minWidth: width };
+    const taken = 8 * (Number(buttons) + extraItemActions.length);
+    return { minWidth: `calc(var(--spacing) * ${Math.max(24, 48 - taken)})` };
 }
 
 // A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.

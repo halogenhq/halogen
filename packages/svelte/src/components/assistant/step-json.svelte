@@ -6,5 +6,5 @@
 
 <CodeBlock size="sm">
     <CodeBlockHeader><CodeBlockTitle>{title}</CodeBlockTitle></CodeBlockHeader>
-    <CodeBlockContent class="max-h-64" wrap aria-label={title} code={value} />
+    <CodeBlockContent class="max-h-64" wrap role="group" aria-label={title} code={value} />
 </CodeBlock>

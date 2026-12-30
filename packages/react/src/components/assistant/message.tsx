@@ -346,7 +346,7 @@ function Json({ title, value }: { title: string; value: string }) {
             <CodeBlockHeader>
                 <CodeBlockTitle>{title}</CodeBlockTitle>
             </CodeBlockHeader>
-            <CodeBlockContent wrap aria-label={title} className="max-h-64">
+            <CodeBlockContent wrap role="group" aria-label={title} className="max-h-64">
                 {value}
             </CodeBlockContent>
         </CodeBlock>
