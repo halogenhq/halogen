@@ -438,9 +438,6 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
-        if V::LOCALE_MAP {
-            self.spec.column.set_searches_locale_map();
-        }
         self.spec.column.set_searchable();
         self
     }
@@ -471,9 +468,6 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
-        if V::LOCALE_MAP {
-            self.spec.column.set_searches_locale_map();
-        }
         self.spec.column.set_searchable_individually();
         self
     }

@@ -690,3 +690,47 @@ it('leaves a related record without a text out of a list of them', function () {
     $rows = array_column((array) data_get(wire(propsOf(get('/lexicon/terms?locale=vi'), 'ResourcesIndexProps')), 'records.data'), null, 'name');
     expect(data_get($rows, 'Main.variants__summary'))->toEqualCanonicalizing(['Alpha', 'anh']);
 });
+
+it('leaves a related record without a value out of a list of them', function () {
+    $resource = new class extends TermResource
+    {
+        public function slug(): string
+        {
+            return 'terms';
+        }
+
+        public function table(Columns $term): Table
+        {
+            return Table::make([TextColumn::make($term->name), TextColumn::relationship($term->variants->created_at)]);
+        }
+    };
+    lexicon(resource: $resource::class);
+    $main = newTerm('Main', ['en' => 'A mark']);
+    foreach (['2026-10-05 08:00:00', null] as $at) {
+        $variant = Term::query()->create(['name' => 'Variant', 'main_id' => $main->id]);
+        Term::query()->whereKey($variant)->toBase()->update(['created_at' => $at]);
+    }
+
+    $rows = array_column((array) data_get(wire(propsOf(get('/lexicon/terms'), 'ResourcesIndexProps')), 'records.data'), null, 'name');
+    expect(data_get($rows, 'Main.variants__created_at'))->toHaveCount(1);
+});
+
+it('refuses to search a related JSON column that the driver doesn\'t translate', function () {
+    $list = new class extends TermResource
+    {
+        public function table(Columns $term): Table
+        {
+            return Table::make([TextColumn::make($term->name)])->searchable([$term->main->body]);
+        }
+    };
+    $palette = new class extends TermResource
+    {
+        public function globalSearch(Columns $term): GlobalSearch
+        {
+            return GlobalSearch::make([$term->main->body]);
+        }
+    };
+
+    expect(lexiconFaults(null, 'listed', $list::class))->toContain('searchable() [main.body] takes')->toContain('holds JSON')
+        ->and(lexiconFaults(null, 'palette', $palette::class))->toContain('globalSearch() [main.body] takes')->toContain('holds JSON');
+});

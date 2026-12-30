@@ -2,7 +2,7 @@ use std::any::type_name;
 use std::fmt;
 use std::marker::PhantomData;
 
-use laravel::db::{self, Decode, Expr, Row};
+use laravel::db::{self, Decode, Expr, Json, Row};
 use laravel::model::Column;
 use schemars::Schema;
 use serde::de::DeserializeOwned;
@@ -81,6 +81,10 @@ impl ColumnFact {
     pub(super) fn is_text(&self) -> bool {
         matches!(self.search, Searched::Text)
     }
+
+    pub(super) fn holds_translations(&self) -> bool {
+        matches!(self.search, Searched::Translations)
+    }
 }
 
 impl fmt::Debug for ColumnFact {
@@ -94,6 +98,8 @@ impl fmt::Debug for ColumnFact {
 pub enum Searched {
     /// By the text that it contains.
     Text,
+    /// By the texts of the content locales, where the panel's driver translates the column.
+    Translations,
     /// By the value that the term decodes as, if it does.
     Value(fn(&str) -> Option<Expr>),
     /// Never.
@@ -104,6 +110,7 @@ impl fmt::Debug for Searched {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Text => "Text",
+            Self::Translations => "Translations",
             Self::Value(_) => "Value",
             Self::Nothing => "Nothing",
         })
@@ -169,7 +176,7 @@ pub trait UntypedColumn {
 
 impl<T> UntypedColumn for ColumnType<T> {}
 
-/// Of a text column.
+/// Of a column that holds text, or a text for each content locale.
 pub trait TextColumnType {
     /// Searched by the text that it contains.
     fn search(&self) -> Searched {
@@ -180,6 +187,18 @@ pub trait TextColumnType {
 impl TextColumnType for &&ColumnType<String> {}
 
 impl TextColumnType for &&ColumnType<Option<String>> {}
+
+impl TextColumnType for &&ColumnType<Json<Value>> {
+    fn search(&self) -> Searched {
+        Searched::Translations
+    }
+}
+
+impl TextColumnType for &&ColumnType<Option<Json<Value>>> {
+    fn search(&self) -> Searched {
+        Searched::Translations
+    }
+}
 
 /// Of a column of another type that decodes from JSON and binds.
 pub trait ValueColumnType {

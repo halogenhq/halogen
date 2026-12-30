@@ -634,18 +634,31 @@ mod tests {
 
     fn errors(form: &Form<Post>, value: Value) -> Vec<(String, Vec<String>)> {
         let field = form.fields().next().unwrap();
+        let input = object(value);
         let rules = locale_rules_in(
             Rules::new(),
             field,
             field.is_required(),
+            input.get(field.name()),
             locales(),
             &crate::form::Wording::english(),
         );
-        match ready(rules.validate(&object(value))) {
+        match ready(rules.validate(&input)) {
             Ok(()) => Vec::new(),
             Err(ValidationError::Invalid(invalid)) => invalid.errors().clone().into_iter().collect(),
             Err(error) => panic!("validation failed to run: {error:?}"),
         }
+    }
+
+    #[test]
+    fn a_locales_value_of_another_type_gives_one_message() {
+        let form =
+            Form::<Post>::new().components((TextInput::new(Post::HEADLINE).translatable().email().max_length(5),));
+        let failed = errors(&form, json!({ "headline": { "en": 2026 } }));
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].0, "headline.en");
+        assert_eq!(failed[0].1.len(), 1, "{failed:?}");
+        assert!(failed[0].1[0].ends_with("must be a string."), "{failed:?}");
     }
 
     #[test]

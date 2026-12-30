@@ -7,8 +7,9 @@ use serde_json::{Map, Value, json};
 use super::field_rules::UUID;
 use super::*;
 use crate::action::InputField;
+use crate::form::expr::FieldStates;
 use crate::form::{
-    Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TextInput, Textarea, Toggle, field,
+    Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TagsInput, TextInput, Textarea, Toggle, field,
 };
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
@@ -475,17 +476,17 @@ fn a_distinct_field_outside_any_list_keeps_the_form_from_booting() {
 }
 
 #[test]
-fn numeric_and_integer_accept_numbers_as_text() {
+fn numeric_and_integer_take_a_number_written_as_text() {
     let form = Form::<Post>::new().components((
         TextInput::new(Post::TITLE).numeric(),
         TextInput::new(Post::SECRET).integer(),
     ));
     for (title, secret) in [
         (json!("1.5"), json!("-42")),
-        (json!(" 1e3 "), json!(7)),
-        (json!(2.5), json!("+3")),
+        (json!(" 1e3 "), json!("7")),
+        (json!("2.5"), json!("+3")),
     ] {
-        assert!(errors(&form, Operation::Edit, json!({ "title": title, "secret": secret })).is_empty());
+        assert!(messages(&form, Operation::Edit, json!({ "title": title, "secret": secret })).is_empty());
     }
     let invalid = errors(&form, Operation::Edit, json!({ "title": "NaN", "secret": "1.5" }));
     assert_eq!(
@@ -498,7 +499,6 @@ fn numeric_and_integer_accept_numbers_as_text() {
             ),
         ]
     );
-    assert_eq!(errors(&form, Operation::Edit, json!({ "secret": 1.5 })).len(), 1);
 }
 
 #[test]
@@ -1090,6 +1090,76 @@ fn exists_in_takes_the_columns_rule_and_its_scope() {
 #[should_panic(expected = "a character count shows under the input: give it to `below_content`")]
 fn a_character_count_goes_under_the_input() {
     let _ = TextInput::new(Post::TITLE).after_label(crate::form::Slot::character_count());
+}
+
+#[test]
+fn a_text_takes_no_number_and_a_number_column_takes_one() {
+    let form = Form::<Post>::new().components((
+        TextInput::new(Post::TITLE),
+        TextInput::new(Post::SECRET).integer(),
+        TextInput::new(Post::VIEWS),
+    ));
+    assert_eq!(
+        messages(
+            &form,
+            Operation::Create,
+            json!({ "title": 2026, "secret": 7, "views": 2026 })
+        ),
+        ["title", "secret"].map(|name| (name.to_owned(), vec![format!("The {name} field must be a string.")]))
+    );
+}
+
+#[test]
+fn a_value_of_another_type_gives_a_text_one_message() {
+    let form = Form::<Post>::new().components((
+        TextInput::new(Post::TITLE)
+            .required()
+            .email()
+            .length(5)
+            .regex("^[a-z]+$")
+            .rule(Rule::alpha()),
+        Textarea::new(Post::BODY).min_length(30).max_length(40),
+    ));
+    let own = || {
+        Rules::new()
+            .field("title", [Rule::max_length(3)])
+            .field("body", [Rule::max_length(3)])
+    };
+    for value in [json!(2026), json!(true), json!(["a"]), json!({ "a": 1 })] {
+        let input = input(json!({ "title": value, "body": value }));
+        let rules = form.spec.extend_rules(
+            own(),
+            Operation::Create,
+            &input,
+            &FieldStates::default(),
+            |name| Some(no_unique(name)),
+            &Wording::english(),
+        );
+        let Err(ValidationError::Invalid(invalid)) = ready(rules.validate(&input)) else {
+            panic!("{input:?} is no text");
+        };
+        assert_eq!(invalid.errors()["title"], ["The title field must be a string."]);
+        assert_eq!(invalid.errors()["body"], ["The body field must be a string."]);
+    }
+
+    let tags = Form::<Post>::new().components((TagsInput::new(Post::TAGS).tag_rules([
+        Rule::max_length(5),
+        Rule::alpha(),
+        Rule::lowercase(),
+    ]),));
+    let value = input(json!({ "tags": ["go", 2026] }));
+    let rules = tags.spec.extend_rules(
+        Rules::new(),
+        Operation::Create,
+        &value,
+        &FieldStates::default(),
+        |name| Some(no_unique(name)),
+        &Wording::english(),
+    );
+    let Err(ValidationError::Invalid(invalid)) = ready(rules.validate(&value)) else {
+        panic!("a number is no tag");
+    };
+    assert_eq!(invalid.errors()["tags.1"].len(), 1, "{invalid:?}");
 }
 
 #[test]
