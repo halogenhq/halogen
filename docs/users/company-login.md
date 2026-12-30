@@ -37,11 +37,9 @@ Register it under the name `okta`, which is also the start of the two variables:
 :::
 
 :::go
-Then tell Laravel how to reach Okta, with the address of your own organization:
+Then tell Laravel how to reach Okta, with the two variables and the address of your own organization:
 
 ::include[../../go/examples/shop/docs/users-and-access/company-login/bootstrap/app.go#users-and-access/company-login/provider]{meta='title="bootstrap/app.go"'}
-
-Halogen reads the two variables itself, because they start with the name that you registered.
 :::
 
 :::php

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
@@ -52,54 +51,17 @@ func (a *Accounts) socialProblems() []error {
 
 // Another provider's client is the application's to check.
 func configured(ctx context.Context, name social.Provider) bool {
-	client, builtin := builtinClient(ctx, name)
-
-	return !builtin || client != nil
-}
-
-func builtinClient(ctx context.Context, name social.Provider) (client *config.OAuthClient, builtin bool) {
 	clients := config.From(ctx).Social
 	switch name {
 	case social.GitHub:
-		return clients.GitHub, true
+		return clients.GitHub != nil
 	case social.Google:
-		return clients.Google, true
+		return clients.Google != nil
 	case social.Microsoft:
-		return clients.Microsoft, true
+		return clients.Microsoft != nil
 	default:
-		return nil, false
+		return true
 	}
-}
-
-// ReadSocialClients reads the keys of the providers that the application registers by their names, as Laravel does those
-// of its own.
-func (a *Accounts) ReadSocialClients(env *config.Env) {
-	a.socialClients = map[social.Provider]*config.OAuthClient{}
-	for _, provider := range a.SocialProviders {
-		name := provider.BindProvider().Name
-		prefix := strings.ToUpper(strings.ReplaceAll(string(name), "-", "_"))
-		id, hasID := env.Lookup(prefix + "_CLIENT_ID")
-		secret, hasSecret := env.Lookup(prefix + "_CLIENT_SECRET")
-		if hasID && hasSecret {
-			a.socialClients[name] = &config.OAuthClient{ClientID: id, ClientSecret: secret}
-		}
-	}
-}
-
-// The panel names its own callback, so that each panel may offer the same provider. A provider that the application
-// registered with keys of another name keeps its client, whose RedirectURI names one.
-func (a *Accounts) socialClient(ctx context.Context, name social.Provider) *config.OAuthClient {
-	configured, builtin := builtinClient(ctx, name)
-	if !builtin {
-		configured = a.socialClients[name]
-	}
-	if configured == nil {
-		return nil
-	}
-	client := *configured
-	client.RedirectURI = a.services.url("/auth/" + string(name) + "/callback")
-
-	return &client
 }
 
 // SocialButtons returns the login page's buttons in declaration order,
@@ -133,7 +95,10 @@ func (a *Accounts) socialRedirect(r *web.Request, p accountsession.SocialProvide
 		return web.Abort(404)
 	}
 
-	return social.RedirectWith(r, p.Name, social.Options{Client: a.socialClient(r, p.Name), Scopes: p.Scopes})
+	// The panel names its own callback, so that each panel may offer the same provider.
+	callback := a.services.url("/auth/" + string(p.Name) + "/callback")
+
+	return social.RedirectWith(r, p.Name, social.Options{RedirectURI: callback, Scopes: p.Scopes})
 }
 
 func (a *Accounts) socialCallback(r *web.Request, p accountsession.SocialProvider) *web.Response {
@@ -144,7 +109,7 @@ func (a *Accounts) socialCallback(r *web.Request, p accountsession.SocialProvide
 		a.notify(r, a.services.Trans(r, "auth.social."+key, nil), schema.StatusDanger, false)
 		return web.Redirect(urls.To(r, a.services.Login))
 	}
-	profile, err := social.UserWith(r, p.Name, social.Options{Client: a.socialClient(r, p.Name)})
+	profile, err := social.User(r, p.Name)
 	if errors.Is(err, social.ErrDenied) {
 		return refuse("cancelled")
 	}

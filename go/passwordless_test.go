@@ -166,21 +166,12 @@ func TestAPanelWithoutAPasswordLoginRefusesWhatNeedsOne(t *testing.T) {
 }
 
 func TestAProviderOfTheApplicationsReturnsToThePanel(t *testing.T) {
-	for _, c := range []struct {
-		env              map[string]string
-		client, callback string
-	}{
-		{map[string]string{"OKTA_CLIENT_ID": "acme", "OKTA_CLIENT_SECRET": "secret"}, "acme", "/beacon/auth/okta/callback"},
-		{map[string]string{"OKTA_CLIENT_ID": "acme"}, "of-the-application", "https://login.example.com/okta"},
-	} {
-		browser := passwordless(t, c.env).Client.NewBrowser().WithoutRedirects()
-		sent := browser.Get("/beacon/auth/okta/redirect")
-		location, err := url.Parse(sent.Header.Get("Location"))
-		if err != nil || location.Host != "acme.okta.example.com" || location.Query().Get("client_id") != c.client {
-			t.Fatalf("the button leads to %s", location)
-		}
-		if callback := location.Query().Get("redirect_uri"); !strings.HasSuffix(callback, c.callback) {
-			t.Errorf("the provider returns the user to %s, not %s", callback, c.callback)
-		}
+	sent := passwordless(t, nil).Client.NewBrowser().WithoutRedirects().Get("/beacon/auth/okta/redirect")
+	location, err := url.Parse(sent.Header.Get("Location"))
+	if err != nil || location.Host != "acme.okta.example.com" || location.Query().Get("client_id") != "of-the-application" {
+		t.Fatalf("the button leads to %s", location)
+	}
+	if callback := location.Query().Get("redirect_uri"); !strings.HasSuffix(callback, "/beacon/auth/okta/callback") {
+		t.Errorf("the provider returns the user to %s", callback)
 	}
 }

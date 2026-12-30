@@ -101,9 +101,9 @@ If you need the name of a provider in your own code, call `name()` on it. `Provi
 :::
 
 :::go
-You may use a provider that isn't built into Laravel, such as GitLab in the sample above. Register it with `app.SocialProvider`, as the [Laravel docs](https://laravel.com/go/docs/0.x/social-login) explain, and pass the same name to `accounts.NewProvider`. Its keys are `GITLAB_CLIENT_ID` and `GITLAB_CLIENT_SECRET`, and Halogen fills in the callback URL. For a name such as `my-company`, the variables start with `MY_COMPANY_`.
+You may use a provider that isn't built into Laravel, such as GitLab in the sample above. Register it with `app.SocialProvider`, as the [Laravel docs](https://laravel.com/go/docs/0.x/social-login) explain, and pass the same name to `accounts.NewProvider`. Give `app.SocialProvider` the keys, such as `ClientID: app.Env().String("GITLAB_CLIENT_ID")`. Halogen fills in the callback URL.
 
-If your application keeps the keys somewhere else, give them to `app.SocialProvider`. Then set its `RedirectURI` to the panel's callback URL too. The button of such a provider always shows, also without keys.
+The button of such a provider always shows, also without keys.
 :::
 
 :::php

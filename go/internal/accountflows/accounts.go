@@ -16,7 +16,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
-	"go.laravel.com/config"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -52,8 +51,6 @@ type Accounts struct {
 	users    users.Users
 	services Services
 	reads    map[string]bool
-
-	socialClients map[social.Provider]*config.OAuthClient
 }
 
 // New returns the flows of a panel of users, whose password confirmations
