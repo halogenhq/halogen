@@ -547,12 +547,13 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	}
 	var attributes schema.ResourceRecord
 	var view schema.RecordView
+	viewer := e.resource.filesFor(r, record, nil)
 	if e.exposure().Represent != nil {
 		var represented []schema.ResourceRecord
 		if represented, err = e.represented(r, []any{record}, false); err == nil {
 			attributes = represented[0]
 		}
-	} else if view, err = e.pages().recordViewOf(r.WithContext(e.readingPaths(r)), record); err == nil {
+	} else if view, err = e.pages().recordViewOf(r.WithContext(e.readingPaths(r)), record, viewer); err == nil {
 		attributes, err = e.uncomputed(r, record, view.Record)
 	}
 	if err != nil {
@@ -566,7 +567,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	}
 	attributes = e.shaped(attributes)
 	if e.address != nil && e.exposure().Represent == nil {
-		if err := e.linkFiles(r, record, attributes, e.address(routeKey)); err != nil {
+		if err := e.linkFiles(r, record, attributes, viewer, e.address(routeKey)); err != nil {
 			return exposedRecord{}, err
 		}
 	}

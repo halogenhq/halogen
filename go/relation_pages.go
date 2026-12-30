@@ -625,7 +625,7 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if related := mp.viewedResource(); viewing && related != nil {
-		view, err := (&resourcePages{panel: pg.panel, resource: related}).reading().recordViewOf(r, record)
+		view, err := (&resourcePages{panel: pg.panel, resource: related}).reading().recordViewOf(r, record, related.filesFor(r, record, nil))
 		if err != nil {
 			return web.Fail(err)
 		}

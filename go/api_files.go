@@ -362,13 +362,14 @@ func (e exposed) file(r *web.Request, key, place string) (heldFile, error) {
 	if err := e.authorizeView(r, record); err != nil {
 		return heldFile{}, err
 	}
-	values, err := e.viewed(r.WithContext(files.ReadingEveryPath(r.Context())), record)
+	viewer := e.resource.filesFor(r, record, nil)
+	values, err := e.viewed(r.WithContext(files.ReadingEveryPath(r.Context())), record, viewer)
 	if err != nil {
 		return heldFile{}, err
 	}
 	var found *heldFile
 	declared := false
-	_, err = e.visitFiles(r, record, values, func(file fileField) (jsontext.Value, error) {
+	_, err = e.visitFiles(values, viewer, func(file fileField) (jsontext.Value, error) {
 		path, ok := file.pathAt(place)
 		declared = declared || ok
 		if found != nil || file.hidden || path == "" {
@@ -393,8 +394,8 @@ func (e exposed) file(r *web.Request, key, place string) (heldFile, error) {
 }
 
 // viewed is what a program reads of record, which the user may view, as the View page shows it.
-func (e exposed) viewed(r *web.Request, record any) (schema.ResourceRecord, error) {
-	view, err := e.pages().recordViewOf(r, record)
+func (e exposed) viewed(r *web.Request, record any, viewer upload.Viewer) (schema.ResourceRecord, error) {
+	view, err := e.pages().recordViewOf(r, record, viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -406,13 +407,13 @@ func (e exposed) viewed(r *web.Request, record any) (schema.ResourceRecord, erro
 	return e.shaped(attributes), nil
 }
 
-func (e exposed) visitFiles(ctx context.Context, record any, values schema.ResourceRecord, visit fileVisitor) (bool, error) {
+func (e exposed) visitFiles(values schema.ResourceRecord, viewer upload.Viewer, visit fileVisitor) (bool, error) {
 	if infolist := e.resource.resolved.entries.infolist; infolist != nil {
 		// A program that is kept from some fields reads the items as the column holds them.
 		return visit.entries(infolist.Entries, values, filePlace{}, e.exposure().KeptOut == nil)
 	}
 
-	return visit.inputs(e.resource.resolved.inputs, values, filePlace{}, e.resource.filesFor(ctx, record, nil))
+	return visit.inputs(e.resource.resolved.inputs, values, filePlace{}, viewer)
 }
 
 // fileNames are the names that a record keeps of its files: one, or each by its path.
@@ -498,10 +499,10 @@ func ownImage(list *resource, images []bind.ImageColumn, name string) (bind.Imag
 
 // linkFiles puts in place of each path that attributes holds the file's address: its public URL, or for a private one,
 // where the API serves it, under base.
-func (e exposed) linkFiles(r *web.Request, record any, attributes schema.ResourceRecord, base string) error {
+func (e exposed) linkFiles(r *web.Request, record any, attributes schema.ResourceRecord, viewer upload.Viewer, base string) error {
 	// Two entries may show the same files.
 	linked := map[string]bool{}
-	_, err := e.visitFiles(r, record, attributes, func(file fileField) (jsontext.Value, error) {
+	_, err := e.visitFiles(attributes, viewer, func(file fileField) (jsontext.Value, error) {
 		if linked[file.at] {
 			return nil, nil
 		}
@@ -632,12 +633,13 @@ func (e exposed) takeLinks(r *web.Request, key string, values map[string]jsontex
 	if allowed, err := isAllowed(e.authorizeView(r, record)); err != nil || !allowed {
 		return err
 	}
-	held, err := e.viewed(r.WithContext(files.ReadingEveryPath(r.Context())), record)
+	viewer := e.resource.filesFor(r, record, nil)
+	held, err := e.viewed(r.WithContext(files.ReadingEveryPath(r.Context())), record, viewer)
 	if err != nil {
 		return err
 	}
 	given, withheld := map[string]map[string]string{}, map[string]bool{}
-	if _, err := e.visitFiles(r, record, held, func(file fileField) (jsontext.Value, error) {
+	if _, err := e.visitFiles(held, viewer, func(file fileField) (jsontext.Value, error) {
 		paths, _, _ := pathsIn(file.value)
 		for i, path := range paths {
 			if path == "" {
@@ -687,7 +689,7 @@ func (e exposed) takeLinks(r *web.Request, key string, values map[string]jsontex
 			return json.Marshal(value)
 		}
 		return nil, nil
-	}).inputs(inputs, values, filePlace{}, e.resource.filesFor(r, record, nil)); err != nil {
+	}).inputs(inputs, values, filePlace{}, viewer); err != nil {
 		return err
 	}
 	if len(invalid) > 0 {

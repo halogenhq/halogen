@@ -633,7 +633,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorizeViewPage(r, record) }); err != nil {
 		return web.Fail(err)
 	}
-	view, err := pg.recordViewOf(r, record)
+	view, err := pg.recordViewOf(r, record, pg.resource.filesFor(r, record, nil))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -643,7 +643,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 	return web.JSON(view).WithHeader("Cache-Control", "no-store")
 }
 
-func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
+func (pg *resourcePages) recordViewOf(r *web.Request, record any, viewer upload.Viewer) (schema.RecordView, error) {
 	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return schema.RecordView{}, err
@@ -680,7 +680,6 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 	if view.OptionLabels, err = pg.resource.optionLabels(r, schema.OperationView, record); err != nil {
 		return view, err
 	}
-	viewer := pg.resource.filesFor(r, record, nil)
 	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, viewer); err != nil {
 		return view, err
 	}
