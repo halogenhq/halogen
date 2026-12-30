@@ -138,13 +138,13 @@ it('keeps the private file of each related record that comes back, wherever it i
     $slots = array_reverse($read);
     $slots[1]['title'] = 'Doors open';
     sendRoster($this->token, $festival, ['slots' => [['title' => 'Coffee', 'poster' => null], ...$slots]])->assertOk();
-    expect($festival->slots()->pluck('poster', 'title')->all())->toBe(['Doors open' => $doors, 'Talk' => $talk, 'Coffee' => null]);
+    expect($festival->slots()->orderBy('id')->pluck('poster', 'title')->all())->toBe(['Doors open' => $doors, 'Talk' => $talk, 'Coffee' => null]);
 
     /** @var array{array<string, mixed>, array<string, mixed>} $read */
     $read = roster($this->token, $festival)->json('slots');
     [$first, $second] = $read;
     sendRoster($this->token, $festival, ['slots' => [[...$first, 'poster' => []], $second]])->assertOk();
-    expect($festival->slots()->pluck('poster', 'title')->all())->toBe(['Doors open' => null, 'Talk' => $talk]);
+    expect($festival->slots()->orderBy('id')->pluck('poster', 'title')->all())->toBe(['Doors open' => null, 'Talk' => $talk]);
     Storage::disk('local')->assertMissing($doors)->assertExists($talk);
 });
 
