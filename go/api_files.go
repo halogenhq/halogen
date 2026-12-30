@@ -528,18 +528,22 @@ func fileAddress(ctx context.Context, file fileField, paths []string, at int, ba
 
 func (e exposed) linked(r *web.Request, record any, file fileField, base string) (any, error) {
 	paths, one, ok := pathsIn(file.value)
-	if !ok {
+	lists := file.entry != nil && file.entry.ListsDetails
+	if !ok && !lists {
 		return file.value, nil
 	}
 	shown := []any{}
-	if file.entry != nil && file.entry.ListsDetails {
+	if lists {
 		names, err := e.namesOf(r, record, file)
 		if err != nil {
 			return nil, err
 		}
-		named := make([]files.Named, len(paths))
+		var named []files.Named
+		var positions []int
 		for i, path := range paths {
-			named[i] = files.Named{Path: path, Name: names.of(path)}
+			if path != "" {
+				named, positions = append(named, files.Named{Path: path, Name: names.of(path)}), append(positions, i)
+			}
 		}
 		details, err := file.storage.AllDetails(r, named)
 		if err != nil {
@@ -547,7 +551,7 @@ func (e exposed) linked(r *web.Request, record any, file fileField, base string)
 		}
 		for i, held := range details {
 			if held.DownloadURL != nil && !file.storage.IsPublic() {
-				link, err := fileAddress(r, file, paths, i, base)
+				link, err := fileAddress(r, file, paths, positions[i], base)
 				if err != nil {
 					return nil, err
 				}

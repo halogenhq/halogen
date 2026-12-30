@@ -170,15 +170,15 @@ func TestAPrivateFileShowsToWhomThePolicyLetsViewTheRecord(t *testing.T) {
 			agents = append(agents, record.Attributes)
 		}
 		for client, rows := range map[string][]listed{"script": script, "AI client": agents} {
-			at := slices.IndexFunc(rows, func(row listed) bool { return row.Poster == "press/poster.png" })
+			at := slices.IndexFunc(rows, func(row listed) bool { return strings.HasSuffix(row.Poster, "press/poster.png") })
 			if at < 0 {
 				t.Errorf("the %s's %s lists no public poster: %+v", role, client, rows)
 			} else if (rows[at].Contract != nil) != views {
-				t.Errorf("the %s's %s lists the private path: %+v", role, client, rows[at])
+				t.Errorf("the %s's %s lists the private file: %+v", role, client, rows[at])
 			}
 		}
 
-		// A program reads the path of each private file, and no link.
+		// The script reads the address of each private file, the AI client its path, and neither a link that needs no token.
 		read := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role)).Get("press-kits", itoa(meetup.ID))
 		told := agent(t, client, role).Tool("get-record", map[string]any{"resource": "press-kits", "key": itoa(meetup.ID)})
 		if !views {
@@ -186,18 +186,21 @@ func TestAPrivateFileShowsToWhomThePolicyLetsViewTheRecord(t *testing.T) {
 			told.AssertToolError("forbidden")
 			continue
 		}
-		for client, record := range map[string]string{
-			"script": read.AssertOK().Body,
-			"AI client": string(told.AssertOK().Structured[struct {
+		record := read.AssertOK().Body
+		files := "http://example.com/feed/api/press-kits/" + itoa(meetup.ID) + "/files/"
+		shows := map[string][]string{
+			record: {`"` + files + `cancellation_reason"`, `["` + files + `slides.0"]`, `"` + files + `speakers.0.headshot"`, `press/stage.png`},
+			string(told.AssertOK().Structured[struct {
 				Attributes jsontext.Value `json:"attributes"`
-			}]().Attributes),
-		} {
+			}]().Attributes): {`"press/contract.png"`, `["press/slide.png"]`, `"press/lan.png"`, `press/stage.png`},
+		}
+		for record, files := range shows {
 			if strings.Contains(record, "signature=") {
-				t.Errorf("the %s's %s reads a link of a private file: %s", role, client, record)
+				t.Errorf("the %s's program reads a link of a private file: %s", role, record)
 			}
-			for _, path := range []string{`"press/contract.png"`, `["press/slide.png"]`, `"press/lan.png"`, `press/stage.png`} {
-				if !strings.Contains(record, path) {
-					t.Errorf("the %s's %s doesn't read %s: %s", role, client, path, record)
+			for _, file := range files {
+				if !strings.Contains(record, file) {
+					t.Errorf("the %s's program doesn't read %s: %s", role, file, record)
 				}
 			}
 		}
