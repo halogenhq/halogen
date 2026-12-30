@@ -43,7 +43,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 					ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 4)).
 					Schema(func(c *models.Comment) []form.Component {
 						return []form.Component{
-							entries.NewTextEntry(&c.Body).HiddenLabel().ColumnSpan(3),
+							entries.NewTextEntry(&c.Body).Markdown().HiddenLabel().ColumnSpan(3),
 							entries.NewTextEntry(&c.CreatedAt).
 								Label("Written").
 								HiddenLabel().

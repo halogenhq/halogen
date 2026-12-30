@@ -128,7 +128,7 @@ func Comments() *Resource[models.Comment] {
 				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one").EmptyStateIcon(schema.IconMessageSquare).
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
 				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).
-				Expand(entries.New(entries.NewTextEntry(&c.Body).Label("Comment"))).ExpandSingle().
+				Expand(entries.New(entries.NewTextEntry(&c.Body).Markdown().Label("Comment"))).ExpandSingle().
 				Density(schema.TableDensityComfortable).
 				RecordColorFunc(func(c *models.Comment) schema.Color {
 					if c.Status == models.CommentStatusSpam {
@@ -213,7 +213,7 @@ func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *actio
 		}).
 		Content(func(c *models.Comment) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&c.Body).HiddenLabel(),
+				entries.NewTextEntry(&c.Body).Markdown().HiddenLabel(),
 				entries.NewTextEntry(&c.CreatedAt).Label("Posted").Since(),
 			)
 		}).

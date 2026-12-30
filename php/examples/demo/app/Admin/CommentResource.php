@@ -187,7 +187,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
             ->withoutSplitSearchTerms()
             ->maxSelectableRecords(500)
             ->recordClick(RecordClick::Select)
-            ->expand(Infolist::make([TextEntry::make($comment->body)->label(__('Comment'))]))
+            ->expand(Infolist::make([TextEntry::make($comment->body)->markdown()->label(__('Comment'))]))
             ->expandSingle()
             ->density(TableDensity::Comfortable)
             ->recordColorUsing(fn (Comment $comment): ?Color => $comment->status === CommentStatus::Spam ? Color::Danger : null)

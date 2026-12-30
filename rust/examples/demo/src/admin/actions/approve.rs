@@ -26,7 +26,7 @@ impl Action for Approve {
             .tooltip("Show on the website")
             .modal_heading_with(|comment| lang::get!("Approve :author's comment?", author = comment.author_name))
             .content(Infolist::new().components((
-                TextEntry::new(Comment::body).hidden_label(),
+                TextEntry::new(Comment::body).markdown().hidden_label(),
                 TextEntry::new(Comment::created_at).label("Posted").since(),
             )))
             .modal_submit_action_label("Approve")

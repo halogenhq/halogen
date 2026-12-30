@@ -390,7 +390,7 @@ class PostResource extends Resource
                             ->placeholder(__('No comments yet'))
                             ->columns(['default' => 1, 'md' => 4])
                             ->schema(Comment::class, fn (Columns $comment): array => [
-                                TextEntry::make($comment->body)->hiddenLabel()->columnSpan(3),
+                                TextEntry::make($comment->body)->markdown()->hiddenLabel()->columnSpan(3),
                                 TextEntry::make($comment->created_at)
                                     ->label(__('Written'))
                                     ->hiddenLabel()
