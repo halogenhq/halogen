@@ -682,7 +682,6 @@ mod tests {
             .rules()
             .iter()
             .map(|rule| format!("{rule:?}"))
-            .filter(|rule| *rule != format!("{:?}", Rule::string()))
             .collect()
     }
 

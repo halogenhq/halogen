@@ -798,9 +798,9 @@ mod tests {
         let title = form.fields().next().unwrap();
         assert!(title.is_required());
         let rules = title.rules();
-        assert_eq!(rules.len(), 3);
+        assert_eq!(rules.len(), 2);
         assert_eq!(format!("{:?}", rules[0]), format!("{:?}", Rule::required()));
-        assert_eq!(form.fields().nth(1).unwrap().rules().len(), 1);
+        assert!(form.fields().nth(1).unwrap().rules().is_empty());
     }
 
     #[test]

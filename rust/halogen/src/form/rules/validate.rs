@@ -55,15 +55,21 @@ impl FormSpec {
                     field.is_required_on(operation) || states.is_required(name) || field.lacks(input.get(name));
                 let field_rules = field.field_rules();
                 if field.is_translatable() {
-                    return locale_rules(rules, field, required, wording);
+                    return locale_rules(rules, field, required, input.get(name), wording);
                 }
+                let rules = if field_rules.is_mistyped(input.get(name)) {
+                    refused_as_text(rules, name, wording)
+                } else {
+                    rules
+                };
                 let rules = rules
                     .field(name, field_rules.rules(required, Some(wording), Some(&others)))
                     .label(name, field_rules.attribute(&field.label()));
                 let rules = if field_rules.each.is_empty() {
                     rules
                 } else {
-                    rules.each_value(name, field_rules.each_rules(wording))
+                    let stop = field_rules.has_mistyped_item(input.get(name)).then(Rule::bail);
+                    rules.each_value(name, stop.into_iter().chain(field_rules.each_rules(wording)))
                 };
                 let rules = match field.is_unique().then(|| unique(name)).flatten() {
                     Some(unique) => {
@@ -126,19 +132,29 @@ impl FormSpec {
     }
 }
 
+// The value's type is all that its error says: a rule of the text's length or format would refuse the value too, in
+// words of its own.
+fn refused_as_text(rules: Rules, path: &str, wording: &Wording) -> Rules {
+    let message = wording.message("validation.string");
+    rules
+        .field(path, [Rule::bail(), Rule::string().message(message.clone())])
+        .invalid(path, message)
+}
+
 // Each content locale's value takes the field's rules under `title.vi`, labelled with the locale, and those that the
 // field requires take `required`.
-fn locale_rules(rules: Rules, field: &Field, required: bool, wording: &Wording) -> Rules {
+fn locale_rules(rules: Rules, field: &Field, required: bool, value: Option<&Value>, wording: &Wording) -> Rules {
     let locales = translatable::current()
         .map(|locales| locales.available)
         .unwrap_or_default();
-    locale_rules_in(rules, field, required, locales, wording)
+    locale_rules_in(rules, field, required, value, locales, wording)
 }
 
 pub(crate) fn locale_rules_in(
     rules: Rules,
     field: &Field,
     required: bool,
+    value: Option<&Value>,
     locales: Vec<ContentLocale>,
     wording: &Wording,
 ) -> Rules {
@@ -152,6 +168,11 @@ pub(crate) fn locale_rules_in(
     };
     locales.into_iter().fold(rules, |rules, locale| {
         let path = format!("{}.{}", field.name(), locale.code);
+        let rules = if field_rules.is_mistyped(value.and_then(|value| value.get(&locale.code))) {
+            refused_as_text(rules, &path, wording)
+        } else {
+            rules
+        };
         rules
             .field(
                 path.clone(),

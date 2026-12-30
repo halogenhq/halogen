@@ -7,8 +7,9 @@ use serde_json::{Map, Value, json};
 use super::field_rules::UUID;
 use super::*;
 use crate::action::InputField;
+use crate::form::expr::FieldStates;
 use crate::form::{
-    Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TextInput, Textarea, Toggle, field,
+    Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TagsInput, TextInput, Textarea, Toggle, field,
 };
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
@@ -57,7 +58,6 @@ fn modifiers_contribute_rules_in_order() {
         rules.iter().map(debug).collect::<Vec<_>>(),
         [
             Rule::required(),
-            Rule::string(),
             Rule::email(),
             Rule::min_length(5),
             Rule::max_length(5),
@@ -1100,6 +1100,59 @@ fn a_text_takes_no_number_and_a_number_column_takes_one() {
         errors(&form, Operation::Create, json!({ "title": 2026, "views": 2026 })),
         [("title".to_owned(), vec!["The title field must be a string.".to_owned()])]
     );
+}
+
+#[test]
+fn a_value_of_another_type_gives_a_text_one_message() {
+    let form = Form::<Post>::new().components((
+        TextInput::new(Post::TITLE)
+            .required()
+            .email()
+            .length(5)
+            .regex("^[a-z]+$")
+            .rule(Rule::alpha()),
+        Textarea::new(Post::BODY).min_length(30).max_length(40),
+    ));
+    let own = || {
+        Rules::new()
+            .field("title", [Rule::max_length(3)])
+            .field("body", [Rule::max_length(3)])
+    };
+    for value in [json!(2026), json!(true), json!(["a"]), json!({ "a": 1 })] {
+        let input = input(json!({ "title": value, "body": value }));
+        let rules = form.spec.extend_rules(
+            own(),
+            Operation::Create,
+            &input,
+            &FieldStates::default(),
+            |name| Some(no_unique(name)),
+            &Wording::english(),
+        );
+        let Err(ValidationError::Invalid(invalid)) = ready(rules.validate(&input)) else {
+            panic!("{input:?} is no text");
+        };
+        assert_eq!(invalid.errors()["title"], ["The title field must be a string."]);
+        assert_eq!(invalid.errors()["body"], ["The body field must be a string."]);
+    }
+
+    let tags = Form::<Post>::new().components((TagsInput::new(Post::TAGS).tag_rules([
+        Rule::max_length(5),
+        Rule::alpha(),
+        Rule::lowercase(),
+    ]),));
+    let value = input(json!({ "tags": ["go", 2026] }));
+    let rules = tags.spec.extend_rules(
+        Rules::new(),
+        Operation::Create,
+        &value,
+        &FieldStates::default(),
+        |name| Some(no_unique(name)),
+        &Wording::english(),
+    );
+    let Err(ValidationError::Invalid(invalid)) = ready(rules.validate(&value)) else {
+        panic!("a number is no tag");
+    };
+    assert_eq!(invalid.errors()["tags.1"].len(), 1, "{invalid:?}");
 }
 
 #[test]

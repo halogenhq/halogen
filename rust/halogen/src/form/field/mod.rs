@@ -757,7 +757,7 @@ impl Field {
     }
 
     /// The rules that validate the field's input on both pages: `required` first when both require
-    /// it, then `string` for a field that writes a text, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
+    /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
         self.rules.rules(self.is_required(), None, None)

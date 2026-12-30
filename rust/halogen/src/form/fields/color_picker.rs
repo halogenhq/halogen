@@ -207,7 +207,7 @@ mod tests {
         let back = ColorPicker::new(Post::BODY)
             .format(ColorFormat::Rgb)
             .format(ColorFormat::Hex);
-        assert_eq!(back.spec.field.rules().len(), 2);
+        assert_eq!(back.spec.field.rules().len(), 1);
         assert!(errors(back, json!("#0ea5e9")).is_empty());
     }
 

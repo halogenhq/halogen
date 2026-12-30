@@ -117,9 +117,20 @@ impl FieldRules {
         self.minor_units = true;
     }
 
-    /// The value is a text, and no number or boolean that reads as one.
+    /// The value is a text, or a number where the field also asks for one.
     pub(crate) fn text(&mut self) {
         self.text = true;
+    }
+
+    /// Whether `value` is of another type than the text that the field takes.
+    pub(crate) fn is_mistyped(&self, value: Option<&Value>) -> bool {
+        self.text && !self.number && value.is_some_and(is_no_text)
+    }
+
+    /// Whether `value` lists what is of another type than the text that each item is.
+    pub(crate) fn has_mistyped_item(&self, value: Option<&Value>) -> bool {
+        let items = value.and_then(Value::as_array);
+        !self.each.is_empty() && items.is_some_and(|items| items.iter().any(is_no_text))
     }
 
     pub(crate) fn is_unique(&self) -> bool {
@@ -505,14 +516,9 @@ impl FieldRules {
 
     // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
     pub(crate) fn rules(&self, required: bool, wording: Option<&Wording>, others: Option<&Others<'_>>) -> Vec<Rule> {
-        let text = self.text.then(|| match wording {
-            Some(wording) => Rule::string().message(wording.message("validation.string")),
-            None => Rule::string(),
-        });
         required
             .then(|| self.required(wording))
             .into_iter()
-            .chain(text)
             .chain(self.rules.iter().map(|(kind, key, rule)| match (kind, rule) {
                 (Some(kind @ (RuleKind::Same | RuleKind::Different)), StoredRule::Compared(other, _))
                     if self.is_number() && others.is_some_and(|others| others.numbers.contains(other)) =>
@@ -535,6 +541,10 @@ impl FieldRules {
             }))
             .collect()
     }
+}
+
+fn is_no_text(value: &Value) -> bool {
+    !value.is_null() && !value.is_string()
 }
 
 /// What a rule reads of the form's other fields.
