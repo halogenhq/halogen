@@ -5,6 +5,7 @@
 
 <script lang="ts">
     import type { MultiFactorAuthenticationState } from '@halogenhq/core';
+    import { needsFactor } from '@halogenhq/core/multi-factor-authentication';
     import { sectionId } from '@/components/fields/section.svelte';
     import AppAuthentication from '@/components/multi-factor/app-authentication.svelte';
     import EmailAuthentication from '@/components/multi-factor/email-authentication.svelte';
@@ -33,7 +34,7 @@
     const base = $derived(`${panel.current.path}/${BASE}`);
     const title = $derived(t('auth.multi_factor.title'));
     const description = $derived(
-        t(factors.isRequired ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description'),
+        t(needsFactor(factors) ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description'),
     );
 </script>
 
