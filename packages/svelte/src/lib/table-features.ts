@@ -7,7 +7,7 @@ import {
     rowSortingFeature,
     tableFeatures,
 } from '@tanstack/svelte-table';
-import type { FooterSummaries } from '@/components/table/data-table-summary';
+import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
 
 // The server sorts, searches and pages the records.
 export const listFeatures = tableFeatures({

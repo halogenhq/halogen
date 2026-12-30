@@ -66,7 +66,7 @@
     import DataTablePagination from '@/components/table/data-table-pagination/data-table-pagination.svelte';
     import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
     import DataTableScroll from '@/components/table/data-table-scroll.svelte';
-    import type { FooterSummaries } from '@/components/table/data-table-summary';
+    import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
     import { SUMMARIES } from '@/components/table/late-props';
     import { CardsLoading } from '@/components/table/list-cards';
     import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';

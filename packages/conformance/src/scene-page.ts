@@ -142,7 +142,7 @@ export function listProps({ resource, records, props }: ListScene) {
         ...props?.paginator,
         data: records,
     };
-    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, query };
+    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, bulkActions, query };
     return { can, recordActions, bulkActions, toolbarStates, query, paginator, manager };
 }
 
