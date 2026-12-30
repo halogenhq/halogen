@@ -508,7 +508,7 @@ impl halogen::ResourceHooks for PostResource {
                         .placeholder("No comments yet")
                         .columns(Responsive::new(1).from(ContainerSize::Md, 4))
                         .schema((
-                            TextEntry::new(Comment::body).hidden_label().column_span(3),
+                            TextEntry::new(Comment::body).markdown().hidden_label().column_span(3),
                             TextEntry::new(Comment::created_at)
                                 .label("Written")
                                 .hidden_label()

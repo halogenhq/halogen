@@ -34,7 +34,7 @@ final class Approve extends Action
             ->requiresConfirmation()
             ->modalHeadingUsing(fn (Comment $comment): string => __("Approve :author's comment?", ['author' => $comment->author_name]))
             ->content(fn (Columns $comment): Infolist => Infolist::make([
-                TextEntry::make($comment->body)->hiddenLabel(),
+                TextEntry::make($comment->body)->markdown()->hiddenLabel(),
                 TextEntry::make($comment->created_at)->label(__('Posted'))->since(),
             ]))
             ->modalSubmitActionLabel(__('Approve'))
