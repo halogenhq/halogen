@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/vue",
-    "version": "0.10.0-dev.0",
+    "version": "0.10.0",
     "description": "Vue renderer for Halogen, open-source admin panels for Laravel.",
     "keywords": [
         "admin-panel",
@@ -55,7 +55,7 @@
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.3",
         "@fullcalendar/vue3": "^7.2.0",
-        "@halogenhq/core": "0.10.0-dev.0",
+        "@halogenhq/core": "0.10.0",
         "@lezer/highlight": "^1.2.5",
         "@lucide/vue": "1.96.0",
         "@tanstack/vue-table": "9.3.1",
@@ -73,7 +73,7 @@
         "temporal-polyfill": "^1.0.9"
     },
     "devDependencies": {
-        "@halogenhq/conformance": "0.10.0-dev.0",
+        "@halogenhq/conformance": "0.10.0",
         "@inertiajs/core": "^3.12.0",
         "@inertiajs/vue3": "^3.12.0",
         "@modelcontextprotocol/ext-apps": "^2.2.0",
