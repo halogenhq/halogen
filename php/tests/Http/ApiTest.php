@@ -356,7 +356,7 @@ it('gives the address of each file, in a list for a record that the user may vie
     $rows = WireTestCase::wire($token, 'GET', '/feed/api/papers')->assertOk()->collect('data')->keyBy('title');
     expect($rows['Deed'])->toMatchArray($shown)->and($rows['Will'])->toMatchArray(['cover' => null, 'scans' => null]);
     WireTestCase::wire($token, 'GET', '/feed/api/papers?lens=shelf')->assertOk()->assertJsonPath('data.*.cover', ["{$base}/cover", null]);
-    expect(json_encode(tool($token, 'list-records', ['resource' => 'papers'], path: '/feed/mcp')->json()))->not->toContain('covers')->not->toContain('files');
+    tool($token, 'list-records', ['resource' => 'papers'], path: '/feed/mcp')->assertOk()->assertDontSee('covers')->assertDontSee('files');
 });
 
 it('downloads the files that the entries show their reader', function () {

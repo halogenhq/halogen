@@ -45,7 +45,7 @@ function sendRoster(string $token, Festival $festival, array $values): TestRespo
 /** @return list<string> */
 function filesAt(string $record, string ...$places): array
 {
-    return array_map(fn (string $place): string => "http://localhost/roster/api/{$record}/files/{$place}", $places);
+    return array_map(fn (string $place): string => "http://localhost/roster/api/{$record}/files/{$place}", array_values($places));
 }
 
 it('takes the address of each file of a list that comes back, wherever its item is', function () {

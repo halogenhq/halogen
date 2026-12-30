@@ -388,7 +388,7 @@ final readonly class ProgramFiles
     /** @return list<\Halogen\Resource<Model>> The resource, and its table through each lens. */
     private static function lists(Exposed $at): array
     {
-        return [$at->resource, ...array_map(fn (Lens $lens): Resource => $at->resource->through($lens), array_values($at->resource->resolveLenses()))];
+        return [$at->resource, ...array_map(fn (Lens $lens): Resource => $at->resource->through($lens), $at->resource->resolveLenses())];
     }
 
     /**

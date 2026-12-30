@@ -120,6 +120,7 @@ final class JsonSchemas
      * What a read gives in place of a path, or of each in a list.
      *
      * @param  class-string<Model>  $model
+     * @param  ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend  $source
      * @return JsonSchema
      */
     private static function ofAddresses(string $model, ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $source): array
