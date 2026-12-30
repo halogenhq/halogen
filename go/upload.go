@@ -428,17 +428,13 @@ func (r *resource) storeFiles(ctx context.Context, w write, written *written, re
 }
 
 // The files of the form's Openable fields, or nil without one.
-func (pg *resourcePages) fileDetailsProp(attributes schema.ResourceRecord, mayRead func() (bool, error)) *inertia.Prop {
+func (pg *resourcePages) fileDetailsProp(attributes schema.ResourceRecord, viewer upload.Viewer) *inertia.Prop {
 	inputs := pg.resource.formInputs()
 	if !slices.ContainsFunc(inputs, upload.OpensFiles) {
 		return nil
 	}
 
 	return inertia.Lazy(func(ctx context.Context) (schema.FileDetailsByPath, error) {
-		viewer, err := mayRead()
-		if err != nil {
-			return nil, err
-		}
 		return upload.FileDetails(ctx, inputs, attributes, viewer)
 	})
 }

@@ -101,6 +101,28 @@ func (s Storage) IsShown(ctx context.Context) (bool, error) {
 	return canView()
 }
 
+type relatedKey struct{}
+
+// AskingRelated returns a context on which [ForRelated] asks canView whether
+// the user may view a related record. canView gives nil for a model without a
+// resource.
+func AskingRelated(ctx context.Context, canView func(record any) func() (bool, error)) context.Context {
+	return context.WithValue(ctx, relatedKey{}, canView)
+}
+
+// ForRelated is [ForViewer] for the entries of record, a related record that a
+// page shows beside its own. Without a resource of its own, its files show as
+// the page's record's do.
+func ForRelated(ctx context.Context, record any) context.Context {
+	if related, ok := ctx.Value(relatedKey{}).(func(record any) func() (bool, error)); ok {
+		if canView := related(record); canView != nil {
+			return ForViewer(ctx, canView)
+		}
+	}
+
+	return ctx
+}
+
 type pathsKey struct{}
 
 // ReadingPaths returns a context on which the entries of a record show the path
