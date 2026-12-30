@@ -16,7 +16,7 @@ import {
     tabTo,
     type,
 } from './harness';
-import { panelPage } from './panel-page';
+import { member, newsroom, panelPage } from './panel-page';
 import { records } from './posts';
 import type { DashboardScene, Mount } from './scene';
 
@@ -72,6 +72,14 @@ export function runPages({ mount }: PagesOptions): void {
                 await get('heading', 'Top posts');
                 expect(await crumbs()).toEqual([['Posts', '/admin/posts'], 'Top posts']);
             });
+        });
+
+        it("is created from its list's header, on a page or over the list", async () => {
+            for (const simple of [false, true]) {
+                await show({}, { props: { simple } });
+                const create = await get<HTMLAnchorElement>('link', 'New post');
+                expect(create.pathname).toMatch(/^\/admin\/posts/);
+            }
         });
 
         describe('has the pages beside it, which', () => {
@@ -374,6 +382,198 @@ export function runPages({ mount }: PagesOptions): void {
                 await get('button', /^Filters/);
                 expect(screen.queryByRole('form')).toBeNull();
             });
+        });
+    });
+    describe('the home of a panel without a dashboard', { timeout: 20_000 }, () => {
+        const scene = panelPage(mount);
+        const home = (props: object, panel: object = { navigation: [] }, user = member) =>
+            scene.show(panel, { component: 'Halogen/Dashboard', url: '/admin', user, props });
+        const main = async () => (await get('heading', 'Dashboard')).closest('main')!;
+
+        it('starts an empty panel with its commands to copy, and the file of who may log in', async () => {
+            const guide = {
+                resourceCommand: 'make resource Product',
+                dashboardCommand: 'make dashboard Overview',
+                accessFile: 'app/access.txt',
+                docsUrl: 'https://example.com/quickstart',
+            };
+            const local = 'Until you change it, only local development is open.';
+            const writeText = vi.fn(() => Promise.resolve());
+            vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+            await home({ guide });
+            await get('heading', 'Add your first resource');
+            for (const text of [guide.resourceCommand, guide.dashboardCommand, guide.accessFile]) {
+                await click(await get('button', `Copy ${text}`));
+                expect(writeText).toHaveBeenLastCalledWith(text);
+            }
+            expect((await get('link', 'Read the docs')).getAttribute('href')).toBe(guide.docsUrl);
+            expect(screen.queryByText(local)).toBeNull();
+            await scene.audit();
+            vi.unstubAllGlobals();
+            await home({ guide: { ...guide, isLocal: true } });
+            await find({ text: local });
+        });
+
+        it("leads to the menu's pages under their groups, with New only where the user may create", async () => {
+            const staff = { label: 'Staff', url: '/admin/staff', activePattern: '/admin/staff*' };
+            const navigation = [
+                { ...newsroom, items: newsroom.items.slice(1) },
+                { label: 'Team', items: [staff] },
+            ];
+            await home(
+                {},
+                { navigation, creatableResources: [{ modelLabel: 'comment', url: '/admin/comments/create' }] },
+            );
+            const links = async (group: string) =>
+                within(await get('region', group))
+                    .getAllByRole<HTMLAnchorElement>('link')
+                    .map((link) => [link.ariaLabel ?? said(link), link.pathname]);
+            expect(await links('Newsroom')).toEqual([
+                ['Comments', '/admin/comments'],
+                ['New comment', '/admin/comments/create'],
+            ]);
+            expect(await links('Team')).toEqual([['Staff', '/admin/staff']]);
+            expect(screen.queryByRole('region', { name: 'Recently opened' })).toBeNull();
+            expect(screen.queryByText('Add your first resource')).toBeNull();
+            await scene.audit();
+        });
+
+        it("lists the records that the user opened last with when, and none of another user's", async () => {
+            const panel = { navigation: [newsroom] };
+            vi.useFakeTimers({ toFake: ['Date'] });
+            try {
+                const now = Date.now();
+                for (const [index, minutes] of [
+                    [0, 120],
+                    [1, 2],
+                ]) {
+                    vi.setSystemTime(now - minutes * 60_000);
+                    const record = records[index];
+                    await scene.show(panel, { page: 'view', url: `/admin/posts/${record.id}`, user: member, record });
+                    await get('heading', String(record.title));
+                    await waitFor(() => expect(JSON.stringify(localStorage)).toContain(record.title));
+                }
+                vi.setSystemTime(now);
+                await home({}, panel);
+                const recent = within(await get('region', 'Recently opened')).getAllByRole<HTMLAnchorElement>('link');
+                expect(recent.map((link) => [link.pathname, said(link.querySelector('time'))])).toEqual([
+                    ['/admin/posts/2', '2 minutes ago'],
+                    ['/admin/posts/1', '2 hours ago'],
+                ]);
+                await home({}, panel, { ...member, id: 2 });
+                await get('region', 'Newsroom');
+                expect(screen.queryByRole('region', { name: 'Recently opened' })).toBeNull();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('names each resource that a policy hides, and the method to check', async () => {
+            await home({
+                hiddenResources: [{ label: 'Products', policyMethod: 'ProductPolicy::viewAny()' }, { label: 'Brands' }],
+            });
+            expect((await find({ text: 'ProductPolicy::viewAny()' }))[0].tagName).toBe('CODE');
+            expect(
+                within(await main())
+                    .getAllByRole('listitem')
+                    .map(said),
+            ).toEqual([
+                'Products is hidden from you. Check ProductPolicy::viewAny().',
+                'Brands is hidden from you. No policy allows it.',
+            ]);
+        });
+
+        it('says that there is nothing to open', async () => {
+            await home({});
+            await find({ text: 'Nothing to open here yet.' });
+            expect(within(await main()).queryByRole('link')).toBeNull();
+        });
+    });
+
+    describe('an error page', { timeout: 20_000 }, () => {
+        const scene = panelPage(mount);
+        const error = (status: number, message = '') => ({ status, message });
+        const fail = async (
+            props: object,
+            panel: object = {},
+            user: typeof member | null = member,
+            url = '/admin/x',
+        ) => {
+            history.replaceState(null, '', url);
+            await scene.show(
+                { loginUrl: '/admin/login', ...panel },
+                { component: 'Halogen/Error', url, user, props: { error: error(404), ...props } },
+            );
+        };
+        const drafts = [
+            { items: [{ label: 'My drafts', url: '/write/forge/drafts', activePattern: '/write/forge/drafts*' }] },
+        ];
+        afterEach(() => history.replaceState(null, '', '/'));
+
+        it('leads a user to the home that they have', async () => {
+            const forge = { name: 'The Forge', url: '/write/forge' };
+            for (const [name, path, panel] of [
+                ['Go to Dashboard', '/admin', { tenant: null }],
+                ['Go to Dashboard', '/', { path: '', tenant: null }],
+                [
+                    'Go to My drafts',
+                    '/write/forge/drafts',
+                    { path: '/write/forge', homeUrl: '/write/forge/drafts', navigation: drafts, tenant: forge },
+                ],
+                ['Go to The Forge', '/write', { path: '/write', homeUrl: null, tenant: null, navigation: [] }],
+            ] as const) {
+                await fail({}, panel);
+                expect((await get<HTMLAnchorElement>('link', name)).pathname).toBe(path);
+                expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull();
+            }
+        });
+
+        it('leads from a missing record to its list, which its trail names too', async () => {
+            await fail({}, { path: '/write/forge', navigation: drafts }, member, '/write/forge/drafts/999999');
+            expect((await get<HTMLAnchorElement>('link', 'Go to My drafts')).pathname).toBe('/write/forge/drafts');
+            expect((await crumbs())[0]).toEqual(['My drafts', '/write/forge/drafts']);
+        });
+
+        it('tells a member why in the panel, whose menu may be empty', async () => {
+            await fail({ error: error(403, 'Only editors publish posts.') }, { navigation: [] });
+            await get('heading', 'No access');
+            await get('banner');
+            expect(screen.getAllByText('Only editors publish posts.')).toHaveLength(1);
+            await scene.audit();
+        });
+
+        it("tells a guest why on a page of the panel's brand, and offers the login", async () => {
+            await fail({ error: error(410, 'The link expired.') }, {}, null);
+            const page = await get('main');
+            expect(page.hasAttribute('data-halogen-auth-page')).toBe(true);
+            within(page).getByRole('heading', { level: 1, name: 'Expired' });
+            within(page).getByText('The link expired.');
+            expect(said(page)).toContain('The Forge');
+            expect(within(page).getByRole<HTMLAnchorElement>('link', { name: 'Log in' }).pathname).toBe('/admin/login');
+            expect(screen.queryByRole('link', { name: /^Go to / })).toBeNull();
+            await scene.audit();
+            await fail({}, { brandLogo: '/logo.svg' }, null);
+            expect((await get('img', 'The Forge')).getAttribute('src')).toBe('/logo.svg');
+        });
+
+        it('names the policy to check where the server does, as code', async () => {
+            const denial = { label: 'Products', policyMethod: 'ProductPolicy::view_any' };
+            await fail({ error: error(403, 'This action is unauthorized.'), denial });
+            const [method] = await find({ text: 'ProductPolicy::view_any' });
+            expect(method.tagName).toBe('CODE');
+            expect(said(method.parentElement)).toBe('Products is hidden from you. Check ProductPolicy::view_any.');
+        });
+
+        it("gives the ID that the server's log has of a failure, and a way on before Try again", async () => {
+            for (const user of [null, member]) {
+                await fail({ error: error(500, 'Server Error'), requestId: '4bf92f' }, {}, user);
+                const [id] = await find({ text: '4bf92f' });
+                expect(id.tagName).toBe('CODE');
+                expect(said(id.parentElement)).toBe('Try again later. Request ID: 4bf92f');
+                const way = await get('link', user ? 'Go to Dashboard' : 'Log in');
+                const retry = await get('button', 'Try again');
+                expect(way.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            }
         });
     });
 }

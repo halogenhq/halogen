@@ -380,13 +380,13 @@ export interface NotificationScene {
     toasts: Notification[];
 }
 /**
- * Any page that Halogen renders, by its Inertia component, in its own layout, but the error page, whose layout depends on who sees it. The props that the server sends it are its `props.page`, `url` among them where the page has one. It has no navigation or top bar unless its `panel` gives them.
+ * Any page that Halogen renders, by its Inertia component, in its own layout: a member's error page in the panel's, and anyone else's in none. The props that the server sends it are its `props.page`, `url` among them where the page has one. It has no navigation or top bar unless its `panel` gives them.
  *
  * This interface was referenced by `HalogenConformanceCases`'s JSON-Schema
  * via the `definition` "PageScene".
  */
 export interface PageScene {
-    component: Exclude<PageComponent, 'Halogen/Error'>;
+    component: PageComponent;
     /**
      * The page's address, `/admin` unless it says.
      */

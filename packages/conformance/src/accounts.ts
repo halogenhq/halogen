@@ -363,6 +363,17 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 await click(await get('button', 'Save changes'));
             };
 
+            it("holds its Save in its one card, or in a phone's bar", async () => {
+                const isInCard = async () => {
+                    await show('Halogen/Pages/Show', settings, '/admin/settings');
+                    return (await get('button', 'Save changes')).closest('[data-halogen-card]') !== null;
+                };
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+                expect(await isInCard()).toBe(true);
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                expect(await isInCard()).toBe(false);
+            });
+
             it('asks which value to keep once another save came first, and saves it on that version', async () => {
                 await write('The Anvil');
                 expect((await sent()).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
@@ -415,7 +426,8 @@ export function runAccounts({ mount }: AccountsOptions): void {
                     .getAllByRole('button', { name: 'Save changes' })
                     .map((button) => button.closest('form'));
                 expect(new Set(forms).size).toBe(2);
-                within(forms[0]!).getByRole('group', { name: 'About you' });
+                within(within(forms[0]!).getByRole('group', { name: 'About you' })).getByRole('heading');
+                expect(forms[0]!.querySelectorAll('[data-halogen-card]')).toHaveLength(1);
                 await scene.audit();
             });
 
