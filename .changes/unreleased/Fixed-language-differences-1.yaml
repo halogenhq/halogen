@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In every language, a panel refuses to start when a table or the global search looks in a JSON column of a related record that its translation driver doesn''t translate. Rust refused a searchable column alone, and PHP a column that the table shows.'
+time: 2026-12-30T17:00:00+07:00

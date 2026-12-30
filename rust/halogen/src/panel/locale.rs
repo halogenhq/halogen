@@ -414,13 +414,13 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
         problems.extend(
             resource
                 .schema()
-                .searched_related_maps()
+                .searched_related_translations()
                 .into_iter()
                 .filter(|(_, model, column)| driver.is_none_or(|driver| !driver.is_translatable(*model, column)))
                 .map(|(name, ..)| {
                     format!(
                         "`{slug}` searches the JSON column `{name}`, which the panel's translation driver doesn't \
-                         translate: declare it among the related model's translatable columns, or remove `searchable()`"
+                         translate: declare it among the related model's translatable columns, or search another column"
                     )
                 }),
         );

@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -581,12 +580,14 @@ impl TableSpec {
             .map(Column::name)
     }
 
-    // Whether the user sees them or not.
-    pub(crate) fn searched_related_maps(&self) -> impl Iterator<Item = (&'static str, TypeId, &'static str)> {
-        self.columns.iter().filter_map(|column| {
-            let (model, related) = column.column().searched_related_map()?;
-            Some((column.column().name(), model, related))
-        })
+    // The columns that the table's search and each column's own look in, whether the user sees them or not.
+    pub(crate) fn declared_search_columns(&self) -> impl Iterator<Item = &'static str> {
+        self.columns
+            .iter()
+            .map(|column| column.column())
+            .filter(|column| column.is_searchable() || column.is_searchable_individually())
+            .flat_map(Column::search_columns)
+            .chain(self.searched_columns.iter().copied())
     }
 
     /// Whether the shown column `name` is [`translatable`](super::TextColumn::translatable), so that
