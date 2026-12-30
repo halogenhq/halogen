@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Laravel PHP:** Halogen runs on Laravel 13.49 or a later 13 release, which closes two ways around the validation of a file ([#62714](https://github.com/laravel/framework/pull/62714), [#63011](https://github.com/laravel/framework/pull/63011)).'
+time: 2026-12-30T19:57:07+07:00

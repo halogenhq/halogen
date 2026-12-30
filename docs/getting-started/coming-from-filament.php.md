@@ -24,7 +24,7 @@ If you're considering it, move one resource first and choose one that your team 
 
 ## Adding Halogen beside Filament
 
-Halogen needs Laravel 13.47 or later. Update your packages first, because `composer require` leaves an older `laravel/framework` where it is and stops:
+Halogen needs Laravel 13.49 or later. Update your packages first, because `composer require` leaves an older `laravel/framework` where it is and stops:
 
 ```sh
 composer update
