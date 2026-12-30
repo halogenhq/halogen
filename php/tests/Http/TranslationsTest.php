@@ -397,3 +397,28 @@ it('names a record by the same title in the rest of the panel', function () {
         ->and(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit?locale=vi"), 'ResourcesEditProps')), 'optionLabels.main_id'))->toBe('Dấu')
         ->and(getJson('/lexicon/terms/fields/main_id/options?locale=vi')->assertOk()->json('*.label'))->toContain('Dấu');
 });
+
+it('sorts and searches the options of a translated title as a translated column of the list', function () {
+    lexicon(resource: SummarizedTermResource::class);
+    newTerm('Dash', ['en' => 'Alpha', 'vi' => 'Zebra']);
+    newTerm('Hyphen', ['en' => 'Zulu', 'vi' => 'bộ', 'fr' => 'Trait']);
+    newTerm('Comma', ['en' => 'Beta']);
+    $options = fn (string $query): mixed => getJson("/lexicon/terms/fields/main_id/options?locale=vi{$query}")->assertOk()->json('*.label');
+
+    expect($options(''))->toBe(['bộ', 'Zebra', 'Beta'])
+        ->and($options('&search=ZEB'))->toBe(['Zebra'])
+        ->and($options('&search=bo'))->toBe(['bộ'])
+        ->and($options('&search=beta'))->toBe(['Beta'])
+        ->and($options('&search=trait'))->toBe([])
+        ->and(getJson('/lexicon/global-search?search=beta&locale=vi')->assertOk()->json('0.results.*.title'))->toBe(['Beta'])
+        ->and(getJson('/lexicon/global-search?search=trait&locale=vi')->assertOk()->json())->toBe([]);
+});
+
+it('groups the records by a related one in the order of its translated title', function () {
+    lexicon(resource: SummarizedTermResource::class);
+    foreach ([['en' => 'Alpha', 'vi' => 'Zebra'], ['en' => 'Zulu', 'vi' => 'anh'], ['en' => 'Beta']] as $summary) {
+        Term::query()->create(['name' => 'Variant', 'main_id' => newTerm('Main', $summary)->id]);
+    }
+
+    expect(data_get(wire(propsOf(get('/lexicon/terms?group=main__summary&locale=vi'), 'ResourcesIndexProps')), 'groups.*.title'))->toBe(['anh', 'Zebra', 'Beta', null]);
+});

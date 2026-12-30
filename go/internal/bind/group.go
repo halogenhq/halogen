@@ -114,13 +114,19 @@ func (g Group) Blank(ctx context.Context, q rows.Rows) rows.Rows {
 
 // Whether the relationship loaded a record into record that the list shows.
 func (c RelatedColumn) relates(record any) (bool, error) {
+	related, err := c.of(record)
+
+	return err == nil && !related.IsZero(), err
+}
+
+func (c RelatedColumn) of(record any) (reflect.Value, error) {
 	held := reflect.ValueOf(record).Elem()
 	relation, err := RelationNamed(held.Type(), c.Relation)
 	if err != nil {
-		return false, err
+		return reflect.Value{}, err
 	}
 
-	return !held.FieldByIndex(relation.Index).IsZero(), nil
+	return held.FieldByIndex(relation.Index), nil
 }
 
 // An instant groups by the day it falls on in the request's time zone.
@@ -170,6 +176,16 @@ func (g Group) title(ctx context.Context, writer *wire.Writer, record any, value
 	}
 	if g.Related == nil {
 		return &key, nil
+	}
+	if translations, ok := TranslationsOf(ctx); ok && g.Related.Translated {
+		related, err := g.Related.of(record)
+		if err != nil {
+			return nil, err
+		}
+		if title := translatedTitle(ctx, translations, related.Interface(), g.Related.Column); title != "" {
+			return &title, nil
+		}
+		return nil, nil
 	}
 	related, err := writer.Related(record, g.Related.Relation, g.Related.Column)
 	if err != nil {

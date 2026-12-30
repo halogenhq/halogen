@@ -129,7 +129,7 @@ On the View page, a [text entry](../infolists/text-entry.md) has the same method
 
 ::include[../../php/examples/shop/app/Admin/ProductResource.php#forms/translatable-fields/entry]{meta='title="app/Admin/ProductResource.php"'}
 
-A [record's title](../resources/labels-and-urls.md#name-individual-records) may be a translated column too. Its pages, its messages and the selects that offer it name the record in the chosen language, or in the fallback.
+A [record's title](../resources/labels-and-urls.md#name-individual-records) may be a translated column too. Its pages, its messages and the selects that offer it name the record in the chosen language, or in the fallback. The selects also sort and search by that name, as a list does with a translated column.
 
 ### Finding missing translations
 

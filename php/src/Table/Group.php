@@ -15,6 +15,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Trash;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Timezone;
+use Halogen\I18n\Translations;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\SortLevel;
@@ -213,7 +214,10 @@ final class Group
         if ($key === null || ! $this->column instanceof RelatedColumn) {
             return $key === null ? null : $this->labels[$key] ?? $key;
         }
-        $title = data_get($record->getRelation($this->column->relation()), $this->column->name());
+        $related = $record->getRelation($this->column->relation());
+        $name = $this->column->name();
+        $translations = Translations::current();
+        $title = $related instanceof Model && $translations->translates($related, $name) ? $translations->text($related, $name)?->value : data_get($related, $name);
 
         return is_scalar($title) ? (string) $title : null;
     }

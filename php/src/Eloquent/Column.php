@@ -37,6 +37,16 @@ final readonly class Column
         return new self($this->model, $this->name, $this->isInput, isExact: true);
     }
 
+    /**
+     * @internal The column's value in a language, at the JSON path that Laravel's grammars read.
+     *
+     * @return self<TModel, TValue>
+     */
+    public function inLocale(string $locale): self
+    {
+        return new self($this->model, "{$this->name}->{$locale}", $this->isInput, $this->isExact);
+    }
+
     /** @return class-string<TModel> */
     public function model(): string
     {

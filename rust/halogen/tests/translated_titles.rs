@@ -3,8 +3,8 @@
 
 use halogen::events::RecordDeleted;
 use halogen::form::{Form, FormData, Select, TextInput};
-use halogen::relation_manager::RelationManagers;
-use halogen::table::{Table, TextColumn};
+use halogen::relation_manager::{AssociateAction, HeaderActions, RelationManagers};
+use halogen::table::{Group, SelectFilter, Table, TextColumn};
 use halogen::testing::FakeTranslations;
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
@@ -98,7 +98,12 @@ impl halogen::ResourceHooks for TrackResource {
     }
 }
 
-#[halogen::relation_manager(relationship = Track::talks, record_title_attribute = Talk::title, user = User)]
+#[halogen::relation_manager(
+    relationship = Track::talks,
+    foreign_key = Talk::track_id,
+    record_title_attribute = Talk::title,
+    user = User
+)]
 impl halogen::RelationManagerHooks for TalksRelationManager {
     fn form(form: Form<Talk>) -> Form<Talk> {
         form.components((TextInput::new(Talk::title).translatable(), TextInput::new(Talk::room)))
@@ -107,6 +112,10 @@ impl halogen::RelationManagerHooks for TalksRelationManager {
     fn table(table: Table<Talk>) -> Table<Talk> {
         table.columns((TextColumn::new(Talk::room),))
     }
+
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions.add::<AssociateAction>()
+    }
 }
 
 #[halogen::resource(
@@ -114,7 +123,7 @@ impl halogen::RelationManagerHooks for TalksRelationManager {
     policy = TalkPolicy,
     user = User,
     record_title_attribute = Talk::title,
-    globally_searchable_attributes = [Talk::room]
+    globally_searchable_attributes = [Talk::room, Talk::title]
 )]
 impl halogen::ResourceHooks for TalkResource {
     fn form(form: Form<Talk>) -> Form<Talk> {
@@ -126,7 +135,10 @@ impl halogen::ResourceHooks for TalkResource {
     }
 
     fn table(table: Table<Talk>) -> Table<Talk> {
-        table.columns((TextColumn::new(Talk::room),))
+        table
+            .columns((TextColumn::new(Talk::room),))
+            .filters((SelectFilter::relationship(Talk::track, Track::title),))
+            .groups([Group::relationship(Talk::track, Track::title)])
     }
 }
 
@@ -307,5 +319,70 @@ async fn a_hook_that_changes_the_title_names_the_record(app: Application) -> lar
         .assert_ok()
         .assert_halogen()
         .equals("record.$title", "Changed");
+    Ok(())
+}
+
+#[laravel::test(app = conference)]
+async fn a_translated_title_sorts_and_searches_as_a_translated_column_of_the_list(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut first = None;
+    for title in [
+        json!({ "en": "Alpha", "vi": "Zebra" }),
+        json!({ "en": "Zulu", "vi": "bộ", "fr": "Trait" }),
+        json!({ "en": "Beta" }),
+    ] {
+        let track = create!(Track {
+            title: Json(title.clone())
+        })
+        .await?;
+        create!(Talk {
+            track_id: track.id,
+            title: Json(title),
+            room: "Lotus"
+        })
+        .await?;
+        first.get_or_insert(track);
+    }
+    let labels = async |url: &str| {
+        let response = app.get(url).acting_as(&EDITOR).await;
+        response.assert_ok();
+        let options = response.json().as_array().cloned().unwrap_or_default();
+        options.iter().map(|option| option["label"].clone()).collect::<Vec<_>>()
+    };
+
+    let options = "/admin/talks/fields/track_id/options?locale=vi";
+    assert_eq!(labels(options).await, ["bộ", "Zebra", "Beta"]);
+    for (search, found) in [
+        ("ZEB", vec!["Zebra"]),
+        ("b%E1%BB%99", vec!["bộ"]),
+        ("beta", vec!["Beta"]),
+        ("trait", vec![]),
+    ] {
+        assert_eq!(labels(&format!("{options}&search={search}")).await, found, "{search}");
+    }
+    let associated = format!(
+        "/admin/tracks/{}/relations/talks/actions/associate/fields/records/options?locale=vi",
+        first.expect("a track").id
+    );
+    assert_eq!(labels(&associated).await, ["bộ", "Beta"]);
+    assert_eq!(labels(&format!("{associated}&search=zulu")).await, ["bộ"]);
+
+    app.get("/admin/global-search?locale=vi&search=beta")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_json_path("0.results.0.title", "Beta");
+    assert!(labels("/admin/global-search?locale=vi&search=trait").await.is_empty());
+
+    let grouped = app
+        .get("/admin/talks?group=track__title&locale=vi")
+        .acting_as(&EDITOR)
+        .await;
+    grouped.assert_ok();
+    let page = grouped.assert_halogen();
+    for (at, title) in ["bộ", "Zebra", "Beta"].into_iter().enumerate() {
+        page.equals(&format!("groups.{at}.title"), title);
+    }
     Ok(())
 }

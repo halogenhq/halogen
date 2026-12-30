@@ -19,7 +19,7 @@ use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys};
 use super::source::ModelSource;
 use crate::entries::InfolistSpec;
-use crate::form::translatable;
+use crate::form::translatable::{self, TranslationDriver};
 use crate::macro_support::validate_filters;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, RecordAbility, TableQuery, UnreadQuery,
@@ -207,7 +207,16 @@ pub(super) async fn model_page(
         }
         _ => None,
     };
-    let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records, &related)?;
+    let driver = translatable::driver().await;
+    let (mut groups, sampled) = record_groups(
+        engine.slug(),
+        model,
+        table,
+        query,
+        &records,
+        &related,
+        driver.as_deref(),
+    )?;
     let (mut page_summaries, mut all_summaries) = (None, None);
     if narrowing.should_summarize() && table.has_summaries() {
         if page.is_one_of_several() {
@@ -613,6 +622,7 @@ fn record_groups(
     query: &TableQuery,
     records: &Records,
     related: &ShownRelated,
+    driver: Option<&dyn TranslationDriver>,
 ) -> laravel::Result<PageGroups> {
     let Some(group) = table.group_order(query) else {
         return Ok((None, Vec::new()));
@@ -627,10 +637,15 @@ fn record_groups(
                 let title = model
                     .relation_values(&record, &[group.column], related)?
                     .remove(group.column);
-                Ok((
-                    model.related_key(&record, group.column, related)?,
-                    title.unwrap_or(Value::Null),
-                ))
+                let title = match (title, driver) {
+                    (Some(Value::Object(locales)), Some(driver)) if related.translates(group.column) => {
+                        Some(translatable::text_in(driver, &locales))
+                            .filter(|title| !title.is_empty())
+                            .into()
+                    }
+                    (title, _) => title.unwrap_or(Value::Null),
+                };
+                Ok((model.related_key(&record, group.column, related)?, title))
             } else {
                 let value = model.record().attribute(&record, group.column)?;
                 Ok((value.clone(), value))

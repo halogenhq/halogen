@@ -296,6 +296,10 @@ type RelatedColumn struct {
 	// Text is whether the column holds text, which a sort compares in a
 	// collation.
 	Text bool
+	// Translated is whether the column titles a group and the panel's driver
+	// translates it, so that its value in the request's content locale
+	// titles and orders the group.
+	Translated bool
 	// Nullable is whether a record may have no value of it: its own column
 	// or the foreign key may hold NULL.
 	Nullable bool
@@ -475,6 +479,15 @@ type Searched struct {
 // through returns s with the columns that a trigram index holds.
 func (s Searched) through(trigrams []string) Searched {
 	s.Trigrams = trigrams
+
+	return s
+}
+
+// translated returns s with the columns that the panel's driver translates,
+// of model, a pointer to a zero record, whose locales hold text.
+func (s Searched) translated(ctx context.Context, model any) Searched {
+	s.Translatable = TranslatedColumns(ctx, model, s.Columns)
+	s.Exact = slices.DeleteFunc(slices.Clone(s.Exact), func(column string) bool { return slices.Contains(s.Translatable, column) })
 
 	return s
 }

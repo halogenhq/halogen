@@ -12,6 +12,8 @@ use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\Table\Group;
+use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -39,7 +41,9 @@ final class SummarizedTermResource extends TermResource
 
     public function table(Columns $term): Table
     {
-        return Table::make([TextColumn::make($term->name)]);
+        return Table::make([TextColumn::make($term->name)])
+            ->filters([SelectFilter::relationship($term->main->summary)]) // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+            ->groups([Group::relationship($term->main->summary)]); // @phpstan-ignore argument.type (the fixture casts the translations to an array)
     }
 
     public function infolist(Columns $term): ?Infolist
@@ -49,7 +53,7 @@ final class SummarizedTermResource extends TermResource
 
     public function globalSearch(Columns $term): GlobalSearch
     {
-        return GlobalSearch::make([$term->name]);
+        return GlobalSearch::make([$term->name, $term->summary]);
     }
 
     public function relationManagers(): array

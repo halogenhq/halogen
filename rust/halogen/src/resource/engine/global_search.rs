@@ -5,6 +5,7 @@ use super::model::ModelFacts;
 use super::order::ShownRelated;
 use super::query::ModelQuery;
 use super::search::{found_by_engine, trashed_scope};
+use crate::form::translatable::searched_locales;
 use crate::global_search::{GlobalSearch, GlobalSearchColumn};
 use crate::resource::BoxFuture;
 use crate::table::search::Place;
@@ -45,6 +46,11 @@ pub fn global_searched<'a>(
             let mut conditions = Vec::new();
             for name in &own {
                 let folded = table.is_search_folded(name);
+                if model.is_translated(name).await {
+                    let locales = searched_locales().await;
+                    conditions.push(model.translation_matches(name, &locales, term, folded, Place::Within)?);
+                    continue;
+                }
                 conditions.extend(model.search_condition(name, term, folded, term_mode, rows).await?);
             }
             for column in &related {
@@ -84,7 +90,7 @@ pub fn global_searched<'a>(
 /// # Errors
 ///
 /// Fails when the model's connection isn't configured.
-pub fn order_found(
+pub async fn order_found(
     model: &ModelFacts,
     mut records: ModelQuery,
     table: &TableSpec,
@@ -100,8 +106,8 @@ pub fn order_found(
     let phrase = search.replace('"', "");
     let phrase = phrase.trim();
     if !phrase.is_empty() {
-        let whole = held(model, table, columns, phrase, Place::Entirely, rows)?;
-        let start = held(model, table, columns, phrase, Place::AtStart, rows)?;
+        let whole = held(model, table, columns, phrase, Place::Entirely, rows).await?;
+        let start = held(model, table, columns, phrase, Place::AtStart, rows).await?;
         let place = raw!("case when {whole} then 0 when {start} then 1 else 2 end");
         records = records.order_by(db::expr(place).order(Direction::Asc));
     }
@@ -142,7 +148,7 @@ fn among(matches: Condition, rows: &ShownRelated, relation: &str) -> Condition {
 }
 
 // The condition that one of `columns` holds `phrase` at `place`.
-fn held(
+async fn held(
     model: &ModelFacts,
     table: &TableSpec,
     columns: &[GlobalSearchColumn],
@@ -166,6 +172,9 @@ fn held(
             }
             None if model.is_text_column(name) => {
                 conditions.push(model.text_matches(model.column(name), phrase, folded, mode, place)?);
+            }
+            None if model.is_translated(name).await => {
+                conditions.push(model.translation_matches(name, &searched_locales().await, phrase, folded, place)?);
             }
             None => {}
         }

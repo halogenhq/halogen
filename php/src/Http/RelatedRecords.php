@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Form\ChoosesRecords;
@@ -247,15 +248,11 @@ final readonly class RelatedRecords
         if ($settings->query !== null) {
             $query = Conditions::narrowed($query, $settings->query);
         }
-        $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
         $terms = ListSearch::terms($search ?? '');
-        $inTrigrams = $terms === [] ? [] : ListSearch::inTrigrams($resource->ownTable());
-        foreach ($terms as $term) {
-            $query->where(function (Builder $query) use ($names, $term, $inTrigrams): void {
-                foreach ($names as $name) {
-                    Dialect::whereContains($query, $name, $term, 'or', byTrigrams: in_array($name, $inTrigrams, true));
-                }
-            });
+        if ($terms !== []) {
+            $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
+            $columns = array_map(fn (string $name): Column => new Column($offered->model, $name), $names);
+            ListSearch::within($resource, $query, ListTable::inLanguages($columns, $resource), $terms, ListSearch::inTrigrams($resource->ownTable()));
         }
         $route = $query->getModel()->getRouteKeyName();
         if ($settings->ignoresRecord && $record !== null && Conditions::takesKey($query->getModel(), $route, $record)) {
@@ -271,7 +268,7 @@ final readonly class RelatedRecords
      */
     private function sorted(OfferedRecords $offered, Builder $query): Builder
     {
-        Dialect::orderBy($query, $offered->title, SortDirection::Ascending);
+        Dialect::orderBy($query, ListTable::inLanguage(new Column($offered->model, $offered->title))->name(), SortDirection::Ascending);
 
         return $query->orderBy($query->getModel()->getQualifiedKeyName());
     }

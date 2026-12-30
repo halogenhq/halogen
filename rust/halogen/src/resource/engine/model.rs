@@ -2,7 +2,9 @@ use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Connection, Decode, Expr, FromRow, IntoExpr, Row, Values, col, raw};
+use laravel::db::{
+    self, Builder, Condition, Connection, Decode, Direction, Expr, FromRow, IntoExpr, Row, Values, col, raw,
+};
 use laravel::model::{Column, Model};
 use laravel::pagination::{CursorPaginator, SimplePaginator};
 use laravel::routing::RouteModel;
@@ -15,18 +17,19 @@ use serde_json::{Map, Value, json};
 use super::columns::{ColumnFact, ColumnKind, Decoded, DescribedAs, Literal, Searched};
 use super::conditions::untyped;
 use super::facts::RecordFacts;
-use super::order::{ROW_KEY, ShownRelated};
+use super::order::{ROW_KEY, ShownRelated, Term, collated_translation};
 use super::query::ModelQuery;
 use super::record_files::Table;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
+use crate::form::translatable::title_locale;
 use crate::model_column::RelationValue;
 use crate::model_database::{connection_of, text_matches, translation};
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::table::search::Place;
-use crate::table::{MAX_RELATED_MATCHES, SearchMode};
+use crate::table::{Collation, MAX_RELATED_MATCHES, Nulls, SearchMode};
 use crate::tenancy::TenantOwnership;
 use crate::widgets::{Aggregate, Aggregates, Buckets, GroupRow, TrendRow, Within, grouped};
 
@@ -823,19 +826,44 @@ impl ModelFacts {
         ))
     }
 
-    // The condition that the translatable column `name` holds text that contains `term` in one of `locales`.
+    // Whether the panel's driver translates the column `name`.
+    pub(crate) async fn is_translated(&self, name: &str) -> bool {
+        title_locale(self.queries.model(), name).await.is_some()
+    }
+
+    // `query` in the order of the column `name`, which titles the records: that of a translated column of a list.
+    pub(super) async fn order_by_title(&self, query: ModelQuery, name: &str) -> laravel::Result<ModelQuery> {
+        let Some(locale) = title_locale(self.queries.model(), name).await else {
+            return Ok(query.order_by(self.column(name).order(Direction::Asc)));
+        };
+        let driver = self.connection()?.driver();
+        let term = Term {
+            target: collated_translation(
+                translation(&self.qualified(name), &locale),
+                driver,
+                Collation::default(),
+            ),
+            direction: Direction::Asc,
+            nulls: Nulls::default(),
+            is_nullable: true,
+        };
+        Ok(term.order(driver, query))
+    }
+
+    // The condition that the translatable column `name` holds text with `term` at `place` in one of `locales`.
     pub(crate) fn translation_matches(
         &self,
         name: &str,
         locales: &[String],
         term: &str,
         folded: bool,
+        place: Place,
     ) -> laravel::Result<Condition> {
         let matches = locales
             .iter()
             .map(|locale| {
                 let text = translation(&self.qualified(name), locale);
-                self.text_matches(text, term, folded, SearchMode::Contains, Place::Within)
+                self.text_matches(text, term, folded, SearchMode::Contains, place)
             })
             .collect::<laravel::Result<Vec<_>>>()?;
         Ok(db::any(matches))

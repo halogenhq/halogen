@@ -8,14 +8,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("tracks", |table| {
             table.id();
-            table.jsonb("title");
+            table.json("title");
         })
         .await?;
     tx.schema()
         .create("talks", |table| {
             table.id();
             table.foreign_id("track_id").constrained();
-            table.jsonb("title");
+            table.json("title");
             table.string("room");
         })
         .await
