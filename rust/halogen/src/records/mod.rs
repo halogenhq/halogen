@@ -16,6 +16,7 @@
 
 mod card;
 mod error;
+mod files;
 mod query;
 pub(crate) mod schema;
 pub(crate) mod search;
@@ -33,6 +34,7 @@ use serde_json::{Map, Value};
 
 pub(crate) use self::card::{CARD_ROWS, told_record};
 pub use self::error::{ResourceError, StaleRecord};
+pub(crate) use self::files::{HeldFile, file_places};
 pub use self::query::ListQuery;
 use self::query::{is_blank, refuse_value, table_query};
 pub use self::schema::{ActionTarget, ExposedAction, ExposedField, ExposedSchema};
@@ -47,7 +49,7 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
-use crate::entries::reading_paths;
+use crate::entries::{reading_every_path, reading_paths};
 use crate::events::FieldChange;
 use crate::form::item_passwords::ItemPasswords;
 use crate::http::precognition::{self, Precognition};
@@ -119,6 +121,8 @@ pub struct UserRecords<'a, U> {
     user: &'a U,
     resource: Held<'a, U>,
     interface: Interface,
+    /// Where the HTTP API serves the resource's records, under which each file of one has its address.
+    address: Option<&'a str>,
 }
 
 impl<U: PanelUser> fmt::Debug for UserRecords<'_, U> {
@@ -304,6 +308,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             user,
             resource: Held::Shared(resource),
             interface: Interface::Program,
+            address: None,
         }
     }
 
@@ -318,6 +323,15 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             user,
             resource: Held::Borrowed(resource),
             interface,
+            address: None,
+        }
+    }
+
+    /// The same records, whose files read as addresses under `address`, theirs in the HTTP API.
+    pub(crate) fn at(self, address: &'a str) -> Self {
+        Self {
+            address: Some(address),
+            ..self
         }
     }
 
@@ -387,7 +401,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     fn over<'b>(&'b self, lens: Option<&'b Arc<dyn Resource<U>>>) -> UserRecords<'b, U> {
         let resource = lens.map_or(self.resource(), |lens| &**lens);
-        UserRecords::through(self.panel, self.user, resource, self.interface)
+        UserRecords {
+            address: self.address,
+            ..UserRecords::through(self.panel, self.user, resource, self.interface)
+        }
     }
 
     /// A page of the records that `query` asks for, as the resource's list shows them.
@@ -548,13 +565,16 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         };
         let mut records = index.records;
         if let Some(Value::Array(rows)) = records.get_mut("data") {
-            let listed: Vec<Map<String, Value>> = rows
+            let mut listed: Vec<Map<String, Value>> = rows
                 .drain(..)
                 .map(|row| match row {
                     Value::Object(row) => row,
                     _ => Map::new(),
                 })
                 .collect();
+            if self.exposure().representation.is_none() {
+                list.link_images(&declared.record_route_key_name, &mut listed).await?;
+            }
             *rows = match self.exposure().representation {
                 Some(_) => {
                     let withheld = self.withheld().await?;
@@ -740,7 +760,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return self.read_represented(key).await;
         }
         let entries = self.panel.entry_resources(self.resource());
-        let seen = reading_paths(self.resource().reads().view_record(Some(self.user), key, &entries)).await?;
+        let read = self.resource().reads().view_record(Some(self.user), key, &entries);
+        let seen = match self.address {
+            Some(_) => reading_every_path(read).await?,
+            None => reading_paths(read).await?,
+        };
         let labels = match (self.interface.labels_values(), seen.infolist()) {
             (false, _) => Map::new(),
             (true, Some(infolist)) => {
@@ -756,8 +780,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             }
             (true, None) => field_labels(&self.described().await?.fields),
         };
+        let files = Arc::clone(seen.files());
         let read = self.for_program(seen).await?;
-        self.answer(key, read, &labels).await
+        let held = read.read().clone();
+        let mut answer = self.answer(key, read, &labels).await?;
+        self.link_files(held.record(), &files, &mut answer).await?;
+        Ok(answer)
     }
 
     // The View page left out what its infolist, or else its form on the record, hides from the user.
@@ -1017,7 +1045,8 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         values: Map<String, Value>,
     ) -> Result<WrittenRecord, ResourceError> {
         let schema = self.described().await?;
-        let values = self.input(values, &schema.update)?;
+        let mut values = self.input(values, &schema.update)?;
+        self.take_links(key, &mut values).await?;
         let write = Write::new(WriteKind::Program, values, version);
         let related = self.panel.related_resources(self.resource());
         let updated = self.writes()?.update(self.user, key, write, &related).await?;

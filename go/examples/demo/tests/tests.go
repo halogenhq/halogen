@@ -73,7 +73,7 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 	client := laraveltest.New(t, withoutImageMagick(options), with...)
 	// SeedOnce builds server databases before FakeDisk installs each test's library.
 	ctx := client.Context()
-	if err := errors.Join(seeders.ArticleImages(ctx), seeders.EventFiles(ctx), seeders.MeetupPhotos(ctx)); err != nil {
+	if err := errors.Join(seeders.Covers(ctx), seeders.ArticleImages(ctx), seeders.EventFiles(ctx), seeders.MeetupPhotos(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	return client

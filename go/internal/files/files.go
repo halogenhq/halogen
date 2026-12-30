@@ -101,17 +101,54 @@ func (s Storage) IsShown(ctx context.Context) (bool, error) {
 	return canView()
 }
 
+type relatedKey struct{}
+
+// AskingRelated returns a context on which [ForRelated] asks canView whether
+// the user may view a related record. canView gives nil for a model without a
+// resource.
+func AskingRelated(ctx context.Context, canView func(record any) func() (bool, error)) context.Context {
+	return context.WithValue(ctx, relatedKey{}, canView)
+}
+
+// ForRelated is [ForViewer] for the entries of record, a related record that a
+// page shows beside its own. Without a resource of its own, its files show as
+// the page's record's do.
+func ForRelated(ctx context.Context, record any) context.Context {
+	if related, ok := ctx.Value(relatedKey{}).(func(record any) func() (bool, error)); ok {
+		if canView := related(record); canView != nil {
+			return ForViewer(ctx, canView)
+		}
+	}
+
+	return ctx
+}
+
 type pathsKey struct{}
+
+type paths int
+
+const (
+	pathsOfPrivate paths = iota + 1
+	pathsOfAll
+)
 
 // ReadingPaths returns a context on which the entries of a record show the path
 // of a private file in place of a link, as a program reads it.
 func ReadingPaths(ctx context.Context) context.Context {
-	return context.WithValue(ctx, pathsKey{}, true)
+	return context.WithValue(ctx, pathsKey{}, pathsOfPrivate)
+}
+
+// ReadingEveryPath returns a context on which the entries of a record show the
+// path of a public file too, as a program that downloads it asks for it.
+func ReadingEveryPath(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pathsKey{}, pathsOfAll)
 }
 
 // IsPath reports whether an entry on ctx shows the path of the files.
 func (s Storage) IsPath(ctx context.Context) bool {
-	return ctx.Value(pathsKey{}) != nil && !s.IsPublic()
+	shown, _ := ctx.Value(pathsKey{}).(paths)
+
+	return shown == pathsOfAll || shown == pathsOfPrivate && !s.IsPublic()
 }
 
 // Use returns the disk, in the application on each method's context.

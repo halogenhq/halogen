@@ -517,7 +517,7 @@ func (b *toolbox) resolveRecord(r *web.Request, part schema.ScreenRecord) resolv
 		if err := e.authorizeView(r, record); err != nil {
 			return schema.ScreenPartData{}, err
 		}
-		view, err := e.pages().recordViewOf(r, record)
+		view, err := e.pages().recordViewOf(r, record, e.resource.filesFor(r, record, nil))
 		if err != nil {
 			return schema.ScreenPartData{}, err
 		}

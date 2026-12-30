@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use schemars::Schema;
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use super::files::files_of;
 use super::shape::with_every_column;
 use crate::Resource;
 use crate::action::{ActionsSpec, BulkActionsSpec};
@@ -398,22 +399,88 @@ impl DescribedRecords {
         };
         // A lens's rows hold the attributes of its own columns.
         let mut row = index_attributes(&declared);
+        let mut images: Vec<&str> = resource.schema().images().iter().map(|images| images.name).collect();
         for lens in resource.navigation().lenses() {
             if let Some(shown) = resource.lens(lens.name()) {
                 row.extend(index_attributes(&with_every_column(&*shown)));
+                images.extend(shown.schema().images().iter().map(|images| images.name));
             }
         }
+        let files: Vec<(&str, bool)> = match resource.schema().infolist() {
+            Some(infolist) => infolist
+                .all_entries()
+                .filter_map(|shown| Some((shown.entry.base().name(), shown.entry.files()?.lists_details)))
+                .collect(),
+            None => resource
+                .schema()
+                .form_fields()
+                .into_iter()
+                .filter(|field| files_of(field).is_some())
+                .map(|field| (field.name(), false))
+                .collect(),
+        };
+        let described = |names, files: &[(&str, bool)], of_form| {
+            let mut described = described(names, of_form);
+            let properties = described.get_mut("properties").and_then(Value::as_object_mut);
+            for (name, schema) in properties.into_iter().flatten() {
+                if let Some((_, lists_details)) = files.iter().find(|(file, _)| file == name) {
+                    *schema = if *lists_details {
+                        listed_files()
+                    } else {
+                        addresses(schema)
+                    };
+                }
+            }
+            described
+        };
+        let images: Vec<(&str, bool)> = images.into_iter().map(|name| (name, false)).collect();
         Self {
-            row: described(row, false),
-            record: described(view_attributes(&declared), declared.infolist.is_none()),
+            row: described(row, &images, false),
+            record: described(view_attributes(&declared), &files, declared.infolist.is_none()),
         }
     }
 }
 
+// What a client of the API reads in place of the path, or of the list of paths, that `held` describes. A store's column
+// has no type to tell which.
+fn addresses(held: &Value) -> Value {
+    let address = json!({ "type": "string", "format": "uri" });
+    let types = match held.get("type") {
+        Some(Value::Array(types)) => types.clone(),
+        Some(kind) => vec![kind.clone()],
+        None => return json!({ "type": ["string", "array", "null"], "format": "uri", "items": address }),
+    };
+    if types.iter().any(|kind| kind == "array") {
+        json!({ "type": types, "items": address })
+    } else {
+        json!({ "type": ["string", "null"], "format": "uri" })
+    }
+}
+
+// The files of an entry that lists each with its details.
+fn listed_files() -> Value {
+    let address = json!({ "type": "string", "format": "uri" });
+    let ends = "When the addresses of a public file end, in seconds since 1970.";
+    json!({
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "name": { "type": "string" },
+                "size": { "type": "integer" },
+                "type": { "type": "string" },
+                "viewer": { "enum": ["image", "pdf", "audio", "video"] },
+                "url": address,
+                "downloadUrl": address,
+                "expiresAt": { "type": "integer", "description": ends },
+            },
+            "required": ["name"],
+        },
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]

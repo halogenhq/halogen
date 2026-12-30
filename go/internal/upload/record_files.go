@@ -26,7 +26,7 @@ type RecordFile struct {
 // attributes holds in its file fields, in the items of its lists and as the
 // attachments of its content.
 func RecordFiles(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord) ([]RecordFile, error) {
-	held, err := recordFiles(ctx, inputs, attributes, true)
+	held, err := recordFiles(ctx, inputs, attributes, Viewer{})
 	if err != nil {
 		return nil, err
 	}

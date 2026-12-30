@@ -224,6 +224,9 @@ func (d describedResource) add(p *panel, resource *resource, exposure bind.Expos
 	for _, action := range exposure.BulkActions {
 		pathItem(paths, base+"/actions/"+action.Name)["post"] = gatedWhen(d.gated, d.action(action.Name, true))
 	}
+	if places := resource.filePlaces(); len(places) > 0 {
+		pathItem(paths, record+"/"+apiFiles+"/{file}")["get"] = gatedWhen(d.gated, d.file(places))
+	}
 	for _, relation := range exposure.RelationManagers {
 		item := pathItem(paths, record+"/relationships/"+relation)
 		related := p.relatedBy(resource, relation)
@@ -305,6 +308,16 @@ func (d describedResource) read() map[string]any {
 		answers[304] = plainResponse("The record hasn't changed since the version that `If-None-Match` names.")
 	}
 	operation["responses"] = responses(answers, 401, 403, 404, 429)
+
+	return operation
+}
+
+func (d describedResource) file(places []string) map[string]any {
+	description := "The field that holds the file: `" + strings.Join(places, "`, `") + "`. A position from 0 follows a field that lists its files, as in `{field}.0`, and stands in place of `*`."
+	operation := d.withParameters(d.operation(apiFiles+".read", "Download a file of one of the "+d.slug), pathParameter("key", "The record's key."), pathParameter("file", description))
+	answer := plainResponse("The file's bytes, in the type that its disk gives it.")
+	answer["content"] = map[string]any{"*/*": map[string]any{}}
+	operation["responses"] = responses(map[int]any{200: answer}, 401, 403, 404, 429)
 
 	return operation
 }

@@ -7,7 +7,7 @@ use super::relation::RelatedColumn;
 use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec, PeekSpec};
 use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
-use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
+use crate::form::{Field, FileStorage, FormComponentSpec, OPERATIONS, hide_within, translatable};
 use crate::i18n::Label;
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
@@ -101,9 +101,30 @@ pub trait EntrySpec: Send + Sync + 'static {
         Box::pin(async { Ok(()) })
     }
 
+    /// The files that the entry shows from a disk, if any.
+    fn files(&self) -> Option<ShownFiles<'_>> {
+        None
+    }
+
+    /// [`resolve`](Self::resolve) for the state of `record`.
+    fn resolve_for<'a>(&'a self, state: &'a mut Value, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        self.resolve(state, PrivateFiles::of(record))
+    }
+
+    /// Whether `reader` may view each of the related records of `record` that the entry repeats, when it shows
+    /// their private files.
+    fn viewable_items<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        reader: &'a dyn ItemReader,
+    ) -> BoxFuture<'a, Vec<bool>> {
+        let _ = (record, reader);
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// Whether the entry shows files by signed URLs.
     fn has_private_files(&self) -> bool {
-        false
+        self.files().is_some_and(|files| !files.storage.is_public())
     }
 
     /// Whether the entry shows, under `name`, a state that a closure computes from the record rather
@@ -146,6 +167,18 @@ pub trait EntrySpec: Send + Sync + 'static {
     fn peek(&self) -> Option<&EntryPeek> {
         None
     }
+}
+
+/// The files of a field or an entry, as its value names them by their paths.
+#[derive(Debug, Clone, Copy)]
+pub struct ShownFiles<'a> {
+    pub(crate) storage: &'a FileStorage,
+    /// The column that keeps the files' names, if any.
+    pub(crate) names: Option<&'static str>,
+    /// Whether the value lists each file with its name, size and type.
+    pub(crate) lists_details: bool,
+    /// Whether a file that the disk lacks is left out.
+    pub(crate) checks_existence: bool,
 }
 
 /// The peek of a relationship entry, with the related record that the page loaded.
@@ -293,44 +326,63 @@ pub(crate) async fn translate_states<'a>(
 }
 
 tokio::task_local! {
-    static READS_PATHS: ();
+    static READS_PATHS: PrivateFiles;
 }
 
-/// How the entries show the files of a private disk.
+/// Who reads the related records that an entry repeats.
+pub trait ItemReader: Send + Sync {
+    /// Whether the policy of their resource lets the reader view `item`.
+    fn can_view<'a>(&'a self, item: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
+}
+
+/// How the entries show the files of a private disk, and those of any disk with [`EveryPath`](Self::EveryPath).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrivateFiles {
     Links,
     /// The path that the column holds, as a program reads it.
     Paths,
+    /// The path, of a public file too, as a program that downloads it asks for it.
+    EveryPath,
     /// Nothing, to a user who may not view the record.
     Hidden,
 }
 
 impl PrivateFiles {
     pub(crate) fn of(record: &ErasedRecord<'_>) -> Self {
-        if !record.shows_private_files() {
+        Self::shown(record.shows_private_files())
+    }
+
+    pub(crate) fn shown(is_shown: bool) -> Self {
+        if !is_shown {
             Self::Hidden
-        } else if READS_PATHS.try_with(|()| ()).is_ok() {
-            Self::Paths
         } else {
-            Self::Links
+            READS_PATHS.try_with(|files| *files).unwrap_or(Self::Links)
         }
+    }
+
+    pub(crate) fn is_path(self, storage: &FileStorage) -> bool {
+        self == Self::EveryPath || self == Self::Paths && !storage.is_public()
     }
 }
 
 /// Runs `read`, whose entries show the path of a private file in place of a link.
 pub(crate) async fn reading_paths<T>(read: impl Future<Output = T>) -> T {
-    READS_PATHS.scope((), read).await
+    READS_PATHS.scope(PrivateFiles::Paths, read).await
+}
+
+/// Runs `read`, whose entries show the path of every file in place of a link.
+pub(crate) async fn reading_every_path<T>(read: impl Future<Output = T>) -> T {
+    READS_PATHS.scope(PrivateFiles::EveryPath, read).await
 }
 
 pub(crate) async fn resolve_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     states: &mut schema::EntryStates,
-    private_files: PrivateFiles,
+    record: &ErasedRecord<'_>,
 ) -> laravel::Result<()> {
     for entry in entries {
         if let Some(state) = states.values.get_mut(entry.base().name()) {
-            entry.resolve(state, private_files).await?;
+            entry.resolve_for(state, record).await?;
         }
     }
     Ok(())

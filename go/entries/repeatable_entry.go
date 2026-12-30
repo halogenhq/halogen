@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
@@ -250,7 +251,11 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		shown := bind.WithoutMaximums(items.Entries, func(column string) bool { return denied[column] })
 		states := make([]schema.EntryStates, 0, len(list))
 		for _, item := range list {
-			itemStates, err := statesOf(ctx, shown, denied, item)
+			ofItem := ctx
+			if relation != nil {
+				ofItem = files.ForRelated(ctx, item)
+			}
+			itemStates, err := statesOf(ofItem, shown, denied, item)
 			if err != nil {
 				return nil, err
 			}

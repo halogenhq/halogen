@@ -57,9 +57,9 @@ pub(crate) async fn record_view<U: PanelUser>(
         let labels = option_labels(panel, user, resource, &record, Operation::View).await?;
         let fields = resource.schema().form_fields();
         view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
-        view.file_urls = Some(file_urls(fields.iter().copied(), &record, seen.can_view()).await?);
-        view.download_urls = Some(download_urls(fields.iter().copied(), &record, seen.can_view()).await?);
-        view.file_details = file_details(fields, &record, seen.can_view()).await?;
+        view.file_urls = Some(file_urls(fields.iter().copied(), &record, seen.files()).await?);
+        view.download_urls = Some(download_urls(fields.iter().copied(), &record, seen.files()).await?);
+        view.file_details = file_details(fields, &record, seen.files()).await?;
     }
     let nodes = value_icons(resource, &seen, &record);
     view.record = serde_json::from_value(record)?;

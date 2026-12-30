@@ -111,7 +111,9 @@ func readHead(file io.Reader) ([]byte, error) {
 	return head[:read], nil
 }
 
-func isMissing(err error) bool {
+// IsMissing reports whether err says that a disk has no file at a path, or
+// takes none there.
+func IsMissing(err error) bool {
 	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid)
 }
 
@@ -125,7 +127,7 @@ func (s Storage) Details(ctx context.Context, stored, name string) (schema.FileD
 	}
 	details := schema.FileDetails{Name: name}
 	size, kind, viewer, err := s.view(ctx, stored)
-	if isMissing(err) {
+	if IsMissing(err) {
 		return details, nil
 	}
 	if err != nil {
@@ -263,7 +265,7 @@ func ShowPDF(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 	file, err := Storage{Disk: token.Disk}.Use(r).ReadStream(r, token.Path)
-	if isMissing(err) {
+	if IsMissing(err) {
 		return web.Abort(http.StatusNotFound)
 	}
 	if err != nil {

@@ -6,9 +6,10 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceReads};
 use crate::form::item_passwords::leave_item_passwords_out;
-use crate::form::{FieldAccess, OPTIONS_LIMIT};
+use crate::form::{Field, FieldAccess, OPTIONS_LIMIT, RelatedKey, ViewableFiles, holds_private_files};
 use crate::macro_support::table_for;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
+use crate::resource::engine::children::{ChildFact, Untrashed};
 use crate::resource::engine::finders::{
     find_key, page_links, peek_links, record_links, related_options, tree_takes, viewable_links, viewable_records,
 };
@@ -34,6 +35,32 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         Ok(seen)
     }
 
+    // The record's own files show by its own `view`, and each related record's by that of its resource, which this asks
+    // once for each, or as its parent's where the panel has none. A repeater of related records with private files loads them once more.
+    async fn viewable_files(
+        &self,
+        user: Option<&U>,
+        seen: &Seen<PageReader>,
+    ) -> laravel::Result<Option<ViewableFiles>> {
+        let edit = self.edit_form();
+        let fields: Vec<&Field> = edit.form.fields().filter(|field| holds_private_files(field)).collect();
+        if seen.infolist().is_some() || edit.writes.children.is_empty() || fields.is_empty() {
+            return Ok(None);
+        }
+        let panel = crate::panel::current::<U>().await?;
+        let mut related = RelatedFiles {
+            user,
+            resources: panel.related_resources(self),
+            untrashed: edit.untrashed,
+            viewable: BTreeMap::new(),
+        };
+        let can_view = seen.can_view();
+        related
+            .read(seen.record(), None, can_view, &edit.writes.children, fields)
+            .await?;
+        Ok(Some(ViewableFiles::new(seen.can_view(), related.viewable)))
+    }
+
     // Whether `user` may drag the records of the list's tree.
     async fn moves_in_tree(&self, user: &U) -> laravel::Result<bool> {
         if !self.table().has_tree() {
@@ -48,6 +75,55 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         if let Value::Object(values) = record {
             leave_item_passwords_out(self.parts.form.fields(), values);
         }
+    }
+}
+
+struct RelatedFiles<'a, U> {
+    user: Option<&'a U>,
+    resources: Vec<(&'a str, &'a dyn Resource<U>)>,
+    untrashed: Untrashed,
+    viewable: BTreeMap<RelatedKey, bool>,
+}
+
+impl<U: PanelUser> RelatedFiles<'_, U> {
+    fn read<'r>(
+        &'r mut self,
+        record: &'r ErasedRecord<'r>,
+        around: Option<&'r RelatedKey>,
+        shows: bool,
+        children: &'r [ChildFact],
+        fields: Vec<&'r Field>,
+    ) -> BoxFuture<'r, ()> {
+        Box::pin(async move {
+            for field in fields {
+                let (Some(items), Some(child)) = (
+                    field.items(),
+                    children.iter().find(|child| child.name() == field.name()),
+                ) else {
+                    continue;
+                };
+                let Some(has_many) = items.has_many() else { continue };
+                let kinds = items.kinds();
+                let nested: Vec<&Field> = kinds
+                    .iter()
+                    .flat_map(|kind| kind.form.fields())
+                    .filter(|field| holds_private_files(field))
+                    .collect();
+                let resource = self.resources.iter().find(|(path, _)| *path == child.path());
+                let resource = resource.map(|(_, resource)| *resource);
+                for (key, related) in child.keyed(record, has_many, self.untrashed).await? {
+                    let can_view = match resource {
+                        Some(resource) => resource.authorization().can_view(self.user, &related).await?,
+                        None => shows,
+                    };
+                    let key = RelatedKey::new(around, field.name(), has_many, key);
+                    self.read(&related, Some(&key), can_view, child.nested_children(), nested.clone())
+                        .await?;
+                    self.viewable.insert(key, can_view);
+                }
+            }
+            Ok(())
+        })
     }
 }
 
@@ -154,7 +230,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
                 (Some(user), false) => Some(self.form_access(user).await?),
                 (None, false) => Some(Arc::new(self.guest_form_access().await?)),
             };
-            self.seen(record, access)
+            let mut seen = self.seen(record, access)?;
+            if let Some(files) = self.viewable_files(user, &seen).await? {
+                seen.set_files(files);
+            }
+            Ok(seen)
         })
     }
 
@@ -196,7 +276,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
                 Some(_) => None,
                 None => Some(self.form_access(user).await?),
             };
-            self.seen(record, access)
+            let mut seen = self.seen(record, access)?;
+            if let Some(files) = self.viewable_files(Some(user), &seen).await? {
+                seen.set_files(files);
+            }
+            Ok(seen)
         })
     }
 

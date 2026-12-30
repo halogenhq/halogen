@@ -160,7 +160,9 @@ func ArticleImages(ctx context.Context) error {
 	return nil
 }
 
-// On the private local disk.
+// Covers puts the articles' covers on the newsroom's private disk.
+func Covers(ctx context.Context) error { return store(ctx, "local", covers...) }
+
 var covers = []string{
 	"covers/rust-release.jpg",
 	"covers/postgres-tuning.jpg",
@@ -272,7 +274,7 @@ func newsroom(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := store(ctx, "local", covers...); err != nil {
+	if err := Covers(ctx); err != nil {
 		return err
 	}
 

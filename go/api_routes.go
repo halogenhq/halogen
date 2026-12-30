@@ -30,6 +30,9 @@ const (
 // The API's own paths beat a resource's, so a resource that the API opens takes none of them as its slug.
 var apiSegments = []string{"actions", "runs", "search"}
 
+// Under a record's path, so a resource nested under one that serves files takes another slug.
+const apiFiles = "files"
+
 // A pattern that ends in {path...} under the API would be as specific as a page's {exports}/{file} under a tenant, which
 // the router refuses, so the API takes each depth that its paths reach, a nested resource's relation being the deepest.
 var apiDepths = []string{"", "/{s1}", "/{s1}/{s2}", "/{s1}/{s2}/{s3}", "/{s1}/{s2}/{s3}/{s4}", "/{s1}/{s2}/{s3}/{s4}/{s5}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}/{rest...}"}
@@ -153,7 +156,7 @@ func apiCallerOf(ctx context.Context) *caller {
 }
 
 // An apiPlace is the resource that a path under the API names, with its parent's key for a nested one, and what the
-// path names past it: [], [key], [actions, name] or [key, relationships, relation].
+// path names past it: [], [key], [actions, name], [key, files, field] or [key, relationships, relation].
 type apiPlace struct {
 	resource  *resource
 	parentKey string
@@ -191,6 +194,8 @@ func (p *panel) serveAPI(r *web.Request) *web.Response {
 		return p.apiRecord(r, place, rest[0])
 	case len(rest) == 2 && rest[0] == "actions" && exposure.HasActions():
 		return p.apiActions(r, place, rest[1])
+	case len(rest) == 3 && rest[1] == apiFiles && len(place.resource.filePlaces()) > 0:
+		return p.apiFile(r, place, rest[0], rest[2])
 	case len(rest) == 3 && rest[1] == "relationships" && len(exposure.RelationManagers) > 0:
 		return p.apiRelationships(r, place, rest[0], rest[2])
 	}

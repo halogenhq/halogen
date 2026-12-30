@@ -14,7 +14,9 @@ use crate::accounts::confirmation;
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, download_urls, file_details, file_urls, hydrate_extra_inputs, opens_files};
+use crate::form::{
+    FieldAccess, ViewableFiles, download_urls, file_details, file_urls, hydrate_extra_inputs, opens_files,
+};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{memo, partial, policy_method, request_id};
@@ -694,9 +696,9 @@ fn record_modal_prop<U: PanelUser>(
         let labels = option_labels(&panel, Some(&user), &*resource, &record, Operation::Edit).await?;
         let fields = resource.schema().form_fields();
         Ok(schema::props::RecordModal {
-            file_urls: file_urls(fields.iter().copied(), &record, seen.can_view()).await?,
-            download_urls: download_urls(fields.iter().copied(), &record, seen.can_view()).await?,
-            file_details: file_details(fields, &record, seen.can_view()).await?,
+            file_urls: file_urls(fields.iter().copied(), &record, seen.files()).await?,
+            download_urls: download_urls(fields.iter().copied(), &record, seen.files()).await?,
+            file_details: file_details(fields, &record, seen.files()).await?,
             record: Some(serde_json::from_value(record)?),
             option_labels: serde_json::from_value(Value::Object(labels))?,
             locked_form: seen.own_form().cloned(),
@@ -887,13 +889,13 @@ async fn guest_record_page<U: PanelUser>(
             .with("optionLabels", labels)
             .with(
                 "fileUrls",
-                file_urls(fields.iter().copied(), &record, seen.can_view()).await?,
+                file_urls(fields.iter().copied(), &record, seen.files()).await?,
             )
             .with(
                 "downloadUrls",
-                download_urls(fields.iter().copied(), &record, seen.can_view()).await?,
+                download_urls(fields.iter().copied(), &record, seen.files()).await?,
             );
-        if let Some(details) = file_details(fields, &record, seen.can_view()).await? {
+        if let Some(details) = file_details(fields, &record, seen.files()).await? {
             props.insert("fileDetails", details);
         }
     }
@@ -1022,7 +1024,7 @@ async fn record_page<U: PanelUser>(
     let mut props = if seen.infolist().is_some() {
         lazy_entries(panel, user, resource, key, seen.lazy_sections().to_vec())
     } else {
-        form_props(panel, user, resource, &record, operation, seen.can_view())
+        form_props(panel, user, resource, &record, operation, seen.files())
     };
     props.extend(header.badges.prop());
     let schema_prop = if partial::takes(request, component, "resource") {
@@ -1134,23 +1136,23 @@ fn form_props<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     record: &Value,
     operation: Operation,
-    can_view: bool,
+    viewable: &Arc<ViewableFiles>,
 ) -> Props {
     let (panel, user, labelled, shown) = (Arc::clone(panel), user.clone(), Arc::clone(resource), record.clone());
     let labels = inertia::lazy(async move || option_labels(&panel, Some(&user), &*labelled, &shown, operation).await);
-    let (shown_by, shown) = (Arc::clone(resource), record.clone());
-    let files = inertia::lazy(async move || file_urls(shown_by.schema().form_fields(), &shown, can_view).await);
-    let (shown_by, shown) = (Arc::clone(resource), record.clone());
-    let downloads = inertia::lazy(async move || download_urls(shown_by.schema().form_fields(), &shown, can_view).await);
+    let (shown_by, shown, files) = (Arc::clone(resource), record.clone(), Arc::clone(viewable));
+    let urls = inertia::lazy(async move || file_urls(shown_by.schema().form_fields(), &shown, &files).await);
+    let (shown_by, shown, files) = (Arc::clone(resource), record.clone(), Arc::clone(viewable));
+    let downloads = inertia::lazy(async move || download_urls(shown_by.schema().form_fields(), &shown, &files).await);
     let props = Props::new()
         .with("optionLabels", labels)
-        .with("fileUrls", files)
+        .with("fileUrls", urls)
         .with("downloadUrls", downloads);
     if !resource.schema().form_fields().into_iter().any(opens_files) {
         return props;
     }
-    let (shown_by, shown) = (Arc::clone(resource), record.clone());
-    let details = inertia::lazy(async move || file_details(shown_by.schema().form_fields(), &shown, can_view).await);
+    let (shown_by, shown, files) = (Arc::clone(resource), record.clone(), Arc::clone(viewable));
+    let details = inertia::lazy(async move || file_details(shown_by.schema().form_fields(), &shown, &files).await);
     props.with("fileDetails", details)
 }
 

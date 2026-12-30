@@ -625,7 +625,7 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if related := mp.viewedResource(); viewing && related != nil {
-		view, err := (&resourcePages{panel: pg.panel, resource: related}).reading().recordViewOf(r, record)
+		view, err := (&resourcePages{panel: pg.panel, resource: related}).reading().recordViewOf(r, record, related.filesFor(r, record, nil))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -640,20 +640,19 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canView, err := isAllowed(mp.resource.authorize(r, schema.RecordAbilityView, record))
-	if err != nil {
-		return web.Fail(err)
-	}
+	viewer := mp.resource.filesFor(r, record, func() (bool, error) {
+		return isAllowed(mp.resource.authorize(r, schema.RecordAbilityView, record))
+	})
 	inputs := mp.resource.formInputs()
-	fileURLs, err := upload.FileURLs(r, inputs, attributes, canView)
+	fileURLs, err := upload.FileURLs(r, inputs, attributes, viewer)
 	if err != nil {
 		return web.Fail(err)
 	}
-	downloadURLs, err := upload.DownloadURLs(r, inputs, attributes, canView)
+	downloadURLs, err := upload.DownloadURLs(r, inputs, attributes, viewer)
 	if err != nil {
 		return web.Fail(err)
 	}
-	fileDetails, err := upload.FileDetails(r, inputs, attributes, canView)
+	fileDetails, err := upload.FileDetails(r, inputs, attributes, viewer)
 	if err != nil {
 		return web.Fail(err)
 	}

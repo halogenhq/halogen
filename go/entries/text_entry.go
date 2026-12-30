@@ -436,7 +436,8 @@ func attached(ctx context.Context, storage files.Storage, content string) (strin
 	if !shown {
 		return richtext.WithoutAttachments(content), nil
 	}
-	if storage.IsPath(ctx) {
+	// Its public images are at URLs that anyone opens.
+	if !storage.IsPublic() && storage.IsPath(ctx) {
 		return content, nil
 	}
 

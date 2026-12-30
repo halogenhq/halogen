@@ -357,9 +357,9 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     let record = seen.take_values();
     let option_labels = option_labels(&panel, Some(&user), &*manager, &record, page).await?;
     let fields = manager.schema().form_fields();
-    let file_urls = file_urls(fields.iter().copied(), &record, seen.can_view()).await?;
-    let download_urls = download_urls(fields.iter().copied(), &record, seen.can_view()).await?;
-    let file_details = file_details(fields, &record, seen.can_view()).await?;
+    let file_urls = file_urls(fields.iter().copied(), &record, seen.files()).await?;
+    let download_urls = download_urls(fields.iter().copied(), &record, seen.files()).await?;
+    let file_details = file_details(fields, &record, seen.files()).await?;
     let mut modal = serde_json::json!({
         "record": record,
         "optionLabels": option_labels,

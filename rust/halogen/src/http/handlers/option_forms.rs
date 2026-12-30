@@ -349,7 +349,6 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId, H: Host>(
     let (related, key) = edits(&panel, &user, &options, &key).await?;
     let mut seen = related.reads().edit_record(&user, &key).await?;
     let record = seen.take_values();
-    let can_view = seen.can_view();
     let form = match seen.form() {
         Some(PageForm::OfRecord(form)) => form.clone(),
         Some(PageForm::Seen(access)) => related.schema().form_schema_for(access),
@@ -358,9 +357,9 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId, H: Host>(
     let schema = related.schema().declared();
     let labels = option_labels(&panel, Some(&user), related, &record, Operation::Edit).await?;
     let fields = related.schema().form_fields();
-    let file_urls = file_urls(fields.iter().copied(), &record, can_view).await?;
-    let download_urls = download_urls(fields.iter().copied(), &record, can_view).await?;
-    let file_details = file_details(fields, &record, can_view).await?;
+    let file_urls = file_urls(fields.iter().copied(), &record, seen.files()).await?;
+    let download_urls = download_urls(fields.iter().copied(), &record, seen.files()).await?;
+    let file_details = file_details(fields, &record, seen.files()).await?;
     Ok(Json(OptionForm {
         heading: panel
             .trans("resources.pages.edit.title", &[("title", &schema.model_label)])

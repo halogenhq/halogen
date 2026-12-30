@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
@@ -40,6 +41,10 @@ type Entry struct {
 	// HTML is whether it shows its value as HTML, and File whether its value
 	// is the paths of files.
 	HTML, File bool
+	// Files, when set, is the disk of those files, and FileNames the record's
+	// column that keeps their names, or "".
+	Files     *files.Storage
+	FileNames string
 	// Relations is the relationships whose records its state reads, which
 	// the page loads with the record through their related models'
 	// resources.
@@ -66,6 +71,10 @@ type Entry struct {
 	// OpensFiles is whether the entry opens files over the page, which only
 	// the View page's infolist has.
 	OpensFiles bool
+	// ListsDetails is whether the entry shows the name, the size and the type
+	// of each of its files, and ChecksFiles whether it leaves out one that
+	// its disk lacks.
+	ListsDetails, ChecksFiles bool
 	// Peek, when set, is the related record that its value opens a card of.
 	Peek *RelatedPeek
 	// Maximum, when set, is what fills a progress entry's bar on record.

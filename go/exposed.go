@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
@@ -41,6 +42,8 @@ type exposed struct {
 	caller *caller
 	// unnamed keeps the titles out whatever the caller reads, as of records related to one that they don't.
 	unnamed bool
+	// address is a record's in the API's answers, under which each of its files is, or nil for another reader.
+	address func(key string) string
 }
 
 // reads reports whether the caller may read e's records, whose attributes and titles no answer holds else.
@@ -359,7 +362,7 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 	if err := json.Unmarshal(listed.page.Page["data"], &listed.rows); err != nil {
 		return nil, err
 	}
-	if err := list.withholdImages(r, seen.list.Images, listed); err != nil {
+	if err := list.showImages(r, seen.list.Images, listed); err != nil {
 		return nil, err
 	}
 	if query.Group != nil {
@@ -388,27 +391,63 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 	return listed, nil
 }
 
-// withholdImages leaves the path of a private image out of each row whose record the user may not view, as the panel's
-// list does.
-func (e exposed) withholdImages(r *web.Request, images []bind.ImageColumn, listed *exposedList) error {
-	images = slices.DeleteFunc(slices.Clone(images), func(image bind.ImageColumn) bool { return image.Storage.IsPublic() })
+// showImages leaves the path of a private image out of each row whose record the user may not view, as the panel's list
+// does. The API's rows have the address of each image, where a column of the record holds it.
+func (e exposed) showImages(r *web.Request, images []bind.ImageColumn, listed *exposedList) error {
+	if e.address == nil {
+		images = slices.DeleteFunc(slices.Clone(images), func(image bind.ImageColumn) bool { return image.Storage.IsPublic() })
+	}
 	if len(images) == 0 {
 		return nil
 	}
 	for i, row := range listed.rows {
-		viewed := false
-		if i < len(listed.records) && listed.records[i] != nil {
-			var err error
-			if viewed, err = isAllowed(e.authorizeView(r, listed.records[i])); err != nil {
+		var record any
+		if i < len(listed.records) {
+			record = listed.records[i]
+		}
+		canView := sync.OnceValues(func() (bool, error) {
+			if record == nil {
+				return false, nil
+			}
+			return isAllowed(e.authorizeView(r, record))
+		})
+		for _, image := range images {
+			value, ok := row[image.Name]
+			if !ok {
+				continue
+			}
+			if !image.Storage.IsPublic() {
+				_, own := ownImage(e.resource, images, image.Name)
+				viewed, err := canView()
+				if err != nil {
+					return err
+				}
+				if !viewed || e.address != nil && !own {
+					row[image.Name] = jsontext.Value("null")
+					continue
+				}
+			}
+			if e.address == nil {
+				continue
+			}
+			column := fileField{at: image.Name, storage: image.Storage}
+			if err := json.Unmarshal(value, &column.value); err != nil {
 				return err
 			}
-		}
-		if viewed {
-			continue
-		}
-		for _, image := range images {
-			if _, ok := row[image.Name]; ok {
-				row[image.Name] = jsontext.Value("null")
+			var base string
+			if record != nil {
+				key, err := e.resource.routeKeyOf(record)
+				if err != nil {
+					return err
+				}
+				base = e.address(key)
+			}
+			shown, err := e.linked(r, record, column, base)
+			if err != nil {
+				return err
+			}
+			if row[image.Name], err = json.Marshal(shown); err != nil {
+				return err
 			}
 		}
 	}
@@ -508,12 +547,13 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	}
 	var attributes schema.ResourceRecord
 	var view schema.RecordView
+	viewer := e.resource.filesFor(r, record, nil)
 	if e.exposure().Represent != nil {
 		var represented []schema.ResourceRecord
 		if represented, err = e.represented(r, []any{record}, false); err == nil {
 			attributes = represented[0]
 		}
-	} else if view, err = e.pages().recordViewOf(r.WithContext(files.ReadingPaths(r.Context())), record); err == nil {
+	} else if view, err = e.pages().recordViewOf(r.WithContext(e.readingPaths(r)), record, viewer); err == nil {
 		attributes, err = e.uncomputed(r, record, view.Record)
 	}
 	if err != nil {
@@ -525,6 +565,12 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err != nil {
 		return exposedRecord{}, err
 	}
+	attributes = e.shaped(attributes)
+	if e.address != nil && e.exposure().Represent == nil {
+		if err := e.linkFiles(r, record, attributes, viewer, e.address(routeKey)); err != nil {
+			return exposedRecord{}, err
+		}
+	}
 	var etag string
 	if !e.resource.withoutVersionCheck {
 		if etag, err = httpapi.ETag(routeKey, version); err != nil {
@@ -532,7 +578,17 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 		}
 	}
 
-	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource, labels: view.OptionLabels}, nil
+	return exposedRecord{key: routeKey, attributes: attributes, version: version, etag: etag, record: record, shown: view.Resource, labels: view.OptionLabels}, nil
+}
+
+// readingPaths is the context on which a program reads the path of a private file, and where the answer gives addresses,
+// that of every file, for linkFiles to replace.
+func (e exposed) readingPaths(ctx context.Context) context.Context {
+	if e.address != nil {
+		return files.ReadingEveryPath(ctx)
+	}
+
+	return files.ReadingPaths(ctx)
 }
 
 // represented is what the host builds from each of records, which the user may view. It holds the record whole, so what
@@ -719,6 +775,15 @@ func (e exposed) update(r *web.Request, record any, body jsontext.Value, version
 	values, err := e.writeBody(body, takes.properties)
 	if err != nil {
 		return err
+	}
+	if e.address != nil {
+		key, err := e.resource.routeKeyOf(record)
+		if err != nil {
+			return err
+		}
+		if err := e.takeLinks(r, key, values, e.address(key)); err != nil {
+			return err
+		}
 	}
 	pg := e.pages()
 	writes, err := pg.writes(r, record, schema.RecordAbilityUpdate)

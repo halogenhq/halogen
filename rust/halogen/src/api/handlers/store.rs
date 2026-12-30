@@ -22,7 +22,7 @@ pub(crate) async fn store<U: PanelUser>(
         .create(values)
         .await
         .map_err(|error| problem::general("values", error.into()))?;
-    let location = call.record_url(place, &params, &saved.key);
+    let location = call.record_url(&saved.key);
     if !call.reads() {
         return Ok(StatusCode::CREATED
             .into_response()

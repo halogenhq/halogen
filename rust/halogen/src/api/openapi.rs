@@ -10,9 +10,10 @@ use schemars::transform::{RecursiveTransform, Transform};
 use serde_json::{Value, json};
 
 use super::problem::CONTENT_TYPE as PROBLEM;
+use super::routes::FILES;
 use crate::form::{FieldAccess, Operation as Write, fields_json_schema};
 use crate::panel::AnyPanel;
-use crate::records::DescribedRecords;
+use crate::records::{DescribedRecords, file_places};
 use crate::resource::{Exposure, Resource};
 use crate::{Panel, PanelId, PanelUser};
 
@@ -258,6 +259,12 @@ impl Described<'_> {
                 item.post = Some(gated(self.action(name, is_bulk), is_gated));
             });
         }
+        let files = file_places(resource, access);
+        if !files.is_empty() {
+            insert(paths, format!("{record}/{FILES}/{{file}}"), |item| {
+                item.get = Some(gated(self.file(&files), is_gated));
+            });
+        }
         for &relation in access.relation_managers() {
             let related = panel.related_by(resource, relation);
             let is_gated = is_gated || related.is_some_and(|related| panel.needs_subscription(&[&**related]));
@@ -381,6 +388,25 @@ impl Described<'_> {
             ));
         }
         operation.responses = Some(responses(answers, &[401, 403, 404, 429]));
+        operation
+    }
+
+    fn file(&self, places: &[String]) -> Operation {
+        let mut operation = self.operation(
+            &format!("{FILES}.read"),
+            format!("Download a file of one of the {}", self.slug),
+        );
+        let places: Vec<String> = places.iter().map(|place| format!("`{place}`")).collect();
+        let description = format!(
+            "The field that holds the file: {}. A position from 0 follows a field that lists its files, as in \
+             `{{field}}.0`, and stands in place of `*`.",
+            places.join(", ")
+        );
+        operation.parameters.push(path_parameter("key", "The record's key."));
+        operation.parameters.push(path_parameter("file", &description));
+        let mut answer = plain_response("The file's bytes, in the type that its disk gives it.");
+        answer.content.insert("*/*".to_owned(), MediaType::default());
+        operation.responses = Some(responses([(200, answer)], &[401, 403, 404, 429]));
         operation
     }
 

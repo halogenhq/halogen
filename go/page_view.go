@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/itempasswords"
 	"halogenhq.dev/halogen/internal/pages"
@@ -342,8 +343,31 @@ func listedResource(ctx context.Context, relation bind.Relation) (*resource, boo
 	return related, allowed, err
 }
 
+// askingRelated has a related record's own policy decide its private files, asked once for each and only where an entry
+// shows one.
+func askingRelated(ctx context.Context) context.Context {
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	if panel == nil {
+		return ctx
+	}
+
+	return files.AskingRelated(ctx, func(record any) func() (bool, error) {
+		element := reflect.ValueOf(record).Elem()
+		model := bind.RecordOf(element.Type())
+		related, ok := panel.resourceOf(model)
+		if !ok {
+			return nil
+		}
+		if model != element.Type() {
+			record = element.FieldByName(model.Name()).Addr().Interface()
+		}
+		return func() (bool, error) { return isAllowed(related.authorize(ctx, schema.RecordAbilityView, record)) }
+	})
+}
+
 func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
+	ctx = askingRelated(ctx)
 	attributes, err := wire.Record(record)
 	if err != nil {
 		return states, err
@@ -609,7 +633,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorizeViewPage(r, record) }); err != nil {
 		return web.Fail(err)
 	}
-	view, err := pg.recordViewOf(r, record)
+	view, err := pg.recordViewOf(r, record, pg.resource.filesFor(r, record, nil))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -619,7 +643,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 	return web.JSON(view).WithHeader("Cache-Control", "no-store")
 }
 
-func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
+func (pg *resourcePages) recordViewOf(r *web.Request, record any, viewer upload.Viewer) (schema.RecordView, error) {
 	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return schema.RecordView{}, err
@@ -656,13 +680,13 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 	if view.OptionLabels, err = pg.resource.optionLabels(r, schema.OperationView, record); err != nil {
 		return view, err
 	}
-	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
+	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, viewer); err != nil {
 		return view, err
 	}
-	if view.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
+	if view.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, viewer); err != nil {
 		return view, err
 	}
-	view.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, true)
+	view.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, viewer)
 
 	return view, err
 }

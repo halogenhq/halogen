@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"sync"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -16,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -178,6 +180,43 @@ func (r *resource) heldChildren(children *bind.Children, record any) []any {
 	}
 
 	return held
+}
+
+// filesFor says whose private files the page of record shows: its own where canView does, or without canView, on a page
+// that asked the policy already, and those of each related record that it holds where that record's own policy lets the
+// user view it, asked once for each.
+func (r *resource) filesFor(ctx context.Context, record any, canView func() (bool, error)) upload.Viewer {
+	if canView == nil {
+		canView = func() (bool, error) { return true, nil }
+	}
+	var lock sync.Mutex
+	related := map[string]map[string]upload.Viewer{}
+
+	return upload.Viewer{CanView: sync.OnceValues(canView), Related: func(children *bind.Children, key string) (upload.Viewer, error) {
+		lock.Lock()
+		defer lock.Unlock()
+		viewers, ok := related[children.Relation.Name]
+		if !ok {
+			of, err := childResource(ctx, children)
+			if err != nil {
+				return upload.Viewer{}, err
+			}
+			viewers = map[string]upload.Viewer{}
+			for _, held := range of.heldChildren(children, record) {
+				var key string
+				if !children.One() {
+					key = fmt.Sprint(reflect.ValueOf(held).Elem().FieldByIndex(children.Key.Index).Interface())
+				}
+				viewers[key] = of.filesFor(ctx, held, func() (bool, error) { return isAllowed(of.authorize(ctx, schema.RecordAbilityView, held)) })
+			}
+			related[children.Relation.Name] = viewers
+		}
+		viewer, ok := viewers[key]
+		if !ok {
+			viewer.CanView = func() (bool, error) { return false, nil }
+		}
+		return viewer, nil
+	}}
 }
 
 func storedItems(children *bind.Children, record any) (jsontext.Value, error) {

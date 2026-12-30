@@ -15,6 +15,7 @@ use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\getJson;
 
 uses(RosterTestCase::class);
 
@@ -41,16 +42,54 @@ function sendRoster(string $token, Festival $festival, array $values): TestRespo
     return WireTestCase::wire($token, 'PATCH', "/roster/api/festivals/{$festival->id}", $values, ['If-Match' => (string) roster($token, $festival)->headers->get('ETag')]);
 }
 
+/** @return list<string> */
+function filesAt(string $record, string ...$places): array
+{
+    return array_map(fn (string $place): string => "http://localhost/roster/api/{$record}/files/{$place}", array_values($places));
+}
+
+it('takes the address of each file of a list that comes back, wherever its item is', function () {
+    /** @var RosterTestCase $this */
+    [$ada, $grace] = [keptPng('a'), keptPng('b')];
+    $portrait = keptPng('c', 'portraits', 'public');
+    $festival = festival([
+        'speakers' => [['name' => 'Ada', 'photo' => $ada, 'photo_name' => 'Ada.png'], ['name' => 'Grace', 'photo' => $grace, 'photo_name' => null]],
+        'sections' => [['type' => 'portrait', 'data' => ['name' => 'Ada', 'photo' => $portrait]]],
+    ]);
+
+    /** @var array{speakers: list<array<string, mixed>>, sections: list<array{type: string, data: array<string, mixed>}>} $read */
+    $read = roster($this->token, $festival)->assertJsonPath('speakers.*.photo', filesAt("festivals/{$festival->id}", 'speakers.0.photo', 'speakers.1.photo'))
+        ->assertJsonPath('sections.0.data.photo', Storage::disk('public')->url($portrait))->json();
+    /** @var string $address */
+    $address = $read['speakers'][1]['photo'];
+    expect(WireTestCase::wire($this->token, 'GET', $address)->assertOk()->streamedContent())->toBe(Storage::disk('local')->get($grace));
+    getJson($address)->assertUnauthorized();
+
+    sendRoster($this->token, $festival, ['speakers' => array_reverse($read['speakers']), 'sections' => $read['sections']])->assertOk();
+    expect(array_column($festival->refresh()->speakers, 'photo', 'name'))->toBe(['Grace' => $grace, 'Ada' => $ada])
+        ->and($festival->sections[0]['data']['photo'])->toBe($portrait);
+    Storage::disk('local')->assertExists([$ada, $grace]);
+});
+
+it('refuses an address that the read of the record doesn\'t give for the field', function () {
+    /** @var RosterTestCase $this */
+    $speakers = [['name' => 'Ada', 'photo' => keptPng('a'), 'photo_name' => null]];
+    [$festival, $other] = [festival(['speakers' => $speakers]), festival(['speakers' => $speakers])];
+    $festival->slots()->create(['title' => 'Doors', 'poster' => keptPng('b', 'posters')]);
+
+    foreach ([...filesAt("festivals/{$festival->id}", 'slots.0.poster', 'speakers.1.photo', 'speakers.0.photo?token=1'), ...filesAt("festivals/{$other->id}", 'speakers.0.photo'), 'speakers.0.photo'] as $address) {
+        sendRoster($this->token, $festival, ['speakers' => [['name' => 'Ada', 'photo' => $address]]])->assertUnprocessable()->assertJsonPath('errors.*.pointer', ['/speakers/0/photo']);
+    }
+    expect($festival->refresh()->speakers)->toBe($speakers);
+});
+
 it('refuses a list that comes back without saying which item keeps its private file', function () {
     /** @var RosterTestCase $this */
     $photo = keptPng('a');
     $speakers = [['name' => 'Ada', 'photo' => $photo, 'photo_name' => 'Ada.png'], ['name' => 'Grace', 'photo' => null, 'photo_name' => null]];
     $festival = festival(['speakers' => $speakers]);
 
-    /** @var list<array<string, mixed>> $read */
-    $read = roster($this->token, $festival)->assertJsonPath('speakers.0.photo', null)->json('speakers');
-    foreach ([$read, array_reverse($read), [['name' => 'Ada'], ['name' => 'Alan', 'photo' => null]]] as $sent) {
-        $sent[1]['name'] = 'Alan';
+    foreach ([[['name' => 'Ada', 'photo' => null], ['name' => 'Alan', 'photo' => null]], [['name' => 'Ada'], ['name' => 'Alan', 'photo' => null]]] as $sent) {
         sendRoster($this->token, $festival, ['speakers' => $sent])->assertUnprocessable()->assertJsonPath('errors.*.pointer', ['/speakers/0/photo', '/speakers/1/photo']);
     }
 
@@ -95,17 +134,17 @@ it('keeps the private file of each related record that comes back, wherever it i
     $festival->slots()->create(['title' => 'Talk', 'poster' => $talk]);
 
     /** @var list<array<string, mixed>> $read */
-    $read = roster($this->token, $festival)->assertJsonPath('slots.*.poster', [null, null])->json('slots');
+    $read = roster($this->token, $festival)->assertJsonPath('slots.*.poster', filesAt("festivals/{$festival->id}", 'slots.0.poster', 'slots.1.poster'))->json('slots');
     $slots = array_reverse($read);
     $slots[1]['title'] = 'Doors open';
     sendRoster($this->token, $festival, ['slots' => [['title' => 'Coffee', 'poster' => null], ...$slots]])->assertOk();
-    expect($festival->slots()->pluck('poster', 'title')->all())->toBe(['Doors open' => $doors, 'Talk' => $talk, 'Coffee' => null]);
+    expect($festival->slots()->orderBy('id')->pluck('poster', 'title')->all())->toBe(['Doors open' => $doors, 'Talk' => $talk, 'Coffee' => null]);
 
     /** @var array{array<string, mixed>, array<string, mixed>} $read */
     $read = roster($this->token, $festival)->json('slots');
     [$first, $second] = $read;
     sendRoster($this->token, $festival, ['slots' => [[...$first, 'poster' => []], $second]])->assertOk();
-    expect($festival->slots()->pluck('poster', 'title')->all())->toBe(['Doors open' => null, 'Talk' => $talk]);
+    expect($festival->slots()->orderBy('id')->pluck('poster', 'title')->all())->toBe(['Doors open' => null, 'Talk' => $talk]);
     Storage::disk('local')->assertMissing($doors)->assertExists($talk);
 });
 
