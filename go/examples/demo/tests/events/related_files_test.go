@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -31,10 +32,13 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 		asked[meetup.ID]++
 		return auth.Allow(user.Role != models.RoleViewer || strings.HasPrefix(meetup.Title, "Open"))
 	})
+	viewHall := ability.NewRecord("HallPolicy", "view", func(_ context.Context, user *models.User, hall *models.Venue) error {
+		return auth.Allow(user.Role != models.RoleViewer || !strings.HasPrefix(hall.Name, "Closed"))
+	})
 	update := ability.NewRecord("HallPolicy", "update", func(context.Context, *models.User, *models.Venue) error { return nil })
 	halls := func(slug string) *halogen.Resource[models.Venue, models.User] {
 		return panels.NewResource[models.Venue]().Slug(slug).
-			Policy(Policy[models.Venue]{Owner: "HallPolicy", ViewAny: policies.ViewAnyVenues, View: policies.ViewVenue, Create: policies.CreateVenue, Update: update, Delete: policies.DeleteVenue}).
+			Policy(Policy[models.Venue]{Owner: "HallPolicy", ViewAny: policies.ViewAnyVenues, View: viewHall, Create: policies.CreateVenue, Update: update, Delete: policies.DeleteVenue}).
 			Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
 			WithoutCreatePage()
 	}
@@ -42,7 +46,11 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 		panels.NewResource[models.Meetup]().Slug("press-kits").
 			Policy(Policy[models.Meetup]{ViewAny: policies.ViewAnyMeetups, View: view, Create: policies.CreateMeetup, Update: updatePress, Delete: policies.DeleteMeetup}).
 			WithoutCreatePage().
-			Form(func(m *models.Meetup) *form.Form { return form.New(form.NewTextInput(&m.Title).Required()) }).
+			Form(func(m *models.Meetup) *form.Form {
+				return form.New(form.NewTextInput(&m.Title).Required(), form.NewGroup().Relationship(&m.Venue, func(v *models.Venue) []form.Component {
+					return []form.Component{form.NewTextInput(&v.Name), form.NewFileUpload(&v.Photos).Disk("local")}
+				}))
+			}).
 			Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }),
 		halls("halls").
 			Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
@@ -78,6 +86,15 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 		}); err != nil {
 			t.Fatal(err)
 		}
+	}
+
+	closed := &models.Venue{Name: "Closed Hall", City: "Hanoi", CountryCode: "VN", Photos: db.NewJSON([]string{"halls/closed.png"})}
+	if err := model.Create(client.Context(), closed); err != nil {
+		t.Fatal(err)
+	}
+	away := &models.Meetup{Title: "Open day", StartsAt: time.Now().Add(time.Hour), VenueID: &closed.ID}
+	if err := model.Create(client.Context(), away); err != nil {
+		t.Fatal(err)
 	}
 
 	for role, shown := range map[models.Role][]string{
@@ -123,6 +140,10 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 			if !slices.Equal(paths, shown) {
 				t.Errorf("the %s's %s shows %v, not %v", role, place, paths, shown)
 			}
+		}
+		kit := browser.Get("/feed/press-kits/" + itoa(away.ID) + "/edit").AssertOK().Prop[schema.FileURLs]("fileUrls")
+		if held := len(kit["venue.photos"]); held != map[models.Role]int{models.RoleEditor: 1}[role] {
+			t.Errorf("the %s's layout shows %d files of the hall: %v", role, held, kit)
 		}
 		clear(asked)
 	}

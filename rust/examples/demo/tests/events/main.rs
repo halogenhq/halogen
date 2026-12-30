@@ -21,6 +21,7 @@ mod meetup_photos;
 mod number_rules;
 mod photos;
 mod reactivity;
+mod related_files;
 mod relation_pages;
 mod replicate;
 mod selects;
