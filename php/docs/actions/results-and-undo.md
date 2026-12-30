@@ -329,7 +329,7 @@ final class MarkAsShipped extends Action
 
 The row says **Shipped** as soon as someone presses the button. The server's answer then replaces it. If the action fails, the row goes back to what it was.
 
-This works in lists, relation managers and table widgets. The action can't have fields or run on the queue. In a record's header there's no row to change.
+This works in lists, relation managers and table widgets. The action can't have fields or run on the queue. In a record's header there's no row to change. A column that shows Markdown or HTML waits for the server's answer.
 
 Halogen doesn't check whether someone edited the record first. If that matters, add [a version check](#requiring-the-version-the-user-saw).
 

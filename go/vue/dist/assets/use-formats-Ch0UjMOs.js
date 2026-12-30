@@ -1,0 +1,1 @@
+import{u as e}from"./panel-DqutiG4d.js";import{G as t}from"./vue-Do4xeen9.js";import{b as n,y as r}from"./base-B9LOKbVh.js";function i(i){let a=r(),o=n();return t(()=>e(i(),{locale:a.value,timeZone:o.value}))}export{i as t};
