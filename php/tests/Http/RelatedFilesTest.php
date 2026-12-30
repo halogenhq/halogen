@@ -51,7 +51,7 @@ it('shows the private file of a related record to whom its own policy lets view 
         $props = get("/roster/festivals/{$festival->id}{$page}")->assertOk()->inertiaProps();
 
         expect(data_get($props, 'record.slots.*.title'))->toBe(['Opening', 'Closing'])
-            ->and(array_keys((array) data_get($props, 'fileUrls')['slots.poster']))->toBe([$opening])
+            ->and(array_keys((array) ((array) data_get($props, 'fileUrls'))['slots.poster']))->toBe([$opening])
             ->and($policy->asked)->toBe(['Opening', 'Closing']);
     }
 });
