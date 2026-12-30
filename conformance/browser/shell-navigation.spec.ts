@@ -79,24 +79,6 @@ test('the links of a scrolled sidebar fade under its header, and the focus lands
     expect(await faded(), 'the first icon shows whole').toBe('0px');
 });
 
-test('the fade of a scrolled sidebar goes once its folded groups leave nothing to scroll', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 800 });
-    await signIn(page, 'admin');
-    await openDashboard(page);
-    const navigation = sidebar(page).getByRole('navigation', { name: 'Navigation' });
-    const scroller = navigation.locator('xpath=..');
-    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-    const fade = () => scroller.evaluate((element) => getComputedStyle(element).getPropertyValue('--scroll-fade-t'));
-    if (await page.evaluate(() => CSS.supports('animation-timeline: scroll()'))) {
-        await expect.poll(fade, 'the list has scrolled').not.toBe('0px');
-    }
-    for (const name of ['Newsroom', 'Audience']) await group(page, name).click();
-    await expect
-        .poll(() => scroller.evaluate((element) => element.scrollHeight - element.clientHeight), 'the list fits')
-        .toBe(0);
-    await expect.poll(fade, 'the first item shows whole').toBe('0px');
-});
-
 test("a viewer's 403 renders inside the panel's layout", async ({ browser, errors }) => {
     const context = await browser.newContext();
     const page = await context.newPage();

@@ -1,3 +1,0 @@
-kind: Fixed
-body: The sidebar's list loses the fade at its top once it has nothing left to scroll.
-time: 2026-12-30T20:01:00+07:00
