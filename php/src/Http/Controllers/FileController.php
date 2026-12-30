@@ -6,13 +6,12 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Files\FileLinks;
 use Halogen\Files\FileName;
+use Halogen\Files\FileResponse;
 use Halogen\Files\FileStorage;
 use Halogen\Files\FileType;
 use Halogen\Schema\FileViewer;
-use Illuminate\Filesystem\LocalFilesystemAdapter;
 use Illuminate\Http\Request;
 use League\Flysystem\PathTraversalDetected;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -41,7 +40,7 @@ final class FileController
         abort_if($as === 'pdf' && $type?->viewer !== FileViewer::Pdf, 404);
         $isShown = $type !== null && $as !== 'download';
 
-        return $this->send($storage, $path, [
+        return FileResponse::of($storage, $path, [
             'Content-Type' => $type->mimeType ?? $this->otherType($storage, $path),
             'Content-Disposition' => FileName::disposition($isShown ? 'inline' : 'attachment', $name),
             'Content-Security-Policy' => $as === 'pdf'
@@ -52,20 +51,6 @@ final class FileController
             'Referrer-Policy' => 'no-referrer',
             'Cache-Control' => 'private, no-store',
         ]);
-    }
-
-    /** @param array<string, string> $headers */
-    private function send(FileStorage $storage, string $path, array $headers): Response
-    {
-        $disk = $storage->disk();
-        if (! $disk instanceof LocalFilesystemAdapter) {
-            return $disk->response($path, 'file', $headers);
-        }
-        // It answers a request for a part of the file, which a video's player sends.
-        $response = new BinaryFileResponse($disk->path($path), autoEtag: false, autoLastModified: false);
-        $response->headers->add($headers);
-
-        return $response;
     }
 
     // An `<img>` shows an SVG by its type alone. Opened by itself it downloads, so that no script in it runs.

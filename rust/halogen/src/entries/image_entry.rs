@@ -298,10 +298,11 @@ impl EntrySpec for ImageEntrySpec {
             let Some(storage) = &self.storage else {
                 return Ok(());
             };
-            if !storage.is_public() && private_files != PrivateFiles::Links {
-                if private_files == PrivateFiles::Hidden {
-                    *state = Value::Null;
-                }
+            if private_files.is_path(storage) {
+                return Ok(());
+            }
+            if !storage.is_public() && private_files == PrivateFiles::Hidden {
+                *state = Value::Null;
                 return Ok(());
             }
             if self.builtin.openable {
@@ -333,8 +334,8 @@ impl EntrySpec for ImageEntrySpec {
         })
     }
 
-    fn has_private_files(&self) -> bool {
-        self.storage.as_ref().is_some_and(|storage| !storage.is_public())
+    fn files(&self) -> Option<(&FileStorage, Option<&'static str>)> {
+        Some((self.storage.as_ref()?, None))
     }
 }
 

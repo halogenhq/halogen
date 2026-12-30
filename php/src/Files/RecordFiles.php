@@ -110,7 +110,7 @@ final readonly class RecordFiles
      * @param  list<string>  $paths
      * @return array<string, string>
      */
-    private function namesIn(FileUpload $field, array $paths, FieldAt $at, Model $record): array
+    public function namesIn(FileUpload $field, array $paths, FieldAt $at, Model $record): array
     {
         return $at->path === $field->name() || $field->names === null ? $this->names($field->names, $paths, $record) : FileSaves::namesOf($at->values[$field->names->name()] ?? null, $paths);
     }
@@ -175,7 +175,7 @@ final readonly class RecordFiles
      * @param  list<string>  $paths
      * @return array<string, string>
      */
-    private function names(?Column $column, array $paths, Model|Input $of): array
+    public function names(?Column $column, array $paths, Model|Input $of): array
     {
         if ($column === null || $of instanceof Model && in_array($column->name(), $of->getHidden(), true)) {
             return [];

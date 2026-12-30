@@ -1,5 +1,6 @@
 pub(crate) mod action_runs;
 pub(crate) mod destroy;
+pub(crate) mod files;
 pub(crate) mod index;
 pub(crate) mod panel_actions;
 pub(crate) mod relationships;
@@ -62,6 +63,7 @@ pub(crate) struct RouteParams {
     pub(crate) key: Option<String>,
     pub(crate) action: Option<String>,
     pub(crate) relation: Option<String>,
+    pub(crate) file: Option<String>,
 }
 
 impl RouteParams {
@@ -106,6 +108,18 @@ pub(crate) async fn actions<U: PanelUser, I: PanelId>(
     match *request.method() {
         Method::POST => action_runs::store(&panel, &place, params, request).await,
         _ => Err(not_allowed("POST")),
+    }
+}
+
+pub(crate) async fn files<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    place: Place,
+    params: RouteParams,
+    request: Request,
+) -> laravel::Result<Response> {
+    match *request.method() {
+        Method::GET | Method::HEAD => files::show(&panel, &place, params, request).await,
+        _ => Err(not_allowed("GET, HEAD")),
     }
 }
 

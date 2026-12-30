@@ -1,0 +1,374 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The newsletter's layout script downloads an image of the Media library and an article's cover by the record and its field, whole or in part, from the private disk that keeps them. A field that holds no file, one that nobody declared, a place past the end, a path and a record of another title are the same 404. The bytes ask for what the record asks for: a board member lists the images and may view none, so their script downloads none, and a token that covers the images alone downloads no cover.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Layout script",
+                    "scopes": [
+                        "read"
+                    ],
+                    "resources": [
+                        "media",
+                        "posts"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "admin"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "image/jpeg",
+                    "content-disposition": "attachment; filename=\"hanoi-meetup-room.jpg\"",
+                    "x-content-type-options": "nosniff",
+                    "content-security-policy": "sandbox; default-src 'none'",
+                    "cache-control": "private, no-cache"
+                },
+                "php": {
+                    "replace": {
+                        "/headers/content-disposition": "attachment; filename*=UTF-8''hanoi-meetup-room.jpg"
+                    },
+                    "note": "PHP writes a file's name in RFC 8187's form alone, as its panel's links do."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "HEAD",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "image/jpeg"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image",
+                "headers": {
+                    "authorization": "Bearer {admin}",
+                    "range": "bytes=0-3"
+                }
+            },
+            "response": {
+                "status": 206,
+                "headers": {
+                    "content-type": "image/jpeg",
+                    "content-length": "4",
+                    "content-range": "$any"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/22/files/cover",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "image/jpeg",
+                    "content-disposition": "attachment; filename=\"postgres-tuning.jpg\"",
+                    "x-content-type-options": "nosniff",
+                    "content-security-policy": "sandbox; default-src 'none'",
+                    "cache-control": "private, no-cache"
+                },
+                "php": {
+                    "replace": {
+                        "/headers/content-disposition": "attachment; filename*=UTF-8''postgres-tuning.jpg"
+                    },
+                    "note": "PHP writes a file's name in RFC 8187's form alone, as its panel's links do."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image.0",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Not Found",
+                    "status": 404
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/name",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Not Found",
+                    "status": 404
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/22/files/fee",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Not Found",
+                    "status": 404
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/22/files/nothing",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Not Found",
+                    "status": 404
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/22/files/covers%2Fpostgres-tuning.jpg",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Not Found",
+                    "status": 404
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-stage.jpg/files/image",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Not Found",
+                    "status": 404
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/61/files/cover",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Not Found",
+                    "status": 404
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image",
+                "headers": {
+                    "authorization": "Bearer {admin}"
+                }
+            },
+            "response": {
+                "status": 405,
+                "headers": {
+                    "content-type": "application/problem+json",
+                    "allow": "GET, HEAD"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image"
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/problem+json"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "viewer",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": {
+                    "name": "Board report",
+                    "scopes": [
+                        "read"
+                    ],
+                    "resources": [
+                        "media"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "viewer"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg",
+                "headers": {
+                    "authorization": "Bearer {viewer}"
+                }
+            },
+            "response": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/problem+json"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image",
+                "headers": {
+                    "authorization": "Bearer {viewer}"
+                }
+            },
+            "response": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/problem+json"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/22/files/cover",
+                "headers": {
+                    "authorization": "Bearer {viewer}"
+                }
+            },
+            "response": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/problem+json"
+                }
+            }
+        }
+    ]
+}

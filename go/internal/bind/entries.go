@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
@@ -40,6 +41,10 @@ type Entry struct {
 	// HTML is whether it shows its value as HTML, and File whether its value
 	// is the paths of files.
 	HTML, File bool
+	// Files, when set, is the disk of those files, and FileNames the record's
+	// column that keeps their names, or "".
+	Files     *files.Storage
+	FileNames string
 	// Relations is the relationships whose records its state reads, which
 	// the page loads with the record through their related models'
 	// resources.

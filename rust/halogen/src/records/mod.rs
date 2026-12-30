@@ -16,6 +16,7 @@
 
 mod card;
 mod error;
+mod files;
 mod query;
 pub(crate) mod schema;
 pub(crate) mod search;
@@ -33,6 +34,7 @@ use serde_json::{Map, Value};
 
 pub(crate) use self::card::{CARD_ROWS, told_record};
 pub use self::error::{ResourceError, StaleRecord};
+pub(crate) use self::files::{HeldFile, file_places};
 pub use self::query::ListQuery;
 use self::query::{is_blank, refuse_value, table_query};
 pub use self::schema::{ActionTarget, ExposedAction, ExposedField, ExposedSchema};

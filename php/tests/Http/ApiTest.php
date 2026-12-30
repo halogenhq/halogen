@@ -25,6 +25,7 @@ use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tests\Fixtures\Archive\Binder;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
@@ -48,6 +49,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
 use function Halogen\Form\field;
@@ -313,6 +315,54 @@ it('leaves a password, a file that isn\'t public and a withheld field out', func
     $desk->ada->update(['role' => 'editor']);
     $paper->update(['secret' => true]);
     WireTestCase::wire($token, 'GET', "/feed/api/papers/{$paper->id}")->assertForbidden();
+});
+
+it('downloads a file of a record by its field', function () {
+    $desk = new Desk;
+    Storage::disk('local')->put('covers/a.png', 'cover');
+    Storage::disk('local')->put('scans/b.pdf', 'second');
+    $paper = Paper::query()->create(['title' => 'Deed', 'cover' => 'covers/a.png', 'cover_name' => "Lan's deed.png", 'scans' => ['scans/lost.pdf', 'scans/b.pdf'], 'scan_names' => ['scans/b.pdf' => 'Page 2.pdf']]);
+    $token = WireTestCase::token($desk->ada, 'feed');
+    $read = fn (string $place): TestResponse => WireTestCase::wire($token, 'GET', "/feed/api/papers/{$paper->id}/files/{$place}");
+
+    $cover = $read('cover')->assertOk()->assertHeader('Content-Disposition', "attachment; filename*=UTF-8''Lan%27s%20deed.png")->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($cover->baseResponse->headers->get('Cache-Control'))->toContain('private')->toContain('no-cache')
+        ->and($cover->streamedContent())->toBe('cover');
+    $read('scans.1')->assertOk()->assertHeader('Content-Disposition', "attachment; filename*=UTF-8''Page%202.pdf");
+    foreach (['scans', 'scans.0', 'scans.2', 'cover.0', 'title', 'poster', 'receipt', 'covers%2Fa.png'] as $none) {
+        $read($none)->assertNotFound()->assertHeader('Content-Type', 'application/problem+json');
+    }
+    WireTestCase::wire($token, 'POST', "/feed/api/papers/{$paper->id}/files/cover")->assertMethodNotAllowed()->assertHeader('Allow', 'GET, HEAD');
+    getJson("/feed/api/papers/{$paper->id}/files/cover")->assertUnauthorized();
+    expect(WireTestCase::wire($token, 'GET', '/feed/api/openapi.json')->json('paths./papers/{key}/files/{file}.get.parameters.1.description'))->toContain('`cover`, `poster`, `scans`');
+
+    $paper->update(['cover' => '../secrets.env']);
+    $read('cover')->assertNotFound();
+    $paper->update(['secret' => true]);
+    $read('scans.1')->assertForbidden();
+    $paper->delete();
+    $read('scans.1')->assertNotFound();
+});
+
+it('downloads the files that the entries show their reader', function () {
+    $desk = new Desk;
+    foreach (['outer', 'open', 'sealed'] as $label) {
+        Storage::disk('local')->put("labels/{$label}.png", $label);
+    }
+    $binder = Binder::query()->create(['name' => 'Outer', 'label' => 'labels/outer.png']);
+    $binder->inner()->create(['name' => 'Open', 'label' => 'labels/open.png']);
+    $binder->inner()->create(['name' => 'Sealed', 'label' => 'labels/sealed.png', 'secret' => true]);
+    $token = WireTestCase::token($desk->ada, 'feed');
+    $read = fn (string $place): TestResponse => WireTestCase::wire($token, 'GET', "/feed/api/binders/{$binder->id}/files/{$place}");
+
+    expect($read('inner.0.label')->assertOk()->streamedContent())->toBe('open');
+    // The sealed binder is one that its own policy keeps from an editor, and so is the outer one's label.
+    foreach (['inner.1.label', 'inner.2.label', 'inner.0', 'inner.0.name', 'inner.label', 'label', 'label.0'] as $none) {
+        $read($none)->assertNotFound();
+    }
+    $desk->ada->update(['role' => 'admin']);
+    expect($read('label.0')->assertOk()->streamedContent())->toBe('outer')
+        ->and($read('inner.1.label')->assertOk()->streamedContent())->toBe('sealed');
 });
 
 it('serves a panel without pages', function () {

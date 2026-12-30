@@ -27,6 +27,9 @@ use Illuminate\Routing\Router;
 /** @internal */
 final readonly class ApiRoutes
 {
+    // Under a record's path, so a resource nested under one that serves files takes another slug.
+    public const string FILES = 'files';
+
     private const array METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
     public function __construct(private Router $router, private Container $container) {}
@@ -99,6 +102,7 @@ final readonly class ApiRoutes
                 'PATCH' => ["{$slug}.update", [RecordController::class, 'update'], ProgramOperation::Update],
                 'DELETE' => ["{$slug}.destroy", [RecordController::class, 'destroy'], ProgramOperation::Delete],
             ],
+            "{$path}/{record}/".self::FILES.'/{file}' => ['GET' => ["{$slug}.file", FileController::class, ProgramOperation::View]],
             "{$path}/actions/{action}" => ['POST' => ["{$slug}.run-action", [ActionController::class, 'ofResource'], ProgramOperation::Run]],
             "{$path}/{record}/relationships/{relation}" => [
                 'POST' => ["{$slug}.link-action", [RelationshipController::class, 'store'], ProgramOperation::Relate],

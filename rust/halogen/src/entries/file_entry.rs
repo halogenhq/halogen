@@ -132,7 +132,11 @@ impl EntrySpec for FileEntrySpec {
             .and_then(|names| attributes.get(names))
             .unwrap_or(&Value::Null);
         let value = self.entry.value(record, attributes);
-        if self.has_private_files() && PrivateFiles::of(record) == PrivateFiles::Paths {
+        if self
+            .storage
+            .as_ref()
+            .is_some_and(|storage| PrivateFiles::of(record).is_path(storage))
+        {
             return Ok(value);
         }
         let paths = match value {
@@ -156,10 +160,15 @@ impl EntrySpec for FileEntrySpec {
     /// Puts what the browser may know of each file in place of its path.
     fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            if self.has_private_files() && private_files != PrivateFiles::Links {
-                if private_files == PrivateFiles::Hidden {
-                    *state = Value::Array(Vec::new());
-                }
+            if self
+                .storage
+                .as_ref()
+                .is_some_and(|storage| private_files.is_path(storage))
+            {
+                return Ok(());
+            }
+            if self.has_private_files() && private_files == PrivateFiles::Hidden {
+                *state = Value::Array(Vec::new());
                 return Ok(());
             }
             let files = state.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -177,8 +186,8 @@ impl EntrySpec for FileEntrySpec {
         })
     }
 
-    fn has_private_files(&self) -> bool {
-        self.storage.as_ref().is_some_and(|storage| !storage.is_public())
+    fn files(&self) -> Option<(&FileStorage, Option<&'static str>)> {
+        Some((self.storage.as_ref()?, self.names))
     }
 }
 

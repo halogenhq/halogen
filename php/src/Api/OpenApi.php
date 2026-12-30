@@ -14,6 +14,7 @@ use Halogen\PanelResources;
 use Halogen\Records\Exposed;
 use Halogen\Records\JsonSchemas;
 use Halogen\Records\ProgramActions;
+use Halogen\Records\ProgramFiles;
 use Halogen\Records\ProgramRelations;
 use Halogen\Schema\Operation;
 use Halogen\Tenancy\Subscription;
@@ -161,6 +162,14 @@ final readonly class OpenApi
             if ($at->access->opens($operation)) {
                 $paths[$path][$method] = self::gated($isPaid, $described);
             }
+        }
+        $files = ProgramFiles::places($at);
+        if ($files !== []) {
+            $places = implode(', ', array_map(fn (string $place): string => "`{$place}`", $files));
+            $paths["{$record}/".ApiRoutes::FILES.'/{file}']['get'] = self::gated($isPaid, $this->operation($at, 'files.read', "Download a file of one of the {$slug}", [
+                'parameters' => [$key, self::parameter('path', 'file', "The field that holds the file: {$places}. A position from 0 follows a field that lists its files, as in `{field}.0`, and stands in place of `*`.")],
+                'responses' => self::responses([200 => ['description' => 'The file\'s bytes, in the type that its disk gives it.', 'content' => ['*/*' => (object) []]]], [401, 403, 404, 429]),
+            ]));
         }
         foreach ($this->actions->opened($at) as $name => $action) {
             $paths["{$base}/actions/{$name}"]['post'] = self::gated($isPaid, $this->overVersion($at, self::IF_MATCH_RUN, "actions.{$name}", "Run `{$name}`", [], self::body(self::closed([

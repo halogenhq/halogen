@@ -290,18 +290,30 @@ final readonly class RecordEntries
      */
     private function items(ShownForm $shown, RepeatableEntry $repeated, array $held, Closure $of, ?Resource $resource, ?Model $record): array
     {
-        $source = $repeated->column;
-        if ($source instanceof Relation) {
-            $holder = $of();
-            $items = $holder instanceof Model ? $holder->getRelation($source->name()) : [];
-            $items = $items instanceof Collection ? $items->all() : array_filter([$items]);
-        } else {
-            $list = json_decode((string) json_encode($held[$source->name()] ?? [], JSON_THROW_ON_ERROR), true);
-            $items = is_array($list) ? array_filter($list, is_array(...)) : [];
-        }
+        $items = self::itemsOf($repeated, $repeated->column instanceof Relation ? $of() : $held);
         abort_if(count($items) > $repeated->maxItems, 413);
 
-        return array_values(array_map(fn (mixed $item): EntryStates => $this->item($shown->ofItems(), $repeated, $item, $resource, $record), $items));
+        return array_map(fn (mixed $item): EntryStates => $this->item($shown->ofItems(), $repeated, $item, $resource, $record), $items);
+    }
+
+    /**
+     * What the entry repeats: the related records, once they are loaded, or the objects of the list that a column holds.
+     *
+     * @param  Model|Input|array<string, mixed>  $of  What holds them, or its values.
+     * @return list<Model|array<mixed>>
+     */
+    public static function itemsOf(RepeatableEntry $repeated, Model|Input|array $of): array
+    {
+        $source = $repeated->column;
+        if ($source instanceof Relation) {
+            $items = $of instanceof Model ? $of->getRelation($source->name()) : [];
+
+            /** @var list<Model> */
+            return $items instanceof Collection ? array_values($items->all()) : array_filter([$items]);
+        }
+        $list = json_decode((string) json_encode(is_array($of) ? $of[$source->name()] ?? [] : [], JSON_THROW_ON_ERROR), true);
+
+        return is_array($list) ? array_values(array_filter($list, is_array(...))) : [];
     }
 
     /** @param \Halogen\Resource<Model>|null $resource */

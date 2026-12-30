@@ -7,7 +7,7 @@ use super::relation::RelatedColumn;
 use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec, PeekSpec};
 use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
-use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
+use crate::form::{Field, FileStorage, FormComponentSpec, OPERATIONS, hide_within, translatable};
 use crate::i18n::Label;
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
@@ -101,9 +101,14 @@ pub trait EntrySpec: Send + Sync + 'static {
         Box::pin(async { Ok(()) })
     }
 
+    /// The disk of the files that the entry shows, with the column that keeps their names, if any.
+    fn files(&self) -> Option<(&FileStorage, Option<&'static str>)> {
+        None
+    }
+
     /// Whether the entry shows files by signed URLs.
     fn has_private_files(&self) -> bool {
-        false
+        self.files().is_some_and(|(storage, _)| !storage.is_public())
     }
 
     /// Whether the entry shows, under `name`, a state that a closure computes from the record rather
@@ -293,15 +298,17 @@ pub(crate) async fn translate_states<'a>(
 }
 
 tokio::task_local! {
-    static READS_PATHS: ();
+    static READS_PATHS: PrivateFiles;
 }
 
-/// How the entries show the files of a private disk.
+/// How the entries show the files of a private disk, and those of any disk with [`EveryPath`](Self::EveryPath).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrivateFiles {
     Links,
     /// The path that the column holds, as a program reads it.
     Paths,
+    /// The path, of a public file too, as a program that downloads it asks for it.
+    EveryPath,
     /// Nothing, to a user who may not view the record.
     Hidden,
 }
@@ -310,17 +317,24 @@ impl PrivateFiles {
     pub(crate) fn of(record: &ErasedRecord<'_>) -> Self {
         if !record.shows_private_files() {
             Self::Hidden
-        } else if READS_PATHS.try_with(|()| ()).is_ok() {
-            Self::Paths
         } else {
-            Self::Links
+            READS_PATHS.try_with(|files| *files).unwrap_or(Self::Links)
         }
+    }
+
+    pub(crate) fn is_path(self, storage: &FileStorage) -> bool {
+        self == Self::EveryPath || self == Self::Paths && !storage.is_public()
     }
 }
 
 /// Runs `read`, whose entries show the path of a private file in place of a link.
 pub(crate) async fn reading_paths<T>(read: impl Future<Output = T>) -> T {
-    READS_PATHS.scope((), read).await
+    READS_PATHS.scope(PrivateFiles::Paths, read).await
+}
+
+/// Runs `read`, whose entries show the path of every file in place of a link.
+pub(crate) async fn reading_every_path<T>(read: impl Future<Output = T>) -> T {
+    READS_PATHS.scope(PrivateFiles::EveryPath, read).await
 }
 
 pub(crate) async fn resolve_states<'a>(
