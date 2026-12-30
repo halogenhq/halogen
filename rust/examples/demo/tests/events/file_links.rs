@@ -1,9 +1,9 @@
 //! A script reads a file as an address, and sends it back in a list to keep the file. The Forge has no private file in
 //! a list, so the panel, its resources and the policy are this test's.
 
-use app::models::{Meetup, Role, Speaker, User, Venue};
+use app::models::{AccessToken, Meetup, Role, Speaker, User, Venue};
 use halogen::ai::Scope;
-use halogen::api::ApiAccess;
+use halogen::api::{Api, ApiAccess};
 use halogen::form::{FileUpload, Form, Repeater, TextInput};
 use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::testing::prelude::*;
@@ -12,6 +12,7 @@ use halogen_react::React;
 use laravel::http::Method;
 use laravel::model::create;
 use laravel::storage;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -138,7 +139,9 @@ fn with_stages() -> Application {
                     .path("/desk")
                     .renderer::<React>()
                     .resource::<RehearsalResource>()
-                    .resource::<StageResource>(),
+                    .resource::<StageResource>()
+                    .access_tokens::<AccessToken>()
+                    .api(Api::new()),
             );
         })
         .create()

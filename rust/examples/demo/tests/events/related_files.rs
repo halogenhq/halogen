@@ -1,12 +1,15 @@
 //! A private file of a related record shows to a user whom that record's own policy lets view it. The Forge shows no
 //! such file, so the panel, its resources and their policies are this test's.
 
-use app::models::{Meetup, Role, User, Venue};
+use app::models::{AccessToken, Meetup, Role, User, Venue};
+use halogen::api::{Api, ApiAccess};
 use halogen::entries::{ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::form::{FileUpload, Form, Group, Repeater, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId, any_user};
 use halogen_react::React;
+use laravel::http::Method;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -79,6 +82,10 @@ impl halogen::ResourceHooks for KitResource {
     fn table(table: Table<Meetup>) -> Table<Meetup> {
         table.columns((TextColumn::new(Meetup::title),))
     }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+    }
 }
 
 #[halogen::resource(model = Venue, policy = HallPolicy, without_tenant_scope, user = User, slug = "halls")]
@@ -89,6 +96,10 @@ impl halogen::ResourceHooks for HallResource {
 
     fn table(table: Table<Venue>) -> Table<Venue> {
         table.columns((TextColumn::new(Venue::name),))
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
     }
 
     fn infolist(infolist: Infolist<Venue>) -> Infolist<Venue> {
@@ -118,6 +129,10 @@ impl halogen::ResourceHooks for HallFormResource {
     fn table(table: Table<Venue>) -> Table<Venue> {
         table.columns((TextColumn::new(Venue::name),))
     }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+    }
 }
 
 struct Halls;
@@ -136,7 +151,9 @@ fn with_halls() -> Application {
                     .renderer::<React>()
                     .resource::<KitResource>()
                     .resource::<HallResource>()
-                    .resource::<HallFormResource>(),
+                    .resource::<HallFormResource>()
+                    .access_tokens::<AccessToken>()
+                    .api(Api::new()),
             );
         })
         .create()
@@ -146,7 +163,15 @@ fn with_halls() -> Application {
 async fn a_related_records_private_file_shows_to_whom_its_own_policy_lets_view_it(
     app: Application,
 ) -> laravel::Result<()> {
-    storage::fake("local")?;
+    let local = storage::fake("local")?;
+    for path in [
+        "halls/open.png",
+        "halls/closed.png",
+        "press/open.png",
+        "press/closed.png",
+    ] {
+        local.put(path, path).await?;
+    }
     let open = create!(Venue::factory() { name: "Town Hall", photos: vec!["halls/open.png".to_owned()] }).await?;
     let closed = create!(Venue::factory() { name: "Closed Hall", photos: vec!["halls/closed.png".to_owned()] }).await?;
     let first =
@@ -189,6 +214,51 @@ async fn a_related_records_private_file_shows_to_whom_its_own_policy_lets_view_i
         assert_eq!(urls(&layout), 1, "{role:?}: {layout}");
         let layout = read(format!("kits/{}/record-view", away.id)).await;
         assert_eq!(urls(&layout), usize::from(sees_all), "{role:?}: {layout}");
+
+        // A script has the address of the files that the API then serves it, and of no other.
+        let script = app.halogen::<User>().panel::<Halls>().api(&user);
+        let served = async |record: String, places: &[&str]| -> Vec<String> {
+            let answer = script.request(Method::GET, &record).await;
+            answer.assert_ok();
+            let (read, mut files) = (answer.text(), Vec::new());
+            for place in places {
+                let path = format!("{record}/files/{place}");
+                let file = script.request(Method::GET, &path).await;
+                let is_served = file.status().as_u16() == 200;
+                if is_served {
+                    files.push(file.text());
+                } else {
+                    file.assert_not_found();
+                }
+                let is_linked = read.contains(&format!("/halls/api{path}\""));
+                assert_eq!(is_linked, is_served, "{role:?}: {path} in {read}");
+            }
+            files.sort_unstable();
+            files
+        };
+        let press: &[&str] = if sees_all {
+            &["press/closed.png", "press/open.png"]
+        } else {
+            &["press/open.png"]
+        };
+        for resource in ["halls", "hall-forms"] {
+            let places = ["meetups.0.cancellation_reason", "meetups.1.cancellation_reason"];
+            assert_eq!(
+                served(format!("/{resource}/{}", open.id), &places).await,
+                press,
+                "{role:?}: {resource}"
+            );
+        }
+        assert_eq!(
+            served(format!("/kits/{}", first.id), &["venue.photos.0"]).await,
+            ["halls/open.png"]
+        );
+        let hall: &[&str] = if sees_all { &["halls/closed.png"] } else { &[] };
+        assert_eq!(
+            served(format!("/kits/{}", away.id), &["venue.photos.0"]).await,
+            hall,
+            "{role:?}"
+        );
     }
     Ok(())
 }

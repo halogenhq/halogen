@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"encoding/json/v2"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -11,11 +12,15 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ability"
+	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -40,7 +45,8 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 		return panels.NewResource[models.Venue]().Slug(slug).
 			Policy(Policy[models.Venue]{Owner: "HallPolicy", ViewAny: policies.ViewAnyVenues, View: viewHall, Create: policies.CreateVenue, Update: update, Delete: policies.DeleteVenue}).
 			Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
-			WithoutCreatePage()
+			WithoutCreatePage().
+			API(func(*models.Venue) *api.Access { return api.NewReadAccess() })
 	}
 	client := feed(t,
 		panels.NewResource[models.Meetup]().Slug("press-kits").
@@ -51,7 +57,8 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 					return []form.Component{form.NewTextInput(&v.Name), form.NewFileUpload(&v.Photos).Disk("local")}
 				}))
 			}).
-			Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }),
+			Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }).
+			API(func(*models.Meetup) *api.Access { return api.NewReadAccess() }),
 		halls("halls").
 			Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
 			Infolist(func(v *models.Venue) *entries.Infolist {
@@ -74,6 +81,11 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 				}))
 			}),
 	)
+	for _, path := range []string{"press/open.png", "press/open-plan.png", "press/closed.png", "press/closed-plan.png", "halls/closed.png"} {
+		if err := storage.Use("local").Put(client.Context(), path, []byte(path)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	hall := &models.Venue{Name: "Town Hall", City: "Hanoi", CountryCode: "VN"}
 	if err := model.Create(client.Context(), hall); err != nil {
 		t.Fatal(err)
@@ -146,5 +158,36 @@ func TestAPrivateFileOfARelatedRecordShowsToWhomItsOwnPolicyLetsViewIt(t *testin
 			t.Errorf("the %s's layout shows %d files of the hall: %v", role, held, kit)
 		}
 		clear(asked)
+
+		// A script has the address of the files that the API then serves it, and of no other.
+		script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role)).Scopes(ai.ScopeRead)
+		served := func(resource string, key int64, places ...string) []string {
+			record := script.Get(resource, key).AssertOK().Body
+			once(resource + " by the API")
+			var files []string
+			for _, place := range places {
+				path := "/" + resource + "/" + itoa(key) + "/files/" + place
+				file := script.Request(http.MethodGet, path, nil)
+				if file.Status == http.StatusOK {
+					files = append(files, file.Body)
+				} else {
+					file.AssertNotFound()
+				}
+				if linked := strings.Contains(record, "/feed/api"+path+`"`); linked != (file.Status == http.StatusOK) {
+					t.Errorf("the %s's record links %s: %t, and its address answers %d", role, path, linked, file.Status)
+				}
+			}
+			clear(asked)
+			slices.Sort(files)
+			return files
+		}
+		for _, resource := range []string{"halls", "hall-forms"} {
+			if files := served(resource, hall.ID, "meetups.0.cancellation_reason", "meetups.0.stream_url", "meetups.1.cancellation_reason", "meetups.1.stream_url"); !slices.Equal(files, shown) {
+				t.Errorf("the API serves the %s %v of %s, not %v", role, files, resource, shown)
+			}
+		}
+		if files := served("press-kits", away.ID, "venue.photos.0"); (len(files) == 1) != (role == models.RoleEditor) {
+			t.Errorf("the API serves the %s %v of the layout", role, files)
+		}
 	}
 }

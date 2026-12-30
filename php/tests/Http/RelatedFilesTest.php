@@ -5,7 +5,9 @@ declare(strict_types=1);
 use Halogen\Tests\Fixtures\Festival\Slot;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\RosterTestCase;
+use Halogen\Tests\WireTestCase;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -39,10 +41,13 @@ it('shows the private file of a related record to whom its own policy lets view 
     app()->instance($policy::class, $policy);
     Gate::policy(Slot::class, $policy::class);
     $festival = festival();
-    $opening = kept('posters', 'a', 'png');
+    [$opening, $closing] = [kept('posters', 'a', 'png'), kept('posters', 'b', 'png')];
+    foreach ([$opening, $closing] as $poster) {
+        Storage::disk('local')->put($poster, png());
+    }
     $festival->slots()->createMany([
         ['title' => 'Opening', 'minutes' => 30, 'poster' => $opening, 'position' => 1],
-        ['title' => 'Closing', 'minutes' => 30, 'poster' => kept('posters', 'b', 'png'), 'position' => 2],
+        ['title' => 'Closing', 'minutes' => 30, 'poster' => $closing, 'position' => 2],
     ]);
     actingAs($this->editor);
 
@@ -54,4 +59,12 @@ it('shows the private file of a related record to whom its own policy lets view 
             ->and(array_keys((array) ((array) data_get($props, 'fileUrls'))['slots.poster']))->toBe([$opening])
             ->and($policy->asked)->toBe(['Opening', 'Closing']);
     }
+
+    // A script has the address of the file that the API then serves it, and of no other.
+    $path = "/roster/api/festivals/{$festival->id}";
+    $policy->asked = [];
+    WireTestCase::wire($this->token, 'GET', $path)->assertOk()->assertJsonPath('slots.*.poster', ["http://localhost{$path}/files/slots.0.poster", null]);
+    expect($policy->asked)->toBe(['Opening', 'Closing']);
+    WireTestCase::wire($this->token, 'GET', "{$path}/files/slots.0.poster")->assertOk();
+    WireTestCase::wire($this->token, 'GET', "{$path}/files/slots.1.poster")->assertNotFound();
 });
