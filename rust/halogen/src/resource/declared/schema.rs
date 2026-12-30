@@ -319,8 +319,16 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             .collect()
     }
 
-    fn searched_related_maps(&self) -> Vec<(&'static str, TypeId, &'static str)> {
-        self.parts.tables().flat_map(TableSpec::searched_related_maps).collect()
+    fn searched_related_translations(&self) -> Vec<(String, TypeId, &'static str)> {
+        let Some(model) = self.parts.model else {
+            return Vec::new();
+        };
+        let names: Vec<&str> = self
+            .parts
+            .tables()
+            .flat_map(TableSpec::declared_search_columns)
+            .collect();
+        model.searched_translations(&names)
     }
 
     fn expansion(&self) -> Option<&InfolistSpec> {

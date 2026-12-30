@@ -46,6 +46,7 @@ impl<M> OneTimeCodeInput<M> {
         C::Value: Text,
     {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.rules_mut().text();
         field.set_json_schema(<String as FormValue>::json_schema);
         Self {
             spec: OneTimeCodeInputSpec {
@@ -73,7 +74,6 @@ impl<M> OneTimeCodeInput<M> {
         self.spec.length = length;
         let rules = self.spec.field.rules_mut();
         rules.remove(RuleKind::Digits);
-        rules.add_keyed(RuleKind::Digits, "validation.string", Rule::string());
         rules.add(RuleKind::Digits, Rule::digits(usize::from(length)));
         self
     }
@@ -100,7 +100,7 @@ field!(OneTimeCodeInput, OneTimeCodeInputSpec);
 
 #[cfg(test)]
 mod tests {
-    use laravel::validation::ValidationError;
+    use laravel::validation::InvalidInput;
     use serde_json::{Map, Value, json};
 
     use super::*;
@@ -142,10 +142,9 @@ mod tests {
         let form: Form<Post> = Form::new().components((OneTimeCodeInput::new(Post::TITLE).length(4),));
         let errors = |code: Value| {
             let input = Map::from_iter([("title".to_owned(), code)]);
-            match ready(form.spec.rules(Operation::Edit, no_unique).validate(&input)) {
-                Ok(()) => Vec::new(),
-                Err(ValidationError::Invalid(invalid)) => invalid.errors()["title"].clone(),
-                Err(error) => panic!("validation failed to run: {error:?}"),
+            match ready(form.spec.validate(Operation::Edit, input, None, no_unique)) {
+                Ok(_) => Vec::new(),
+                Err(error) => error.downcast_ref::<InvalidInput>().expect("an error bag").errors()["title"].clone(),
             }
         };
         assert!(errors(json!("0012")).is_empty());

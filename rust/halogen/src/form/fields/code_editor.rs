@@ -49,6 +49,7 @@ impl<M> CodeEditor<M> {
     {
         let json = <C::Value as Code>::JSON;
         let mut field = Field::of(&column, <C::Value as Code>::NULLABLE);
+        field.rules_mut().text();
         field.set_json_schema(if json {
             || json_schema::schema(json!({ "type": "string", "contentMediaType": "application/json" }))
         } else {

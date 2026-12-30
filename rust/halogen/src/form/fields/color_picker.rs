@@ -45,6 +45,7 @@ impl<M> ColorPicker<M> {
         C::Value: Text,
     {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.rules_mut().text();
         field.set_json_schema(<String as FormValue>::json_schema);
         field.rules_mut().hex_color();
         Self {

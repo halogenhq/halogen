@@ -478,10 +478,10 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
-    /// The searchable JSON columns of related records that the resource's tables show, each by the name
-    /// that the table gives it, with the related model and its column, which the boot checks against the
+    /// The JSON columns of related records that the resource's tables and its global search look in, each by its
+    /// relation and column, as `track__title`, with the related model and its column, which the boot checks against the
     /// panel's translation driver.
-    fn searched_related_maps(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+    fn searched_related_translations(&self) -> Vec<(String, TypeId, &'static str)> {
         Vec::new()
     }
 

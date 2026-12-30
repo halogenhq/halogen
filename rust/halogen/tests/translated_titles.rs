@@ -585,6 +585,55 @@ fn a_list_never_searches_a_related_json_column_that_no_driver_translates() {
     ));
 }
 
+#[halogen::resource(model = Talk, policy = TalkPolicy, user = User)]
+impl halogen::ResourceHooks for AnnotatedSearchResource {
+    fn form(form: Form<Talk>) -> Form<Talk> {
+        form.components((TextInput::new(Talk::room),))
+    }
+
+    fn table(table: Table<Talk>) -> Table<Talk> {
+        table
+            .columns((TextColumn::new(Talk::room),))
+            .searchable(((Talk::track, Track::notes),))
+    }
+}
+
+#[test]
+#[should_panic(
+    expected = "`talks` searches the JSON column `track__notes`, which the panel's translation driver doesn't translate"
+)]
+fn a_table_never_searches_an_unshown_related_json_column_that_no_driver_translates() {
+    assert_panel_boots(&translated(
+        Panel::new(any_user::<User>).resource::<AnnotatedSearchResource>(),
+    ));
+}
+
+#[halogen::resource(
+    model = Talk,
+    policy = TalkPolicy,
+    user = User,
+    globally_searchable_attributes = [(Talk::track, Track::notes)]
+)]
+impl halogen::ResourceHooks for AnnotatedPaletteResource {
+    fn form(form: Form<Talk>) -> Form<Talk> {
+        form.components((TextInput::new(Talk::room),))
+    }
+
+    fn table(table: Table<Talk>) -> Table<Talk> {
+        table.columns((TextColumn::new(Talk::room),))
+    }
+}
+
+#[test]
+#[should_panic(
+    expected = "`talks` searches the JSON column `track__notes`, which the panel's translation driver doesn't translate"
+)]
+fn a_global_search_never_looks_in_a_related_json_column_that_no_driver_translates() {
+    assert_panel_boots(&translated(
+        Panel::new(any_user::<User>).resource::<AnnotatedPaletteResource>(),
+    ));
+}
+
 macro_rules! exported_talks {
     ($resource:ident $(, $queued:ident)?) => {
         #[halogen::resource(model = Talk, policy = TalkPolicy, user = User, slug = "talks")]

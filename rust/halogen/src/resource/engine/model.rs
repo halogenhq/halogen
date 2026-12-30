@@ -396,6 +396,30 @@ impl ModelFacts {
             .any(|(name, fact)| *name == relation && fact.name() == column && fact.is_text())
     }
 
+    /// The columns of related records among `names`, which a table searches, and among those of the global search that
+    /// hold a text for each content locale: each with its name, the related model and the related column's name.
+    pub fn searched_translations(&self, names: &[&str]) -> Vec<(String, TypeId, &'static str)> {
+        let listed = names.iter().filter_map(|name| {
+            let (_, relation, column) = self.related_column(name)?;
+            Some((relation, column))
+        });
+        let global = self
+            .searched_related
+            .iter()
+            .filter_map(|(relation, column)| Some((self.relation(relation)?, column)));
+        let mut found: Vec<(String, TypeId, &'static str)> = listed
+            .chain(global)
+            .filter(|(_, column)| column.holds_translations())
+            .map(|(relation, column)| {
+                let name = format!("{}__{}", relation.name(), column.name());
+                (name, relation.related.into(), column.name())
+            })
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
+
     // The related columns that the global search looks in, each with its relation.
     pub(super) fn searched_related_names(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
         self.searched_related
@@ -908,7 +932,7 @@ impl ModelFacts {
         Ok(match column.search {
             Searched::Text => Some(self.text_matches(self.column(name), term, folded, mode, Place::Within)?),
             Searched::Value(decode) => decode(term).map(|value| self.column(name).eq(value)),
-            Searched::Nothing => None,
+            Searched::Translations | Searched::Nothing => None,
         })
     }
 

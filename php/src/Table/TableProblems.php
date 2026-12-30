@@ -253,7 +253,9 @@ final readonly class TableProblems
         if ($column instanceof RelatedColumn) {
             $this->check->columns->reach($at, $holder, new ($column->model()));
         }
-        $this->check->columns->column($at, $holder, $column->name(), ValueKind::cases());
+        $column instanceof RelatedColumn && $isSearched
+            ? $this->check->columns->relatedColumn($at, $holder, $column->name(), [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date])
+            : $this->check->columns->column($at, $holder, $column->name(), ValueKind::cases());
         if (in_array($column->name(), $holder->getHidden(), true)) {
             $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
         }

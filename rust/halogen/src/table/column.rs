@@ -232,12 +232,7 @@ impl Column {
 
     // A searchable column of a JSON map of locales that isn't translatable, which the boot refuses.
     pub(crate) fn searches_locale_map(&self) -> bool {
-        self.searches_locale_map && !self.translatable && self.related.is_none()
-    }
-
-    // The JSON map of locales of related records that the column searches, which the panel's driver has to translate.
-    pub(crate) fn searched_related_map(&self) -> Option<(TypeId, &'static str)> {
-        self.related.filter(|_| self.searches_locale_map)
+        self.searches_locale_map && !self.translatable
     }
 
     // Whether the column shows a related record's column that the panel's driver translates.

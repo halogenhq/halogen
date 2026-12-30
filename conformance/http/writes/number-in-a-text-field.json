@@ -1,0 +1,21 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A text field takes no number, whether or not the number's text would pass its other rules.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/tags", "json": { "name": 2026, "handle": "year2026" } },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": { "name": ["Trường tên phải là chuỗi ký tự."] }
+                }
+            }
+        }
+    ]
+}
