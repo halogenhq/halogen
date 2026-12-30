@@ -182,7 +182,8 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             user: &#user,
             record: ResourceModel,
         ) -> ::laravel::Result<()> {
-            let title = reported_title(&::halogen::ErasedRecord::new(slug, &record))?;
+            let titled = ::halogen::ErasedRecord::new(slug, &record);
+            let title = ::halogen::macro_support::event_title::<ResourceModel>(&titled, reported_title(&titled)?, reported_column()).await?;
             let mut hooks = Delete {
                 slug,
                 user,

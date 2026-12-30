@@ -100,6 +100,8 @@ func (summaries) GetTranslation(_ context.Context, record any, _, locale string,
 	return value, locale, value != nil, nil
 }
 
+func (summaries) IsTranslatable(any, string) bool { return true }
+
 func (summaries) FallbackLocale(context.Context) string { return "" }
 
 func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {

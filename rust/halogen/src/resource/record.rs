@@ -1,4 +1,4 @@
-use std::any::{Any, type_name};
+use std::any::{Any, TypeId, type_name};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -68,6 +68,10 @@ impl<'a> ErasedRecord<'a> {
     /// The record's type, as [`std::any::type_name`] spells it.
     pub fn type_name(&self) -> &'static str {
         self.type_name
+    }
+
+    pub(crate) fn model(&self) -> TypeId {
+        self.as_any().type_id()
     }
 
     /// The record as `M`.

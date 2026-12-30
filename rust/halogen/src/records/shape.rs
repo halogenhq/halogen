@@ -23,6 +23,11 @@ pub fn withheld_title<U>(
         .as_deref()
         .filter(|attribute| !Unseen::excluding(resource, withheld).holds(attribute))
         .unwrap_or(declared.record_route_key_name.as_str());
+    if declared.record_title_attribute.as_deref() == Some(column)
+        && let Some(title) = resource.identity().translated(record, column)?
+    {
+        return Ok(title);
+    }
     let values = resource.reads().record_attributes(record, &[column])?;
     Ok(values.get(column).and_then(text).unwrap_or_default())
 }

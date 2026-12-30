@@ -1039,6 +1039,9 @@ pub(super) fn title_of(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -
     let Some(name) = engine.title_attribute() else {
         return Ok(None);
     };
+    if let Some(title) = engine.translated(record, name)? {
+        return Ok(Some(title).filter(|title| !title.is_empty()));
+    }
     Ok(match engine.source().record().attribute(record, name)? {
         Value::Null => None,
         Value::String(title) => Some(title),

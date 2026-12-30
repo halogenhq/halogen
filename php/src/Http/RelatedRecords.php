@@ -173,7 +173,7 @@ final readonly class RelatedRecords
     {
         $key = $record->getAttribute($offered->key);
         $value = is_scalar($key) || $key instanceof \Stringable ? (string) $key : '';
-        $title = $this->values->attributes($record, [$offered->title])[$offered->title] ?? null;
+        $title = $this->values->text($record, $offered->title);
         $settings = $offered->settings;
 
         return new SelectOption(

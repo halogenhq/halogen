@@ -1124,9 +1124,13 @@ async fn saved(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, created: 
     let SavedPage { redirect, notification } = engine.saved_page(record, created)?;
     let title = match engine.own_title(record)? {
         Some(title) => Some(title),
-        None => engine
-            .title_attribute()
-            .and_then(|title| option_text(&attributes[title])),
+        None => match engine.title_attribute() {
+            Some(title) => match engine.translated(record, title)? {
+                Some(translated) => Some(translated).filter(|title| !title.is_empty()),
+                None => option_text(&attributes[title]),
+            },
+            None => None,
+        },
     };
     Ok(SavedRecord {
         key: facts.route_key_in(&attributes)?,

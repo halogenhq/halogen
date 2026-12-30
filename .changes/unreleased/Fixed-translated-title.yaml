@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A record whose title is a translated column is named in the language that the page shows, or in the fallback. An edit form named it "[object Object]", and a select that picks it showed the stored JSON or its key.'
+time: 2026-12-30T11:30:00+07:00

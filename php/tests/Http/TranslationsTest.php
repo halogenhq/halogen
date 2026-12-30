@@ -20,6 +20,7 @@ use Halogen\Table\TextColumn;
 use Halogen\Testing\FakeTranslations;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Lexicon\SummarizedTermResource;
 use Halogen\Tests\Fixtures\Lexicon\Term;
 use Halogen\Tests\Fixtures\Lexicon\TermResource;
 use Halogen\Tests\Fixtures\Lexicon\TermTranslations;
@@ -369,4 +370,30 @@ it('keeps the translations in the column with a fake in the place of the driver'
     expect(get('/lexicon/terms')->assertOk()->inertiaProps('records.data.0.summary'))->toBe('Khoảng cách chữ');
     translate($term, ['en' => 'Letter spacing', 'vi' => ''])->assertRedirect();
     expect($term->refresh()->summary)->toBe(['en' => 'Letter spacing']);
+});
+
+it('names a record by its title in the language of the page', function (array $summary, string $title) {
+    lexicon(resource: SummarizedTermResource::class);
+    $main = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu']);
+    $term = Term::query()->create(['name' => 'Hyphen', 'summary' => $summary, 'main_id' => $main->id]);
+
+    $rows = array_column((array) data_get(wire(propsOf(get('/lexicon/terms?locale=vi'), 'ResourcesIndexProps')), 'records.data'), '$title', 'name');
+    expect($rows['Hyphen'] ?? '')->toBe($title)
+        ->and(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}?locale=vi"), 'ResourcesViewProps')), 'record.$title'))->toBe($title)
+        ->and(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit?locale=vi"), 'ResourcesEditProps')), 'record.$title'))->toBe($title);
+    getJson("/lexicon/terms/{$main->id}/relations/variants/{$term->id}?locale=vi")->assertOk()->assertJsonPath('record.$title', $title);
+})->with([
+    'the shown language' => [['en' => 'A short mark', 'vi' => 'Dấu nối'], 'Dấu nối'],
+    'the fallback' => [['en' => 'A short mark'], 'A short mark'],
+    'neither' => [['fr' => 'Un trait'], ''],
+]);
+
+it('names a record by the same title in the rest of the panel', function () {
+    lexicon(resource: SummarizedTermResource::class);
+    $main = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu']);
+    $term = Term::query()->create(['name' => 'Hyphen', 'summary' => ['en' => 'A short mark'], 'main_id' => $main->id]);
+
+    expect(getJson('/lexicon/global-search?search=Dash&locale=vi')->assertOk()->json('0.results.0.title'))->toBe('Dấu')
+        ->and(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit?locale=vi"), 'ResourcesEditProps')), 'optionLabels.main_id'))->toBe('Dấu')
+        ->and(getJson('/lexicon/terms/fields/main_id/options?locale=vi')->assertOk()->json('*.label'))->toContain('Dấu');
 });

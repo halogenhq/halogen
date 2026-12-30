@@ -5,8 +5,8 @@ use laravel::pagination::Paginator;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceReads};
-use crate::form::OPTIONS_LIMIT;
 use crate::form::item_passwords::leave_item_passwords_out;
+use crate::form::{FieldAccess, OPTIONS_LIMIT};
 use crate::macro_support::table_for;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
 use crate::resource::engine::finders::{
@@ -16,7 +16,7 @@ use crate::resource::engine::list::{expansion, index, matching_keys, summaries, 
 use crate::resource::engine::options::{can_choose, missing_keys, record_options, record_options_for, reported_titles};
 use crate::resource::engine::record_navigation::record_navigation;
 use crate::resource::{
-    BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions,
+    BoxFuture, ErasedRecord, FormRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions,
     ResourceAuthorization as _, ResourceSchema as _, Seen, TableQuery, ViewedRecords, changed_values,
 };
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
@@ -25,6 +25,15 @@ use crate::table::tree::Tree;
 use crate::{PanelUser, RecordLink, Resource};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
+    fn seen(&self, record: FormRecord, access: Option<Arc<FieldAccess>>) -> laravel::Result<Seen<PageReader>> {
+        let mut seen = Seen::page(record, access);
+        // From what the page still holds, so a title that the user may not see stays out.
+        if let Some(title) = self.title_in(seen.values(), seen.record())? {
+            seen.set_title(title);
+        }
+        Ok(seen)
+    }
+
     // Whether `user` may drag the records of the list's tree.
     async fn moves_in_tree(&self, user: &U) -> laravel::Result<bool> {
         if !self.table().has_tree() {
@@ -145,7 +154,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
                 (Some(user), false) => Some(self.form_access(user).await?),
                 (None, false) => Some(Arc::new(self.guest_form_access().await?)),
             };
-            Ok(Seen::page(record, access))
+            self.seen(record, access)
         })
     }
 
@@ -187,7 +196,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
                 Some(_) => None,
                 None => Some(self.form_access(user).await?),
             };
-            Ok(Seen::page(record, access))
+            self.seen(record, access)
         })
     }
 

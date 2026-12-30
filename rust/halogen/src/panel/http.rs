@@ -149,6 +149,11 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
                         any.checks.problem(problem);
                     }
                 }
+                if let Some(driver) = &panel.localization.translation_driver {
+                    for resource in &panel.resources {
+                        resource.identity().translate_with(driver);
+                    }
+                }
                 return panel;
             }
             for plugin in plugins {

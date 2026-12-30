@@ -116,15 +116,19 @@ func NewRecords(choices Choices) (Records, error) {
 	}
 	limit := cmp.Or(choices.Limit, optionsLimit)
 	of := func(ctx context.Context, found []any) []schema.SelectOption {
+		translations, translated := TranslationsOf(ctx)
+		translated = translated && translations.IsTranslatable(choices.Model.New(), choices.Title)
 		options := make([]schema.SelectOption, len(found))
 		for i, held := range found {
 			record := reflect.ValueOf(held).Elem()
-			options[i] = schema.SelectOption{
-				Value: fmt.Sprint(record.FieldByIndex(key.Index).Interface()),
-				Label: fmt.Sprint(record.FieldByIndex(title).Interface()),
-			}
-			if choices.Label != nil {
+			options[i].Value = fmt.Sprint(record.FieldByIndex(key.Index).Interface())
+			switch {
+			case choices.Label != nil:
 				options[i].Label = choices.Label(ctx, held)
+			case translated:
+				options[i].Label = translatedTitle(ctx, translations, held, choices.Title)
+			default:
+				options[i].Label = fmt.Sprint(record.FieldByIndex(title).Interface())
 			}
 			for _, d := range choices.Decorate {
 				d(ctx, held, &options[i])

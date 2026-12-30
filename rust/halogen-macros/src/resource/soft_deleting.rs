@@ -68,14 +68,14 @@ pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
                 async fn restore(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
                     let slug: &str = &::halogen::macro_support::bound_slug(&(#labels).slug);
                     let record = ::halogen::ErasedRecord::owned(slug, ::core::clone::Clone::clone(record));
-                    let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: reported_title(&record)? };
+                    let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: ::halogen::macro_support::event_title::<ResourceModel>(&record, reported_title(&record)?, reported_column()).await? };
                     ::halogen::macro_support::restore(deleting, ::halogen::macro_support::written_by(user), record).await
                 }
 
                 async fn force_delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
                     let slug: &str = &::halogen::macro_support::bound_slug(&(#labels).slug);
                     let record = ::halogen::ErasedRecord::owned(slug, ::core::clone::Clone::clone(record));
-                    let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: reported_title(&record)? };
+                    let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: ::halogen::macro_support::event_title::<ResourceModel>(&record, reported_title(&record)?, reported_column()).await? };
                     let writer = ::halogen::macro_support::Writing::new(user, &[]);
                     ::halogen::macro_support::force_delete(deleting, &writer, record).await
                 }

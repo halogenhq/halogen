@@ -62,6 +62,9 @@ pub trait TypedResource<U>: Send + Sync {
     /// The title of `record` as its write events carry it.
     fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>>;
 
+    /// The column that titles the records in their write events, or none when it is a secret column or a password.
+    fn reported_column(&self) -> Option<&'static str>;
+
     /// Whether the resource gives its records a title of its own.
     fn has_own_title(&self) -> bool;
 

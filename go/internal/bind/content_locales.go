@@ -3,7 +3,10 @@ package bind
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"slices"
+
+	laravel "go.laravel.com"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -17,6 +20,9 @@ type (
 // Translations reads a translatable column of a record, as the panel's
 // translation driver does.
 type Translations interface {
+	// IsTranslatable reports whether column of model, a pointer to a zero
+	// record, holds translations.
+	IsTranslatable(model any, column string) bool
 	// GetTranslation returns record's value of column in locale, or with
 	// fallback in the locale that the driver falls back to for record, with
 	// the locale that holds it, and false when neither holds a value.
@@ -109,6 +115,21 @@ func TranslateRecord(ctx context.Context, record any, values schema.ResourceReco
 	values[schema.RecordLocales] = encoded
 
 	return err
+}
+
+// translatedTitle returns record's value of column in the request's shown
+// content locale, as TranslateRecord does, for a label of record, or "" when
+// neither the locale nor the fallback holds one.
+func translatedTitle(ctx context.Context, translations Translations, record any, column string) string {
+	value, _, found, err := translations.GetTranslation(ctx, record, column, ShownContentLocale(ctx), true)
+	if err != nil {
+		laravel.Report(ctx, err)
+	}
+	if !found || value == nil {
+		return ""
+	}
+
+	return fmt.Sprint(value)
 }
 
 // WithContentLocales returns ctx with the panel's content locales as the

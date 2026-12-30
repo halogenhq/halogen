@@ -71,6 +71,10 @@ impl<R: StoreResource> ResourceEngine for StoreEngine<'_, R> {
             .transpose()
     }
 
+    fn translated(&self, record: &ErasedRecord<'_>, column: &str) -> laravel::Result<Option<String>> {
+        self.resource.translated(record, column)
+    }
+
     fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
         self.resource.reported_title(record)
     }

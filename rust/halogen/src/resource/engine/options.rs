@@ -13,7 +13,7 @@ use super::viewer::ErasedUser;
 use crate::PanelUser;
 use crate::form::OPTIONS_LIMIT;
 use crate::macro_support::table_for;
-use crate::resource::{BoxFuture, Choices, RecordOptions, Resource};
+use crate::resource::{BoxFuture, Choices, ErasedRecord, RecordOptions, Resource};
 use crate::schema::{self, SelectOption};
 use crate::table::TableSpec;
 use crate::table::search::Place;
@@ -63,7 +63,7 @@ pub fn record_options_for<'a>(
                 .get()
                 .await?;
             for record in records.iter(slug) {
-                let json = facts.json(&record)?;
+                let json = option_values(&*engine, &record, options)?;
                 if let Some(key) = facts.key_text(&json[facts.key]) {
                     found.insert(key, options.option(&record, &json, facts.key));
                 }
@@ -283,6 +283,22 @@ pub(super) fn labelled(
     let facts = engine.source().record();
     records
         .iter(engine.slug())
-        .map(|record| Ok(options.option(&record, &facts.json(&record)?, facts.key)))
+        .map(|record| {
+            let json = option_values(engine, &record, options)?;
+            Ok(options.option(&record, &json, facts.key))
+        })
         .collect()
+}
+
+// The values that an option is built from, with the title as the panel's driver translates it.
+fn option_values(
+    engine: &dyn ResourceEngine,
+    record: &ErasedRecord<'_>,
+    options: &RecordOptions,
+) -> laravel::Result<Value> {
+    let mut json = engine.source().record().json(record)?;
+    if let Some(title) = engine.translated(record, options.title())? {
+        json[options.title()] = title.into();
+    }
+    Ok(json)
 }

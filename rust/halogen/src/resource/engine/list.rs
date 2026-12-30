@@ -488,6 +488,14 @@ impl RowsOf<'_> {
             if let (Some((driver, locale)), Value::Object(values)) = (&shown, &mut row) {
                 translatable::translate(values, &record, &translated, &**driver, locale)?;
             }
+            if let Value::Object(values) = &mut row
+                && let Some(column) = engine.title_attribute()
+                && matches!(values.get(column), Some(Value::Object(_)))
+                && !values.contains_key(schema::RECORD_TITLE)
+                && let Some(title) = engine.translated(&record, column)?
+            {
+                values.insert(schema::RECORD_TITLE.into(), Value::String(title));
+            }
             let key = engine.source().record().route_key_in(&row)?;
             match table.record_url_of(&record) {
                 RecordUrl::Page => {}
