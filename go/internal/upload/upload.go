@@ -79,15 +79,43 @@ func TakesUploads(input bind.Input) bool {
 	return false
 }
 
+// Viewer says whose private files a page shows. The zero Viewer shows them all.
+type Viewer struct {
+	// CanView reports whether the user may view the record.
+	CanView func() (bool, error)
+	// Related is the Viewer of the related record of children whose item
+	// carries key, "" for the one record of a layout.
+	Related func(children *bind.Children, key string) (Viewer, error)
+}
+
+func (v Viewer) shows(upload *files.Upload) (bool, error) {
+	if v.CanView == nil || upload.Storage.IsPublic() {
+		return true, nil
+	}
+
+	return v.CanView()
+}
+
+func (v Viewer) of(children *bind.Children, item map[string]any) (Viewer, error) {
+	if children == nil || v.Related == nil {
+		return v, nil
+	}
+	if children.One() {
+		return v.Related(children, "")
+	}
+
+	return v.Related(children, children.KeyOf(item))
+}
+
 // FileURLs returns the URLs of the files that attributes holds in the
 // fields of inputs that take uploads, and in those of their lists' items,
 // by the path of their field, such as cover, speakers.headshot or
 // sections.sponsor.logo, and then by the file's path, which the edit and
-// View pages preview them with. A private file has a URL only when canView
-// says that the user may view the record: the edit page requires only that
-// they may update it.
-func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
-	held, err := recordFiles(ctx, inputs, attributes, canView)
+// View pages preview them with. A private file has a URL only when viewer
+// says that the user may view the record that holds it: the edit page requires
+// only that they may update it.
+func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, viewer Viewer) (schema.FileURLs, error) {
+	held, err := recordFiles(ctx, inputs, attributes, viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -107,9 +135,9 @@ func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.Resour
 // DownloadURLs returns the signed URLs that download the files that
 // attributes holds in the file fields of inputs that are Downloadable, by the
 // field's path and the file's, under the names that StoreFileNamesIn keeps.
-// A private file has one only when canView, as in [FileURLs].
-func DownloadURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
-	held, err := recordFiles(ctx, inputs, attributes, canView)
+// A private file has one only when viewer shows it, as in [FileURLs].
+func DownloadURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, viewer Viewer) (schema.FileURLs, error) {
+	held, err := recordFiles(ctx, inputs, attributes, viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -150,12 +178,13 @@ func OpensFiles(input bind.Input) bool {
 // FileDetails returns what the browser may open of the files that attributes
 // holds in the file fields of inputs that are Openable, by the field's path
 // and the file's, under the names that StoreFileNamesIn keeps, or nil without
-// such a field. A private file has them only when canView, as in [FileURLs].
-func FileDetails(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileDetailsByPath, error) {
+// such a field. A private file has them only when viewer shows it, as in
+// [FileURLs].
+func FileDetails(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, viewer Viewer) (schema.FileDetailsByPath, error) {
 	if !slices.ContainsFunc(inputs, OpensFiles) {
 		return nil, nil
 	}
-	held, err := recordFiles(ctx, inputs, attributes, canView)
+	held, err := recordFiles(ctx, inputs, attributes, viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +210,7 @@ func FileDetails(ctx context.Context, inputs []bind.Input, attributes schema.Res
 	return details, nil
 }
 
-func recordFiles(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (map[string]*heldFiles, error) {
+func recordFiles(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, viewer Viewer) (map[string]*heldFiles, error) {
 	values := map[string]any{}
 	var lists []bind.Input
 	held := map[string]*heldFiles{}
@@ -196,15 +225,20 @@ func recordFiles(ctx context.Context, inputs []bind.Input, attributes schema.Res
 			lists = append(lists, input)
 			continue
 		}
+		if shown, err := viewer.shows(input.Upload); err != nil {
+			return nil, err
+		} else if !shown {
+			continue
+		}
 		if err := hold(ctx, held, input, input.Field.Column, value, decoded(attributes[input.Upload.Names])); err != nil {
 			return nil, err
 		}
 	}
-	if err := holdItems(ctx, held, lists, values, ""); err != nil {
+	if err := holdItems(ctx, held, lists, values, "", viewer); err != nil {
 		return nil, err
 	}
 	maps.DeleteFunc(held, func(_ string, files *heldFiles) bool {
-		return len(files.paths) == 0 || !canView && !files.upload.Storage.IsPublic()
+		return len(files.paths) == 0
 	})
 
 	return held, nil
@@ -462,7 +496,7 @@ func StoreForm(ctx context.Context, session string, target files.Target, written
 		for _, list := range lists {
 			storedValues[list.Field.Column] = decoded(stored[list.Field.Column])
 		}
-		if err := holdItems(ctx, held, lists, storedValues, ""); err != nil {
+		if err := holdItems(ctx, held, lists, storedValues, "", Viewer{}); err != nil {
 			return nil, written, err
 		}
 		if err := keepUnwritten(ctx, kept, lists, storedValues, items, ""); err != nil {
@@ -899,12 +933,16 @@ func hold(ctx context.Context, held map[string]*heldFiles, input bind.Input, pat
 	return nil
 }
 
-func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Input, values map[string]any, path string) error {
+func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Input, values map[string]any, path string, viewer Viewer) error {
 	for _, list := range lists {
 		for at, entry := range list.Items.In(list.Field.Column, values[list.Field.Column]) {
 			kind, item, kindPath, _, ok := itemOf(list, entry, path, at)
 			if !ok {
 				continue
+			}
+			ofItem, err := viewer.of(list.Children, item)
+			if err != nil {
+				return err
 			}
 			var nested []bind.Input
 			for _, input := range kind.Inputs {
@@ -912,6 +950,11 @@ func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Inp
 					nested = append(nested, input)
 				}
 				if input.Upload == nil {
+					continue
+				}
+				if shown, err := ofItem.shows(input.Upload); err != nil {
+					return err
+				} else if !shown {
 					continue
 				}
 				var names any
@@ -922,7 +965,7 @@ func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Inp
 					return err
 				}
 			}
-			if err := holdItems(ctx, held, nested, item, kindPath); err != nil {
+			if err := holdItems(ctx, held, nested, item, kindPath, ofItem); err != nil {
 				return err
 			}
 		}
@@ -972,7 +1015,7 @@ func keepUnwritten(ctx context.Context, kept map[string]map[string]bool, lists [
 			if list.Items.One {
 				left = unwritten
 			}
-			if err := holdItems(ctx, held, []bind.Input{list}, map[string]any{column: left}, path); err != nil {
+			if err := holdItems(ctx, held, []bind.Input{list}, map[string]any{column: left}, path, Viewer{}); err != nil {
 				return err
 			}
 			for fieldPath, files := range held {

@@ -1347,6 +1347,10 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     fn access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, ability: RecordAbility)
     -> BoxFuture<'a, Access>;
 
+    /// Whether the policy lets `user`, or a guest when `user` is `None`, view `record`, a record of the resource's
+    /// model, as another resource's page that shows its private files asks.
+    fn can_view<'a>(&'a self, user: Option<&'a U>, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
+
     /// Those of `scopes` that `user` can use on the resource through `accesses`: the policy lets them
     /// update or delete one of their latest records, or `authorize` lets them run an opened action. A
     /// token's scopes are offered by it to a user who may not create records. None by default.

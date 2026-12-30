@@ -106,6 +106,22 @@ pub trait EntrySpec: Send + Sync + 'static {
         None
     }
 
+    /// [`resolve`](Self::resolve) for the state of `record`.
+    fn resolve_for<'a>(&'a self, state: &'a mut Value, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        self.resolve(state, PrivateFiles::of(record))
+    }
+
+    /// Whether `reader` may view each of the related records of `record` that the entry repeats, when it shows
+    /// their private files.
+    fn viewable_items<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        reader: &'a dyn ItemReader,
+    ) -> BoxFuture<'a, Vec<bool>> {
+        let _ = (record, reader);
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// Whether the entry shows files by signed URLs.
     fn has_private_files(&self) -> bool {
         self.files().is_some_and(|(storage, _)| !storage.is_public())
@@ -301,6 +317,12 @@ tokio::task_local! {
     static READS_PATHS: PrivateFiles;
 }
 
+/// Who reads the related records that an entry repeats.
+pub trait ItemReader: Send + Sync {
+    /// Whether the policy of their resource lets the reader view `item`.
+    fn can_view<'a>(&'a self, item: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
+}
+
 /// How the entries show the files of a private disk, and those of any disk with [`EveryPath`](Self::EveryPath).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrivateFiles {
@@ -315,7 +337,11 @@ pub enum PrivateFiles {
 
 impl PrivateFiles {
     pub(crate) fn of(record: &ErasedRecord<'_>) -> Self {
-        if !record.shows_private_files() {
+        Self::shown(record.shows_private_files())
+    }
+
+    pub(crate) fn shown(is_shown: bool) -> Self {
+        if !is_shown {
             Self::Hidden
         } else {
             READS_PATHS.try_with(|files| *files).unwrap_or(Self::Links)
@@ -340,11 +366,11 @@ pub(crate) async fn reading_every_path<T>(read: impl Future<Output = T>) -> T {
 pub(crate) async fn resolve_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     states: &mut schema::EntryStates,
-    private_files: PrivateFiles,
+    record: &ErasedRecord<'_>,
 ) -> laravel::Result<()> {
     for entry in entries {
         if let Some(state) = states.values.get_mut(entry.base().name()) {
-            entry.resolve(state, private_files).await?;
+            entry.resolve_for(state, record).await?;
         }
     }
     Ok(())

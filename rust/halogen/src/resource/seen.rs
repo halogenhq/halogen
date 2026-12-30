@@ -10,7 +10,7 @@ use super::unseen::Unseen;
 use super::{ErasedRecord, PageForm};
 use crate::action::ActionBadges;
 use crate::entries::InfolistAccess;
-use crate::form::FieldAccess;
+use crate::form::{FieldAccess, ViewableFiles};
 use crate::schema;
 
 mod sealed {
@@ -64,6 +64,7 @@ pub struct PageParts {
     entry_urls: BTreeMap<String, String>,
     header: RecordHeader,
     can_view: bool,
+    files: Arc<ViewableFiles>,
 }
 
 /// The actions in a record page's header, what each is on the record, and the badges of those that run on no record.
@@ -141,6 +142,7 @@ impl Seen<PageReader> {
                     badges: action_badges,
                 },
                 can_view,
+                files: Arc::new(ViewableFiles::new(can_view, BTreeMap::new())),
             },
         }
     }
@@ -176,6 +178,15 @@ impl Seen<PageReader> {
     /// Whether the policy lets the user `view` the record, which the previews of its private files require.
     pub(crate) fn can_view(&self) -> bool {
         self.parts.can_view
+    }
+
+    /// Whose private files the page's form shows.
+    pub(crate) fn files(&self) -> &Arc<ViewableFiles> {
+        &self.parts.files
+    }
+
+    pub(crate) fn set_files(&mut self, files: ViewableFiles) {
+        self.parts.files = Arc::new(files);
     }
 
     /// The keys of the infolist's lazy sections, which the page loads as they show.

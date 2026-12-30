@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 use super::infolist::{layouts_of, leave_out_rejectable, leave_out_rejected};
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
-    EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, PrivateFiles,
-    entry, entry_component, entry_states,
+    EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, ItemReader,
+    PrivateFiles, entry, entry_component, entry_states,
 };
 use crate::form::IntoComponents;
 use crate::i18n::Label;
@@ -249,6 +249,31 @@ impl RepeatableEntrySpec {
         })
     }
 
+    // `own` says of each item whether its private files show, and `private_files` how they do without it.
+    async fn resolve_items(
+        &self,
+        state: &mut Value,
+        private_files: PrivateFiles,
+        own: Option<&[bool]>,
+    ) -> laravel::Result<()> {
+        let entries = self.item_entries();
+        for (index, item) in state.as_array_mut().into_iter().flatten().enumerate() {
+            let private_files = match own {
+                Some(own) => PrivateFiles::shown(own.get(index).copied().unwrap_or_default()),
+                None => private_files,
+            };
+            let Some(values) = item.get_mut("values") else {
+                continue;
+            };
+            for entry in &entries {
+                if let Some(value) = values.get_mut(entry.base().name()) {
+                    entry.resolve(value, private_files).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn states(&self, items: &dyn Items, access: &InfolistAccess) -> laravel::Result<Value> {
         if items.len() > self.max_items {
             return Err(laravel::abort_with(
@@ -362,17 +387,30 @@ impl EntrySpec for RepeatableEntrySpec {
     }
 
     fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
+        Box::pin(self.resolve_items(state, private_files, None))
+    }
+
+    fn resolve_for<'a>(&'a self, state: &'a mut Value, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        let own = record.item_files(self.entry.name());
+        Box::pin(self.resolve_items(state, PrivateFiles::of(record), own))
+    }
+
+    fn viewable_items<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        reader: &'a dyn ItemReader,
+    ) -> BoxFuture<'a, Vec<bool>> {
         Box::pin(async move {
-            let entries = self.item_entries();
-            let items = state.as_array_mut().into_iter().flatten();
-            for values in items.filter_map(|item| item.get_mut("values")) {
-                for entry in &entries {
-                    if let Some(value) = values.get_mut(entry.base().name()) {
-                        entry.resolve(value, private_files).await?;
-                    }
-                }
+            let Source::Relation(_, Some(records)) = &self.source else {
+                return Ok(Vec::new());
+            };
+            let items = records(record);
+            let mut viewable = Vec::new();
+            // More fail the page.
+            for index in 0..items.len().min(self.max_items) {
+                viewable.push(reader.can_view(&items.item(self.entry.name(), index)).await?);
             }
-            Ok(())
+            Ok(viewable)
         })
     }
 
