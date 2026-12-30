@@ -149,7 +149,7 @@ final readonly class RecordValues
 
         $version = RecordVersion::of($resource, $record);
 
-        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...($version === null ? [] : ['version' => $version])]);
+        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...($version === null ? [] : ['version' => $version])], isForm: true);
     }
 
     /**
@@ -240,16 +240,21 @@ final readonly class RecordValues
      * @param  array<string, string>  $locales  Of the values that fell back to another language.
      * @param  array<string, int|float|string>  $maximums
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = []): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = [], bool $isForm = false): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $name = (string) $resource->resolveRecordTitle()?->name();
+        $isSent = array_key_exists($name, $attributes);
         // The form of a translated title holds one for each language.
-        $isShown = array_key_exists($name, $attributes) && ! is_object($attributes[$name]) && ! is_array($attributes[$name]);
-        $title = self::titleUsing($resource, $record) ?? ($isShown ? null : $this->title($resource, $record));
-        if ($title === null && ! $isShown && array_key_exists($name, $attributes) && Translations::current()->translates($record, $name)) {
-            $title = '';
-        }
+        $isShown = $isSent && ! is_object($attributes[$name]) && ! is_array($attributes[$name]);
+        $isTranslated = $isSent && ! $isShown && Translations::current()->translates($record, $name);
+        $title = self::titleUsing($resource, $record) ?? match (true) {
+            $isShown => null,
+            // A hook may have changed the values.
+            $isForm && $isTranslated => Translations::current()->textAmong((array) $attributes[$name], $record, $name),
+            $isForm && ! $isSent && array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name) => null,
+            default => $this->title($resource, $record),
+        } ?? ($isTranslated ? '' : null);
 
         /** @var array<string, mixed> $attributes */
         return new ResourceRecord(

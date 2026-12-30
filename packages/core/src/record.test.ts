@@ -43,6 +43,8 @@ describe('recordTitle', () => {
     it('falls back to the title attribute, then the route key', () => {
         expect(recordTitle(resource, { id: 7, title: 'Hello' })).toBe('Hello');
         expect(recordTitle({ ...resource, recordTitleAttribute: undefined }, { id: 7 })).toBe('7');
+        expect(recordTitle(resource, { id: 7 })).toBe('7');
+        expect(recordTitle(resource, { id: 7, title: null })).toBe('');
     });
 });
 

@@ -92,6 +92,23 @@ final readonly class Translations
         return $shown === null || in_array($column, $record->getHidden(), true) ? null : $this->filled($this->driver()->getTranslation($record, $column, $shown, true));
     }
 
+    /**
+     * What `text()` gives of a record that holds the values, by their languages, in the column.
+     *
+     * @param  array<mixed>  $values
+     */
+    public function textAmong(array $values, Model $record, string $column): ?string
+    {
+        if ($values === $this->all($record, $column)) {
+            return $this->text($record, $column)?->value;
+        }
+
+        return array_find(
+            array_map(fn (?string $locale): mixed => $values[$locale ?? ''] ?? null, [$this->shown(), $this->driver()->fallbackLocale()]),
+            fn (mixed $value): bool => is_string($value) && trim($value) !== '',
+        );
+    }
+
     public function in(Model $record, string $column, string $locale): ?string
     {
         return in_array($column, $record->getHidden(), true) ? null : $this->filled($this->driver()->getTranslation($record, $column, $locale, false))?->value;
