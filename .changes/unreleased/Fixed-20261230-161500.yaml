@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A record's activity stays in place while the dialog that restores earlier values loads. In React, the first press on Restore hid the whole list for a moment."
+time: 2026-12-30T16:15:00+07:00
