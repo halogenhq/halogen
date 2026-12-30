@@ -19,6 +19,19 @@ test('a link to the create page is current there in place of its list', async ({
     await expect(current).toHaveText(['New post']);
 });
 
+test('a page that opens under the address of the page before it stays, and takes its own', async ({ page }) => {
+    await signIn(page, 'admin');
+    await openDashboard(page);
+    // What WebKit does to a page that the browser opens while the dashboard's history still saves.
+    await page.addInitScript(() => {
+        if (location.pathname === '/admin/forge/posts') history.replaceState(null, '', '/admin/forge');
+    });
+    await page.goto('/admin/forge/posts');
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveURL('/admin/forge/posts');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Posts');
+});
+
 test('the collapsed sidebar and a folded group survive a reload', async ({ page }) => {
     await signIn(page, 'admin');
     await openDashboard(page);

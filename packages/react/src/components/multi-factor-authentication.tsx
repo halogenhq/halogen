@@ -1,4 +1,5 @@
 import type { MultiFactorAuthenticationProviderState, MultiFactorAuthenticationState } from '@halogenhq/core';
+import { needsFactor } from '@halogenhq/core/multi-factor-authentication';
 import { ShieldCheckIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -43,7 +44,7 @@ export function MultiFactorAuthentication({
             description={
                 variant === 'flat'
                     ? undefined
-                    : t(state.isRequired ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description')
+                    : t(needsFactor(state) ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description')
             }
         >
             <div className="-mx-(--card-spacing) flex flex-col divide-y">

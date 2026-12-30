@@ -5,6 +5,7 @@ const BASE = 'multi-factor-authentication';
 
 <script setup lang="ts">
 import type { MultiFactorAuthenticationState } from '@halogenhq/core';
+import { needsFactor } from '@halogenhq/core/multi-factor-authentication';
 import { computed } from 'vue';
 import { sectionId } from '@/components/fields/section.vue';
 import AppAuthentication from '@/components/multi-factor/app-authentication.vue';
@@ -30,7 +31,7 @@ const t = useTranslator();
 const base = computed(() => `${panel.value.path}/${BASE}`);
 const title = computed(() => t('auth.multi_factor.title'));
 const description = computed(() =>
-    t(state.isRequired ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description'),
+    t(needsFactor(state) ? 'auth.multi_factor.required_description' : 'auth.multi_factor.description'),
 );
 </script>
 

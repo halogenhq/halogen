@@ -498,7 +498,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
                         isRequired: true,
                     });
                     const own = await section();
-                    own.getByText('Asks for a second step when you log in. Turn on at least one.');
+                    own.getByText('Asks for a second step when you log in');
                     expect(own.getAllByText('On')).toHaveLength(2);
                     expect(own.getAllByText('Off')).toHaveLength(1);
                     expect(own.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
@@ -510,6 +510,18 @@ export function runAccounts({ mount }: AccountsOptions): void {
                     const kept = await section();
                     kept.getByRole('button', { name: 'Turn off' });
                     expect(kept.queryByRole('button', { name: 'New recovery codes' })).toBeNull();
+                });
+
+                it('asks for one that the panel requires, until any is on', async () => {
+                    const email = { isEnabled: false, codeLength: 6 };
+                    const passkey = { id: 'abc', name: 'Laptop', createdAt: '2026-03-04T09:30:00Z' };
+                    const asks = 'Asks for a second step when you log in. Turn on at least one.';
+                    await factors({ email, passkeys: [], isRequired: true });
+                    (await section()).getByText(asks);
+                    for (const on of [{ email: { ...email, isEnabled: true } }, { email, passkeys: [passkey] }]) {
+                        await factors({ ...on, isRequired: true });
+                        expect((await section()).queryByText(asks)).toBeNull();
+                    }
                 });
 
                 it('has no title of its own on the page that asks for one, which names it', async () => {
