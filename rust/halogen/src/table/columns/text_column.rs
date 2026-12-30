@@ -9,8 +9,8 @@ use serde_json::Value;
 use super::{CellStates, Loader, keyed_loader, related_loader};
 use crate::action::ActionName;
 use crate::entries::{Peek, PeekSpec};
-use crate::form::fields::rich_editor::sanitize_html;
-use crate::form::{self, List, RelatedValue};
+use crate::form::fields::rich_editor::DEFAULT_RULES;
+use crate::form::{List, RelatedValue, Rendering};
 use crate::i18n::{self, KeyLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, MappedValue, Marker, ModelColumn, Numeric, RelationSource, RelationValue,
@@ -91,12 +91,6 @@ struct Words {
     placeholder: Option<Label>,
     tooltip: Option<Label>,
     labels: KeyLabels<Value>,
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Rendering {
-    Markdown,
-    Html,
 }
 
 /// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of a model column.
@@ -1400,11 +1394,8 @@ impl ColumnSpec for TextColumnSpec {
     }
 
     fn render_value(&self, value: &mut Value) {
-        let Value::String(text) = value else { return };
-        match self.rendering {
-            Some(Rendering::Markdown) => *text = form::Text::markdown(&*text).html().unwrap_or_default(),
-            Some(Rendering::Html) => *text = sanitize_html(text),
-            None => {}
+        if let Some(rendering) = self.rendering {
+            rendering.render(value, &DEFAULT_RULES);
         }
     }
 }
@@ -1933,6 +1924,28 @@ mod tests {
         let mut value = json!("**Bold**");
         TextColumn::new(Post::BODY).spec.render_value(&mut value);
         assert_eq!(value, json!("**Bold**"));
+    }
+
+    #[test]
+    fn a_column_of_related_records_renders_each_text() {
+        let mut value = json!(["<p class=\"lead\">Rust</p>", "<p>Tokio</p>"]);
+        TextColumn::relationship(Post::tags, Tag::NAME)
+            .html()
+            .spec
+            .render_value(&mut value);
+        assert_eq!(value, json!(["<p>Rust</p>", "<p>Tokio</p>"]));
+
+        let mut value = json!(["**Rust**", "Tokio"]);
+        TextColumn::relationship(Post::tags, Tag::NAME)
+            .markdown()
+            .spec
+            .render_value(&mut value);
+        assert_eq!(value, json!(["<strong>Rust</strong>", "Tokio"]));
+
+        for mut value in [json!({ "en": "Linen" }), json!(7), Value::Null] {
+            TextColumn::new(Post::HEADLINE).html().spec.render_value(&mut value);
+            assert_eq!(value, Value::Null);
+        }
     }
 
     #[test]

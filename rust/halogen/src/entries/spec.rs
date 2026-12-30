@@ -1,4 +1,5 @@
 use std::any::{Any, TypeId};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde_json::{Map, Value};
@@ -91,6 +92,16 @@ pub trait EntrySpec: Send + Sync + 'static {
     fn leave_out_rejected(&self, attributes: &Map<String, Value>, value: &mut Value) -> laravel::Result<()> {
         let _ = (attributes, value);
         Ok(())
+    }
+
+    /// Renders `state`, the text that the entry shows once it is loaded and translated, as Markdown or HTML.
+    fn render(&self, state: &mut Value) {
+        let _ = state;
+    }
+
+    /// Whether [`render`](Self::render) gives HTML.
+    fn renders_html(&self) -> bool {
+        false
     }
 
     /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
@@ -314,12 +325,25 @@ pub(crate) async fn resolve_states<'a>(
     states: &mut schema::EntryStates,
     private_files: PrivateFiles,
 ) -> laravel::Result<()> {
-    for entry in entries {
+    for entry in resolving(entries) {
         if let Some(state) = states.values.get_mut(entry.base().name()) {
             entry.resolve(state, private_files).await?;
         }
     }
     Ok(())
+}
+
+/// The entries of `entries` that resolve a state. Several of one name share it, so the last that renders HTML does it for
+/// them all, once and after any other.
+pub(crate) fn resolving<'a>(entries: impl IntoIterator<Item = &'a dyn EntrySpec>) -> Vec<&'a dyn EntrySpec> {
+    let (html, mut others): (Vec<_>, Vec<_>) = entries.into_iter().partition(|entry| entry.renders_html());
+    let last: BTreeMap<&str, &dyn EntrySpec> = html
+        .into_iter()
+        .filter(|entry| !entry.base().is_hidden_on(Operation::View))
+        .map(|entry| (entry.base().name(), entry))
+        .collect();
+    others.extend(last.into_values());
+    others
 }
 
 /// An action that an infolist shows, of the resource or a URL.

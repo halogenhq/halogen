@@ -402,17 +402,27 @@ func (e exposed) cardEntries(r *web.Request, read exposedRecord) (schema.RecordP
 		}
 	}
 	peek.Infolist.Columns, peek.Infolist.Locales = cardGrid(), read.shown.Infolist.Locales
-	for name, value := range peek.States.Values {
-		if own, ok := read.attributes[name]; ok {
-			value = own
+	var err error
+	peek.States.Values, err = cardValues(peek.States.Values, read.attributes, markup)
+
+	return peek, err
+}
+
+// cardValues is states, what the entries of a card show, cut to what it shows, with the record's own values. The HTML of
+// a column, whose names markup holds, is what its entry renders of it.
+func cardValues(states map[string]jsontext.Value, own schema.ResourceRecord, markup map[string]bool) (map[string]jsontext.Value, error) {
+	values := make(map[string]jsontext.Value, len(states))
+	for name, value := range states {
+		if held, ok := own[name]; ok && !markup[name] {
+			value = held
 		}
 		var err error
-		if peek.States.Values[name], err = shortOf(value, markup[name]); err != nil {
-			return peek, err
+		if values[name], err = shortOf(value, markup[name]); err != nil {
+			return nil, err
 		}
 	}
 
-	return peek, nil
+	return values, nil
 }
 
 // tells reports whether a card draws component, an entry, and those of its items, which name columns of their own.

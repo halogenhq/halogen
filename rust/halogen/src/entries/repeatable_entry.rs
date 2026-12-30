@@ -10,7 +10,7 @@ use super::infolist::{layouts_of, leave_out_rejectable, leave_out_rejected};
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
     EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, PrivateFiles,
-    entry, entry_component, entry_states,
+    entry, entry_component, entry_states, resolving,
 };
 use crate::form::IntoComponents;
 use crate::i18n::Label;
@@ -363,7 +363,7 @@ impl EntrySpec for RepeatableEntrySpec {
 
     fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            let entries = self.item_entries();
+            let entries = resolving(self.item_entries());
             let items = state.as_array_mut().into_iter().flatten();
             for values in items.filter_map(|item| item.get_mut("values")) {
                 for entry in &entries {
@@ -442,6 +442,8 @@ entry_component!([N] RepeatableEntry<M, N>);
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use serde::Deserialize;
     use serde_json::json;
 
@@ -473,6 +475,22 @@ mod tests {
                 .spec
                 .entry_states(&record(&Post), attributes, &InfolistAccess::default()),
         )
+    }
+
+    #[test]
+    fn an_item_renders_the_text_that_its_entry_loads() {
+        let care = |keys: Vec<i64>| async move {
+            let text = "<p class=\"lead\">Wash cold</p>".to_owned();
+            Ok(keys
+                .into_iter()
+                .map(|key| (key, text.clone()))
+                .collect::<HashMap<_, _>>())
+        };
+        let entry =
+            RepeatableEntry::relationship(Post::comments)
+                .schema((TextEntry::loaded("care", |_: &Comment| 1, care).html(),));
+        let states = states(&infolist(entry), &Map::new()).unwrap();
+        assert_eq!(states.values["comments"][0]["values"]["care"], "<p>Wash cold</p>");
     }
 
     #[test]

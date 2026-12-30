@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -214,4 +215,30 @@ func TestAMentionFindsTheStaffThatTheWriterMaySee(t *testing.T) {
 		t.Errorf("a writer finds %v of themselves", found)
 	}
 	tests.As(t, client, models.RoleModerator).GetJSON("/admin/forge/posts/fields/content/mentions?search=an").AssertForbidden()
+}
+
+func TestAnAIClientsCardShowsTheArticleAsTheViewPageDoes(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	post := client.Find[models.Post](5)
+	if err := model.Update(ctx, &post, map[string]any{"content": `<p class="lead">Join us.</p>`}); err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	agent := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", editor).Capabilities(map[string]any{
+		"extensions": map[string]any{"io.modelcontextprotocol/ui": map[string]any{"mimeTypes": []string{"text/html;profile=mcp-app"}}},
+	})
+
+	card := agent.Tool("show-screen", map[string]any{
+		"title": "The post", "parts": []any{map[string]any{"type": "record", "resource": "posts", "key": post.ID}},
+	}).AssertOK().Structured[struct {
+		Parts []struct {
+			Record struct {
+				Attributes map[string]any `json:"attributes"`
+			} `json:"record"`
+		} `json:"parts"`
+	}]()
+	if article := card.Parts[0].Record.Attributes["content"]; article != "<p>Join us.</p>" {
+		t.Errorf("the card shows the article as %v", article)
+	}
 }

@@ -1,6 +1,7 @@
 use pulldown_cmark::{Options, Parser, html};
+use serde_json::Value;
 
-use super::fields::rich_editor::sanitize_html;
+use super::fields::rich_editor::{Rules, sanitize_html, sanitize_html_with};
 use crate::i18n::Label;
 use crate::schema::{Color, FieldSlot, Icon};
 
@@ -42,6 +43,31 @@ impl Text {
         match &self.0 {
             Content::Words(_) => None,
             Content::Markdown(source) => Some(render(&source.text())),
+        }
+    }
+}
+
+/// How a column or an entry turns the text that it shows into HTML.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Rendering {
+    Markdown,
+    Html,
+}
+
+impl Rendering {
+    /// Renders `value`, a text or a list of them, with the nodes that `rules` allow. Any other value shows nothing, since
+    /// the page draws what it gets as HTML.
+    pub(crate) fn render(self, value: &mut Value, rules: &Rules) {
+        match value {
+            Value::String(text) => {
+                *text = match self {
+                    Self::Markdown => render(text),
+                    Self::Html if rules.blocks.is_empty() => sanitize_html(text),
+                    Self::Html => sanitize_html_with(text, rules),
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(|item| self.render(item, rules)),
+            other => *other = Value::Null,
         }
     }
 }
