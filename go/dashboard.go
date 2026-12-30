@@ -321,6 +321,9 @@ func (d *dashboard) boot() error {
 		if problem := bind.FormActionsProblem(form.Actions, "its filters"); problem != nil {
 			problems = append(problems, problem)
 		}
+		if problem := bind.MarkupProblem(form.Entries, "its filters"); problem != nil {
+			problems = append(problems, problem)
+		}
 	}
 	target := bind.WidgetTarget{User: d.user, Filters: d.filtersType}
 	widgets, more := bindWidgets(d.widgets, target, "widget")

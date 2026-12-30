@@ -1,0 +1,3 @@
+kind: Changed
+body: A panel refuses to start when an entry shows Markdown or HTML in a list's item, an action's modal, a filter's form or a dashboard's filters. Move the entry out, or show its text.
+time: 2026-12-31T02:57:30.744494+07:00

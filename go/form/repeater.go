@@ -82,6 +82,11 @@ func (f itemForm) bind(outer *bind.Probe, list, what string) (boundItems, error)
 	if actions := probe.TakeFormActions(); len(actions) > 0 {
 		problems = append(problems, fmt.Errorf("%s can't show the form action %s: only a form's own fields and components can", what, actions[0].Schema.Name))
 	}
+	entries := probe.TakeEntries()
+	// A custom block, which has no form around it, binds its own as its modal opens, not as the panel boots.
+	if outer != nil {
+		problems = append(problems, bind.MarkupProblem(entries, what))
+	}
 	for _, input := range inputs {
 		switch {
 		case input.Unique && !f.one:
@@ -95,7 +100,7 @@ func (f itemForm) bind(outer *bind.Probe, list, what string) (boundItems, error)
 		}
 	}
 
-	return boundItems{components: components, adjustments: adjustments, inputs: inputs, entries: probe.TakeEntries()}, errors.Join(problems...)
+	return boundItems{components: components, adjustments: adjustments, inputs: inputs, entries: entries}, errors.Join(problems...)
 }
 
 type listCounts struct {

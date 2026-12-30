@@ -6,10 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/table"
 )
 
 type writer struct {
@@ -107,6 +110,51 @@ func TestARecordActionsModalShowsTheRecordsContent(t *testing.T) {
 	}
 	if bound.Schema.ModalWidth != "2xl" {
 		t.Errorf("the modal is %q wide", bound.Schema.ModalWidth)
+	}
+}
+
+type rewrite struct{}
+
+func (rewrite) Definition(d *action.Definition[comment, rewording]) *action.Definition[comment, rewording] {
+	return d.Schema(func(i *rewording) []form.Component {
+		return []form.Component{form.NewTextInput(&i.Body), entries.NewTextEntry(&i.Body).HTML()}
+	})
+}
+
+func (rewrite) Authorize(context.Context, *writer, *comment) error { return nil }
+
+func (rewrite) Handle(context.Context, *comment, *writer, rewording) (*action.Result, error) {
+	return action.None(), nil
+}
+
+type rewording struct {
+	Body  string                  `json:"body"`
+	Lines db.JSON[[]rewordedLine] `json:"lines"`
+}
+
+type rewordedLine struct {
+	Text string `json:"text"`
+}
+
+func TestAFormOfItsOwnValuesRefusesAnEntryWithMarkdownOrHTML(t *testing.T) {
+	_, modal := action.NewRecordAction(rewrite{}).BindAction(target)
+	probe, p := bind.NewProbe[rewording]()
+	_, item := form.New(form.NewRepeater(&p.Lines).Schema(func(l *rewordedLine) []form.Component {
+		return []form.Component{form.NewTextInput(&l.Text), entries.NewTextEntry(&l.Text).Markdown()}
+	})).BindForm(probe)
+	rows, _ := bind.NewProbe[comment]()
+	_, filter := table.New().Filters(table.NewFormQueryFilter("words", func(i *rewording) *form.Form {
+		return form.New(form.NewTextInput(&i.Body), entries.NewTextEntry(&i.Body).HTML())
+	})).BindTable(rows, "")
+
+	for want, err := range map[string]error{
+		"the rewrite action's modal can't show the body entry's Markdown or HTML": modal,
+		"can't show the text entry's Markdown or HTML":                            item,
+		"it can't show the body entry's Markdown or HTML":                         filter,
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
 	}
 }
 

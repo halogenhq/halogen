@@ -97,6 +97,23 @@ impl std::fmt::Debug for FormSpec {
     }
 }
 
+/// What keeps `owner`, a form of its own values, from showing an entry's Markdown or HTML.
+pub(crate) fn html_entry_problem(form: &FormSpec, owner: &str) -> Option<String> {
+    fn name(entry: &dyn EntrySpec) -> Option<&'static str> {
+        let items = entry.items().iter().flat_map(|component| component.entries());
+        entry
+            .renders_html()
+            .then(|| entry.base().name())
+            .or_else(|| items.map(|shown| shown.entry).find_map(name))
+    }
+    form.entries().find_map(name).map(|name| {
+        format!(
+            "{owner} can't show the `{name}` entry's Markdown or HTML, which only a record's pages render: move the \
+             entry out, or show its text"
+        )
+    })
+}
+
 impl FormSpec {
     pub(crate) fn add(&mut self, components: Vec<Box<dyn FormComponentSpec>>) {
         self.components.extend(components);
