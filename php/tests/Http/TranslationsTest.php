@@ -597,7 +597,7 @@ it('shows, sorts and searches a translated column of a related record', function
         ->and(array_keys($terms("&search_columns[{$column}]=trait")))->toBe([])
         ->and(array_keys($terms('&search=zebra')))->toBe(['One'])
         ->and(array_keys($terms('&search=two')))->toBe(['Main Two'])
-        ->and($terms('')['Main Two']['variants__summary'] ?? null)->toBe(['Gạch Two'])
+        ->and(data_get($terms(''), 'Main Two.variants__summary'))->toBe(['Gạch Two'])
         ->and(data_get(wire(propsOf(get("/lexicon/terms/{$names['Three']->id}?locale=vi"), 'ResourcesViewProps')), "record.{$column}"))->toBe('Beta')
         ->and(getJson('/lexicon/global-search?search=beta&locale=vi')->assertOk()->json('0.results.*.title'))->toBe(['Three'])
         ->and(lexiconFaults(null, 'checked', $resource::class))->not->toContain('holds JSON')
@@ -612,7 +612,7 @@ it('labels the groups of a partition in the language of the page', function () {
     request()->query->set('locale', 'vi');
     app()->instance(PanelDefinition::class, app(Panels::class)->get('lexicon'));
 
-    $values = Partition::by(Term::query(), (new Columns(Term::class))->main->summary)->count(); // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+    $values = Partition::by(Term::query(), (new Columns(Term::class))->main->summary)->count();
     expect(array_column($values, 'label'))->toBe(['bộ', 'Zebra', 'Beta', ''])
         ->and(array_column($values, 'value'))->toEqual([1, 1, 1, 1]);
 });

@@ -38,7 +38,7 @@ func TestARelatedColumnsSortComparesItsTextInTheColumnsCollation(t *testing.T) {
 		{db.MySQL, true, "`writer__name`.`halogen_related_value` collate utf8mb4_bin"},
 		{db.SQLite, false, `"writer__name"."halogen_related_value" collate nocase`},
 	} {
-		terms := relatedTerms(c.dialect, table.Related["writer__name"], ordering{text: true, binary: c.binary}, false)
+		terms := relatedTerms(c.dialect, table.Related["writer__name"], "", ordering{text: true, binary: c.binary}, false)
 		if len(terms) != 1 || terms[0].sql != c.want {
 			t.Errorf("%s, binary %v: %+v, not %s", c.dialect, c.binary, terms, c.want)
 		}
@@ -49,7 +49,7 @@ func TestARelatedColumnsSortComparesItsTextInTheColumnsCollation(t *testing.T) {
 func TestARelatedColumnIsJoinedOnceWhateverReadsIt(t *testing.T) {
 	table := storiesByWriter()
 	for _, d := range []db.Dialect{db.Postgres, db.MySQL, db.SQLite} {
-		terms := relatedTerms(d, *table.Groups[0].Related, ordering{nullable: true, text: true}, true)
+		terms := relatedTerms(d, *table.Groups[0].Related, "", ordering{nullable: true, text: true}, true)
 		terms = append(terms, table.sortTerms(d, schema.SortLevel{Name: "writer__name"}, "", Totals{})...)
 		var joins []orderJoin
 		for _, term := range terms {
@@ -70,7 +70,7 @@ func TestARelatedColumnIsJoinedOnceWhateverReadsIt(t *testing.T) {
 }
 
 func TestAListByARelatedColumnAlsoReadsFromItsEnd(t *testing.T) {
-	terms := relatedTerms(db.Postgres, storiesByWriter().Related["writer__name"], ordering{nullable: true}, true)
+	terms := relatedTerms(db.Postgres, storiesByWriter().Related["writer__name"], "", ordering{nullable: true}, true)
 	backward, ok := reversed(terms)
 	if !ok || backward[0].descending || backward[0].nulls != "nulls first" || !slices.Equal(backward[0].joins, terms[0].joins) {
 		t.Errorf("the writers from the end are %+v", backward)

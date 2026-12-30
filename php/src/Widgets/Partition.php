@@ -9,6 +9,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Sql;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Http\Catalog;
 use Halogen\Http\ListTable;
@@ -18,7 +19,6 @@ use Halogen\Table\Collation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Query\Expression as Sql;
 use InvalidArgumentException;
 
 /**
@@ -153,7 +153,7 @@ final class Partition
         $names = array_map(fn (int $at): string => "halogen_label_{$at}", array_keys($labels));
         $rows = $calculation->rows($this->query, ['halogen_key' => $relation->getForeignKeyName()])
             ->joinSub(
-                $related->select([$relation->getQualifiedOwnerKeyName().' as halogen_owner', ...array_map(fn (RelatedColumn $one, string $name): Sql => new Sql(Dialect::comparable($related, $one->name())." as {$name}"), $labels, $names)])->toBase(),
+                $related->select([$relation->getQualifiedOwnerKeyName().' as halogen_owner', ...array_map(fn (Column|RelatedColumn $one, string $name): Sql => new Sql(Dialect::comparable($related, $one->name())." as {$name}"), $labels, $names)])->toBase(),
                 'halogen_related',
                 'halogen_related.halogen_owner',
                 '=',
@@ -164,7 +164,7 @@ final class Partition
         if ($labels === [$label]) {
             $rows->orderBy($names[0]);
         } else {
-            $rows->orderByRaw("case when {$names[0]} is null then 1 else 0 end")->orderBy(new Sql(Dialect::collated($related, $names[0], Collation::CaseInsensitive)));
+            $rows->orderBy(new Sql("case when {$names[0]} is null then 1 else 0 end"))->orderBy(new Sql(Dialect::collated($related, $names[0], Collation::CaseInsensitive)));
         }
         $values = [];
 
