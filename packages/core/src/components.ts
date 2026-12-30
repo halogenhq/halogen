@@ -10,6 +10,7 @@ import type {
     FieldBase,
     LayoutRelationship,
     Operation,
+    TextEntry,
 } from './contract.gen';
 import { sameItems } from './json';
 
@@ -321,15 +322,25 @@ export function shownComponents(components: Component[], operation?: Operation) 
 
 // `components` for values that the server didn't render: their entries show Markdown and HTML as text.
 /** @internal */
-export function entriesAsText(components: Component[]): Component[] {
+export function entriesAsText(components: Component[], isText: (entry: TextEntry) => boolean = () => true): Component[] {
     const shown = components.map((component): Component => {
         if (!isBuiltin(component) && !isCustomLayout(component)) return component;
-        if (component.component === 'TextEntry' && 'html' in component) return { ...component, html: undefined };
+        if (component.component === 'TextEntry' && 'html' in component) {
+            return isText(component) ? { ...component, html: undefined } : component;
+        }
         if (!('children' in component)) return component;
-        const children = entriesAsText(component.children);
+        const children = entriesAsText(component.children, isText);
         return children === component.children ? component : { ...component, children };
     });
     return sameItems(shown, components) ? components : shown;
+}
+
+// `components` for the values that the server sent for `operation`'s page, which has no state of an entry that it hides. On
+// create and edit, a field that shows keeps its own value there, so the entry of its name shows it as text.
+/** @internal */
+export function entriesBesideFields(components: Component[], operation: Operation): Component[] {
+    const fields = new Set(operation === 'view' ? [] : shownFields(components, operation).map(({ name }) => name));
+    return entriesAsText(components, ({ name, hiddenOn }) => fields.has(name) || !!hiddenOn?.includes(operation));
 }
 
 // The fields inside layouts too, built-ins and the host's. Entries write nothing, and the fields of a repeater's items

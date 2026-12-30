@@ -102,7 +102,7 @@ const store = useFormStore(() => {
         components: resource.form.components,
         operation: record ? 'edit' : 'create',
         record,
-        hasEntryStates: true,
+        entryStatesOn: 'edit',
         endpoint: locked.value ? undefined : endpoint.value,
         live: live.value,
         actions: { ...live.value, url: `${base.value}/form-actions`, states: formActions },

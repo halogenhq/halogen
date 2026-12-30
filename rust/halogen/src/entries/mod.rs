@@ -38,7 +38,7 @@ pub(crate) use relation::EntryRelationSpec;
 pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry, TableColumn};
 pub use sparkline_entry::SparklineEntry;
 pub(crate) use spec::{
-    EntryBase, EntryPeek, EntrySpec, PrivateFiles, ShownAction, SuffixAction, entry_states, reading_paths,
+    EntryBase, EntryPeek, EntrySpec, PrivateFiles, ShownAction, SuffixAction, entry_states, html_entry, reading_paths,
     resolve_states, resolving, translate_states,
 };
 pub use text_entry::{EntryList, TextEntry};

@@ -149,7 +149,7 @@ function DraftedForm({
         components: resource.form.components,
         operation: record ? 'edit' : 'create',
         record,
-        hasEntryStates: true,
+        entryStatesOn: 'edit',
         endpoint: locked ? undefined : endpoint,
         live,
         actions,

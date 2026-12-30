@@ -127,11 +127,11 @@ final readonly class RecordEntries
      *
      * @param  list<Entry>  $entries
      */
-    public function input(ShownForm $shown, array $entries, Input $input): EntryStates
+    public function input(ShownForm $shown, array $entries, Input $input, Operation $operation): EntryStates
     {
         $held = InputClass::values($input);
 
-        return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input, null, null);
+        return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input, null, null, operation: $operation);
     }
 
     /**

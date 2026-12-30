@@ -51,7 +51,7 @@ final readonly class RecordViews
         }
         $fields = $this->form->fields($resource, $record);
         $states = $this->entries->form($resource, $resource->resolveForm()->entries(), $record, Operation::View);
-        $values = $this->values->form($resource, $record, $fields, $states->values->entries);
+        $values = $this->values->form($resource, $record, $fields, $states->values->entries, Operation::View);
 
         return new RecordView(
             ...$this->files->ofForm($resource, $record, $fields, $values->attributes),

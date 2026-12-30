@@ -351,6 +351,10 @@ func (related optionForm) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// The modal has no place for the entries' links.
+	if err := related.formEntries(r, record, schema.OperationEdit, attributes, map[string]string{}); err != nil {
+		return web.Fail(err)
+	}
 	canView, err := isAllowed(related.resource.authorize(r, schema.RecordAbilityView, record))
 	if err != nil {
 		return web.Fail(err)

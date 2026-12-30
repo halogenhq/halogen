@@ -82,7 +82,7 @@ final readonly class RelationManagerController
         $entries = $this->entries->form($this->resource, $form->entries(), $found, $operation);
         $shown = $isViewing ? null : $this->schema->editForm($this->resource, $fields, $found);
 
-        $values = $this->values->form($this->resource, $found, $fields, $entries->values->entries);
+        $values = $this->values->form($this->resource, $found, $fields, $entries->values->entries, $operation);
 
         return response()->json([
             'record' => $values,
