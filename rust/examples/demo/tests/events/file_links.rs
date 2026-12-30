@@ -66,27 +66,23 @@ impl StagePolicy {
     }
 }
 
-fn private(form: Form<Meetup>) -> Form<Meetup> {
-    form.components((
-        TextInput::new(Meetup::title),
-        FileUpload::new(Meetup::stream_url).disk("local"),
-        Repeater::new(Meetup::speakers).schema(|speaker: Form<Speaker>| {
-            speaker.components((
-                TextInput::new(Speaker::name),
-                TextInput::new(Speaker::topic),
-                TextInput::new(Speaker::minutes),
-                FileUpload::new(Speaker::headshot).disk("local"),
-            ))
-        }),
-    ))
-}
-
 #[halogen::resource(
     model = Meetup, policy = RehearsalPolicy, without_tenant_scope, without_create_page, user = User, slug = "rehearsals"
 )]
 impl halogen::ResourceHooks for RehearsalResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
-        private(form)
+        form.components((
+            TextInput::new(Meetup::title),
+            FileUpload::new(Meetup::stream_url).disk("local"),
+            Repeater::new(Meetup::speakers).schema(|speaker: Form<Speaker>| {
+                speaker.components((
+                    TextInput::new(Speaker::name),
+                    TextInput::new(Speaker::topic),
+                    TextInput::new(Speaker::minutes),
+                    FileUpload::new(Speaker::headshot).disk("local"),
+                ))
+            }),
+        ))
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
@@ -111,7 +107,20 @@ impl halogen::ResourceHooks for StageResource {
         form.components((
             TextInput::new(Venue::name).required(),
             FileUpload::new(Venue::photos).disk("public"),
-            Repeater::has_many(Venue::meetups).schema(private),
+            Repeater::has_many(Venue::meetups).schema(|form: Form<Meetup>| {
+                form.components((
+                    TextInput::new(Meetup::title),
+                    FileUpload::new(Meetup::stream_url).disk("local"),
+                    Repeater::new(Meetup::speakers).schema(|speaker: Form<Speaker>| {
+                        speaker.components((
+                            TextInput::new(Speaker::name),
+                            TextInput::new(Speaker::topic),
+                            TextInput::new(Speaker::minutes),
+                            FileUpload::new(Speaker::headshot).disk("local"),
+                        ))
+                    }),
+                ))
+            }),
         ))
     }
 
