@@ -20,6 +20,7 @@ import { Section } from '@/components/patterns/section';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/patterns/button';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia } from '@/components/ui/item';
+import { Suspense } from '@/components/suspense';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -147,7 +148,11 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
                     </Button>
                 </ItemActions>
             )}
-            {preview && <RestoreDialog entry={entry} preview={preview} onClose={() => setPreview(null)} />}
+            {preview && (
+                <Suspense>
+                    <RestoreDialog entry={entry} preview={preview} onClose={() => setPreview(null)} />
+                </Suspense>
+            )}
         </Item>
     );
 }

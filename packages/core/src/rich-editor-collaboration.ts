@@ -102,7 +102,7 @@ function caret(user: Caret): HTMLElement {
     bar.style.borderColor = color;
     const label = document.createElement('span');
     label.className = 'collaboration-caret-label';
-    label.style.backgroundColor = color;
+    label.style.borderColor = color;
     label.textContent = typeof user.name === 'string' ? user.name : '';
     bar.append(label);
     return bar;
