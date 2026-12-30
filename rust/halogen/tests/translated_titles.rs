@@ -3,16 +3,18 @@
 
 use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordDeleted;
+use halogen::export::ExportAction;
 use halogen::form::{Form, FormData, Select, TextInput};
 use halogen::relation_manager::{AssociateAction, HeaderActions, RelationManagers};
 use halogen::table::{Group, SelectFilter, Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{FakeTranslations, assert_panel_boots};
+use halogen::testing::{FakeTranslations, FixtureNotification, assert_panel_boots};
 use halogen::{Panel, any_user};
 use laravel::db::Json;
-use laravel::event;
 use laravel::model::{BelongsTo, HasMany, create, model};
+use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
+use laravel::{event, queue, storage};
 use serde::de::{Deserialize, Deserializer, Error as _};
 use serde_json::{Value, json};
 
@@ -27,6 +29,8 @@ pub struct Track {
     pub id: i64,
     #[default]
     pub title: Json<Value>,
+    #[default]
+    pub notes: Option<Json<Value>>,
     #[has_many]
     pub talks: HasMany<Talk>,
 }
@@ -444,13 +448,14 @@ fn programme() -> Application {
 async fn a_translated_column_of_a_related_record_shows_sorts_and_searches_in_the_shown_locale(
     app: Application,
 ) -> laravel::Result<()> {
-    let mut last = 0;
+    let (mut last, mut track) = (0, 0);
     for title in [
         json!({ "en": "Alpha", "vi": "Zebra" }),
         json!({ "en": "Zulu", "vi": "bộ", "fr": "Trait" }),
         json!({ "en": "Beta" }),
     ] {
-        last = talk_on(title).await?.id;
+        let talk = talk_on(title).await?;
+        (last, track) = (talk.id, talk.track_id);
     }
     for (query, titles) in [
         ("&sort=track__title", vec!["bộ", "Zebra", "Beta"]),
@@ -488,7 +493,7 @@ async fn a_translated_column_of_a_related_record_shows_sorts_and_searches_in_the
     tracks
         .assert_halogen()
         .equals("records.data.0.talks__title", json!(["Talk"]));
-    app.get(format!("/admin/tracks/{last}?locale=vi"))
+    app.get(format!("/admin/tracks/{track}?locale=vi"))
         .acting_as(&EDITOR)
         .await
         .assert_ok()
@@ -536,4 +541,196 @@ impl halogen::ResourceHooks for KeynoteResource {
 )]
 fn a_cursor_never_pages_by_a_translated_column_of_a_related_record() {
     assert_panel_boots(&translated(Panel::new(any_user::<User>).resource::<KeynoteResource>()));
+}
+
+#[halogen::resource(model = Talk, policy = TalkPolicy, user = User)]
+impl halogen::ResourceHooks for PagedTalkResource {
+    fn form(form: Form<Talk>) -> Form<Talk> {
+        form.components((TextInput::new(Talk::title).translatable(),))
+    }
+
+    fn table(table: Table<Talk>) -> Table<Talk> {
+        table
+            .columns((TextColumn::new(Talk::title).translatable().sortable(),))
+            .cursor_paginate()
+    }
+}
+
+#[test]
+#[should_panic(expected = "can't sort by `title`: a cursor-paginated table can't sort by a translated column")]
+fn a_cursor_never_pages_by_a_translated_column_of_its_records() {
+    assert_panel_boots(&translated(
+        Panel::new(any_user::<User>).resource::<PagedTalkResource>(),
+    ));
+}
+
+#[halogen::resource(model = Talk, policy = TalkPolicy, user = User)]
+impl halogen::ResourceHooks for AnnotatedTalkResource {
+    fn form(form: Form<Talk>) -> Form<Talk> {
+        form.components((TextInput::new(Talk::room),))
+    }
+
+    fn table(table: Table<Talk>) -> Table<Talk> {
+        table.columns((TextColumn::relationship(Talk::track, Track::notes).searchable(),))
+    }
+}
+
+#[test]
+#[should_panic(
+    expected = "`talks` searches the JSON column `track__notes`, which the panel's translation driver doesn't translate"
+)]
+fn a_list_never_searches_a_related_json_column_that_no_driver_translates() {
+    assert_panel_boots(&translated(
+        Panel::new(any_user::<User>).resource::<AnnotatedTalkResource>(),
+    ));
+}
+
+macro_rules! exported_talks {
+    ($resource:ident $(, $queued:ident)?) => {
+        #[halogen::resource(model = Talk, policy = TalkPolicy, user = User, slug = "talks")]
+        impl halogen::ResourceHooks for $resource {
+            fn form(form: Form<Talk>) -> Form<Talk> {
+                form.components((TextInput::new(Talk::room),))
+            }
+
+            fn table(table: Table<Talk>) -> Table<Talk> {
+                table.columns((
+                    TextColumn::new(Talk::room),
+                    TextColumn::relationship(Talk::track, Track::title).sortable(),
+                ))
+            }
+
+            fn export(action: ExportAction<Talk>) -> ExportAction<Talk> {
+                action$(.$queued())?
+            }
+        }
+    };
+}
+
+exported_talks!(StreamedTalkResource);
+exported_talks!(QueuedTalkResource, queued);
+
+fn related_only() -> Application {
+    app_of(
+        Panel::new(any_user::<User>)
+            .resource::<StreamedTalkResource>()
+            .resource::<ProgrammeResource>(),
+    )
+}
+
+#[laravel::test(app = related_only)]
+async fn a_list_and_an_infolist_of_related_translations_offer_the_content_locales(
+    app: Application,
+) -> laravel::Result<()> {
+    let talk = talk_on(json!({ "en": "Alpha", "vi": "Zebra" })).await?;
+    let list = app.get("/admin/talks?locale=vi").acting_as(&EDITOR).await;
+    list.assert_ok();
+    list.assert_halogen()
+        .equals("resource.table.locales.available.1.code", "vi")
+        .equals("query.locale", "vi");
+    app.get(format!("/admin/tracks/{}?locale=vi", talk.track_id))
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("resource.infolist.locales.available.1.code", "vi");
+    Ok(())
+}
+
+#[laravel::test(app = related_only)]
+async fn a_list_of_related_texts_leaves_out_a_record_without_one(app: Application) -> laravel::Result<()> {
+    let talk = talk_on(json!({ "en": "Alpha" })).await?;
+    create!(Talk {
+        track_id: talk.track_id,
+        title: Json(json!({ "fr": "Exposé" })),
+        room: "Orchid"
+    })
+    .await?;
+    app.get("/admin/tracks?locale=vi")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("records.data.0.talks__title", json!(["Talk"]));
+    Ok(())
+}
+
+async fn two_tracked_talks() -> laravel::Result<()> {
+    for (room, title) in [
+        ("Orchid", json!({ "en": "Alpha", "vi": "Zebra" })),
+        ("Lotus", json!({ "en": "Zulu", "vi": "anh" })),
+    ] {
+        let track = create!(Track { title: Json(title) }).await?;
+        create!(Talk {
+            track_id: track.id,
+            title: Json(json!({ "en": "Talk" })),
+            room
+        })
+        .await?;
+    }
+    Ok(())
+}
+
+fn export_in_vietnamese() -> Value {
+    json!({ "query": "locale=vi&sort=track__title", "columns": ["room", "track__title"] })
+}
+
+#[laravel::test(app = related_only)]
+async fn an_export_writes_the_texts_of_related_records_in_the_locale_of_the_list(
+    app: Application,
+) -> laravel::Result<()> {
+    two_tracked_talks().await?;
+    let started = app
+        .post("/admin/talks/exports")
+        .json(export_in_vietnamese())
+        .header("x-inertia", "true")
+        .acting_as(&EDITOR)
+        .await;
+    started.assert_status(409);
+    let link = started.header("x-inertia-location").expect("the link to the file");
+    let file = app.get(link).acting_as(&EDITOR).await;
+    file.assert_ok();
+    let file = file.text();
+    assert_eq!(file.lines().skip(1).collect::<Vec<_>>(), ["Lotus,anh", "Orchid,Zebra"]);
+    Ok(())
+}
+
+fn queued() -> Application {
+    app_of(
+        Panel::new(any_user::<User>)
+            .database_notifications::<FixtureNotification>()
+            .resource::<QueuedTalkResource>()
+            .resource::<ProgrammeResource>(),
+    )
+}
+
+#[laravel::test(app = queued)]
+async fn a_queued_export_writes_the_texts_of_related_records_in_the_locale_of_the_list(
+    app: Application,
+) -> laravel::Result<()> {
+    two_tracked_talks().await?;
+    let local = storage::fake("local")?;
+    let queue = queue::fake();
+    app.post("/admin/talks/exports")
+        .json(export_in_vietnamese())
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    app.job(queue.queued_export_plan::<QueuedTalkResource, _>())
+        .await
+        .assert_succeeded();
+    let (jobs, _) = queue.queued_export::<QueuedTalkResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    let part = files
+        .iter()
+        .find(|file| file.ends_with(".part"))
+        .expect("the job's rows");
+    assert_eq!(
+        String::from_utf8_lossy(&local.get(part).await?),
+        "[\"Lotus\",\"anh\"]\n[\"Orchid\",\"Zebra\"]\n"
+    );
+    Ok(())
 }

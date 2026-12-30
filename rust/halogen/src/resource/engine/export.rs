@@ -9,7 +9,7 @@ use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, with_keys, without_keys};
 use crate::export::{CHUNK_SIZE, Export, ExportRequest, ExportSpec, QueuedExport, Sheet};
-use crate::form::translatable;
+use crate::form::translatable::{self, in_list_locale};
 use crate::macro_support::validate_filters;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::table::TableSpec;
@@ -21,7 +21,8 @@ pub fn export<'a>(
     action: &'a ExportSpec,
     mut request: ExportRequest,
 ) -> BoxFuture<'a, Export> {
-    Box::pin(async move {
+    let locale = request.query.locale.clone();
+    let work = async move {
         let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let (sheet, format) = action.choose(&table, &request, viewer).await?;
@@ -46,13 +47,15 @@ pub fn export<'a>(
         );
         let attributes = localized_attributes(model, &sheet, shown, related).await;
         Ok(action.prepare((sheet, format), rows, request, pages, attributes))
-    })
+    };
+    Box::pin(async move { in_list_locale(locale.as_deref(), work).await })
 }
 
 /// `export` with its records frozen: their keys, in the list's order, which one query reads, split
 /// into ranges of [`RANGE_ROWS`](crate::export::RANGE_ROWS), one for each job.
 pub fn plan_export<'a>(engine: Box<dyn ResourceEngine + 'a>, export: QueuedExport) -> BoxFuture<'a, QueuedExport> {
-    Box::pin(async move {
+    let locale = export.request().query.locale.clone();
+    let work = async move {
         let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let mut request = export.request().clone();
@@ -62,7 +65,8 @@ pub fn plan_export<'a>(engine: Box<dyn ResourceEngine + 'a>, export: QueuedExpor
         let matching = exported(&*engine, &table, &request).await?;
         let keys = sort.apply(matching)?.select_column(model.key_column());
         export.freeze(model.stream_keys(&keys)).await
-    })
+    };
+    Box::pin(async move { in_list_locale(locale.as_deref(), work).await })
 }
 
 /// Writes the rows of `export`'s range `chunk`.
@@ -72,7 +76,7 @@ pub fn export_chunk<'a>(
     export: &'a QueuedExport,
     chunk: u64,
 ) -> BoxFuture<'a, ()> {
-    Box::pin(async move {
+    let work = async move {
         let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let sheet = export.sheet(action.sheet(&table, &export.request().options)?)?;
@@ -90,7 +94,8 @@ pub fn export_chunk<'a>(
         let pages = frozen_pages(pages, export.keys(chunk).await?);
         let attributes = localized_attributes(model, &sheet, shown, related).await;
         export.write_part(chunk, sheet, pages, attributes).await
-    })
+    };
+    Box::pin(in_list_locale(export.request().query.locale.as_deref(), work))
 }
 
 // A record's JSON with the values of `shown`, its relation columns among them, and each of a translatable column's maps

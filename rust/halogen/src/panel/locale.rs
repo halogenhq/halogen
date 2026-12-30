@@ -410,7 +410,21 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
                     required_locales: &[],
                 }),
         );
-        if let Some(driver) = &panel.localization.translation_driver {
+        let driver = panel.localization.translation_driver.as_deref();
+        problems.extend(
+            resource
+                .schema()
+                .searched_related_maps()
+                .into_iter()
+                .filter(|(_, model, column)| driver.is_none_or(|driver| !driver.is_translatable(*model, column)))
+                .map(|(name, ..)| {
+                    format!(
+                        "`{slug}` searches the JSON column `{name}`, which the panel's translation driver doesn't \
+                         translate: declare it among the related model's translatable columns, or remove `searchable()`"
+                    )
+                }),
+        );
+        if let Some(driver) = driver {
             let sorts = resource.schema().related_cursor_sorts().into_iter();
             problems.extend(
                 sorts

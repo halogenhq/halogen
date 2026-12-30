@@ -399,7 +399,7 @@ final readonly class RecordValues
 
         return match (true) {
             $related instanceof Model => $value($related),
-            $related instanceof Collection => $related->map($value)->all(),
+            $related instanceof Collection => Translations::current()->translatesRelated($column) ? $related->map($value)->whereNotNull()->values()->all() : $related->map($value)->all(),
             default => null,
         };
     }

@@ -149,11 +149,16 @@ fn shown_among(codes: &[&str], asked: Option<&str>, active: &str) -> String {
 
 /// Runs `work`, which reads the list whose query string is `query`, in the content locale that the list shows.
 pub(crate) async fn in_locale_of<F: Future>(query: &str, work: F) -> F::Output {
+    in_list_locale(asked_locale(query).as_deref(), work).await
+}
+
+/// Runs `work`, which reads a list whose query asks for the content locale `asked`, in the one that the list shows.
+pub(crate) async fn in_list_locale<F: Future>(asked: Option<&str>, work: F) -> F::Output {
     let Some(locales) = current() else {
         return work.await;
     };
     let codes: Vec<&str> = locales.available.iter().map(|locale| locale.code.as_str()).collect();
-    let shown = shown_among(&codes, asked_locale(query).as_deref(), &locales.active);
+    let shown = shown_among(&codes, asked, &locales.active);
     LIST_LOCALE.scope(shown, work).await
 }
 
@@ -258,27 +263,32 @@ pub(crate) fn text_of(
     ))
 }
 
-/// The value of `locales` that [`text_of`] would give, for a map that no record holds.
-pub(crate) fn text_in(driver: &dyn TranslationDriver, locales: &Map<String, Value>) -> String {
-    let shown = shown_or_own();
-    [Some(shown.as_str()), driver.fallback_locale()]
+/// The value of `locales` that [`text_of`] would give in `shown`, for a map that no record holds.
+pub(crate) fn text_in(driver: &dyn TranslationDriver, shown: &str, locales: &Map<String, Value>) -> String {
+    [Some(shown), driver.fallback_locale()]
         .into_iter()
         .flatten()
         .find_map(|locale| option_text(locales.get(locale)?))
         .unwrap_or_default()
 }
 
-/// What shows of `held`, the values by locale of a related record's translated column, or of each of a list of them:
-/// their [`text_in`], or `null` without one.
-pub(crate) fn related_text(driver: &dyn TranslationDriver, held: Value) -> Value {
+/// What shows in `shown` of `held`, the values by locale of a related record's translated column: their [`text_in`], or
+/// `null` without one. Of a list of them, the texts of those that have one.
+pub(crate) fn related_text(driver: &dyn TranslationDriver, shown: &str, held: Value) -> Value {
     match held {
-        Value::Object(locales) => Some(text_in(driver, &locales)).filter(|text| !text.is_empty()).into(),
-        Value::Array(several) => several.into_iter().map(|held| related_text(driver, held)).collect(),
+        Value::Object(locales) => Some(text_in(driver, shown, &locales))
+            .filter(|text| !text.is_empty())
+            .into(),
+        Value::Array(several) => several
+            .into_iter()
+            .map(|held| related_text(driver, shown, held))
+            .filter(|text| !text.is_null())
+            .collect(),
         held => held,
     }
 }
 
-fn shown_or_own() -> String {
+pub(crate) fn shown_or_own() -> String {
     shown().unwrap_or_else(i18n::locale)
 }
 

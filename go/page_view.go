@@ -155,7 +155,7 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 	}
 	shown.infolist = &schema.Infolist{Columns: infolist.Schema.Columns, Components: components}
 	shown.icons = icons.OfRecord(infolist.Icons, shown.values)
-	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(infolist.Translatable()) > 0 {
+	if locales, ok := bind.ContentLocalesOf(ctx); ok && infolist.ShowsTranslations(ctx, hidden) {
 		shown.infolist.Locales = &locales
 	}
 	for _, entry := range all {

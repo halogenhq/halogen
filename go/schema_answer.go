@@ -97,17 +97,11 @@ type declaration struct {
 	saveButtons                   []bind.SaveButton
 	export                        *bind.Exporter
 	imports                       *bind.Importer
-	// What shows in the request's content locale, or names its content locales: the table's translatable columns,
-	// which an export writes for each locale too, the infolist's translatable entries, the filters whose options are
-	// the content locales, and the import's translatable columns.
-	translatedColumns                    []string
-	translatedInfolist, translatedImport bool
-	localeFilters                        []string
-}
-
-// Whether a part of the schema names the panel's content locales.
-func (d declaration) namesLocales() bool {
-	return len(d.translatedColumns) > 0 || d.translatedInfolist || d.translatedImport || len(d.localeFilters) > 0
+	// What names the request's content locales: the table's translatable columns, which an export writes for each
+	// locale, the filters whose options are the content locales, and the import's translatable columns.
+	translatedColumns []string
+	translatedImport  bool
+	localeFilters     []string
 }
 
 // The content locales of the request that locales names, if any.
@@ -120,14 +114,15 @@ func available(locales *schema.FormLocales) []schema.ContentLocale {
 }
 
 // The parts of the schema that name the content locales name those of the request.
-func (d declaration) inLocales(declared schema.Resource, locales *schema.FormLocales) (schema.Resource, error) {
+func (d declaration) inLocales(declared schema.Resource, answer *schemaAnswer) (schema.Resource, error) {
+	locales := answer.Locales
 	if locales == nil {
 		return declared, nil
 	}
-	if len(d.translatedColumns) > 0 {
+	if answer.TranslatedTable {
 		declared.Table.Locales = locales
 	}
-	if d.translatedInfolist && declared.Infolist != nil {
+	if answer.TranslatedInfolist && declared.Infolist != nil {
 		infolist := *declared.Infolist
 		infolist.Locales = locales
 		declared.Infolist = &infolist
@@ -243,6 +238,9 @@ type schemaAnswer struct {
 	Form          formAnswer    `json:"form"`
 	// The panel's content locales as the request labels them, for a table, an infolist or a filter that names them.
 	Locales *schema.FormLocales `json:"locales,omitzero"`
+	// Whether the table and the infolist show a text in the request's content locale.
+	TranslatedTable    bool `json:"translatedTable,omitzero"`
+	TranslatedInfolist bool `json:"translatedInfolist,omitzero"`
 
 	declaration declaration
 	revision    string
@@ -319,8 +317,10 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 		if answer.Infolist, err = bind.ResolveInfolistAccess(ctx, infolist); err != nil {
 			return nil, err
 		}
+		answer.TranslatedInfolist = infolist.ShowsTranslations(ctx, answer.Infolist.Hidden)
 	}
-	if locales, ok := bind.ContentLocalesOf(ctx); ok && d.namesLocales() {
+	answer.TranslatedTable = table.list.ShowsTranslations(ctx)
+	if locales, ok := bind.ContentLocalesOf(ctx); ok && (answer.TranslatedTable || answer.TranslatedInfolist || d.translatedImport || len(d.localeFilters) > 0) {
 		answer.Locales = &locales
 	}
 	panel, _ := ctx.Value(panelKey{}).(*panel)
@@ -450,7 +450,7 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	if declared.Infolist, err = d.infolistFor(answer.Infolist); err != nil {
 		return schema.Resource{}, err
 	}
-	if declared, err = d.inLocales(declared, answer.Locales); err != nil {
+	if declared, err = d.inLocales(declared, answer); err != nil {
 		return schema.Resource{}, err
 	}
 	if answer.Guest {
@@ -661,8 +661,7 @@ func (r *resource) declaration() declaration {
 		tableAdjustments: r.resolved.list.Adjustments, unshownSearch: r.resolved.list.UnshownSearch, adjustments: r.resolved.adjustments, inputs: r.resolved.inputs, saveButtons: r.resolved.saveButtons,
 		export: r.resolved.export, imports: r.resolved.imports,
 		translatedColumns: r.resolved.list.Translatable, localeFilters: r.resolved.list.LocaleFilters(),
-		translatedInfolist: r.resolved.entries.infolist != nil && len(r.resolved.entries.infolist.Translatable()) > 0,
-		translatedImport:   r.resolved.imports != nil && slices.ContainsFunc(r.resolved.imports.Columns, func(column bind.ImportColumn) bool { return column.Translatable }),
+		translatedImport: r.resolved.imports != nil && slices.ContainsFunc(r.resolved.imports.Columns, func(column bind.ImportColumn) bool { return column.Translatable }),
 	}
 }
 

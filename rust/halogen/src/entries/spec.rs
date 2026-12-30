@@ -281,10 +281,7 @@ pub(crate) async fn translate_states<'a>(
             && driver.is_translatable(model, column)
             && let Some(value) = states.values.get_mut(entry.name)
         {
-            *value = translatable::related_text(&*driver, value.take());
-            if let Value::Array(texts) = value {
-                texts.retain(|text| !text.is_null());
-            }
+            *value = translatable::related_text(&*driver, &locale, value.take());
         }
     }
     let names: Vec<&str> = entries
@@ -452,6 +449,14 @@ impl EntryBase {
 
     pub(crate) fn set_translatable(&mut self) {
         self.translatable = true;
+    }
+
+    // Whether the entry shows a related record's column that the panel's driver translates.
+    pub(super) async fn shows_related_translation(&self) -> bool {
+        match self.related {
+            Some((model, column)) => translatable::title_locale(model, column).await.is_some(),
+            None => false,
+        }
     }
 
     pub(super) fn set_related(&mut self, model: TypeId, column: &'static str) {

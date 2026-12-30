@@ -44,6 +44,9 @@ type Entry struct {
 	// the page loads with the record through their related models'
 	// resources.
 	Relations []Relation
+	// RelatedColumn is the column that it shows of its one relation's records, or
+	// "" when it shows none.
+	RelatedColumn string
 	// State returns its state on record, whose attributes, as the browser
 	// receives them, are attributes.
 	State func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error)
@@ -79,9 +82,13 @@ type Entry struct {
 	Translatable bool
 }
 
-// Translatable returns the names of the infolist's translatable entries.
-func (i *Infolist) Translatable() []string {
-	return TranslatableEntries(i.Entries)
+// ShowsTranslations reports whether an entry that isn't hidden shows a text in
+// the request's content locale: a translatable one, or one of a related
+// record's column that the panel's driver on ctx translates.
+func (i *Infolist) ShowsTranslations(ctx context.Context, hidden map[string]bool) bool {
+	return slices.ContainsFunc(i.Entries, func(entry Entry) bool {
+		return !hidden[entry.Name] && (entry.Translatable || entry.RelatedColumn != "" && translatesColumn(ctx, entry.Relations[0].Related, entry.RelatedColumn))
+	})
 }
 
 // TranslatableEntries returns the names of the translatable ones among

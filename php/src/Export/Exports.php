@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Export;
 
+use Closure;
 use Generator;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
@@ -62,6 +63,15 @@ final readonly class Exports
      */
     public function keys(Resource $resource, Selection $asked, ?int $limit = null): LazyCollection
     {
+        return Translations::ofList($asked->query, fn (): LazyCollection => $this->ordered($resource, $asked, $limit));
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return LazyCollection<int, int|string>
+     */
+    private function ordered(Resource $resource, Selection $asked, ?int $limit): LazyCollection
+    {
         $table = $this->tables->of($resource);
         $list = $this->asked($resource, $table, $asked);
         $sorts = array_merge([], ...array_map(fn ($level): array => $table->sortOf($level->name, $list->locale), $list->sort));
@@ -84,9 +94,11 @@ final readonly class Exports
     /** @param \Halogen\Resource<Model> $resource */
     public function count(Resource $resource, Selection $asked): int
     {
-        $table = $this->tables->of($resource);
+        return Translations::ofList($asked->query, function () use ($resource, $asked): int {
+            $table = $this->tables->of($resource);
 
-        return $this->matching($resource, $table, $this->asked($resource, $table, $asked), $asked)->toBase()->getCountForPagination();
+            return $this->matching($resource, $table, $this->asked($resource, $table, $asked), $asked)->toBase()->getCountForPagination();
+        });
     }
 
     /**
@@ -97,6 +109,20 @@ final readonly class Exports
      * @return Generator<int, list<Cell>>
      */
     public function rows(Resource $resource, Exporter $exporter, Sheet $sheet, Selection $asked, array $keys, string $timezone): Generator
+    {
+        $read = Translations::ofList($asked->query, fn (): Closure => $this->reader($resource, $exporter, $sheet, $asked, $timezone));
+        foreach (array_chunk($keys, self::CHUNK) as $chunk) {
+            foreach (Translations::ofList($asked->query, fn (): array => $read($chunk)) as $cells) {
+                yield $cells;
+            }
+        }
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return Closure(list<int|string>): list<list<Cell>>
+     */
+    private function reader(Resource $resource, Exporter $exporter, Sheet $sheet, Selection $asked, string $timezone): Closure
     {
         $table = $this->tables->of($resource);
         $matching = $this->matching($resource, $table, $this->asked($resource, $table, $asked), $asked);
@@ -111,7 +137,9 @@ final readonly class Exports
         $options = TransferOptions::input($exporter->options, $asked->options);
         $translations = Translations::current();
         $text = new CellText($timezone, $options);
-        foreach (array_chunk($keys, self::CHUNK) as $chunk) {
+
+        return function (array $chunk) use ($resource, $matching, $sheet, $sources, $loaded, $options, $translations, $text): array {
+            $rows = [];
             $records = (clone $matching)->whereKey($chunk)->get();
             if ($resource instanceof ManagedResource) {
                 $resource->loadJoinRows(array_values($records->all()));
@@ -125,14 +153,16 @@ final readonly class Exports
                     continue;
                 }
                 $values = [...$this->values->read($record, $sources), ...array_map(fn (array $ofRecords): mixed => $ofRecords[self::key($key)] ?? null, $batched)];
-                yield array_map(fn (SheetColumn $column): Cell => match (true) {
+                $rows[] = array_map(fn (SheetColumn $column): Cell => match (true) {
                     $column->shown !== null && ! $this->shows($resource, $column->shown, $record) => new Cell(''),
                     $column->translated() !== null => $text->of($column, $translations->in($record, $column->translated(), (string) $column->locale)),
                     $column->own?->state !== null => $text->of($column, $this->values->computed(($column->own->state)($record, $options)), $column->currencyOf($record)),
                     default => $text->of($column, $values[$column->name] ?? null, $column->currencyOf($record)),
                 }, $sheet->columns);
             }
-        }
+
+            return $rows;
+        };
     }
 
     /** @param \Halogen\Resource<Model> $resource */

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,12 +18,16 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/schema"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -325,7 +330,7 @@ func TestATranslatedColumnOfARelatedRecordShowsSortsAndSearchesInTheShownLocale(
 			}).
 			Infolist(func(t *talk) *entries.Infolist { return entries.New(entries.NewTextEntry(&t.Track.Title)) }),
 	)
-	last := ""
+	var last, lastTrack string
 	for _, named := range []map[string]any{
 		{"en": "Alpha", "vi": "Zebra"},
 		{"en": "Zulu", "vi": "bộ", "fr": "Trait"},
@@ -339,7 +344,7 @@ func TestATranslatedColumnOfARelatedRecordShowsSortsAndSearchesInTheShownLocale(
 		if err := model.Create(client.Context(), &held); err != nil {
 			t.Fatal(err)
 		}
-		last = strconv.FormatInt(held.ID, 10)
+		last, lastTrack = strconv.FormatInt(held.ID, 10), strconv.FormatInt(of.ID, 10)
 	}
 
 	for query, want := range map[string][]any{
@@ -361,5 +366,120 @@ func TestATranslatedColumnOfARelatedRecordShowsSortsAndSearchesInTheShownLocale(
 	client.GetJSON("/admin/global-search?locale=vi&search=zebra").AssertOK().AssertJSONCount("0.results", 1)
 	client.Get("/admin/tracks?locale=vi&search=talk").AssertOK().
 		AssertPropCount("records.data", 3).AssertProp("records.data.0.talks__title", []any{"Talk"})
-	client.Get("/admin/tracks/"+last+"?locale=vi").AssertOK().AssertProp("record.talks__title", []any{"Talk"})
+	client.Get("/admin/tracks/"+lastTrack+"?locale=vi").AssertOK().AssertProp("record.talks__title", []any{"Talk"})
+}
+
+// A panel whose list of talks, and whose infolists, translate no column of their own.
+func relatedApp(t *testing.T, exporter func() *export.Exporter) *laraveltest.Client {
+	t.Helper()
+
+	return newAppOfPanel(t, panel(
+		panels.NewResource[track]().
+			Policy(open[track]()).
+			Table(func(t *track) *table.Table {
+				return table.New(table.NewTextColumn(&t.ID), table.NewRelationshipTextColumn(&t.Talks, func(t *talk) *db.JSON[any] { return &t.Title }))
+			}).
+			Infolist(func(t *track) *entries.Infolist {
+				return entries.New(entries.NewRelationshipTextEntry(&t.Talks, func(t *talk) *db.JSON[any] { return &t.Title }))
+			}),
+		panels.NewResource[talk]().
+			Policy(open[talk]()).
+			Table(func(t *talk) *table.Table {
+				return table.New(table.NewTextColumn(&t.Room), table.NewTextColumn(&t.Track.Title).Sortable())
+			}).
+			Export(func(*talk) *export.Exporter { return exporter() }),
+	).DatabaseNotifications(databasenotifications.New("notifications")), laraveltest.FakeDisk("local")).ActingAs(&ada)
+}
+
+func createOrganizers(ctx context.Context) error {
+	if err := schema.Create(ctx, "organizers", func(table *schema.Blueprint) { table.ID() }); err != nil {
+		return err
+	}
+	if _, err := db.Exec(ctx, "INSERT INTO organizers (id) VALUES (1)"); err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "notifications", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.BigInteger("user_id")
+		table.JSON("data")
+		table.Timestamp("read_at").Nullable()
+		table.Timestamp("created_at")
+	})
+}
+
+func TestAListAndAnInfolistOfRelatedTranslationsOfferTheContentLocales(t *testing.T) {
+	client := relatedApp(t, func() *export.Exporter { return export.New() })
+	trackID, _ := newTalk(t, client, map[string]any{"vi": "Bài nói"})
+
+	client.Get("/admin/talks?locale=vi").AssertOK().
+		AssertProp("resource.table.locales.available.1.code", "vi").AssertProp("query.locale", "vi").
+		AssertPropMissing("resource.infolist.locales")
+	client.Get("/admin/tracks/"+trackID+"?locale=vi").AssertOK().AssertProp("resource.infolist.locales.available.1.code", "vi")
+}
+
+func TestAnExportWritesTheTextsOfRelatedRecordsInTheLocaleOfTheList(t *testing.T) {
+	choice := halogentest.ExportChoice{Query: "locale=vi&sort=track__title", Columns: []string{"room", "track__title"}}
+	want := [][]string{{"Lotus", "anh"}, {"Orchid", "Zebra"}}
+	program := func(t *testing.T, client *laraveltest.Client) {
+		t.Helper()
+		for room, named := range map[string]map[string]any{"Orchid": {"en": "Alpha", "vi": "Zebra"}, "Lotus": {"en": "Zulu", "vi": "anh"}} {
+			of := track{title: title{Title: db.NewJSON[any](named)}}
+			if err := model.Create(client.Context(), &of); err != nil {
+				t.Fatal(err)
+			}
+			held := talk{title: title{Title: db.NewJSON[any](map[string]any{"en": "Talk"})}, TrackID: of.ID, Room: room}
+			if err := model.Create(client.Context(), &held); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	t.Run("streamed", func(t *testing.T) {
+		client := relatedApp(t, func() *export.Exporter { return export.New() })
+		program(t, client)
+		if rows := halogentest.ExportRows(t, client.Client, "/admin/talks", choice); !reflect.DeepEqual(rows[1:], want) {
+			t.Errorf("the file holds %q, not %q", rows[1:], want)
+		}
+	})
+	t.Run("queued", func(t *testing.T) {
+		client := relatedApp(t, func() *export.Exporter { return export.New().Queued() })
+		program(t, client)
+		fake := queuetest.New(client)
+		halogentest.Export(client.From("/admin/talks").Client, "/admin/talks", choice)
+		client.Attempt(halogentest.QueuedExportPlan(t, fake, "talks")).AssertSucceeded()
+		batch := halogentest.AssertExportQueued(t, fake, "talks", 1)
+		for _, job := range batch.Jobs {
+			client.Attempt(job).AssertSucceeded()
+		}
+		halogentest.RunBatchThen(t, client.Context(), batch)
+		client.Attempt(halogentest.QueuedExportFinish(t, fake, "talks")).AssertSucceeded()
+		disk := client.Disk("local")
+		for path, err := range disk.AllFiles(client.Context(), "halogen-files") {
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := disk.Get(client.Context(), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rows := halogentest.ReadCSV(t, file); !reflect.DeepEqual(rows[1:], want) {
+				t.Errorf("the file holds %q, not %q", rows[1:], want)
+			}
+			return
+		}
+		t.Error("the queue wrote no file")
+	})
+}
+
+func TestAListOfRelatedTextsLeavesOutARecordWithoutOne(t *testing.T) {
+	client := relatedApp(t, func() *export.Exporter { return export.New() })
+	trackID, _ := newTalk(t, client, map[string]any{"vi": "Bài nói"})
+	id, _ := strconv.ParseInt(trackID, 10, 64)
+	untitled := talk{title: title{Title: db.NewJSON[any](map[string]any{"fr": "Exposé"})}, TrackID: id, Room: "Lotus"}
+	if err := model.Create(client.Context(), &untitled); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Get("/admin/tracks?locale=vi").AssertOK().AssertProp("records.data.0.talks__title", []any{"Bài nói"})
 }

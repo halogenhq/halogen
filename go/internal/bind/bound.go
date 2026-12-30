@@ -797,6 +797,22 @@ func (t *Table) Showing(ctx context.Context, rows func(column RelatedColumn) *db
 	return &shown
 }
 
+// ShowsTranslations reports whether a column shows its text in the request's
+// content locale: a translatable one, or one of a related record's column that
+// the panel's driver on ctx translates.
+func (t *Table) ShowsTranslations(ctx context.Context) bool {
+	if len(t.Translatable) > 0 {
+		return true
+	}
+	for _, column := range t.Related {
+		if translatesColumn(ctx, column.Model, column.Column) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Shown returns columns kept to the related records that the list shows,
 // each with whether the panel's driver on ctx translates it.
 func (t *Table) Shown(ctx context.Context, columns []RelatedColumn) []RelatedColumn {

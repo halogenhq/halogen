@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use crate::action::followed;
 use crate::dialog_options::choose;
 use crate::export::{ExportRequest, owner};
+use crate::form::translatable::asked_locale;
 use crate::hash::sha256_hex;
 use crate::http::throttle;
 use crate::macro_support::boxed;
@@ -105,7 +106,10 @@ async fn start<U: PanelUser, I: PanelId>(
         None => page_query.clone(),
     };
     let export_request = ExportRequest {
-        query: TableQuery::parse(&query_string).apply_defaults(&resource.schema().declared().table, &query_string),
+        query: TableQuery {
+            locale: asked_locale(&page_query),
+            ..TableQuery::parse(&query_string).apply_defaults(&resource.schema().declared().table, &query_string)
+        },
         columns: input.columns,
         format: input.format,
         keys: input.keys,

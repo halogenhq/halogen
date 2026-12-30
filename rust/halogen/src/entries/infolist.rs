@@ -277,6 +277,9 @@ pub struct InfolistAccess {
     // What the user may see of each repeatable entry's items, by the entry's name, where it hides some of it.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     items: BTreeMap<&'static str, InfolistAccess>,
+    // The entries that show a related record's column which the panel's driver translates.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    translated: Vec<&'static str>,
 }
 
 impl InfolistAccess {
@@ -628,7 +631,11 @@ impl InfolistSpec {
                 .iter()
                 .filter_map(|component| component.to_schema_for(access))
                 .collect(),
-            locales: self.locales(),
+            locales: if access.translated.iter().any(|entry| !access.is_hidden(entry)) {
+                crate::form::translatable::current()
+            } else {
+                self.locales()
+            },
         }
     }
 
@@ -700,7 +707,14 @@ impl InfolistSpec {
     /// When a policy method fails, or checks another user type than the panel's.
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<InfolistAccess> {
         let user = user.map(|user| -> &(dyn Any + Send + Sync) { user });
-        access_of(&self.components, user).await
+        let mut access = access_of(&self.components, user).await?;
+        for shown in self.all_entries() {
+            let base = shown.entry.base();
+            if base.shows_related_translation().await {
+                access.translated.push(base.name());
+            }
+        }
+        Ok(access)
     }
 
     /// What `user`, or a guest when `user` is `None`, may see of the infolist on `record`: the entries

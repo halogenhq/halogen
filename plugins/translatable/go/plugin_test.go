@@ -144,6 +144,7 @@ var migrations = []db.Migration{
 		})
 	}},
 	{Name: "2026_12_30_000000_create_talks_table", Run: createTalks},
+	{Name: "2026_12_30_000001_create_organizers_table", Run: createOrganizers},
 }
 
 func newApp(t *testing.T) *laraveltest.Client {
@@ -157,14 +158,20 @@ func newApp(t *testing.T) *laraveltest.Client {
 func newAppOf(t *testing.T, resources ...halogen.PanelResource[organizer]) *laraveltest.Client {
 	t.Helper()
 
+	return newAppOfPanel(t, panel(resources...))
+}
+
+func newAppOfPanel(t *testing.T, panel *halogen.Panel[organizer], options ...laraveltest.Option) *laraveltest.Client {
+	t.Helper()
+
 	return laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages:   []laravel.Package{panel(resources...)},
+		Packages:   []laravel.Package{panel},
 		Migrations: migrations,
-	},
+	}, append(options,
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
 		laraveltest.RefreshDatabase,
-	)
+	)...)
 }
 
 func newMeetup(t *testing.T, ctx context.Context, title map[string]any, city string) meetup {

@@ -319,6 +319,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             .collect()
     }
 
+    fn searched_related_maps(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+        self.parts.tables().flat_map(TableSpec::searched_related_maps).collect()
+    }
+
     fn expansion(&self) -> Option<&InfolistSpec> {
         self.table().expansion()
     }

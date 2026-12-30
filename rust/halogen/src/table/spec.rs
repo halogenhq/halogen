@@ -262,6 +262,8 @@ pub struct TableSpec {
     pub(super) striped: bool,
     pub(super) column_borders: bool,
     pub(super) without_stacked_on_mobile: bool,
+    // Whether a column that the user sees shows a related record's column which the panel's driver translates.
+    pub(super) shows_related_translations: bool,
     pub(super) read_only: ReadOnly,
     pub(super) record_click: Option<RecordClick>,
     pub(super) record_color: Option<RecordFn<Option<Color>>>,
@@ -332,6 +334,7 @@ impl Default for TableSpec {
             striped: false,
             column_borders: false,
             without_stacked_on_mobile: false,
+            shows_related_translations: false,
             read_only: ReadOnly::Never,
             record_click: None,
             record_color: None,
@@ -405,6 +408,7 @@ impl Clone for TableSpec {
             striped: self.striped,
             column_borders: self.column_borders,
             without_stacked_on_mobile: self.without_stacked_on_mobile,
+            shows_related_translations: self.shows_related_translations,
             read_only: self.read_only.clone(),
             record_click: self.record_click,
             record_color: self.record_color.clone(),
@@ -484,6 +488,8 @@ pub struct TableAccess {
     // What the user may do with the fields of the filters' forms that keep them from some, by the filter's position.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) filters: Vec<(usize, FieldAccess)>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(super) shows_related_translations: bool,
     pub(super) read_only: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) expansion: Option<InfolistAccess>,
