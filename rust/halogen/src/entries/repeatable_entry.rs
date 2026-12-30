@@ -480,6 +480,8 @@ entry_component!([N] RepeatableEntry<M, N>);
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use serde::Deserialize;
     use serde_json::json;
 
@@ -511,6 +513,22 @@ mod tests {
                 .spec
                 .entry_states(&record(&Post), attributes, &InfolistAccess::default()),
         )
+    }
+
+    #[test]
+    fn an_item_renders_the_text_that_its_entry_loads() {
+        let care = |keys: Vec<i64>| async move {
+            let text = "<p class=\"lead\">Wash cold</p>".to_owned();
+            Ok(keys
+                .into_iter()
+                .map(|key| (key, text.clone()))
+                .collect::<HashMap<_, _>>())
+        };
+        let entry =
+            RepeatableEntry::relationship(Post::comments)
+                .schema((TextEntry::loaded("care", |_: &Comment| 1, care).html(),));
+        let states = states(&infolist(entry), &Map::new()).unwrap();
+        assert_eq!(states.values["comments"][0]["values"]["care"], "<p>Wash cold</p>");
     }
 
     #[test]
