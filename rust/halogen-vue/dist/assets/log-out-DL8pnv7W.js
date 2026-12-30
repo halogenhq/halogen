@@ -1,1 +1,0 @@
-import{Ys as e}from"./app-DXWQKiil.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

@@ -1,0 +1,1 @@
+import{Ko as e,ho as t}from"./app-DJm2UOzC.js";import{Ht as n,It as r}from"./records-BD60y_lp.js";async function i(n,r,i){let a=await t({method:`get`,url:n,params:r,signal:i});return Object.values(a).forEach(e),a}function a({records:e,resource:t},i){return n(e,t,i,r(e,t.table.countLimit))}export{a as n,i as t};

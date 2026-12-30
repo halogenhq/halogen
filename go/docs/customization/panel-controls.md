@@ -227,6 +227,7 @@ A change to a value doesn't draw your component again. To follow a value, read i
 | Option | Does |
 |---|---|
 | `record`, `errors` | The values and the errors to start with. |
+| `entryStatesOn` | The page, `edit` or `view`, that Halogen sent `record` for, with the values of its entries. Without it, an entry shows its Markdown or HTML as text. |
 | `endpoint` | The `method` and `url` where the form saves by itself and validates while the user types. |
 | `live`, `actions` | Where the form works out its fields, and runs its actions. |
 | `locales`, `address` | The languages of a form with translations, and the URL that names the one to open. |
