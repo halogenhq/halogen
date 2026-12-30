@@ -62,6 +62,11 @@ maps-picker {
         & a {
             color: inherit;
             text-decoration: underline;
+
+            /* The map cuts what stands out of the credit's line. */
+            &:focus-visible {
+                outline-offset: 0;
+            }
         }
     }
 }
