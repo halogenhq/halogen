@@ -1,3 +1,0 @@
-kind: Fixed
-body: The HTTP API and the MCP server read a record whose infolist shows a private file in a PHP panel `withoutUi()`.
-time: 2026-12-30T20:50:00+07:00

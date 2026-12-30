@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Laravel Go:** An item that isn''t a key fails under the select''s own name, as `tags`, instead of `tags.0`.'
-time: 2026-12-29T18:11:00+07:00

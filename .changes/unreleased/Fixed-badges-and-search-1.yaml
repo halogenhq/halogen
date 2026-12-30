@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A badge of an action, of a relation manager or of a list''s tabs whose query fails is left out and its error reported. The others still load.'
-time: 2026-12-29T15:00:00+07:00

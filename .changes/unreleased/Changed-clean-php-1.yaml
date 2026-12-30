@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Laravel PHP:** The test helpers open a page without `opis/json-schema`. Install it to check the props of your own components against their schemas.'
-time: 2026-12-28T22:10:00+07:00

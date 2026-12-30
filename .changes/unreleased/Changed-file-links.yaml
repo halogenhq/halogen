@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The HTTP API gives the address of a file in place of its path: the public URL, or for a private file an address of the API that takes the same token. In PHP, a private file was left out. An update takes the addresses back in a list of items. [Upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10#reading-files-by-their-address)'
-time: 2026-12-30T22:10:00+07:00

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A sidebar badge whose query fails is left out and its error reported. The page and the other badges still load.'
-time: 2026-12-29T14:00:00+07:00
