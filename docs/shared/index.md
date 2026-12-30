@@ -278,6 +278,7 @@ Each suite covers a part of the panel:
 | `runPalette` | The command palette offers the pages, the actions and the user's last records, finds records on the server and opens what the user picks. |
 | `runPages` | A record's page has its title, its tabs and links to the records beside it. A dashboard applies and resets its filters. A page that fails to draw keeps the panel around it. |
 | `runAccounts` | The user logs in with a password, a passkey or another login, resets a password, confirms who they are, lets a client in, edits the profile and deletes the account. A page with a form asks which value to keep when someone else saved first. |
+| `runAssistant` | The assistant opens beside the page, shares what the user turns on, shows an answer as it comes and reads it out once. It asks before it writes, offers an undo and keeps the user's conversations. A screen that it builds draws its parts, on a page of its own and in the conversation. |
 
 Replace navigation and network requests with stubs, and restore them after each test. The [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/test/mount-scene.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/test/mount-scene.ts) and [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/test/mount-scene.ts) renderers have a complete `mount` function.
 

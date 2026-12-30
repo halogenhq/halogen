@@ -1,141 +1,14 @@
 // @vitest-environment jsdom
-import type {
-    McpScreen,
-    SavedScreen,
-    ScreenPartData,
-    ScreenView as View,
-    SelectOption,
-    TableWidgetData,
-} from '@halogenhq/core';
+import type { McpScreen, ScreenPartData, TableWidgetData } from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { McpScreenCard } from '@/components/screens/mcp-screen';
-import { ScreenActions } from '@/components/screens/screen-actions';
 import { ScreenOutput } from '@/components/screens/screen-output';
-import { ScreenView } from '@/components/screens/screen-view';
-import Show from '@/pages/Screens/Show';
 import { english } from '@/test/catalog';
 
-const titles = ['Rust in production', 'Lifetimes in practice', 'Async traits'];
-
-// Two posts a page, which a search narrows.
-function table(params: Record<string, unknown>): TableWidgetData {
-    const page = Number(params.page ?? 1);
-    const search = typeof params.search === 'string' ? params.search : '';
-    const found = titles.filter((title) => title.includes(search));
-    const shown = found.slice((page - 1) * 2, page * 2);
-    return {
-        resource: {
-            slug: 'posts',
-            modelLabel: 'post',
-            pluralModelLabel: 'posts',
-            navigationLabel: 'Posts',
-            recordRouteKeyName: 'id',
-            recordTitleAttribute: 'title',
-            form: { columns: {}, components: [] },
-            table: {
-                columns: [{ component: 'TextColumn', name: 'title', label: 'Title', sortable: true, searchable: true }],
-                filters: [],
-                recordActions: [],
-                toolbarActions: [],
-                headerActions: [],
-                searchable: true,
-                paginationPageOptions: [2],
-                tabs: [
-                    { name: 'all', label: 'All' },
-                    { name: 'needs_review', label: 'No reviewer' },
-                ],
-            },
-        },
-        records: {
-            data: shown.map((title) => ({ id: titles.indexOf(title) + 1, title })),
-            current_page: page,
-            from: 1,
-            to: shown.length,
-            per_page: 2,
-            last_page: Math.ceil(found.length / 2),
-            total: found.length,
-            links: [],
-        },
-        can: {},
-        recordActions: {},
-        paginated: true,
-        query: { search, searchColumns: {}, sort: [], filters: {}, tab: 'all', page, perPage: 2 },
-    } as unknown as TableWidgetData;
-}
-
-// The same posts, which the model narrowed to the featured ones.
-function featured(params: Record<string, unknown>): TableWidgetData {
-    const data = table(params);
-    data.resource.table.filters = [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }];
-    data.resource.table.filtersLayout = 'dropdown';
-    data.query.filters = { featured: '1' };
-    return data;
-}
-
-// The same posts under a lens, whose filter the resource's own list may lack.
-function lens(params: Record<string, unknown>): TableWidgetData {
-    const data = table(params);
-    data.resource.lens = 'stale';
-    const relationship = { titleAttribute: 'name' };
-    data.resource.table.filters = [
-        { component: 'SelectFilter', name: 'author', label: 'Author', options: {}, relationship, searchable: true },
-    ];
-    data.resource.table.filtersLayout = 'dropdown';
-    data.query.filters = { author: '8' };
-    return data;
-}
-
-const answers: Record<string, (params: Record<string, unknown>) => ScreenPartData | SelectOption[]> = {
-    '/admin/screens/s1/0': () => ({
-        type: 'stats',
-        stats: { stats: [{ label: 'Waiting for a reviewer', value: 4 }] },
-    }),
-    '/admin/screens/s1/2': (params) => ({ type: 'table', table: table(params) }),
-    '/admin/screens/s1/4': (params) => ({ type: 'table', table: featured(params) }),
-    '/admin/screens/s1/5': (params) => ({ type: 'table', table: lens(params) }),
-    '/admin/posts/lenses/stale/filters/author/options': () => [{ value: '8', label: 'Lan' }],
-};
-
-const request = vi.fn(async ({ url, params }: { url: string; method: string; params: Record<string, unknown> }) => {
-    const answer = answers[url];
-    if (!answer) throw new Error(`No answer for ${url}`);
-    return { data: JSON.stringify(answer(params ?? {})) };
-});
-
-const view: View = {
-    title: 'Review desk',
-    url: '/admin/screens/s1',
-    parts: [
-        { type: 'stats', heading: 'Desk', width: 'half', dataUrl: '/admin/screens/s1/0' },
-        {
-            type: 'text',
-            width: 'half',
-            text: 'Four **wait**. ![chart](https://example.com/a.png) [elsewhere](https://example.com) [here](/admin/posts)',
-        },
-        {
-            type: 'table',
-            heading: 'To review',
-            dataUrl: '/admin/screens/s1/2',
-            listUrl: '/admin/posts?tab=needs_review',
-        },
-        { type: 'notice', text: "You don't have access to this part" },
-    ],
-};
-
-const saved: SavedScreen = {
-    id: 's1',
-    title: 'Review desk',
-    url: '/admin/screens/s1',
-    updatedAt: '2026-12-17T08:00:00Z',
-    isOwn: true,
-    shared: false,
-    pinned: false,
-};
-
-function onPage(component = 'Halogen/Dashboard', props: Record<string, unknown> = {}, url = '/admin') {
+function onPage(component: string, props: Record<string, unknown>, url: string) {
     vi.mocked(usePage).mockReturnValue({
         component,
         url,
@@ -158,301 +31,66 @@ function onPage(component = 'Halogen/Dashboard', props: Record<string, unknown> 
     } as unknown as ReturnType<typeof usePage>);
 }
 
-beforeEach(() => {
-    request.mockClear();
-    vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-    onPage();
-});
-
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
 });
 
-describe('a screen', () => {
-    it('draws each part by its type, at its width, with the data of its own URL', async () => {
-        render(<ScreenView view={view} place="page" />);
-        const desk = await screen.findByRole('region', { name: 'Desk' });
-        expect(await within(desk).findByText('Waiting for a reviewer')).toBeTruthy();
-        expect(within(desk).getByRole('heading', { level: 2, name: 'Desk' })).toBeTruthy();
-        expect(screen.getByText('wait').tagName).toBe('STRONG');
-        expect(document.querySelector('img')).toBeNull();
-        expect(screen.queryByRole('link', { name: 'elsewhere' })).toBeNull();
-        expect(screen.getByRole('link', { name: 'here' }).getAttribute('href')).toBe('/admin/posts');
-        expect(screen.getByText("You don't have access to this part")).toBeTruthy();
-        expect(request.mock.calls.map(([call]) => call.url).sort()).toEqual([
-            '/admin/screens/s1/0',
-            '/admin/screens/s1/2',
-        ]);
-    });
-
-    it('names the record of a part under its heading, or in place of one', async () => {
-        const { resource } = table({});
-        const record = { id: 58, $title: 'Rust in production', title: 'Rust' };
-        const infolist = { columns: {}, components: [] };
-        answers['/admin/screens/s1/6'] = () =>
-            ({
-                type: 'record',
-                record: { resource: { ...resource, infolist }, record, entryUrls: {} },
-            }) as unknown as ScreenPartData;
-        const shown = { type: 'record' as const, dataUrl: '/admin/screens/s1/6' };
-        const parts = [shown, { ...shown, heading: 'In review' }];
-        render(<ScreenView view={{ ...view, parts }} place="page" />);
-        const [named, headed] = [
-            await screen.findByRole('region', { name: 'Rust in production' }),
-            screen.getByRole('region', { name: 'In review' }),
-        ];
-        expect(within(named).getByRole('heading', { level: 2, name: 'Rust in production' })).toBeTruthy();
-        expect(within(headed).getByRole('heading', { level: 2, name: 'In review' })).toBeTruthy();
-        expect(await within(headed).findByText('Rust in production')).toBeTruthy();
-    });
-
-    it('pages a table in place, by its own URL, and opens the list with its query', async () => {
-        const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
-        render(<ScreenView view={{ ...view, parts: [view.parts[2]] }} place="page" />);
-        expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
-        // On the line of its heading, in the table's card.
-        const link = screen.getByRole('link', { name: 'Open the list' });
-        expect(link.getAttribute('href')).toBe('/admin/posts?tab=needs_review');
-        const card = link.closest('[data-halogen-card]')!;
-        expect(card.contains(screen.getByRole('heading', { name: 'To review' }))).toBe(true);
-        expect(card.contains(screen.getByRole('table'))).toBe(true);
-        fireEvent.click(screen.getByRole('button', { name: /Next/ }));
-        expect(await screen.findByRole('rowheader', { name: 'Async traits' })).toBeTruthy();
-        expect(request.mock.lastCall?.[0].url).toBe('/admin/screens/s1/2');
-        expect(Number(request.mock.lastCall?.[0].params.page)).toBe(2);
-        expect(visit).not.toHaveBeenCalled();
-        // The part's query names its tab, so the list's tabs stay on the list.
-        expect(screen.queryByRole('tablist')).toBeNull();
-    });
-
-    it("names the choice of a lens's filter at the lens's address", async () => {
-        const part = { type: 'table' as const, heading: 'Stale', dataUrl: '/admin/screens/s1/5' };
-        render(<ScreenView view={{ ...view, parts: [part] }} place="page" />);
-        expect((await screen.findAllByText(/Lan/)).length).toBeGreaterThan(0);
-        expect(request.mock.lastCall?.[0].url).toBe('/admin/posts/lenses/stale/filters/author/options');
-    });
-
-    it('names the pager of each table after its table, beside a page that has its own', async () => {
-        const featured = { ...view.parts[2], heading: 'Featured', dataUrl: '/admin/screens/s1/4' };
-        render(
-            <main>
-                <nav aria-label="Pagination" />
-                <ScreenView view={{ ...view, parts: [view.parts[2], featured] }} place="page" />
-            </main>,
-        );
-        expect(await screen.findByRole('navigation', { name: 'Page through To review' })).toBeTruthy();
-        expect(await screen.findByRole('navigation', { name: 'Page through Featured' })).toBeTruthy();
-        const { violations } = await axe.run(document.body, { runOnly: ['landmark-unique'] });
-        expect(violations).toEqual([]);
-    });
-
-    it('shows a part that failed to load with Try again, beside the others', async () => {
-        request.mockImplementationOnce(async () => {
-            throw new Error('down');
-        });
-        render(<ScreenView view={{ ...view, parts: [view.parts[0], view.parts[3]] }} place="page" />);
-        const failed = await screen.findByRole('alert');
-        expect(failed.textContent).toContain("Couldn't load this");
-        expect(screen.getByText("You don't have access to this part")).toBeTruthy();
-        fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
-        expect(await screen.findByText('Waiting for a reviewer')).toBeTruthy();
-    });
-
-    it('passes axe', async () => {
-        render(
-            <main>
-                <ScreenView view={view} place="page" />
-            </main>,
-        );
-        await screen.findByRole('rowheader', { name: 'Rust in production' });
-        const { violations } = await axe.run(document.body, {
-            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
-            rules: { 'color-contrast': { enabled: false } },
-        });
-        expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
-    });
-});
-
-describe("a screen's page", () => {
-    it('saves a screen of a conversation by its call, as a visit that opens the saved one', () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        render(<ScreenActions source={{ conversationId: 'c1', toolCallId: 't1' }} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        expect(post).toHaveBeenCalledWith(
-            '/admin/screens',
-            { source: { conversationId: 'c1', toolCallId: 't1' } },
-            expect.anything(),
-        );
-    });
-
-    it('lets a user who may no longer share a screen stop sharing it, and share none', async () => {
-        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        const { panel } = usePage().props;
-        onPage(undefined, { panel: { ...panel, assistant: { ...panel.assistant, canShareScreens: false } } });
-        const { unmount } = render(<ScreenActions saved={{ ...saved, shared: true }} />);
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Share with the team' }));
-        expect(patch).toHaveBeenCalledWith('/admin/screens/s1', { shared: false }, expect.anything());
-        unmount();
-
-        render(<ScreenActions saved={saved} />);
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        await screen.findByRole('menuitemcheckbox', { name: 'Pin to the sidebar' });
-        expect(screen.queryByRole('menuitemcheckbox', { name: 'Share with the team' })).toBeNull();
-    });
-
-    it("gives its owner the share, the pin, the title and the delete, and another user's a copy of it", async () => {
-        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        const { unmount } = render(<ScreenActions saved={saved} />);
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Pin to the sidebar' }));
-        expect(patch).toHaveBeenCalledWith('/admin/screens/s1', { pinned: true }, expect.anything());
-        unmount();
-
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        render(<ScreenActions saved={{ ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } }} />);
-        expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
-        expect(post).toHaveBeenCalledWith('/admin/screens', { copy: 's1' }, expect.anything());
-        expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-    });
-});
-
-describe("another user's screen", () => {
-    it("says in its header that its words are its owner's, as saved, and its figures the viewer's", () => {
-        const header = (shown: SavedScreen) => {
-            const described = { ...view, description: 'What waits' };
-            const [, props] = Show.layout({ view: described, saved: shown } as Parameters<typeof Show.layout>[0]);
-            return render(<p>{props.description}</p>).container.textContent;
-        };
-        const shared = { ...saved, isOwn: false, shared: true };
-        expect(header({ ...shared, owner: { id: 2, name: 'Grace' } })).toBe(
-            'What waitsBy Grace, saved Dec 17, 2026. You see only the data you have access to.',
-        );
-        cleanup();
-        expect(header(shared)).toContain('By a former user, saved Dec 17, 2026.');
-        cleanup();
-        expect(header(saved)).toBe('What waits');
-    });
-});
-
-describe('a screen in a conversation', () => {
-    it('opens as a page and saves by its call', async () => {
-        const post = vi
-            .spyOn(router, 'post')
-            .mockImplementation((_url, _data, options) => void options?.onSuccess?.({} as never));
-        render(<ScreenOutput view={{ ...view, parts: [view.parts[3]] }} conversation="c1" toolCall="t1" />);
-        expect(screen.getByRole('link', { name: 'Open as a page' }).getAttribute('href')).toBe('/admin/screens/s1');
-        expect(screen.queryByRole('button', { name: /Replace/ })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        expect(await screen.findByRole('button', { name: 'Screen saved' })).toBeTruthy();
-        expect(post).toHaveBeenCalledWith(
-            '/admin/screens',
-            { source: { conversationId: 'c1', toolCallId: 't1' } },
-            expect.anything(),
-        );
-    });
-
-    it("draws an answer's records as lines while its panel is narrow", async () => {
-        const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
-        render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
-        const title = await screen.findByText('Rust in production');
-        expect(title.closest('li')).toBeTruthy();
-        await act(() => vi.dynamicImportSettled());
-        expect(screen.queryByRole('table')).toBeNull();
-        expect(screen.getByRole('button', { name: /Next/ })).toBeTruthy();
-    });
-
-    it("keeps a wide answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
-        const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
-        render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
-        expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
-        await act(() => vi.dynamicImportSettled());
-        expect(screen.getByRole('columnheader', { name: 'Title' }).getAttribute('aria-sort')).toBe('none');
-        expect(within(screen.getByRole('columnheader', { name: 'Title' })).getByRole('button')).toBeTruthy();
-        expect(screen.getByRole('button', { name: /Next/ })).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Open as a page' })).toBeTruthy();
-        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Display' })).toBeNull();
-        expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
-        expect(screen.queryByRole('link', { name: 'Open the list' })).toBeNull();
-        // Under the answer's screen title, as the other parts' headings are, and below the panel's own heading.
-        expect(screen.getByRole('heading', { name: 'To review' }).tagName).toBe('H5');
-        cleanup();
-
-        render(<ScreenView view={{ ...view, parts: [part] }} place="page" />);
-        expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
-        await act(() => vi.dynamicImportSettled());
-        expect(screen.getByRole('heading', { name: 'To review' }).tagName).toBe('H2');
-        expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
-        expect(screen.getAllByRole('button', { name: 'Display' }).length).toBeGreaterThan(0);
-        expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Open the list' })).toBeTruthy();
-    });
-
-    it('keeps its title alone while the page shows its screen, opened or saved', () => {
-        onPage('Halogen/Screens/Show', { source: { conversationId: 'c1', toolCallId: 't1' }, view });
-        const { rerender } = render(<ScreenOutput view={view} conversation="c1" toolCall="t1" />);
-        const answer = screen.getByRole('region', { name: 'Review desk' });
-        expect(within(answer).getByRole('heading', { name: 'Review desk' })).toBeTruthy();
-        expect(within(answer).queryByRole('link', { name: 'Open as a page' })).toBeNull();
-        expect(within(answer).queryByRole('button', { name: 'Save' })).toBeNull();
-        expect(request).not.toHaveBeenCalled();
-        rerender(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
-        expect(screen.getByRole('link', { name: 'Open as a page' })).toBeTruthy();
-
-        vi.spyOn(router, 'post').mockImplementation(
-            (_url, _data, options) => void options?.onSuccess?.({ url: '/admin/screens/s2' } as never),
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        onPage(
-            'Halogen/Screens/Show',
-            { saved: { ...saved, id: 's2', url: '/admin/screens/s2' }, view },
-            '/admin/screens/s2',
-        );
-        rerender(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
-        expect(screen.queryByRole('link', { name: 'Open as a page' })).toBeNull();
-        expect(screen.getByRole('heading', { name: 'Review desk' })).toBeTruthy();
-    });
-
-    it('stays whole while the page that shows its screen lies under the panel', () => {
-        const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-        onPage('Halogen/Screens/Show', { source: { conversationId: 'c1', toolCallId: 't1' }, view });
-        render(<ScreenOutput view={view} conversation="c1" toolCall="t1" />);
-        expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
-        width.mockRestore();
-    });
-
-    it("replaces the parts of the user's screen whose page shows", () => {
-        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        onPage('Halogen/Screens/Show', { saved, view });
-        render(<ScreenOutput view={{ ...view, parts: [view.parts[3]] }} conversation="c1" toolCall="t2" />);
-        fireEvent.click(screen.getByRole('button', { name: 'Replace Review desk' }));
-        expect(patch).toHaveBeenCalledWith(
-            '/admin/screens/s1',
-            { source: { conversationId: 'c1', toolCallId: 't2' } },
-            expect.objectContaining({ preserveScroll: true }),
-        );
-    });
+it('keeps its title alone in the conversation once the page shows what it saved', () => {
+    const view = { title: 'Review desk', url: '/admin/screens/s1', parts: [] };
+    onPage('Halogen/Dashboard', {}, '/admin');
+    vi.spyOn(router, 'post').mockImplementation(
+        (_url, _data, options) => void options?.onSuccess?.({ url: '/admin/screens/s2' } as never),
+    );
+    const { rerender } = render(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    onPage('Halogen/Screens/Show', { saved: { id: 's2', isOwn: true }, view }, '/admin/screens/s2');
+    rerender(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
+    expect(screen.queryByRole('link', { name: 'Open as a page' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Review desk' })).toBeTruthy();
 });
 
 describe('a card in an AI client', () => {
-    const still = table({});
-    still.resource.table.columns = [
-        {
-            component: 'TextColumn',
-            name: 'title',
-            label: 'Title',
-            sortable: false,
-            searchable: false,
-            toggleable: false,
+    const table = {
+        resource: {
+            slug: 'posts',
+            modelLabel: 'post',
+            pluralModelLabel: 'posts',
+            navigationLabel: 'Posts',
+            recordRouteKeyName: 'id',
+            recordTitleAttribute: 'title',
+            form: { columns: {}, components: [] },
+            table: {
+                columns: [{ component: 'TextColumn', name: 'title', label: 'Title' }],
+                filters: [],
+                recordActions: [],
+                toolbarActions: [],
+                headerActions: [],
+            },
         },
-    ];
-    still.paginated = false;
+        records: {
+            data: ['Rust in production', 'Lifetimes in practice'].map((title, id) => ({ id, title })),
+            current_page: 1,
+            from: 1,
+            to: 2,
+            per_page: 2,
+            last_page: 2,
+            total: 3,
+            links: [],
+        },
+        can: {},
+        recordActions: {},
+        paginated: false,
+        query: { search: '', searchColumns: {}, sort: [], filters: {}, page: 1, perPage: 2 },
+    } as unknown as TableWidgetData;
+    const answers: Record<string, ScreenPartData> = {
+        '0': { type: 'table', table },
+        '1': { type: 'stats', stats: { stats: [{ label: 'Waiting', value: 3 }] } },
+    };
+    beforeEach(() => {
+        const request = async ({ url }: { url: string }) => ({ data: JSON.stringify(answers[url]) });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+    });
     const answer: McpScreen = {
         v: 'a1',
         readAt: '2026-12-17T08:00:00Z',
@@ -462,11 +100,10 @@ describe('a card in an AI client', () => {
             url: 'https://forge.test/admin/posts?tab=needs_review',
             parts: [{ type: 'table', dataUrl: '0' }],
         },
-        data: { '0': { type: 'table', table: still } },
+        data: { '0': { type: 'table', table } },
     };
 
     it('shows the records, how many there are, when they were read and one way to the panel', async () => {
-        answers['0'] = () => ({ type: 'table', table: still });
         const { container } = render(<McpScreenCard answer={answer} isStale={false} />);
         expect(await screen.findByText('Rust in production')).toBeTruthy();
         expect(
@@ -479,8 +116,6 @@ describe('a card in an AI client', () => {
     });
 
     it("says a table's range beside its heading, once", async () => {
-        answers['0'] = () => ({ type: 'table', table: still });
-        answers['1'] = () => ({ type: 'stats', stats: { stats: [{ label: 'Waiting', value: 3 }] } });
         const parts = [{ type: 'table' as const, heading: 'No reviewer', dataUrl: '0' }];
         const stats = { type: 'stats' as const, dataUrl: '1' };
         const several: McpScreen = {

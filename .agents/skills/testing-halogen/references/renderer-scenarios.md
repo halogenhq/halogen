@@ -30,6 +30,7 @@ Look for the scenario in the suites first. Add to it before you write another.
 | `runPalette` | The command palette |
 | `runPages` | What a record's page and a dashboard have around their content, and a page that fails |
 | `runAccounts` | The pages on which a user logs in, confirms, consents and keeps their account, and a page with the host's form |
+| `runAssistant` | The assistant beside a page: messages, answers, proposals, conversations and screens |
 
 Each renderer binds a suite in `src/conformance/<area>.test.ts`, which holds one call. `src/test/mount-scene` gives the `mount` that they all share: it draws a scene with the renderer's components on a page without a server. A suite that you add gets a binding in all three, an export in `src/index.ts` and a row in the package's README and in `docs/shared/index.md`.
 

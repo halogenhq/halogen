@@ -3,6 +3,7 @@
 
 export { runAccounts, type AccountsOptions } from './accounts';
 export { runActions, type ActionsOptions } from './actions';
+export { runAssistant, type AssistantOptions } from './assistant';
 export { runColumns, type ColumnsOptions } from './columns';
 export { runCorpus, type CorpusOptions } from './corpus';
 export { runDates, type DatesOptions } from './dates';

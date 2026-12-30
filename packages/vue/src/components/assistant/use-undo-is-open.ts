@@ -11,7 +11,9 @@ export function useUndoIsOpen(summary: () => ToolSummary | undefined) {
     const now = ref(Date.now());
     watchPostEffect((onCleanup) => {
         if (!undo.value) return;
-        const timer = setTimeout(() => (now.value = Date.now()), undoTimeLeft(undo.value, Date.now()));
+        const end = Date.parse(undo.value.expiresAt);
+        // A timer may run a millisecond early by the clock, which would leave the Undo open for good.
+        const timer = setTimeout(() => (now.value = end), undoTimeLeft(undo.value, Date.now()));
         onCleanup(() => clearTimeout(timer));
     });
     return computed(() => !!undo.value && undoTimeLeft(undo.value, now.value) > 0);

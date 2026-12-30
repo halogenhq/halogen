@@ -11,7 +11,9 @@ export function useUndoIsOpen(summary: () => ToolSummary | undefined): Current<b
     let now = $state(Date.now());
     $effect(() => {
         if (!undo) return;
-        const timer = setTimeout(() => (now = Date.now()), undoTimeLeft(undo, Date.now()));
+        const end = Date.parse(undo.expiresAt);
+        // A timer may run a millisecond early by the clock, which would leave the Undo open for good.
+        const timer = setTimeout(() => (now = end), undoTimeLeft(undo, Date.now()));
         return () => clearTimeout(timer);
     });
     return {

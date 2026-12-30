@@ -94,7 +94,7 @@
             {#if messages.length > 0}
                 <NameTip name={t('assistant.new')}>
                     {#snippet render({ props, state, children })}
-                        <Button variant="ghost" size="icon-sm" disabled={reading} {...props} onclick={startOver}>
+                        <Button variant="ghost" size="icon-sm" disabled={reading} focusableWhenDisabled {...props} onclick={startOver}>
                             {@render children?.(state)}
                         </Button>
                     {/snippet}
