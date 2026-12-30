@@ -168,7 +168,7 @@ func Sharing(entries []Entry, operation schema.Operation) []Entry {
 	for i, entry := range shared {
 		if from, ok := rendered[entry.Name]; ok {
 			shared[i].State, shared[i].Trend, shared[i].Translatable = from.State, nil, from.Translatable
-			shared[i].Relations, shared[i].RelatedColumn = from.Relations, from.RelatedColumn
+			shared[i].Relations = from.Relations
 		}
 	}
 
