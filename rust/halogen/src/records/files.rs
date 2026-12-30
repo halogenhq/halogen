@@ -597,7 +597,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::entries::{FileEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
+    use crate::entries::{EntryRelation, FileEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
     use crate::form::{Fieldset, FileUpload, Form, Repeater, TextInput};
     use crate::model_column::fixtures::{Comment, Post};
 
@@ -628,7 +628,8 @@ mod tests {
 
     #[test]
     fn a_place_names_a_file_among_the_entries() {
-        let infolist = Infolist::<Post>::new().components((
+        let relations = [EntryRelation::records(Post::comments, "comments", |_| &[])];
+        let infolist = Infolist::with_relations(relations).components((
             TextEntry::new(Post::TITLE),
             ImageEntry::new(Post::BODY).alt("Cover").disk("local"),
             FileEntry::new(Post::TAGS).disk("local"),

@@ -392,7 +392,10 @@ impl Described<'_> {
     }
 
     fn file(&self, places: &[String]) -> Operation {
-        let mut operation = self.operation("files.read", format!("Download a file of one of the {}", self.slug));
+        let mut operation = self.operation(
+            &format!("{FILES}.read"),
+            format!("Download a file of one of the {}", self.slug),
+        );
         let places: Vec<String> = places.iter().map(|place| format!("`{place}`")).collect();
         let description = format!(
             "The field that holds the file: {}. A position from 0 follows a field that lists its files, as in \
