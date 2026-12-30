@@ -7,6 +7,7 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | Bug | Who meets it | Size | Phase |
 |---|---|---|---|
 | The sidebar's top fade stays once its list no longer scrolls | Someone who scrolls the open sidebar in Chrome and then closes groups until the list fits reads its first item greyed until the page reloads. Chromium keeps a finished scroll animation when its scroller has nothing left to scroll | S | |
+| In Safari, a page opened while the dashboard still loads may take the dashboard's address | Someone who opens a page before the widgets have loaded, and then reloads or copies the address. The browser suite saw it once in WebKit, on The Forge's posts, and [#1433](https://github.com/halogenhq/halogen/pull/1433) makes the scenario wait. The cause isn't known: reproduce it first, then fix it in the renderers or ask Inertia | S | |
 
 ## Features
 
@@ -14,6 +15,7 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 |---|---|---|---|
 | Sort by a related total with the framework's own filtered aggregate, in Rust | A list on SQLite sorts slowly by a sum, an average, a maximum or a minimum of a related resource with soft deletes, once it has thousands of records. Laravel Rust orders by a filtered count alone, and [rust#1536](https://github.com/laravel/rust-framework/issues/1536), which asked for the others, closed as not planned. If they come, Halogen's own subquery in `RelationFact::total` goes. The Forge would use it for what each writer was paid | S | |
 | The HTTP API serves a record's private file to whoever may view the record | A script reads the path of an image or a file on a private disk, and has nowhere to download it. Until then the application adds a route of its own, which takes the record's key, asks the token and the policy and answers with the file, as the HTTP API page shows. `representation` can't sign a link, since it gets no context in Go and can't await in Rust | M | |
+| Firefox in the night's report | A fault that shows in Firefox alone reaches its users, as the cut values of a select column did ([#1393](https://github.com/halogenhq/halogen/pull/1393)), since the support policy has Firefox tried by hand. Running `reflow.spec.ts` and `joined-controls.spec.ts` against The Forge, beside WebKit and outside the check that a release waits for, would find it. To decide: whether the night takes the time | S | |
 
 ## Refused
 
