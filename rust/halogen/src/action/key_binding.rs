@@ -40,7 +40,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     }
 }
 
-// No shortcut runs a bulk action, which needs a selection.
+// No shortcut runs a bulk action, which needs a selection, so its bindings clash with none.
 pub(crate) fn resource_problems(
     name: &str,
     table: &schema::Table,
@@ -49,13 +49,6 @@ pub(crate) fn resource_problems(
 ) -> Vec<String> {
     let list = [&table.record_actions[..], &table.header_actions[..], &headers.index[..]];
     let mut problems = clashes(name, list, &[]);
-    for action in actions(&table.toolbar_actions).filter(|action| !action.key_bindings.is_empty()) {
-        problems.push(format!(
-            "{name}'s bulk action `{}` has key bindings, which no shortcut runs: a bulk action runs on the selected \
-             records, so remove them",
-            action.name,
-        ));
-    }
     let neighbours = if has_record_navigation {
         &RECORD_KEY_BINDINGS[..]
     } else {
@@ -213,7 +206,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bulk_action_takes_no_binding() {
+    fn a_bulk_actions_binding_clashes_with_none() {
         let table = schema::Table {
             record_actions: vec![action("publish", [KeyBinding::primary(Key::P).shift()])],
             toolbar_actions: vec![
@@ -222,13 +215,7 @@ mod tests {
             ],
             ..schema::Table::default()
         };
-        assert_eq!(
-            resource_problems("PostResource", &table, &PageHeaders::default(), true),
-            [
-                "PostResource's bulk action `publish-selected` has key bindings, which no shortcut runs: a bulk action \
-              runs on the selected records, so remove them"
-            ]
-        );
+        assert!(resource_problems("PostResource", &table, &PageHeaders::default(), true).is_empty());
     }
 
     #[test]

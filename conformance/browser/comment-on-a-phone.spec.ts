@@ -38,7 +38,10 @@ test("a status that the card edits stands on its label's line", async ({ page })
             const { top, bottom } = range.getBoundingClientRect();
             return (top + bottom) / 2;
         };
-        const text = document.createTreeWalker(value, NodeFilter.SHOW_TEXT).nextNode()!;
+        // A renderer may leave blank text nodes before the value's own, and those have no box.
+        const text = document.createTreeWalker(value, NodeFilter.SHOW_TEXT, (node) =>
+            node.nodeValue!.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+        ).nextNode()!;
         return Math.abs(middle(text) - middle(value.previousElementSibling!));
     });
     expect(apart).toBeLessThanOrEqual(1);

@@ -1,7 +1,9 @@
+/** @module @internal */
+
 // `@halogenhq/core/error-page`: what the page of a failed visit says, and where it leads on.
 
 import type { ErrorDenial, NavigationItem, PageError, SharedProps } from './contract.gen';
-import { describeError, errorDescription, UNEXPLAINED_DENIAL } from './errors';
+import { describeError, errorDescription, isUnexplained } from './errors';
 import type { Translator } from './i18n';
 import { isMember } from './member';
 import { matches, navigationItems } from './navigation';
@@ -31,7 +33,7 @@ export function errorParts(t: Translator, { error, denial, description, requestI
     if (description !== undefined || !denial) {
         return [{ text: description ?? errorDescription(t, error), isCode: false }];
     }
-    return denialParts(t, denial, error.message === UNEXPLAINED_DENIAL ? '' : error.message);
+    return denialParts(t, denial, isUnexplained(error) ? '' : error.message);
 }
 
 // What the policy hides, or the policy's own message, then the method to check, which is set as code. The server names

@@ -84,29 +84,43 @@ trait TakesOptions
         };
     }
 
-    /** @return list<string|Closure> */
+    /**
+     * @internal
+     *
+     * @return list<string|Closure>
+     */
     public function validationRules(): array
     {
         return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), $this->offered()];
     }
 
+    /** @internal */
     public function defaults(): array
     {
         return parent::defaults() + ($this->isMultiple() ? [$this->name() => []] : []);
     }
 
-    /** @return list<never>|null */
+    /**
+     * @internal
+     *
+     * @return list<never>|null
+     */
     public function blank(): ?array
     {
         return $this->isMultiple() ? [] : null;
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         return $this->isMultiple() && is_array($value) ? array_map(self::text(...), array_values($value)) : $value;
     }
 
-    /** A list keeps each value as its option declares it, so that the numbers of a list stay numbers. */
+    /**
+     * A list keeps each value as its option declares it, so that the numbers of a list stay numbers.
+     *
+     * @internal
+     */
     public function dehydrate(mixed $value): mixed
     {
         if (! is_array($value)) {

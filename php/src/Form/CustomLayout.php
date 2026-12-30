@@ -36,6 +36,7 @@ final class CustomLayout extends Layout implements DrawnByHost
         return $this;
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

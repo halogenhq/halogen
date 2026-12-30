@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import { isBlankText } from './whitespace';
 import type { FilterValue, QueryBuilderProps, QueryConstraint, QueryOperator } from './contract.gen';
 import type { MessageKey } from './i18n';
@@ -14,7 +16,7 @@ export type OrGroups = { or: Group[] };
 export type Group = (Rule | OrGroups)[];
 
 // A month is `YYYY-MM`.
-export type ValueKind = 'none' | 'text' | 'number' | 'date' | 'month' | 'year' | 'range' | 'options';
+type ValueKind = 'none' | 'text' | 'number' | 'date' | 'month' | 'year' | 'range' | 'options';
 
 export function isOr(item: Rule | OrGroups): item is OrGroups {
     return 'or' in item;

@@ -7,7 +7,7 @@ use laravel::auth::Authenticatable;
 use laravel::mail::{self, Address};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::time::{Timestamp, ZonedDateTimeArithmetic};
+use laravel::time::{ExactDuration, Timestamp};
 use laravel::{cache, hash};
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +53,7 @@ struct StoredCode {
 /// A panel's email authentication: a code mailed to the user each time the challenge opens, which
 /// lasts 4 minutes.
 pub struct EmailAuthentication<U> {
-    code_expiry: ZonedDateTimeArithmetic,
+    code_expiry: ExactDuration,
     user: PhantomData<fn() -> U>,
 }
 
@@ -82,7 +82,7 @@ impl<U: HasEmailAuthentication> EmailAuthentication<U> {
     }
 
     /// Makes a code last `expiry`, such as `10.minutes()`, rather than 4 minutes.
-    pub fn code_expiry(mut self, expiry: impl Into<ZonedDateTimeArithmetic>) -> Self {
+    pub fn code_expiry(mut self, expiry: impl Into<ExactDuration>) -> Self {
         self.code_expiry = expiry.into();
         self
     }
@@ -141,7 +141,7 @@ where
             cache::put(&key, &stored, expiry).await
         })
         .await?;
-        let minutes = crate::time::exact(self.code_expiry).as_secs().div_ceil(60);
+        let minutes = self.code_expiry.as_secs().div_ceil(60);
         let minutes = u32::try_from(minutes).unwrap_or(u32::MAX);
         let reader = Reader::of(challenge.user).await?;
         mail::to(challenge.user)

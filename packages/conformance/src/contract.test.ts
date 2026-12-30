@@ -26,7 +26,10 @@ const caseSchema = pathToFileURL(join(corpus, 'case.schema.json')).href;
 ajv.addSchema(json(join(corpus, 'case.schema.json')) as object, caseSchema);
 
 function problems(errors: ErrorObject[] | null | undefined): string[] {
-    return (errors ?? []).map((error) => `${error.instancePath || '/'} ${error.message} (${error.schemaPath})`);
+    return (errors ?? []).map(({ instancePath, message, params, schemaPath }) => {
+        const property: string | undefined = params.additionalProperty ?? params.unevaluatedProperty;
+        return `${instancePath || '/'} ${message}${property ? `: '${property}'` : ''} (${schemaPath})`;
+    });
 }
 
 // `ref` is a contract file's definition, such as `schema.schema.json#/$defs/Form`, or the case schema's URL.

@@ -1,0 +1,95 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin who hands a post over to someone who isn't on the staff yet invites them from Change author: the select's modal shows the staff's own create form, a save without an email is refused, the invited colleague comes back as the choice, and the run takes it. An editor may hand the post over and invites nobody, a contributor is refused with the action's own message, and a field that the modal doesn't have opens nothing.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/option-form",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "heading": "Create staff member", "resource": "staff", "resourceUrl": "/admin/forge/staff", "record": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/option-form",
+                "json": { "name": "Thu Ha", "role": "author" }
+            },
+            "response": { "status": 422, "json": { "errors": { "email": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/option-form",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "name": "Thu Ha", "email": "thu.ha@example.com", "role": "author" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "option": { "value": { "$capture": "writer" }, "label": "Thu Ha", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/change-author",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "user_id": "{writer}" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/option-form",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/option-form",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "persona": "editor",
+                "json": { "name": "Bao Tran", "email": "bao.tran@example.com", "role": "author" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/actions/change-author/fields/user_id/option-form",
+                "persona": "contributor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403, "json": { "message": "Biên tập viên chuyển giao bài viết" } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/title/option-form",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

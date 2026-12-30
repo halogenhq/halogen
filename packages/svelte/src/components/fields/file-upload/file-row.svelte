@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { FileUpload } from '@halogenhq/core';
+    import type { FileItemValue } from '@halogenhq/core/files';
     import XIcon from '@lucide/svelte/icons/x';
     import { SortableButtons, SortableHandle, SortableItem } from '@/components/fields/sortable';
     import type { FileOpeners } from '@/components/files/use-file-viewer.svelte';
@@ -7,7 +8,6 @@
     import { useTranslator } from '@/lib/i18n';
     import FileBox from './file-box.svelte';
     import FileItem from './file-item.svelte';
-    import type { FileItemValue } from './files';
 
     let {
         item,

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator chooses a comment's post from the posts' own table: the select says that it opens, and the field's table endpoint answers the posts' schema without its actions, the page of The Forge's posts that the table's search finds, and the option that each one writes. A story of The Anvil is in no page, and a select that opens no table refuses one.",
+    "description": "A moderator chooses a comment's post from the posts' own table: the select says that it opens, and the field's table endpoint answers the posts' schema without its actions, the page of The Forge's posts that the table's search finds, and the option that each one writes. The table sorts and filters as the posts' list does. A story of The Anvil is in no page, and a select that opens no table refuses one.",
     "persona": "moderator",
     "steps": [
         {
@@ -48,6 +48,25 @@
                     "records": { "data": [{ "id": 9, "title": "Property-based testing in practice", "$etc": true }], "total": 1, "$etc": true },
                     "options": [{ "value": "9", "label": "Property-based testing in practice" }],
                     "query": { "search": "property practice", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/fields/post_id/table",
+                "query": { "search": "property", "sort": "-title", "filter[stage][]": "ready" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "options": [
+                        { "value": "57", "label": "The case for property-based testing" },
+                        { "value": "9", "label": "Property-based testing in practice" },
+                        { "value": "33", "label": "Lessons from a year of property-based testing" }
+                    ],
                     "$etc": true
                 }
             }

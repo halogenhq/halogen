@@ -135,7 +135,7 @@ final class HttpCase
         $query = array_map($this->text(...), (array) ($step->query ?? []));
         $url = $this->absolute($path).($query === [] ? '' : '?'.http_build_query($query));
         $headers = $this->headers($step);
-        $form = array_map($this->text(...), (array) ($step->form ?? []));
+        $form = array_map(fn (mixed $value): string => $this->matcher->filled($this->text($value)), (array) ($step->form ?? []));
         $json = isset($step->json) ? $this->matcher->filledJson($step->json) : null;
         if (isset($step->passkey)) {
             $json = (object) [...(array) $json, 'credential' => $step->passkey === 'create' ? $this->authenticator->create($this->answered) : $this->authenticator->get($this->answered)];
@@ -327,7 +327,12 @@ final class HttpCase
                 default => $this->matcher->problems($value, implode(', ', $held), "the header {$name}"),
             }];
         }
-        if (isset($expected->redirect)) {
+        if (($expected->redirect ?? null) instanceof stdClass) {
+            [$url, $query] = [...explode('?', (string) $response->headers->get('Location'), 2), ''];
+            parse_str($query, $parameters);
+            $location = (object) ['url' => $url, 'query' => (object) $parameters];
+            $problems = [...$problems, ...$this->matcher->problems($expected->redirect, $location, 'redirect')];
+        } elseif (isset($expected->redirect)) {
             $location = (string) $response->headers->get('Location');
             $redirect = $this->matcher->filled($this->text($expected->redirect));
             if ($this->relative($location) !== $redirect && $location !== $redirect) {

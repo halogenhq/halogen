@@ -1,19 +1,6 @@
 ---
 title: Access Tokens
 description: Let users create tokens for their scripts and AI apps, limit what each token may do, and revoke them.
-type: how-to
-related:
-  - ai-and-api/oauth
-  - ai-and-api/mcp-server
-  - ai-and-api/http-api
-  - users/profile
-  - reference/events
-prerequisites:
-  - ai-and-api/index
-api:
-  rust: halogen::ai::Grant
-  go: halogenhq.dev/halogen/ai.Grant
-  php: Halogen\Ai\Grant
 ---
 
 ## Introduction
@@ -223,6 +210,26 @@ A token works only in the panel where it was created, even if two panels share t
 
 :::warning
 If you :rust[move a panel to another path or domain]:go[move a panel to another path or domain]:php[change the ID of a panel], its tokens stop working. Update the `panel` column at the same time, or ask your users to create other tokens.
+:::
+
+:::rust
+A token from before 0.5 has no panel, and every panel refuses it. Fill in the panel that created it, only for the tokens that you are sure about:
+
+```sql
+UPDATE halogen_access_tokens SET panel = '/admin' WHERE id IN ('01jf8z7w2m3k4q5r6s7t8v9w0x', '01jf8z7w2m3k4q5r6s7t8v9w0y');
+```
+
+Revoke the others, and ask their owners to create new ones.
+:::
+
+:::go
+A token from before 0.5 has no panel, and every panel refuses it. Fill in the panel that created it, only for the tokens that you are sure about:
+
+```sql
+UPDATE halogen_access_tokens SET panel = '/admin' WHERE id IN ('01jf8z7w2m3k4q5r6s7t8v9w0x', '01jf8z7w2m3k4q5r6s7t8v9w0y');
+```
+
+Revoke the others, and ask their owners to create new ones.
 :::
 
 ## Changing the lifetime and prefix

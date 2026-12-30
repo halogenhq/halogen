@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Form\ChoosesRecords;
@@ -51,7 +52,8 @@ final readonly class RelatedRecords
         return function (string $attribute, mixed $value, Closure $fail) use ($field, $record, $form): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
             $keys = self::keys($value);
-            $type = self::type($field, $form->current());
+            $type = $form->current($field->dependsOn()[0] ?? '');
+            $type = is_string($type) ? $type : null;
             $offered = $field->relatedRecords($type);
             // The record keeps one that left the user's reach, and the type and the key of a polymorphic relation make one choice.
             $kept = array_filter($form->kept, fn (array $held): bool => $type === self::type($field, $held));
@@ -172,7 +174,7 @@ final readonly class RelatedRecords
     {
         $key = $record->getAttribute($offered->key);
         $value = is_scalar($key) || $key instanceof \Stringable ? (string) $key : '';
-        $title = $this->values->attributes($record, [$offered->title])[$offered->title] ?? null;
+        $title = $this->values->text($record, $offered->title);
         $settings = $offered->settings;
 
         return new SelectOption(
@@ -246,15 +248,11 @@ final readonly class RelatedRecords
         if ($settings->query !== null) {
             $query = Conditions::narrowed($query, $settings->query);
         }
-        $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
         $terms = ListSearch::terms($search ?? '');
-        $inTrigrams = $terms === [] ? [] : ListSearch::inTrigrams($resource->ownTable());
-        foreach ($terms as $term) {
-            $query->where(function (Builder $query) use ($names, $term, $inTrigrams): void {
-                foreach ($names as $name) {
-                    Dialect::whereContains($query, $name, $term, 'or', byTrigrams: in_array($name, $inTrigrams, true));
-                }
-            });
+        if ($terms !== []) {
+            $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
+            $columns = array_map(fn (string $name): Column => new Column($offered->model, $name), $names);
+            ListSearch::within($resource, $query, ListTable::inLanguages($columns), $terms, ListSearch::inTrigrams($resource->ownTable()));
         }
         $route = $query->getModel()->getRouteKeyName();
         if ($settings->ignoresRecord && $record !== null && Conditions::takesKey($query->getModel(), $route, $record)) {
@@ -270,7 +268,7 @@ final readonly class RelatedRecords
      */
     private function sorted(OfferedRecords $offered, Builder $query): Builder
     {
-        Dialect::orderBy($query, $offered->title, SortDirection::Ascending);
+        Dialect::orderBy($query, ListTable::inLanguage(new Column($offered->model, $offered->title))->name(), SortDirection::Ascending);
 
         return $query->orderBy($query->getModel()->getQualifiedKeyName());
     }

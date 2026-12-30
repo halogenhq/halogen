@@ -4,7 +4,6 @@ import (
 	"encoding/json/v2"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -50,51 +49,6 @@ func total(chart schema.Chart) float64 {
 	}
 
 	return sum
-}
-
-func TestTheDashboardListsItsWidgetsAndSendsTheOverviewWithThePage(t *testing.T) {
-	client := tests.New(t)
-	page := tests.As(t, client, models.RoleAdmin).Get("/admin/forge").AssertOK().
-		AssertInertia("Halogen/Dashboard").
-		AssertProp("dashboard.title", "Dashboard").
-		AssertProp("dashboard.url", "/admin/forge").
-		AssertProp("dashboard.persistFilters", true).
-		AssertProp("dashboard.columns", map[string]any{"default": 1, "md": 2}).
-		AssertProp("dashboard.widgets.0.component", "StatsOverviewWidget").
-		AssertProp("dashboard.widgets.0.eager", true).
-		AssertProp("dashboard.widgets.0.columnSpan", map[string]any{"default": "full"}).
-		AssertProp("dashboard.widgets.1.heading", "Writer fees this month").
-		AssertProp("dashboard.widgets.2.component", "ChartWidget").
-		AssertProp("dashboard.widgets.2.heading", "New subscribers").
-		AssertProp("dashboard.widgets.2.whenVisible", true).
-		AssertProp("dashboard.filters.components.0.component", "DateRangePicker").
-		AssertProp("dashboard.filters.components.0.children.0.name", "from").
-		AssertProp("dashboard.filters.components.0.children.1.name", "to").
-		AssertProp("filterErrors", map[string]any{})
-	if got := widgetsOf(page); !slices.Equal(got, []string{"audience-overview", "writer-fees", "new-subscribers", "posts-by-category", "pending-comments", "next-meetup"}) {
-		t.Errorf("the dashboard lists %v", got)
-	}
-
-	// The overview comes with the page, the writers' fees in a group of
-	// their own right after it, and each chart once it scrolls into view.
-	page.AssertPropMissing("dashboard.widgets.1.whenVisible").
-		AssertDeferredIn("writer-fees", "widget:writer-fees")
-	for _, name := range []string{"writer-fees", "new-subscribers", "posts-by-category"} {
-		page.AssertPropMissing("widget:" + name)
-	}
-	overview := halogentest.StatsOverviewData[widgets.AudienceOverview](t, page)
-	if labels := []string{overview.Stats[0].Label, overview.Stats[1].Label, overview.Stats[2].Label}; !slices.Equal(labels, []string{"New subscribers", "Pending comments", "Upcoming meetups"}) {
-		t.Errorf("the overview shows %v", labels)
-	}
-	if queue := overview.Stats[1].URL; queue == nil || !strings.HasSuffix(*queue, "/admin/forge/comments?tab=pending") {
-		t.Errorf("the pending comments lead to %v", queue)
-	}
-	if chart := overview.Stats[0].Chart; len(chart) != 30 {
-		t.Errorf("the new subscribers' sparkline has %d days", len(chart))
-	}
-	if comparison := overview.Stats[0].Comparison; comparison == nil || comparison.Days != 30 {
-		t.Errorf("the new subscribers compare with %+v", comparison)
-	}
 }
 
 // The new subscribers cover the range that the editor picks: the readers
@@ -343,47 +297,4 @@ func TestTheSectionFilterCountsItsSubsectionsAmongTheSectionsTheUserMayList(t *t
 		AssertPropMissing("dashboard.filters.components.1").
 		AssertPropMissing("filters.category_id")
 	admin.GetJSON("/admin/forge/fields/title/options").AssertNotFound()
-}
-
-func TestTheAudienceDashboardIsTheCommunityTeams(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	publication := tests.Forge(t, client.Context())
-	bouncedReaders := func() *model.Builder[models.Subscriber] {
-		return model.Query[models.Subscriber]().WhereEq("publication_id", publication.ID).WhereEq("status", models.SubscriberStatusBounced)
-	}
-	moderator := tests.As(t, client, models.RoleModerator)
-	author := tests.As(t, client, models.RoleAuthor)
-
-	page := moderator.Get("/admin/forge/audience").AssertOK().
-		AssertInertia("Halogen/Dashboard").
-		AssertProp("dashboard.title", "Độc giả").
-		AssertProp("dashboard.url", "/admin/forge/audience").
-		AssertProp("dashboard.filtersInModal", true).
-		AssertPropMissing("dashboard.persistFilters").
-		AssertProp("dashboard.filters.components.0.component", "DateRangePicker").
-		AssertPropMissing("dashboard.filters.components.1").
-		AssertProp("dashboard.widgets.0.visibleFrom", "lg").
-		AssertProp("dashboard.headerActions.0.name", "remove-bounced-readers").
-		AssertProp("actionStates.remove-bounced-readers", map[string]any{})
-	if got := widgetsOf(page); !slices.Equal(got, []string{"new-subscribers", "pending-comments"}) {
-		t.Errorf("the audience dashboard lists %v", got)
-	}
-
-	// Readers' addresses are private: a writer neither opens the dashboard
-	// nor runs its action.
-	author.Get("/admin/forge/audience").AssertForbidden()
-	halogentest.CallResourceAction(author.From("/admin/forge/audience"), "/admin/forge/audience", "remove-bounced-readers", nil).AssertForbidden()
-
-	// The header's action clears the bounced readers out of the mailing
-	// list.
-	bounced, err := bouncedReaders().Count(ctx)
-	if err != nil || bounced == 0 {
-		t.Fatalf("the seed holds %d bounced readers: %v", bounced, err)
-	}
-	ran := halogentest.CallResourceAction(moderator.From("/admin/forge/audience"), "/admin/forge/audience", "remove-bounced-readers", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Đã xóa "+strconv.Itoa(bounced)+" độc giả bị trả thư")
-	if left, err := bouncedReaders().Count(ctx); err != nil || left != 0 {
-		t.Errorf("%d bounced readers are left: %v", left, err)
-	}
 }

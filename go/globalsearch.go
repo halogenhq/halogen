@@ -3,13 +3,13 @@ package halogen
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	laravel "go.laravel.com"
@@ -101,18 +101,17 @@ func searchedRelation(probe *bind.Probe, ptr any) (bind.RelatedColumn, bool, err
 	if relation.Kind != "belongs_to" {
 		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks through a belongs_to relationship, but %s is a %s", relation.Name, relation.Kind)
 	}
-	column, err := bind.ColumnOf(relation.Related, name)
+	field, err := bind.ColumnOf(relation.Related, name)
 	if err != nil {
 		return bind.RelatedColumn{}, true, err
 	}
-	if bind.ValueType(column.Type).Kind() != reflect.String {
-		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks in text, but the %s column of %s is a %s", name, relation.Name, column.Type)
+	if bind.ValueType(field.Type).Kind() != reflect.String && !bind.IsLocaleMap(field.Type) {
+		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks in text, but the %s column of %s is a %s", name, relation.Name, field.Type)
 	}
+	column, err := probe.RelatedColumnOf(relation, name)
+	column.Text = true
 
-	return bind.RelatedColumn{
-		Relation: relation.Name, Kind: relation.Kind, Table: bind.TableOf(relation.Related), Key: relation.OwnerKey,
-		Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: name, Text: true,
-	}, true, nil
+	return column, true, err
 }
 
 // GlobalSearchResultsLimit sets the maximum number of matches, ten by
@@ -267,9 +266,10 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 	s := &r.search
 	searched := *list
 	searched.Searchable = slices.DeleteFunc(slices.Clone(s.columns), func(name string) bool { return slices.Contains(hidden, name) })
-	searched.SearchRelated = slices.DeleteFunc(slices.Clone(s.related), func(c bind.RelatedColumn) bool {
+	searched.SearchRelated = slices.DeleteFunc(list.Shown(ctx, s.related), func(c bind.RelatedColumn) bool {
 		return slices.Contains(hidden, c.Name()) || r.keptOut(ctx).Holds(c.Name())
 	})
+	searched.Translatable = bind.TranslatedColumns(ctx, r.model.New(), searched.Searchable)
 	if len(searched.Searchable)+len(searched.SearchRelated) == 0 {
 		return nil, "", nil
 	}
@@ -424,8 +424,8 @@ func (p *Panel[U]) WithoutSplitGlobalSearchTerms() *Panel[U] {
 // GlobalSearchDebounce sets how long the palette waits after a keystroke.
 func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
 	p.engine.checks.sets("GlobalSearchDebounce")
-	if delay < 0 || delay > 5*time.Second {
-		p.engine.checks.problem(fmt.Errorf("GlobalSearchDebounce must be between zero and five seconds"))
+	if delay < 0 {
+		p.engine.checks.problem(errors.New("GlobalSearchDebounce cannot be negative"))
 	}
 	p.engine.palette.debounce = &delay
 	return p
@@ -539,37 +539,21 @@ type search[T any] struct {
 // searchAll answers what the searches find, in their order, four of them at once. One that runs over the two seconds
 // that they share finds nothing.
 func searchAll[T any](ctx context.Context, searches []search[T]) ([]T, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	found := make([]T, len(searches))
-	failures := make([]error, len(searches))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 4)
-	for i, search := range searches {
-		slots <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-slots }()
-			var result T
-			// A panic of the application's code on this goroutine would end the process.
-			err := task.Run(ctx, func(ctx context.Context) (err error) {
-				result, err = search.find(ctx)
-				return err
-			})
-			if ctx.Err() == context.DeadlineExceeded {
-				slog.WarnContext(ctx, "Global search timed out", search.kind, search.name)
-				return
-			}
-			found[i], failures[i] = result, err
-		})
-	}
-	wg.Wait()
-	for _, err := range failures {
-		if err != nil {
-			return nil, err
-		}
-	}
+	deadline := time.Now().Add(2 * time.Second)
 
-	return found, nil
+	return task.Map(ctx, searches, 4, func(ctx context.Context, search search[T]) (T, error) {
+		ctx, cancel := context.WithDeadline(ctx, deadline)
+		defer cancel()
+		// A panic of a search that ran out of time is no failure either.
+		found, err := task.Go(ctx, search.find).Wait()
+		if ctx.Err() == context.DeadlineExceeded {
+			slog.WarnContext(ctx, "Global search timed out", search.kind, search.name)
+			var nothing T
+			return nothing, nil
+		}
+
+		return found, err
+	})
 }
 
 func (r *resource) scopedKeys(ctx context.Context, column string) any {

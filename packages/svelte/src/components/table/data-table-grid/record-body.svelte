@@ -18,12 +18,12 @@
 
 <script lang="ts">
     import type { Column, ColumnSummaries, RecordGroup, Resource } from '@halogenhq/core';
-    import { groupId, groupSummaryPlace, type GroupedRows } from '@halogenhq/core/table';
+    import { groupId, groupSummaryPlace, type GroupedRows, type RowState } from '@halogenhq/core/table';
     import type { Snippet } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
-    import { useRows, type RowState } from '@/components/table/data-table-cells';
+    import { useRows } from '@/components/table/data-table-cells';
     import { RecordRows } from '@/components/table/data-table-row';
-    import type { SummaryCell } from '@/components/table/data-table-summary';
+    import type { SummaryCell } from '@/components/table/data-table-summary/summaries';
     import type { GroupProps } from '@/components/table/use-list-table.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { TableCell, TableRow } from '@/components/ui/table';
@@ -69,6 +69,8 @@
 
     const rows = useRows();
     const t = useTranslator();
+    // The props come in one object, so a row that read this one would draw again as any of them changed.
+    const cellLayout = $derived(layout);
 
     type Drawn = { row: ListRow; state: RowState; index: number };
 
@@ -130,7 +132,7 @@
             {#if !isCollapsed(run.group)}
                 <!-- By the row drawn, which a row that leaves keeps until it is gone. -->
                 {#each run.rows.map((row) => drawn.get(row.id)!) as item (item.row.id)}
-                    <RecordTableRow drawn={item} {layout} />
+                    <RecordTableRow drawn={item} layout={cellLayout} />
                 {/each}
             {/if}
             {#if run.group && summaryPlace(run.group) === 'row'}

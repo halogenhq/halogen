@@ -1,18 +1,6 @@
 ---
 title: Dashboards
 description: Arrange widgets on your panel's home page and on pages of their own, with shared filters and actions.
-type: how-to
-related:
-  - widgets
-  - widgets/stats
-  - widgets/charts
-  - resources/record-pages
-  - testing/resources
-filament: Dashboard
-api:
-  rust: halogen::Dashboard
-  go: halogenhq.dev/halogen.Dashboard
-  php: Halogen\Dashboard
 ---
 
 ## Introduction
@@ -432,6 +420,8 @@ The table keeps the scope of its resource, and only appears for users who may li
 
 The :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] method adds the actions of each row. Without it, the table is for reading only. The buttons above the list, the bulk actions and the inline editing of cells don't come along.
 
+**Open the list** above the table leads to the resource's list, with the tab, the search, the sort and the filters that the widget shows. It isn't there if the list can't show the same records, because the widget [changes the query](#choosing-the-records) or the resource has no list of its own.
+
 Clicking a row opens the record's edit page, or its view page if the user may only view it. If the resource's table [sends its rows to another address](../tables/layout.md#choosing-what-a-click-does), the widget does the same.
 
 After an action runs, the widget reloads and stays on the same page, sort and search. The badges in the menu are updated too.
@@ -488,7 +478,7 @@ The table starts with the sort of the list. You may choose another using the :ru
 
 ### Limiting the rows
 
-You may set the number of rows on each page using the :rust[`per_page`]:go[`PerPage`]:php[`perPage`] method. Choose a size that the resource offers, because any other makes the widget fail when it loads:
+You may set the number of rows on each page using the :rust[`per_page`]:go[`PerPage`]:php[`perPage`] method. A size that the resource doesn't offer joins the others, but it can't be larger than the table's [selection limit](../tables/sorting-and-pagination.md#limiting-bulk-selection):
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/table-widgets-6]{meta='title="src/admin/widgets/orders.rs"'}
 

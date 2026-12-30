@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Wire;
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\AiAccess;
 use Halogen\Form\Form;
 use Halogen\Form\Section;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Illuminate\Container\Attributes\CurrentUser;
 
@@ -45,8 +43,5 @@ final class WiredProfile extends FormPage
         return $this->user === null ? null : new WiredProfileData($this->user->name);
     }
 
-    public function submit(Input $data): ?Notification
-    {
-        return null;
-    }
+    public function submit(WiredProfileData $data): void {}
 }

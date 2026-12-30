@@ -29,6 +29,7 @@ use Halogen\Schema\TextEntry as Schema;
 use Halogen\Support\FormatsText;
 use Halogen\Support\PeeksAtRelated;
 use Halogen\Support\ShowsEnum;
+use Halogen\Support\WithoutIcons;
 use Halogen\Table\Computed;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +37,7 @@ use Illuminate\Support\Collection;
 
 final class TextEntry extends Entry
 {
-    use FormatsText, PeeksAtRelated, ShowsEnum;
+    use FormatsText, PeeksAtRelated, ShowsEnum, WithoutIcons;
 
     private Color|CustomColor|null $iconColor = null;
 
@@ -272,6 +273,7 @@ final class TextEntry extends Entry
         };
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [
@@ -279,7 +281,6 @@ final class TextEntry extends Entry
             ...$this->formatProblems(),
             ...$this->peekProblems(),
             ...$this->enumProblems(),
-            ...($this->isUnwrapped && $this->lineClamp !== null ? ['keeps its text on one line, and lineClamp() takes more: keep one of the two.'] : []),
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
@@ -291,6 +292,7 @@ final class TextEntry extends Entry
         ];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema(

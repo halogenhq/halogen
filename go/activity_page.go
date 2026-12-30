@@ -13,12 +13,12 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/pagination"
 	"go.laravel.com/routing"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
-	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -529,7 +529,7 @@ func (l *activityListing) rows(ctx context.Context, shown []shownRow) ([]schema.
 	rows := make([]schema.ResourceRecord, len(shown))
 	for i, of := range shown {
 		var err error
-		if rows[i], err = l.row(ctx, of.stored, entries[i], of.link); err != nil {
+		if rows[i], err = l.row(ctx, of, entries[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -537,17 +537,18 @@ func (l *activityListing) rows(ctx context.Context, shown []shownRow) ([]schema.
 	return rows, nil
 }
 
-func (l *activityListing) row(ctx context.Context, stored storedActivity, entry schema.ActivityEntry, link *string) (schema.ResourceRecord, error) {
+func (l *activityListing) row(ctx context.Context, of shownRow, entry schema.ActivityEntry) (schema.ResourceRecord, error) {
+	stored := of.stored
 	if ran, ok := l.actions[stored.Event]; ok && stored.Resource == "" {
 		entry.Label = l.panel.runLabel(ctx, stored.Event, ran)
 	}
-	entry.RecordURL = link
+	entry.RecordURL = of.link
 	row := activityRow{
 		ID: entry.ID, CreatedAt: stored.createdAt.UTC(), Event: entry.Event, Resource: entry.Resource,
 		Record: cmp.Or(optional.Of(stored.RecordTitle), entry.RecordKey), RecordKey: entry.RecordKey, Label: entry.Label, Entry: entry,
 	}
-	if entry.ResourceLabel != nil {
-		row.RecordKind = new(localize.UpperFirst(*entry.ResourceLabel))
+	if of.pr != nil && entry.Kind != schema.ActivityKindSecurity {
+		row.RecordKind = new(str.UpperFirst(of.pr.label))
 	}
 	if row.Record == nil {
 		row.Record, row.RecordKind = row.RecordKind, nil
@@ -555,8 +556,8 @@ func (l *activityListing) row(ctx context.Context, stored storedActivity, entry 
 	if entry.Actor != nil {
 		row.Actor, row.UserID = new(l.panel.actorName(ctx, entry)), &stored.Actor
 	}
-	if entry.BatchSize != nil {
-		row.Label = strings.ReplaceAll(l.panel.transChoice(ctx, "activity.batch", int(*entry.BatchSize)), ":label", entry.Label)
+	if entry.BatchSize != nil && *entry.BatchSize > 1 {
+		row.Label = strings.ReplaceAll(l.panel.transChoice(ctx, "activity.with_others", int(*entry.BatchSize)-1), ":label", entry.Label)
 	}
 	data, err := json.Marshal(row)
 	if err != nil {

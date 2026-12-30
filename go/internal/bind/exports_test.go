@@ -100,6 +100,8 @@ func (summaries) GetTranslation(_ context.Context, record any, _, locale string,
 	return value, locale, value != nil, nil
 }
 
+func (summaries) IsTranslatable(any, string) bool { return true }
+
 func (summaries) FallbackLocale(context.Context) string { return "" }
 
 func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
@@ -138,6 +140,7 @@ func textOf(name string, column schema.TextColumn) SheetColumn {
 
 func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.T) {
 	table := &Table{
+		Model:    reflect.TypeFor[newsletter](),
 		Related:  map[string]RelatedColumn{"editor__name": {Relation: "editor", Column: "name"}},
 		Computed: []Computed{{Name: "shout", State: func(_ context.Context, record any) any { return strings.ToUpper(record.(*newsletter).Notes) }}},
 		Render:   map[string]func(string) string{"notes": func(text string) string { return "<p>" + text + "</p>" }},

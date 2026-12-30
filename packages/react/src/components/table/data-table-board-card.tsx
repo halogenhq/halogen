@@ -10,11 +10,12 @@ import {
     isBlank,
     isPlainDate,
     type PlainColumn,
+    type RowState,
 } from '@halogenhq/core/table';
 import { memo, use, type ReactNode } from 'react';
 import { Tip } from '@/components/patterns/tip';
 import { CardBox, cardCell, CardImage, DescriptionCell } from '@/components/table/data-table-cards';
-import { RowsContext, sameRow, SelectRowCheckbox, type RowState } from '@/components/table/data-table-cells';
+import { RowsContext, sameRow, SelectRowCheckbox } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 
@@ -121,10 +122,10 @@ export const BoardCard = memo(
                         )}
                     </div>
                 </div>
-                {(rows.expands || hooks) && (
+                {(state.expands || hooks) && (
                     <div className="flex items-center justify-end gap-1">
                         {hooks}
-                        {rows.expands && rows.expandToggle(state, true)}
+                        {rows.expandToggle(state, true)}
                     </div>
                 )}
                 {rows.expansion(state)}

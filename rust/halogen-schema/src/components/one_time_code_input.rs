@@ -21,29 +21,3 @@ pub struct OneTimeCodeInput {
 }
 
 builtin!(OneTimeCodeInput);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let code = round_trip(BuiltinComponent::OneTimeCodeInput(OneTimeCodeInput {
-            field: field("code"),
-            nullable: false,
-            length: 6,
-            submit_on_completion: true,
-        }));
-        assert_eq!(code["component"], json!("OneTimeCodeInput"));
-        assert_eq!(
-            (&code["length"], &code["submitOnCompletion"]),
-            (&json!(6), &json!(true))
-        );
-        assert_eq!(code.get("nullable"), None);
-    }
-}

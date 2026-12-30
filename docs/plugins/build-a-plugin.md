@@ -1,17 +1,6 @@
 ---
 title: Building a Plugin
 description: Put pages, buttons, widgets and settings in one plugin, and let each panel decide where they appear.
-type: how-to
-api:
-  rust: halogen::Plugin
-  go: halogenhq.dev/halogen.Plugin
-  php: Halogen\Plugin
-related:
-  - plugins/index
-  - plugins/publish-a-plugin
-  - customization/render-hooks
-  - customization/custom-components
-  - testing/plugins-and-apis
 ---
 
 ## Introduction
@@ -315,7 +304,7 @@ These functions tell you more about the request:
 
 ### Reading records as the user
 
-If your plugin shows records of a resource that it didn't write, don't query the table yourself. :rust[Ask the panel for the records that the user may see:]:go[Ask the panel for the records that the user may see:]:php[Take the resource as a parameter, and ask it for the records that the user may see:]
+If your plugin shows records of a resource that it didn't write, don't query the table yourself. Ask the panel for the records that the user may see:
 
 ::include[../../rust/examples/shop/docs/panels/src/configuration.rs#reference/panel-methods/records]{meta='title="src/admin/pending_orders.rs"'}
 
@@ -332,7 +321,7 @@ If your plugin shows records of a resource that it didn't write, don't query the
 :::
 
 :::php
-`scopedQuery` starts from the `query` method of the resource, and only returns records of the open tenant. It doesn't ask the policy, so call `Gate::authorize` first.
+`UserRecords::of` takes the class of a resource and a user. It follows the policy of the resource, and only returns records of the open tenant.
 :::
 
 ## Adding settings
@@ -708,7 +697,7 @@ If an action calls another service, :rust[use `without_database_transactions` on
 
 Data that you load in a function is only known during a request, so check it with :rust[`assert_render_hook_props`]:go[`halogentest.AssertRenderHookProps`]:php[`assertRenderHookProps`, which also returns the data]. Then test your own code, such as who may download the list:
 
-::include[../../rust/examples/shop/tests/stock_alerts_plugin.rs#extending/build-a-plugin/7]{meta='title="tests/stock_alerts_plugin.rs"'}
+::include[../../rust/examples/shop/tests/admin/stock_alerts_plugin.rs#extending/build-a-plugin/7]{meta='title="tests/admin/stock_alerts_plugin.rs"'}
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts_test.go#extending/build-a-plugin/7]{meta='title="admin/plugins/stock_alerts_test.go"'}
 
@@ -727,7 +716,7 @@ The test takes any panel that has the plugin, so you may add tenants or resource
 :::
 
 :::php
-The first value is the ID of the plugin, and the second is the directory with the JSON Schemas. The test fails if a component with fixed data has no schema there. It checks your `admin` panel, so name another one with `panel: 'suppliers'`.
+The first value is the ID of the plugin, and the second is the directory with the JSON Schemas. The test fails if a component with fixed data has no schema there. It checks your `admin` panel, so name another one with `panel: 'suppliers'`. To read the schemas, install `opis/json-schema` as a development dependency.
 :::
 
 [Testing Plugins & APIs](../testing/plugins-and-apis.md) shows how to test a plugin on a panel of its own.
@@ -758,7 +747,7 @@ These help you write one:
 | Lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add columns, filters and actions to other resources. |
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
-| Records | `AnyPanel::records` | `Records` | `Resource::scopedQuery` | :rust[Read records as the user, with the resource's policy.]:go[Read records as the user, with the resource's policy.]:php[Query the records of a resource in the open tenant. It doesn't ask the policy.] |
+| Records | `AnyPanel::records` | `Records` | `UserRecords::of` | Read records as the user, with the resource's policy. |
 | Current plugin | `halogen::plugin`, `halogen::plugin_now` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | `CurrentPanel` | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
 | Files | `AssetModule::embedded` | `NewEmbeddedAssetModule` | `AssetModule::embedded` | Load JavaScript from the plugin. |

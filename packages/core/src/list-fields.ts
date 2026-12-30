@@ -1,7 +1,11 @@
+/** @module @internal */
+
 // `@halogenhq/core/list-fields`: what a repeater's and a builder's items may do and are named.
-import type { BuilderBlock, Repeater } from './contract.gen';
+import { shownFields } from './components';
+import type { BuilderBlock, Repeater, Alignment } from './contract.gen';
+import { valueText } from './field-text';
 import type { FormValues } from './form-values';
-import type { Translator } from './i18n';
+import type { Locale, Translator } from './i18n';
 import { isBlankText } from './whitespace';
 
 // By the list's options, its lock and whether it is full.
@@ -34,9 +38,11 @@ export function listAbilities(
     };
 }
 
-export function itemLabel(item: FormValues, repeater: Repeater) {
+export function itemLabel(item: FormValues, repeater: Repeater, locale: Locale) {
     const value = repeater.itemLabel ? item[repeater.itemLabel] : undefined;
-    return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;
+    if ((typeof value !== 'string' || isBlankText(value)) && typeof value !== 'number') return;
+    const field = shownFields(repeater.children).find(({ name }) => name === repeater.itemLabel);
+    return valueText(field, value, locale) ?? String(value);
 }
 
 // An item without its label yet is "Item 3", which already holds its number, so only a label takes one.
@@ -61,3 +67,19 @@ export function blockGroups(blocks: BuilderBlock[]): BlockGroup[] {
     }
     return groups.filter((group) => group.blocks.length > 0);
 }
+
+// A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.
+export const CELL_ALIGNMENTS: Record<Alignment, string> = {
+    start: '',
+    center: '@xl/rows:text-center @xl/rows:[&_input]:text-center @xl/rows:[&_[data-orientation=horizontal]]:justify-center @xl/rows:[&_[data-slot=field-content]]:flex-none',
+    end: '@xl/rows:text-end @xl/rows:[&_input]:text-end @xl/rows:[&_[data-orientation=horizontal]]:justify-end @xl/rows:[&_[data-slot=field-content]]:flex-none',
+};
+
+export type ListEdits<T> = {
+    // Answers the item's key.
+    insert: (index: number, item: T) => string;
+    // `heading` names the item in the toast that offers it back.
+    remove: (index: number, heading: string) => void;
+    // `order` is a move's order of the items' keys.
+    reorder: (order: string[]) => void;
+};

@@ -233,6 +233,7 @@ final class RichEditor extends Field implements HoldsFiles
         return [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     public function clean(mixed $value): mixed
     {
         if ($this->isDocument()) {
@@ -245,16 +246,19 @@ final class RichEditor extends Field implements HoldsFiles
         return is_string($html) && ContentHtml::isBlank($html) ? null : $html;
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         return $value instanceof Arrayable ? $value->toArray() : $value;
     }
 
+    /** @internal */
     public function encode(mixed $value): mixed
     {
         return is_array($value) ? self::withConfigs($value) : $value;
     }
 
+    /** @internal */
     public function blank(): mixed
     {
         return match (true) {
@@ -264,6 +268,7 @@ final class RichEditor extends Field implements HoldsFiles
         };
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return [$this->isDocument() ? 'array' : 'string'];
@@ -313,6 +318,7 @@ final class RichEditor extends Field implements HoldsFiles
         );
     }
 
+    /** @internal */
     public function problems(): array
     {
         $ids = array_map(fn (string $block): string => $block::id(), $this->customBlocks);
@@ -334,6 +340,7 @@ final class RichEditor extends Field implements HoldsFiles
         ];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         $colors = array_map(fn (TextColor $color) => $color->toSchema(), $this->colors());

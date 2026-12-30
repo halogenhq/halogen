@@ -109,7 +109,8 @@ it('takes what the rules leave free', function () {
 });
 
 it('leaves a record whose key is 0 the value that it has', function () {
-    booking(['id' => 0, 'code' => 'first']);
+    // MySQL and MariaDB give a record inserted with 0 the next key.
+    booking(['code' => 'first'])->forceFill(['id' => 0])->save();
 
     patchJson('/community/bookings/0', ['title' => 'Moved', 'code' => 'first'])->assertSessionHasNoErrors()->assertRedirect();
     expect(Booking::query()->findOrFail(0)->title)->toBe('Moved');

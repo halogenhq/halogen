@@ -157,11 +157,11 @@ func cmpInterval(interval time.Duration) time.Duration {
 	return interval
 }
 
-// The topbar holds the bell when no sidebar holds the navigation on a wide screen.
+// The topbar holds the bell when no sidebar holds the navigation on a wide screen. It is the default, which stays out.
 func bellPosition(panel *schema.Panel, position schema.DatabaseNotificationsPosition) schema.DatabaseNotificationsPosition {
 	topbar := position != schema.DatabaseNotificationsPositionSidebar
 	if !optional.Value(panel.WithoutTopbar) && (topbar || optional.Value(panel.TopNavigation) || optional.Value(panel.WithoutNavigation)) {
-		return schema.DatabaseNotificationsPositionTopbar
+		return ""
 	}
 
 	return schema.DatabaseNotificationsPositionSidebar

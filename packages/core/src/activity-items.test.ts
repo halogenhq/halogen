@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { changeOptionLabel, changeParts, type ChangeParts, heldItems } from './activity-items';
-import type { ActivityChange, Component } from './contract.gen';
-import type { Translator } from './i18n';
+import type { ActivityChange, Component, Repeater } from './contract.gen';
+import type { Locale, Translator } from './i18n';
+import { itemLabel } from './list-fields';
 
 const t = ((key: string, values: Record<string, unknown> = {}) =>
     key.endsWith('numbered')
         ? `${values.position}. ${values.label}`
         : `Item ${values.position}`) as unknown as Translator;
+const locale: Locale = { t, language: 'en', formattingLocale: 'en', timeZone: 'Asia/Ho_Chi_Minh', direction: 'ltr' };
 
 const field = (component: string, name: string, props: object = {}) =>
     ({ component, name, label: name, required: false, ...props }) as unknown as Component;
@@ -29,7 +31,7 @@ const keyed = { itemKeys: { slots: 'id', 'slots.cues': 'id' } };
 
 // `kind name: field old>new`, with the changes of a nested list in brackets.
 function told(change: ActivityChange): string[] | undefined {
-    const parts = changeParts(change, t);
+    const parts = changeParts(change, locale);
     if (!parts) return;
     return textOf(parts);
 }
@@ -39,7 +41,7 @@ function textOf(parts: ChangeParts): string[] {
         return [...parts.added.map((name) => `added ${name}`), ...parts.removed.map((name) => `removed ${name}`)];
     const items = parts.items.map(({ kind, name, changes }) => {
         const values = changes.map((one) => {
-            const nested = changeParts(one, t);
+            const nested = changeParts(one, locale);
             const value = nested ? `[${textOf(nested).join('; ')}]` : `${String(one.old)}>${String(one.new)}`;
             return `${one.label} ${value}`;
         });
@@ -104,7 +106,7 @@ describe('the items of related records', () => {
     it('tells a new order once, and not when an added or a removed item alone moved the others', () => {
         const items = (...ids: number[]) => ids.map((id) => ({ id }));
         const order = (old: object[], current: object[]) => {
-            const parts = changeParts(change(slots(), old, current, keyed), t);
+            const parts = changeParts(change(slots(), old, current, keyed), locale);
             return parts?.kind === 'items' && parts.reordered;
         };
         expect(order(items(1, 2, 3), items(1, 3, 2))).toBe(true);
@@ -249,16 +251,34 @@ it('keeps the title of the type that an item held, where two records share a key
     };
     const parts = changeParts(
         change(items, [{ type: 'video', subject: '4' }], [{ type: 'video', subject: '3' }], { optionLabels }),
-        t,
+        locale,
     );
     const subject = parts?.kind === 'items' ? parts.items[0].changes[0] : undefined;
     expect(subject && changeOptionLabel(subject, '3')).toBe('A video');
 });
 
+it('names an item by an amount of money as the form reads it', () => {
+    const fees = field('Repeater', 'fees', {
+        itemLabel: 'fee',
+        children: [field('TextInput', 'fee', { currency: 'USD', minorUnits: true })],
+    });
+    expect(told(change(fees, [], [{ fee: 1999 }]))).toEqual(['added $19.99']);
+    expect(itemLabel({ fee: 1999 }, fees as Repeater, locale)).toBe('$19.99');
+    expect(itemLabel({ fee: '19.x' }, fees as Repeater, locale)).toBe('19.x');
+});
+
+it("names an item by a date as the form reads it, in the panel's time zone", () => {
+    const slots = field('Repeater', 'slots', { itemLabel: 'start', children: [field('DateTimePicker', 'start')] });
+    expect(told(change(slots, [], [{ start: '2026-03-04T18:30:00Z' }]))).toEqual([
+        expect.stringMatching(/^added Mar 5, 2026, 1:30\sAM$/),
+    ]);
+    expect(itemLabel({ start: '2026-03-04T18:30:00Z' }, slots as Repeater, locale)).toMatch(/^Mar 5, 2026, 1:30\sAM$/);
+});
+
 it('lists the items that one side holds, with their values', () => {
     const speakers = change(slots({ itemLabel: 'title' }), [{ title: 'Ada', minutes: 5 }], []);
     expect(
-        heldItems(speakers, speakers.old, t)?.map(({ name, changes }) => [name, changes.map((one) => one.new)]),
+        heldItems(speakers, speakers.old, locale)?.map(({ name, changes }) => [name, changes.map((one) => one.new)]),
     ).toEqual([['Ada', [5]]]);
-    expect(heldItems(change(field('TextInput', 'title'), 'a', 'b'), 'a', t)).toBeUndefined();
+    expect(heldItems(change(field('TextInput', 'title'), 'a', 'b'), 'a', locale)).toBeUndefined();
 });

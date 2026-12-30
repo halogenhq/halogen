@@ -1,0 +1,165 @@
+# Personal Data
+
+See what the panel stores about people, choose how long it stays, and find or remove one person.
+
+## Introduction
+
+Your records are yours to manage. This page covers the copies and traces that the panel itself keeps, such as who changed a customer's address and what it was before. You need it when a person asks for their data, or asks you to erase it, under a law such as the GDPR.
+
+## Setting how long to keep data
+
+Set the periods on your panel:
+
+```go title="admin/panel.go"
+ActivityLog(activityLog).
+ActivityLogRetention(365 * 24 * time.Hour).
+CollaborationDrafts(drafts).
+CollaborationDraftRetention(7 * 24 * time.Hour).
+ExportsRetention(2 * 24 * time.Hour)
+```
+
+This panel keeps its activity log for a year, shared drafts for a week after the last edit, and export and import files for two days.
+
+Nothing is deleted until the `halogen:prune` command runs, so check that your [scheduler](queues-and-files.md#running-the-scheduler) is on. It only deletes what is older than the period, so a shorter period also clears old data the next time it runs.
+
+## What the panel stores
+
+Most of these features are off until you turn them on:
+
+| What | Holds | Stays |
+|---|---|---|
+| [Activity log](../resources/activity-log.md) | Who changed what and when, the title of the record, and the values before and after. For a login or a change to an account, the IP address. | Forever, unless you set `ActivityLogRetention`. |
+| [Assistant](../ai-and-api/assistant.md) | The questions, the answers and the records that the assistant read. They are encrypted. | 90 days after the last message, or the assistant's `Retention`. |
+| The assistant's usage | How many tokens each user spent. It outlives a conversation that they delete. | Two days. |
+| [Saved screens](../ai-and-api/assistant-screens.md) | The screens a user kept, encrypted. | Until they or their account are deleted. |
+| [Saved views](../tables/tabs-and-saved-views.md#saved-views) | The filters and searches a user kept, which may contain a name. | Until they or their account are deleted. |
+| [Dashboard layouts](../widgets/dashboards.md#layouts) | Which widgets a user shows, in which order and how wide. | Until they reset the dashboard or their account is deleted. |
+| [Notifications](../panels/notifications.md) | The text of each message and who received it. | Forever, unless you [delete old ones](../panels/notifications.md#removing-old-messages). |
+| [Discussions](../panels/collaboration.md#discussions) | The messages, their authors and the people they mention, and the [assistant's answers](../panels/collaboration.md#assistant) with the names of the columns that it read. A message that somebody deletes is hidden, but its text stays. | Until the record is gone. The discussion of a page has no record, so it stays forever. |
+| [Shared drafts](../panels/collaboration.md) | Text that people write together and haven't saved. | 30 days after the last edit, or `CollaborationDraftRetention`. |
+| [Exports](../resources/exporting.md) and [imports](../resources/importing.md) | Files with copies of your records. | A week, or `ExportsRetention`. |
+| Unsaved uploads | Files that a user chose in a form and never saved. | A day. |
+| [Access tokens](../ai-and-api/access-tokens.md) | The token's name, its owner and when it was last used. The token itself is stored as a hash. | A day after it expires or is revoked. |
+| [Connected apps](../ai-and-api/oauth.md) | Which apps a user let in, and what for. | Until the user disconnects the app. |
+| The tokens of those apps | A hash of each token, and whose it is. | A day after the token is revoked, or after both the token and the one that renews it have expired. |
+| Logins through your [identity provider](../ai-and-api/oauth.md#enterprise) | Which person there is which user here. | Until their account is deleted. |
+
+Three more places aren't in these tables:
+
+- **Your application's log.** Halogen writes each login to it with the user's ID and IP address. A failed login and a request for a new password also have the login or the email address that was typed. A refused request has the user's ID and the address they asked for, and a download has the user's ID and the file. All this stays as long as your log files or your logging service keep it.
+- **Your application's sessions.** With the `database` session driver, each has the user's ID, IP address and browser, which the [profile lists](../users/profile.md#devices). Laravel deletes them some time after they end.
+- **The user's browser.** It keeps their choices, such as the columns of a table. The panel clears them when they log out.
+
+### Where it is stored
+
+These are the tables that Halogen's commands write. If you gave one another name, use yours.
+
+| Table | The person is in |
+|---|---|
+| `activity_log` | `user_id` for who did it. `record_key`, `record_title` and `changes` for whom it is about. |
+| `halogen_conversations` | `user_id` |
+| `halogen_conversation_messages` | The conversation of `conversation_id` |
+| `halogen_conversation_tokens`, `halogen_screens`, `saved_views`, `dashboard_layouts` | `user_id` |
+| `notifications` | `user_id` |
+| `halogen_discussion_messages` | `user_id` for the author, or for the person who asked if the row is an answer, `mentions` for the people it mentions, and `body` |
+| `halogen_collaboration_drafts` | No column names a writer. `resource` and `record_key` name the record. |
+| `halogen_access_tokens` | `user_id` |
+| `halogen_oauth_consents`, `halogen_oauth_tokens`, `halogen_oauth_authorization_codes`, `halogen_oauth_identities` | `user_id` |
+
+## Finding what you hold about a person
+
+Look before you delete anything, because some of these searches need the ID of a record that is still there.
+
+**For a user of the panel**, open the [Activity page](../resources/activity-log.md#adding-the-activity-page) and filter it by person. It shows what they did. For the rest, search the tables above for their ID.
+
+**For a record about a person**, such as a customer, open the record and read its history. In the database, use the resource's slug and the record's primary key:
+
+```sql
+SELECT created_at, user_id, event, changes
+FROM activity_log
+WHERE resource = 'customers' AND record_key = '42';
+```
+
+**For someone named in other data**, such as the notes of an order, search the log for their name and email address:
+
+```sql
+SELECT id, event, record_title, changes
+FROM activity_log
+WHERE record_title LIKE '%Olivia Martin%'
+   OR CAST(changes AS CHAR(10000)) LIKE '%olivia@example.com%';
+```
+
+Search the `body` column of the discussions in the same way. You can't search the assistant's conversations, because they are encrypted. Keep their period short instead.
+
+## Removing a user
+
+Users may [delete their own account](../users/profile.md#delete-the-account), or you may delete them as you delete any record. With the user go their access tokens, connected apps, conversations, saved screens, saved views, dashboard layouts and notifications. Two places need more: the discussions and the activity log.
+
+### Clearing the tables
+
+A message stays without its author, but the text may still say who wrote it. Empty the user's messages before you delete the account, while you can still find them by its ID:
+
+```sql
+UPDATE halogen_discussion_messages
+SET body = '', mentions = '[]', deleted_at = CURRENT_TIMESTAMP
+WHERE user_id = 7;
+```
+
+Then find the messages of others that mention them:
+
+```sql
+SELECT id, body, mentions
+FROM halogen_discussion_messages
+WHERE CAST(mentions AS CHAR(1000)) LIKE '%7%';
+```
+
+This also finds the users 17 and 70, so read the list of each message. If it is `[7, 12]`, write it back without the 7, and take the name out of `body` if it is there:
+
+```sql
+UPDATE halogen_discussion_messages
+SET mentions = '[12]'
+WHERE id = '01kdcv3w9m6q2x8t5r1n7h4zpb';
+```
+
+### Clearing the activity log
+
+Do this last, because deleting an account writes an entry of its own. What the user did stays in the log without their ID.
+
+Other entries are about the user: a change to them in the panel, with their name and email address, and the deletion itself. Find them by the ID:
+
+```sql
+SELECT id, event, changes
+FROM activity_log
+WHERE (resource = 'users' AND record_key = '7')
+   OR CAST(changes AS CHAR(10000)) LIKE '%"7"%';
+```
+
+The second condition may find another record with the same number, so read `changes` before you delete an entry by its `id`.
+
+### Cleaning up after every user who leaves
+
+Put the statements in a function that you pass to `OnAccountDeletion`. It [runs before the user is deleted](../users/profile.md#cleaning-up-first), in the same transaction. The entry of the deletion is in the log by then, so you may delete the user's entries there too.
+
+## Removing a record about a person
+
+Delete the record in the panel. If the resource has a [trash](../resources/deleting-records.md), delete it from there too, because a record in the trash is still in the table.
+
+The activity log keeps the customer's name in the title of the record, and each address they had in the changes. Delete those entries:
+
+```sql
+DELETE FROM activity_log
+WHERE resource = 'customers' AND record_key = '42';
+```
+
+Notifications about the customer stay until you delete them. The next `halogen:prune` deletes the discussion of the record. A shared draft and the files of an export go when their period ends.
+
+If other records have to point to the customer, such as orders you must keep for the tax office, you may [replace the personal data](../resources/lifecycle-hooks.md#deleting-a-record) instead of deleting the row. The log then holds the values from before, so delete those entries as well.
+
+## What stays outside the panel
+
+Deleting a row in the database doesn't reach these places:
+
+- **Backups.** A backup keeps everyone who was in the database when it was made. Decide how long you keep backups, and write down who you removed. If you restore one, remove them again.
+- **Downloaded files.** An export that somebody downloaded is on their computer. The `ExportDownloaded` [event](health-checks.md#watching-for-security-events) tells you who did.
+- **The AI provider.** The assistant sends it the questions and the records it reads. A question in a discussion sends the messages there too, with the names of their authors. How long it keeps them is in your contract with the provider. You may [keep a field from the assistant](../ai-and-api/resource-access.md#keep-fields-from-every-ai).
+- **Your mail service.** Password resets and notifications that you send by email have the person's address.

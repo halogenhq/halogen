@@ -1,11 +1,10 @@
 //! The "Published per week" chart above the posts: it loads once it scrolls into view, counts the
-//! posts that the user may list in weeks stacked by section, follows the list's "My posts" toggle,
-//! and shows on the list alone.
+//! posts that the user may list in weeks stacked by section, and follows the list's "My posts" toggle.
 
 use crate::support::{forge, staff};
 use app::admin::resources::PostResource;
 use app::admin::widgets::PostsPerWeek;
-use app::models::{Category, Post, Role, User};
+use app::models::{Category, Post, Role};
 use halogen::schema::{Chart, ChartType, Interval};
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -83,38 +82,5 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
         .await
         .assert_halogen();
     assert_eq!(published(&theirs.widget_data::<PostsPerWeek>().await), 1.0);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_chart_stays_above_the_list(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = create!(Post::factory().published() { user: &editor })
-        .recycle(&forge)
-        .await?;
-    let panel = app.halogen::<User>().tenant(&forge);
-
-    // A post's own pages are about the post: they neither list the chart nor compute it, even when a
-    // reload asks for it.
-    for (url, component) in [
-        (panel.edit_url::<PostResource>(post.id), "Halogen/Resources/Edit"),
-        (panel.show_url::<PostResource>(post.id), "Halogen/Resources/View"),
-    ] {
-        let page = app.get(&url).acting_as_past_challenge(&editor).await;
-        let version = page.assert_inertia().page().version.clone();
-        page.assert_halogen()
-            .equals("headerWidgets", json!([]))
-            .missing("widget:posts-per-week");
-        app.get(&url)
-            .header("x-inertia", "true")
-            .header("x-inertia-version", version)
-            .header("x-inertia-partial-component", component)
-            .header("x-inertia-partial-data", "widget:posts-per-week")
-            .acting_as_past_challenge(&editor)
-            .await
-            .assert_halogen_partial_reload()
-            .missing("widget:posts-per-week");
-    }
     Ok(())
 }

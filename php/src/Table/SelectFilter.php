@@ -243,6 +243,7 @@ final class SelectFilter extends ValueFilter
         return $this->column instanceof RelatedColumn || $this->isEnum ? [ValueKind::Text] : [ValueKind::Text, ValueKind::Number];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -344,6 +345,7 @@ final class SelectFilter extends ValueFilter
         return $filter;
     }
 
+    /** @internal */
     public function read(string|array $asked): string|array|null
     {
         if ($this->searchResults !== null) {
@@ -361,11 +363,13 @@ final class SelectFilter extends ValueFilter
         return $values === [] ? null : $values;
     }
 
+    /** @internal */
     public function initial(): string|array|null
     {
         return count($this->defaults) > 1 ? $this->defaults : $this->defaults[0] ?? null;
     }
 
+    /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
         if ($this->column === null) {
@@ -379,8 +383,14 @@ final class SelectFilter extends ValueFilter
             $value === self::EMPTY && $this->hasEmptyOption => $query->whereNull($column),
             default => $query->where($column, $value),
         };
+        $offered = $value === self::EMPTY && $this->hasEmptyOption ? null : $this->offeredRecords();
+        if ($offered?->settings->query !== null) {
+            $records = Conditions::narrowed($offered->model::query(), $offered->settings->query);
+            $query->whereIn($column, $records->select($records->qualifyColumn($offered->key)));
+        }
     }
 
+    /** @internal */
     public function problems(): array
     {
         $isRelationship = $this->column instanceof RelatedColumn;

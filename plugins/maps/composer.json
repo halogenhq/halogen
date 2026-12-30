@@ -10,7 +10,7 @@
     },
     "require": {
         "php": "^8.4",
-        "halogen/halogen": "^0.9"
+        "halogen/halogen": "^0.10"
     },
     "autoload": {
         "psr-4": {

@@ -1,12 +1,6 @@
 ---
 title: Custom Data
 description: Show rows from another service in a table, or let the browser search and sort a short list.
-type: how-to
-related:
-  - panels/custom-pages
-  - resources/custom-data-sources
-  - tables/searching
-  - tables/filters
 ---
 
 ## Introduction

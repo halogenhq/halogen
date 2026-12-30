@@ -66,6 +66,7 @@ export function formatDate(
 }
 
 // The day of a date or a moment, for a place with no room for more: its year only when it isn't this one.
+/** @internal */
 export function formatDay(
     value: string,
     { locale, timeZone, now = Date.now() }: Pick<DateOptions, 'locale' | 'timeZone' | 'now'>,

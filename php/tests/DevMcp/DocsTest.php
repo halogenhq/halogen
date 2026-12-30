@@ -4,19 +4,24 @@ declare(strict_types=1);
 
 use Halogen\DevMcp\Docs;
 use Halogen\DevMcp\Refusal;
+use Illuminate\Filesystem\Filesystem;
 
-/** @return object{pages: list<mixed>, cases: list<object{description: string, tool: string, arguments: object{query?: string, page?: string, heading?: string}, answer?: mixed, error?: string}>} */
+/** @return object{files: array<string, string>, cases: list<object{description: string, tool: string, arguments: object{query?: string, page?: string, heading?: string}, answer?: mixed, error?: string}>} */
 function docsSearch(): object
 {
-    /** @var object{pages: list<mixed>, cases: list<object{description: string, tool: string, arguments: object{query?: string, page?: string, heading?: string}, answer?: mixed, error?: string}>} */
+    /** @var object{files: array<string, string>, cases: list<object{description: string, tool: string, arguments: object{query?: string, page?: string, heading?: string}, answer?: mixed, error?: string}>} */
     return json_decode((string) file_get_contents(__DIR__.'/../../../conformance/dev-mcp/search.json'), flags: JSON_THROW_ON_ERROR);
 }
 
 it('searches and reads the docs by the rule that every language has', function () {
     $file = docsSearch();
-    $copy = (string) tempnam(sys_get_temp_dir(), 'docs');
-    file_put_contents($copy, json_encode(['pages' => $file->pages]));
-    $docs = new Docs($copy);
+    $disk = new Filesystem;
+    $directory = sys_get_temp_dir().'/halogen-docs-'.bin2hex(random_bytes(6));
+    foreach ($file->files as $path => $markdown) {
+        $disk->ensureDirectoryExists(dirname("{$directory}/{$path}"));
+        $disk->put("{$directory}/{$path}", $markdown);
+    }
+    $docs = new Docs($directory);
 
     foreach ($file->cases as $case) {
         $asked = $case->arguments;
@@ -27,9 +32,9 @@ it('searches and reads the docs by the rule that every language has', function (
             expect($refusal->getMessage())->toBe($case->error ?? null, $case->description);
         }
     }
-    unlink($copy);
+    $disk->deleteDirectory($directory);
 });
 
 it('says where the docs are in a build without their copy', function () {
-    expect(fn () => (new Docs('/nowhere/docs.json'))->read('forms/select', null))->toThrow(Refusal::class, 'This build of Halogen holds no docs. Read them at https://halogenhq.dev.');
+    expect(fn () => (new Docs('/nowhere'))->read('forms/select', null))->toThrow(Refusal::class, 'This build of Halogen holds no docs. Read them at https://halogenhq.dev.');
 });

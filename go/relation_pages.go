@@ -212,10 +212,9 @@ func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage
 	prop := inertia.Defer(func(context.Context) (map[string]schema.NavigationBadge, error) {
 		badges := map[string]schema.NavigationBadge{}
 		for _, manager := range badged {
-			badge, err := manager.badgeFor(r, record)
-			if err != nil {
-				return nil, err
-			}
+			badge := shownBadge(r, func(ctx context.Context) (*schema.NavigationBadge, error) {
+				return manager.badgeFor(ctx, record)
+			})
 			if badge != nil {
 				badges[manager.name()] = *badge
 			}
@@ -762,7 +761,7 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	if err := mp.authorizeKey(r, action.Builtin); err != nil {
-		return web.Fail(err)
+		return pg.failed(r, err)
 	}
 	key := r.PathValue("related")
 	message := map[bind.Builtin]string{
@@ -905,7 +904,7 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := mp.authorizeKey(r, action.Builtin); err != nil {
-		return web.Fail(err)
+		return pg.failed(r, err)
 	}
 	var joined db.Values
 	if action.Builtin == bind.BuiltinAttach && mp.manager.joinForm != nil {

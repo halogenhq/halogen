@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::slice;
 use std::sync::Arc;
 
+use laravel::numeric::Decimal;
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use schemars::Schema;
 use serde_json::{Map, Value};
@@ -29,6 +30,7 @@ pub(crate) struct FieldRules {
     min_length: Option<usize>,
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
+    number: bool,
     currency: Option<String>,
     minor_units: bool,
     options: Option<usize>,
@@ -89,6 +91,15 @@ impl FieldRules {
         self.input_mode
     }
 
+    /// Whether the field holds a number, which may travel as text.
+    pub(crate) fn is_number(&self) -> bool {
+        self.number
+    }
+
+    pub(crate) fn set_number(&mut self) {
+        self.number = true;
+    }
+
     pub(crate) fn currency_hint(&self) -> Option<&str> {
         self.currency.as_deref()
     }
@@ -139,7 +150,7 @@ impl FieldRules {
         self.rules.push((Some(kind), key_of(kind), StoredRule::Built(rule)));
     }
 
-    /// Adds a rule that compares the field's number with that of `other`.
+    /// Adds a rule that compares the field's value with that of `other`.
     pub(crate) fn add_compared(&mut self, kind: RuleKind, other: &'static str, rule: impl Fn(&'static str) -> Rule) {
         self.rules
             .push((Some(kind), key_of(kind), StoredRule::Compared(other, rule(other))));
@@ -303,8 +314,12 @@ impl FieldRules {
     }
 
     pub(crate) fn replace(&mut self, kind: RuleKind, rule: Rule) {
-        self.rules.retain(|(known, _, _)| *known != Some(kind));
+        self.remove(kind);
         self.add(kind, rule);
+    }
+
+    pub(crate) fn remove(&mut self, kind: RuleKind) {
+        self.rules.retain(|(known, _, _)| *known != Some(kind));
     }
 
     pub(crate) fn input_mode(&mut self, mode: InputMode) {
@@ -312,11 +327,13 @@ impl FieldRules {
     }
 
     pub(crate) fn numeric(&mut self) {
+        self.set_number();
         self.input_mode(InputMode::Decimal);
         self.add(RuleKind::Numeric, Rule::custom(Numeric::Decimal));
     }
 
     pub(crate) fn integer(&mut self) {
+        self.set_number();
         self.input_mode(InputMode::Numeric);
         self.add(RuleKind::Integer, Rule::custom(Numeric::Integer));
     }
@@ -384,14 +401,14 @@ impl FieldRules {
         key: Option<&str>,
         rule: &StoredRule,
         wording: Option<&Wording>,
-        input: Option<&Map<String, Value>>,
+        others: Option<&Others<'_>>,
     ) -> Option<String> {
         let currency = self.minor_currency()?;
         let (placeholder, limit) = match (kind, rule) {
             (RuleKind::MinValue, _) => (":min", self.keywords.get("minimum")?),
             (RuleKind::MaxValue, _) => (":max", self.keywords.get("maximum")?),
             (RuleKind::MultipleOf, _) => (":value", self.keywords.get("multipleOf")?),
-            (_, StoredRule::Compared(other, _)) => (":value", input?.get(*other)?),
+            (_, StoredRule::Compared(other, _)) => (":value", others?.input.get(*other)?),
             _ => return None,
         };
         let amount = match limit {
@@ -480,20 +497,20 @@ impl FieldRules {
         schema
     }
 
-    // `unique` isn't one of them: only the resource can build it, because it queries the model's table. `input` holds
-    // the values that a rule compares the field's with.
-    pub(crate) fn rules(
-        &self,
-        required: bool,
-        wording: Option<&Wording>,
-        input: Option<&Map<String, Value>>,
-    ) -> Vec<Rule> {
+    // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
+    pub(crate) fn rules(&self, required: bool, wording: Option<&Wording>, others: Option<&Others<'_>>) -> Vec<Rule> {
         required
             .then(|| self.required(wording))
             .into_iter()
             .chain(self.rules.iter().map(|(kind, key, rule)| match (kind, rule) {
+                (Some(kind @ (RuleKind::Same | RuleKind::Different)), StoredRule::Compared(other, _))
+                    if self.is_number() && others.is_some_and(|others| others.numbers.contains(other)) =>
+                {
+                    let is_same = *kind == RuleKind::Same;
+                    self.with_message(*kind, *key, Rule::custom(SameNumber { other, is_same }), wording)
+                }
                 (Some(kind), stored @ (StoredRule::Built(rule) | StoredRule::Compared(_, rule))) => {
-                    match self.amount_message(*kind, *key, stored, wording, input) {
+                    match self.amount_message(*kind, *key, stored, wording, others) {
                         Some(message) => rule.clone().message(message),
                         None => self.with_message(*kind, *key, rule.clone(), wording),
                     }
@@ -507,6 +524,13 @@ impl FieldRules {
             }))
             .collect()
     }
+}
+
+/// What a rule reads of the form's other fields.
+pub(crate) struct Others<'a> {
+    pub(crate) input: &'a Map<String, Value>,
+    /// The names of those that hold a number.
+    pub(crate) numbers: Vec<&'static str>,
 }
 
 // A rule as the field built it, or one that a scope builds for each request, after the message in its locale.
@@ -561,27 +585,40 @@ impl ValidationRule for Numeric {
     }
 }
 
-// laravel-rust's `ip` takes either version.
+// laravel-rust's `same` and `different` compare untyped input as it was sent, and a decimal travels as a number or as
+// text.
 #[derive(Debug, Clone, Copy)]
-pub(crate) enum IpVersion {
-    V4,
-    V6,
+struct SameNumber {
+    other: &'static str,
+    is_same: bool,
 }
 
-impl ValidationRule for IpVersion {
+impl ValidationRule for SameNumber {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let text = field.value.filter(|value| !value.is_null()).map(InputValue::as_str);
-        let valid = match (self, text) {
-            (_, None) => true,
-            (Self::V4, Some(Some(text))) => text.parse::<std::net::Ipv4Addr>().is_ok(),
-            (Self::V6, Some(Some(text))) => text.parse::<std::net::Ipv6Addr>().is_ok(),
-            _ => false,
-        };
-        match (valid, self) {
-            (true, _) => Ok(()),
-            (false, Self::V4) => Err(field.reject(Message::new(word("validation.ipv4").await))),
-            (false, Self::V6) => Err(field.reject(Message::new(word("validation.ipv6").await))),
+        let other = field.get(self.other);
+        if other.is_none() && !self.is_same {
+            return Ok(());
         }
+        let is_same = match (field.value.and_then(decimal), other.and_then(decimal)) {
+            (Some(own), Some(other)) => own == other,
+            _ => field.value.filter(|value| !value.is_null()) == other.filter(|value| !value.is_null()),
+        };
+        if is_same == self.is_same {
+            return Ok(());
+        }
+        let key = if self.is_same {
+            "validation.same"
+        } else {
+            "validation.different"
+        };
+        Err(field.reject(Message::new(word(key).await).with("other", field.other_label(self.other))))
+    }
+}
+
+fn decimal(value: &InputValue) -> Option<Decimal> {
+    match value.as_number() {
+        Some(number) => number.as_str().parse().ok(),
+        None => value.as_str()?.trim().parse().ok(),
     }
 }
 

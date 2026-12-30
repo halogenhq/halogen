@@ -4,7 +4,6 @@
     "plugins": ["vue"],
     "jsPlugins": ["eslint-plugin-better-tailwindcss"],
     // The merge tables, as `cn build` writes them.
-    "ignorePatterns": ["src/lib/cn-tables.gen.ts"],
     "rules": {
         // It takes the parameters of a page's `layout` for variables of the setup.
         "vue/valid-define-options": "off",

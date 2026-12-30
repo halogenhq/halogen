@@ -1,0 +1,170 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A freelance writer opens the contributors' portal in Vietnamese and chooses English from its two languages, which leads back to the page that they were on. The labels and the top bar follow the choice, and the newsroom's panel keeps their own language and offers none to choose. The portal refuses a language that it doesn't offer, and the writer's stays as it was. A meetup keeps its time in the portal's calendar, where nobody creates one or moves one.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/forge/drafts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "locale": "vi",
+                        "locales": ["vi", "en"],
+                        "navigation": [
+                            {
+                                "items": [
+                                    { "label": "Bài của tôi", "$etc": true },
+                                    { "label": "Buổi gặp mặt", "$etc": true }
+                                ],
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "resource": {
+                        "modelLabel": "bài viết",
+                        "pluralModelLabel": "bài viết",
+                        "navigationLabel": "Bài của tôi",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/write/forge/locale",
+                "json": { "locale": "fr" }
+            },
+            "response": { "status": 422, "json": { "errors": { "locale": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/forge/drafts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "locale": "vi",
+                        "locales": ["vi", "en"],
+                        "navigation": [
+                            {
+                                "items": [
+                                    { "label": "Bài của tôi", "$etc": true },
+                                    { "label": "Buổi gặp mặt", "$etc": true }
+                                ],
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "resource": {
+                        "modelLabel": "bài viết",
+                        "pluralModelLabel": "bài viết",
+                        "navigationLabel": "Bài của tôi",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/write/forge/locale",
+                "from": "/write/forge/drafts/create",
+                "json": { "locale": "en" }
+            },
+            "response": { "status": 302, "redirect": "/write/forge/drafts/create" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/forge/drafts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "locale": "en",
+                        "locales": ["vi", "en"],
+                        "navigation": [
+                            {
+                                "items": [{ "label": "My posts", "$etc": true }, { "label": "Meetups", "$etc": true }],
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "resource": {
+                        "modelLabel": "post",
+                        "pluralModelLabel": "posts",
+                        "navigationLabel": "My posts",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "panel": { "locale": "vi", "locales": "$absent", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/forge/meetups",
+                "query": { "layout": "table" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 8, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/forge/meetups",
+                "query": { "layout": "calendar" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "calendar": { "withoutMoves": true, "$etc": true }, "$etc": true },
+                        "$etc": true
+                    },
+                    "canCreate": false,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/write/forge/meetups/6/columns/starts_at",
+                "json": { "value": "2031-03-10T11:00:00Z" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

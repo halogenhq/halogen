@@ -9,7 +9,7 @@ use halogen::entries::{
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, FileUpload, FileVisibility, Flex, Form, FormActions,
     FormData, FormState, Group, Hidden, Operation, Repeater, RichEditor, RichEditorTool, Section, Select, SplitKey,
-    TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
+    TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field, outer_field,
 };
 use halogen::i18n::{Label, timezone};
 use halogen::relation_manager::RelationManagers;
@@ -244,7 +244,8 @@ impl halogen::ResourceHooks for MeetupResource {
                                         .max_length(39)
                                         .prefix("github.com/")
                                         .distinct(),
-                                    Toggle::new(Speaker::keynote),
+                                    // A social evening has guests and no keynote.
+                                    Toggle::new(Speaker::keynote).hidden_when(outer_field(Meetup::kind).eq("social")),
                                     TextInput::new(Speaker::email)
                                         .email()
                                         .required_if_accepted(Speaker::keynote),
@@ -313,6 +314,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         // Sponsors' seats come out of the room's capacity, which an unlimited meetup lacks.
                         TextInput::new(Meetup::reserved_seats)
                             .min_value(0)
+                            .default(0)
                             .lte(Meetup::capacity)
                             .visible_when(field(Meetup::capacity).filled())
                             .column_span_full(),

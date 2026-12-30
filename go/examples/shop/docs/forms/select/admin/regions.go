@@ -67,3 +67,40 @@ func ShippingMethodForm(o *models.Order) *form.Form {
 }
 
 //#endregion forms/select/dependent-fields
+
+//#region forms/select/dependent-outer-field
+
+// citiesOf returns the cities that the shop ships to in the customer's country.
+func citiesOf(_ context.Context, parents []string) ([]schema.SelectOption, error) {
+	switch parents[0] {
+	case "Canada":
+		return []schema.SelectOption{
+			{Value: "Montreal", Label: "Montreal"},
+			{Value: "Toronto", Label: "Toronto"},
+		}, nil
+	case "United States":
+		return []schema.SelectOption{
+			{Value: "Austin", Label: "Austin"},
+			{Value: "New York", Label: "New York"},
+		}, nil
+	default:
+		return nil, nil
+	}
+}
+
+// CityForm offers each address the cities of the customer's country.
+func CityForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Country).Options(
+			form.Option("Canada", "Canada"),
+			form.Option("United States", "United States"),
+		),
+		form.NewRepeater(&c.Addresses).Schema(func(a *models.Address) []form.Component {
+			return []form.Component{
+				form.NewSelect(&a.City).OptionsFunc(citiesOf, &c.Country),
+			}
+		}),
+	)
+}
+
+//#endregion forms/select/dependent-outer-field

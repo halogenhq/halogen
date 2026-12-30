@@ -80,7 +80,7 @@ final readonly class CheckedForm
                     continue;
                 }
                 $inner = $form->schemaPath($place.$field->name());
-                $own = $form->values($item);
+                $own = $form->around($values) + $form->values($item);
                 $found[$inner][] = $own;
                 foreach (self::itemsOf($form->fields, $own, $inner) as $under => $levels) {
                     $found[$under] = [...$found[$under] ?? [], ...$levels];

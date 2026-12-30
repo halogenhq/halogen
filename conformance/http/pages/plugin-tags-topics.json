@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Tags plugin's Topics page at the Events desk, over the seed's ten meetup topics, which both titles share: the editor, who keeps them and reads the panel in Vietnamese, lists them in their order, each named in her language, with how many meetups carry it once the table asks for its lazy columns, and finds one by that name; the meetups list keeps the coming meetups of a topic, with the upcoming filter named beside it since a filter in the query string leaves the others' defaults off, and their topics named in her language too. A moderator, who chooses among the topics on a meetup, is refused the page.",
+    "description": "The Tags plugin's Topics page at the Events desk, over the seed's ten meetup topics, which both titles share: the editor, who keeps them and reads the panel in Vietnamese, lists them in their order, each named in her language, with how many meetups carry it once the table asks for its lazy columns, and finds one by that name; the meetups list keeps the coming meetups of a topic, with the upcoming filter named beside it since a filter in the query string leaves the others' defaults off, and their topics named in her language too. A moderator, who chooses among the topics on a meetup, is refused the page, and so are an author and a viewer.",
     "persona": "editor",
     "steps": [
         {
@@ -95,6 +95,22 @@
                 }
             }
         },
-        { "request": { "method": "GET", "path": "/admin/forge/topics", "persona": "moderator" }, "response": { "status": 403 } }
+        { "request": { "method": "GET", "path": "/admin/forge/topics", "persona": "moderator" }, "response": { "status": 403 } },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/topics",
+                "persona": "author"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/topics",
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        }
     ]
 }

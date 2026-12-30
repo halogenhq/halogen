@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -467,7 +466,7 @@ func (pg *resourcePages) relationModal(r *web.Request) *web.Response {
 
 func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal, error) {
 	action, ok := pg.recordAction(r.URL.Query().Get("action"))
-	if !ok {
+	if !ok || action.Kind == bind.ActionURL {
 		return schema.ActionModal{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	record, err := pg.resource.find(r, key)
@@ -958,7 +957,7 @@ func (pg *resourcePages) failed(r *web.Request, err error) *web.Response {
 	case web.StatusOf(err) == http.StatusUnprocessableEntity || precognitive:
 		return web.Fail(err)
 	case throttled:
-		seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
+		seconds := strconv.FormatInt(wholeSeconds(tooMany.RetryAfter), 10)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
 			Status(schema.StatusDanger).

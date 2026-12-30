@@ -6,8 +6,8 @@ namespace Docs\Forms\Select;
 
 use Halogen\Action\Input;
 
-/** The address of a sample that shows its label alone. */
+/** The address of the samples that show its label or its city alone. */
 final readonly class Address implements Input
 {
-    public function __construct(public string $label) {}
+    public function __construct(public string $label = '', public string $city = '') {}
 }

@@ -1,0 +1,70 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Redirects plugin files its links under the desk of the cluster that holds its pages, whose own navigation lists the pages. The editors find Google's Search Console there, which opens in a new tab, and a board member, who keeps no links, doesn't.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "panel": {
+                        "navigation": {
+                            "$contains": [
+                                {
+                                    "label": "Quản trị",
+                                    "items": [
+                                        { "label": "Nhân sự", "$etc": true },
+                                        { "label": "Trang web", "$etc": true },
+                                        { "label": "Vận hành", "$etc": true },
+                                        { "label": "Phân tích", "openUrlInNewTab": true, "$etc": true },
+                                        {
+                                            "label": "Search Console",
+                                            "url": "https://search.google.com/search-console/index?resource_id=https://theforge.example/",
+                                            "icon": "search-check",
+                                            "openUrlInNewTab": true,
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "panel": {
+                        "navigation": {
+                            "$contains": [
+                                {
+                                    "label": "Administration",
+                                    "items": [{ "label": "Staff", "$etc": true }, { "label": "Website", "$etc": true }],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

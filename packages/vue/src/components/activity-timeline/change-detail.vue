@@ -4,6 +4,7 @@ import { changeParts, isLongChange } from '@halogenhq/core/activity';
 import { ArrowRightIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useTranslator } from '@/lib/i18n';
+import { useLocale } from '@/lib/panel-context';
 import ChangeDisclosure from './change-disclosure.vue';
 import ChangedValue from './changed-value.vue';
 import PartsOfChange from './parts-of-change.vue';
@@ -11,7 +12,8 @@ import PartsOfChange from './parts-of-change.vue';
 // What a change says under its field's label. `only` is the one side that an added or a removed item has.
 const { change, only } = defineProps<{ change: ActivityChange; only?: 'old' | 'new' }>();
 const t = useTranslator();
-const parts = computed(() => (change.masked ? undefined : changeParts(change, t)));
+const locale = useLocale();
+const parts = computed(() => (change.masked ? undefined : changeParts(change, locale.value)));
 </script>
 
 <template>

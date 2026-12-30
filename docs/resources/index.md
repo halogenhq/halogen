@@ -1,17 +1,6 @@
 ---
 title: Resources
 description: Give your team a table and a form for managing the records of a model.
-type: explanation
-related:
-  - resources/listing-records
-  - resources/creating-records
-  - resources/labels-and-urls
-  - users/authorization
-  - reference/resource-methods
-filament: Resource
-api:
-  rust: halogen::ResourceHooks
-  go: halogenhq.dev/halogen.Resource
 ---
 
 A resource gives your team pages to list, create, edit and delete the records of a model. :rust[Your team can find them by name and check how many orders they've placed.]:go[Your team can find them by name and check how many orders they've placed.]:php[Your team can find them by name and check which country they live in.]
@@ -56,7 +45,7 @@ Your form and table methods receive the columns of the model. Take each one as a
 Halogen may call these methods once or many times in a request. Only describe the form or table in them, and don't write a record or send an email there.
 :::
 
-If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
+The key of a model may be a number, a UUID, a ULID or text. [Model Keys and Connections](models.md) has the details, and covers database views too. If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
 
 ## Generating a resource
 
@@ -133,7 +122,7 @@ Pass `--view` to give [viewing a record](viewing-records.md) its own policy chec
 :::
 
 :::php
-To generate a resource for every model in `app/Models` that doesn't have one, leave out the name and pass `--all`:
+To generate a resource for every model in `app/Models` that doesn't have one, leave out the name and pass `--all`. It leaves out the models in a subfolder, so name each of those, as in `Shop/Order`:
 
 ```sh
 php artisan make:halogen-resource --all

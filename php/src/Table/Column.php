@@ -188,7 +188,6 @@ abstract class Column implements Laid
             "can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy()." => $this->isSearchable && $this->column instanceof Computed && $this->searchColumns() === [],
             'has withoutListSearch(), which leaves it nothing to search with. Call searchableIndividually() too.' => $this->isSearchable && ! $this->isInListSearch && ! $this->isSearchedAlone,
             "can't be searchable(), since the database computes it." => $this->isSearchable && $this->column instanceof Aggregate,
-            'has sortNulls() or sortCollation() without a sort: call sortable().' => ! $this->isSortable && ! $this->ordering()->isDefault(),
             'summarizes values that aren\'t of a column of the model\'s own.' => $this->summarizers !== [] && ! $this->column instanceof ModelColumn,
             'has two summaries of one kind or name: keep one.' => count($this->summarizers) !== count(array_unique(array_map(fn (Summarizer $one): string => $one->key(), $this->summarizers))),
             "can't be sortable(), since it only tells whether there are related records. Sort by a count of them." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function === AggregateFunction::Exists,

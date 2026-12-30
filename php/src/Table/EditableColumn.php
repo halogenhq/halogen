@@ -65,6 +65,7 @@ abstract class EditableColumn extends Column
         return $column;
     }
 
+    /** @internal */
     public function cell(Model $record): ?CellState
     {
         $cell = parent::cell($record);
@@ -72,6 +73,7 @@ abstract class EditableColumn extends Column
         return $this->isDisabled($record) ? (new CellState(disabled: true))->over($cell) : $cell;
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...($this->column instanceof ModelColumn ? [] : ["writes a column of the resource's own model."])];

@@ -2,9 +2,10 @@ use laravel::db::{self, Condition, Direction, raw};
 
 use super::full_text::{found, full_text_match, ranked, relevance};
 use super::model::ModelFacts;
-use super::order::RelatedTrash;
+use super::order::ShownRelated;
 use super::query::ModelQuery;
 use super::search::{found_by_engine, trashed_scope};
+use crate::form::translatable::{searched_locales, title_locale};
 use crate::global_search::{GlobalSearch, GlobalSearchColumn};
 use crate::resource::BoxFuture;
 use crate::table::search::Place;
@@ -14,7 +15,8 @@ use crate::table::{SearchMode, TableSpec};
 /// columns of `global` that the user may search, in the search mode of `table`: a full-text table's
 /// index, ordered by relevance unless `global` ranks its results, when `columns` hold the text columns
 /// that it covers, and the engine's records for a table that searches its model's search engine, when
-/// every field that the engine matches is one of `columns`.
+/// every field that the engine matches is one of `columns`. A related record's column matches among the records that
+/// `rows` leaves.
 pub fn global_searched<'a>(
     model: &'a ModelFacts,
     records: ModelQuery,
@@ -22,6 +24,7 @@ pub fn global_searched<'a>(
     global: &'a GlobalSearch,
     columns: &'a [GlobalSearchColumn],
     search: &'a str,
+    rows: &'a ShownRelated,
 ) -> BoxFuture<'a, ModelQuery> {
     Box::pin(async move {
         let records = trashed_scope(model, records, None);
@@ -43,21 +46,21 @@ pub fn global_searched<'a>(
             let mut conditions = Vec::new();
             for name in &own {
                 let folded = table.is_search_folded(name);
-                conditions.extend(
-                    model
-                        .search_condition(name, term, folded, term_mode, &RelatedTrash::default())
-                        .await?,
-                );
+                if model.is_translated(name).await {
+                    let locales = searched_locales().await;
+                    conditions.push(model.translation_matches(
+                        &model.qualified(name),
+                        &locales,
+                        term,
+                        folded,
+                        Place::Within,
+                    )?);
+                    continue;
+                }
+                conditions.extend(model.search_condition(name, term, folded, term_mode, rows).await?);
             }
             for column in &related {
-                if let Some(name) = column.relation()
-                    && let Some(relation) = model.relation(name)
-                    && model.is_related_text(name, column.name())
-                {
-                    let folded = table.is_search_folded(&column.table_name());
-                    let matches = model.text_matches(column.name(), term, folded, term_mode, Place::Within)?;
-                    conditions.push(relation.relates(matches));
-                }
+                conditions.extend(held_by_related(model, table, column, term, Place::Within, rows).await?);
             }
             elsewhere.push(conditions);
         }
@@ -86,13 +89,14 @@ pub fn global_searched<'a>(
 /// # Errors
 ///
 /// Fails when the model's connection isn't configured.
-pub fn order_found(
+pub async fn order_found(
     model: &ModelFacts,
     mut records: ModelQuery,
     table: &TableSpec,
     global: &GlobalSearch,
     columns: &[GlobalSearchColumn],
     search: &str,
+    rows: &ShownRelated,
 ) -> laravel::Result<ModelQuery> {
     let last = model.key_column().order(Direction::Desc);
     if !global.is_ranked() {
@@ -101,8 +105,8 @@ pub fn order_found(
     let phrase = search.replace('"', "");
     let phrase = phrase.trim();
     if !phrase.is_empty() {
-        let whole = held(model, table, columns, phrase, Place::Entirely)?;
-        let start = held(model, table, columns, phrase, Place::AtStart)?;
+        let whole = held(model, table, columns, phrase, Place::Entirely, rows).await?;
+        let start = held(model, table, columns, phrase, Place::AtStart, rows).await?;
         let place = raw!("case when {whole} then 0 when {start} then 1 else 2 end");
         records = records.order_by(db::expr(place).order(Direction::Asc));
     }
@@ -134,13 +138,46 @@ pub fn all_results(
     if finds_alike { list.query_of_all(search) } else { None }
 }
 
+// `matches`, of the related records that `rows` leaves of `relation`.
+fn among(matches: Condition, rows: &ShownRelated, relation: &str) -> Condition {
+    match rows.shown(relation) {
+        Some(shown) => matches & shown,
+        None => matches,
+    }
+}
+
+// The condition that a related record, of those that `rows` leaves, holds `phrase` at `place` in its column `column`, or
+// `None` when the column holds no text.
+async fn held_by_related(
+    model: &ModelFacts,
+    table: &TableSpec,
+    column: &GlobalSearchColumn,
+    phrase: &str,
+    place: Place,
+    rows: &ShownRelated,
+) -> laravel::Result<Option<Condition>> {
+    let (name, folded) = (column.name(), table.is_search_folded(&column.table_name()));
+    let Some(relation) = column.relation().and_then(|relation| model.relation(relation)) else {
+        return Ok(None);
+    };
+    let matches = if title_locale(relation.related.into(), name).await.is_some() {
+        model.translation_matches(name, &searched_locales().await, phrase, folded, place)?
+    } else if model.is_related_text(relation.name(), name) {
+        model.text_matches(db::col(name), phrase, folded, term_mode(table), place)?
+    } else {
+        return Ok(None);
+    };
+    Ok(Some(relation.relates(among(matches, rows, relation.name()))))
+}
+
 // The condition that one of `columns` holds `phrase` at `place`.
-fn held(
+async fn held(
     model: &ModelFacts,
     table: &TableSpec,
     columns: &[GlobalSearchColumn],
     phrase: &str,
     place: Place,
+    rows: &ShownRelated,
 ) -> laravel::Result<Condition> {
     let mode = term_mode(table);
     let mut conditions = Vec::with_capacity(columns.len());
@@ -148,15 +185,18 @@ fn held(
         let name = column.name();
         let folded = table.is_search_folded(&column.table_name());
         match column.relation() {
-            Some(relation) => {
-                if let Some(fact) = model.relation(relation)
-                    && model.is_related_text(relation, name)
-                {
-                    conditions.push(fact.relates(model.text_matches(name, phrase, folded, mode, place)?));
-                }
-            }
+            Some(_) => conditions.extend(held_by_related(model, table, column, phrase, place, rows).await?),
             None if model.is_text_column(name) => {
-                conditions.push(model.text_matches(&model.qualified(name), phrase, folded, mode, place)?);
+                conditions.push(model.text_matches(model.column(name), phrase, folded, mode, place)?);
+            }
+            None if model.is_translated(name).await => {
+                conditions.push(model.translation_matches(
+                    &model.qualified(name),
+                    &searched_locales().await,
+                    phrase,
+                    folded,
+                    place,
+                )?);
             }
             None => {}
         }

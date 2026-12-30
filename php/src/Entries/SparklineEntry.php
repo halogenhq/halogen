@@ -55,11 +55,13 @@ final class SparklineEntry extends Entry
         return [];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...$this->trendProblems()];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base, color: $this->color ?? Absent::Property);

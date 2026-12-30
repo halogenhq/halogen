@@ -205,6 +205,14 @@ pub trait ResourceEngine: Send + Sync {
         Box::pin(async move { self.edit_form().current_version(record).await })
     }
 
+    /// `record`'s value of `column` in the content locale that the request shows, as text, or none for a column that the
+    /// panel's driver doesn't translate.
+    ///
+    /// # Errors
+    ///
+    /// When the driver can't read the column.
+    fn translated(&self, record: &ErasedRecord<'_>, column: &str) -> laravel::Result<Option<String>>;
+
     /// The title of `record` as the events of the resource that a write dispatches carry it, which leaves out a secret
     /// column's value.
     ///

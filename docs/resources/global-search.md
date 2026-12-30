@@ -1,13 +1,6 @@
 ---
 title: Global Search
 description: Let your team find a record from any page by typing part of its name in the command palette.
-type: how-to
-related:
-  - panels/command-palette
-  - tables/searching
-  - resources/labels-and-urls
-  - resources/nested-resources
-filament: getGloballySearchableAttributes
 ---
 
 ## Introduction
@@ -196,7 +189,7 @@ These groups come after those of the resources. A search has two seconds in tota
 
 ## Configuring the palette's search
 
-The palette waits half a second after the last key before it searches. You may change this using :rust[`global_search_debounce`]:go[`GlobalSearchDebounce`]:php[`globalSearchDebounce`, in milliseconds], up to five seconds. You may also choose the shortcuts that open the palette using :rust[`global_search_key_bindings`]:go[`GlobalSearchKeyBindings`]:php[`globalSearchKeyBindings`]:
+The palette waits half a second after the last key before it searches. You may change this using :rust[`global_search_debounce`]:go[`GlobalSearchDebounce`]:php[`globalSearchDebounce`, in milliseconds]. You may also choose the shortcuts that open the palette using :rust[`global_search_key_bindings`]:go[`GlobalSearchKeyBindings`]:php[`globalSearchKeyBindings`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/11]{meta='title="src/admin/mod.rs"'}
 

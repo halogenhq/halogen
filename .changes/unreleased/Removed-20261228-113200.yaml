@@ -1,0 +1,3 @@
+kind: Removed
+body: 'Public Rust functions that nothing used: `Export::is_always_queued`, `Field::rules_on`, `ErasedRecord::reborrow`, `TableQuery::parse_in` and `KeyBinding::is_single_key`.'
+time: 2026-12-28T11:32:00.000000+07:00

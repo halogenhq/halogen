@@ -1,13 +1,6 @@
 ---
 title: Testing Plugins & APIs
 description: Test a plugin, the MCP server and the HTTP API, and script what the assistant's model answers.
-type: how-to
-related:
-  - testing/index
-  - plugins/build-a-plugin
-  - ai-and-api/mcp-server
-  - ai-and-api/http-api
-  - ai-and-api/assistant
 ---
 
 ## Introduction
@@ -16,7 +9,7 @@ A plugin, a script and an AI client each reach your panel in their own way. Halo
 
 For a plugin, start with one check. It tells you whether the plugin fits the panel:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/1]{meta='title="tests/admin/stock_alerts_plugin.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/stock_alerts_test.go#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_test.go"'}
 
@@ -34,6 +27,14 @@ The last value is the directory of these schema files. If a component has no fil
 
 :::php
 The second value is the directory of these schema files. If a component has no file there, the test fails. If the plugin has no components of its own, leave this value out.
+
+Install the package that reads the schema files. A plugin with [its own repository](../plugins/publish-a-plugin.md) has it already:
+
+```sh
+composer require opis/json-schema --dev
+```
+
+With this package, the other helpers also check that each page has the shape that the browser expects.
 :::
 
 ## Testing a plugin

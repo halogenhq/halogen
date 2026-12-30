@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -469,9 +468,6 @@ func (pg *schemaPage) boot() error {
 	}
 	if pg.submit == nil && pg.version != nil {
 		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
-	}
-	if pg.submit == nil && len(pg.headerActions) == 0 && pg.unlogged {
-		problems = append(problems, fmt.Errorf("%s has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog", pg.place(pg.slug)))
 	}
 	if pg.version != nil && slices.ContainsFunc(pg.inputs, func(input bind.Input) bool { return input.Field.Column == versionKey }) {
 		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))
@@ -991,7 +987,7 @@ func (pg *schemaPage) changes(stored schema.ResourceRecord, input any) ([]FieldC
 		}
 		name := field.Field.Column
 		old, next := filledValue(stored[name], field.Password), filledValue(submitted[name], field.Password)
-		if sameJSON(old, next) {
+		if bind.SameJSON(old, next) {
 			continue
 		}
 		changes = append(changes, FieldChange{Field: name, Old: old, New: next})
@@ -1040,7 +1036,7 @@ func (pg *schemaPage) uploadField(ctx context.Context, path string) (bind.Input,
 }
 
 func (p *panel) throttledToast(ctx context.Context, tooMany *rate.TooManyAttemptsError) {
-	seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
+	seconds := strconv.FormatInt(wholeSeconds(tooMany.RetryAfter), 10)
 	NewNotification(p.trans(ctx, "actions.throttled.title", nil)).
 		Body(p.trans(ctx, "actions.throttled.body", map[string]string{"seconds": seconds})).
 		Status(schema.StatusDanger).

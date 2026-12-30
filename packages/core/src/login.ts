@@ -3,6 +3,7 @@ import type { FormValues } from './form-values';
 
 // What the user typed into the plain login form that the page draws before the renderer's bundle runs, so that the
 // renderer's form starts from it.
+/** @internal */
 export function frameDraft(data: FormData, loginField: string): FormValues {
     const draft: FormValues = {};
     for (const name of [loginField, 'password']) {
@@ -15,6 +16,7 @@ export function frameDraft(data: FormData, loginField: string): FormValues {
 
 // Wrong details are the login field's error, whichever of the two is wrong, so it goes as the password changes too. An
 // empty login field keeps its own.
+/** @internal */
 export function clearLoginError(store: FormStore, loginField: string): () => void {
     let { password } = store.getSnapshot().values;
     return store.subscribe(() => {

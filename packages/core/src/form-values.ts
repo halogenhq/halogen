@@ -80,6 +80,7 @@ export function derivedValues(
 
 // Without a record, the fields start from their defaults, and a repeater from its `defaultItems`, or its `minItems`
 // when that is more.
+/** @internal */
 export function initialValues(fields: FormField[], record?: Record<string, unknown>): FormValues {
     return Object.fromEntries(
         fields.flatMap((component) => {
@@ -255,6 +256,7 @@ export function isAnotherRecord({ key }: RelatedRecord, a: unknown, b: unknown):
 }
 
 // An empty text of a nullable column stores no value.
+/** @internal */
 export function textValue(component: TextInput | Textarea | ColorPicker | PhoneInput | OneTimeCodeInput, text: string) {
     return component.nullable && text === '' ? null : text;
 }
@@ -262,6 +264,7 @@ export function textValue(component: TextInput | Textarea | ColorPicker | PhoneI
 // In a list's items (`inItems`), a select's label lists the options that every item chose, and the item's own is
 // the one that its `value` names. Two types of a polymorphic relation may share a key, so an option that names its
 // type as `parent` is the item's only while the item's type, `parent`, is that.
+/** @internal */
 export function chosenOptionLabel(
     label: OptionLabel | undefined,
     value: unknown,
@@ -278,6 +281,7 @@ export function chosenOptionLabel(
 
 // The options that the other items of a list chose, from each item's value, which may be a list: every one that isn't
 // blank, but those of `own`.
+/** @internal */
 export function siblingChoices(values: unknown[], own: unknown): string[] {
     const keys = (value: unknown) =>
         (Array.isArray(value) ? value : [value]).map(optionKey).filter((key) => !isBlankText(key));
@@ -287,4 +291,14 @@ export function siblingChoices(values: unknown[], own: unknown): string[] {
 
 function optionKey(value: unknown): string {
     return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+}
+
+// An empty filter is left out of the query string, so that its default holds.
+/** @internal */
+export function appliedFilters(values: FormValues): FormValues {
+    return Object.fromEntries(
+        Object.entries(values).filter(
+            ([, value]) => value !== null && value !== '' && !(Array.isArray(value) && value.length === 0),
+        ),
+    );
 }

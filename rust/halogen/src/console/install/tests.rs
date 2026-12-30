@@ -126,9 +126,10 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
     // The panel's own home shows until the application has a dashboard.
     assert!(!project.exists("src/admin/dashboard.rs"));
     assert_eq!(
-        project.read(PANEL_TEST),
+        project.read("tests/admin/panel_boots.rs"),
         project.project().render("panel.test.rs.stub", &[])
     );
+    assert_eq!(project.read("tests/admin/main.rs"), "mod panel_boots;\n");
     assert_eq!(
         project.read(CONSOLE),
         "mod inspire;\nmod make_halogen_user;\n\nuse laravel::schedule::{self, Schedule};\n"
@@ -177,6 +178,7 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
         CONSOLE,
         USER_COMMAND,
         MANIFEST,
+        "tests/admin/main.rs",
     ];
     let installed = files.map(|file| project.read(file));
     let notes = install(&project, Options::default());
@@ -218,6 +220,16 @@ fn adds_the_panel_to_existing_providers_and_policies() {
             .iter()
             .any(|note| matches!(note, Note::Warn(warning) if warning.contains("lets every user")))
     );
+}
+
+#[test]
+fn leaves_the_panels_test_of_an_older_install_where_it_is() {
+    let project = skeleton();
+    project.write("tests/panel_boots.rs", "// mine\n");
+
+    install(&project, Options::default());
+
+    assert!(!project.exists("tests/admin"));
 }
 
 #[test]
@@ -268,6 +280,15 @@ fn the_next_steps_lead_to_a_login() {
     let unverified = USER_RS.replace("    pub email_verified_at: Option<Timestamp>,\n", "");
     project.write(USER_MODEL, &unverified);
     assert!(next_steps(&project.project(), "").contains("2. laravel make:halogen-user\n"));
+
+    let agents = "\nFor your coding agent: laravel halogen:install --agents";
+    project.write(
+        ".agents/skills/validation-and-input/SKILL.md",
+        "---\nname: validation-and-input\n---\n",
+    );
+    assert!(next_steps(&project.project(), "").ends_with(agents));
+    project.write(SKILL, SKILL_SOURCE);
+    assert!(!next_steps(&project.project(), "").contains(agents));
 }
 
 #[test]
@@ -947,7 +968,7 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
         "{skill}"
     );
     assert!(
-        skill.contains("https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md"),
+        skill.contains("`~/.cargo/registry/src/*/halogen-<version>/docs`"),
         "{skill}"
     );
     assert_eq!(skill, SKILL_SOURCE);

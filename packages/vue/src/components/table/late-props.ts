@@ -1,5 +1,5 @@
 import type { InjectionKey, ShallowRef } from 'vue';
-import type { FooterSummaries } from '@/components/table/data-table-summary';
+import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
 
 // What a list's page loads after its rows, each provided on its own, so that it draws what shows it and not the list.
 export const TAB_COUNTS: InjectionKey<() => Record<string, number> | null | undefined> = Symbol('tab-counts');

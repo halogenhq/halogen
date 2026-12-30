@@ -1,13 +1,6 @@
 ---
 title: Exporting
 description: Let your team download the records of a list as a CSV file, an Excel workbook or a format of your own.
-type: how-to
-related:
-  - resources/importing
-  - resources/listing-records
-  - panels/notifications
-  - production/queues-and-files
-filament: Exporter
 ---
 
 ## Introduction
@@ -142,7 +135,7 @@ Declare the answers as a :rust[struct]:go[struct]:php[class that implements `Inp
 
 ::include[../../php/examples/shop/docs/app/Exports/PriceList/ProductResource.php#resources/exports/9]{meta='title="app/Admin/ProductResource.php"'}
 
-The fields are validated before the export starts. They can't include a file upload.
+The fields are validated before the export starts. They can't include a file upload or the user's current password.
 
 ## Choosing the format
 
@@ -165,13 +158,13 @@ Workbooks need the crate's `xlsx` feature, which is on by default.
 :::
 
 :::php
-Workbooks need OpenSpout 5.16.1 or later, which you add to your application:
+Workbooks need OpenSpout 5.20.2 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout:^5.16.1
+composer require openspout/openspout:^5.20.2
 ```
 
-Halogen refuses an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
+Halogen refuses an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
 
 If your application also has a Filament 5 panel, it uses OpenSpout 4. Offer CSV alone until Filament accepts OpenSpout 5.
 :::

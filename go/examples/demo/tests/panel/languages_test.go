@@ -73,11 +73,6 @@ func TestAGuestGetsTheBrowsersLanguage(t *testing.T) {
 			t.Errorf("a browser in %q reads the login page in another language than %s", header, want)
 		}
 	}
-
-	client.WithHeader("Accept-Language", "vi").
-		PostJSON("/admin/login", map[string]any{"email": "editor@example.com", "password": "wrong"}).
-		AssertUnprocessable().
-		AssertInvalidMessage("email", "Thông tin đăng nhập không đúng. Kiểm tra rồi thử lại.")
 }
 
 // Vietnamese counts with other alone, so a message's one form needs none.

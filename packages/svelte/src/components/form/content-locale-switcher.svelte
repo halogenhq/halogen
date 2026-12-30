@@ -5,6 +5,7 @@
 <script lang="ts">
     import type { ContentLocale } from '@halogenhq/core';
     import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
+    import type { Snippet } from 'svelte';
     import { RequiredMark } from '@/components/fields/field-label';
     import { Segment, Segmented } from '@/components/patterns/segmented';
     import { NameTip } from '@/components/patterns/tip';
@@ -17,6 +18,7 @@
         marks = [],
         required = [],
         onChange,
+        children,
     }: {
         locales: readonly ContentLocale[];
         value: string;
@@ -24,6 +26,8 @@
         // The codes of those that a field needs a value in.
         required?: readonly string[];
         onChange: (locale: string) => void;
+        // What follows the locales.
+        children?: Snippet;
     } = $props();
     const t = useTranslator();
 
@@ -35,7 +39,7 @@
     }
 </script>
 
-<div data-halogen-locale-switcher="" class="flex items-center gap-2">
+<div data-halogen-locale-switcher="" class="flex flex-wrap items-center gap-2">
     <span class="text-sm text-muted-foreground">{t('forms.locales.label')}</span>
     <Segmented aria-label={t('forms.locales.label')} size="sm" bind:value={() => value, onChange}>
         {#each locales as locale, index (locale.code)}
@@ -61,4 +65,5 @@
             </NameTip>
         {/each}
     </Segmented>
+    {@render children?.()}
 </div>

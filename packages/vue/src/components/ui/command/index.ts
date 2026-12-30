@@ -6,4 +6,3 @@ export { default as CommandInput } from './command-input.vue';
 export { default as CommandItem } from './command-item.vue';
 export { default as CommandList } from './command-list.vue';
 export { default as CommandShortcut } from './command-shortcut.vue';
-export { default as CommandSeparator } from './command-separator.vue';

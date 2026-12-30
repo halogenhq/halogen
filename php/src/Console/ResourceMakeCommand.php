@@ -20,7 +20,6 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Opis\JsonSchema\Validator;
 use ReflectionClass;
 
 use function Laravel\Prompts\select;
@@ -82,7 +81,6 @@ final class ResourceMakeCommand extends GeneratorCommand
         }
         $this->finish($model);
         $this->writeManagers($model);
-        $this->nameValidator();
 
         return null;
     }
@@ -113,16 +111,8 @@ final class ResourceMakeCommand extends GeneratorCommand
         // Once each resource is there, since a relation manager needs the one of its related model.
         $this->adding = [];
         array_map($this->writeManagers(...), $models);
-        $this->nameValidator();
 
         return null;
-    }
-
-    private function nameValidator(): void
-    {
-        if (! class_exists(Validator::class)) {
-            $this->components->bulletList(['Run [composer require --dev opis/json-schema], with which the tests check each page against Halogen\'s contract']);
-        }
     }
 
     /** @return array<string, Model> By the name that the argument would give. */
@@ -234,7 +224,6 @@ final class ResourceMakeCommand extends GeneratorCommand
             return;
         }
         $user = $this->user() ?? $this->rootNamespace().'Models\\User';
-        $guard = $this->panel()->guard ?? null;
         $name = new Name(class_basename($model));
         /** @var list<class-string> $imports */
         $imports = [$resource, InteractsWithPanels::class, RefreshDatabase::class, 'Tests\\TestCase', ...($model::class === $user ? [] : [$user])];
@@ -247,12 +236,9 @@ final class ResourceMakeCommand extends GeneratorCommand
             '{{ words }}' => str_replace('-', '_', $name->slug()),
             '{{ skip }}' => $isClosed ? '        $this->markTestSkipped(\''.class_basename($model)."Policy denies everyone: write it, then remove this line.');\n\n" : '',
             '{{ user }}' => class_basename($user),
-            '{{ guard }}' => $guard === null || $guard === config('auth.defaults.guard') ? '' : ", '{$guard}'",
             '{{ panel }}' => $this->panelId(),
             '{{ resource }}' => class_basename($resource),
             '{{ model }}' => $type,
-            '{{ slug }}' => $name->slug(),
-            '{{ snapshot }}' => $this->panelId() === 'admin' ? 'user' : "{$this->panelId()}-user",
         ])));
         $this->components->info("Test [{$this->shown($path)}] created successfully.");
         foreach (array_unique([$user, $model::class]) as $needed) {

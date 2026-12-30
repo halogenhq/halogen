@@ -37,6 +37,7 @@ final class Group extends Layout
         return $this;
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

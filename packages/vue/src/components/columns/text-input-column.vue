@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import {
-    colorClass,
-    isBlankText,
-    isComposing,
-    type Color,
-    type ResourceRecord,
-    type TextInputColumn,
-} from '@halogenhq/core';
+import { colorClass, isBlankText, type Color, type ResourceRecord, type TextInputColumn } from '@halogenhq/core';
 import { readNumber } from '@halogenhq/core/number-input';
 import type { CellWrite } from '@halogenhq/core/table';
+import { isComposing } from '@ui-sdk/core';
 import { ref, watch } from 'vue';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import Icon from '@/components/icon.vue';

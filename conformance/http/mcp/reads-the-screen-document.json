@@ -153,6 +153,8 @@
                                 "mimeType": "text/html;profile=mcp-app"
                             }
                         ],
+                        "ttlMs": 0,
+                        "cacheScope": "private",
                         "$etc": true
                     }
                 }
@@ -427,6 +429,8 @@
                                 }
                             }
                         ],
+                        "ttlMs": 0,
+                        "cacheScope": "private",
                         "$etc": true
                     }
                 }
@@ -482,6 +486,8 @@
                                 }
                             }
                         ],
+                        "ttlMs": 0,
+                        "cacheScope": "private",
                         "$etc": true
                     }
                 }

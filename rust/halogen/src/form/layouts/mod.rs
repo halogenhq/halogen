@@ -48,6 +48,13 @@ fn children_fields(components: &FormChildren) -> Vec<&Field> {
     components.iter().flat_map(|component| component.fields()).collect()
 }
 
+fn children_visibilities(components: &FormChildren) -> Vec<&Visibility> {
+    components
+        .iter()
+        .flat_map(|component| component.visibilities())
+        .collect()
+}
+
 fn children_actions(components: &FormChildren) -> Vec<&FormActionEntry> {
     components
         .iter()
@@ -317,6 +324,14 @@ impl<F: Frame> FormComponentSpec for LayoutSpec<F, dyn FormComponentSpec> {
         children_entries(&self.components)
     }
 
+    fn visibilities(&self) -> Vec<&Visibility> {
+        let own = &self.shown.visibility;
+        [own]
+            .into_iter()
+            .chain(children_visibilities(&self.components))
+            .collect()
+    }
+
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         children_actions(&self.components)
     }
@@ -567,6 +582,10 @@ macro_rules! content {
 
             fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
                 self.add_visibility(layout);
+            }
+
+            fn visibilities(&self) -> Vec<&$crate::schema::Visibility> {
+                vec![&self.visibility]
             }
 
             fn form_actions(&self) -> Vec<&$crate::action::form_action::FormActionEntry> {

@@ -22,7 +22,7 @@
 </script>
 
 {#if translates.current}
-    <!-- The translatable fields show one content locale at a time, which the switcher above them picks. -->
+    <!-- The translatable fields show one content locale, or two side by side, which the switcher above them picks. -->
     <div class="flex flex-col gap-3 sm:gap-5">
         <div class={cn('empty:hidden', inCard === 'beside' && CARD_COLUMN)}>
             <Suspense>

@@ -4,9 +4,9 @@
 //! scope and policy, and authorizes the staff record as its page does.
 
 use app::admin::actions::{Publish, PublishInput};
-use app::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
+use app::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use app::admin::resources::StaffResource;
-use app::models::{Beat, Category, Post, Role, Stage, Tag, User, UserPolicy};
+use app::models::{Category, Post, Role, Stage, Tag, User, UserPolicy};
 use halogen::Status;
 use halogen::action::{
     Actions, AssociateAction, BulkActions, DeleteAction, DissociateAction, DissociateBulkAction, EditAction,
@@ -19,9 +19,7 @@ use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, FieldPath, TestRelationManager};
 use laravel::event;
 use laravel::foundation::Providers;
-use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
-use laravel::time::civil;
 use serde_json::{Value, json};
 
 use crate::support::{draft, forge, staff};
@@ -41,78 +39,6 @@ async fn review(writer: &User, reviewer: &User, title: &str) -> laravel::Result<
     let mut post = draft(writer, title).await?;
     post.update().reviewer_id(Some(reviewer.id)).await?;
     Ok(post)
-}
-
-#[laravel::test]
-async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let owner = staff(Role::Author).await?;
-    let other = staff(Role::Author).await?;
-    draft(&owner, "First").await?;
-    draft(&owner, "Second").await?;
-    draft(&other, "Someone else's").await?;
-    let posts = app
-        .halogen::<User>()
-        .tenant(&forge)
-        .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
-
-    // The first response lists the tabs, without their tables.
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .edit::<StaffResource>(owner.id)
-        .acting_as_past_challenge(&owner)
-        .await;
-    page.assert_halogen()
-        .equals(
-            "relationManagers",
-            json!([
-                { "name": "posts", "label": "Posts", "icon": "newspaper" },
-                { "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" },
-                { "name": "categories", "label": "Beats", "icon": "folder" },
-            ]),
-        )
-        .missing(&posts.prop())
-        .missing("relationManager:reviewed_posts");
-
-    // The tab's `<WhenVisible>` asks for its table alone, which pages without counting.
-    let version = app.halogen::<User>().asset_version().await;
-    let reload = posts.reload(&version).acting_as_past_challenge(&owner).await;
-    reload.assert_ok();
-    let reload = reload.assert_halogen_partial_reload();
-    reload
-        .missing("record")
-        .missing("relationManager:reviewed_posts")
-        .equals(&format!("{}.resource.slug", posts.prop()), "posts")
-        .missing(&format!("{}.records.total", posts.prop()))
-        .missing(&format!("{}.records.last_page", posts.prop()));
-    let mut shown = titles(&reload, &posts.prop());
-    shown.sort();
-    assert_eq!(shown, ["First", "Second"], "only the owner's posts");
-    let header: Vec<&Value> = reload
-        .prop(&format!("{}.resource.table.headerActions", posts.prop()))
-        .and_then(Value::as_array)
-        .expect("header actions")
-        .iter()
-        .map(|action| &action["name"])
-        .collect();
-    assert_eq!(header, ["create", "export"]);
-    reload.equals(
-        &format!("{}.resource.table.headerActions.0.label", posts.prop()),
-        "New post",
-    );
-
-    // A link to the open tab sends its table with the page, with its own query string.
-    let deep = posts
-        .clone()
-        .search("sec")
-        .page()
-        .acting_as_past_challenge(&owner)
-        .await
-        .assert_halogen();
-    assert_eq!(titles(&deep, &posts.prop()), ["Second"]);
-    deep.equals(&format!("{}.query.search", posts.prop()), "sec");
-    Ok(())
 }
 
 #[laravel::test]
@@ -368,7 +294,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Forbidden");
+        .assert_notified(Status::Danger, "No access");
     assert_eq!(Post::find_or_fail(foreign.id).await?.reviewer_id, Some(author.id));
 
     // Associating offers the posts of the scope that the user doesn't review yet.
@@ -392,7 +318,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Forbidden");
+        .assert_notified(Status::Danger, "No access");
     assert_eq!(Post::find_or_fail(unrelated.id).await?.reviewer_id, None);
     Ok(())
 }
@@ -457,7 +383,7 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Danger, "Forbidden");
+            .assert_notified(Status::Danger, "No access");
     }
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
     assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));
@@ -927,147 +853,6 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
     events
         .assert_not_dispatched::<RecordCreated>()
         .assert_not_dispatched::<RecordUpdated>();
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let editor = staff(Role::Editor).await?;
-    let news = create!(Category::factory() { name: "News", slug: "news" })
-        .recycle(&forge)
-        .await?;
-    let releases = create!(Category::factory() { name: "Releases", slug: "releases" })
-        .recycle(&forge)
-        .await?;
-    editor
-        .categories()
-        .attach((
-            &news,
-            joined!(Beat {
-                lead_editor: true,
-                since: Some(civil::date(2024, 3, 1))
-            }),
-        ))
-        .await?;
-    let beats = app
-        .halogen::<User>()
-        .tenant(&forge)
-        .relation_manager::<StaffResource, BeatsRelationManager>(editor.id);
-
-    let version = app.halogen::<User>().asset_version().await;
-    let reload = beats.reload(&version).acting_as_past_challenge(&admin).await;
-    reload.assert_ok();
-    let reload = reload.assert_halogen_partial_reload();
-    let prop = beats.prop();
-    reload
-        .has_count(&format!("{prop}.records.data"), 1)
-        .equals(&format!("{prop}.records.data.0.name"), "News")
-        .equals(&format!("{prop}.records.data.0.lead_editor"), true)
-        .equals(&format!("{prop}.records.data.0.since"), "2024-03-01")
-        .equals(&format!("{prop}.resource.table.columns.1.name"), "lead_editor")
-        .equals(&format!("{prop}.resource.table.columns.2.name"), "since")
-        .equals(&format!("{prop}.resource.table.headerActions.0.name"), "attach");
-
-    // The attach modal asks for the beat's lead and start below its picker.
-    reload
-        .equals(
-            &format!("{prop}.resource.table.headerActions.0.schema.1.name"),
-            "lead_editor",
-        )
-        .equals(&format!("{prop}.resource.table.headerActions.0.schema.2.name"), "since");
-
-    // A start that isn't a date is refused, and nothing is attached.
-    app.post(format!(
-        "/admin/forge/staff/{}/relations/categories/actions/attach",
-        editor.id
-    ))
-    .header("accept", "application/json")
-    .json(json!({ "records": [releases.id.to_string()], "since": "next spring" }))
-    .acting_as_past_challenge(&admin)
-    .await
-    .assert_invalid(&["since"]);
-    assert_eq!(editor.categories().get().await?.len(), 1);
-
-    // An attached beat takes the lead and the start that the modal set.
-    beats
-        .attach(
-            [releases.id],
-            FormData::new()
-                .set(Beat::lead_editor, true)
-                .set(Beat::since, Some(civil::date(2026, 12, 1))),
-        )
-        .acting_as_past_challenge(&admin)
-        .await
-        .assert_redirect();
-    let rows = editor
-        .categories()
-        .joined()
-        .query(|query| query.order_by(Category::name))
-        .get()
-        .await?;
-    let rows: Vec<(&str, bool, Option<civil::Date>)> = rows
-        .iter()
-        .map(|row| (row.name.as_str(), row.join.lead_editor, row.join.since))
-        .collect();
-    assert_eq!(
-        rows,
-        [
-            ("News", true, Some(civil::date(2024, 3, 1))),
-            ("Releases", true, Some(civil::date(2026, 12, 1)))
-        ]
-    );
-    Ok(())
-}
-
-/// A beat's Edit modal holds its lead and its start below the section's own fields, and a save writes them into
-/// the beat.
-#[laravel::test]
-async fn an_edit_of_a_beat_writes_its_join_row(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let editor = staff(Role::Editor).await?;
-    let news = create!(Category::factory() { name: "News", slug: "news" })
-        .recycle(&forge)
-        .await?;
-    editor
-        .categories()
-        .attach((
-            &news,
-            joined!(Beat {
-                lead_editor: false,
-                since: Some(civil::date(2024, 3, 1))
-            }),
-        ))
-        .await?;
-    let beats = app
-        .halogen::<User>()
-        .tenant(&forge)
-        .relation_manager::<StaffResource, BeatsRelationManager>(editor.id);
-
-    let edit = beats.edit(&news.slug).acting_as_past_challenge(&admin).await.json();
-    let join_row = &edit["record"]["join_row"];
-    assert_eq!(join_row["lead_editor"], false, "{edit}");
-    assert_eq!(join_row["since"], "2024-03-01", "{edit}");
-
-    let saved = json!({
-        "name": "News",
-        "slug": "news",
-        "join_row": { "lead_editor": true, "since": "2025-01-06" },
-        "version": edit["record"]["version"],
-    });
-    beats
-        .update_raw(&news.slug, saved)
-        .acting_as_past_challenge(&admin)
-        .await
-        .assert_redirect();
-    let rows = editor.categories().joined().get().await?;
-    let beat: Vec<_> = rows
-        .iter()
-        .map(|row| (row.name.as_str(), row.join.lead_editor, row.join.since))
-        .collect();
-    assert_eq!(beat, [("News", true, Some(civil::date(2025, 1, 6)))]);
     Ok(())
 }
 

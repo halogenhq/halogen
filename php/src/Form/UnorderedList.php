@@ -20,6 +20,7 @@ final class UnorderedList extends Layout
         return new self($items);
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

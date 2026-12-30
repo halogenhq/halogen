@@ -10,7 +10,9 @@ import type {
     FieldBase,
     LayoutRelationship,
     Operation,
+    Status,
 } from './contract.gen';
+import type { MessageKey } from './i18n';
 
 export const BUILTINS = [
     'TextInput',
@@ -96,6 +98,7 @@ export function isBuiltinFilterName(name: string): name is BuiltinFilter['compon
     return Object.hasOwn(builtinFilters, name);
 }
 
+/** @internal */
 export function isBuiltinColumn(column: Column): column is BuiltinColumn {
     return Object.hasOwn(builtinColumns, column.component);
 }
@@ -109,6 +112,7 @@ export function isBuiltinName(name: string): boolean {
 }
 
 // A component's props narrow only once `isBuiltin` has split the built-ins from the untyped fallback.
+/** @internal */
 export function isBuiltin(component: Component | RelatedRecord): component is BuiltinComponent {
     return (BUILTINS as readonly string[]).includes(component.component);
 }
@@ -128,6 +132,7 @@ const LAYOUTS = [
     'DateRangePicker',
 ] as const satisfies readonly BuiltinComponent['component'][];
 
+/** @internal */
 export type LayoutComponent = Extract<BuiltinComponent, { component: (typeof LAYOUTS)[number] }>;
 
 const ENTRIES = [
@@ -143,6 +148,7 @@ const ENTRIES = [
     'SparklineEntry',
 ] as const satisfies readonly BuiltinComponent['component'][];
 
+/** @internal */
 export type EntryComponent = Extract<BuiltinComponent, { component: (typeof ENTRIES)[number] }>;
 
 const CONTENTS = [
@@ -156,36 +162,45 @@ const CONTENTS = [
     'AiAccess',
 ] as const satisfies readonly BuiltinComponent['component'][];
 
+/** @internal */
 export type ContentComponent = Extract<BuiltinComponent, { component: (typeof CONTENTS)[number] }>;
 
 // The content without actions, which an infolist shows too.
+/** @internal */
 export type StaticContent = Exclude<ContentComponent, { component: 'Actions' | 'AiAccess' }>;
 
+/** @internal */
 export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent | ContentComponent>;
 
+/** @internal */
 export function isLayout(component: BuiltinComponent): component is LayoutComponent {
     return (LAYOUTS as readonly string[]).includes(component.component);
 }
 
+/** @internal */
 export function isEntry(component: BuiltinComponent): component is EntryComponent {
     return (ENTRIES as readonly string[]).includes(component.component);
 }
 
+/** @internal */
 export function isContent(component: BuiltinComponent): component is ContentComponent {
     return (CONTENTS as readonly string[]).includes(component.component);
 }
 
+/** @internal */
 export function isStaticContent(component: BuiltinComponent): component is StaticContent {
     return isContent(component) && component.component !== 'Actions' && component.component !== 'AiAccess';
 }
 
 // The default case of a renderer's switch, which `tsc` flags first through `never`.
+/** @internal */
 export function unreachable(component: never): never {
     throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
 }
 
 // How many of an infolist's columns an entry without a `columnSpan` spans: a short fact one, so that facts pair up, and
 // what may be long all of them.
+/** @internal */
 export function entrySpan(component: EntryComponent): 1 | 'full' {
     switch (component.component) {
         case 'TextEntry':
@@ -207,27 +222,33 @@ export function entrySpan(component: EntryComponent): 1 | 'full' {
 }
 
 // A tab and a step have no place of their own in their parent's grid.
+/** @internal */
 export function placement(component: BuiltinComponent) {
     return component.component === 'Tab' || component.component === 'Step' ? {} : component;
 }
 
+/** @internal */
 export function isCustomField(component: Component | RelatedRecord): component is CustomField {
     return !isBuiltin(component) && 'custom' in component && component.custom === 'field';
 }
 
+/** @internal */
 export function isCustomEntry(component: Component): component is CustomEntry {
     return !isBuiltin(component) && component.custom === 'entry';
 }
 
+/** @internal */
 export function isCustomLayout(component: Component): component is CustomLayout {
     return !isBuiltin(component) && component.custom === 'layout';
 }
 
 // A layout whose fields are those of one related record.
+/** @internal */
 export type RelatedLayout = Extract<LayoutComponent, { component: 'Fieldset' | 'Group' }> & {
     relationship: LayoutRelationship;
 };
 
+/** @internal */
 export function isRelated(component: BuiltinComponent): component is RelatedLayout {
     return (component.component === 'Fieldset' || component.component === 'Group') && !!component.relationship;
 }
@@ -248,6 +269,7 @@ function relatedRecord({ relationship, children, hiddenOn, visibleWhen, hiddenWh
     };
 }
 
+/** @internal */
 export function isRelatedRecord(field: FormField): field is RelatedRecord {
     return field.component === 'RelatedRecord' && !isCustomField(field);
 }
@@ -255,12 +277,14 @@ export function isRelatedRecord(field: FormField): field is RelatedRecord {
 export type FormField = FieldComponent | RelatedRecord | CustomField;
 
 // The fields that a View page can show as read-only values; the others show their disabled control.
+/** @internal */
 export type PresentedField = Exclude<
     FieldComponent,
     { component: 'Hidden' | 'FileUpload' | 'Repeater' | 'Builder' | 'Slider' }
 >;
 
 // A field with affix actions, such as a copy button, keeps its read-only control, which holds them.
+/** @internal */
 export function isPresented(component: FieldComponent): component is PresentedField {
     if ('suffixActions' in component && component.suffixActions?.length) return false;
     if ('prefixActions' in component && component.prefixActions?.length) return false;
@@ -283,6 +307,7 @@ export function isPresented(component: FieldComponent): component is PresentedFi
 }
 
 // Without an `operation`, the components that every page shows.
+/** @internal */
 export function shownComponents(components: Component[], operation?: Operation) {
     return components.filter(
         (component) =>
@@ -297,6 +322,7 @@ export function shownComponents(components: Component[], operation?: Operation) 
 
 // The fields inside layouts too, built-ins and the host's. Entries write nothing, and the fields of a repeater's items
 // or of a related record's layout are their own, not the form's.
+/** @internal */
 export function shownFields(components: Component[], operation?: Operation): FormField[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (isCustomField(component)) return [component];
@@ -305,4 +331,24 @@ export function shownFields(components: Component[], operation?: Operation): For
         if (!isLayout(component)) return [component];
         return isRelated(component) ? [relatedRecord(component)] : shownFields(component.children, operation);
     });
+}
+
+// What screen readers hear before a callout's heading.
+/** @internal */
+export const statusLabels: Record<Status, MessageKey> = {
+    success: 'forms.callout.statuses.success',
+    warning: 'forms.callout.statuses.warning',
+    danger: 'forms.callout.statuses.danger',
+    info: 'forms.callout.statuses.info',
+};
+
+// Whether a wizard shows the form's buttons, inside layouts or not.
+/** @internal */
+export function hasWizard(components: Component[]): boolean {
+    return components.some(
+        (component) =>
+            isBuiltin(component) &&
+            isLayout(component) &&
+            (component.component === 'Wizard' || hasWizard(component.children)),
+    );
 }

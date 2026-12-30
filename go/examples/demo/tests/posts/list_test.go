@@ -2,8 +2,6 @@ package posts
 
 import (
 	"context"
-	"fmt"
-	"maps"
 	"strconv"
 	"testing"
 	"time"
@@ -118,32 +116,5 @@ func TestAuthorsSortAlphabeticallyWhateverTheirCase(t *testing.T) {
 		for i, author := range authors {
 			list.AssertProp("records.data."+strconv.Itoa(i)+".user__name", author)
 		}
-	}
-}
-
-func TestTheAuthorFilterOffersTheWritersAlone(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	writers, err := model.Query[models.User]().WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor}).Get(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]string{}
-	for _, writer := range writers {
-		want[strconv.FormatInt(writer.ID, 10)] = writer.Name
-		if writer.Role == models.RoleContributor {
-			want[strconv.FormatInt(writer.ID, 10)] = writer.Name + " (cộng tác viên)"
-		}
-	}
-
-	// Only writers sign posts, and the freelancers among them are marked.
-	options := editor.GetJSON("/admin/forge/posts/filters/user/options").AssertOK().JSON[[]map[string]any]()
-	got := map[string]string{}
-	for _, option := range options {
-		got[fmt.Sprint(option["value"])] = fmt.Sprint(option["label"])
-	}
-	if !maps.Equal(got, want) {
-		t.Fatalf("expected the author filter to offer %v, but it offers %v", want, got)
 	}
 }

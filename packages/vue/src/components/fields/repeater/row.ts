@@ -1,8 +1,9 @@
 import type { FormValues } from '@halogenhq/core';
-import { itemHeading, itemLabel, type ListAbilities } from '@halogenhq/core/list-fields';
+import { itemHeading, itemLabel, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
 import { computed } from 'vue';
-import { useItem, type ListEdits, type ListFieldProps } from '@/components/fields/item-list';
+import { useItem, type ListFieldProps } from '@/components/fields/item-list';
 import { useTranslator } from '@/lib/i18n';
+import { useLocale } from '@/lib/panel-context';
 import { useFormSelector } from '@/lib/use-form-store';
 import { useItemContext } from '@/lib/use-item-context';
 
@@ -18,12 +19,13 @@ export type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' 
 
 export function useRow(props: Readonly<RowProps>) {
     const t = useTranslator();
+    const locale = useLocale();
     const { item, error, invalid } = useItem(
         props.context.store,
         () => props.component.name,
         () => props.index,
     );
-    const label = useFormSelector(item, (form) => itemLabel(form.values, props.component));
+    const label = useFormSelector(item, (form) => itemLabel(form.values, props.component, locale.value));
     const heading = computed(() => itemHeading(props.component, props.index, label.value, t));
     const context = useItemContext(
         () => props.context,

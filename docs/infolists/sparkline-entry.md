@@ -1,16 +1,6 @@
 ---
 title: Sparkline Entry
 description: Draw how a record's numbers change over time as a small line on its page.
-type: reference
-related:
-  - infolists/entries
-  - infolists/color-and-progress-entries
-  - tables/sparkline-column
-  - widgets/charts
-api:
-  rust: halogen::entries::SparklineEntry
-  go: halogenhq.dev/halogen/entries.SparklineEntry
-  php: Halogen\Entries\SparklineEntry
 ---
 
 ## Introduction

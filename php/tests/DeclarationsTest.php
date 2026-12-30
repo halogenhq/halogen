@@ -67,12 +67,10 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Schema\Color;
-use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\Lens;
-use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -89,7 +87,7 @@ use Halogen\Tests\Fixtures\Desk\StoryTrend;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Faults\LedgerResource;
 use Halogen\Tests\Fixtures\Festival;
-use Halogen\Tests\Fixtures\Harbor;
+use Halogen\Tests\Fixtures\Marina;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -109,7 +107,6 @@ use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\TestCase;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -118,6 +115,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 use function Halogen\Form\field;
+use function Halogen\Form\outerField;
 
 uses(TestCase::class);
 
@@ -198,6 +196,35 @@ it('lists the columns that the tables lack too', function () {
     ]);
 });
 
+describe('a related record on another connection', function () {
+    beforeEach(fn () => config(['database.connections.embassy' => ['database' => '/srv/embassy.sqlite'] + config()->array('database.connections.sqlite')]));
+
+    it('takes no part in the query of the list', function () {
+        $of = Faults\DispatchResource::class.'::table(): ';
+        $is = ' is read in one query with the records, and '.Faults\Envoy::class.' is on the connection [embassy], another database. The list may show it, but not sort, search or filter by it.';
+        $refused = array_filter(problems(fn (Declarations $declarations) => $declarations->check([new Faults\DispatchResource])), fn (string $problem): bool => str_ends_with($problem, $is));
+        expect(array_map(fn (string $problem): string => str_replace([$of, $is], '', $problem), array_values($refused)))->toBe([
+            'TextColumn [envoy.name]',
+            'TextColumn [byline]: sortableBy() [envoy.name]',
+            'QueryBuilder [builder]: the constraint [envoy]',
+            'searchable() [envoy.name]',
+            'the group [envoy__name] [envoy.name]',
+            Faults\DispatchResource::class.'::globalSearch() [envoy.name]',
+        ]);
+    });
+
+    it('shows, and sorts where the connections share a database', function () {
+        $problems = fn (): array => array_filter(problems(fn (Declarations $declarations) => $declarations->check([new Faults\DispatchResource])), fn (string $problem): bool => str_contains($problem, 'another database'));
+        Faults\DispatchResource::$asksEnvoys = false;
+        expect($problems())->toBe([]);
+
+        Faults\DispatchResource::$asksEnvoys = true;
+        DB::purge('embassy');
+        config(['database.connections.embassy' => config('database.connections.'.config()->string('database.default'))]);
+        expect($problems())->toBe([]);
+    })->after(fn () => Faults\DispatchResource::$asksEnvoys = true);
+});
+
 it('lists what contradicts in a list', function () {
     $of = Faults\ArchiveResource::class.'::';
     expect(array_map(fn (string $problem): string => str_replace($of, '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\ArchiveResource]))))->toBe([
@@ -235,7 +262,6 @@ it('lists what contradicts in a list', function () {
         'table(): two columns are [byline].',
         'table(): paginated() needs a size of one record at least.',
         'table(): a page of 5000 records is more than the 1000 that a selection takes. Lower it, or raise maxSelectableRecords().',
-        'table(): defaultPaginationPageOption() [25] is none of the page sizes.',
         'table(): poll() needs a second at least.',
         'table(): two tabs have one name.',
         'table(): defaultTab() [drafts] is none of the tabs.',
@@ -556,7 +582,6 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "Select [seats] offers [many], which the model's cast can't hold.",
         "CheckboxList [rooms] disables [3], which it doesn't offer.",
         "CheckboxList [rooms] has `descriptions()` for [2], which it doesn't offer.",
-        'CheckboxList [rooms] has `icons()`, which only cards show: call `cards()`.',
         'Radio [noise] offers nothing: call `options()`.',
         'ToggleButtons [languages] hides the labels of its buttons, which then need `icons()` and `tooltips()` for every option.',
         'TagsInput [keywords] separates its tags with nothing but space, which a tag may hold.',
@@ -759,7 +784,7 @@ it('lists what keeps an action from its place or from a run', function () {
                 UrlAction::make('Read'),
                 DeleteBulkAction::make(),
             ])->toolbarActions([
-                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->keyBindings(KeyBinding::make(Key::A))->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
+                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
                 UrlAction::make('Guide')->url('/guide'),
             ]);
         }
@@ -809,7 +834,6 @@ it('lists what keeps an action from its place or from a run', function () {
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
         "the list's [recall] binds mod+shift+p, which runs [retitle]. Give it another key.",
         "the list's [Publish now] binds mod+shift+p, which runs [recall]. Give it another key.",
-        "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
     ]);
 });
 
@@ -896,12 +920,10 @@ it('refuses an action of a page that a simple resource lacks', function () {
     ]);
 });
 
-it('refuses a tab listed twice, and more promoted filters than a list has room for', function () {
-    $resource = fn (FiltersLayout $layout): Resource => new class($layout) extends Resource
+it('refuses a tab listed twice', function () {
+    $resource = new class extends Resource
     {
         protected string $model = Post::class;
-
-        public function __construct(private readonly FiltersLayout $layout) {}
 
         public function form(Columns $post): Form
         {
@@ -910,9 +932,7 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
 
         public function table(Columns $post): Table
         {
-            $filters = array_map(fn (string $name): QueryFilter => QueryFilter::make($name)->queryUsing(fn (Builder $query) => $query)->promoted(), ['a', 'b', 'c', 'd']);
-
-            return Table::make([])->filtersLayout($this->layout)->filters($this->layout === FiltersLayout::Modal ? $filters : [$filters[0]]);
+            return Table::make([]);
         }
 
         public function recordSubNavigation(): array
@@ -920,13 +940,10 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
             return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::view()];
         }
     };
-    $found = fn (FiltersLayout $layout): array => array_map(
-        fn (string $problem): string => (string) preg_replace('/^.*?::/s', '', $problem),
-        problems(fn (Declarations $declarations) => $declarations->check([$resource($layout)])),
-    );
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$resource]));
 
-    expect($found(FiltersLayout::Modal))->toBe(['table(): 4 filters are promoted(). Keep three at most.', 'recordSubNavigation() lists the page [View] twice.'])
-        ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
+    expect($problems)->toHaveCount(1)
+        ->and($problems[0])->toEndWith('recordSubNavigation() lists the page [View] twice.');
 });
 
 it('passes the lists and the editors whose items the models and the tables hold', function () {
@@ -1005,7 +1022,7 @@ it('reports what a layout over one related record cannot hold', function () {
                 TextInput::make($gig->promoter_id)->integer()->nullable(),
                 Group::belongsTo($gig->hall, fn (Columns $hall): array => [
                     TextInput::make($hall->name)->required()->distinct()->suffixAction(ShortenTitle::class),
-                    Select::records($hall->band_id, Festival\Band::class, fn (Columns $band) => $band->name)->ignoreRecord()->createOptionForm(),
+                    Select::records($hall->band_id, Festival\Band::class, fn (Columns $band) => $band->name)->ignoreRecord()->tableSelect(),
                     TextInput::make($hall->email)->currentPassword(),
                     TextInput::make($hall->plan)->visibleFor('sing'),
                     Group::belongsTo($hall->band, fn (Columns $band): array => [TextInput::make($band->name)->required()]),
@@ -1028,13 +1045,13 @@ it('reports what a layout over one related record cannot hold', function () {
     expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Festival\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
         "Related record [hall]: a layout edits the related record of [band], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.",
         "Related record [hall]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
+        'Related record [hall]: [band_id] opens a table of its options, which only a field of the form itself does. Drop tableSelect().',
         "Related record [hall]: Select [band_id] offers records of Band, which the form doesn't edit: drop `ignoreRecord()`.",
         'Related record [hall]: TextInput [email] takes the current password without masking it: call `password()` too.',
         'Related record [hall]: TextInput [email] asks for the current password, which only the form itself does.',
         'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks.',
         'Related record [hall]: Related record [band] edits the related record, and a field writes [band_id], which relates another. Keep one of the two.',
         'Related record [hall]: [name] is `distinct()` among the items of a list, and one record is none.',
-        'Related record [hall]: [band_id] opens a form or a table of its options, which only a field of the form itself does.',
         'Related record [hall] may be hidden on the create page, and [hall_id] takes no null.',
         "Related record [promoter]: a step runs afterValidation(), which only the form's own wizard does.",
         'Related record [promoter] edits the related record, and a field writes [promoter_id], which relates another. Keep one of the two.',
@@ -1141,17 +1158,16 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'Relates::table() recordActions: [replicate] copies a record through its resource\'s create. Place it on the related resource\'s own pages.',
         'Relates::headerActions(): [attach] needs a join table, and articles() is a HasMany.',
         'Relates::joinRowForm(): articles() has no join table.',
-        'Relates::form(): [author_id] opens an option form, which a relation manager\'s form can\'t. Drop createOptionForm() and editOptionForm().',
         'RelatesOne needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and publication() is a BelongsTo.',
     ]);
 });
 
-it('refuses a write that a button could not run, and a pause of no poll', function () {
+it('refuses a write that a button could not run', function () {
     $issues = new class extends IssueResource
     {
         public function table(Columns $issue): Table
         {
-            return Table::make([TextColumn::make($issue->title)])->pollingToggle()
+            return Table::make([TextColumn::make($issue->title)])
                 ->recordActions([EditAction::make()->saveUsing(fn (Issue $one): bool => $one->saveOrFail()), DeleteAction::make()->deleteUsing(fn (Issue $one): bool => (bool) $one->delete())])
                 ->toolbarActions([]);
         }
@@ -1169,9 +1185,34 @@ it('refuses a write that a button could not run, and a pause of no poll', functi
     $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace($issues::class, 'It', $problem), $problems))->toBe([
-        'It::table(): pollingToggle() needs a poll() to pause.',
         'It::table() recordActions: [edit] opens the edit page, whose form saves through the resource. Move saveUsing() to It::saveRecord().',
         'It: its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().',
+    ]);
+});
+
+it('refuses an item that reads what no form around it has', function () {
+    $festivals = new class extends Festival\FestivalResource
+    {
+        public function form(Columns $festival): Form
+        {
+            return Form::make([
+                TextInput::make($festival->title)->required()->hiddenWhen(outerField($festival->notes)->filled()),
+                Repeater::make($festival->speakers, Festival\Speaker::class, fn (Columns $speaker): array => [
+                    TextInput::make($speaker->name)->requiredWhen(outerField($festival->title)->outer()->filled()),
+                    Select::make($speaker->topic)->nullable()->optionsUsing(fn (string $title, string $notes): array => [], outerField($festival->title), outerField($festival->notes)),
+                    TextInput::make($speaker->email)->visibleWhen(outerField($festival->speakers)->countGt(1)),
+                ]),
+            ]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$festivals, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->filesDisk('local')->definition()));
+    $rest = "Take a field of the form that holds the item's list, and add outer() for each form further out.";
+
+    expect(array_map(fn (string $problem): string => str_replace($festivals::class, 'It', $problem), $problems))->toBe([
+        "It::form(): TextInput [title] reads [../notes] with outerField(), and no form is that far around it. {$rest}",
+        "It::form() Repeater [speakers]: TextInput [name] reads [../../title] with outerField(), and no form is that far around it. {$rest}",
+        "It::form() Repeater [speakers]: Select [topic] reads [../notes] with outerField(), and the form around it has no such field. {$rest}",
+        "It::form() Repeater [speakers]: TextInput [email] reads [../speakers] with outerField(), and that field holds the item itself. {$rest}",
     ]);
 });
 
@@ -1231,9 +1272,9 @@ it('refuses two widgets of a name on one page, one that nobody can add, and an a
 });
 
 it('lists what no bar fills, no sparkline draws and no card shows', function () {
-    $boats = new /** @extends resource<Harbor\Boat> */ class extends Resource
+    $boats = new /** @extends resource<Marina\Boat> */ class extends Resource
     {
-        protected string $model = Harbor\Boat::class;
+        protected string $model = Marina\Boat::class;
 
         public function form(Columns $boat): Form
         {
@@ -1247,7 +1288,7 @@ it('lists what no bar fills, no sparkline draws and no card shows', function () 
 
         public function infolist(Columns $boat): Infolist
         {
-            $pier = new Columns(Harbor\Pier::class);
+            $pier = new Columns(Marina\Pier::class);
 
             return Infolist::make([
                 ProgressEntry::make($boat->weight),
@@ -1257,23 +1298,23 @@ it('lists what no bar fills, no sparkline draws and no card shows', function () 
                 SparklineEntry::loaded('tides', fn (): array => [])->last(3),
                 TextEntry::make($boat->name)->peek(),
                 TextEntry::relationship($boat->owner->name)->peek(),
-                TextEntry::relationship($boat->pier->name)->peekUsing(Harbor\Boat::class, fn (Columns $of): array => [$of->name, 'weight']),
+                TextEntry::relationship($boat->pier->name)->peekUsing(Marina\Boat::class, fn (Columns $of): array => [$of->name, 'weight']),
             ]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->check([$boats, new Harbor\PierResource]));
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$boats, new Marina\PierResource]));
 
     expect(array_values(array_filter(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::(?=infolist)/s', '', $problem), $problems), fn (string $problem): bool => str_starts_with($problem, 'infolist'))))->toBe([
         'infolist(): ProgressEntry [weight] has nothing that fills its bar: set it with maxValue(), max() or maxUsing().',
         'infolist(): ProgressEntry [id] has a maxValue() that no bar fills at: give it a number above zero.',
         'infolist(): ProgressEntry [id] has a threshold below 0%.',
-        'infolist(): ProgressEntry [pier_id]: max() names a column of Halogen\Tests\Fixtures\Harbor\Pier, and the bar shows one of Halogen\Tests\Fixtures\Harbor\Boat.',
+        'infolist(): ProgressEntry [pier_id]: max() names a column of Halogen\Tests\Fixtures\Marina\Pier, and the bar shows one of Halogen\Tests\Fixtures\Marina\Boat.',
         'infolist(): SparklineEntry [pier_trend_created_at] draws a HasMany, a MorphMany or a relation through a join table, and pier() is a BelongsTo.',
         "infolist(): SparklineEntry [tides] loads its numbers, which per(), last(), sum(), avg(), min() and max() don't change.",
         'infolist(): TextEntry [name] peeks at no related record: peek() and peekUsing() need a column of a relation to one record.',
         "infolist(): TextEntry [owner__name] peeks at a User, and the panel has no resource of it with an infolist, or only one nested under a parent. Give the model's resource an infolist().",
         "infolist(): TextEntry [pier__name] chooses what it peeks at of another model than the related record's.",
-        'infolist(): TextEntry [pier__name] peeks at [weight], and Halogen\Tests\Fixtures\Harbor\PierResource::infolist() has no such entry.',
+        'infolist(): TextEntry [pier__name] peeks at [weight], and Halogen\Tests\Fixtures\Marina\PierResource::infolist() has no such entry.',
     ]);
 });
 

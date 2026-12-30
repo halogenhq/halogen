@@ -166,6 +166,7 @@ func Meetups() *Resource[models.Meetup] {
 							// unlimited meetup lacks.
 							form.NewTextInput(&m.ReservedSeats).
 								MinValue(0).
+								Default(0).
 								LTE(&m.Capacity).
 								VisibleWhen(form.Field(&m.Capacity).Filled()).
 								ColumnSpanFull(),
@@ -517,7 +518,8 @@ func speakers(m *models.Meetup) *form.Repeater {
 					MaxLength(39).
 					Prefix("github.com/").
 					Distinct(),
-				form.NewToggle(&s.Keynote),
+				// A social evening has guests and no keynote.
+				form.NewToggle(&s.Keynote).HiddenWhen(form.Field(&m.Kind).Eq(models.MeetupKindSocial)),
 				form.NewTextInput(&s.Email).Email().RequiredIfAccepted(&s.Keynote),
 				form.NewFileUpload(&s.Headshot).
 					Avatar().

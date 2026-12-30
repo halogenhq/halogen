@@ -280,8 +280,8 @@ func (t *Table) Poll(interval time.Duration) *Table {
 
 // PollingToggle lets each viewer pause the polling and resume it, from a
 // switch above the list, which the browser keeps per user: a moderator who
-// reads a long comment stops the queue from moving under them. The panel
-// fails to register when the table doesn't Poll.
+// reads a long comment stops the queue from moving under them. A table
+// that doesn't Poll shows no switch.
 func (t *Table) PollingToggle() *Table {
 	t.pollingToggle = true
 
@@ -350,7 +350,7 @@ func (t *Table) AllPaginationPageOption() *Table {
 }
 
 // DefaultPaginationPageOption sets the page size of a request that asks for
-// none, or for one that the table doesn't offer, one of the Paginated
+// none, or for one that the table doesn't offer. It joins the Paginated
 // sizes.
 func (t *Table) DefaultPaginationPageOption(size int) *Table {
 	t.defaultPageSize = size
@@ -565,8 +565,12 @@ func (t *Table) ReadOnlyFor[U any, A ~func() auth.Ability[U]](ability A) *Table 
 }
 
 func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
+	t = t.inOrder()
 	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
+	if t.defaultPageSize != 0 {
+		pageSizes = bind.JoinSize(pageSizes, t.defaultPageSize)
+	}
 	cursor := t.pages == pagingCursor
 	table := bind.Table{WholeSearch: t.wholeSearch, Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
 	table.Nullable, table.Text, table.Enums = bind.Columns(probe.Type())
@@ -689,7 +693,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		options = append(options, maxSelectable)
 	}
 	defaultSize := pageSizes[0]
-	if slices.Contains(pageSizes, t.defaultPageSize) {
+	if t.defaultPageSize != 0 {
 		defaultSize = t.defaultPageSize
 	}
 	table.PageSizes = append([]int{defaultSize}, slices.DeleteFunc(slices.Clone(options), func(size int) bool { return size == defaultSize })...)
@@ -719,7 +723,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
 		&table.Schema.WithoutPagination:       t.withoutPagination,
 		&table.Schema.InfiniteScroll:          t.infiniteScroll,
-		&table.Schema.LazyLoaded:              t.lazyLoaded,
+		&table.Schema.LazyLoaded:              t.lazyLoaded && !t.infiniteScroll,
 	} {
 		if set {
 			*flag = new(true)
@@ -738,9 +742,6 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		case size > maxSelectable:
 			problems = append(problems, fmt.Errorf("the table can't show %d records a page: no page may hold more than the %d that a selection may, so lower the page size or raise MaxSelectableRecords", size, maxSelectable))
 		}
-	}
-	if t.defaultPageSize != 0 && !slices.Contains(pageSizes, t.defaultPageSize) {
-		problems = append(problems, fmt.Errorf("the table's default page size, %d, isn't one of its sizes %v", t.defaultPageSize, pageSizes))
 	}
 	for _, level := range t.defaultSort {
 		problems = append(problems, level.site.At(errors.Join(level.problems...)))
@@ -776,11 +777,8 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	if t.poll > 0 {
 		table.Schema.PollingInterval = new(t.poll.Milliseconds())
 	}
-	switch {
-	case t.pollingToggle && t.poll > 0:
+	if t.pollingToggle && t.poll > 0 {
 		table.Schema.PollingToggle = new(true)
-	case t.pollingToggle:
-		problems = append(problems, errors.New("the table's PollingToggle toggles nothing: add Poll to the table"))
 	}
 	if t.autoRefresh {
 		table.Schema.Live = &schema.Live{Auto: new(true)}
@@ -792,7 +790,6 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	if t.countLimit > 0 {
 		table.CountLimit, table.Schema.CountLimit = t.countLimit, new(int64(t.countLimit))
-		problems = append(problems, t.countProblem())
 	}
 	if t.emptyHeading != "" {
 		table.Schema.EmptyStateHeading = new(t.emptyHeading)
@@ -962,7 +959,7 @@ func list(table *bind.Table, column bound) error {
 	}
 	switch {
 	case shown.related != nil:
-		if column.base.Sortable && table.Cursor && shown.related.Nullable {
+		if column.base.Sortable && table.Cursor && (shown.related.Nullable || bind.IsLocaleMap(shown.field.Type)) {
 			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, which may hold NULL: leave it unsortable, or page by number", name)
 		}
 		if table.Related == nil {

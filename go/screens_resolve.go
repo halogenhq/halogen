@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/contract"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
@@ -400,7 +401,7 @@ func (b *toolbox) resolveStats(r *web.Request, part schema.ScreenStats) resolved
 			prefixed(&resolved.faults, at, faults)
 			continue
 		}
-		asked := aggregation{function: screenFunctions[stat.Aggregate], column: text(stat.Column), date: text(stat.Date)}
+		asked := aggregation{function: screenFunctions[stat.Aggregate], column: optional.Value(stat.Column), date: optional.Value(stat.Date)}
 		if stat.Days != nil {
 			asked.days = *stat.Days
 			if asked.date == "" {
@@ -439,14 +440,6 @@ func (b *toolbox) resolveStats(r *web.Request, part schema.ScreenStats) resolved
 	return resolved
 }
 
-func text(value *string) string {
-	if value == nil {
-		return ""
-	}
-
-	return *value
-}
-
 func (b *toolbox) resolveChart(r *web.Request, part schema.ScreenChart) resolvedPart {
 	resolved := resolvedPart{view: schema.ScreenPartView{Type: schema.ScreenPartKindChart, Heading: part.Heading, Width: part.Width}}
 	e, faults := b.reached(r, part.Resource, part.Parent, bind.OperationList)
@@ -454,7 +447,7 @@ func (b *toolbox) resolveChart(r *web.Request, part schema.ScreenChart) resolved
 		resolved.faults = faults
 		return resolved
 	}
-	asked := aggregation{function: screenFunctions[part.Aggregate], column: text(part.Column), date: text(part.Date), by: text(part.By)}
+	asked := aggregation{function: screenFunctions[part.Aggregate], column: optional.Value(part.Column), date: optional.Value(part.Date), by: optional.Value(part.By)}
 	switch {
 	case asked.date != "" && asked.by != "":
 		resolved.faults.Add("by", "A chart goes over a date or by a column's values: name one of `date` and `by`.")
@@ -577,7 +570,7 @@ func (b *toolbox) resolveWidget(r *web.Request, part schema.ScreenWidget) resolv
 		resolved.faults.Add("filters", fault)
 		return resolved
 	}
-	run := bind.WidgetRun{Filters: filters, Path: r.URL.Path, Query: url.Values{}, Scope: p.scopeWidgetQuery}
+	run := bind.WidgetRun{Filters: filters, Path: r.URL.Path, Query: url.Values{}, Scope: p.scopeWidgetQuery, CanList: p.canLists}
 	resolved.view.Component = new(widget.Component)
 	if resolved.view.Heading == nil {
 		if heading := widget.Heading(r, run); heading != "" {
@@ -587,7 +580,7 @@ func (b *toolbox) resolveWidget(r *web.Request, part schema.ScreenWidget) resolv
 	resolved.data = func(r *web.Request) (schema.ScreenPartData, error) {
 		run := run
 		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
-			return p.tableData(r.WithContext(ctx), model, defaults)
+			return p.widgetTable(r.WithContext(ctx), model, defaults)
 		}
 		data, err := p.widgetData(r, widget, run)
 		if err != nil {

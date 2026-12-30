@@ -1,0 +1,189 @@
+# Board
+
+Show records as cards in columns, and let your team move them from one to another.
+
+## Introduction
+
+A board shows your records as cards, with a column for each status. Your team sees how many orders wait to be packed, and moves a card to the next column when one is done. Pass a board of the status to the table's `board` method:
+
+```rs title="src/admin/resources/orders.rs" preview="Eight orders as cards in the columns Pending, Processing, Shipped, Delivered and Cancelled, each column with its count."
+use halogen::form::{Form, Select};
+use halogen::table::{Board, Table, TextColumn};
+
+use crate::models::{Order, OrderPolicy};
+
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
+impl halogen::ResourceHooks for OrderResource {
+    fn form(form: Form<Order>) -> Form<Order> {
+        form.components([Select::new(Order::status).enum_options().required()])
+    }
+
+    fn table(table: Table<Order>) -> Table<Order> {
+        table
+            .columns((
+                TextColumn::new(Order::number).card_title(),
+                TextColumn::new(Order::shipping_country).card_badge(),
+                TextColumn::new(Order::total).money("USD").card_meta(),
+            ))
+            .board(Board::new(Order::status))
+    }
+}
+```
+
+The list still opens as rows. Your team chooses **Board** in the toolbar, or under **Display** where the list is narrow. A [saved view](tabs-and-saved-views.md#saved-views) remembers the choice. To link to the board, add `?layout=board` to the address of the list.
+
+The heading of a column counts its records, and more cards load as someone scrolls down.
+
+The search, the filters and the tabs apply to the board too. If someone filters by the status itself with a [select filter](filters.md#select-filter), the board shows only the columns they chose.
+
+## Choosing the columns
+
+Pass an enum column to `Board::new`. The board has a column for each value, in the order you declare the variants.
+
+If your team only cares about open orders, you may show those columns alone using `columns`:
+
+```rs title="src/admin/resources/orders.rs" preview="Orders in three columns, Pending, Processing and Shipped."
+table.board(Board::new(Order::status).columns([
+    OrderStatus::Pending,
+    OrderStatus::Processing,
+    OrderStatus::Shipped,
+]))
+```
+
+An order with another status is still in the rows, but not on the board.
+
+If the field may be empty, the records without a value have a column of their own, before the others.
+
+### Using a related record
+
+You may also give each related record a column, such as each category of your products. Pass the foreign key and the name of the category to `Board::relationship`:
+
+```rs title="src/admin/resources/products.rs" preview="Five products in the columns Bags, Headphones and Lighting."
+table.board(Board::relationship(Product::category_id, Category::name))
+```
+
+The categories need a resource in the panel, and the user sees the ones that it lets them list. The board shows the first 50 by name.
+
+## Styling the headings
+
+To tell the columns apart, you may give each heading a colored dot. The `colors` method takes a color for each value:
+
+```rs title="src/admin/resources/orders.rs" preview="Five columns with a colored dot before each heading, from amber for Pending to red for Cancelled."
+use halogen::HasColor;
+
+table.board(Board::new(Order::status).colors(OrderStatus::colors()))
+```
+
+Here `OrderStatus::colors()` returns [the colors of the enum](../resources/enums.md#choosing-the-colors).
+
+If you prefer icons, use `icons`:
+
+```rs title="src/admin/resources/orders.rs" preview="Five columns with a gray icon before each heading, such as a clock for Pending and a truck for Shipped."
+use halogen::HasIcon;
+
+table.board(Board::new(Order::status).icons(OrderStatus::icons()))
+```
+
+If you use both, the icon takes the place of the dot and shows its color.
+
+## What a card shows
+
+A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. Its menu holds every action of the record.
+
+To save space, a card leaves out the label of a value that is clear without it, such as a name. It keeps the label of a plain number, of an icon, and of two values that look alike, such as two dates.
+
+A date appears as its day and month, with the year if it isn't this one. Your team may hover over it to read the whole date and time. On a touch screen, they find both on the record's page or in the rows. If you give the date a [format of its own](text-column.md#time), the card uses that format.
+
+## Moving cards
+
+Your team may move a card in three ways:
+
+- Drag it to another column. On a touch screen, drag it by its handle.
+- Open the menu on the card and choose a column under **Move to**.
+- [Go to the card with the arrow keys](#using-the-keyboard) and press Tab until its handle has the focus. Space picks the card up, the arrow keys move it, Space puts it down and Escape returns it.
+
+A move saves the value like an [editable column](editable-columns.md#saving-a-change). This means that:
+
+- the form needs a field for the same value, or the panel doesn't start
+- the field's rules check the value
+- the user needs the `update` ability for the record
+
+If the server refuses the move, the card goes back and the user reads why. A user who may not update an order can't drag its card, and has no **Move to** in its menu.
+
+If the search, the tab or a filter leaves out the moved record, its card disappears and a message says where it went.
+
+### Refusing a move
+
+Some moves may be wrong even for a user who can edit the order. For example, only an admin should reopen an order that has been delivered. You may refuse a move using `can_move_with`. Your function receives the record, the old value, the new value and the user:
+
+```rs title="src/admin/resources/orders.rs"
+use halogen::table::{Board, Table};
+use laravel::auth::Access;
+
+use crate::models::{Order, OrderStatus, User};
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table.board(Board::new(Order::status).can_move_with(
+        |_order: &Order, from, _to, user: &User| match from {
+            OrderStatus::Delivered if !user.is_admin() => {
+                Access::deny("Only an admin reopens a delivered order.")
+            }
+            _ => Access::allow(),
+        },
+    ))
+}
+```
+
+Halogen asks the policy first, then this function. It also asks the function when someone changes the status in a [select column](editable-columns.md#select-column).
+
+:::warning
+Halogen doesn't ask this function when someone saves the edit form. If the rule must hold there too, put it in the policy.
+:::
+
+## Using the keyboard
+
+Press Tab to enter the board. The focus lands on a card, and the arrow keys take it from there:
+
+| Keys | What happens |
+|---|---|
+| Up, Down | Moves to the card above or below. |
+| Left, Right | Moves to the nearest card of the next column that has any. |
+| `Home`, `End` | Moves to the first or last card of the column. |
+| `Enter` | Opens the record. |
+| Space, `X` | Selects the card, if the table has actions for selected records. |
+| Tab | Moves to the link, the menu and the handle of the card. |
+
+Tab skips the controls of the cards that don't have the focus. The [keyboard shortcuts](../actions/index.md#adding-a-keyboard-shortcut) of your actions run on the focused card too.
+
+A screen reader announces the heading of each column, and the title and facts of each card.
+
+## Selecting cards
+
+If the table has [actions for selected records](../resources/listing-records.md#choosing-actions-for-a-row-or-selection), each card has a checkbox, which appears as the pointer reaches the card. On a touch screen, choose **Select** in the menu of the first card.
+
+A bar with the actions then appears below the cards. From there, your team may also select every card that the board shows, then every record that matches the list.
+
+## Ordering the cards
+
+The cards follow the sort of the list. If the table is [reorderable](reordering.md), your team may also drag a card up or down in its column. This works while nobody has sorted the list in another way.
+
+Such a board needs a column for every value, so don't combine it with `columns`.
+
+Since each column loads its own cards, a board can't be combined with [cursor pagination or infinite scrolling](sorting-and-pagination.md#paginating-large-tables).
+
+## Available methods
+
+| Option | Method | Does |
+|---|---|---|
+| Board | `board` on the table | Offer a board beside the rows. |
+| Value | `Board::new` | Choose the value that a card's column stands for. |
+| Columns | `columns` | Choose the values that have a column, and their order. |
+
+| Related record | `Board::relationship` | Give each related record a column. |
+| Colors | `colors` | Color the headings. |
+| Icons | `icons` | Show an icon in the headings. |
+| Moves | `can_move_with` | Allow or refuse a move. |

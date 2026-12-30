@@ -28,16 +28,19 @@ final class BooleanConstraint extends Constraint
         return $this;
     }
 
+    /** @internal */
     protected function kind(): QueryConstraintKind
     {
         return QueryConstraintKind::Boolean;
     }
 
+    /** @internal */
     protected function known(): array
     {
         return [QueryOperator::IsTrue];
     }
 
+    /** @internal */
     protected function comparison(QueryOperator $operator, array $values): Closure
     {
         $name = $this->name();

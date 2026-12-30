@@ -15,18 +15,3 @@ func (t *Table) CountLimit(limit int) *Table {
 
 	return t
 }
-
-// A table that counts no records pages without a total, so it has none to limit.
-func (t *Table) countProblem() error {
-	var paging string
-	switch t.pages {
-	case pagingSimple:
-		paging = "SimplePaginate()"
-	case pagingCursor:
-		paging = "CursorPaginate()"
-	default:
-		return nil
-	}
-
-	return fmt.Errorf("the table counts no records, which %s pages without: remove CountLimit(%d) or %s", paging, t.countLimit, paging)
-}

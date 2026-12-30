@@ -116,15 +116,19 @@ func NewRecords(choices Choices) (Records, error) {
 	}
 	limit := cmp.Or(choices.Limit, optionsLimit)
 	of := func(ctx context.Context, found []any) []schema.SelectOption {
+		translations, translated := TranslationsOf(ctx)
+		translated = translated && translations.IsTranslatable(choices.Model.New(), choices.Title)
 		options := make([]schema.SelectOption, len(found))
 		for i, held := range found {
 			record := reflect.ValueOf(held).Elem()
-			options[i] = schema.SelectOption{
-				Value: fmt.Sprint(record.FieldByIndex(key.Index).Interface()),
-				Label: fmt.Sprint(record.FieldByIndex(title).Interface()),
-			}
-			if choices.Label != nil {
+			options[i].Value = fmt.Sprint(record.FieldByIndex(key.Index).Interface())
+			switch {
+			case choices.Label != nil:
 				options[i].Label = choices.Label(ctx, held)
+			case translated:
+				options[i].Label = translatedTitle(ctx, translations, held, choices.Title)
+			default:
+				options[i].Label = fmt.Sprint(record.FieldByIndex(title).Interface())
 			}
 			for _, d := range choices.Decorate {
 				d(ctx, held, &options[i])
@@ -145,7 +149,7 @@ func NewRecords(choices Choices) (Records, error) {
 	// sorted orders the records that q finds by title, then by key: two that
 	// share a title keep their places from one page to the next.
 	sorted := func(ctx context.Context, q rows.Rows) rows.Rows {
-		return OrderBy(ctx, q, choices.Title, false).OrderByDirection(keyColumn, db.Asc)
+		return OrderByTitle(ctx, q, choices.Model.New(), choices.Title).OrderByDirection(keyColumn, db.Asc)
 	}
 	// others returns the records of q without the one that query names, for
 	// options that leave it out.
@@ -156,6 +160,14 @@ func NewRecords(choices Choices) (Records, error) {
 			}
 		}
 		return q
+	}
+
+	matching := func(ctx context.Context, query OptionsQuery) (rows.Rows, error) {
+		q, _, err := Search(ctx, base(ctx, query.Base), searched.through(query.Trigrams).translated(ctx, choices.Model.New()), query.Search)
+		if err != nil {
+			return nil, err
+		}
+		return others(q, query), nil
 	}
 
 	records := Records{
@@ -189,20 +201,20 @@ func NewRecords(choices Choices) (Records, error) {
 			return parsed, nil
 		},
 		Options: func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error) {
-			q, _, err := Search(ctx, base(ctx, query.Base), searched.through(query.Trigrams), query.Search)
+			q, err := matching(ctx, query)
 			if err != nil {
 				return nil, err
 			}
-			found, err := sorted(ctx, others(q, query)).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
+			found, err := sorted(ctx, q).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
 			return of(ctx, found), err
 		},
 		Page: func(ctx context.Context, query OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
-			q, _, err := Search(ctx, base(ctx, query.Base), searched.through(query.Trigrams), query.Search)
+			q, err := matching(ctx, query)
 			if err != nil {
 				return nil, err
 			}
 			page.Size = cmp.Or(query.Limit, limit)
-			found, err := sorted(ctx, others(q, query)).Paginate(ctx, page)
+			found, err := sorted(ctx, q).Paginate(ctx, page)
 			if err != nil {
 				return nil, err
 			}

@@ -39,6 +39,16 @@ final readonly class RelatedColumn
         return new self($this->model, $this->relation, $this->relationType, $this->name, isExact: true);
     }
 
+    /**
+     * @internal The column's value in a language, at the JSON path that Laravel's grammars read.
+     *
+     * @return self<TRelation, TValue>
+     */
+    public function inLocale(string $locale): self
+    {
+        return new self($this->model, $this->relation, $this->relationType, "{$this->name}->{$locale}", $this->isExact);
+    }
+
     /** @return class-string<Model> */
     public function model(): string
     {

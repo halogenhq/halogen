@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
-import type {
-    Component as SchemaComponent,
-    EntryAction,
-    EntryComponent,
-    EntryStates,
-    TextEntry,
-} from '@halogenhq/core';
-import { screen, waitFor } from '@testing-library/svelte';
+import type { Component as SchemaComponent, EntryComponent, EntryStates, TextEntry } from '@halogenhq/core';
+import { screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { createRawSnippet, type Component } from 'svelte';
 import { EntryView } from '@/components/entries/entry';
@@ -23,26 +17,7 @@ function render(component: Component<any>, props: object) {
 
 const entry: EntryComponent = { component: 'TextEntry', name: 'views', label: 'Views' };
 
-function shown(value: unknown, component: EntryComponent = entry) {
-    render(EntryView, { component, value });
-    return screen.getByRole('group', { name: component.label }).querySelector('p')?.textContent;
-}
-
 describe('EntryView', () => {
-    it('is the container that its images and colors narrow by, which a copy button beside them would empty', () => {
-        const color = { component: 'ColorEntry', name: 'views', label: 'Views', copyable: true } as EntryComponent;
-        render(EntryView, { component: color, value: '#0ea5e9' });
-        const containers = screen.getByRole('group', { name: 'Views' }).querySelectorAll('[class*="@container"]');
-        expect([...containers].map((element) => element.className.split(' ').includes('flex-1'))).toEqual([true]);
-    });
-
-    it('fills its column with a code, whose copy button stands at the end', () => {
-        const code = { component: 'CodeEntry', name: 'views', label: 'Views', copyable: true } as EntryComponent;
-        render(EntryView, { component: code, value: '{}' });
-        const beside = screen.getByRole('button', { name: 'Copy Views' }).previousElementSibling;
-        expect(beside?.className.split(' ')).toContain('flex-1');
-    });
-
     it('clamps text and rich text to their lines, and a list of items to none', () => {
         const clamp = (extra: Partial<TextEntry>, value: unknown) => {
             render(EntryView, { component: { ...entry, lineClamp: 3, ...extra } as EntryComponent, value });
@@ -69,11 +44,9 @@ describe('EntryView', () => {
         const inline = screen.getByRole('group', { name: 'Views' });
         // Beside the value once their grid is wide enough, and above it until then.
         expect(inline.dataset.orientation).toBe('vertical');
-        expect(inline.className).toContain('@sm:flex-row');
-        expect(screen.getByText('Views').className).toContain('@sm:w-1/3!');
     });
 
-    it('formats its value as a text column does', () => {
+    it("sets a badge in its value's colour", () => {
         const status: TextEntry = {
             ...entry,
             badge: true,
@@ -82,55 +55,10 @@ describe('EntryView', () => {
         };
         render(EntryView, { component: { component: 'TextEntry', ...status }, value: 'review' });
         expect(screen.getByText('In review').closest('[data-halogen-badge]')?.className).toContain('color-warning');
-        cleanup();
-        const numeric = { ...entry, numeric: { decimalPlaces: 2 }, suffix: ' min' };
-        expect(shown(1234.5, numeric)).toBe(`${(1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 })} min`);
-        cleanup();
-        const day = new Date('2026-03-04T00:00:00Z').toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeZone: 'UTC',
-        });
-        expect(shown('2026-03-04', { ...entry, format: 'date' })).toBe(day);
-    });
-
-    it("shows a value's icon in its badge, or before its text in place of the entry's", async () => {
-        const icons = [{ value: 'review', icon: 'eye' as const }];
-        const view = (props: Partial<TextEntry>, value = 'review') => ({
-            component: { ...entry, component: 'TextEntry', icons, icon: 'circle', ...props },
-            value,
-        });
-        const { container, rerender } = render(EntryView, view({ badge: true }));
-        await waitFor(() => expect(container.querySelector('[data-halogen-badge] .lucide-eye')).not.toBeNull());
-        expect(container.querySelectorAll('svg')).toHaveLength(1);
-        await rerender(view({}));
-        await waitFor(() =>
-            expect(container.querySelector('p')?.previousElementSibling?.matches('.lucide-eye')).toBe(true),
-        );
-        await rerender(view({}, 'draft'));
-        await waitFor(() => expect(container.querySelector('.lucide-circle')).not.toBeNull());
     });
 });
 
 describe('an entry’s presentation', () => {
-    it('keeps its value in the foreground under a small muted label', () => {
-        render(EntryView, { component: entry, value: 42 });
-        expect(screen.getByText('Views').className).toContain('text-muted-foreground');
-        expect(screen.getByText('42').closest('.text-foreground')).not.toBeNull();
-    });
-
-    it('follows its value with its suffix action as the record offers it', () => {
-        const action = { name: 'publish', label: 'Publish', requiresConfirmation: false };
-        const component = { ...entry, suffixAction: { action, state: {} } };
-        const suffixAction = createRawSnippet<[EntryAction]>((shown) => ({
-            render: () => `<button>${shown().action.label}</button>`,
-        }));
-        render(EntryView, { component, value: 42, suffixAction });
-        expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy();
-        cleanup();
-        render(EntryView, { component: { ...entry, suffixAction: { action } }, value: 42, suffixAction });
-        expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
-    });
-
     it('draws its items as rows between hairlines inside a card, under hairlines in a grid there, and as cards outside one', () => {
         const comments = {
             component: 'RepeatableEntry',

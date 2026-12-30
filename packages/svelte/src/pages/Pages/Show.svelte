@@ -1,6 +1,6 @@
 <script module lang="ts">
-    import { breadcrumbItems, type PagesShowProps, type SharedProps } from '@halogenhq/core';
-    import { formPageWidth } from '@halogenhq/core/page-cards';
+    import { breadcrumbItems, type PagesShowProps, type SharedProps, hasWizard } from '@halogenhq/core';
+    import { formPageWidth, formWidth } from '@halogenhq/core/page-cards';
     import { chunks as controls } from '@/components/form/form-chunks';
     import PageActions from '@/components/page-actions.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
@@ -57,7 +57,7 @@
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import FormStatus from '@/components/form/form-status.svelte';
     import TableOfContents from '@/components/layouts/table-of-contents.svelte';
-    import { hasWizard, WIZARD_ACTIONS } from '@/components/layouts/wizard-actions';
+    import { WIZARD_ACTIONS } from '@/components/layouts/wizard-actions';
     import { sectionId } from '@/components/fields/section.svelte';
     import FormCard from '@/components/patterns/form-card.svelte';
     import { ASIDE_COLUMN, InCard, Section } from '@/components/patterns/section';
@@ -71,7 +71,6 @@
     import { UpdatePasswordForm } from '@/components/update-password-form';
     import { Widgets } from '@/components/widgets/widget';
     import { cn } from '@/lib/cn';
-    import { formWidth } from '@/lib/form-width';
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';

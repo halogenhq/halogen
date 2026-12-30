@@ -1,16 +1,6 @@
 ---
 title: Toggle Buttons
 description: Show each option as a button that your team can press, with its own color and icon.
-type: reference
-related:
-  - forms/radio
-  - forms/checkbox-list
-  - forms/toggle
-  - forms/fields
-filament: ToggleButtons
-api:
-  rust: halogen::form::ToggleButtons
-  go: halogenhq.dev/halogen/form.ToggleButtons
 ---
 
 ## Introduction
@@ -124,7 +114,7 @@ If your [enum has colors](../resources/enums.md#choosing-the-colors), pass its c
 :::
 
 :::php
-If your [enum has colors](../resources/enums.md#choosing-the-colors) or icons, the buttons show them without a call to `colors` or `icons`.
+If your [enum has colors](../resources/enums.md#choosing-the-colors) or icons, the buttons show them without a call to `colors` or `icons`. To leave the icons out, call `withoutIcons`.
 :::
 
 A button only shows its color while it is chosen.
@@ -234,7 +224,7 @@ Toggle buttons also have the [methods that all fields share](fields.md).
 | List column | `multiple` | `Multiple` | `multiple` | Declare that several buttons can be chosen. |
 | Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose an option in advance on the create page. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | `disabledOptions`, `disabledOptionsUsing` | Show options that nobody can choose or save. |
-| Appearance | `colors`, `enum_colors`, `icons`, `enum_icons` | `Colors`, `EnumColors`, `Icons`, `EnumIcons` | `colors`, `icons` | Give each option a color or an icon. |
+| Appearance | `colors`, `enum_colors`, `icons`, `enum_icons` | `Colors`, `EnumColors`, `Icons`, `EnumIcons` | `colors`, `icons`, `withoutIcons` | Give each option a color or an icon. |
 | Icons alone | `tooltips`, `hidden_button_labels` | `Tooltips`, `HiddenButtonLabels` | `tooltips`, `hiddenButtonLabels` | Explain each button and hide its label. |
 | Size | `size`, `full_width` | `Size`, `FullWidth` | `size`, `fullWidth` | Resize the buttons or stretch them across the field. |
 | Joined buttons | `grouped` | `Grouped` | `grouped` | Join the buttons into one control. |

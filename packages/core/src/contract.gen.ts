@@ -4641,7 +4641,7 @@ export type ResourcesIndexProps = SharedProps & {
     };
     /**
      * How many records each tab with a badge keeps, by name, which load after the page: none
-     * when no tab counts.
+     * when no tab counts, or when the counting fails.
      */
     tabCounts?: {
         [k: string]: number;
@@ -5326,10 +5326,6 @@ export interface ActivityEntry {
      * The slug of the resource or of the page that the entry happened on, when it has one, a nested resource's under its parent's, as `meetups/agenda-items`: a record's resource, a saved page, or the resource or page whose action ran on no record.
      */
     resource?: string;
-    /**
-     * What one record of the resource is called, such as "post", or the title of the page.
-     */
-    resourceLabel?: string;
     /**
      * Where Restore previews the entry's restorable changes, `GET` with `field` for one of them, and puts their old values back, `POST` with an `ActivityRestoreWrite`: present when the viewer may restore one of them.
      */
@@ -7583,7 +7579,7 @@ export interface ResourceRecord {
         [k: string]: string;
     };
     /**
-     * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
+     * The record's title, which its pages and toasts show in place of its title attribute: what the resource's `record_title` gives the record, or the value of a title attribute that the translation driver translates, in the content locale that the page shows or the driver's fallback, and empty where neither holds one.
      */
     $title?: string;
     [k: string]: unknown;
@@ -13995,6 +13991,11 @@ export interface ChartDataset {
      * The points of a scatter or bubble chart.
      */
     points?: ChartPoint[];
+    /**
+     * The list of the records behind each value or point, in their order, `null` for one without a
+     * list. Absent when none has one that the user may open.
+     */
+    urls?: (string | null)[];
 }
 /**
  * A point of a scatter or bubble chart.
@@ -15705,6 +15706,12 @@ export interface TableWidgetData {
      * What the user may do to each record of the page.
      */
     can: RecordAbilities;
+    /**
+     * The resource's list, without a query, which **Open the list** leads to with the table's own.
+     * Absent when the list can't show the same records: for a nested resource, for a widget that
+     * narrows its query, and for a table apart from a resource.
+     */
+    listUrl?: string;
     /**
      * Whether the table pages its records, rather than showing the first of them alone.
      */

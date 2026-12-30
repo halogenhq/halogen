@@ -15,12 +15,13 @@ use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\ToggleButtons as Schema;
+use Halogen\Support\WithoutIcons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final class ToggleButtons extends Field
 {
-    use TakesColumns, TakesOptions;
+    use TakesColumns, TakesOptions, WithoutIcons;
 
     /** @var array<Color|CustomColor> */
     private array $colors = [];
@@ -143,6 +144,7 @@ final class ToggleButtons extends Field
         return $this;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -164,6 +166,7 @@ final class ToggleButtons extends Field
         );
     }
 
+    /** @internal */
     public function problems(): array
     {
         $isUnnamed = fn (string|int $value): bool => ! isset($this->icons[$value], $this->tooltips[$value]);

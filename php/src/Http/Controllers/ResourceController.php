@@ -151,8 +151,9 @@ final readonly class ResourceController
         // A full visit shows the list, whatever row the last write named.
         $row = $scrolls && $request->headers->has(Header::PARTIAL_COMPONENT) ? ListQuery::text($request->query('row')) : null;
         $query = ListQuery::read($request, $table);
-        $list = new RecordList($this->resource, $table, $query->ofPage($table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar, row: $row);
-        $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isLazyLoaded ? Inertia::defer($prop) : $prop;
+        $rows = $this->actions->ofRows($this->resource);
+        $list = new RecordList($this->resource, $table, $query->ofPage($table), $this->access, $this->values, $this->states, $rows, $toolbar, row: $row);
+        $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isDeferred() ? Inertia::defer($prop) : $prop;
         // The next page's join those above them.
         $ofRows = fn (Closure $prop): Closure|DeferProp|MergeProp => $scrolls ? Inertia::merge($prop) : $read($prop);
         $isLazy = LazyValues::columns($table) !== [];
@@ -174,14 +175,14 @@ final readonly class ResourceController
             ...($table->tree === null ? [] : ['recordParents' => $read($list->parents(...))]),
             'query' => $read($query->toSchema(...)),
             'can' => $ofRows($list->can(...)),
-            'recordActions' => $ofRows($list->actions(...)),
+            'recordActions' => $rows->all() === [] ? null : $ofRows($list->actions(...)),
             'recordIconNodes' => $ofRows($list->iconNodes(...)),
             ...($table->declared->recordUrl === null && $this->resource->hasEditPage() ? [] : ['recordUrls' => $ofRows($list->urls(...))]),
-            'bulkActions' => $ofRows($list->bulkActions(...)),
+            'bulkActions' => $toolbar->all() === [] ? null : $ofRows($list->bulkActions(...)),
             'recordVersions' => $ofRows($list->versions(...)),
             'pageSummaries' => $table->declared->isClientSide ? null : $read($list->pageSummaries(...)),
             'allSummaries' => ! $table->declared->isClientSide && array_any($table->columns, fn (Column $column): bool => $column->summarizers !== []) ? Inertia::defer($list->allSummaries(...), 'summaries') : null,
-            'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer($list->tabCounts(...)) : null,
+            'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer(fn (): ?Map => rescue($list->tabCounts(...))) : null,
             'filters' => array_any($table->filters, fn (Filter $filter): bool => $filter instanceof SelectFilter && $filter->loadsOptions())
                 ? fn (): array => array_map(fn (Filter $filter) => $filter->toSchema(), $this->related->loaded($table->filters))
                 : null,

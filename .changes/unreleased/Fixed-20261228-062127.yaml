@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**MCP:** The answer of `show-screen` names the columns that the card was asked for and can''t draw, such as an image, under `notDrawn`.'
-time: 2026-12-28T06:21:27.606014+07:00

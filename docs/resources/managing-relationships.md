@@ -1,14 +1,6 @@
 ---
 title: Managing Relationships
 description: List, create, attach and associate related records on the pages of the record that owns them.
-type: how-to
-related:
-  - resources/nested-resources
-  - resources/record-pages
-  - resources/lifecycle-hooks
-  - forms/relationship-select
-  - forms/repeater
-filament: RelationManager
 ---
 
 ## Introduction
@@ -87,7 +79,7 @@ The names in buttons and messages come from the related resource. If the form ha
 The names in buttons and messages come from the related resource. So does the check for [stale saves](editing-records.md#stale-saves).
 :::
 
-A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.
+A relationship select in the form may [create and edit its options](../forms/relationship-select.md#creating-a-record-from-the-select), and [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table).
 
 ### Taking files
 
@@ -101,7 +93,7 @@ The form may take [files](../forms/file-upload.md). The manager keeps and delete
 
 Put the file field in the related resource's form too, so its files are deleted when someone deletes the record on that resource's own page.
 
-The modals of the manager's own actions take no file. If you need one there, or a select that creates its options, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
+The modals of the manager's own actions take no file. If you need one there, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## Deciding who can use a manager
 
@@ -194,7 +186,7 @@ You may show a count beside the title using :rust[`badge`]:go[`BadgeFunc`]:php[`
 
 ::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/relation-managers/8]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count.
+Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count. If the query fails, the tab shows no badge and Laravel reports the error.
 
 ### Hiding a manager for some owners
 

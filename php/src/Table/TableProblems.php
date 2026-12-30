@@ -16,6 +16,7 @@ use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
+use Halogen\Form\OptionSettings;
 use Halogen\Form\TreeSelect;
 use Halogen\Http\ListSearch;
 use Halogen\Relations\ManagedResource;
@@ -25,6 +26,7 @@ use Halogen\Schema\SearchMode;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use Inertia\LiveProp;
 use LogicException;
 use ReflectionMethod;
@@ -248,6 +250,9 @@ final readonly class TableProblems
         if ($column instanceof RelatedColumn && ! $isSearched && ! $this->check->columns->isToOne($column->relationType())) {
             $this->check->problems[] = "{$at} can't order the list, since {$column->relation()}() is a ".class_basename((string) $column->relationType()).'.';
         }
+        if ($column instanceof RelatedColumn) {
+            $this->check->columns->reach($at, $holder, new ($column->model()));
+        }
         $this->check->columns->column($at, $holder, $column->name(), ValueKind::cases());
         if (in_array($column->name(), $holder->getHidden(), true)) {
             $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
@@ -275,7 +280,7 @@ final readonly class TableProblems
                 if ($column instanceof Aggregate || $isRelated && ! $this->check->columns->isBelongsTo($column->relationType())) {
                     $this->check->problems[] = "{$at}: {$place} can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.";
                 } elseif ($isRelated && (in_array($column->holder()::class, $scoped, true) || $column->holder()->getGlobalScopes() !== [])
-                    || ! $isRelated && in_array($column->name(), $translated, true) || $this->check->columns->isNullable($column->holder(), $column->name()) || $isRelated && $this->check->columns->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
+                    || ! $isRelated && in_array($column->name(), $translated, true) || $isRelated && $this->check->columns->isTranslated($column->holder(), $column->name()) || $this->check->columns->isNullable($column->holder(), $column->name()) || $isRelated && $this->check->columns->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
                     $this->check->problems[] = "{$at}: {$place} may hold null, which a list that pages by cursor can't sort by.";
                 }
             }
@@ -296,6 +301,8 @@ final readonly class TableProblems
             foreach ($column->searchColumns() as $searched) {
                 $this->named($resource, "{$at}: searchableBy()", $searched, isSearched: true);
             }
+        } elseif ($column->column instanceof RelatedColumn && $column->column->relationType() !== null && [...$column->sortColumns(), ...$column->searchColumns()] !== []) {
+            $this->check->columns->reach($at, $column->column->holder(), new ($column->column->model()));
         }
         if ($column instanceof TextColumn && $column->linksToRelated && $column->column instanceof RelatedColumn && $this->check->resourceOf($column->column->holder()::class) === null) {
             $this->check->problems[] = $this->check->unlisted($at, $column->column->holder()::class);
@@ -334,6 +341,11 @@ final readonly class TableProblems
                 $this->named($resource, "{$at}: the constraint", $constraint->column);
             } elseif ($constraint->column->model() !== $resource->model()) {
                 $this->check->problems[] = "{$at}: the constraint names a relation of {$constraint->column->model()}, but the resource's model is {$resource->model()}.";
+            } else {
+                $model = new ($resource->model());
+                $relation = $model->{$constraint->column->name()}();
+                assert($relation instanceof EloquentRelation);
+                $this->check->columns->reach("{$at}: the constraint [{$constraint->column->name()}]", $relation->getRelated(), $model);
             }
         }
         if (! $filter instanceof FormFilter) {
@@ -347,9 +359,8 @@ final readonly class TableProblems
             if ($field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
                 $this->check->problems[] = "{$of} asks the server as the user fills it in, and a filter has only its own values.";
             }
-            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
-            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
-                $this->check->problems[] = "{$of} opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
+            if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensModal())) {
+                $this->check->problems[] = "{$of} opens a form or a table of its options, which a filter can't. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));

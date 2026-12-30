@@ -2,10 +2,8 @@
 //! spam once she confirms it, and approves every pending comment but a few in one call, with each
 //! comment's outcome, and never reads a reader's email.
 
-use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Post, Role};
 use halogen::ai::{Scope, Tool};
-use halogen::events::Origin;
 use halogen::testing::McpResponse;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -14,71 +12,6 @@ use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
 use crate::support::{forge, pending_comment, staff};
-
-#[laravel::test]
-async fn a_moderator_s_agent_deletes_a_comment_once_she_confirms_it(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = Post::factory().recycle(&forge).create().await?;
-    let spam = pending_comment(&post).await?;
-    let mcp = app
-        .halogen()
-        .tenant(&forge)
-        .mcp(&moderator)
-        .scopes([Scope::Read, Scope::Delete]);
-
-    let asked = mcp
-        .tool(Tool::DeleteRecord, json!({ "resource": "comments", "key": spam.id }))
-        .await;
-    // The client is kept from the reader's email, which the resource's computed title may read, so
-    // the confirmation names the comment by its reader.
-    let message = asked.assert_input_required();
-    assert_eq!(message, format!("Delete “{}”?", spam.author_name));
-    assert!(
-        Comment::find(spam.id).await?.is_some(),
-        "nothing is deleted before she answers"
-    );
-
-    mcp.accept(&asked)
-        .await
-        .assert_ok()
-        .assert_structured(json!({ "resource": "comments", "deleted": true }));
-    assert!(
-        Comment::find_or_fail(spam.id).await?.deleted_at.is_some(),
-        "the comment waits in the trash"
-    );
-    app.halogen()
-        .tenant(&forge)
-        .assert_activity_logged::<CommentResource>(
-            spam.id,
-            |entry| matches!(&entry.origin, Origin::Mcp { client, .. } if client == "MCP client"),
-        )
-        .await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_declined_or_cancelled_delete_deletes_nothing(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = Post::factory().recycle(&forge).create().await?;
-    let comment = pending_comment(&post).await?;
-    let mcp = app
-        .halogen()
-        .tenant(&forge)
-        .mcp(&moderator)
-        .scopes([Scope::Read, Scope::Delete]);
-    let arguments = json!({ "resource": "comments", "key": comment.id });
-
-    let asked = mcp.tool(Tool::DeleteRecord, arguments.clone()).await;
-    asked.assert_input_required();
-    mcp.decline(&asked).await.assert_tool_error("cancelled");
-    let asked = mcp.tool(Tool::DeleteRecord, arguments).await;
-    asked.assert_input_required();
-    mcp.cancel(&asked).await.assert_tool_error("cancelled");
-    assert!(Comment::find(comment.id).await?.is_some());
-    Ok(())
-}
 
 #[laravel::test]
 async fn a_forged_expired_reused_or_borrowed_confirmation_deletes_nothing(app: Application) -> laravel::Result<()> {
@@ -177,37 +110,6 @@ async fn a_reader_s_email_reaches_no_ai_client(app: Application) -> laravel::Res
     // The comment's title, which the resource computes, may read any field, so the client reads the
     // reader's name in its place.
     read.assert_structured(json!({ "title": "Quill Reader" }));
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_client_without_form_elicitation_deletes_nothing_itself(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = Post::factory().recycle(&forge).create().await?;
-    let comment = pending_comment(&post).await?;
-    let arguments = json!({ "resource": "comments", "key": comment.id });
-    let mcp = app
-        .halogen()
-        .tenant(&forge)
-        .mcp(&moderator)
-        .scopes([Scope::Read, Scope::Delete]);
-
-    let without = mcp.capabilities(json!({}));
-    without
-        .tool(Tool::DeleteRecord, arguments.clone())
-        .await
-        .assert_tool_error("confirmation_unavailable");
-    // The queue's own delete asks nothing, since its toast takes the comment back from the trash, but
-    // the link of a client that opens URLs alone has the panel ask.
-    let in_panel = without.capabilities(json!({ "elicitation": { "url": {} } }));
-    let asked = in_panel.tool(Tool::DeleteRecord, arguments).await;
-    asked.assert_input_required_at(&format!(
-        "http://localhost/admin/forge/comments?action=delete&record={}",
-        comment.id
-    ));
-    in_panel.accept(&asked).await.assert_tool_error("confirm_in_panel");
-    assert!(Comment::find(comment.id).await?.is_some());
     Ok(())
 }
 

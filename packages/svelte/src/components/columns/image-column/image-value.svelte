@@ -1,22 +1,6 @@
 <script module lang="ts">
-    import type { ImageColumn } from '@halogenhq/core';
     import { imageAlt, imagesOf, openLabel, type ShownImage } from '@halogenhq/core/files';
-
-    export type ImageFormat = Pick<
-        ImageColumn,
-        | 'alt'
-        | 'decorative'
-        | 'circular'
-        | 'size'
-        | 'defaultUrl'
-        | 'stacked'
-        | 'limit'
-        | 'imageWidth'
-        | 'square'
-        | 'ring'
-        | 'overlap'
-        | 'wrap'
-    >;
+    import type { ImageFormat } from '@halogenhq/core/value-look';
 
     // In pixels.
     const OVERLAP = 8;

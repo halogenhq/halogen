@@ -12,6 +12,7 @@ use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\I18n\Translations;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
@@ -140,6 +141,21 @@ final readonly class ColumnProblems
         }
     }
 
+    /**
+     * As `column()`, for a column of a related record, which gives a translated one as text.
+     *
+     * @param  list<ValueKind>  $accepted
+     */
+    public function relatedColumn(string $at, Model $holder, string $name, array $accepted): void
+    {
+        $this->column($at, $holder, $name, in_array(ValueKind::Text, $accepted, true) && $this->isTranslated($holder, $name) ? [...$accepted, ValueKind::Json] : $accepted);
+    }
+
+    public function isTranslated(Model $model, string $column): bool
+    {
+        return Translations::of($this->check->panel)->translates($model, $column);
+    }
+
     /** @param class-string|null $relation */
     public function isBelongsTo(?string $relation): bool
     {
@@ -192,6 +208,15 @@ final readonly class ColumnProblems
         }
 
         return $holder;
+    }
+
+    /** A query sorts, searches and filters by a related record in itself, and it reads one database alone. */
+    public function reach(string $at, Model $related, Model $model): void
+    {
+        if (Database::holds($model, $related)) {
+            return;
+        }
+        $this->check->problems[] = "{$at} is read in one query with the records, and ".$related::class." is on the connection [{$related->getConnection()->getName()}], another database. The list may show it, but not sort, search or filter by it.";
     }
 
     public function aggregate(string $at, Field|Column|Filter|Entry $item, Aggregate $aggregate): bool

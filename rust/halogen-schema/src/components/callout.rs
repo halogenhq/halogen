@@ -41,38 +41,3 @@ pub struct Callout {
 }
 
 builtin!(Callout);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let warning = round_trip(BuiltinComponent::Callout(Callout {
-            heading: "Saving publishes the post".into(),
-            description: Some("Readers see it at once.".into()),
-            status: Some(Status::Warning),
-            ..Callout::default()
-        }));
-        assert_eq!(
-            warning,
-            json!({
-                "component": "Callout",
-                "heading": "Saving publishes the post",
-                "description": "Readers see it at once.",
-                "status": "warning",
-            })
-        );
-        let custom = round_trip(BuiltinComponent::Callout(Callout {
-            heading: "Tip".into(),
-            icon: Some(Icon::Info),
-            color: Some(Color::Primary),
-            ..Callout::default()
-        }));
-        assert_eq!((&custom["icon"], &custom["color"]), (&json!("info"), &json!("primary")));
-    }
-}

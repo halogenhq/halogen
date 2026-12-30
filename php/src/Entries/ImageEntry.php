@@ -65,6 +65,7 @@ final class ImageEntry extends Entry
         return $this->showsList() ? [ValueKind::Json] : [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [
@@ -76,6 +77,7 @@ final class ImageEntry extends Entry
         ];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base, ...$this->imageProperties());

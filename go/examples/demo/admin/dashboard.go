@@ -27,7 +27,7 @@ func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 }
 
 // The widgets follow the moderators' work, and poll where no Reverb server reaches the panel.
-func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Meetup]) []halogen.DashboardPage[models.User] {
+func dashboards(posts *Resource[models.Post], comments *Resource[models.Comment], subscribers *Resource[models.Subscriber], meetups *Resource[models.Meetup]) []halogen.DashboardPage[models.User] {
 	home := panels.NewDashboard[widgets.DashboardFilters]("").
 		PersistFilters().
 		Filters(func(f *widgets.DashboardFilters) *form.Form {
@@ -45,8 +45,8 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 				return halogenwidgets.NewListURL(comments).Tab("pending").URL(ctx)
 			}}).Eager().ColumnSpanFull().Live[models.Comment](),
 			halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee),
-			halogenwidgets.New(widgets.NewSubscribers{}).VisibleFor(policies.ManageSubscribers).Cache(10*time.Minute, time.Hour),
-			halogenwidgets.New(widgets.PostsByCategory{}),
+			halogenwidgets.New(widgets.NewSubscribers{Subscribers: subscribers}).VisibleFor(policies.ManageSubscribers).Cache(10*time.Minute, time.Hour),
+			halogenwidgets.New(widgets.PostsByCategory{Posts: posts}),
 			halogenwidgets.New(widgets.PendingComments{}).Poll(30*time.Second).PlaceholderHeight(320),
 			halogenwidgets.New(widgets.NextMeetup{Meetups: meetups.IndexURL}),
 			// The posts list shows it already, so whoever wants it in the morning too adds it.
@@ -65,7 +65,7 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 		VisibleFor(policies.ManageSubscribers).
 		Filters(func(f *widgets.DashboardFilters) *form.Form { return form.New(days(f)) }).
 		Widgets(
-			halogenwidgets.New(widgets.NewSubscribers{}).Cache(10*time.Minute, time.Hour).VisibleFrom(schema.ContainerSizeLG),
+			halogenwidgets.New(widgets.NewSubscribers{Subscribers: subscribers}).Cache(10*time.Minute, time.Hour).VisibleFrom(schema.ContainerSizeLG),
 			halogenwidgets.New(widgets.PendingComments{}).Poll(30*time.Second).PlaceholderHeight(320),
 		).
 		HeaderActions(action.NewPageAction(RemoveBouncedReaders{}))

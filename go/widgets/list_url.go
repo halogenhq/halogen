@@ -16,6 +16,7 @@ import (
 //
 //	url, err := widgets.NewListURL(admin.Comments()).Tab("pending").URL(ctx)
 type ListURL[M any] struct {
+	resource any
 	index    func(ctx context.Context) (string, error)
 	pairs    [][2]string
 	problems []error
@@ -26,7 +27,7 @@ func NewListURL[M any](resource interface {
 	IndexURL(ctx context.Context) (string, error)
 	EditURL(ctx context.Context, record *M) (string, error)
 }) *ListURL[M] {
-	return &ListURL[M]{index: resource.IndexURL}
+	return &ListURL[M]{resource: resource, index: resource.IndexURL}
 }
 
 // Tab opens the list's tab name.
@@ -78,6 +79,32 @@ func (l *ListURL[M]) URL(ctx context.Context) (string, error) {
 	}
 
 	return index + "?" + strings.Join(query, "&"), nil
+}
+
+// listLink is a ListURL of any model, which a chart keeps until it knows who
+// reads it.
+type listLink interface {
+	URL(ctx context.Context) (string, error)
+	lists() any
+}
+
+func (l *ListURL[M]) lists() any { return l.resource }
+
+// linkOf is nil for no list, where a nil *ListURL in an interface isn't.
+func linkOf[M any](url *ListURL[M]) listLink {
+	if url == nil {
+		return nil
+	}
+
+	return url
+}
+
+func linkFunc[M any](url func(ctx context.Context, value string) (*ListURL[M], error)) func(ctx context.Context, value string) (listLink, error) {
+	return func(ctx context.Context, value string) (listLink, error) {
+		list, err := url(ctx, value)
+
+		return linkOf(list), err
+	}
 }
 
 func queryPairs(key string, value schema.FilterValue) [][2]string {

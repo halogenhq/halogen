@@ -5,17 +5,14 @@ declare(strict_types=1);
 namespace App\Admin\Pages;
 
 use App\Models\User;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
-use Halogen\Notification;
 use Halogen\RecordFormPage;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * The editors keep a colleague's address and working hours current here, without the profile's role, password and beats.
@@ -50,15 +47,13 @@ final class ContactDetailsPage extends RecordFormPage
         ]);
     }
 
-    public function mount(Model $member): Input
+    public function mount(User $member): Contact
     {
         return new Contact($member->email, $member->timezone);
     }
 
-    public function submit(Model $member, Input $contact): ?Notification
+    public function submit(User $member, Contact $contact): void
     {
         $member->forceFill(['email' => $contact->email, 'timezone' => $contact->timezone])->saveOrFail();
-
-        return null;
     }
 }

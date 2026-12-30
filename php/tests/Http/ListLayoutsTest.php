@@ -7,7 +7,9 @@ use Halogen\Events\RecordUpdated;
 use Halogen\Schema\CalendarView;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
+use Halogen\Table\Pagination;
 use Halogen\Table\SelectColumn;
+use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
@@ -149,7 +151,7 @@ it('keeps a run on every match to the records of the layout', function () {
 });
 
 describe('the order', function () {
-    beforeEach(fn () => repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSort($repair->position)->withoutPagination()->reorderable($repair->position)));
+    beforeEach(fn () => repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->reorderable($repair->position)));
 
     it('writes the new position of each record at once', function () {
         Event::fake(RecordUpdated::class);
@@ -192,11 +194,23 @@ describe('the order', function () {
 
 it('orders no board that leaves out some of the cases', function () {
     $repair = new Columns(Repair::class);
-    $problems = fn (Board $board): array => Table::make([])->withoutPagination()->defaultSort($repair->position)->reorderable($repair->position)->board($board)->problems();
+    $problems = fn (Board $board): array => Table::make([])->reorderable($repair->position)->board($board)->problems();
 
     expect($problems(Board::enum($repair->stage)))->toBe([])
         ->and($problems(Board::enum($repair->stage)->only(...Stage::cases())))->toBe([])
         ->and($problems(Board::enum($repair->stage)->only(Stage::Waiting)))->toBe(['reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().']);
+});
+
+it('shows an order on one page, sorted by its positions', function () {
+    $repair = new Columns(Repair::class);
+    $order = fn (): Table => Table::make([])->paginated([5, 10])->reorderable($repair->position);
+
+    expect($order()->problems())->toBe([])
+        ->and($order()->pagination)->toBe(Pagination::None)
+        ->and($order()->defaultSort)->toEqual([Sort::ascending($repair->position)])
+        ->and($order()->defaultSort($repair->position, SortDirection::Descending)->problems())->toBe([])
+        ->and($order()->defaultSort($repair->title)->problems())->toBe(['reorderable() lists the records by its column alone. Drop defaultSort(), or sort by that column.'])
+        ->and($order()->infiniteScroll()->problems())->toBe(['reorderable() shows every record on one page. Drop the pages by cursor.']);
 });
 
 it('names what a layout or a cell can not write', function () {
@@ -204,10 +218,9 @@ it('names what a layout or a cell can not write', function () {
         TextInputColumn::make($repair->notes),
         SelectColumn::make($repair->mechanic_id)->options(['1' => 'Ada'])->searchableOptions(),
         SelectColumn::make($repair->title),
-    ])->board(Board::make($repair->position)->columns([]))->calendar(Calendar::make($repair->due_at)->end($repair->ends_at))->reorderable($repair->position)))->toBe([
+    ])->board(Board::make($repair->position)->columns([]))->calendar(Calendar::make($repair->due_at)->end($repair->ends_at))->defaultSort($repair->title)->reorderable($repair->position)))->toBe([
         'SelectColumn [title] offers nothing: call options().',
-        'reorderable() needs defaultSort() by its column alone.',
-        'reorderable() needs every record on one page: call withoutPagination().',
+        'reorderable() lists the records by its column alone. Drop defaultSort(), or sort by that column.',
         'the board has no columns: call columns().',
         'TextInputColumn writes [notes] through the form\'s field of that column, which the form needs on the edit page.',
         'the board writes [position] through the form\'s field of that column, which the form needs on the edit page.',

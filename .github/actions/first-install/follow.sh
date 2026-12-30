@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Follows the "Installation" and "Quickstart" pages in a new application, as a reader does: it runs their commands in
 # order, React's where each renderer has its own, and, after some of them, makes the edits that the page's text asks
-# for. PAGES is the docs of APP_LANGUAGE with their samples, as scripts/docs.mjs writes them. HALOGEN is a checkout to
-# install in place of the release that the page names, or empty.
+# for. PAGES is the directory of APP_LANGUAGE's docs, as scripts/docs.mjs writes them. HALOGEN is a checkout to
+# install in place of the release that the page names, or empty. UPGRADE is a checkout to move the application to at the
+# end, or empty. GO_COMMIT is the commit of either that Go takes from halogenhq.dev, or empty.
 
 # shellcheck disable=SC2094 # `sample` reads a page, whatever file it is asked for.
 set -euo pipefail
@@ -33,12 +34,12 @@ fail() {
 }
 
 page() {
-  jq -er --arg page "getting-started/$1" '.pages[] | select(.page == $page).sections[] | select(.heading != "Removing Halogen").markdown' "$PAGES"
+  awk '/^## / { removing = $0 == "## Removing Halogen" } !removing' "$PAGES/$1.md"
 }
 
-# The first sample of the quickstart whose title has `$1`.
+# The first sample whose title has `$1`, of the quickstart or of page `$2`.
 sample() {
-  page quickstart | awk -v title="$1" '
+  page "${2:-getting-started/quickstart}" | awk -v title="$1" '
     /^```/ { if (found) done = 1; found = !done && index($0, "title=\"") && index($0, title); next }
     found { print; any = 1 }
     END { exit !any }'
@@ -134,7 +135,8 @@ after() {
     'rust quickstart: laravel make:halogen-resource '*)
       # The page answers "Everyone who may open the panel" to the command, which nobody does here.
       sed -i 's/^        false$/        true/' src/policies/product.rs
-      sed -i '/^#\[ignore = /d' tests/products_resource.rs
+      # A release up to 0.9 writes the test directly in `tests/`.
+      grep -rl '^#\[ignore = ' tests | xargs sed -i '/^#\[ignore = /d'
       ;;
     'go installation: go get halogenhq.dev/halogen@'*)
       edit console.New \
@@ -197,6 +199,9 @@ after() {
       # A panel that finds its resources needs no line of its own.
       grep -qF -- '->discover(' app/Providers/AdminPanelProvider.php || edit ProductResource::class \
         's|^                //$|                \\App\\Admin\\ProductResource::class,|' app/Providers/AdminPanelProvider.php
+      # A release up to 0.8 writes a second test, whose first run fails, and its page doesn't run this file.
+      grep -qF assertSchemaSnapshot tests/Feature/Admin/ProductResourceTest.php ||
+        sed -i '/markTestSkipped(/d' tests/Feature/Admin/ProductResourceTest.php
       ;;
     'php quickstart: php artisan make:test '*)
       php_sample tests/Feature/ProductResourceTest.php > tests/Feature/ProductResourceTest.php
@@ -204,9 +209,32 @@ after() {
   esac
 }
 
+# Requires the Halogen of the checkout `$1`.
+require_checkout() {
+  case "$APP_LANGUAGE" in
+    rust)
+      cargo add halogen --path "$1/rust/halogen"
+      cargo add halogen-react --path "$1/rust/halogen-react"
+      ;;
+    go)
+      if [ -n "${GO_COMMIT:-}" ]; then
+        go get "halogenhq.dev/halogen@$GO_COMMIT"
+      else
+        go mod edit -replace "halogenhq.dev/halogen=$1/go"
+        go get halogenhq.dev/halogen
+      fi
+      ;;
+    php)
+      composer config repositories.halogen --json \
+        "$(jq -n --arg url "$1/php" '{type: "path", $url, options: {reference: "none", versions: {"halogen/halogen": "dev-main"}}}')"
+      composer require halogen/halogen:dev-main
+      ;;
+  esac
+}
+
 follow() {
   local commands written command
-  mapfile -t commands < <(page "$1" | awk '/^```/ { shell = $0 == "```sh" || /^```sh tab="React"/; next } shell')
+  mapfile -t commands < <(page "getting-started/$1" | awk '/^```/ { shell = $0 == "```sh" || /^```sh tab="React"/; next } shell')
   [ "${#commands[@]}" != 0 ] || fail "$1 has no commands."
   if [ "$1" = installation ] && [[ "${commands[*]}" != *'git clone '* ]]; then
     if [ "$APP_LANGUAGE" = php ]; then
@@ -215,30 +243,14 @@ follow() {
       laravel new my-app "--$APP_LANGUAGE" </dev/null
     fi
     cd my-app
+    if [ -n "$UPGRADE" ]; then prepare_upgrade; fi
   fi
   for written in "${commands[@]}"; do
     command=$written
     echo "::group::$written"
     case "$written" in
-      'cargo add halogen@'*)
-        if [ -n "$HALOGEN" ]; then
-          command="cargo add halogen --path '$HALOGEN/rust/halogen' && cargo add halogen-react --path '$HALOGEN/rust/halogen-react'"
-        fi
-        ;;
-      'go get halogenhq.dev/halogen@'*)
-        # A release branch's commit comes from GitHub, as its tag will from the proxy.
-        if [ -n "$HALOGEN" ] && [[ "${GITHUB_REF:-}" == refs/heads/release/* ]]; then
-          command="go get halogenhq.dev/halogen@$GITHUB_SHA"
-        elif [ -n "$HALOGEN" ]; then
-          command="go mod edit -replace 'halogenhq.dev/halogen=$HALOGEN/go' && go get halogenhq.dev/halogen"
-        fi
-        ;;
-      'composer require halogen/halogen')
-        if [ -n "$HALOGEN" ]; then
-          composer config repositories.halogen --json \
-            "$(jq -n --arg url "$HALOGEN/php" '{type: "path", $url, options: {reference: "none", versions: {"halogen/halogen": "dev-main"}}}')"
-          command='composer require halogen/halogen:dev-main'
-        fi
+      'cargo add halogen@'* | 'go get halogenhq.dev/halogen@'* | 'composer require halogen/halogen')
+        if [ -n "$HALOGEN" ]; then command="require_checkout '$HALOGEN'"; fi
         ;;
       'laravel make:halogen-user '* | 'php artisan make:halogen-user '*)
         [[ "$written" =~ --name[\ =]\"([^\"]+)\"\ --email[\ =]([^ ]+) ]] || fail "No name and email in: $written"
@@ -249,8 +261,8 @@ follow() {
         command='start && sign_in'
         ;;
       'cargo test '* | 'go test '*)
-        # The first run writes the snapshot and fails, as the page says.
-        command="$written || $written"
+        # In a release up to 0.8 the first run writes a snapshot and fails, as its page says.
+        if page getting-started/quickstart | grep -qF 'The first run writes the snapshot'; then command="$written || $written"; fi
         ;;
     esac
     eval "$command" </dev/null
@@ -259,9 +271,14 @@ follow() {
   done
 }
 
+if [ -n "$UPGRADE" ]; then
+  # shellcheck source=.github/actions/first-install/upgrade.sh
+  source "$(dirname "$0")/upgrade.sh"
+fi
 follow installation
 stop
 follow quickstart
 start
 sign_in
 create_a_product
+if [ -n "$UPGRADE" ]; then upgrade; fi

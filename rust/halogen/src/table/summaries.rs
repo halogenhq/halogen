@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
-use laravel::db::{self, AssertSqlSafe, Builder, Condition, Expr, Row, Selection, col, raw};
+use laravel::db::{self, Builder, Condition, Expr, Row, Selection, col, raw};
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use serde_json::{Map, Value, json};
@@ -9,7 +9,6 @@ use serde_json::{Map, Value, json};
 use super::{GroupSpec, TableSpec};
 use crate::form::to_wire;
 use crate::i18n::{Label, tag_problem};
-use crate::model_database::quote_column;
 use crate::resource::TableQuery;
 use crate::resource::engine::conditions::condition;
 use crate::resource::engine::model::ModelFacts;
@@ -410,7 +409,7 @@ impl TableSpec {
     // in one query. A column that `visible_for` withholds from the user isn't summarized for them.
     pub(crate) async fn summarize(&self, model: &ModelFacts, records: ModelQuery) -> laravel::Result<ColumnSummaries> {
         let columns = self.summarized_columns();
-        let selections = selections(model, &columns)?;
+        let selections = selections(model, &columns);
         if selections.is_empty() {
             return Ok(ColumnSummaries::new());
         }
@@ -436,10 +435,11 @@ impl TableSpec {
         model: &ModelFacts,
         records: ModelQuery,
         column: &str,
+        blank: Condition,
         groups: &[(Value, bool)],
     ) -> laravel::Result<Vec<ColumnSummaries>> {
         let columns = self.summarized_columns();
-        let selections = selections(model, &columns)?;
+        let selections = selections(model, &columns);
         let connection = model.connection()?;
         let column = model.column(column);
         let (key, value) = (
@@ -471,7 +471,7 @@ impl TableSpec {
             )
         };
         let of_values = summed(records.clone(), false, column.clone().eq(value.clone()));
-        let of_none = summed(records.filter(column.clone().is_null()), true, value.is_null());
+        let of_none = summed(records.filter(blank), true, key.clone().is_not_null());
         let queries: Vec<Builder> = of_values.into_iter().chain(of_none).collect();
         if queries.is_empty() {
             return Ok(vec![ColumnSummaries::new(); groups.len()]);
@@ -503,7 +503,7 @@ impl TableSpec {
         groups: &[RecordGroup],
     ) -> laravel::Result<Vec<ColumnSummaries>> {
         let columns = self.summarized_columns();
-        let selections = selections(model, &columns)?;
+        let selections = selections(model, &columns);
         let queries: Vec<Builder> = groups
             .iter()
             .enumerate()
@@ -595,35 +595,32 @@ struct Summarized<'a> {
     icons: Vec<Value>,
 }
 
-fn selections(model: &ModelFacts, columns: &[Summarized<'_>]) -> laravel::Result<Vec<Selection>> {
-    let connection = model.connection()?;
+fn selections(model: &ModelFacts, columns: &[Summarized<'_>]) -> Vec<Selection> {
     let mut selections = Vec::new();
     for (index, column) in columns.iter().enumerate() {
-        let qualified = format!("{}.{}", model.table, column.name);
+        let summarized = model.column(column.name);
         for summary in column.summaries {
             let alias = alias(index, summary);
-            selections.extend(selections_of(&col(&qualified), summary, &alias));
+            selections.extend(selections_of(&summarized, summary, &alias));
             if summary.icons {
-                let quoted = quote_column(connection.driver(), &qualified);
                 for (position, value) in column.icons.iter().enumerate() {
-                    // The values are the column's own, which the host declares, written as the connection's literals.
                     let value = match value {
-                        Value::Bool(value) => connection.escape(*value)?,
-                        Value::String(value) => connection.escape(value.as_str())?,
+                        Value::Bool(value) => db::Value::Boolean(Some(*value)),
+                        Value::String(value) => db::Value::Text(Some(value.as_str().into())),
                         Value::Number(value) => match value.as_i64() {
-                            Some(value) => connection.escape(value)?,
-                            None => connection.escape(value.as_f64().unwrap_or_default())?,
+                            Some(value) => db::Value::BigInteger(Some(value)),
+                            None => db::Value::Double(value.as_f64()),
                         },
                         // A column holds no list or object that one value of its icons could equal.
                         Value::Null | Value::Array(_) | Value::Object(_) => continue,
                     };
-                    let counted = format!("count(case when {quoted} = {} then 1 end)", value.as_str());
-                    selections.push(Expr::from(raw!(AssertSqlSafe(counted))).alias(format!("{alias}_icon_{position}")));
+                    let counted = raw!("count(case when {summarized} = {value} then 1 end)");
+                    selections.push(counted.alias(format!("{alias}_icon_{position}")));
                 }
             }
         }
     }
-    Ok(selections)
+    selections
 }
 
 fn values(row: &Row, columns: &[Summarized<'_>]) -> laravel::Result<ColumnSummaries> {

@@ -15,6 +15,9 @@ final class Dataset
 {
     private Color|CustomColor|null $color = null;
 
+    /** @var list<ListUrl<*>|null> */
+    private array $urls = [];
+
     /**
      * @param  list<int|float>|null  $data
      * @param  list<ChartPoint>|null  $points
@@ -46,9 +49,22 @@ final class Dataset
         return $this;
     }
 
+    /**
+     * The records behind each value or point, in their order, and null for one without a list. The table of values links
+     * to those that the user may see. A `Trend` and a `Partition` link their own with `urlUsing()`.
+     *
+     * @param  list<ListUrl<*>|null>  $urls
+     */
+    public function urls(array $urls): self
+    {
+        $this->urls = $urls;
+
+        return $this;
+    }
+
     /** @internal */
     public function toSchema(): ChartDataset
     {
-        return new ChartDataset($this->label, $this->color ?? Absent::Property, $this->data ?? Absent::Property, $this->points ?? Absent::Property);
+        return new ChartDataset($this->label, $this->color ?? Absent::Property, $this->data ?? Absent::Property, $this->points ?? Absent::Property, ListUrl::shown($this->urls) ?? Absent::Property);
     }
 }

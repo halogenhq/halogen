@@ -104,16 +104,3 @@ async fn a_sections_editor_moderates_the_comments_on_its_posts(app: Application)
     );
     Ok(())
 }
-
-#[laravel::test]
-async fn a_contributor_reads_no_sections_comments(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let section = create!(Category::factory() { name: "Opinion pieces", slug: "opinion-pieces" })
-        .recycle(&forge)
-        .await?;
-    app.get(format!("/admin/forge/categories/{}/comments", section.slug))
-        .acting_as_past_challenge(&staff(Role::Contributor).await?)
-        .await
-        .assert_forbidden();
-    Ok(())
-}

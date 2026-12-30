@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isComposing } from '@halogenhq/core';
+import { isComposing } from '@ui-sdk/core';
 import { SearchIcon, XIcon } from '@lucide/vue';
 import { useShortcutHint } from '@ui-sdk/vue/shortcuts';
 import { computed, useTemplateRef } from 'vue';

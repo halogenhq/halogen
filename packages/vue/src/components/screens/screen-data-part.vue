@@ -7,7 +7,7 @@ const ChartTools = lazyPart(() => import('@/components/widgets/chart/chart-tools
 <script setup lang="ts">
 import { recordTitle, trim, type ScreenPartView } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
-import { computed, h, ref, shallowRef, type FunctionalComponent } from 'vue';
+import { computed, h, ref, shallowRef, type FunctionalComponent, type VNode } from 'vue';
 import { Button } from '@/components/patterns/button';
 import PartSuspense from '@/components/suspense.vue';
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
@@ -46,6 +46,10 @@ const Placeholder: FunctionalComponent = () =>
         },
         [h(Skeleton, { class: 'h-6 w-1/3' }), h(Skeleton, { class: 'h-48' })],
     );
+// A page's table draws its own card once it shows.
+const awaitsCard = computed(() => part.type === 'table' && place === 'page');
+const framed = (content: () => VNode) =>
+    h(WidgetFrame, { heading: part.heading, headingAs: headingAs.value }, { default: content });
 // The part's data, or what stands in its place while it loads and once it failed.
 const Body: FunctionalComponent = () => {
     const { data, loading, failed } = state.value;
@@ -61,7 +65,7 @@ const Body: FunctionalComponent = () => {
                 withData: withData.value,
                 onVisit: (next: ListParams) => (params.value = next),
             },
-            { fallback: () => h(Placeholder) },
+            { fallback: () => (awaitsCard.value ? framed(() => h(Placeholder)) : h(Placeholder)) },
         );
     }
     if (!failed) return h(Placeholder);
@@ -81,7 +85,10 @@ const Body: FunctionalComponent = () => {
         :aria-label="part.heading"
         :class="cn(place === 'answer' && !state.data && 'px-4 py-3')"
     >
-        <Body />
+        <WidgetFrame v-if="awaitsCard && !state.data" :heading="part.heading" :heading-as="headingAs">
+            <Body />
+        </WidgetFrame>
+        <Body v-else />
     </section>
     <section v-else-if="part.type === 'stats'" :aria-label="part.heading">
         <Body v-if="state.data" />

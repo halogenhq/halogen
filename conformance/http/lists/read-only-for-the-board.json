@@ -1,0 +1,95 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The board reads the posts' list without its actions, and the server refuses a run of one: the export, a delete of the selection, and Feature on a row. An editor's list has them, with the partners' feed in its empty state.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "readOnly": true,
+                            "recordActions": [],
+                            "toolbarActions": [],
+                            "$etc": true,
+                            "emptyStateActions": "$absent"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true,
+                    "recordActions": null,
+                    "bulkActions": null,
+                    "recordVersions": null
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/exports",
+                "json": { "format": "csv", "columns": ["title"] },
+                "from": "/admin/forge/posts",
+                "inertia": true
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/delete",
+                "json": { "keys": ["5"] },
+                "from": "/admin/forge/posts",
+                "inertia": true
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/2/actions/feature",
+                "json": {},
+                "from": "/admin/forge/posts",
+                "inertia": true
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "readOnly": "$absent", "emptyStateActions": ["sync-partner-feed"], "$etc": true },
+                        "$etc": true
+                    },
+                    "records": { "total": 60, "$etc": true },
+                    "$etc": true,
+                    "bulkActions": { "58": ["publish-selected", "delete"], "$etc": true }
+                }
+            }
+        }
+    ]
+}

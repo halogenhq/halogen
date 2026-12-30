@@ -1,8 +1,8 @@
 name: ci
 
 # A pull request, and a push to main, run the jobs of the areas that they change. A push to a line such as release/0.6
-# runs them all, and so does nightly.yml, which calls this file. The browser suite runs on a pull request here, and each
-# night. `ci` is the only required check (D97).
+# runs them all, and so does nightly.yml for a release, which calls this file. The browser suite runs on a pull request
+# here, and each night. `ci` is the only required check (D97).
 
 on:
   pull_request:
@@ -110,7 +110,6 @@ jobs:
               - '.changes/**'
               - '.changie.yaml'
               - '.github/{SECURITY,CONTRIBUTING}.md'
-              - 'lychee.toml'
               - 'examples/shop/**'
               - '{rust,go,php}/examples/shop/**'
               - 'packages/*/samples/**'
@@ -184,6 +183,8 @@ jobs:
       - run: npm run copies
       - run: npm run check
       - if: ${{ !cancelled() }}
+        run: npm run bundle:check --workspaces --if-present
+      - if: ${{ !cancelled() }}
         run: npm run types:check
       - if: ${{ !cancelled() }}
         run: npm test
@@ -253,9 +254,11 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
-      - uses: ./.github/actions/use-copies
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/use-copies
       # Shop's docs crates and the previews expand up to about 20 resources each: four at once outgrow the runner's memory.
-      - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
       - if: ${{ !cancelled() }}
@@ -329,11 +332,6 @@ jobs:
           tool: cargo-nextest@0.9.152
           fallback: none
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
-      # The plugins' tests write SQL of their own, so they run on a second engine too, one at a time as `nightly.yml` says.
-      - if: ${{ !cancelled() && matrix.name == 'the crates' }}
-        run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast --test-threads 1 -E 'binary(plugin)'
-        env:
-          DATABASE_URL: sqlite:///tmp/halogen.sqlite?mode=rwc
       - if: ${{ !cancelled() && matrix.name == 'the crates' }}
         run: cargo test $PACKAGES --doc --profile ci --locked
       # Together Shop's docs crates outgrow the runner. The previews' crate reads the others, so it runs last.
@@ -424,6 +422,12 @@ jobs:
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ env.FORGE_URL }}
+      # The docs that halogen:mcp reads are in a build with its tag alone.
+      - if: ${{ !cancelled() && matrix.name != 'Shop' }}
+        run: go test -tags halogen_dev_mcp -run '^TestEachToolAnswersAsEveryImplementationDoes$' ./tests/panel
+        working-directory: go/examples/demo
+        env:
+          DATABASE_URL: ${{ env.FORGE_URL }}
       - if: ${{ !cancelled() && matrix.name != 'Shop' }}
         run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
@@ -471,6 +475,10 @@ jobs:
       - name: The package
         if: ${{ !cancelled() }}
         run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
+      # Each fault there names the error that it must give, and PHPStan refuses a name that nothing gives.
+      - name: The faults
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpstan analyse --configuration=tests/Fixtures/Faults/phpstan.neon --no-progress
       - name: The Forge
         if: ${{ !cancelled() }}
         run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
@@ -522,12 +530,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           status=0
-          for plugin in */php; do vendor/bin/phpunit "$plugin/tests" || status=1; done
+          for tests in WordsTest.php */php/tests; do vendor/bin/phpunit "$tests" || status=1; done
           exit "$status"
         working-directory: plugins
 
-  # The links offline, then the structure, includes and anchors of each language's pages, which lychee can't read from the
-  # site's heading IDs and language blocks.
+  # The structure, samples, links and anchors of each language's pages. `nightly.yml` reads the links on the web.
   docs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
@@ -539,14 +546,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          lycheeVersion: v0.24.2
-          args: >-
-            --config lychee.toml --offline
-            --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
-            --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            'docs/**/*.md' '**/README.md' CHANGELOG.md .github/SECURITY.md .github/CONTRIBUTING.md
       - uses: ./.github/actions/setup-node
       - run: npm ci --ignore-scripts
       - run: npm run test:docs

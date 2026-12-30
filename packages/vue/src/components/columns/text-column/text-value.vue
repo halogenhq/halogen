@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { colorClass } from '@halogenhq/core';
 import { forValue } from '@halogenhq/core/table';
+import type { TextFormat } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
 import FormattedText from './formatted-text.vue';
-import type { TextFormat } from './text';
 import Icon from '@/components/icon.vue';
 import StatusBadge from '@/components/patterns/status-badge.vue';
 

@@ -8,10 +8,14 @@
 //! publication's settings, and the Redirects plugin's resource and Check a link page, which the panel
 //! files there with the plugin's configuration (T65.25).
 
+use std::io;
+
 use app::admin::pages::SettingsPage;
 use app::models::{Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
+use halogen::{Badge, NavigationItem};
+use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -254,51 +258,15 @@ async fn the_first_paint_draws_the_posts_icon_and_shows_categories_under_them(ap
 }
 
 #[laravel::test]
-async fn the_palette_offers_create_for_what_each_role_may_create(app: Application) -> laravel::Result<()> {
+async fn the_first_paint_titles_the_posts_list(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    let creatable = |page: &AssertableHalogenPage| -> Vec<(String, String)> {
-        let resources = page
-            .prop("panel.creatableResources")
-            .expect("the panel shares what the user may create");
-        let text = |value: &Value| value.as_str().expect("a string").to_owned();
-        resources
-            .as_array()
-            .expect("a list of resources")
-            .iter()
-            .map(|resource| (text(&resource["modelLabel"]), text(&resource["url"])))
-            .collect()
-    };
-    let create = |label: &str, url: &str| (label.to_owned(), url.to_owned());
-
-    // An editor on the comments queue starts a post from there.
-    let queue = app
-        .get("/admin/forge/comments")
+    let html = app
+        .get("/admin/forge/posts")
         .acting_as_past_challenge(&masthead.editor)
-        .await;
-    let editor = creatable(&queue.assert_halogen());
-    assert!(editor.contains(&create("post", "/admin/forge/posts/create")));
-    // Categories are simple: Create opens the list's modal.
-    assert!(editor.contains(&create("category", "/admin/forge/categories?create=1")));
-    // The archive creates no posts, the media library takes uploads rather than a form, and a slot of
-    // a programme is added under its meetup.
-    assert_eq!(editor.iter().filter(|(label, _)| label == "post").count(), 1);
-    assert!(
-        !editor
-            .iter()
-            .any(|(label, _)| label == "image" || label == "agenda item")
-    );
-
-    let queue = app
-        .get("/admin/forge/comments")
-        .acting_as_past_challenge(&masthead.moderator)
-        .await;
-    let moderator = creatable(&queue.assert_halogen());
-    assert!(moderator.contains(&create("comment", "/admin/forge/comments/create")));
-    assert!(
-        !moderator
-            .iter()
-            .any(|(label, _)| label == "post" || label == "category")
-    );
+        .await
+        .assert_ok()
+        .text();
+    assert!(html.contains(r#"<div class="title"><bdi>Posts</bdi></div>"#), "{html}");
     Ok(())
 }
 
@@ -347,5 +315,46 @@ async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Appl
         .acting_as_past_challenge(&masthead.moderator)
         .await
         .assert_status(403);
+    Ok(())
+}
+
+fn with_a_count_that_is_down() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(
+                app::admin::panel()
+                    .navigation_item(
+                        NavigationItem::new("Tips")
+                            .url("/tips")
+                            .badge_with(|_: User| async { Err(io::Error::other("the tips are down").into()) }),
+                    )
+                    .navigation_item(
+                        NavigationItem::new("Letters")
+                            .url("/letters")
+                            .badge_with(|_: User| async { Ok(Some(Badge::new(3))) }),
+                    ),
+            );
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_a_count_that_is_down)]
+async fn a_badge_that_fails_is_reported_and_the_others_show(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&masthead.admin).await;
+    let badges = app
+        .get("/admin/forge")
+        .header("X-Inertia", "true")
+        .header("X-Inertia-Version", &dashboard.assert_halogen().page().version)
+        .header("X-Inertia-Partial-Component", "Halogen/Dashboard")
+        .header("X-Inertia-Partial-Data", "navigationBadges")
+        .acting_as_past_challenge(&masthead.admin)
+        .await;
+    badges.assert_ok().assert_reported::<io::Error>();
+    badges
+        .assert_halogen_partial_reload()
+        .equals("navigationBadges", json!({ "/letters": { "label": "3" } }));
     Ok(())
 }

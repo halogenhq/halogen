@@ -12,8 +12,9 @@ use super::search::trashed_scope;
 use super::viewer::ErasedUser;
 use crate::PanelUser;
 use crate::form::OPTIONS_LIMIT;
+use crate::form::translatable::searched_locales;
 use crate::macro_support::table_for;
-use crate::resource::{BoxFuture, Choices, RecordOptions, Resource};
+use crate::resource::{BoxFuture, Choices, ErasedRecord, RecordOptions, Resource};
 use crate::schema::{self, SelectOption};
 use crate::table::TableSpec;
 use crate::table::search::Place;
@@ -26,8 +27,10 @@ pub fn record_options<'a>(
     Box::pin(async move {
         let model = engine.query()?.model();
         // The key after the title keeps the pages apart when two records share a title.
-        let (records, page) = searched(&*engine, offered(&*engine, options)?, options)?
-            .order_by(model.column(options.title()).order(Direction::Asc))
+        let records = searched(&*engine, offered(&*engine, options)?, options).await?;
+        let (records, page) = model
+            .order_by_title(records, options.title())
+            .await?
             .order_by(model.key_column().order(Direction::Asc))
             .page(options.limit(), options.page())
             .await?;
@@ -63,7 +66,7 @@ pub fn record_options_for<'a>(
                 .get()
                 .await?;
             for record in records.iter(slug) {
-                let json = facts.json(&record)?;
+                let json = option_values(&*engine, &record, options)?;
                 if let Some(key) = facts.key_text(&json[facts.key]) {
                     found.insert(key, options.option(&record, &json, facts.key));
                 }
@@ -178,8 +181,10 @@ pub fn link_options<'a>(
 ) -> BoxFuture<'a, Vec<SelectOption>> {
     Box::pin(async move {
         let model = engine.query()?.model();
-        let records = searched(&*engine, records, options)?
-            .order_by(model.column(options.title()).order(Direction::Asc))
+        let records = searched(&*engine, records, options).await?;
+        let records = model
+            .order_by_title(records, options.title())
+            .await?
             .limit(options.limit())
             .get()
             .await?;
@@ -254,24 +259,30 @@ fn narrowed(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOp
     options.modify_query(records, engine.viewer().user())
 }
 
-fn searched(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
+async fn searched(
+    engine: &dyn ResourceEngine,
+    records: ModelQuery,
+    options: &RecordOptions,
+) -> laravel::Result<ModelQuery> {
     let Some(term) = options.search() else {
         return Ok(records);
     };
     let (model, table) = (engine.query()?.model(), engine.table());
-    let conditions = options
-        .search_columns()
-        .iter()
-        .map(|name| {
-            model.text_matches(
+    let mut conditions = Vec::new();
+    for name in options.search_columns() {
+        conditions.push(if model.is_translated(name).await {
+            model.translation_matches(
                 &model.qualified(name),
+                &searched_locales().await,
                 term,
                 true,
-                table.column_search_mode(name),
                 Place::Within,
-            )
-        })
-        .collect::<laravel::Result<Vec<_>>>()?;
+            )?
+        } else {
+            let mode = table.column_search_mode(name);
+            model.text_matches(model.column(name), term, true, mode, Place::Within)?
+        });
+    }
     Ok(records.filter(db::any(conditions)))
 }
 
@@ -283,6 +294,22 @@ pub(super) fn labelled(
     let facts = engine.source().record();
     records
         .iter(engine.slug())
-        .map(|record| Ok(options.option(&record, &facts.json(&record)?, facts.key)))
+        .map(|record| {
+            let json = option_values(engine, &record, options)?;
+            Ok(options.option(&record, &json, facts.key))
+        })
         .collect()
+}
+
+// The values that an option is built from, with the title as the panel's driver translates it.
+fn option_values(
+    engine: &dyn ResourceEngine,
+    record: &ErasedRecord<'_>,
+    options: &RecordOptions,
+) -> laravel::Result<Value> {
+    let mut json = engine.source().record().json(record)?;
+    if let Some(title) = engine.translated(record, options.title())? {
+        json[options.title()] = title.into();
+    }
+    Ok(json)
 }

@@ -37,7 +37,7 @@ pub struct ResourcesIndexProps {
     /// infinitely, a partial reload whose query string's `row` names a record's route key holds that
     /// record's row alone, which the browser matches to the row it holds by the route key, as a cell's
     /// write asks for it.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Value::is_null")]
     pub records: Value,
     /// What the user may do to each record of the page, absent where `records` is.
     #[serde(default)]
@@ -140,7 +140,7 @@ pub struct ResourcesIndexProps {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub filter_indicators: BTreeMap<String, Vec<FilterIndicator>>,
     /// How many records each tab with a badge keeps, by name, which load after the page: none
-    /// when no tab counts.
+    /// when no tab counts, or when the counting fails.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

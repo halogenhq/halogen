@@ -262,7 +262,7 @@ func (p *panel) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.
 		return shown, nil, nil
 	}
 	badges := inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
-		return subNavigationBadges(ctx, items)
+		return subNavigationBadges(ctx, items), nil
 	})
 	if len(listeners) > 0 {
 		badges = live(badges, listeners)
@@ -271,22 +271,18 @@ func (p *panel) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.
 	return shown, badges, nil
 }
 
-func subNavigationBadges(ctx context.Context, items []subNavigationItem) (map[string]schema.NavigationBadge, error) {
+func subNavigationBadges(ctx context.Context, items []subNavigationItem) map[string]schema.NavigationBadge {
 	badges := map[string]schema.NavigationBadge{}
 	for _, item := range items {
 		if item.badge == nil {
 			continue
 		}
-		badge, err := item.badge(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if badge != nil {
+		if badge := shownBadge(ctx, item.badge); badge != nil {
 			badges[item.item.URL] = *badge
 		}
 	}
 
-	return badges, nil
+	return badges
 }
 
 func (p *panel) clusterRoutes(route *routing.Router) {

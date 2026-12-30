@@ -1,5 +1,4 @@
 import {
-    isComposing,
     userStorageKey,
     type BulkActionNames,
     type Column,
@@ -11,7 +10,7 @@ import {
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
-import { filtersInlineFrom, promotedFilters } from '@halogenhq/core/filters';
+import { filtersInlineFrom, PROMOTED_BESIDE_SEARCH, promotedFilters } from '@halogenhq/core/filters';
 import {
     LIST_PROPS,
     LIST_SEARCH,
@@ -22,6 +21,7 @@ import {
     showsCards,
     type Selection,
 } from '@halogenhq/core/table';
+import { isComposing } from '@ui-sdk/core';
 import {
     useEffect,
     useEffectEvent,
@@ -166,7 +166,7 @@ export function ListToolbar({
         onBlur: onBlur ? () => onSearch(drafts) : undefined,
         onKeyDown: onBlur
             ? (event: KeyboardEvent<HTMLInputElement>) =>
-                  event.key === 'Enter' && !isComposing(event.nativeEvent) && onSearch(drafts)
+                  event.key === 'Enter' && !isComposing(event) && onSearch(drafts)
             : undefined,
     });
     // At once, since nothing more is coming.
@@ -195,6 +195,12 @@ export function ListToolbar({
         (!query.layout && !!resource.table.groups?.length) || managesColumns || (narrow && !!viewsMenu);
     const sorts = !inCalendar && shownColumns.some((column) => column.sortable);
     const promoted = promotedFilters(resource.table);
+    const promotedBelow = promoted.length > PROMOTED_BESIDE_SEARCH;
+    const promotedButtons = filters && promoted.length > 0 && (
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-24" />}>
+            <PromotedFilters {...filters} filters={promoted} />
+        </Suspense>
+    );
     const inlineFrom = filtersInlineFrom(resource.table, beside);
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
     const controls =
@@ -258,12 +264,8 @@ export function ListToolbar({
                             hasShortcut={!embedded}
                         />
                     )}
-                    {filters && promoted.length > 0 && (
-                        <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
-                            <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-24" />}>
-                                <PromotedFilters {...filters} filters={promoted} />
-                            </Suspense>
-                        </div>
+                    {promotedButtons && !promotedBelow && (
+                        <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">{promotedButtons}</div>
                     )}
                     {filters && (
                         <div className={cn('flex flex-none', inlineFrom && HIDDEN_FROM[inlineFrom])}>
@@ -370,6 +372,10 @@ export function ListToolbar({
                     <RenderHook hook="tableToolbarEnd" />
                 </div>
             </div>
+
+            {promotedButtons && promotedBelow && (
+                <div className="hidden flex-wrap items-center gap-2 @3xl/list:flex">{promotedButtons}</div>
+            )}
 
             {columnSearches.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">

@@ -37,7 +37,7 @@ use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::entries::infolist::InfolistSpec;
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
-use crate::form::{Field, FieldAccess, FormSpec};
+use crate::form::{Field, FieldAccess, FormSpec, TranslationDriver};
 use crate::global_search::SearchText;
 use crate::i18n::Label;
 use crate::import::{ImportedRow, Importer, QueuedImport};
@@ -220,6 +220,24 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
             "the resource gives no title of the records of `{}`",
             record.resource()
         )))
+    }
+
+    /// `record`'s value of `column` in the content locale that the request shows, as text, with the fallback of the
+    /// panel's translation driver, or an empty text when neither holds one. None for a column that the driver doesn't
+    /// translate.
+    fn translated(&self, record: &ErasedRecord<'_>, column: &str) -> laravel::Result<Option<String>> {
+        let _ = (record, column);
+        Ok(None)
+    }
+
+    /// The panel's translation driver, once the panel has booted with one.
+    fn translation_driver(&self) -> Option<Arc<dyn TranslationDriver>> {
+        None
+    }
+
+    /// Takes the panel's translation driver, which the boot gives to each of its resources.
+    fn translate_with(&self, driver: &Arc<dyn TranslationDriver>) {
+        let _ = driver;
     }
 
     /// Whether the resource's `record_title` hook titles its records, which may read any of their attributes.
@@ -450,6 +468,20 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The names of the translatable columns and entries of the resource's tables, rows' expansions
     /// and infolist, each once, which the boot checks against the panel's translation driver.
     fn translatable_names(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+
+    /// The columns of related records that the resource's cursor-paginated tables sort by and that hold
+    /// no NULL, each by the name that the table gives it, with the related model and its column, which
+    /// the boot checks against the panel's translation driver.
+    fn related_cursor_sorts(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+        Vec::new()
+    }
+
+    /// The searchable JSON columns of related records that the resource's tables show, each by the name
+    /// that the table gives it, with the related model and its column, which the boot checks against the
+    /// panel's translation driver.
+    fn searched_related_maps(&self) -> Vec<(&'static str, TypeId, &'static str)> {
         Vec::new()
     }
 
@@ -702,7 +734,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// table pages, for `user` or a guest, and without listing any: up to one past the table's
     /// [`count_limit`](crate::table::Table::count_limit), which tells that more match. One query reads
     /// every count.
-    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>>;
+    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>)
+    -> BoxFuture<'a, Option<BTreeMap<String, u64>>>;
 
     /// The summaries of the table's columns over every record that the query's search, filters and tab match,
     /// for `user` or a guest, in one query: `None` when no column that they see summarizes its values, with

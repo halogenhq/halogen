@@ -4,5 +4,5 @@ export { default as ExtraActions } from './extra-actions.vue';
 export { default as ItemActions } from './item-actions.vue';
 export { default as ItemList } from './item-list.vue';
 export { default as ListItem } from './list-item.vue';
-export { itemsOf, useItemKeys, useListEdits, type ListEdits, type ListFieldProps } from './edits';
+export { itemsOf, useItemKeys, useListEdits, type ListFieldProps } from './edits';
 export { useItem } from './use-item';

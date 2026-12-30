@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"go.laravel.com/date"
-	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/i18n"
@@ -642,24 +641,15 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		peek, err = c.relatedPeek(probe, c.peek, field.Column)
 		problems = append(problems, err)
 	}
-	switch localeMap := isLocaleMap(field.Type); {
+	switch localeMap := bind.IsLocaleMap(field.Type); {
 	case c.translatable && !localeMap:
 		problems = append(problems, fmt.Errorf("the %s column is Translatable, which shows a value of a JSON map of content locales: make its field a db.JSON[any], or drop Translatable", field.Column))
-	case c.searchable && localeMap && !c.translatable:
+	case c.searchable && localeMap && !c.translatable && shown.related == nil:
 		problems = append(problems, fmt.Errorf("the %s column searches a JSON column, whose text only a translatable column reads: add Translatable", field.Column))
 	}
 	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, currency: c.cells.currency, link: link, peek: peek, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
 
 	return column, errors.Join(problems...)
-}
-
-// A translatable column's field: a JSON map of content locales.
-func isLocaleMap(t reflect.Type) bool {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-
-	return t == reflect.TypeFor[db.JSON[any]]()
 }
 
 func isText(t reflect.Type) bool {

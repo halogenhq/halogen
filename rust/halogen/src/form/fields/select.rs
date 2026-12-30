@@ -1,11 +1,12 @@
 // One file, since each part reads the same options.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule};
 use serde::Serialize;
@@ -17,8 +18,8 @@ use crate::codes::CodeOptions;
 use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
-    DefaultWith, Field, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
-    RuleKind, SchemaError, field, fields_of_page, item_fields, item_fields_of_page, shown_item_fields,
+    DefaultWith, Field, FieldRef, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions,
+    Operation, RuleKind, SchemaError, field, fields_of_page, item_fields, item_fields_of_page, shown_item_fields,
 };
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
@@ -228,6 +229,9 @@ impl<M, V: FormValue> Select<M, V> {
     ///     .options_with((Booking::venue_id, Booking::floor), |(venue, floor): (i64, i32)| async move { .. })
     /// ```
     ///
+    /// The select of a repeater's or a builder's item takes a field of the form around it with
+    /// [`outer_field`](crate::form::outer_field), such as `outer_field(Trip::departure_id)`.
+    ///
     /// The page loads the options from the panel's field-options endpoint, and again a moment after
     /// a parent's value changes, which drops a choice that the new options don't include. While a
     /// parent has no value, such as `null` or empty text, there are no options, and `options` isn't
@@ -257,9 +261,9 @@ impl<M, V: FormValue> Select<M, V> {
             self.spec.disabled.is_none(),
             "the `{name}` select disables options, which `options_from` can't load"
         );
-        let names = parents.names();
+        let names: Vec<Cow<'static, str>> = parents.names();
         assert!(
-            !names.contains(&name),
+            names.iter().all(|parent| parent != name),
             "the options of the `{name}` select can't depend on the select itself"
         );
         let load = move |parents: Vec<Value>| -> BoxFuture<'static, Vec<SelectOption>> {
@@ -712,8 +716,8 @@ impl<M, V, R> Select<M, V, R> {
 
     /// Waits until the user's typing pauses for `debounce` before a search goes to the server,
     /// rather than the renderer's own pause, as in `search_debounce(Duration::from_millis(500))`.
-    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let debounce = crate::time::exact(debounce);
+    pub fn search_debounce(mut self, debounce: impl Into<ExactDuration>) -> Self {
+        let debounce = debounce.into();
         self.spec.presentation.search_debounce = Some(u32::try_from(debounce.as_millis()).unwrap_or(u32::MAX));
         self
     }
@@ -935,8 +939,8 @@ impl SelectSpec {
             }),
             options_from: match (self.field.options_from(), self.field.morph()) {
                 (Some(options), _) => Some(match options.parents.as_slice() {
-                    [parent] => schema::OptionsFrom::Field((*parent).into()),
-                    parents => schema::OptionsFrom::Fields(parents.iter().map(|&parent| parent.into()).collect()),
+                    [parent] => schema::OptionsFrom::Field(parent.to_string()),
+                    parents => schema::OptionsFrom::Fields(parents.iter().map(ToString::to_string).collect()),
                 }),
                 (None, Some(morph)) => Some(schema::OptionsFrom::Field(morph.kind.into())),
                 (None, None) => None,
@@ -1007,10 +1011,45 @@ fn parent_value<T: ParentValue>(value: Value) -> Option<T::Value> {
     T::filled(input?)
 }
 
-/// The fields of a `Form<M>` that a select's options depend on (see [`Select::options_with`]): one
-/// column whose type is a [`ParentValue`], such as `Post::category_id`, or a tuple of 2 to 4 of
-/// them, such as `(Booking::venue_id, Booking::floor)`. `K` only tells one column from a tuple, as
-/// `()` or the tuple's own type, and is always inferred.
+/// A field that a select's options depend on: a column of the `Form<M>` whose type is a [`ParentValue`],
+/// or a field of the form around the item, from [`outer_field`](crate::form::outer_field). `K` only
+/// tells the two apart and is always inferred.
+#[diagnostic::on_unimplemented(
+    message = "a select's options can't depend on `{Self}`",
+    label = "this isn't a column that the options can depend on",
+    note = "`Select::options_with` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
+)]
+pub trait Parent<M, K> {
+    /// The field's column type.
+    type Column: ParentValue;
+
+    /// The name that the options read the field with.
+    fn name(&self) -> Cow<'static, str>;
+}
+
+impl<M, C> Parent<M, ()> for C
+where
+    C: ModelColumn<M>,
+    C::Value: ParentValue,
+{
+    type Column = C::Value;
+
+    fn name(&self) -> Cow<'static, str> {
+        ModelColumn::name(self).into()
+    }
+}
+
+impl<M, T: ParentValue> Parent<M, FieldRef<M, T>> for FieldRef<M, T> {
+    type Column = T;
+
+    fn name(&self) -> Cow<'static, str> {
+        FieldRef::name(self).to_owned().into()
+    }
+}
+
+/// The fields that a select's options depend on (see [`Select::options_with`]): one [`Parent`], such as
+/// `Post::category_id`, or a tuple of 2 to 4 of them, such as `(Booking::venue_id, Booking::floor)`.
+/// `K` only tells one field from a tuple and is always inferred.
 #[diagnostic::on_unimplemented(
     message = "a select's options can't depend on `{Self}`",
     label = "this isn't a column, or a tuple of 2 to 4 columns, that the options can depend on",
@@ -1021,63 +1060,63 @@ pub trait Parents<M, K> {
     type Value;
 
     /// The parents' names, in order.
-    fn names(&self) -> Vec<&'static str>;
+    fn names(&self) -> Vec<Cow<'static, str>>;
 
     /// The parents' values, one input per parent, or `None` when the inputs aren't one per parent
     /// or one of them has no value.
     fn values(inputs: Vec<Value>) -> Option<Self::Value>;
 }
 
-impl<M, C> Parents<M, ()> for C
-where
-    C: ModelColumn<M>,
-    C::Value: ParentValue,
-{
-    type Value = <C::Value as ParentValue>::Value;
+impl<M, K, P: Parent<M, K>> Parents<M, (K,)> for P {
+    type Value = <P::Column as ParentValue>::Value;
 
-    fn names(&self) -> Vec<&'static str> {
+    fn names(&self) -> Vec<Cow<'static, str>> {
         vec![self.name()]
     }
 
     fn values(inputs: Vec<Value>) -> Option<Self::Value> {
         let [input] = <[Value; 1]>::try_from(inputs).ok()?;
-        parent_value::<C::Value>(input)
+        parent_value::<P::Column>(input)
     }
 }
 
 macro_rules! parents {
-    ($($column:ident $index:tt $input:ident),+) => {
-        impl<M, $($column),+> Parents<M, ($($column,)+)> for ($($column,)+)
+    ($($parent:ident $kind:ident $index:tt $input:ident),+) => {
+        impl<M, $($parent, $kind),+> Parents<M, ($(($parent, $kind),)+)> for ($($parent,)+)
         where
-            $($column: ModelColumn<M>, $column::Value: ParentValue,)+
+            $($parent: Parent<M, $kind>,)+
         {
-            type Value = ($(<$column::Value as ParentValue>::Value,)+);
+            type Value = ($(<$parent::Column as ParentValue>::Value,)+);
 
-            fn names(&self) -> Vec<&'static str> {
+            fn names(&self) -> Vec<Cow<'static, str>> {
                 vec![$(self.$index.name()),+]
             }
 
             fn values(inputs: Vec<Value>) -> Option<Self::Value> {
                 let [$($input),+] = inputs.try_into().ok()?;
-                Some(($(parent_value::<$column::Value>($input)?,)+))
+                Some(($(parent_value::<$parent::Column>($input)?,)+))
             }
         }
     };
 }
 
-parents!(A 0 a, B 1 b);
-parents!(A 0 a, B 1 b, C 2 c);
-parents!(A 0 a, B 1 b, C 2 c, D 3 d);
+parents!(A KA 0 a, B KB 1 b);
+parents!(A KA 0 a, B KB 1 b, C KC 2 c);
+parents!(A KA 0 a, B KB 1 b, C KC 2 c, D KD 3 d);
 
 type LoadFn = dyn Fn(Vec<Value>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
 
 #[derive(Clone)]
 pub(crate) struct OptionsFrom {
-    parents: Vec<&'static str>,
+    parents: Vec<Cow<'static, str>>,
     load: Arc<LoadFn>,
 }
 
 impl OptionsFrom {
+    pub(crate) fn parents(&self) -> impl Iterator<Item = &str> {
+        self.parents.iter().map(Cow::as_ref)
+    }
+
     /// The options for `parent`: the value of the field that they depend on, or a list of the values of several, in
     /// order.
     pub(crate) async fn options(&self, parent: Value) -> laravel::Result<Vec<SelectOption>> {
@@ -1289,23 +1328,16 @@ impl FormSpec {
                 continue;
             }
             let parents: Vec<Value> = options
-                .parents
-                .iter()
+                .parents()
                 .map(|parent| {
                     input
-                        .get(*parent)
+                        .get(parent)
                         .or_else(|| stored(parent))
                         .cloned()
-                        .unwrap_or(Value::Null)
+                        .unwrap_or_default()
                 })
                 .collect();
-            if kept(field.name(), value)
-                && options
-                    .parents
-                    .iter()
-                    .zip(&parents)
-                    .all(|(name, parent)| kept(name, parent))
-            {
+            if kept(field.name(), value) && options.parents().zip(&parents).all(|(name, parent)| kept(name, parent)) {
                 continue;
             }
             let offered = (options.load)(parents).await?;
@@ -1320,7 +1352,18 @@ impl FormSpec {
         let held = record
             .map(|record| item_fields(self.fields(), record))
             .unwrap_or_default();
-        for item in item_fields_of_page(self.fields(), input, operation) {
+        // Changing a field of the form checks the items that read it, sent or not.
+        let left_out: Map<String, Value> = self
+            .fields()
+            .filter(|field| !input.contains_key(field.name()))
+            .filter(|field| field.items().is_some_and(|items| !items.names_read_around().is_empty()))
+            .filter_map(|field| Some((field.name().to_owned(), stored(field.name())?.clone())))
+            .collect();
+        let sent = item_fields_of_page(self.fields(), input, operation);
+        for item in sent
+            .into_iter()
+            .chain(item_fields_of_page(self.fields(), &left_out, operation))
+        {
             let field = item.field;
             let (Some(options), Some(value)) = (field.options_from(), item.values.get(field.name())) else {
                 continue;
@@ -1330,30 +1373,25 @@ impl FormSpec {
                 continue;
             }
             // A related record keeps a parent that its item leaves out, as of a field that the user may not change.
-            let related = record.and_then(|record| keys.stored(self, &item.item, record));
+            let related = |item: &str| record.and_then(|record| keys.stored(self, item, record));
             let parents: Vec<Value> = options
-                .parents
-                .iter()
+                .parents()
                 .map(|name| {
-                    item.values
-                        .get(*name)
-                        .or_else(|| related?.get(*name))
-                        .cloned()
-                        .unwrap_or(Value::Null)
+                    let form = |name: &str| input.get(name).or_else(|| stored(name));
+                    item.read(name, form, related).cloned().unwrap_or_default()
                 })
                 .collect();
             // An item that one of the record's items matches, choice and parents, keeps its choice.
-            let kept =
-                held.iter().any(|stored| {
-                    stored.path == item.path
-                        && stored
-                            .values
-                            .get(field.name())
-                            .is_some_and(|stored| texts(stored) == chosen)
-                        && options.parents.iter().zip(&parents).all(|(name, value)| {
-                            stored.values.get(*name).map(texts).unwrap_or_default() == texts(value)
-                        })
-                });
+            let kept = held.iter().any(|held| {
+                held.path == item.path
+                    && held
+                        .values
+                        .get(field.name())
+                        .is_some_and(|stored| texts(stored) == chosen)
+                    && options.parents().zip(&parents).all(|(name, value)| {
+                        held.read(name, stored, |_| None).map(texts).unwrap_or_default() == texts(value)
+                    })
+            });
             if kept {
                 continue;
             }
@@ -1422,11 +1460,6 @@ pub(super) fn options_problem<'a>(
     unmatched_option(field, values, details)
 }
 
-// A plain radio button or checkbox has no place for its option's icon.
-pub(super) fn cards_problem(field: &Field, cards: bool, icons: &BTreeMap<String, Icon>) -> Option<SchemaError> {
-    (!cards && !icons.is_empty()).then(|| SchemaError::IconsWithoutCards { field: [field.name()] })
-}
-
 // The first value among `details`, such as ("a description", the values that `descriptions` named), that
 // no option holds, for the form's check at boot.
 pub(super) fn unmatched_option<'a>(
@@ -1474,7 +1507,7 @@ mod tests {
     use super::*;
     use crate::form::{
         CheckboxList, FieldAccess, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater,
-        TextInput, Wording, located,
+        TextInput, Wording, located, outer_field,
     };
     use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post};
@@ -2263,6 +2296,88 @@ mod tests {
             "a forged parent"
         );
         assert_eq!(save(json!({ "pin": "b" })), refused, "an item of no record");
+    }
+
+    #[test]
+    fn the_options_of_an_item_are_those_of_the_form_around_it() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::VIEWS),
+            Repeater::has_many(Post::comments).schema(|item| {
+                item.components((
+                    TextInput::new(Comment::VOTES),
+                    Select::new(Comment::PIN).options_with(
+                        (outer_field(Post::VIEWS), Comment::VOTES),
+                        |(views, votes): (i32, i32)| async move { Ok([(format!("{views}-{votes}"), "Pin")]) },
+                    ),
+                ))
+            }),
+        ));
+        assert_eq!(form.spec.check(&[]), Ok(()));
+        let schema = serde_json::to_value(form.spec.components[1].to_schema()).unwrap();
+        assert_eq!(schema["children"][1]["optionsFrom"], json!(["../views", "votes"]));
+        let single = Select::<Comment, _>::new(Comment::PIN)
+            .options_with(outer_field(Post::VIEWS), |_: i32| async { Ok([("a", "A")]) });
+        assert_eq!(
+            serde_json::to_value(single.spec.to_schema()).unwrap()["optionsFrom"],
+            json!("../views")
+        );
+
+        let object = |value: Value| match value {
+            Value::Object(values) => values,
+            _ => unreachable!(),
+        };
+        let stored = object(json!({ "views": 1, "comments": [
+            { "id": 7, "votes": 2, "pin": "1-2" },
+            { "id": 8, "votes": 3, "pin": "gone" },
+        ] }));
+        let save = |input: Value, record: Option<&Map<String, Value>>| {
+            let operation = if record.is_some() {
+                Operation::Edit
+            } else {
+                Operation::Create
+            };
+            let keys = ItemKeys::default();
+            let input = object(input);
+            match ready(form.spec.check_dependent_options(operation, &input, &keys, record)) {
+                Ok(()) => Vec::new(),
+                Err(error) => {
+                    let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
+                    invalid.errors().keys().cloned().collect::<Vec<_>>()
+                }
+            }
+        };
+        let none = Vec::<String>::new();
+        let items = |pin: &str| json!([{ "votes": 2, "pin": pin }]);
+        assert_eq!(save(json!({ "views": 5, "comments": items("5-2") }), None), none);
+        assert_eq!(
+            save(json!({ "views": 6, "comments": items("5-2") }), None),
+            ["comments.0.pin"]
+        );
+        assert_eq!(save(json!({ "comments": items("5-2") }), None), ["comments.0.pin"]);
+        assert_eq!(
+            save(json!({ "comments": items("1-2") }), Some(&stored)),
+            none,
+            "the record's"
+        );
+        assert_eq!(
+            save(json!({ "comments": [{ "votes": 3, "pin": "gone" }] }), Some(&stored)),
+            none,
+            "a kept choice"
+        );
+        assert_eq!(
+            save(
+                json!({ "views": 4, "comments": [{ "votes": 3, "pin": "gone" }] }),
+                Some(&stored)
+            ),
+            ["comments.0.pin"],
+            "a kept choice under a changed field of the form"
+        );
+        assert_eq!(
+            save(json!({ "views": 4 }), Some(&stored)),
+            ["comments.0.pin", "comments.1.pin"],
+            "the items that the write leaves out"
+        );
+        assert_eq!(save(json!({ "title": "Hello" }), Some(&stored)), none);
     }
 
     #[test]

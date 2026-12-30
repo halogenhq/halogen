@@ -1,18 +1,6 @@
 ---
 title: Actions
 description: Write an action, choose where its button goes, customize how it looks and decide who may run it.
-type: explanation
-related:
-  - actions/built-in-actions
-  - actions/modals
-  - actions/results-and-undo
-  - resources/listing-records
-  - users/authorization
-filament: Action
-api:
-  rust: halogen::action::Action
-  go: halogenhq.dev/halogen/action.Record
-  php: Halogen\Action\Action
 ---
 
 ## Introduction
@@ -347,7 +335,7 @@ If an action has no record, its badge may count something. Use :rust[`count_badg
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/placing-actions/url-actions-5]{meta='title="app/Admin/ProductResource.php"'}
 
-Return :rust[`None`]:go[`nil`]:php[`null`] to show the fixed badge, or none if there isn't one. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only includes products the user can reach.
+Return :rust[`None`]:go[`nil`]:php[`null`] to show the fixed badge, or none if there isn't one. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only includes products the user can reach. If the function fails, the button shows the same as without a count, and Laravel reports the error.
 
 :::rust
 The function receives the user, so its user type must be the one your resource or page has. The panel won't start with another type. An action you [add to every resource from the panel](../resources/listing-records.md#extend-several-lists) can't count this way. Give it a fixed `count_badge` instead.
@@ -379,7 +367,7 @@ If your team runs an action all day, you may give it a shortcut using :rust[`key
 
 ::include[../../php/examples/shop/docs/app/Actions/Shortcut/MarkAsShipped.php#actions/index/key-bindings]{meta='title="app/Admin/Actions/MarkAsShipped.php"'}
 
-The shortcut works in a page's header and on the focused row of a list. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
+The shortcut works in a page's header and on the focused row of a list, but not on selected records. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
 
 ## Hiding and disabling an action
 
@@ -548,7 +536,7 @@ Use lowercase letters, digits and hyphens. :rust[An invalid ID doesn't compile.]
 
 You may run an action in a test as one of your users. This test ships an order and checks the message:
 
-::include[../../rust/examples/shop/docs/actions/tests/samples/index.rs#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_action.rs"'}
+::include[../../rust/examples/shop/docs/actions/tests/samples/index.rs#actions/index/write-an-action-5]{meta='title="tests/admin/mark_as_shipped_action.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/index/tests/mark_as_shipped_test.go#actions/index/write-an-action-5]{meta='title="tests/mark_as_shipped_test.go"'}
 

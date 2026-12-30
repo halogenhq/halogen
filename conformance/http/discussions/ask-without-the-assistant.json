@@ -18,6 +18,32 @@
         },
         {
             "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "viewer",
+                "json": { "body": "Looks good" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "viewer",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "assistant": "$absent",
+                    "canPost": "$absent",
+                    "messages": ["$any", "$any", "$any"],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
                 "method": "GET",
                 "path": "/admin/forge/issues/5/discussion",
                 "headers": {

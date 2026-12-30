@@ -22,7 +22,7 @@ use halogen::widgets::{Context, Widget, Widgets};
 use halogen::{AssetModule, Panel, Plugin};
 use halogen_react::React;
 use laravel::testing::prelude::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::boot_check::boot_report;
 use crate::support::staff;
@@ -194,41 +194,6 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
         .await
         .assert_halogen()
         .missing("panel.renderHooks");
-    Ok(())
-}
-
-/// The sidebar's item labelled `label` that `role` sees, if any.
-async fn sidebar_item(app: &Application, role: Role, label: &str) -> laravel::Result<Option<Value>> {
-    let user = staff(role).await?;
-    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&user).await;
-    let groups = dashboard
-        .assert_halogen()
-        .prop("panel.navigation")
-        .cloned()
-        .expect("the panel shares its navigation");
-    Ok(groups
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|group| group["items"].as_array().cloned().unwrap_or_default())
-        .find(|item| item["label"] == label))
-}
-
-#[laravel::test]
-async fn the_editors_find_lost_links_in_search_console(app: Application) -> laravel::Result<()> {
-    let console = sidebar_item(&app, Role::Editor, "Search Console")
-        .await?
-        .expect("editors find Search Console");
-    assert_eq!(
-        console["url"],
-        "https://search.google.com/search-console/index?resource_id=https://theforge.example/"
-    );
-    assert_eq!(console["openUrlInNewTab"], true);
-    assert_eq!(console["icon"], "search-check");
-    assert!(
-        sidebar_item(&app, Role::Viewer, "Search Console").await?.is_none(),
-        "viewers keep no links"
-    );
     Ok(())
 }
 

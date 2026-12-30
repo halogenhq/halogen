@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
-use super::{DEFAULT_FILTERS_COLUMNS, TableSpec};
+use super::{DEFAULT_FILTERS_COLUMNS, PaginationMode, TableSpec};
 use crate::i18n::Label;
 use crate::resource::PageHeaders;
 use crate::schema;
@@ -49,7 +49,7 @@ impl TableSpec {
                 }),
                 selectable: self.selectable,
                 without_query_persistence: self.without_query_persistence,
-                lazy_loaded: self.lazy_loaded,
+                lazy_loaded: self.lazy_loaded && self.pagination_mode() != PaginationMode::Infinite,
                 without_saved_views: self.without_saved_views,
                 density: self.density,
                 record_actions_position: self.record_actions_position,
@@ -103,8 +103,7 @@ impl TableSpec {
                 expand_single: self.expand_single,
                 // A list page drops it in a panel that doesn't broadcast, and adds it in one that does.
                 live: self.live_auto.then_some(schema::Live { auto: true }),
-                locales: self
-                    .has_translatable_columns()
+                locales: (self.has_translatable_columns() || self.shows_related_translations)
                     .then(crate::form::translatable::current)
                     .flatten(),
                 ..schema::Table::default()
@@ -116,9 +115,8 @@ impl TableSpec {
 
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
     /// that it can't have, as a page larger than a selection, two tabs of one name, a filter or a
-    /// named sort without its `order_with`, a count limit on a table that doesn't count, a search
-    /// mode that the table's `search_with` or paging leaves unused, a polling toggle on a table that
-    /// doesn't poll, an order kept across pages or groups, a tree beside pages, tabs, groups, cards or an
+    /// named sort without its `order_with`, a search mode that the table's `search_with` or paging
+    /// leaves unused, an order kept across pages or groups, a tree beside pages, tabs, groups, cards or an
     /// expansion, a filter's form that its check refuses,
     /// and an entry of the row expansion that can't show there.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
@@ -136,7 +134,6 @@ impl TableSpec {
         }
         problems.extend(self.closure_problems(owner));
         problems.extend(self.filters.iter().flat_map(|filter| filter.problems(owner)));
-        problems.extend(self.count_problems(owner));
         problems.extend(self.search_problems(owner));
         problems.extend(self.reorder_problems(owner));
         problems.extend(self.tree_problems(owner));
@@ -158,11 +155,6 @@ impl TableSpec {
                     column.name()
                 ));
             }
-        }
-        if self.poll_toggle && self.poll.is_none() {
-            problems.push(format!(
-                "{owner}'s `polling_toggle()` toggles nothing: add `poll(..)` to the table"
-            ));
         }
         for filter in &self.filters {
             if let Some(input) = filter.input() {

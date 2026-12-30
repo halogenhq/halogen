@@ -2,6 +2,7 @@ import type { Notification } from './contract.gen';
 import { requestJson } from './writes';
 
 // The name of the action under the toast of an undoable run that undoes it (`ActionDefinition::undoable`).
+/** @internal */
 export const UNDO_ACTION = 'undo';
 
 // The URL of the undo that `notification` offers under its body, if it offers one.

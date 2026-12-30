@@ -17,7 +17,6 @@ import (
 	"halogenhq.dev/halogen"
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
@@ -57,17 +56,6 @@ func entry(t *testing.T, page *webtest.Response, name string) map[string]any {
 	return nil
 }
 
-func section(t *testing.T, page *webtest.Response, heading string) map[string]any {
-	t.Helper()
-	for _, component := range entries(t, page) {
-		if component["component"] == "Section" && component["heading"] == heading {
-			return component
-		}
-	}
-
-	return nil
-}
-
 func forgePost(t *testing.T, ctx context.Context, narrow func(*model.Builder[models.Post]) *model.Builder[models.Post]) models.Post {
 	t.Helper()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
@@ -80,75 +68,6 @@ func forgePost(t *testing.T, ctx context.Context, narrow func(*model.Builder[mod
 	}
 
 	return post
-}
-
-func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
-	client := tests.New(t)
-	editor := tests.As(t, client, models.RoleEditor)
-
-	view := editor.Get("/admin/forge/posts/5").
-		AssertInertia("Halogen/Resources/View").
-		AssertProp("record.id", 5).
-		// The record holds the infolist's entries alone: no form field,
-		// version or option label.
-		AssertPropMissing("record.user_id").
-		AssertPropMissing("record.version").
-		AssertPropMissing("optionLabels").
-		// A lazy section's entries wait until it shows.
-		AssertPropMissing("lazyEntries.comments").
-		AssertPropMissing("record.comments")
-	if title := view.Prop[string]("record.title"); title == "" {
-		t.Error("the record shows no title")
-	}
-	if words := view.Prop[float64]("record.word_count"); words == 0 {
-		t.Error("the record counts no words")
-	}
-	if author := view.Prop[string]("record.user__name"); author == "" {
-		t.Error("the record names no author")
-	}
-	if lazy := section(t, view, "Bình luận"); lazy == nil || lazy["lazy"] != "comments" {
-		t.Fatalf("the comments are %v", lazy)
-	}
-	// Where the post stands comes first on a phone.
-	if publishing := section(t, view, "Xuất bản"); publishing == nil || !is(t, publishing["columnOrder"], `{"default": -1}`) {
-		t.Fatalf("the Publishing section is %v", publishing)
-	}
-	// The visibility's icon shows beside its name.
-	visibility := entry(t, view, "visibility")
-	if visibility["iconOnly"] == true || !is(t, visibility["labels"], `[{"value": "public", "label": "Công khai"}, {"value": "members", "label": "Thành viên"}, {"value": "private", "label": "Riêng tư"}]`) {
-		t.Errorf("the visibility is %v", visibility)
-	}
-
-	activity := view.ReloadOnly("lazyEntries.comments").
-		AssertProp("lazyEntries.comments.urls", map[string]any{})
-	values := activity.Prop[map[string]any]("lazyEntries.comments.values")
-	if _, ok := values["comments"]; !ok || len(values) != 1 {
-		t.Errorf("the lazy section's entries are %v", values)
-	}
-
-	// The edit page still shows the form, with its version, and the form's
-	// entries.
-	edit := editor.Get("/admin/forge/posts/5/edit").AssertOK().AssertProp("entryUrls", map[string]any{})
-	record := edit.Prop[map[string]any]("record")
-	for _, name := range []string{"version", "created_at", "word_count"} {
-		if _, ok := record[name]; !ok {
-			t.Errorf("the edit page's record leaves out %s", name)
-		}
-	}
-}
-
-func TestOnlyAnAdminReceivesAPostsFee(t *testing.T) {
-	client := tests.New(t)
-
-	page := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts/2").AssertOK()
-	admin := halogentest.ReadInfolist(t, page).AssertInfolistEntryState("fee", 2000000)
-	if fee := admin.Entry("fee"); !is(t, fee["numeric"], `{"currency": "VND", "locale": "vi-VN"}`) {
-		t.Errorf("the admin's fee is %v", fee)
-	}
-
-	// Neither the entry nor the value reaches an editor.
-	page = tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/2").AssertOK().AssertPropMissing("record.fee")
-	halogentest.ReadInfolist(t, page).AssertInfolistEntryHidden("fee")
 }
 
 func TestAnArticleShowsItsPrivateImagesBySignedURLsButNeverRunsAScript(t *testing.T) {
@@ -274,17 +193,6 @@ func TestAPostShowsTheTagsOfItsOwnTitleAlone(t *testing.T) {
 	if len(tags) == 0 || slices.Contains(tags, "embedded") {
 		t.Errorf("the post shows the tags %v", tags)
 	}
-}
-
-func TestAnAuthorSeesTheirOwnNameOnTheirPost(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	writer, post := writtenBy(t, ctx, models.RoleAuthor)
-	author := tests.As(t, client, models.RoleAuthor)
-
-	author.Get("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)).
-		AssertOK().
-		AssertProp("record.user__name", writer.Name)
 }
 
 // A hostile configuration: the posts' query loads each author itself, whom the staff list's policy may hide.

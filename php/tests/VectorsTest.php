@@ -9,6 +9,7 @@ use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Appearance\BrandIcon;
 use Halogen\DashboardLayouts\Arrangement;
 use Halogen\DashboardLayouts\PlacedWidget;
+use Halogen\Files\FileLinks;
 use Halogen\Files\FileType;
 use Halogen\Form\Condition;
 use Halogen\Form\FieldStates;
@@ -30,6 +31,7 @@ use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Contract\Definitions;
 use Halogen\Tests\Contract\Reader;
 use Halogen\Widgets\StatRange;
+use Illuminate\Support\Arr;
 
 /** @return array<string, mixed> */
 function vectors(string $file): array
@@ -219,7 +221,8 @@ it("settles the fields' conditions", function (array $case) {
             disabledWhen: condition($field['disabledWhen'] ?? null),
         );
     }
-    $states = FieldStates::resolve($fields, new FormValues($case['values']));
+    $around = Arr::mapWithKeys($case['values'], fn (mixed $value, string $name): array => str_starts_with($name, '../') ? [substr($name, 3) => $value] : []);
+    $states = FieldStates::resolve($fields, new FormValues($case['values'], around: new FormValues($around)));
 
     expect($states->unsettled)->toBe($case['unsettled'] ?? []);
     if (! isset($case['unsettled'])) {
@@ -318,6 +321,13 @@ it('tells a file by its first bytes', function (array $case) {
 
     expect([$type?->mimeType, $type?->viewer->value])->toBe([$case['type'], $case['viewer']]);
 })->with(vectorCases('file-types', 'cases', 'name'));
+
+it('ends a link to a file on a multiple of five minutes', function (array $case) {
+    /** @var array{now: string, expiresAt: string} $case */
+    $end = CarbonImmutable::withTestNow($case['now'], FileLinks::end(...));
+
+    expect($end->toIso8601ZuluString())->toBe($case['expiresAt']);
+})->with(vectorCases('file-links', 'cases', 'now'));
 
 it("draws the brand's initials for a tab without an icon of its own", function (array $case) {
     /** @var array{brandName: string, svg: string} $case */

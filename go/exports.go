@@ -11,6 +11,7 @@ import (
 	"io"
 	"iter"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
@@ -30,7 +31,6 @@ import (
 	"go.laravel.com/str"
 	"go.laravel.com/task"
 	"go.laravel.com/urls"
-	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
@@ -171,7 +171,11 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	at, listQuery := r.listOrigin(req, p), body.Query
 	if at.Relation != "" {
 		body.Query = namespacedQuery(body.Query, at.Relation)
+		if page, _ := url.ParseQuery(listQuery); page.Has("locale") {
+			body.Query += "&" + url.Values{"locale": page["locale"]}.Encode()
+		}
 	}
+	req = req.WithContext(p.forms(req, body.Query))
 	if _, err := rate.Attempt(req, "halogen.exports:"+files.Owner(auth.ID(req)), exportLimit); err != nil {
 		return web.Fail(err)
 	}
@@ -286,7 +290,7 @@ func exportStartKey(at origin, body exportRequest) string {
 func (r *resource) chooseExport(ctx context.Context, p *panel, body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
 	format, ok := r.resolved.export.Format(body.Format)
 	if !ok {
-		return nil, nil, exportInvalid("format", p.trans(ctx, "exports.format.unknown", nil))
+		return nil, nil, refusedInput("format", p.trans(ctx, "exports.format.unknown", nil))
 	}
 	sheet, err := r.userSheet(ctx, body.Options)
 	if err != nil {
@@ -295,19 +299,12 @@ func (r *resource) chooseExport(ctx context.Context, p *panel, body exportReques
 	chosen, unknown, ok := sheet.Select(body.Columns)
 	switch {
 	case unknown != "":
-		return nil, nil, exportInvalid("columns", p.trans(ctx, "exports.columns.unknown", map[string]string{"column": unknown}))
+		return nil, nil, refusedInput("columns", p.trans(ctx, "exports.columns.unknown", map[string]string{"column": unknown}))
 	case !ok:
-		return nil, nil, exportInvalid("columns", p.trans(ctx, "exports.columns.required", nil))
+		return nil, nil, refusedInput("columns", p.trans(ctx, "exports.columns.required", nil))
 	}
 
 	return chosen, format, nil
-}
-
-func exportInvalid(field, message string) error {
-	var invalid validation.Errors
-	invalid.Add(field, message)
-
-	return &web.InputError{Fields: invalid}
 }
 
 func (r *resource) userSheet(ctx context.Context, options jsontext.Value) (bind.Sheet, error) {
@@ -379,7 +376,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 		aggregates := slices.Concat(list.Aggregates, r.resolved.export.Aggregates)
 		totals := r.totals(ctx, aggregates)
 		matching := bind.WithAggregates(listing.Matching(), r.resolved.export.Aggregates, totals)
-		loaded := list.Relations()
+		loaded := list.Relations(table.sorted(bind.ParseQuery(body.Query, list)))
 		for _, relation := range r.resolved.export.Relations {
 			if !slices.Contains(loaded, relation) {
 				loaded = append(loaded, relation)
@@ -399,7 +396,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 				yield(nil, err)
 				return
 			}
-			if err := r.leaveOutRelatedTrash(ctx, records, loaded); err != nil {
+			if err := r.keepShown(ctx, records, loaded); err != nil {
 				yield(nil, err)
 				return
 			}
@@ -454,6 +451,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
 	}
+	req = req.WithContext(p.forms(req, pending.Request.Query))
 	sheet, format, err := r.chooseExport(req, p, pending.Request)
 	if err != nil {
 		return web.Fail(err)
@@ -674,7 +672,7 @@ func (r *resource) planExport(ctx context.Context, p *panel, export *queuedExpor
 	if _, err := r.frozenSheet(ctx, export); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, exportPlanTimeout)
+	ctx, cancel := context.WithTimeout(p.forms(ctx, export.Request.Query), exportPlanTimeout)
 	defer cancel()
 	keys, err := r.exportKeys(ctx, export.Request, 0)
 	if err != nil {
@@ -722,7 +720,7 @@ func (r *resource) writeExportRange(ctx context.Context, p *panel, export *queue
 	}
 
 	return writeStored(ctx, disk, export.part(index), func(w io.Writer) error {
-		return writePart(w, r.exportRows(ctx, sheet, export.Request, plain))
+		return writePart(w, r.exportRows(p.forms(ctx, export.Request.Query), sheet, export.Request, plain))
 	})
 }
 

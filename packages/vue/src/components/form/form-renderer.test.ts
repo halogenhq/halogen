@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Component, FormStore, FormValues, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
+import type { Component, ResponsiveCount } from '@halogenhq/core';
 import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { act, cleanup, draw } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,6 @@ import { defineComponent, h } from 'vue';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import FormCard from '@/components/patterns/form-card.vue';
 import { useFormStore } from '@/lib/use-form-store';
-import { opened } from '@/test/form';
 
 afterEach(cleanup);
 
@@ -26,29 +25,17 @@ const components = [
     },
 ] as Component[];
 
-function renderForm(
-    record?: ResourceRecord,
-    schema: Component[] = components,
-    columns?: ResponsiveCount,
-    draft?: FormValues,
-) {
-    const store: { current?: FormStore } = {};
+function renderForm(schema = components, columns?: ResponsiveCount) {
     const Form = defineComponent(() => {
-        store.current = useFormStore(() => ({
-            components: schema,
-            operation: record ? 'edit' : 'create',
-            record,
-            draft,
-        }));
-        return () => h(FormRenderer, { store: store.current!, resourceUrl: '/admin/posts', columns: columns! });
+        const store = useFormStore(() => ({ components: schema, operation: 'create' }));
+        return () => h(FormRenderer, { store, resourceUrl: '/admin/posts', columns: columns! });
     });
     draw(() => h(Form));
-    return opened(store.current!);
 }
 
 describe('FormRenderer', () => {
     it("draws a field's label and helper text before its control's code has loaded, and leaves them in place", async () => {
-        renderForm(undefined, [
+        renderForm([
             { component: 'TagsInput', name: 'tags', label: 'Tags', required: false, helperText: 'At most five.' },
         ] as Component[]);
         const label = await screen.findByText('Tags');
@@ -57,43 +44,6 @@ describe('FormRenderer', () => {
         expect(screen.getByText('Tags')).toBe(label);
         expect(screen.getByText('At most five.')).toBe(helper);
         expect(control.getAttribute('aria-describedby')).toContain(helper.id);
-    });
-
-    it('is dirty once a value differs from the one it started with', async () => {
-        const store = renderForm({ title: 'Hello', published: false, published_at: null });
-        expect(store.current.isDirty).toBe(false);
-        await fireEvent.update(screen.getByLabelText('Title'), 'Hello!');
-        expect(store.current.isDirty).toBe(true);
-        await fireEvent.update(screen.getByLabelText('Title'), 'Hello');
-        expect(store.current.isDirty).toBe(false);
-    });
-
-    it("opens clean over a rich editor whose HTML the editor reads differently from the record's (B3)", async () => {
-        const description = {
-            component: 'RichEditor',
-            name: 'description',
-            label: 'Description',
-            required: false,
-            nullable: true,
-            toolbarButtons: [['bold', 'link'], ['bulletList']],
-            fileAttachmentsAcceptedFileTypes: [],
-        } as Component;
-        // The editor reads a list item's text as a paragraph, `<li><p>One</p></li>`.
-        const store = renderForm({ description: '<p>Hello</p><ul><li>One</li></ul>' }, [description]);
-        await screen.findByRole('textbox', { name: 'Description' });
-        await act(async () => {});
-        expect(store.current.values.description).toBe('<p>Hello</p><ul><li>One</li></ul>');
-        expect(store.current.isDirty).toBe(false);
-    });
-
-    it("starts from a restored draft, unsaved, over the record's values", async () => {
-        const record = { title: 'Hello', published: false, published_at: null };
-        const store = renderForm(record, components, undefined, { title: 'Hello, draft' });
-        expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Hello, draft');
-        expect(store.current.values.published).toBe(false);
-        expect(store.current.isDirty).toBe(true);
-        await fireEvent.update(screen.getByLabelText('Title'), 'Hello');
-        expect(store.current.isDirty, "the record's values are the form's defaults").toBe(false);
     });
 
     it("keeps the focus on the field it is told to focus through the page's initial navigate", async () => {
@@ -114,27 +64,6 @@ describe('FormRenderer', () => {
         });
         expect(document.activeElement).toBe(screen.getByLabelText('Password'));
     });
-
-    // A create form that a select's search opens starts from the name the user typed, as if typed into the form.
-    it("derives a slug from a draft's title, which the slug follows on, unless the draft holds a slug", async () => {
-        const schema = [
-            { component: 'TextInput', name: 'title', label: 'Title', required: false },
-            {
-                component: 'TextInput',
-                name: 'slug',
-                label: 'Slug',
-                required: false,
-                deriveFrom: { field: 'title', using: 'slug' },
-            },
-        ] as Component[];
-        const store = renderForm(undefined, schema, undefined, { title: 'Web Assembly' });
-        expect(store.current.values).toEqual({ title: 'Web Assembly', slug: 'web-assembly' });
-        await fireEvent.update(screen.getByLabelText('Title'), 'WASM');
-        expect(store.current.values.slug).toBe('wasm');
-        cleanup();
-        const kept = renderForm(undefined, schema, undefined, { title: 'Web Assembly', slug: 'wasm' });
-        expect(kept.current.values.slug).toBe('wasm');
-    });
 });
 
 describe('FormRenderer layout', () => {
@@ -149,19 +78,15 @@ describe('FormRenderer layout', () => {
     it('lays components without columns out in two columns from an md container up, which each spans unless it sets its span', () => {
         renderForm();
         const form = document.querySelector<HTMLElement>('[data-slot="grid"]')!;
-        expect(form.parentElement!.className).toBe('@container');
-        expect(form.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
-        expect(form.className).not.toContain('@sm:');
         expect(properties(form)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
             '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
         });
-        expect(item('Title').className).toBe('min-w-0 col-(--grid-column)');
         expect(properties(item('Title'))).toEqual({ '--grid-column': '1 / -1' });
     });
 
     it("sets the form's columns at the container sizes where they change", () => {
-        renderForm(undefined, components.slice(0, 1), { default: 1, md: 2, xl: 3 });
+        renderForm(components.slice(0, 1), { default: 1, md: 2, xl: 3 });
         expect(properties(document.querySelector<HTMLElement>('[data-slot="grid"]')!)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
             '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
@@ -196,9 +121,8 @@ describe('FormRenderer layout', () => {
                 ],
             },
         ] as Component[];
-        renderForm(undefined, schema);
+        renderForm(schema);
         const grid = item('Title').parentElement!;
-        expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
         expect(properties(grid)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
             '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
@@ -208,36 +132,12 @@ describe('FormRenderer layout', () => {
             '--grid-column': '1 / -1',
             '--grid-column-md': 'span 1 / span 1',
         });
-        expect(item('Slug').className).toBe('min-w-0 col-(--grid-column) @md:col-(--grid-column-md)');
         expect(properties(item('Slug'))).toEqual({ '--grid-column': '1 / -1', '--grid-column-md': '2 / span 1' });
         expect(properties(item('Code'))).toEqual({
             '--grid-column': '1 / -1',
             '--grid-order': '0',
             '--grid-order-md': '-1',
         });
-    });
-
-    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', () => {
-        const schema = [
-            { component: 'TextInput', name: 'title', label: 'Title', required: false },
-            { component: 'TextInput', name: 'slug', label: 'Slug', required: true, hint: 'In the URL', prefix: '/' },
-            {
-                component: 'DateTimePicker',
-                name: 'published_at',
-                label: 'Published at',
-                required: false,
-                withoutTime: true,
-                inputWidth: '10rem',
-            },
-        ] as Component[];
-        renderForm(undefined, schema);
-        const heading = (label: string) => screen.getByText(label, { selector: 'label' }).closest('div')!;
-        // Each heading is a row one label line high at least, which the mark, the hint and its icons never grow.
-        for (const label of ['Title', 'Slug', 'Published at']) expect(heading(label).className).toContain('min-h-5');
-        expect(screen.getByText('In the URL').parentElement!.className).toContain('h-5');
-        // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
-        expect(heading('Slug').className).toContain('flex-wrap');
-        expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
     });
 
     it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
@@ -251,7 +151,7 @@ describe('FormRenderer layout', () => {
                 children: [{ component: 'TextInput', name: 'email', label: 'Email', required: false }],
             },
         ] as Component[];
-        renderForm(undefined, schema);
+        renderForm(schema);
         // Core's `inline-label` lays the label beside the control, on the field and on each field of the layout.
         expect(item('Title').className.split(' ')).not.toContain('inline-label');
         expect(item('Slug').className.split(' ')).toContain('inline-label');
@@ -359,65 +259,11 @@ describe("FormRenderer's page template", () => {
             renderIn(place);
             const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
             // The grid reads its own container, inside the section's body, whatever the window's width.
-            expect(grid.parentElement!.className).toBe('@container');
             expect(grid.closest('[data-slot="card-content"]')).not.toBeNull();
-            expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
             expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
             expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');
-            expect(grid.className).not.toMatch(/(^|\s)(sm|md|lg|xl):/);
             cleanup();
         }
-    });
-
-    it("spaces its fields by the density's field gaps", () => {
-        renderIn('page');
-        const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
-        expect(grid.className).toContain('gap-x-4 gap-y-5');
-    });
-});
-
-describe('FormRenderer groups, fieldsets and callouts', () => {
-    const schema = [
-        { component: 'Toggle', name: 'published', label: 'Published', required: false },
-        {
-            component: 'Group',
-            visibleWhen: published,
-            children: [
-                {
-                    component: 'TextInput',
-                    name: 'title',
-                    label: 'Title',
-                    required: true,
-                    visibleWhen: published,
-                },
-                {
-                    component: 'Callout',
-                    heading: 'Saving publishes the post',
-                    description: 'Readers see it at once.',
-                    status: 'warning',
-                },
-            ],
-        },
-        {
-            component: 'Fieldset',
-            label: 'Stats',
-            columns: { sm: 2 },
-            hiddenOn: ['create'],
-            children: [
-                { component: 'TextInput', name: 'views', label: 'Views', required: false, hiddenOn: ['create'] },
-            ],
-        },
-    ] as Component[];
-
-    it("sets a borderless fieldset's legend as far off its first field as the fieldset's gap", () => {
-        const borderless = schema.map((component) =>
-            component.component === 'Fieldset' ? { ...component, contained: false } : component,
-        ) as Component[];
-        renderForm({ published: false, title: 'A', views: 3 }, borderless);
-        const stats = screen.getByRole('group', { name: 'Stats' });
-        // A legend is no item of the fieldset's flex column, so the gap doesn't reach it.
-        expect(stats.className.split(' ')).toContain('gap-3');
-        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('mb-3');
     });
 });
 

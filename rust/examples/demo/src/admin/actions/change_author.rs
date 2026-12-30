@@ -29,9 +29,11 @@ impl Action for ChangeAuthor {
             .label("Change author")
             .past_label("Changed the author")
             .icon(Icon::UserPen)
+            // An admin who hands a leaver's posts over invites their successor first.
             .schema([Select::relationship(ChangeAuthorInput::user_id, User::name)
                 .label("New author")
-                .required()])
+                .required()
+                .create_option_form()])
             .fill_with(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
             .modal_heading("Change author")
             .modal_description("The new author can edit, publish and delete it")

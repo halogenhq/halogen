@@ -86,6 +86,7 @@ abstract class ResourceWithoutPages extends Resource
         return $this->input;
     }
 
+    /** @internal */
     final public function hasPages(): bool
     {
         return false;

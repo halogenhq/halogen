@@ -321,8 +321,30 @@
                 "toasts"
             ]
         },
+        "PageScene": {
+            "description": "Any page that Halogen renders, by its Inertia component, in its own layout: a member's error page in the panel's, and anyone else's in none. The props that the server sends it are its `props.page`, `url` among them where the page has one. It has no navigation or top bar unless its `panel` gives them.",
+            "type": "object",
+            "properties": {
+                "component": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/PageComponent",
+                    "tsType": "PageComponent"
+                },
+                "address": {
+                    "description": "The page's address, `/admin` unless it says.",
+                    "type": "string"
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "component",
+                "props"
+            ],
+            "additionalProperties": false
+        },
         "PreviewScene": {
-            "description": "A scene outside the corpus, which the element suite and the docs' previews render: a render hook's components, a custom page, an action's modal, the user and tenant menus, a resource's whole page and a notification's toasts.",
+            "description": "A scene outside the corpus, which the element suite and the docs' previews render: a render hook's components, a custom page, an action's modal, the user and tenant menus, a resource's whole page, any other page and a notification's toasts.",
             "oneOf": [
                 {
                     "$ref": "#/$defs/RenderHookScene"
@@ -338,6 +360,9 @@
                 },
                 {
                     "$ref": "#/$defs/ResourcePageScene"
+                },
+                {
+                    "$ref": "#/$defs/PageScene"
                 },
                 {
                     "$ref": "#/$defs/NotificationScene"

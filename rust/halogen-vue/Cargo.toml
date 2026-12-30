@@ -12,9 +12,6 @@ keywords = ["admin-panel", "laravel", "vue", "inertia", "renderer"]
 categories.workspace = true
 include = ["/src", "/dist", "/mcp", "/ssr", "/stubs", "/README.md", "/LICENSE.md"]
 
-[lints]
-workspace = true
-
 [features]
 # The 3.8 MB module that `halogen:ssr` writes for Node, for a panel with `ssr()`.
 ssr = []
@@ -23,5 +20,5 @@ ssr = []
 all-features = true
 
 [dependencies]
-halogen = { path = "../halogen", version = "=0.9.0-dev.0", default-features = false }
+halogen = { path = "../halogen", version = "=0.10.0-dev.0", default-features = false }
 laravel-rust.workspace = true

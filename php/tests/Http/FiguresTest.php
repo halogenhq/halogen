@@ -200,11 +200,11 @@ it('covers the days that it is given', function () {
 });
 
 it('buckets a trend in the page\'s time zone, wherever the application stores its dates', function (array $case) {
-    /** @var array{now: string, timezone: string, interval: string, weekStart?: string, last?: int, between?: array{string, string}, records: list<string>, buckets: list<array{label: string, start: string, count: int, partial?: bool}>} $case */
+    /** @var array{now: string, timezone: string, interval: string, weekStart?: string, last?: int, between?: array{string, string}, records: list<string>, buckets: list<array{label: string, start: string, count: int, filter: string, partial?: bool}>} $case */
     $post = new Columns(Post::class);
     Date::setTestNow(CarbonImmutable::parse($case['now']));
     readFrom($case['timezone']);
-    $wanted = array_map(fn (array $bucket): array => [$bucket['label'], $bucket['start'], $bucket['count'], $bucket['partial'] ?? false], $case['buckets']);
+    $wanted = array_map(fn (array $bucket): array => [$bucket['label'], $bucket['start'], $bucket['count'], $bucket['filter'], $bucket['partial'] ?? false], $case['buckets']);
 
     foreach (['UTC', 'Asia/Tokyo'] as $stored) {
         config(['app.timezone' => $stored]);
@@ -221,7 +221,15 @@ it('buckets a trend in the page\'s time zone, wherever the application stores it
             $trend->firstDayOfWeek(WeekDay::Sunday);
         }
 
-        expect(array_map(fn (TrendValue $value): array => [$value->label(), $value->start->utc()->toIso8601ZuluString(), $value->value, $value->isPartial], $trend->count()))->toBe($wanted);
+        $filters = [];
+        $trend->urlUsing(function (string $days) use (&$filters): null {
+            $filters[] = $days;
+
+            return null;
+        });
+        $values = $trend->count();
+
+        expect(array_map(fn (TrendValue $value, string $filter): array => [$value->label(), $value->start->utc()->toIso8601ZuluString(), $value->value, $filter, $value->isPartial], $values, $filters))->toBe($wanted);
     }
     date_default_timezone_set('UTC');
 })->with(function (): array {

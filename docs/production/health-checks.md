@@ -1,13 +1,6 @@
 ---
 title: Health Checks
 description: Check your panels against the database, tell a load balancer when a server is ready and see what happens in production.
-type: how-to
-related:
-  - production/deployment
-  - production/queues-and-files
-  - production/performance
-  - reference/commands
-  - reference/events
 ---
 
 ## Introduction
@@ -99,10 +92,17 @@ The command also reports a field that may be left empty while its column refuses
 
 ### Indexes
 
-The command asks for an index in these cases:
+A [unique](../forms/validation.md) field needs a unique index, because two people may save the same value at once. Add one on its column alone. In a list that belongs to a tenant, a unique index on the tenant's column and the field's together is fine too.
 
-- A field must be [unique](../forms/validation.md). Add a unique index on its column alone. In a list that belongs to a tenant, a unique index on the tenant's column and the field's together is fine too.
-- A column holds the key of a related record. If that record can be of several types, index the type and the key together.
+### Large tables
+
+When a table reaches 100,000 rows, the command prints advice for its list under "As products grows", with the name of the list:
+
+- **The related records.** A column that holds the key of a related record needs an index. If that record can be of several types, index the type and the key together.
+- **The sorting.** Each column that your team can sort or reorder by needs an index. If the list belongs to a tenant or a parent record, put the owner's column first. A [translated](../forms/translatable-fields.md) column needs none, since none would help its order.
+- **The order.** The list's default order needs an index on all of its columns. The command prints the exact one, which ends with the record's key. It starts with the tenant's or the parent's column, if the list has one.
+- **The search.** A search for a part of a word reads every row. Choose a :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] that reads an index.
+- **The count.** Each page counts the rows of the list. Limit the count with :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`], or skip it with :rust[`simple_paginate`]:go[`SimplePaginate`]:php[`simplePaginate`] or :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`].
 
 You may add the indexes in a migration:
 
@@ -111,15 +111,6 @@ You may add the indexes in a migration:
 ::include[../../go/examples/shop/database/migrations/index_the_order_lookups.go#test-and-deploy/doctor/4]{meta='title="database/migrations/index_the_order_lookups.go"'}
 
 ::include[../../php/examples/shop/database/migrations/2026_12_10_019000_index_the_order_lookups.php#test-and-deploy/doctor/4]{meta='title="database/migrations/2026_12_10_019000_index_the_order_lookups.php"'}
-
-### Large tables
-
-When a table reaches 100,000 rows, the command prints advice for its list under "As products grows", with the name of the list:
-
-- **The sorting.** Each column that your team can sort or reorder by needs an index. If the list belongs to a tenant or a parent record, put the owner's column first. A [translated](../forms/translatable-fields.md) column needs none, since none would help its order.
-- **The order.** The list's default order needs an index on all of its columns. The command prints the exact one, which ends with the record's key. It starts with the tenant's or the parent's column, if the list has one.
-- **The search.** A search for a part of a word reads every row. Choose a :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] that reads an index.
-- **The count.** Each page counts the rows of the list. Limit the count with :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`], or skip it with :rust[`simple_paginate`]:go[`SimplePaginate`]:php[`simplePaginate`] or :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`].
 
 A table grows on any day, so this is advice only: `--strict` still succeeds. The page on [large tables](performance.md#large-tables) shows each fix.
 
@@ -166,14 +157,12 @@ Some settings are fine while you develop but not in production. The command repo
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
 
-On your own machine, where `APP_ENV` is `local`, it also checks that PHPStan can find a wrong column in your resources. It reports a missing [Larastan](../getting-started/installation.md), a level below 5, and settings without Halogen's extension or `parseModelCastsMethod`. Each message says what to run or to change, and `--strict` fails until you do. A release installs no development packages, so the command doesn't look for them there.
+If your application has a `phpstan.neon`, the command also says on your own machine, where `APP_ENV` is `local`, what PHPStan lacks to find a wrong column in your resources: [Larastan](../getting-started/installation.md), level 5 or higher, Halogen's extension or `parseModelCastsMethod`. This is advice only: `--strict` still succeeds.
 :::
 
 ### Tables of a feature
 
 Some features need tables of their own, such as [notifications](../panels/notifications.md), the [activity log](../resources/activity-log.md), :rust[[saved views](../tables/tabs-and-saved-views.md#saved-views), [dashboard layouts](../widgets/dashboards.md#layouts), [access tokens](../ai-and-api/access-tokens.md)]:go[[saved views](../tables/tabs-and-saved-views.md#saved-views), [dashboard layouts](../widgets/dashboards.md#layouts), [access tokens](../ai-and-api/access-tokens.md)]:php[[dashboard layouts](../widgets/dashboards.md#layouts), [editing together](../panels/collaboration.md), [access tokens](../ai-and-api/access-tokens.md), [OAuth](../ai-and-api/oauth.md)] and [imports](queues-and-files.md#preparing-for-imports). If you turned one on without its migration, the command names the missing table.
-
-:rust[It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.]:go[It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.]
 
 ### Texts without a translation
 
@@ -201,7 +190,7 @@ php artisan halogen:doctor --json --strict
 ```
 :::
 
-The report has `problems` and `panels` at the top.:php[ On your own machine, `analysis` lists what [PHPStan](#settings) lacks, if anything.] Everything else is inside a panel:
+The report has `problems` and `panels` at the top.:php[ On your own machine, `analysis` lists what [PHPStan](#settings) lacks, if anything, which `problems` doesn't count.] Everything else is inside a panel:
 
 | Path | Holds |
 |---|---|

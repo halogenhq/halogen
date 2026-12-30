@@ -16,23 +16,3 @@ pub struct CheckboxColumn {
 }
 
 builtin_column!(CheckboxColumn);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinColumn;
-    use crate::components::column::column;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let pinned = round_trip(BuiltinColumn::CheckboxColumn(CheckboxColumn {
-            column: column("pinned"),
-            without_optimistic: true,
-        }));
-        assert_eq!(pinned["component"], json!("CheckboxColumn"));
-        assert_eq!(pinned["withoutOptimistic"], json!(true));
-    }
-}

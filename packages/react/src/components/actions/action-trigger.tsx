@@ -1,18 +1,16 @@
 import {
     builtinName,
     colorClass,
-    hasOwnIcon,
     isSafeUrl,
     type Action,
     type ActionGroup,
     type ActionView,
-    type ContainerSize,
     type NavigationBadge,
     type RecordActionState,
     isPanelUrl,
     pathOf,
 } from '@halogenhq/core';
-import { actionLabel, onRecord } from '@halogenhq/core/action-items';
+import { actionLabel, onRecord, LABELED_FROM, triggerLook } from '@halogenhq/core/action-items';
 import { Link } from '@inertiajs/react';
 import { createContext, use, type ReactNode } from 'react';
 import { startsAction } from '@/components/actions/action-chunks';
@@ -53,35 +51,6 @@ type Place = {
 export const PopupContainer = createContext<HTMLElement | null>(null);
 
 type TriggerStyle = Pick<ActionGroup, 'color' | 'outlined' | 'size' | 'iconPosition' | 'labeledFrom' | 'badge'>;
-
-const LABELED_FROM: Record<ContainerSize, string> = {
-    xs: 'hidden @xs:inline',
-    sm: 'hidden @sm:inline',
-    md: 'hidden @md:inline',
-    lg: 'hidden @lg:inline',
-    xl: 'hidden @xl:inline',
-    '2xl': 'hidden @2xl:inline',
-    '3xl': 'hidden @3xl:inline',
-    '4xl': 'hidden @4xl:inline',
-    '5xl': 'hidden @5xl:inline',
-    '6xl': 'hidden @6xl:inline',
-    '7xl': 'hidden @7xl:inline',
-};
-
-// A built-in's icon stands for its label until the label shows, and then goes.
-const ICON_UNTIL: Record<ContainerSize, string> = {
-    xs: '@xs:hidden',
-    sm: '@sm:hidden',
-    md: '@md:hidden',
-    lg: '@lg:hidden',
-    xl: '@xl:hidden',
-    '2xl': '@2xl:hidden',
-    '3xl': '@3xl:hidden',
-    '4xl': '@4xl:hidden',
-    '5xl': '@5xl:hidden',
-    '6xl': '@6xl:hidden',
-    '7xl': '@7xl:hidden',
-};
 
 export function TriggerContent({
     view,
@@ -166,34 +135,13 @@ export function ActionTrigger({
     const panel = usePanel();
     const t = useTranslator();
     const container = use(PopupContainer) ?? undefined;
-    const shown = onRecord(schema, state);
-    const label = actionLabel(shown, t, bulk, modelLabel);
-    const view = shown.view ?? fallback;
-    const builtin = builtinName(shown) !== undefined && !hasOwnIcon(shown);
-    // Only an icon can stand for the label, so an action without one shows its label at every width.
-    const action = { ...shown, labeledFrom: builtin || shown.icon ? shown.labeledFrom : undefined };
-    const { labeledFrom } = action;
-    const hasIcon = builtin ? view === 'iconButton' || !!labeledFrom : !!action.icon;
-    const icon = hasIcon ? (
-        <ActionIcon
-            action={action}
-            className={builtin && view !== 'iconButton' && labeledFrom ? ICON_UNTIL[labeledFrom] : undefined}
-        />
-    ) : null;
-    // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
-    const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined);
-    const props: ActionButtonProps = {
-        view,
-        size: action.size,
-        color: action.color,
-        outlined: action.outlined,
-        joined,
-        inline,
-        hint,
-        'aria-label': view === 'iconButton' || labeledFrom ? label : undefined,
-        // The selection bar draws the trigger under a coarse pointer's target.
-        className: bulk ? 'relative hit-area' : undefined,
-    };
+    const { action, view, label, button, hasIcon, iconClass, tooltip, reason } = triggerLook(
+        { action: schema, state, view: fallback, bulk, joined, modelLabel, inline, hint },
+        t,
+    );
+    const { class: className, ...look } = button;
+    const props: ActionButtonProps = { ...look, className };
+    const icon = hasIcon ? <ActionIcon action={action} className={iconClass} /> : null;
     const content = (
         <TriggerContent
             view={view}
@@ -203,7 +151,6 @@ export function ActionTrigger({
             badge={action.countBadge ? <LoadedBadge action={action} inline={view !== 'iconButton'} /> : undefined}
         />
     );
-    const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
     if (reason) return <DisabledTrigger button={props} content={content} reason={reason} container={container} />;
     const trigger =
         state.url && !state.disabled && !action.inModal ? (

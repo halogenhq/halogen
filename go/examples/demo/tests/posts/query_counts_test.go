@@ -224,7 +224,9 @@ func TestASortByTheAuthorJoinsTheAuthorsWithTheSameQueriesHoweverManyPostsThePag
 	sorted := func(page string) []string {
 		editor.Get("/admin/forge/posts" + page).AssertOK()
 		queries := log.take()
-		joins := slices.DeleteFunc(slices.Clone(queries), func(sql string) bool { return !strings.Contains(sql, "left join (select id as halogen_related_key") })
+		joins := slices.DeleteFunc(slices.Clone(queries), func(sql string) bool {
+			return !strings.Contains(sql, "left join (select halogen_related.id as halogen_related_key")
+		})
 		if len(joins) == 0 || slices.ContainsFunc(joins, func(sql string) bool { return !strings.HasPrefix(sql, "select posts.id from posts") }) {
 			t.Errorf("%s reads the keys of its page through %q", page, joins)
 		}

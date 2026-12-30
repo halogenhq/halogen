@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { ColorColumn, ResourceRecord } from '@halogenhq/core';
+import { colorsOf } from '@halogenhq/core/value-look';
 import { CopyIcon } from '@lucide/vue';
 import { computed } from 'vue';
-import ColorSwatches, { colorsOf } from './color-swatches.vue';
+import ColorSwatches from './color-swatches.vue';
 import { Placeholder } from '@/components/columns/placeholder';
 import { Button } from '@/components/patterns/button';
-import { copyText } from '@/lib/clipboard';
 import { useTranslator } from '@/lib/i18n';
+import { copyText } from '@/lib/clipboard';
 
 const { column, value } = defineProps<{ column: ColorColumn; value: unknown; record: ResourceRecord }>();
 

@@ -1,13 +1,6 @@
 ---
 title: Performance
 description: Find what makes a page slow, keep large tables fast and show the first page sooner.
-type: how-to
-related:
-  - production/health-checks
-  - tables/sorting-and-pagination
-  - tables/searching
-  - tables/relationship-columns
-  - widgets/index
 ---
 
 ## Introduction
@@ -30,7 +23,7 @@ Measure before you change anything. Use a copy of your real data, and log in as 
 
 To see where a request spends its time, :rust[turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other.]:go[turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other.]:php[open it in [a tool such as Telescope](health-checks.md#observability). It shows the permission checks and the queries. Run `php artisan optimize` first, or you also measure the [work that the cache saves](#caching-the-panels-files).]
 
-If a page runs more queries when it shows more rows, look for:
+If a page runs more queries when it shows more rows, it has an N+1 query. Look for:
 
 - A policy that reads the database for each record.
 - A column or a value of your own that [loads a related record](#loading-related-records) for each row.
@@ -69,7 +62,7 @@ The index on `placed_at` serves the whole list. The one on `status` and then `pl
 
 Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`. If a column of the order may be empty, take the index from [this table](../reference/databases.md#adding-an-index-for-a-column-that-may-be-empty), or the database can't use it.
 
-Once a table reaches 100,000 rows, the [health checks](health-checks.md#large-tables) tell you when a column your list sorts by has no index.
+Once a table reaches 100,000 rows, the [health checks](health-checks.md#large-tables) tell you when a column that your list sorts by, or that holds the key of a related record, has no index.
 
 ### Counting less
 

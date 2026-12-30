@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/rich-editor-collaboration`: a collaborative rich editor's document, which is the Yjs document that
 // TipTap's Collaboration binds, synced with the record's draft by the provider, and the carets that TipTap's
 // CollaborationCaret draws. Only a collaborative editor loads it, with Yjs, so it is an entry of its own.
@@ -100,7 +102,7 @@ function caret(user: Caret): HTMLElement {
     bar.style.borderColor = color;
     const label = document.createElement('span');
     label.className = 'collaboration-caret-label';
-    label.style.backgroundColor = color;
+    label.style.borderColor = color;
     label.textContent = typeof user.name === 'string' ? user.name : '';
     bar.append(label);
     return bar;

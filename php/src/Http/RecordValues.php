@@ -149,7 +149,7 @@ final readonly class RecordValues
 
         $version = RecordVersion::of($resource, $record);
 
-        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...($version === null ? [] : ['version' => $version])]);
+        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...($version === null ? [] : ['version' => $version])], isForm: true);
     }
 
     /**
@@ -210,13 +210,17 @@ final readonly class RecordValues
     public function title(Resource $resource, Model $record): ?string
     {
         $name = $resource->resolveRecordTitle()?->name();
-        $title = self::titleUsing($resource, $record) ?? match (true) {
-            $name === null || in_array($name, $resource->withheld(), true) => null,
-            Translations::current()->translates($record, $name) => Translations::current()->text($record, $name)?->value,
-            default => $this->attributes($record, [$name])[$name] ?? null,
-        };
+        $title = self::titleUsing($resource, $record) ?? ($name === null || in_array($name, $resource->withheld(), true) ? null : $this->text($record, $name));
 
         return is_scalar($title) && $title !== '' ? (string) $title : null;
+    }
+
+    /** An attribute, such as the one that names the record, in the language that the page shows where it is translated. */
+    public function text(Model $record, string $name): mixed
+    {
+        $translations = Translations::current();
+
+        return $translations->translates($record, $name) ? $translations->text($record, $name)?->value : $this->attributes($record, [$name])[$name] ?? null;
     }
 
     /**
@@ -236,13 +240,21 @@ final readonly class RecordValues
      * @param  array<string, string>  $locales  Of the values that fell back to another language.
      * @param  array<string, int|float|string>  $maximums
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = []): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = [], bool $isForm = false): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $name = (string) $resource->resolveRecordTitle()?->name();
+        $isSent = array_key_exists($name, $attributes);
         // The form of a translated title holds one for each language.
-        $isShown = array_key_exists($name, $attributes) && ! is_object($attributes[$name]) && ! is_array($attributes[$name]);
-        $title = self::titleUsing($resource, $record) ?? ($isShown ? null : $this->title($resource, $record));
+        $isShown = $isSent && ! is_object($attributes[$name]) && ! is_array($attributes[$name]);
+        $isTranslated = $isSent && ! $isShown && Translations::current()->translates($record, $name);
+        $title = self::titleUsing($resource, $record) ?? match (true) {
+            $isShown => null,
+            // A hook may have changed the values.
+            $isForm && $isTranslated => Translations::current()->textAmong((array) $attributes[$name], $record, $name),
+            $isForm && ! $isSent && array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name) => null,
+            default => $this->title($resource, $record),
+        } ?? ($isTranslated ? '' : null);
 
         /** @var array<string, mixed> $attributes */
         return new ResourceRecord(
@@ -383,11 +395,11 @@ final readonly class RecordValues
     private function ofRelated(Model $record, RelatedColumn $column): mixed
     {
         $related = $record->getAttribute($column->relation());
-        $value = fn (Model $one): mixed => $this->attributes($one, [$column->name()])[$column->name()] ?? null;
+        $value = fn (Model $one): mixed => $this->text($one, $column->name());
 
         return match (true) {
             $related instanceof Model => $value($related),
-            $related instanceof Collection => $related->map($value)->all(),
+            $related instanceof Collection => Translations::current()->translatesRelated($column) ? $related->map($value)->whereNotNull()->values()->all() : $related->map($value)->all(),
             default => null,
         };
     }

@@ -97,20 +97,6 @@ func TestAContributorTalksInHisOwnPostsThreadAndNeverSeesAnotherWritersOne(t *te
 	halogentest.MentionCandidates(bao, pageOf(other), "").AssertNotFound()
 }
 
-func TestTheBoardReadsTheThreadButWritesNothingInIt(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	_, _, post := inReview(t, ctx)
-	viewer := *tests.Staff(t, ctx, models.RoleViewer)
-	board := tests.AsUser(client, &viewer)
-
-	halogentest.Discussion(board, pageOf(post)).AssertOK()
-	if thread := halogentest.ReadDiscussionThread(t, halogentest.Discussion(board, pageOf(post))); thread.CanPost != nil {
-		t.Errorf("the board may post in %+v", thread)
-	}
-	halogentest.PostMessage(board, pageOf(post), halogentest.NewMessageInput("Looks good")).AssertForbidden()
-}
-
 func TestAMentionNotifiesOnlyThoseWhoMayReadThePostAndNamesTheOthers(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

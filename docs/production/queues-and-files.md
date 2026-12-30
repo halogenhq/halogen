@@ -1,14 +1,6 @@
 ---
 title: Queues & Files
 description: Run the queue and the scheduler, and choose where uploads, exports and imports keep their files.
-type: how-to
-related:
-  - production/deployment
-  - production/health-checks
-  - forms/file-upload
-  - resources/importing
-  - resources/exporting
-  - actions/queued-actions
 ---
 
 ## Introduction
@@ -252,7 +244,7 @@ Use a public disk only for files that anyone on the internet may see.
 A few other settings of the field matter in production:
 
 - The :rust[`max_size`]:go[`MaxSize`]:php[`maxSize`] method limits each file, in kilobytes of 1,024 bytes, and :rust[`max_files`]:go[`MaxFiles`]:php[`maxFiles`] limits how many a list may hold.
-- The :rust[`visibility`]:go[`Visibility`]:php[`visibility`] method chooses between [public links and signed ones](../forms/file-upload.md#visibility), which expire after 30 minutes.
+- The :rust[`visibility`]:go[`Visibility`]:php[`visibility`] method chooses between [public links and signed ones](../forms/file-upload.md#visibility), which work for at least 30 minutes.
 - The :rust[`without_previews`]:go[`WithoutPreviews`]:php[`withoutPreviews`] method shows the names alone, so the form loads no file.
 
 ## Keeping private files private [#files]

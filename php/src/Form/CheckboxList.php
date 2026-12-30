@@ -130,11 +130,13 @@ final class CheckboxList extends Field implements ChoosesRecords
         return $this->column instanceof RelatedColumn ? new Link($this->column->relation()) : null;
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return $this->offersRecords() ? $this->listRules() : $this->optionRules();
     }
 
+    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
         return $this->offersRecords() && is_array($value)
@@ -142,6 +144,7 @@ final class CheckboxList extends Field implements ChoosesRecords
             : $this->dehydrateOptions($value);
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -163,6 +166,7 @@ final class CheckboxList extends Field implements ChoosesRecords
         );
     }
 
+    /** @internal */
     public function problems(): array
     {
         if ($this->offersRecords()) {
@@ -176,7 +180,7 @@ final class CheckboxList extends Field implements ChoosesRecords
             ]));
         }
 
-        return [...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...$this->cardProblems()];
+        return $this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]);
     }
 
     /** Whether the options come from the server for each reader, rather than from the field. */

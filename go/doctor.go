@@ -107,7 +107,7 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	if p.notifications.others != nil {
 		findings = append(findings, p.bellFinding())
 	}
-	findings = append(findings, p.credentialFindings(ctx, counts)...)
+	findings = append(findings, p.credentialFindings(ctx)...)
 	findings = append(findings, p.activityFindings(ctx)...)
 	findings = append(findings, p.discussionFindings(ctx)...)
 	if p.savedViews != nil {

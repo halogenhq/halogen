@@ -19,6 +19,7 @@ final class FusedGroup extends Layout
         return new self($label);
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

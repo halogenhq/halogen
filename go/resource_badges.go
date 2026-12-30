@@ -68,7 +68,7 @@ func (pg *resourcePages) deferParentBadges(r *web.Request, record any, key strin
 		return nil, nil
 	}
 	prop := inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
-		return subNavigationBadges(ctx, badges)
+		return subNavigationBadges(ctx, badges), nil
 	})
 	if len(listeners) > 0 {
 		prop = live(prop, listeners)

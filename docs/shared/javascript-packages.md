@@ -1,12 +1,6 @@
 ---
 title: JavaScript Packages
 description: Use the types and functions of Halogen's npm packages, for requests, records, numbers, dates and the registry.
-type: reference
-related:
-  - shared/element-contract
-  - shared/renderer-contract
-  - customization/custom-components
-  - customization/panel-controls
 ---
 
 ## Introduction
@@ -23,7 +17,26 @@ Use the same release as your Halogen server. If you build an [asset module](elem
 
 ## The core package [#core]
 
-`@halogenhq/core` never imports a UI framework. Its [main entry](https://github.com/halogenhq/halogen/blob/main/packages/core/src/index.ts) holds what most components need, and the [other entries](#other-entries) hold one feature each.
+`@halogenhq/core` never imports a UI framework. Its [main entry](https://github.com/halogenhq/halogen/blob/main/packages/core/src/index.ts) holds what most components need. Other features have [an entry of their own](#other-entries), so a page only loads what it uses.
+
+### What you may rely on [#internal]
+
+The package also holds the code that only a renderer runs. This code is marked `@internal`, and it may change or go in any release. Your editor shows the mark when you point at a name of the main entry.
+
+Everything else follows the [support policy](../prologue/support-policy.md#additions). You find it in these entries:
+
+| Entry | What you may rely on |
+|---|---|
+| `@halogenhq/core` | The types of the contract, and each export without `@internal` |
+| `@halogenhq/core/registry` | The functions that [register your code](#registry) |
+| `@halogenhq/core/formatted-date`, `@halogenhq/core/formatted-value` | [`formatDate`](#numbers-and-dates), `formatValue`, `replaceValues` and their types |
+| `@halogenhq/core/upload` | `uploadError`, which reads why the server refused a [file](routes.md) |
+| `@halogenhq/core/assistant` | The functions for a [conversation](assistant-protocol.md#using-core) |
+| `@halogenhq/core/realtime`, `@halogenhq/core/collaboration` | The functions for [broadcasts](broadcasts.md) |
+| `@halogenhq/core/lang/en.json`, `@halogenhq/core/lang/vi.json` | The keys of the [messages](catalog-and-icons.md). Their words may change |
+| `@halogenhq/core/plugin.css` | The Tailwind classes for the [stylesheet of a plugin](../plugins/build-a-plugin.md#styling-the-plugin) |
+
+The packages of the renderers, such as `@halogenhq/react`, have no internal exports. You may rely on all of them.
 
 ### Types
 
@@ -232,20 +245,17 @@ The first argument is always the name on the server. The rest depends on what yo
 
 A name can only be registered once. The name of a component, page or element can't be a built-in one or start with `Halogen/`.
 
-A renderer reads them with `registeredComponent`, `registeredElement`, `registeredPage`, `registeredIcon` and `registeredEditorExtensions`. Load the [modules](element-contract.md#asset-module-contract) first. Before you create an element, wait for `defineHalogenElement`, which returns its tag once the browser knows it.
+Only a renderer reads them, with `registeredComponent`, `registeredElement`, `registeredPage`, `registeredIcon` and `registeredEditorExtensions`. Load the [modules](element-contract.md#asset-module-contract) first. Before you create an element, wait for `defineHalogenElement`, which returns its tag once the browser knows it.
 
 ### Other entries
 
-Import a feature from its own entry, such as `@halogenhq/core/upload`. A page then only loads what it uses.
+The other entries hold what a [renderer](index.md) draws a panel with. They are `@internal` as a whole:
 
 | Area | Entries |
 |---|---|
-| Forms | `form-session`, `number-input`, `codes`, `date-time`, `content-locales`, `upload`, `image`, `markdown`, `rich-content`, `stepper` |
-| Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `record-summaries`, `sortable`, `formatted-date`, `formatted-value`, `progress` |
-| Actions | `action-link`, `action-run`, `password-confirmation`, `record-modal`, `import` |
-| Layout | `grid`, `dashboard-layout`, `heading`, `page-cards`, `chart`, `side-panel`, `screens` |
-| The panel | `assistant`, `assistant-context`, `collaboration`, `database-notifications`, `discussions`, `idle`, `realtime`, `multi-factor-authentication`, `tenant-menu` |
-| Styles | `tokens.css`, `preset.css`, `controls.css`, `fonts.css`, `plugin.css` |
-| Messages | `lang/en.json`, `lang/vi.json` |
-
-A plugin that uses Tailwind classes imports `plugin.css`. [Styling the plugin](../plugins/build-a-plugin.md#styling-the-plugin) shows how.
+| Forms | `form-session`, `form-layout`, `form-control`, `list-fields`, `choices`, `number-input`, `phone`, `tags`, `codes`, `date-time`, `content-locales`, `image`, `icon-grid`, `markdown`, `markdown-edit`, `rich-content`, `rich-editor`, `rich-editor-collaboration` |
+| Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `board`, `calendar`, `record-summaries`, `sortable`, `tree-sortable`, `progress`, `sparkline` |
+| Actions | `action-items`, `action-link`, `action-run`, `password-confirmation`, `record-modal`, `import` |
+| Layout | `grid`, `fit`, `dashboard-layout`, `heading`, `page-cards`, `chart`, `chart-shape`, `chart-layout`, `side-panel`, `screens`, `error-page` |
+| The panel | `activity`, `ai-access`, `assistant-context`, `database-notifications`, `discussions`, `files`, `idle`, `mcp-screen`, `multi-factor-authentication`, `tenant-menu` |
+| Styles | `tokens.css`, `preset.css`, `controls.css`, `fonts.css` |

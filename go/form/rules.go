@@ -220,9 +220,7 @@ func (f *field[Self]) RequiredIfAccepted(other *bool) Self {
 // Prohibited requires the field to be left empty, as Laravel's prohibited
 // does.
 func (f *field[Self]) Prohibited() Self {
-	f.rules = append(f.rules, otherRule{name: string(RuleKindProhibited), fails: func(field, _ validation.Field) bool {
-		return !field.Empty()
-	}})
+	f.rules = append(f.rules, rule.Prohibited)
 
 	return f.self
 }
@@ -326,17 +324,25 @@ func isNumber(t reflect.Type) bool {
 
 // Same requires the value of other's field.
 func (f *field[Self]) Same[V any](other *V) Self {
-	return f.ruleOver(other, string(RuleKindSame), nil, func(field, other validation.Field) bool {
-		return !sameValue(field.Value, other.Value)
-	})
+	return f.comparedTo(other, rule.Same(other))
 }
 
 // Different requires a value other than other's field's, which a blank
 // other field leaves free.
 func (f *field[Self]) Different[V any](other *V) Self {
-	return f.ruleOver(other, string(RuleKindDifferent), nil, func(field, other validation.Field) bool {
-		return other.Present && sameValue(field.Value, other.Value)
+	return f.comparedTo(other, rule.Different(other))
+}
+
+func (f *field[Self]) comparedTo(other any, compare rule.Check) Self {
+	f.columnRules = append(f.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
+		column, err := probe.Resolve(other)
+		if err != nil {
+			return nil, err
+		}
+		return compare.ResolveField(func(any) string { return column.Column }), nil
 	})
+
+	return f.self
 }
 
 func (f *field[Self]) ruleOver(other any, name string, value any, fails func(field, other validation.Field) bool) Self {
@@ -360,10 +366,7 @@ type otherRule struct {
 
 // Validate fails with the rule's name and its :other and :value.
 func (r otherRule) Validate(_ context.Context, field validation.Field) error {
-	other := field
-	if r.other != "" {
-		other = field.Other(r.other)
-	}
+	other := field.Other(r.other)
 	if !r.fails(field, other) {
 		return nil
 	}

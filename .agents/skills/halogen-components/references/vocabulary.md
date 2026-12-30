@@ -8,7 +8,7 @@ Use the same term in a declaration, on the wire, in tests and in the docs. Take 
 
 | Term | Meaning | Never |
 |---|---|---|
-| Halogen | Open-source admin panels for Laravel, in each language that Laravel ships: Laravel Rust and Laravel Go, with Laravel PHP next (D85) | Rust admin panel, Go admin panel |
+| Halogen | Open-source admin panels for Laravel, in each language that Laravel ships: Laravel Rust, Laravel Go and Laravel PHP (D85) | Rust admin panel, Go admin panel, PHP admin panel |
 | language | One of Laravel's languages that Halogen ships for. A data key, a parameter or a control that picks one is `language`, with the values `rust`, `go` and `php` | edition, flavor, port |
 | implementation | One language's code of Halogen, in contributor text: "the Rust implementation", "each implementation". User text says "Halogen for Laravel Rust", or "in Rust" once the context is set | edition, port, SDK, adapter |
 
@@ -313,16 +313,9 @@ Rust checks typed paths and trait bounds at compile time. Go checks probe addres
 | Workbook imports | `ImportColumn` describes the mapping | `WorkbookImports(xlsx.Reader{})` registers the reader from `imports/xlsx` so hosts can omit the workbook dependency |
 | Page declarations | `halogen::PanelPage` declares the user, slug, cluster, title and navigation. `halogen::CustomPage` adds the component and props. Put `#[halogen::page]` on `impl halogen::Page` or `impl halogen::RecordPage` | `NewPage`, `NewCustomPage` and `NewDashboard` construct values. `NewCustomPage` takes a `CustomPageDefinition` and returns a `*CustomPage` with settings for one panel |
 | Rich editor extension | `RichEditorExtension` declares associated constants | `richcontent.Extension` holds the name, elements, nodes and marks in a value |
-
-### Relationship names on feature branches
-
-These declarations belong to the named branches. Check the target branch before using them in a sample or a resource.
-
-| Concept | Rust | Go and reason |
-|---|---|---|
-| Manager over a nested resource (`feat/nested-resource-manager`) | `RelationManagers::resource::<AgendaItemResource>()` reuses the nested resource. `resource_with` configures its manager | `halogen.NewResourceRelationManager(agenda)` takes the nested resource value |
-| Manager visibility (`feat/nested-resource-manager`) | `RelationManager::hidden_on(Operation::Edit)` omits the manager on Edit. Only Edit and View have managers | `HiddenOn(schema.OperationEdit)` applies to ordinary and resource managers |
-| Shared join-row values (`p28/pivot-data`) | `Select::pivot_data` takes values convertible to `JoinValues<J>` for the relation's join row | `PivotData` takes a struct of columns. Both implementations write the same values on every added or retained link |
+| Manager over a nested resource | `RelationManagers::resource::<AgendaItemResource>()` reuses the nested resource. `resource_with` configures its manager | `halogen.NewResourceRelationManager(agenda)` takes the nested resource value |
+| Manager visibility | `RelationManager::hidden_on(Operation::Edit)` omits the manager on Edit. Only Edit and View have managers | `HiddenOn(schema.OperationEdit)` applies to ordinary and resource managers |
+| Shared join-row values | `Select::pivot_data` takes values convertible to `JoinValues<J>` for the relation's join row | `PivotData` takes a struct of columns. Both implementations write the same values on every added or retained link |
 
 ## Where PHP's shape differs
 
@@ -354,6 +347,7 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | An enum's or a boolean's options | `Select::new(Product::status).enum_options()`, `.boolean()` | A named constructor, `Select::enum($product->status)` or `Radio::boolean($product->active)`, so that analysis checks the column's type |
 | A tree or a polymorphic relation | `Select::tree`, `MorphToSelect::new` | `TreeSelect::relationship($product->category->name, $product->category->parent_id)` and `MorphToSelect::make($post->lead, [MorphType::make(Article::class, fn ($article) => $article->title)])`. The relation gives both of its columns, and names no model, so each type does |
 | Options from other fields | `options_with(parents, closure)` | `optionsUsing(fn (string $country) => [...], $venue->country)`, whose fields come last, since PHP takes a variable number of arguments there |
+| A field of the form around an item | `outer_field(Trip::departure_id)`, and `.outer()` for each form further out. Go passes the pointer of the form around to `form.Field` or `OptionsFunc` | `outerField($trip->departure_id)`, and `->outer()` for each form further out |
 | A tab's or a step's key | The label in English, from its `Label` | The label, unless `key('profile')` sets it. `__()` returns the translation alone, so a translated label needs a key for one URL in every language |
 | Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Action | `actions.add::<Publish>()` | `Publish::class`, or `Publish::using(fn (Definition $action) => ...)` for one place's look. The class is the name |

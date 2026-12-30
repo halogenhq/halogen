@@ -721,6 +721,9 @@ func (s *Select) SearchDebounce(wait time.Duration) *Select {
 //	form.NewSelect(&p.City).OptionsFunc(func(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
 //		return citiesOf(ctx, parents[0])
 //	}, &p.Country)
+//
+// In the items of a repeater, a builder or a related record's layout, fields
+// may name fields of the form around them too.
 func (s *Select) OptionsFunc(options func(ctx context.Context, parents []string) ([]schema.SelectOption, error), fields ...any) *Select {
 	s.optionsFunc = options
 	s.optionsFrom = fields
@@ -1058,7 +1061,7 @@ func (s *Select) parents(probe *bind.Probe) ([]string, error) {
 	}
 	var parents []string
 	for _, ptr := range s.optionsFrom {
-		column, err := probe.Resolve(ptr)
+		column, err := probe.ResolveRead(ptr)
 		if err != nil {
 			return nil, err
 		}

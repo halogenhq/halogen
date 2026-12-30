@@ -17,9 +17,9 @@ use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Files\HoldsFiles;
-use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
+use Halogen\Form\OptionSettings;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\RichEditor;
 use Halogen\Resource;
@@ -103,12 +103,6 @@ final readonly class ManagerProblems
         $this->check->actions->actions($managed);
         $this->check->resources->transfers($managed);
         $this->joinRow($at, $managed);
-        foreach ($managed->resolveForm()->fields as $field) {
-            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
-            if (! $managed->isNested() && $settings !== null && ($settings->createsOption || $settings->editsOption)) {
-                $this->check->problems[] = "{$at}::form(): [{$field->name()}] opens an option form, which a relation manager's form can't. Drop createOptionForm() and editOptionForm().";
-            }
-        }
         $this->check->served = $served;
     }
 
@@ -131,6 +125,9 @@ final readonly class ManagerProblems
             }
         }
         foreach ($form->fields ?? [] as $field) {
+            if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensTable)) {
+                $this->check->problems[] = "{$at}::joinRowForm(): [{$field->name()}] opens a table of its options, which only a field of the form itself does. Drop tableSelect().";
+            }
             if ($field->related !== null || $field instanceof ListField || $field instanceof RichEditor || $field instanceof HoldsFiles && $field->takesFiles()) {
                 $this->check->problems[] = "{$at}::joinRowForm(): [{$field->name()}] is a ".class_basename($field).', which only a record\'s own form takes.';
             } elseif ($field->column->model() !== $pivot) {

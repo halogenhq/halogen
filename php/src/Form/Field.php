@@ -672,6 +672,12 @@ abstract class Field
         return ! $this->isLocked && $this->takesOn($operation);
     }
 
+    /** @internal Whether the create page or the edit page writes it. */
+    public function isWritable(): bool
+    {
+        return $this->writesOn(Operation::Create) || $this->writesOn(Operation::Edit);
+    }
+
     /** @internal Whether the page shows what a hook sets in the field, which a save of a read-only one leaves out. */
     public function isSetOn(Operation $operation): bool
     {
@@ -740,7 +746,6 @@ abstract class Field
             'counts its characters after its label: do it under the input, with `belowContent()`.' => array_any($this->afterLabel, fn (Slot $slot): bool => $slot->countsCharacters()),
             'waits to send its state, and has no `afterStateUpdated()` that reads it.' => $this->live !== null && $this->afterStateUpdated === null,
             'saves a section: move SaveSectionAction to a section\'s footer.' => array_any($this->actions(), fn (Item|string $action): bool => $action instanceof SaveSectionAction),
-            'gives its hint\'s icon a tooltip without a `hintIcon()`.' => $this->hintIconTooltip !== null && $this->hintIcon === null,
         ]));
     }
 
@@ -971,6 +976,16 @@ abstract class Field
             $this->column instanceof Column => $this->column->cast(),
             default => ModelCast::of(new ($this->column->model()), $this->column->name()),
         };
+    }
+
+    /**
+     * Whether it holds a number, which may travel as text.
+     *
+     * @internal
+     */
+    public function isNumber(): bool
+    {
+        return $this->kind() === ValueKind::Number;
     }
 
     protected function kind(): ?ValueKind

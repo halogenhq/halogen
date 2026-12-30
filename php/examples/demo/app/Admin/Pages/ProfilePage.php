@@ -6,7 +6,6 @@ namespace App\Admin\Pages;
 
 use App\Models\User;
 use Halogen\Accounts\EmailChange;
-use Halogen\Action\Input;
 use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
@@ -81,7 +80,7 @@ final class ProfilePage extends FormPage
         return $this->user === null ? null : new ProfileData($this->user->name, $this->user->email, $this->user->avatar, $this->user->bio, $this->user->locale);
     }
 
-    public function submit(Input $data): Notification
+    public function submit(ProfileData $data): Notification
     {
         if ($this->user === null) {
             throw new AuthorizationException;

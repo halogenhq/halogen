@@ -3,10 +3,13 @@ import { readJson, writeJson } from './user-storage';
 import type { Column, TableDensity, TableLayout } from './contract.gen';
 
 // In pixels.
+/** @internal */
 export const MIN_COLUMN_WIDTH = 48;
+/** @internal */
 export const MAX_COLUMN_WIDTH = 960;
 
 // The columns that the schema hides start hidden.
+/** @internal */
 export function defaultLayout(columns: Column[], density: TableDensity = 'compact'): TableLayout {
     return {
         columnVisibility: Object.fromEntries(
@@ -21,6 +24,7 @@ export function defaultLayout(columns: Column[], density: TableDensity = 'compac
 
 // Storage may be unavailable, as in a private window, or hold anything, such as a column that the resource dropped:
 // only well-formed values of the table's columns are read.
+/** @internal */
 export function readLayout(key: string, columns: Column[], density?: TableDensity): TableLayout {
     const layout = defaultLayout(columns, density);
     const stored = readJson(key);
@@ -47,6 +51,7 @@ export function readLayout(key: string, columns: Column[], density?: TableDensit
 
 // Without the columns that the viewer left as the table has them: a screen's tables share a key, and one hides a column
 // that the next one names.
+/** @internal */
 export function writeLayout(key: string, columns: Column[], layout: TableLayout) {
     const hidden = new Set(columns.filter((column) => column.toggledHiddenByDefault).map((column) => column.name));
     const chosen = Object.entries(layout.columnVisibility).filter(([name, visible]) => visible === hidden.has(name));
@@ -54,6 +59,7 @@ export function writeLayout(key: string, columns: Column[], layout: TableLayout)
 }
 
 // The pinned columns come first.
+/** @internal */
 export function orderedColumns(layout: TableLayout, names: string[]) {
     const rest = [...layout.columnOrder, ...names.filter((name) => !layout.columnOrder.includes(name))];
     return [...layout.pinned, ...rest.filter((name) => !layout.pinned.includes(name))].filter((name) =>
@@ -61,11 +67,13 @@ export function orderedColumns(layout: TableLayout, names: string[]) {
     );
 }
 
+/** @internal */
 export function withVisibility(layout: TableLayout, id: string, visible: boolean): TableLayout {
     return { ...layout, columnVisibility: { ...layout.columnVisibility, [id]: visible } };
 }
 
 // `undefined` gives the column its own width again.
+/** @internal */
 export function withWidth(layout: TableLayout, id: string, width: number | undefined): TableLayout {
     const { [id]: _, ...sizing } = layout.columnSizing;
     return { ...layout, columnSizing: width === undefined ? sizing : { ...sizing, [id]: clampWidth(width) } };
@@ -73,6 +81,7 @@ export function withWidth(layout: TableLayout, id: string, width: number | undef
 
 // A pinned column goes after those pinned before it, and keeps the `width` it renders at, so that the columns that
 // scroll under it don't move it.
+/** @internal */
 export function withPinned(layout: TableLayout, id: string, pinned: boolean, width?: number): TableLayout {
     const others = layout.pinned.filter((other) => other !== id);
     const kept = layout.columnSizing[id] ?? width;
@@ -86,6 +95,7 @@ export function withPinned(layout: TableLayout, id: string, pinned: boolean, wid
 
 // `names` are the columns that move. One left out of them, such as a title that the table keeps in place, is never the
 // neighbour.
+/** @internal */
 export function withMoved(layout: TableLayout, names: string[], id: string, offset: -1 | 1): TableLayout {
     if (layout.pinned.includes(id)) return { ...layout, pinned: swapped(layout.pinned, id, offset) };
     const order = [...layout.columnOrder, ...names.filter((name) => !layout.columnOrder.includes(name))];
@@ -94,12 +104,14 @@ export function withMoved(layout: TableLayout, names: string[], id: string, offs
 }
 
 // A drag gives the whole list's order, in which a pinned column still comes before the rest.
+/** @internal */
 export function withOrder(layout: TableLayout, order: string[]): TableLayout {
     const isPinned = (name: string) => layout.pinned.includes(name);
     return { ...layout, pinned: order.filter(isPinned), columnOrder: order.filter((name) => !isPinned(name)) };
 }
 
 // Whether both show `columns` alike, whatever their records leave out.
+/** @internal */
 export function sameLayout(a: TableLayout, b: TableLayout, columns: Pick<Column, 'name'>[]): boolean {
     const names = columns.map((column) => column.name);
     const shown = (layout: TableLayout) => [

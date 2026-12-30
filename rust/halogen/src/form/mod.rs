@@ -24,8 +24,8 @@ pub(crate) mod translatable;
 
 pub use actions::FormActions;
 pub use defaults::FormDefaults;
-pub(crate) use expr::FieldStates;
-pub use expr::{Expression, FieldRef, IntoOperand, Ordered, TextOperand, field};
+pub use expr::{Expression, FieldRef, IntoOperand, Ordered, TextOperand, field, outer_field};
+pub(crate) use expr::{FieldStates, OUTER};
 pub use field::{DefaultWith, Field};
 pub(crate) use field::{OPERATIONS, derived, field, trimmed};
 pub use fields::builder::{Block, BlockList, Blocks, Builder};
@@ -37,10 +37,10 @@ pub use fields::date_range_picker::DateRangePicker;
 pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles};
 pub(crate) use fields::file_upload::{
-    FileStorage, KeptUpload, LINK_LIFETIME_MINUTES, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS,
-    UploadTarget, WaitingUpload, delete_paths, delete_record_files, delete_uploads, detach_files, disk, download_urls,
-    file_details, file_urls, has_uploads, is_older_than, keep_upload, kept_upload, opens_files, pending_upload_bytes,
-    record_files, store_files, upload_rules, uploads,
+    FileStorage, KeptUpload, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget,
+    WaitingUpload, delete_paths, delete_record_files, delete_uploads, detach_files, disk, download_urls, file_details,
+    file_urls, has_uploads, is_older_than, keep_upload, kept_upload, opens_files, pending_upload_bytes, record_files,
+    store_files, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::icon_picker::IconPicker;
@@ -67,7 +67,7 @@ pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
     RichEditor, RichEditorExtension, RichEditorNode, TextColor, ToolbarButtonGroup, ToolbarItem,
 };
-pub use fields::select::{Codes, ParentValue, Parents, SearchResults, Select};
+pub use fields::select::{Codes, Parent, ParentValue, Parents, SearchResults, Select};
 pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results, value_labels};
 pub use fields::slider::Slider;
 pub(crate) use fields::slider::json_bound;
@@ -449,6 +449,9 @@ impl FieldAccess {
     }
 
     pub(crate) fn grant_select_modals(&mut self, field: &'static str, modals: SelectModals) {
+        if modals == SelectModals::default() {
+            return;
+        }
         let granted = self.select_modals.entry(field).or_default();
         *granted = granted.or(modals);
     }
@@ -464,6 +467,9 @@ impl FieldAccess {
     }
 
     pub(crate) fn grant_type_modals(&mut self, field: &'static str, kind: &'static str, modals: SelectModals) {
+        if modals == SelectModals::default() {
+            return;
+        }
         let granted = self.type_modals.entry(field).or_default().entry(kind).or_default();
         *granted = granted.or(modals);
     }

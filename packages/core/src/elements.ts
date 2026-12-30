@@ -49,6 +49,7 @@ export type HalogenLayoutElement<P = unknown> = HTMLElement &
     InForm &
     Omit<CustomLayoutProps<P>, 'slots'> & { slotNames: string[] };
 
+/** @internal */
 export function layoutSlot(index: number): string {
     return `child-${index}`;
 }
@@ -67,6 +68,7 @@ export type HalogenLayoutDetail = { title?: string; breadcrumbs?: BreadcrumbItem
 
 // What a renderer sets on the element of `tag` for the props of a renderer's component of its kind: its properties, under
 // the names that an element takes, and its listeners by the event's name.
+/** @internal */
 export function bindElement(
     tag: string,
     props: object,

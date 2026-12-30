@@ -7,7 +7,7 @@ description: Write or review Halogen's docs. Covers the voice, how detailed a pa
 
 Halogen's docs read like Laravel's. A developer who has never seen a method can read one short paragraph, copy the code under it and know what they will get. [Select](../../../docs/forms/select.md) is the model for a component's page. Read it before you write.
 
-**Every pass starts with a blank file.** Read the old page, each backend's code and the tests first. Then write the whole page as one account of how the feature works. Never patch or append, including during review, a code change or conflict resolution.
+**A page reads as one text.** Read it, each backend's code and the tests first. Fix a small thing in place, where it belongs in the text, and read the page through after. Rewrite the page from a blank file when its subject or its order changes. Never append a paragraph at its end.
 
 ## Voice
 
@@ -73,9 +73,9 @@ See [live previews](shop.md#live-previews) for how to make one.
 
 `docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension. A section's first page, `index.md`, has the section's title, which search and the browser's tab show, and `index` in the folder's `meta.json` is the word that the menu shows for it, such as "Introduction".
 
-Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mjs` renders it for Rust, Go and PHP. `docs/shared` is the guide for building a renderer. Its pages name no backend language, so they have no language blocks, includes, previews or `api`.
+Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mjs` renders it for Rust, Go and PHP. `docs/shared` is the guide for building a renderer. Its pages name no backend language, so they have no language blocks, includes or previews.
 
-If an entire page differs between the languages, use `<page>.rust.md`, `<page>.go.md` and `<page>.php.md` with the same title and type.
+If a language's page is another page altogether, give it a file of its own with the same title, such as `<page>.php.md`. The other languages read `<page>.md` beside it. Link to `<page>.md`, and each language gets its own.
 
 `docs/known-missing.json` lists what a language doesn't have yet, each with its `language`, its `page` and the roadmap `task` that writes it. With `section`, the ID of a heading, only that section waits. The language's rendering leaves out a page or a section that is listed, and a link to it keeps its text alone. When you write one, take off its entry. A language has no guide to its first release or to one before it, and those need no entry: `guidesFrom` in `scripts/docs-pages.mjs` holds the first.
 
@@ -85,18 +85,10 @@ If an entire page differs between the languages, use `<page>.rust.md`, `<page>.g
 ---
 title: Select
 description: Let your team choose one or more options from a list.
-type: reference
-related:
-  - forms/relationship-select
-  - forms/validation
-filament: Select
-api:
-  rust: halogen::form::Select
-  go: halogenhq.dev/halogen/form.Select
 ---
 ```
 
-`title` is the page's H1, and its name in the menu unless the folder's `meta.json` has an `index` for it. `description` is one sentence for search. `type` is `tutorial`, `how-to`, `explanation` or `reference`. `related` and `prerequisites` take paths from the docs root. `filament` names the equivalent Filament concept and `api` each language's item. Leave out unused keys.
+`title` is the page's H1, and its name in the menu unless the folder's `meta.json` has an `index` for it. `description` is one sentence for search.
 
 ### Language blocks and spans
 
@@ -108,7 +100,7 @@ Pass the constants in the order you want to show them.
 :::
 ```
 
-Use adjacent spans for names and short phrases. Use blocks for sentences, lists and steps that differ. Keep H2 and H3 headings outside blocks, since every rendering needs the same headings in the same order. Put a `:::warning` inside a longer fence, such as `::::go`. Never nest language directives.
+Use adjacent spans for names and short phrases. Use blocks for sentences, lists and steps that differ. Keep H2 and H3 headings outside blocks, since every rendering needs the same headings in the same order. In an upgrade guide, put a section that not every language needs whole in a block of each language that does, its heading included. Never write one that says there is nothing to change. Put a `:::warning` inside a longer fence, such as `::::go`. Never nest language directives.
 
 ### Renderers
 
@@ -158,4 +150,4 @@ Write `{renderer}` and `{ext}` as they are. `npm run test:docs` names each sampl
 
 ## Check the pages
 
-Run `npm run test:docs`. It checks navigation, front matter, directives, headings, regions, diagnostics, demos and links. Run the [checks for the samples](shop.md#checks) you changed. Leave the search copies that `scripts/docs.mjs` builds to CI.
+Run `npm run test:docs`. It checks navigation, front matter, directives, regions, diagnostics, demos and links. Run the [checks for the samples](shop.md#checks) you changed. Leave the search copies that `scripts/docs.mjs` builds to CI.

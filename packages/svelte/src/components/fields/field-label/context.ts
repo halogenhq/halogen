@@ -1,4 +1,5 @@
-import { showsRequiredMark, type FieldBase, type FieldComponent, type Select } from '@halogenhq/core';
+import { showsRequiredMark, type FieldBase, type FieldComponent } from '@halogenhq/core';
+import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import { getContext } from 'svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
@@ -18,13 +19,6 @@ export function useLabelInside(component: () => FieldBase): Current<boolean> {
             return isInside && isBare && !showsRequiredMark(field);
         },
     };
-}
-
-// A select's chips take the start of its box, and a prefix the place before it.
-export function hasRoomForLabel({ prefix, prefixIcon, suffix, suffixIcon, ...select }: Select): boolean {
-    const hasChips =
-        select.multiple && (select.relationship || select.searchResults || select.searchable || select.reorderable);
-    return !prefix && !prefixIcon && !suffix && !suffixIcon && !hasChips;
 }
 
 // Whether a field that loads its control leaves its label to it.

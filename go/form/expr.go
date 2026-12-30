@@ -25,6 +25,10 @@ type FieldRef struct {
 // the probe that the resource's form function receives:
 //
 //	form.Field(&p.Published).IsTrue()
+//
+// In the items of a repeater, a builder or a related record's layout, ptr may
+// name a field of the form around them too. It reads the value that the form
+// submits, and the panel fails to boot when that form has no such field.
 func Field[V any](ptr *V) *FieldRef {
 	return &FieldRef{ptr: ptr}
 }
@@ -38,7 +42,7 @@ type Expression struct {
 
 func (r *FieldRef) expression(op schema.ExprOp, check func(t reflect.Type) error, build func(expr *schema.Expr) error) *Expression {
 	return &Expression{resolve: func(probe *bind.Probe) (schema.Expr, error) {
-		column, err := probe.Resolve(r.ptr)
+		column, err := probe.ResolveRead(r.ptr)
 		if err != nil {
 			return schema.Expr{}, err
 		}
@@ -161,7 +165,7 @@ func (r *FieldRef) compareField(op schema.ExprOp, other *FieldRef) *Expression {
 		if err != nil {
 			return expr, err
 		}
-		column, err := probe.Resolve(other.ptr)
+		column, err := probe.ResolveRead(other.ptr)
 		if err != nil {
 			return expr, err
 		}

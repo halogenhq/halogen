@@ -1,13 +1,6 @@
 ---
 title: Deleting Records
 description: Move records to the trash, find deleted records and decide who may restore or permanently delete them.
-type: how-to
-related:
-  - resources/listing-records
-  - resources/lifecycle-hooks
-  - tables/filters
-  - actions/results-and-undo
-filament: TrashedFilter
 ---
 
 ## Introduction

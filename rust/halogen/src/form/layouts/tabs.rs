@@ -1,8 +1,8 @@
 use super::wizard::StepSpec;
 use super::{
     Layout, LayoutChild, LayoutChildSpec, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
-    infolist_schema, infolist_schema_for, visibility,
+    children_restrictions, children_schema, children_steps, children_visibilities, hide_children, infolist_entries,
+    infolist_layouts, infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{
@@ -380,6 +380,14 @@ impl FormComponentSpec for TabsSpec<dyn FormComponentSpec> {
             .iter()
             .flat_map(|tab| children_entries(&tab.components))
             .collect()
+    }
+
+    fn visibilities(&self) -> Vec<&Visibility> {
+        let tabs = self.tabs.iter().flat_map(|tab| {
+            let own = &tab.shown.visibility;
+            [own].into_iter().chain(children_visibilities(&tab.components))
+        });
+        [&self.shown.visibility].into_iter().chain(tabs).collect()
     }
 
     fn form_actions(&self) -> Vec<&FormActionEntry> {

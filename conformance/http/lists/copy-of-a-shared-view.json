@@ -1,0 +1,124 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor's shared view opens for an admin, who keeps a copy of it as their own, with its state, and can neither rename nor delete the editor's. The Anvil's list offers neither, since both name a section of The Forge.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "savedViews": {
+                        "canShare": true,
+                        "views": [
+                            {
+                                "name": "This week's tutorials",
+                                "isOwn": false,
+                                "shared": true,
+                                "state": { "layout": null, "query": "group=stage&filter%5Bcategory%5D=4" },
+                                "$etc": true
+                            }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/saved-views",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": {
+                    "name": "My tutorials",
+                    "query": "group=stage&filter[category]=4",
+                    "layout": null,
+                    "shared": false,
+                    "isDefault": false
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "savedViews": {
+                        "canShare": true,
+                        "views": [
+                            {
+                                "name": "My tutorials",
+                                "isOwn": true,
+                                "shared": false,
+                                "state": { "layout": null, "query": "group=stage&filter%5Bcategory%5D=4" },
+                                "$etc": true
+                            },
+                            {
+                                "name": "This week's tutorials",
+                                "isOwn": false,
+                                "shared": true,
+                                "state": { "layout": null, "query": "group=stage&filter%5Bcategory%5D=4" },
+                                "$etc": true
+                            }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/saved-views/01jfg7q6ttweekstvt0r1a1s00",
+                "json": { "name": "Mine now" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/saved-views/01jfg7q6ttweekstvt0r1a1s00"
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "savedViews": {
+                        "canShare": true,
+                        "views": [{ "name": "This week's tutorials", "isOwn": true, "$etc": true }]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/anvil/posts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "savedViews": { "canShare": true, "views": [] }, "$etc": true }
+            }
+        }
+    ]
+}

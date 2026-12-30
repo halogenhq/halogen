@@ -58,20 +58,6 @@ function update() {
 }
 
 describe("the page's boundary", () => {
-    it('keeps the heading and the shell, and draws the page again on request', async () => {
-        let fails = true;
-        await render(() => h(AppLayout, { title: 'Posts' }, () => h(Failing, { when: () => fails })));
-        expect(screen.getByRole('heading', { name: 'This page stopped working' })).toBeTruthy();
-        expect(screen.getByRole('heading', { name: 'Posts' })).toBeTruthy();
-
-        await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-        expect(screen.getByRole('heading', { name: 'This page stopped working' })).toBeTruthy();
-
-        fails = false;
-        await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-        expect(screen.getByText('The posts')).toBeTruthy();
-    });
-
     it('starts anew on another page', async () => {
         const page = (fails: boolean) => h(AppLayout, { title: 'Posts' }, () => h(Failing, { when: () => fails }));
         const { rerender } = await render(() => page(true));

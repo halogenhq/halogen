@@ -77,7 +77,7 @@ it('logs each write with what it changed, for those who read the record', functi
 
     $entries = entriesOf("posts/{$post->id}");
     expect($entries)->toHaveCount(1)
-        ->and($entries[0])->toMatchArray(['event' => 'updated', 'kind' => 'updated', 'label' => 'Updated', 'recordKey' => (string) $post->id, 'resource' => 'posts', 'resourceLabel' => 'post'])
+        ->and($entries[0])->toMatchArray(['event' => 'updated', 'kind' => 'updated', 'label' => 'Updated', 'recordKey' => (string) $post->id, 'resource' => 'posts'])
         ->and(data_get($entries[0], 'actor.id'))->toBe($ada->id)
         ->and(data_get($entries[0], 'changes.*.field'))->toBe(['title', 'status', 'fee'])
         ->and(data_get($entries[0], 'changes.0'))->toMatchArray(['label' => 'Title', 'old' => 'Rust in production', 'new' => 'Rust at work', 'restorable' => true])
@@ -147,7 +147,7 @@ it('logs a run by its action, with one batch for the records that it took', func
         ->and($log[2]->changes[0])->toEqual(['field' => 'title', 'old' => 'Rust, live', 'new' => null]);
 
     $rows = activity(['filter' => ['event' => ['delete', 'publish']]]);
-    expect(data_get($rows, 'records.data.*.label'))->toBe(['Deleted on 2 records', 'Deleted on 2 records', 'Ran Publish'])
+    expect(data_get($rows, 'records.data.*.label'))->toBe(['Deleted with 1 other record', 'Deleted with 1 other record', 'Ran Publish'])
         ->and(data_get($rows, 'records.data.0.entry'))->toMatchArray(['kind' => 'bulkAction', 'batchSize' => 2])
         ->and(data_get($rows, 'records.data.2.entry.kind'))->toBe('action');
 });
@@ -211,7 +211,7 @@ it('logs a page\'s save, a refusal and a job\'s own event', function () {
     expect($denied)->toMatchArray(['kind' => 'security', 'event' => 'authorization_denied', 'label' => 'Tried to open a page without access'])
         ->and(data_get($denied, 'changes.*.new'))->toBe(['GET', "/ledger/posts/{$post->id}/edit"])
         ->and($run)->toMatchArray(['kind' => 'action', 'event' => 'reindexed', 'label' => 'Reindexed', 'recordUrl' => "/ledger/posts/{$post->id}"])
-        ->and($saved)->toMatchArray(['kind' => 'updated', 'event' => 'page_saved', 'label' => 'Saved', 'resource' => 'settings', 'resourceLabel' => 'Settings'])
+        ->and($saved)->toMatchArray(['kind' => 'updated', 'event' => 'page_saved', 'label' => 'Saved', 'resource' => 'settings'])
         ->and(data_get($saved, 'changes.*.new'))->toBe(['The Daily', null])
         ->and(data_get($saved, 'changes.1.masked'))->toBeTrue()
         ->and((string) json_encode(logged()))->not->toContain('sk-90417355');

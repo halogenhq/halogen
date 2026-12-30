@@ -1,22 +1,8 @@
 <script lang="ts">
-import { isBuiltin, type Component } from '@halogenhq/core';
-import { hasHint } from '@halogenhq/core/form-control';
+import { hasRoomForLink } from '@halogenhq/core/form-control';
 
 // The plain login form that the page draws before the bundle runs, which posts without it.
 const FRAME = 'form[data-halogen-login]';
-
-// The password's label line takes the link unless the host's form gives that line something else, or has no such field.
-function hasRoomForLink(component: Component) {
-    return (
-        isBuiltin(component) &&
-        component.component === 'TextInput' &&
-        component.name === 'password' &&
-        !component.hiddenLabel &&
-        !component.inlineLabel &&
-        !component.hintActions?.length &&
-        !hasHint(component)
-    );
-}
 </script>
 
 <script setup lang="ts">
@@ -31,7 +17,7 @@ import {
 import { isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Link, router } from '@inertiajs/vue3';
 import { computed, h, onBeforeMount, onMounted, ref } from 'vue';
-import { AUTH_LINK, AuthLink, ON_CARD, WRAPS } from '@/components/auth-link';
+import { AuthLink, AUTH_LINK, ON_CARD, WRAPS } from '@/components/auth-link';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import Icon from '@/components/icon.vue';
 import PasskeyLogin from '@/components/passkey-login.vue';

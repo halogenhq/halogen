@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**Laravel PHP:** The tables of the saved views, the dashboards'' layouts, the assistant and the discussions take the key and the table of the panel''s own guard, so a panel for `admins` or for users with UUIDs keeps their rows.'
-time: 2026-12-28T05:20:00.000000+07:00

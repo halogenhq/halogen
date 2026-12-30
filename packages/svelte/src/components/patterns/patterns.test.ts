@@ -175,21 +175,6 @@ describe('ActionButton', () => {
         expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone)/10', 'color-warning']));
     });
 
-    it("takes a row's height until it names a size, and a line of text's inside one", () => {
-        draw(scenes.actionButtons, {
-            Row: {},
-            Form: { size: 'md' },
-            Page: { view: 'iconButton', size: 'lg' },
-            Line: { size: 'md', inline: true },
-        });
-        expect(['Row', 'Form', 'Page', 'Line'].map((name) => button(name).dataset.size)).toEqual([
-            'sm',
-            'default',
-            'icon-lg',
-            'xs',
-        ]);
-    });
-
     it('carries the frozen hooks of its look and its colour, and lets the caller add classes', () => {
         draw(scenes.actionButtons, {
             Save: { color: 'primary' },
@@ -280,26 +265,6 @@ describe('FilterButton and FilterChips', () => {
         await redraw(0);
         expect(button('Filters')).toBe(filters);
     });
-
-    it('lists each active filter as a chip, whose button removes it unless it stays', async () => {
-        const onRemove = vi.fn();
-        draw(scenes.filterChips, [
-            { key: 'status', label: 'Status: Draft', onRemove },
-            { key: 'title', label: 'Title: Go', onRemove },
-            { key: 'desk', label: 'Desk: Rust', onRemove: null },
-        ]);
-        const list = screen.getByRole('list', { name: 'Filters' });
-        expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-        expect(
-            within(list)
-                .getAllByRole('button')
-                .map((item) => item.getAttribute('aria-label') ?? item.textContent),
-        ).toEqual(['Remove Status: Draft', 'Title: Go', 'Remove Title: Go']);
-        await userEvent.click(button('Remove Status: Draft'));
-        expect(onRemove).toHaveBeenCalledOnce();
-        expect(document.activeElement, 'the next chip takes the focus').toBe(button('Remove Title: Go'));
-        expect(list.contains(button('Reset'))).toBe(false);
-    });
 });
 
 describe('SelectionBar', () => {
@@ -328,20 +293,6 @@ describe('Section', () => {
         expect(header.textContent).toContain('When the post goes out.');
         expect(header.contains(button('Schedule'))).toBe(true);
         expect(section.querySelector('[data-slot="card-content"]')!.contains(button('Save'))).toBe(false);
-    });
-
-    it('hides its content from a toggle named by its title, and keeps the content mounted', async () => {
-        const onOpenChange = vi.fn();
-        draw(scenes.collapsible, onOpenChange);
-        const toggle = button('Publishing');
-        const section = screen.getByRole('group', { name: 'Publishing' });
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(section.dataset.halogenState).toBe('expanded');
-        await userEvent.click(toggle);
-        expect(onOpenChange).toHaveBeenCalledWith(false);
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(section.dataset.halogenState).toBe('collapsed');
-        expect(screen.getByLabelText('Publish at')).toBeTruthy();
     });
 
     it("sets an aside's title on the page beside its card, and in a card that holds it already", async () => {

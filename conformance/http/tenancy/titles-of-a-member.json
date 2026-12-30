@@ -1,0 +1,69 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The panel's path leads each member to the first title that they serve, and the publication menu lists the others, each at the page that is open. A writer of The Forge alone hears of no other title. An admin serves both, and a title that doesn't exist is missing for them too.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin", "persona": "editor" },
+            "response": { "status": 302, "redirect": "/admin/forge" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "panel": { "tenant": { "name": "The Forge", "$etc": true }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "editor",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tenants"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tenants": [{ "name": "The Anvil", "url": "http://localhost/admin/anvil/posts", "$etc": true }],
+                    "$etc": true
+                },
+                "php": {
+                    "replace": { "/props/tenants/0/url": "/admin/anvil/posts" },
+                    "note": "PHP's menus lead to a path, which the browser opens on the panel's own host."
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "author" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "tenant": { "name": "The Forge", "label": "Current publication", "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "author",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tenants"] }
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "tenants": [], "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/posts", "persona": "admin" },
+            "response": { "status": 200 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/press", "persona": "admin" },
+            "response": { "status": 404 }
+        }
+    ]
+}

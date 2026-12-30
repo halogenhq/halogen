@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The search-engine script rewrites a post's SEO title over the version that it read. The read carries the version as its ETag and leaves the writer's fee out for an admin too. A write without If-Match is a 428, one with the tag writes, and the same tag again is a 412 that holds the post as it is and writes nothing. The fee is no field of a script's write, which names it by its JSON Pointer.",
+    "description": "The search-engine script rewrites a post's SEO title over the version that it read. The read carries the version as its ETag and leaves the writer's fee out for an admin too. A write without If-Match is a 428, one with the tag writes, and the same tag again is a 412 that holds the post as it is and writes nothing. A title past 255 characters is refused by its pointer. The fee is no field of a script's write, which names it by its JSON Pointer.",
     "steps": [
         {
             "request": {
@@ -34,7 +34,15 @@
                 "path": "/admin/forge/api/posts/1",
                 "headers": { "authorization": "Bearer {seo}", "if-none-match": "{read}" }
             },
-            "response": { "status": 304 }
+            "response": { "status": 304, "headers": { "etag": "$any" }, "body": "" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}", "if-none-match": "\"another\"" }
+            },
+            "response": { "status": 200 }
         },
         {
             "request": {
@@ -77,6 +85,26 @@
                     "status": 412,
                     "detail": "$any",
                     "record": { "seo_title": "What changes this week", "fee": "$absent", "$etc": true }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}", "if-match": "{saved}" },
+                "json": {
+                    "seo_title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/seo_title" }]
                 }
             }
         },

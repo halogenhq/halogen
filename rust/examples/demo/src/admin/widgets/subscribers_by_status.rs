@@ -1,6 +1,7 @@
-use halogen::widgets::{ChartWidget, Context, Partition, Widget};
+use halogen::widgets::{ChartWidget, Context, ListUrl, Partition, Widget};
 use laravel::lang;
 
+use crate::admin::resources::SubscriberResource;
 use crate::models::{Subscriber, User};
 
 /// The readers in each state of the double opt-in, above the subscribers.
@@ -18,7 +19,10 @@ impl Widget for SubscribersByStatus {
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let subscribers = context.scope::<Subscriber>(Subscriber::query());
-        let statuses = Partition::of(subscribers, Subscriber::status).count().await?;
+        let statuses = Partition::of(subscribers, Subscriber::status)
+            .url_with(|status| ListUrl::<SubscriberResource>::new().filter(Subscriber::status, status))
+            .count()
+            .await?;
         Ok(ChartWidget::pie().partition(lang::get!("Subscribers"), &statuses))
     }
 }

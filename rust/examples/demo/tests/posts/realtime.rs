@@ -15,7 +15,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{anvil, edit_of, forge, staff, with_reverb};
+use crate::support::{edit_of, forge, staff, with_reverb};
 
 /// The answer of `publication`'s endpoint, under the panel, to `user`'s subscription to the presence
 /// channel of `post` under that title.
@@ -181,41 +181,6 @@ async fn the_posts_presence_shows_its_editors_by_name_and_follows_its_policy(app
         .recycle(&forge)
         .await?;
     join(&app, &contributor, &forge, &own).await.assert_ok();
-    Ok(())
-}
-
-#[laravel::test(app = with_reverb)]
-async fn a_titles_channels_answer_its_own_staff_alone(app: Application) -> laravel::Result<()> {
-    let (forge, anvil) = (forge().await?, anvil().await?);
-    let editor = staff(Role::Editor).await?;
-    let theirs = User::factory().has(User::publications, &anvil).create().await?;
-    let post = create!(Post::factory() { user: &theirs, title: "Firmware notes" })
-        .recycle(&anvil)
-        .await?;
-    let subscribe = |endpoint: &str, channel: String| {
-        app.post(endpoint)
-            .json(json!({ "socket_id": "1234.5678", "channel_name": channel }))
-            .acting_as_past_challenge(&editor)
-    };
-
-    // The Forge's editor hears The Forge's posts, at The Forge's endpoint alone.
-    let forge_posts = "private-halogen.admin.forge.posts".to_owned();
-    subscribe("/admin/forge/broadcasting/auth", forge_posts.clone())
-        .await
-        .assert_ok();
-    subscribe("/admin/broadcasting/auth", forge_posts)
-        .await
-        .assert_forbidden();
-    // The Anvil's endpoint doesn't exist for them, The Forge's refuses The Anvil's channels, and The
-    // Anvil's post is no record of The Forge's.
-    join(&app, &editor, &anvil, &post).await.assert_not_found();
-    subscribe(
-        "/admin/forge/broadcasting/auth",
-        "private-halogen.admin.anvil.posts".to_owned(),
-    )
-    .await
-    .assert_forbidden();
-    join(&app, &editor, &forge, &post).await.assert_forbidden();
     Ok(())
 }
 

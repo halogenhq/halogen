@@ -1,16 +1,6 @@
 ---
 title: Code Editor
 description: Let your team edit code or JSON with line numbers.
-type: reference
-related:
-  - forms/textarea
-  - forms/key-value
-  - forms/markdown-editor
-  - forms/validation
-filament: CodeEditor
-api:
-  rust: halogen::form::CodeEditor
-  go: halogenhq.dev/halogen/form.CodeEditor
 ---
 
 ## Introduction

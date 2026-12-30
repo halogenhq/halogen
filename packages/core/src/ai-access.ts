@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/ai-access`: what the clients and the tokens of an account may reach, in words.
 import type { AiGrantSummary, OauthClientInfo } from './contract.gen';
 import type { MessageKey, Translator } from './i18n';

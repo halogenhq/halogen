@@ -111,13 +111,6 @@ func TestAPanelsActionThatItsAssistantProposesRunsForIt(t *testing.T) {
 	}
 }
 
-func TestAnAssistantOffersFourQuestionsAtMost(t *testing.T) {
-	message := boot(t, scripted().Assistant(assistant.New().Suggestions("1?", "2?", "3?", "4?", "5?")))
-	if want := "its assistant offers 5 suggestions, and an empty conversation shows 4 at most"; !strings.Contains(message, want) {
-		t.Errorf("the boot doesn't say %q:\n%s", want, message)
-	}
-}
-
 func TestAPanelsActionThatRelatesToAModelWithoutAResourceStopsTheBoot(t *testing.T) {
 	message := boot(t, scripted().Actions(action.NewPanelAction(pickAuthor{})).API(api.New().Action[pickAuthor]()))
 	want := "halogen: the admin panel's own actions: the pick-author action's author_id field relates to halogen_test.user, which the panel has no resource of: take it out, run `laravel make:halogen-resource user` and put it back beside that resource, whose query scope and policy bound the records it offers"

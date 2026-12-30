@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Action\ImportAction;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\Catalog;
 use Halogen\Http\Failure;
 use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
 use Halogen\Imports\ImportedFile;
 use Halogen\Imports\Importer;
 use Halogen\Imports\ImportQueue;
@@ -47,6 +49,7 @@ final readonly class ImportController
         private PanelDefinition $panel,
         private CurrentTenant $tenant,
         private ResourceAccess $access,
+        private ResourceActions $actions,
         private Imports $imports,
         #[RouteParameter('resource')] string $resource,
     ) {
@@ -121,7 +124,10 @@ final readonly class ImportController
 
     private function importer(): Importer
     {
-        return $this->access->importer($this->resource) ?? abort(404);
+        $importer = $this->access->importer($this->resource) ?? abort(404);
+        abort_unless($this->actions->offers($this->resource, ImportAction::class), 403);
+
+        return $importer;
     }
 
     /** A request with a file is a form, which holds the options as JSON. */

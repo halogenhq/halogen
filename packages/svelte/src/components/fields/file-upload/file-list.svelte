@@ -1,11 +1,13 @@
 <script lang="ts">
     import type { FileUpload } from '@halogenhq/core';
+    import type { FileItemValue } from '@halogenhq/core/files';
+    import type { PendingUpload } from '@halogenhq/core/upload';
     import { SortableList } from '@/components/fields/sortable';
     import type { FileOpeners } from '@/components/files/use-file-viewer.svelte';
     import { cn } from '@/lib/cn';
     import ComingFiles from './coming-files.svelte';
     import FileRow from './file-row.svelte';
-    import type { Editing, FileItemValue, Pending } from './files';
+    import type { Editing } from './files';
 
     let {
         component,
@@ -23,7 +25,7 @@
         component: FileUpload;
         items: FileItemValue[];
         editing: Editing[];
-        pending: Pending[];
+        pending: PendingUpload[];
         layout: string;
         // The id of the list's instructions, while its files may move.
         instructions?: string;
@@ -31,7 +33,7 @@
         openerOf: (item: FileItemValue) => ReturnType<FileOpeners['opener']> | undefined;
         onReorder: (values: string[]) => void;
         onRemove: (value: string) => void;
-        onDismiss: (file: Pending) => void;
+        onDismiss: (file: PendingUpload) => void;
     } = $props();
     const values = $derived(items.map(({ value }) => value));
     const ordered = (order: string[]) => order.flatMap((value) => items.find((item) => item.value === value) ?? []);

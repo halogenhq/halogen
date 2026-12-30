@@ -15,8 +15,6 @@ package oauth
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/url"
@@ -29,6 +27,8 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/credentials"
+	"halogenhq.dev/halogen/internal/dialect"
 )
 
 const (
@@ -61,13 +61,6 @@ func New(declared *ai.OAuthServer) *Server {
 // them in the same tables: by whether elsewhere holds for the URL of the
 // server that a consent, a code or a token is for.
 func (s *Server) Among(elsewhere func(resource string) bool) { s.store.elsewhere = elsewhere }
-
-// HashOf returns the SHA-256 of secret, in lowercase hex.
-func HashOf(secret string) string {
-	sum := sha256.Sum256([]byte(secret))
-
-	return hex.EncodeToString(sum[:])
-}
 
 // Error is an answer of the token, the revocation or the registration
 // endpoint (RFC 6749, section 5.2).
@@ -158,7 +151,7 @@ func (s *Server) HasTables(ctx context.Context) (bool, error) {
 // Prune deletes the codes and the tokens that expired or were revoked more
 // than a day ago, and returns how many.
 func (s *Server) Prune(ctx context.Context) (int, error) {
-	return s.store.prune(ctx, now(ctx).Add(-kept))
+	return s.store.prune(ctx, dialect.Now(ctx).Add(-kept))
 }
 
 // Connections returns user's consents, one for each client and server, the
@@ -196,8 +189,8 @@ func (s *Server) Authenticate(ctx context.Context, bearer string) (*Token, error
 	if len(bearer) != secretLength || strings.ContainsFunc(bearer, isNotAlphanumeric) {
 		return nil, nil
 	}
-	token, err := s.store.findToken(ctx, "token_hash", HashOf(bearer))
-	if err != nil || token == nil || !token.isActive(now(ctx)) {
+	token, err := s.store.findToken(ctx, "token_hash", credentials.Hash(bearer))
+	if err != nil || token == nil || !token.isActive(dialect.Now(ctx)) {
 		return nil, err
 	}
 
@@ -316,9 +309,9 @@ func (s *Server) Allow(ctx context.Context, user string, client *Client, server 
 func (s *Server) IssueCode(ctx context.Context, user string, asked *Authorization, grant ai.Grant) (string, error) {
 	secret := str.Random(secretLength)
 
-	return secret, s.store.createCode(ctx, HashOf(secret), code{
+	return secret, s.store.createCode(ctx, credentials.Hash(secret), code{
 		User: user, Client: asked.Client, RedirectURI: asked.RedirectURI, CodeChallenge: asked.CodeChallenge,
-		Grant: grant, Resource: asked.Resource, ExpiresAt: now(ctx).Add(codeLifetime),
+		Grant: grant, Resource: asked.Resource, ExpiresAt: dialect.Now(ctx).Add(codeLifetime),
 	})
 }
 
@@ -331,7 +324,7 @@ type ConsentOf func(resource string) (string, bool)
 // section 4.1.3), which must be the code's. The code is spent before its
 // checks, so a failed exchange uses it up.
 func (s *Server) Exchange(ctx context.Context, client *Client, secret, redirectURI, verifier, resource string, consentOf ConsentOf) (*Tokens, error) {
-	code, err := s.store.takeCode(ctx, HashOf(secret))
+	code, err := s.store.takeCode(ctx, credentials.Hash(secret))
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +333,7 @@ func (s *Server) Exchange(ctx context.Context, client *Client, secret, redirectU
 		return nil, invalidGrant("the code is invalid or was used")
 	case code.Client != client.ID:
 		return nil, invalidGrant("the code was issued to another client")
-	case !code.ExpiresAt.After(now(ctx)):
+	case !code.ExpiresAt.After(dialect.Now(ctx)):
 		return nil, invalidGrant("the code expired")
 	case code.RedirectURI != redirectURI:
 		return nil, invalidGrant("the redirect URI isn't the authorization request's")
@@ -362,7 +355,7 @@ func (s *Server) Exchange(ctx context.Context, client *Client, secret, redirectU
 // token's resource, which asked names again unless it's empty. One that is
 // used again revokes every token that client holds of its user.
 func (s *Server) Refresh(ctx context.Context, client *Client, secret string, scope ai.Grant, asked string, consentOf ConsentOf) (*Tokens, error) {
-	token, err := s.store.findToken(ctx, "refresh_token_hash", HashOf(secret))
+	token, err := s.store.findToken(ctx, "refresh_token_hash", credentials.Hash(secret))
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +368,7 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		return nil, invalidGrant("the refresh token was issued by another panel")
 	case token.RevokedAt != nil:
 		return nil, s.replayed(ctx, token)
-	case !token.isRefreshable(now(ctx)):
+	case !token.isRefreshable(dialect.Now(ctx)):
 		return nil, invalidGrant("the refresh token expired")
 	case asked != "" && asked != token.Resource:
 		return nil, InvalidTarget("the resource isn't the refresh token's")
@@ -415,7 +408,7 @@ func (s *Server) replayed(ctx context.Context, token *Token) error {
 // Revoke ends the access or the refresh token of client (RFC 7009). An
 // unknown token, or another client's, is no error.
 func (s *Server) Revoke(ctx context.Context, client *Client, secret string) error {
-	hashed := HashOf(secret)
+	hashed := credentials.Hash(secret)
 	for _, column := range []string{"token_hash", "refresh_token_hash"} {
 		token, err := s.store.findToken(ctx, column, hashed)
 		if err != nil {
@@ -488,18 +481,18 @@ func (s *Server) held(ctx context.Context, user string, client *Client, server, 
 }
 
 func mint(ctx context.Context, client *Client, grant ai.Grant, resource string, refresh bool) (newToken, *Tokens) {
-	at := now(ctx)
+	at := dialect.Now(ctx)
 	tokens := &Tokens{
 		AccessToken: str.Random(secretLength), TokenType: "Bearer",
 		ExpiresIn: int(accessTokenLifetime.Seconds()), Scope: grant.String(),
 	}
 	row := newToken{
-		client: client.ID, tokenHash: HashOf(tokens.AccessToken), grant: grant, resource: resource,
+		client: client.ID, tokenHash: credentials.Hash(tokens.AccessToken), grant: grant, resource: resource,
 		expiresAt: at.Add(accessTokenLifetime),
 	}
 	if refresh {
 		tokens.RefreshToken = str.Random(secretLength)
-		row.refreshTokenHash = new(HashOf(tokens.RefreshToken))
+		row.refreshTokenHash = new(credentials.Hash(tokens.RefreshToken))
 		row.refreshExpiresAt = new(at.Add(refreshTokenLifetime))
 	}
 

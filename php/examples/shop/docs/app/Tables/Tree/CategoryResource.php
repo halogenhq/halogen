@@ -37,7 +37,6 @@ final class CategoryResource extends Resource
     public function table(Columns $category): Table
     {
         return Table::make([TextColumn::make($category->name)])
-            ->withoutPagination()
             ->defaultSort($category->position)
             ->tree($category->parent);
     }

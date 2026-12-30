@@ -16,14 +16,13 @@
             "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge" },
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
             "response": {
                 "status": 200,
                 "component": "Halogen/Dashboard",
-                "go": {
-                    "replace": { "/props/panel/databaseNotifications/position": "topbar" },
-                    "note": "Go spells out the default bell position. The contract places the bell in the header when the position is absent."
-                },
                 "props": {
                     "panel": { "databaseNotifications": { "pollingInterval": 30000 }, "$etc": true },
                     "unreadDatabaseNotificationsCount": 1,

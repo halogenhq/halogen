@@ -6,9 +6,10 @@ import {
     type cardPlaces,
     isDateColumn,
     showsMark,
+    type RowState,
 } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { ActionsCell, useRows, type RowState } from '@/components/table/data-table-cells';
+import { ActionsCell, useRows } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import CardCell from './card-cell.vue';
 import DescriptionCell from './description-cell.vue';

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::broadcast::Broadcast;
-use laravel::time::ZonedDateTimeArithmetic;
+use laravel::time::ExactDuration;
 use serde_json::{Map, Value};
 
 use super::callback::{Argument, QueryClosure};
@@ -374,8 +374,8 @@ impl<M: 'static> Table<M> {
     ///
     /// When `interval` is shorter than a second.
     #[track_caller]
-    pub fn poll(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let interval = crate::time::exact(interval);
+    pub fn poll(mut self, interval: impl Into<ExactDuration>) -> Self {
+        let interval = *interval.into();
         assert!(
             interval >= Duration::from_secs(1),
             "a table can't poll more often than once a second"
@@ -386,7 +386,7 @@ impl<M: 'static> Table<M> {
 
     /// Lets each viewer pause the [polling](Self::poll) and resume it, from a switch above the
     /// list, which the browser keeps per user (D22): a moderator who reads a long comment stops the
-    /// queue from moving under them. The panel refuses to boot when the table doesn't poll.
+    /// queue from moving under them. A table that doesn't poll shows no switch.
     pub fn polling_toggle(mut self) -> Self {
         self.spec.poll_toggle = true;
         self
@@ -458,8 +458,8 @@ impl<M: 'static> Table<M> {
 
     /// How long the search input waits after the last keystroke before it searches: 500 ms by
     /// default.
-    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let debounce = crate::time::exact(debounce);
+    pub fn search_debounce(mut self, debounce: impl Into<ExactDuration>) -> Self {
+        let debounce = *debounce.into();
         self.spec.search_debounce = Some(debounce);
         self
     }
@@ -508,8 +508,9 @@ impl<M: 'static> Table<M> {
     /// Loads the list's records after its page, which paints at once with the table's frame and
     /// placeholders of its rows: for a list whose query is slow, such as one over a large table. The
     /// records, and what goes with them, arrive as deferred props in one request. A table widget of
-    /// the resource loads its records with the widget's own data either way. The boot refuses it on
-    /// a list that scrolls infinitely and on a relation manager's table.
+    /// the resource loads its records with the widget's own data either way. A list
+    /// that scrolls infinitely loads its first records with the page. The boot refuses it on a
+    /// relation manager's table.
     pub fn lazy_loaded(mut self) -> Self {
         self.spec.lazy_loaded = true;
         self
@@ -633,6 +634,11 @@ impl TableSpec {
                 }
             }
         }
+        let mut shows_related_translations = false;
+        for (position, column) in self.columns.iter().enumerate() {
+            shows_related_translations = shows_related_translations
+                || !hidden.contains(&position) && column.column().shows_related_translation().await;
+        }
         // A guest writes nothing, so the table offers them no action.
         let read_only = match &self.read_only {
             _ if user.is_none() => true,
@@ -655,6 +661,7 @@ impl TableSpec {
         Ok(TableAccess {
             hidden,
             filters,
+            shows_related_translations,
             read_only,
             expansion,
         })
@@ -665,6 +672,7 @@ impl TableSpec {
         let mut table = Self {
             columns: Vec::with_capacity(self.columns.len()),
             visibility_checked: true,
+            shows_related_translations: access.shows_related_translations,
             read_only: ReadOnly::Checked(access.read_only),
             expansion_access: access.expansion.clone(),
             ..self.clone()

@@ -1,9 +1,10 @@
 <script lang="ts">
     import type { Column } from '@halogenhq/core';
+    import type { RowState } from '@halogenhq/core/table';
     import { Part } from '@ui-sdk/svelte/primitive';
     import BoardCard from '@/components/table/data-table-board-card/board-card.svelte';
     import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
-    import { useRows, type RowState } from '@/components/table/data-table-cells';
+    import { useRows } from '@/components/table/data-table-cells';
     import { cn } from '@/lib/cn';
     import { useBoardPart } from './parts';
 

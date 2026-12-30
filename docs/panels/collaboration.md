@@ -1,13 +1,6 @@
 ---
 title: Collaboration
 description: Let your team write a text together, discuss a record or a page, and ask the assistant there.
-type: how-to
-related:
-  - panels/realtime
-  - panels/notifications
-  - forms/rich-editor
-  - resources/editing-records
-  - ai-and-api/assistant
 ---
 
 ## Introduction

@@ -54,6 +54,7 @@ final class ColorColumn extends Column
         return [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [
@@ -63,6 +64,7 @@ final class ColorColumn extends Column
         ];
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema($this->base($card), copyable: $this->isCopyable ?: Absent::Property, wrap: $this->wraps ?: Absent::Property);

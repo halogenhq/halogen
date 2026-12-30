@@ -1,5 +1,6 @@
 // `data-scrolled-start` and `data-scrolled-end` on `frame` show the shadows over the edges that `box` scrolls content
 // past. The scroll position is negative from the start in a right-to-left page.
+/** @internal */
 export function watchScrollEdges(
     frame: HTMLElement | null | undefined,
     box: HTMLElement | null | undefined,

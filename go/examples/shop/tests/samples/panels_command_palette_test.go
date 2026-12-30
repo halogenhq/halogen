@@ -34,7 +34,7 @@ func TestThePaletteOpensWithBothKeysAndWaits300Milliseconds(t *testing.T) {
 func TestThePanelRefusesAPaletteThatNothingOpens(t *testing.T) {
 	for _, panel := range []*halogen.Panel[models.User]{
 		shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).GlobalSearchKeyBindings(),
-		shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).GlobalSearchDebounce(6 * time.Second),
+		shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).GlobalSearchDebounce(-time.Second),
 	} {
 		err := panel.Check()
 		if err == nil {

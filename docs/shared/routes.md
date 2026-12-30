@@ -1,12 +1,6 @@
 ---
 title: Routes
 description: Find the endpoints of a panel, what each one answers, how it reports an error and how often you may call it.
-type: reference
-related:
-  - shared/page-props
-  - shared/records-and-queries
-  - shared/broadcasts
-  - shared/assistant-protocol
 ---
 
 ## Introduction

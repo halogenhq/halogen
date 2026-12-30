@@ -235,6 +235,16 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Whether the user reads the resource's table without its actions, for one that isn't a guest.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function isReadOnly(Resource $resource): bool
+    {
+        return ! $this->isGuest() && $this->table($resource)->isReadOnly;
+    }
+
+    /**
      * Whether the user sees a field or a column. Without a record, one that its policy decides for each record stays out.
      *
      * @param  Resource<*>  $resource

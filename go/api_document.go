@@ -9,9 +9,8 @@ import (
 	"maps"
 	"net/http"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
+	"go.laravel.com/str"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
@@ -397,8 +396,7 @@ func (d describedResource) action(name string, bulk bool) map[string]any {
 }
 
 func (d describedResource) relationship(relation, verb string) map[string]any {
-	first, size := utf8.DecodeRuneInString(verb)
-	operation := d.withParameters(d.operation("relationships."+relation+"."+verb, fmt.Sprintf("%c%s records of `%s`", unicode.ToUpper(first), verb[size:], relation)),
+	operation := d.withParameters(d.operation("relationships."+relation+"."+verb, fmt.Sprintf("%s records of `%s`", str.UpperFirst(verb), relation)),
 		pathParameter("key", "The record's key."))
 	keys := map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1}
 	if verb == "attach" {

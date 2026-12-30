@@ -1,12 +1,6 @@
 ---
 title: Testing and Shipping
 description: Test the store as each role, check its database and put it on a server.
-type: tutorial
-related:
-  - tutorial/actions-and-dashboard
-  - testing/index
-  - production/health-checks
-  - production/deployment
 ---
 
 ## Introduction
@@ -17,23 +11,23 @@ In the [last chapter](actions-and-dashboard.md) you finished the features of Sho
 
 You write four tests: the panel starts, each resource works, only open orders ship, and each role sees what it should.
 
+:::rust
+All four go in `tests/admin/`, which Cargo builds as [one test program](../testing/index.md#running-the-tests). When you add a file there, name it in `tests/admin/main.rs` too, as in `mod smoke;`. Cargo leaves out a file that `main.rs` doesn't name.
+:::
+
 :::go
 Your application's tests are in the `tests` directory, and its `New` function starts the application with an empty database. In the samples, replace `shop/docs/getting-started/tutorial/admin` with the path of your own `admin` package. Start each file in `tests` with `package tests`.
 :::
 
 :::php
-A new application runs its tests on SQLite in memory, so they leave your PostgreSQL database alone. Halogen's test helpers check each page against a JSON schema, and need a package for it:
-
-```sh
-composer require opis/json-schema --dev
-```
+A new application runs its tests on SQLite in memory, so they leave your PostgreSQL database alone.
 :::
 
 ### Checking that the panel starts
 
 The installer wrote this test for you. It fails if two parts of the panel don't fit together:
 
-::include[../../rust/examples/shop/tests/panel_boots.rs#getting-started/tutorial-ship/tests-1]{meta='title="tests/panel_boots.rs"'}
+::include[../../rust/examples/shop/tests/admin/panel_boots.rs#getting-started/tutorial-ship/tests-1]{meta='title="tests/admin/panel_boots.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial-ship/admin/panel_test.go#getting-started/tutorial-ship/tests-1]{meta='title="admin/panel_test.go"'}
 
@@ -41,7 +35,7 @@ The installer wrote this test for you. It fails if two parts of the panel don't 
 
 :::rust
 ```sh
-cargo test --test panel_boots
+cargo test --test admin panel_boots
 ```
 :::
 
@@ -61,7 +55,7 @@ php artisan test --filter=AdminPanelTest
 
 :rust[`assert_resource_smoke`]:go[`AssertResourceSmoke`]:php[`assertWorks`] opens the list, Create and Edit pages of a resource, and creates, edits and deletes a record as an admin. For the staff, it checks only that they are refused wherever the policy says no:rust[:]:go[:]:php[. Create the file with `php artisan make:test ResourcesTest --pest`:]
 
-::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial_ship.rs#getting-started/tutorial-ship/tests-2]{meta='title="tests/smoke.rs"'}
+::include[../../rust/examples/shop/docs/getting-started/tests/samples/tutorial_ship.rs#getting-started/tutorial-ship/tests-2]{meta='title="tests/admin/smoke.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial-ship/tests/smoke_test.go#getting-started/tutorial-ship/tests-2]{meta='title="tests/smoke_test.go"'}
 
@@ -69,7 +63,7 @@ php artisan test --filter=AdminPanelTest
 
 :::rust
 ```sh
-cargo test --test smoke
+cargo test --test admin smoke
 ```
 :::
 
@@ -93,7 +87,7 @@ Both roles may change the items of an order, :rust[so that line names no staff.]
 
 You wrote the rule about shipping yourself, so test it too. This file ships a pending order, tries to ship a delivered one, and ships a selection that holds one of each. :rust[The address uses the order's number, and the test then finds the order by its ID:]:go[The address uses the order's number, and the test then finds the order by its ID:]:php[Create it with `php artisan make:test MarkAsShippedTest --pest`:]
 
-::include[../../rust/examples/shop/tests/mark_as_shipped.rs#getting-started/tutorial-ship/tests-3]{meta='title="tests/mark_as_shipped.rs"'}
+::include[../../rust/examples/shop/tests/mark_as_shipped.rs#getting-started/tutorial-ship/tests-3]{meta='title="tests/admin/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial-ship/tests/mark_as_shipped_test.go#getting-started/tutorial-ship/tests-3]{meta='title="tests/mark_as_shipped_test.go"'}
 
@@ -101,7 +95,7 @@ You wrote the rule about shipping yourself, so test it too. This file ships a pe
 
 :::rust
 ```sh
-cargo test --test mark_as_shipped
+cargo test --test admin mark_as_shipped
 ```
 :::
 
@@ -121,7 +115,7 @@ php artisan test --filter=MarkAsShippedTest
 
 A snapshot is a file that holds the form, the table and the actions of a resource, as one role sees them. If a change shows a field to the wrong role, the file changes too, and you see it in review:rust[:]:go[:]:php[. Create one more test with `php artisan make:test OrderSnapshotTest --pest`:]
 
-::include[../../rust/examples/shop/tests/schema_snapshots.rs#getting-started/tutorial-ship/tests-4]{meta='title="tests/schema_snapshots.rs"'}
+::include[../../rust/examples/shop/tests/schema_snapshots.rs#getting-started/tutorial-ship/tests-4]{meta='title="tests/admin/schema_snapshots.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/tutorial-ship/tests/schema_test.go#getting-started/tutorial-ship/tests-4]{meta='title="tests/schema_test.go"'}
 
@@ -129,10 +123,10 @@ A snapshot is a file that holds the form, the table and the actions of a resourc
 
 :::rust
 ```sh
-cargo test --test schema_snapshots
+cargo test --test admin schema_snapshots
 ```
 
-The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/` and fails, so that you look at them. Run it again and it passes. Commit both files, and then run all your tests with `cargo test`.
+The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and then run all your tests with `cargo test`.
 :::
 
 :::go
@@ -140,7 +134,7 @@ The user decides what the snapshot holds, and the role only names the file. The 
 go test ./tests -run TestOrderSchema
 ```
 
-The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/testdata/snapshots/` and fails, so that you look at them. Run it again and it passes. Commit both files, and then run all your tests with `go test ./...`.
+The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/testdata/snapshots/`. Read them and commit them, and then run all your tests with `go test ./...`.
 :::
 
 :::php
@@ -148,14 +142,14 @@ The user decides what the snapshot holds, and the role only names the file. The 
 php artisan test --filter=OrderSnapshotTest
 ```
 
-The user decides what the snapshot holds, and the name that you pass only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/` and fails, so that you look at them. Run it again and it passes. Commit both files, and then run all your tests with `php artisan test`.
+The user decides what the snapshot holds, and the name that you pass only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and then run all your tests with `php artisan test`.
 :::
 
-When you change the resource on purpose, the test fails once more and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.
+When you change the resource on purpose, the test fails once and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.
 
 ## Checking the database
 
-The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database, and names the columns that need an index:
+The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database, and names the tables, columns and unique indexes that are missing:
 
 :::rust
 ```sh
@@ -175,7 +169,7 @@ php artisan halogen:doctor
 ```
 :::
 
-Counting a customer's orders gets slow without an index, and so does sorting products by price once the store has many. The doctor names the first kind right away, and the second when a table reaches 100,000 rows. Create a migration for both:
+Counting a customer's orders gets slow without an index once the store has many, and so does sorting products by price. The doctor names both kinds when a table reaches 100,000 rows. You already know that the store will grow, so create a migration for them:
 
 :::rust
 ```sh

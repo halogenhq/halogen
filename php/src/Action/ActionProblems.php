@@ -9,6 +9,7 @@ use Halogen\Action\Page as HeaderPage;
 use Halogen\Authorization\AbilityProblems;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\MisplacedColumn;
+use Halogen\Form\OptionSettings;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\Http\NoRecord;
@@ -108,11 +109,6 @@ final readonly class ActionProblems
         $neighbours = $resource->hasRecordNavigation() && $resource->recordStore() === null ? ['j' => 'opens the next record', 'k' => 'opens the previous record'] : [];
         $this->keys(DeclarationCheck::at($resource).": the View page's", $bound['viewHeaderActions()'] ?? [], $neighbours);
         $this->keys(DeclarationCheck::at($resource).": the edit page's", $bound['editHeaderActions()'] ?? [], [...$save, ...$neighbours]);
-        foreach ($bound['table() toolbarActions'] ?? [] as $action) {
-            if ($action->own() !== null && $action->own()->keyBindings !== []) {
-                $this->check->problems[] = DeclarationCheck::at($resource).": the toolbar's [{$action->name}] has a key binding, which runs nothing on a selection. Remove it.";
-            }
-        }
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -176,6 +172,9 @@ final readonly class ActionProblems
             $this->check->forms->form($at, $resource, $action->form, isModal: true);
         }
         foreach ($action->fields as $field) {
+            if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensTable) && ! $resource instanceof PageResource) {
+                $this->check->problems[] = "{$at}: [{$field->name()}] opens a table of its options, which only a field of a resource's form or of a relation manager's does. Drop tableSelect().";
+            }
             $this->check->fields->input($resource, "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]", $action->own()->input ?? NoInput::class, $action->fields, $field);
         }
         foreach ($action->footers as $footer) {

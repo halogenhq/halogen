@@ -161,16 +161,19 @@ final class Section extends Layout
         return $this;
     }
 
+    /** @internal */
     public function actions(): array
     {
         return [...$this->headerActions, ...$this->footerActions];
     }
 
+    /** @internal */
     public function recordActions(): array
     {
         return $this->headerActions;
     }
 
+    /** @internal */
     public function misuses(): array
     {
         return array_any($this->headerActions, fn (Item|string $action): bool => $action instanceof SaveSectionAction)
@@ -178,6 +181,7 @@ final class Section extends Layout
             : [];
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

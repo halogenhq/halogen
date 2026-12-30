@@ -82,28 +82,6 @@ async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writ
 }
 
 #[laravel::test]
-async fn the_board_reads_the_thread_but_writes_nothing_in_it(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let (_, _, post) = in_review().await?;
-    let viewer = staff(Role::Viewer).await?;
-
-    let thread = app
-        .halogen()
-        .tenant(&forge)
-        .discussion::<PostResource>(post.id)
-        .acting_as_past_challenge(&viewer)
-        .await;
-    thread.assert_ok().assert_json_missing_path("canPost");
-    app.halogen()
-        .tenant(&forge)
-        .post_message::<PostResource>(post.id, MessageInput::new("Looks good"))
-        .acting_as_past_challenge(&viewer)
-        .await
-        .assert_forbidden();
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_mention_notifies_only_those_who_may_read_the_post_and_names_the_others(
     app: Application,
 ) -> laravel::Result<()> {

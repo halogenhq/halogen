@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::auth::Authenticatable;
 use laravel::http::Request;
+use laravel::str::Str;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -15,7 +16,6 @@ use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
 use super::{items, names};
 use crate::events::FieldChange;
 use crate::form::OPTIONS_LIMIT;
-use crate::i18n::upper_first;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
@@ -652,7 +652,7 @@ fn row<U: PanelUser>(
     url: Option<String>,
 ) -> laravel::Result<ActivityRow> {
     let entry = timeline::entry(panel, entry, narrowing, opened, url)?;
-    let kind = entry.resource_label.as_deref().map(upper_first);
+    let kind = narrowing.map(|narrowing| Str::upper_first(narrowing.model_label.as_str()));
     let (record, record_kind) = match title.or_else(|| entry.record_key.clone()) {
         Some(record) => (Some(record), kind),
         None => (kind, None),
@@ -668,10 +668,10 @@ fn row<U: PanelUser>(
         record_key: entry.record_key.clone(),
         event: entry.event.clone(),
         label: match entry.batch_size {
-            Some(count) => panel
-                .trans_choice("activity.batch", count as usize)
+            Some(count @ 2..) => panel
+                .trans_choice("activity.with_others", count as usize - 1)
                 .replace(":label", &entry.label),
-            None => entry.label.clone(),
+            _ => entry.label.clone(),
         },
         entry,
     })

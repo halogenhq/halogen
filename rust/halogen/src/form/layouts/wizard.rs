@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::{
     Layout, LayoutChild, LayoutChildSpec, Shown, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, visibility,
+    children_restrictions, children_schema, children_steps, children_visibilities, hide_children, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::EntrySpec;
@@ -414,6 +414,14 @@ impl FormComponentSpec for WizardSpec<dyn FormComponentSpec> {
             .iter()
             .flat_map(|step| children_entries(&step.components))
             .collect()
+    }
+
+    fn visibilities(&self) -> Vec<&Visibility> {
+        let steps = self.steps.iter().flat_map(|step| {
+            let own = &step.shown.visibility;
+            [own].into_iter().chain(children_visibilities(&step.components))
+        });
+        [&self.shown.visibility].into_iter().chain(steps).collect()
     }
 
     fn form_actions(&self) -> Vec<&FormActionEntry> {

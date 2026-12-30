@@ -272,6 +272,70 @@ pub mod enum_partitions {
     }
 }
 
+pub mod trend_links {
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, User};
+    use halogen::widgets::{ChartWidget, Context, ListUrl, Trend, Widget};
+    #[derive(Widget)]
+    struct W;
+    impl Widget for W {
+        type User = User;
+        type Filters = ();
+        type Content = ChartWidget;
+        async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+            //#region widgets/charts/trend-links
+            let orders = context.scope::<Order>(Order::query());
+            let days = Trend::of(orders, Order::placed_at)
+                .last(14)
+                .url_with(|days| {
+                    ListUrl::<OrderResource>::new().filter(Order::placed_at, days)
+                })
+                .count()
+                .await?;
+            Ok(ChartWidget::bar().trend("Orders", &days))
+            //#endregion widgets/charts/trend-links
+        }
+    }
+}
+
+pub mod partition_links {
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Product, User};
+    use halogen::widgets::{ChartWidget, Context, ListUrl, Partition, Widget};
+    #[derive(Widget)]
+    struct W;
+    impl Widget for W {
+        type User = User;
+        type Filters = ();
+        type Content = ChartWidget;
+        async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+            //#region widgets/charts/partition-links
+            let products = context.scope::<Product>(Product::query());
+            let statuses = Partition::of(products, Product::status)
+                .url_with(|status| {
+                    ListUrl::<ProductResource>::new().filter(Product::status, status)
+                })
+                .count()
+                .await?;
+            Ok(ChartWidget::pie().partition("Products", &statuses))
+            //#endregion widgets/charts/partition-links
+        }
+    }
+}
+
+pub mod dataset_links {
+    use crate::admin::resources::OrderResource;
+    use halogen::widgets::{ChartWidget, Dataset, ListUrl};
+    pub fn chart() -> ChartWidget {
+        //#region widgets/charts/dataset-links
+        ChartWidget::bar().labels(["Pending", "Lost"]).dataset(
+            Dataset::new("Orders", [12.0, 3.0])
+                .urls([Some(ListUrl::<OrderResource>::new().tab("pending")), None]),
+        )
+        //#endregion widgets/charts/dataset-links
+    }
+}
+
 pub mod boolean_partitions {
     use crate::models::{Order, User};
     use halogen::widgets::{ChartWidget, Context, Partition, Widget};

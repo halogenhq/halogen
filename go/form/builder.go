@@ -221,7 +221,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 			problems = append(problems, fmt.Errorf("%s hold the type %s, which the data field of %s, of type %s, can't", what, block.items.item, element, dataField.Type))
 			continue
 		}
-		items, err := block.items.bind(what)
+		items, err := block.items.bind(probe, column.Column, what)
 		if err != nil {
 			problems = append(problems, err)
 			continue

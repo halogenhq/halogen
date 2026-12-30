@@ -1,14 +1,17 @@
 import { isBlankText } from './whitespace';
 
+/** @internal */
 export function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** @internal */
 export function sameJson(a: unknown, b: unknown): boolean {
     return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
 // By identity, so that a list picked anew from the same values counts as the same one.
+/** @internal */
 export function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
     return a.length === b.length && a.every((item, index) => Object.is(item, b[index]));
 }
@@ -19,10 +22,12 @@ export function sameValues(a: Record<string, unknown>, b: Record<string, unknown
 }
 
 // A list would come back as an object of its items, so a caller keeps it as a value of a record.
+/** @internal */
 export type KeptRecord = object & { [Symbol.iterator]?: never };
 
 // `previous` when `next` reads the same, and otherwise `next` with the values that stayed the same taken from
 // `previous`, so that what compares by identity sees only what changed.
+/** @internal */
 export function keepSame<T extends KeptRecord>(previous: T | undefined, next: T): T {
     if (!previous) return next;
     const keys = Object.keys(next) as (keyof T)[];
@@ -39,6 +44,7 @@ export function keepSame<T extends KeptRecord>(previous: T | undefined, next: T)
 export type KeyValuePair = [key: string, value: string];
 
 // A key-value field's pairs: a list's in its order, or an object's in the order of its keys.
+/** @internal */
 export function keyValuePairs(value: unknown): KeyValuePair[] {
     const entries = Array.isArray(value) ? value.filter(isPair) : isObject(value) ? Object.entries(value) : [];
     return entries.map(([key, text]) => [key, text == null ? '' : String(text)]);
@@ -46,6 +52,7 @@ export function keyValuePairs(value: unknown): KeyValuePair[] {
 
 // The value of the pairs that have a key, each key once with its last pair's value, at its first pair's place: a list
 // where the field keeps the pairs' order, and an object otherwise.
+/** @internal */
 export function keyValueOf(pairs: KeyValuePair[], ordered: boolean): KeyValuePair[] | Record<string, string> {
     const kept = new Map(pairs.filter(([key]) => !isBlankText(key)));
     return ordered ? [...kept] : Object.fromEntries(kept);

@@ -9,7 +9,8 @@ use serde_json::{Map, Value};
 use super::definition::{self, Words};
 use super::record_less::Runner;
 use super::run::{
-    RunInput, assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel, throttle, validated,
+    RunInput, assert_no_option_forms, assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel,
+    throttle, validated,
 };
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_not_builtin};
 use crate::activity_log::timeline::RunLabel;
@@ -89,6 +90,7 @@ impl<U: PanelUser> AnyPanelAction<U> {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;
         check_modal(A::NAME, definition.form.as_ref());
+        assert_no_option_forms(A::NAME, definition.form.as_ref());
         assert_no_uploads(A::NAME, definition.form.as_ref(), "the panel's actions");
         assert!(
             !definition.requires_version,

@@ -1,14 +1,6 @@
 ---
 title: Enums
 description: Give each value of an enum a label, a color, an icon and a description, and show them across the panel.
-type: how-to
-related:
-  - forms/select
-  - forms/toggle-buttons
-  - tables/text-column
-  - tables/filters
-  - panels/appearance
-filament: HasLabel
 ---
 
 ## Introduction
@@ -126,7 +118,7 @@ Here, the page of a customer shows how they may be contacted:
 ::include[../../php/examples/shop/docs/infolists/icon-entry.php#infolists/icon-entry/11]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::php
-An enum with `HasIcon` shows its icon in every badge too. If you only want the icon in some places, leave the interface out and pass the icons there using the `icons` method, as in `->icons(['shipped' => Icon::Truck])`.
+An enum with `HasIcon` shows its icons in every place that [reads the enum](#what-reads-an-enum), such as a badge. To leave them out of one place, call `withoutIcons` there, as in `TextColumn::enum($order->status)->badge()->withoutIcons()`. An icon column and an icon entry always show them.
 :::
 
 ## Adding descriptions

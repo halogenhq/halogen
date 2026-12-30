@@ -1,0 +1,168 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A beat holds its lead and its start in the join row between an editor and a section. The table shows them, and the attach's modal asks for them below its picker. A start that isn't a date is refused and attaches nothing. The beat that the modal attaches takes both, and the beat's edit form reads them and writes them back. An action whose picker opens no table has none, and a field that the beat's form lacks is refused.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/edit",
+                "query": { "relation": "categories" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:categories": {
+                        "records": {
+                            "data": [
+                                { "slug": "news", "lead_editor": true, "since": "2019-04-01", "$etc": true },
+                                { "slug": "tutorials", "lead_editor": false, "since": "2023-09-01", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "resource": {
+                            "table": {
+                                "columns": [
+                                    { "name": "name", "$etc": true },
+                                    { "name": "lead_editor", "$etc": true },
+                                    { "name": "since", "$etc": true }
+                                ],
+                                "headerActions": [
+                                    {
+                                        "name": "attach",
+                                        "schema": [
+                                            { "name": "records", "$etc": true },
+                                            { "name": "lead_editor", "$etc": true },
+                                            { "name": "since", "$etc": true }
+                                        ],
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/categories/actions/detach/fields/records/table",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/categories/fields/name/table",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/2/relations/categories/actions/attach",
+                "headers": { "Accept": "application/json" },
+                "json": { "records": ["7"], "since": "next spring" }
+            },
+            "response": { "status": 422, "json": { "errors": { "since": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/edit",
+                "query": { "relation": "categories" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:categories": {
+                        "records": {
+                            "data": [{ "slug": "news", "$etc": true }, { "slug": "tutorials", "$etc": true }],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/2/relations/categories/actions/attach",
+                "inertia": true,
+                "from": "/admin/forge/staff/2/edit?relation=categories",
+                "json": { "records": ["7"], "lead_editor": true, "since": "2026-12-01" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/2/edit?relation=categories" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/categories/tutorials",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "record": {
+                        "name": "Tutorials",
+                        "join_row": { "lead_editor": false, "since": "2023-09-01" },
+                        "version": { "$capture": "version" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/2/relations/categories/tutorials",
+                "inertia": true,
+                "from": "/admin/forge/staff/2/edit?relation=categories",
+                "json": {
+                    "name": "Tutorials",
+                    "slug": "tutorials",
+                    "join_row": { "lead_editor": true, "since": "2025-01-06" },
+                    "version": "{version}"
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/staff/2/edit?relation=categories" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/edit",
+                "query": { "relation": "categories" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:categories": {
+                        "records": {
+                            "data": [
+                                { "slug": "news", "lead_editor": true, "since": "2019-04-01", "$etc": true },
+                                { "slug": "tutorials", "lead_editor": true, "since": "2025-01-06", "$etc": true },
+                                { "slug": "opinion", "lead_editor": true, "since": "2026-12-01", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

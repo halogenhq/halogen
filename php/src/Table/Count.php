@@ -27,16 +27,19 @@ final class Count extends Summarizer
         return $this;
     }
 
+    /** @internal */
     public function kind(): SummaryKind
     {
         return SummaryKind::Count;
     }
 
+    /** @internal */
     public function accepts(): array
     {
         return [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         $schema = parent::toSchema();

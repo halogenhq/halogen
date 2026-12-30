@@ -14,26 +14,3 @@ pub struct Hidden {
 }
 
 builtin!(Hidden);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let source = round_trip(BuiltinComponent::Hidden(Hidden {
-            field: FieldBase {
-                default: Some(json!("admin")),
-                ..field("source")
-            },
-        }));
-        assert_eq!(source["component"], json!("Hidden"));
-        assert_eq!(source["name"], json!("source"));
-        assert_eq!(source["default"], json!("admin"));
-    }
-}

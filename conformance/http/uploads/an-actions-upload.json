@@ -1,0 +1,108 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An organiser uploads a deck for the Upload slides action of a meetup. The upload names its action, and its token serves that action alone: the meetup's own form, whose field takes the same files, refuses it, and the action refuses the form's. A viewer, who may not run the action, sends no file, an action without the field, or one that isn't there, has none to take, and the field refuses what isn't a PDF.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "meetups", "record": "6", "action": "upload-slides", "field": "slides" },
+                "headers": { "Accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } }
+            },
+            "response": { "status": 200, "json": { "token": { "$capture": "actions" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6",
+                "json": {
+                    "title": "Rust night",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "slides": ["{actions}"],
+                    "reserved_seats": 0,
+                    "capacity": 80
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "slides": ["Slide trình bày đã chọn không hợp lệ."] }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "meetups", "record": "6", "field": "slides" },
+                "headers": { "Accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } }
+            },
+            "response": { "status": 200, "json": { "token": { "$capture": "forms" } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/actions/upload-slides",
+                "json": { "slides": ["{forms}"] }
+            },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "slides": ["Slide trình bày đã chọn không hợp lệ."] }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "slides": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "meetups", "record": "6", "action": "upload-slides", "field": "slides" },
+                "headers": { "Accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } },
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "meetups", "record": "6", "action": "edit", "field": "slides" },
+                "headers": { "Accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "meetups", "record": "6", "action": "publish", "field": "slides" },
+                "headers": { "Accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "meetups", "record": "6", "action": "upload-slides", "field": "slides" },
+                "headers": { "Accept": "application/json" },
+                "files": { "file": { "name": "photo.png", "width": 16, "height": 16 } }
+            },
+            "response": { "status": 422, "json": { "errors": { "file": "$any" }, "$etc": true } }
+        }
+    ]
+}

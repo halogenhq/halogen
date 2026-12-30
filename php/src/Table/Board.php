@@ -18,6 +18,7 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Support\EnumLabels;
 use Halogen\Support\EnumLooks;
+use Halogen\Support\WithoutIcons;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,8 @@ use Illuminate\Support\Arr;
  */
 final class Board
 {
+    use WithoutIcons;
+
     /** @var array<string> */
     private array $labels = [];
 

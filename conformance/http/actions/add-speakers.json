@@ -1,0 +1,188 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator adds speakers to a meetup from its row, in a slide-over that a click beside it leaves open, since a lineup is costly to type again. The items are validated by their own form, each error at its item's path, and a refused run adds nobody. A run keeps the fields that the item's form holds and no other. A viewer's row doesn't offer it, and their run is refused. A selection leaves out the meetups that they may not change, and says so.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[upcoming]": "0" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "recordActions": {
+                                "$contains": [
+                                    {
+                                        "name": "add-speakers",
+                                        "slideOver": true,
+                                        "withoutClosingByClickingAway": true,
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "recordActions": { "1": { "add-speakers": { "$etc": true }, "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "speakers": [{ "$etc": true }, { "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/1/actions/add-speakers",
+                "json": {
+                    "speakers": [
+                        { "name": "Corro", "topic": "Rust", "minutes": 30 },
+                        { "name": "", "topic": "Rust", "minutes": 1 }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "speakers.1.name": "$any", "speakers.1.minutes": "$any" }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/1/actions/add-speakers",
+                "inertia": true,
+                "from": "/admin/forge/meetups",
+                "json": {
+                    "speakers": [
+                        {
+                            "name": "Corro",
+                            "topic": "Rust",
+                            "minutes": 30,
+                            "email": "corro@example.com",
+                            "keynote": true
+                        }
+                    ]
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/1/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "speakers": [
+                            { "$etc": true },
+                            { "$etc": true },
+                            {
+                                "name": "Corro",
+                                "topic": "Rust",
+                                "minutes": 30,
+                                "email": null,
+                                "keynote": false,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [{ "status": "success", "title": "Đã thêm diễn giả", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[upcoming]": "0" },
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordActions": { "1": { "add-speakers": "$absent", "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/1/actions/add-speakers",
+                "persona": "viewer",
+                "json": { "speakers": [{ "name": "Corro", "topic": "Rust", "minutes": 30 }] }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/bulk-actions/add-speakers-to-selected",
+                "persona": "viewer",
+                "inertia": true,
+                "from": "/admin/forge/meetups",
+                "json": {
+                    "keys": ["1"],
+                    "input": { "speakers": [{ "name": "Corro", "topic": "Rust", "minutes": 30 }] }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "persona": "viewer",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": {
+                    "toasts": [{ "status": "danger", "title": "Not every meetup got the speakers", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "speakers": [{ "$etc": true }, { "$etc": true }, { "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

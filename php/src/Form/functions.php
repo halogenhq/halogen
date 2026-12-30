@@ -17,3 +17,14 @@ function field(Column $column): FieldValue
 {
     return new FieldValue($column);
 }
+
+/**
+ * The live value of a field of the form around an item, which a condition or the options of the item's field read. Add
+ * `outer()` for each form further out.
+ *
+ * @param  Column<Model|Input, mixed>  $column
+ */
+function outerField(Column $column): FieldValue
+{
+    return (new FieldValue($column))->outer();
+}

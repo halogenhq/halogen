@@ -58,26 +58,31 @@ final class SelectConstraint extends Constraint
         return $this;
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...($this->options !== [] ? [] : [$this->isOfEnum ? 'needs a column that the model casts to a backed enum' : 'has no options()'])];
     }
 
+    /** @internal */
     protected function kind(): QueryConstraintKind
     {
         return QueryConstraintKind::Select;
     }
 
+    /** @internal */
     protected function known(): array
     {
         return [QueryOperator::Is];
     }
 
+    /** @internal */
     protected function choices(): array
     {
         return array_map(fn (string $label, int|string $value): SelectOption => new SelectOption($label, (string) $value), array_values($this->options), array_keys($this->options));
     }
 
+    /** @internal */
     protected function comparison(QueryOperator $operator, array $values): ?Closure
     {
         $name = $this->name();

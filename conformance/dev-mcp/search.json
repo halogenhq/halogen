@@ -1,57 +1,16 @@
 {
-    "description": "How `search-docs` and `read-doc` answer, over the small docs in `pages`, which have the shape of the docs copy that `scripts/docs.mjs` writes.\n\nWords are runs of ASCII letters and digits in lowercase, split first between a lowercase letter or a digit and an uppercase letter, so `TextInput` holds `text` and `input`. A word longer than three characters that ends in one `s` loses it.\n\nA section's place for a word is 6 when its page's path or title holds the word, plus 4 when its heading does, plus how often its Markdown does, up to 3. The word's rarity is the number of bits of the count of the docs' sections divided by the count of those that hold the word anywhere, rounded down. A section's score is the sum over the query's distinct words of rarity times place, times the number of those words that it holds. The best scores come first, equal scores keep the docs' order, a page gives at most three sections, and a search at most ten.\n\nAn excerpt is the section's Markdown with each run of whitespace as one space. One longer than 300 characters is cut: it starts at the first space-separated word that begins no more than 60 characters before the first of the query's words, or at the start, and ends at the last space within 300 characters from there, with `…` at each cut end.\n\nA page reads as its sections, each under its heading, with an empty line between blocks. A heading matches without regard to case, and brings the sections under it.\n\nEach item of `cases` is a tool call on those docs with its whole answer, or its error.",
-    "pages": [
-        {
-            "page": "resources/relation-managers",
-            "title": "Related records",
-            "sections": [
-                {
-                    "depth": 1,
-                    "heading": "Related records",
-                    "markdown": "Edit the records of a relation under their owner."
-                },
-                {
-                    "depth": 2,
-                    "heading": "Declare the manager",
-                    "markdown": "List it in `relation_managers`.\n\n```rs\nmanagers.add::<Comments>()\n```"
-                },
-                { "depth": 3, "heading": "Label its tab", "markdown": "The tab reads the manager's label." },
-                { "depth": 2, "heading": "Count the records", "markdown": "A badge shows how many there are." }
-            ]
-        },
-        {
-            "page": "forms/text-input",
-            "title": "TextInput",
-            "sections": [
-                { "depth": 1, "heading": "TextInput", "markdown": "One line of text." },
-                {
-                    "depth": 2,
-                    "heading": "Unique values",
-                    "markdown": "`unique()` checks the address against the other records."
-                },
-                {
-                    "depth": 2,
-                    "heading": "Long text",
-                    "markdown": "A paragraph goes in a Textarea, which grows with what its reader writes and wraps each line at the width of the form, so nobody scrolls sideways to read the end of a sentence. Here a placeholder shows an example of the text before anything is written, and the helper text under the box says what the paragraph is for, how long it may be and where the panel shows it once the record is saved and its page opens again."
-                }
-            ]
-        },
-        {
-            "page": "shared/glossary",
-            "title": "Glossary",
-            "sections": [
-                { "depth": 1, "heading": "Glossary", "markdown": "The words of the docs." },
-                {
-                    "depth": 2,
-                    "heading": "Terms",
-                    "markdown": "A relation manager edits a relation's records. An address is a URL."
-                }
-            ]
-        }
-    ],
+    "description": "How `search-docs` and `read-doc` answer, over the small docs in `files`, which are what `scripts/docs.mjs` writes for a package: `README.md` lists the pages, and each page is a Markdown file.\n\nEach line of `README.md` that starts with `- [` links a page, in the docs' order: its file stands between the first `](` and the `)` after it. A page is its file's path without `.md`, and without `/index` at its end.\n\nA line of a page with one to six `#`, a space and text starts a section, unless a fence is open. The first one is the page's title. A line that starts with three or more backticks, whatever its indent, opens a fence, and the next line of nothing but at least as many closes it. A section's Markdown is the lines up to the next section, without the space around them.\n\nWords are runs of ASCII letters and digits in lowercase, split first between a lowercase letter or a digit and an uppercase letter, so `TextInput` holds `text` and `input`. In the docs, such a name is one more word, `textinput`, that starts where its first one does. A word longer than three characters that ends in one `s` loses it.\n\nA section's place for a word is 6 when its page's path or title holds the word, plus 4 when its heading does, plus how often its Markdown does, up to 3. The word's rarity is the number of bits of the count of the docs' sections divided by the count of those that hold the word anywhere, rounded down. A section's score is the sum over the query's distinct words of rarity times place, times the number of those words that it holds, and doubled outside `shared/`, which is for the authors of renderers, and the guides under `prologue/upgrade/`. The best scores come first, equal scores keep the docs' order, a page gives at most three sections, and a search at most ten.\n\nAn excerpt is the section's Markdown with each run of whitespace as one space. One longer than 300 characters is cut: it starts at the first space-separated word that begins no more than 60 characters before the first of the query's words, or at the start, and ends at the last space within 300 characters from there, with `…` at each cut end.\n\nA page reads as its sections, each under its heading, with an empty line between blocks. A heading matches without regard to case, and brings the sections under it.\n\nEach item of `cases` is a tool call on those docs with its whole answer, or its error.",
+    "files": {
+        "README.md": "# Halogen\n\nThe docs of this version.\n\n## Prologue\n\n- [Upgrade to 0.9](prologue/upgrade/0-9.md): Move a panel (with its forms) to 0.9.\n\n## Resources\n\n- [Related records](resources/relation-managers.md): Edit the records of a relation under their owner.\n\n## Forms\n\n- [TextInput](forms/text-input.md): One line of text.\n\n## Glossary\n\n- [Glossary](glossary/index.md): The words of the docs.\n\n## Building a Renderer\n\n- [Schema](shared/schema.md): What a backend sends.\n",
+        "prologue/upgrade/0-9.md": "# Upgrade to 0.9\n\nMove a panel (with its forms) to 0.9.\n\n## Renaming the unique rule\n\n`distinct()` is `unique()`. Write `unique()` in each form that has a unique field.\n",
+        "resources/relation-managers.md": "# Related records\n\nEdit the records of a relation under their owner.\n\n## Declare the manager\n\nList it in `relation_managers`.\n\n```rs\nmanagers.add::<Comments>()\n```\n\n### Label its tab\n\nThe tab reads the manager's label.\n\n## Count the records\n\nA badge shows how many there are.\n\n````md\n```sh\n# Counts them again\n```\n\n# Not a section\n````\n",
+        "forms/text-input.md": "# TextInput\n\nOne line of text.\n\n## Unique values\n\n`unique()` checks the address against the other records.\n\n## Long text\n\nA paragraph goes in a Textarea, which grows with what its reader writes and wraps each line at the width of the form, so nobody scrolls sideways to read the end of a sentence. Here a placeholder shows an example of the text before anything is written, and the helper text under the box says what the paragraph is for, how long it may be and where the panel shows it once the record is saved and its page opens again.\n",
+        "glossary/index.md": "# Glossary\n\nThe words of the docs.\n\n## Terms\n\nA relation manager edits a relation's records. An address is a URL.\n",
+        "shared/schema.md": "# Schema\n\nWhat a backend sends.\n\n## Tabs\n\nA relation manager is a table of its own.\n"
+    },
     "cases": [
         {
-            "description": "A page named for the words comes first, with three of its four sections, then the glossary.",
+            "description": "A page named for the words comes first, with three of its four sections, then the glossary, and a page for the authors of renderers last.",
             "tool": "search-docs",
             "arguments": { "query": "relation manager" },
             "answer": {
@@ -75,10 +34,16 @@
                         "excerpt": "The tab reads the manager's label."
                     },
                     {
-                        "page": "shared/glossary",
+                        "page": "glossary",
                         "title": "Glossary",
                         "heading": "Terms",
                         "excerpt": "A relation manager edits a relation's records. An address is a URL."
+                    },
+                    {
+                        "page": "shared/schema",
+                        "title": "Schema",
+                        "heading": "Tabs",
+                        "excerpt": "A relation manager is a table of its own."
                     }
                 ]
             }
@@ -106,6 +71,60 @@
                         "title": "TextInput",
                         "heading": "Long text",
                         "excerpt": "…of a sentence. Here a placeholder shows an example of the text before anything is written, and the helper text under the box says what the paragraph is for, how long it may be and where the panel shows it once the record is saved and its page opens again."
+                    },
+                    {
+                        "page": "prologue/upgrade/0-9",
+                        "title": "Upgrade to 0.9",
+                        "heading": "Renaming the unique rule",
+                        "excerpt": "`distinct()` is `unique()`. Write `unique()` in each form that has a unique field."
+                    }
+                ]
+            }
+        },
+        {
+            "description": "A builder's name in lowercase is one word.",
+            "tool": "search-docs",
+            "arguments": { "query": "textinput" },
+            "answer": {
+                "matches": [
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "TextInput",
+                        "excerpt": "One line of text."
+                    },
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Unique values",
+                        "excerpt": "`unique()` checks the address against the other records."
+                    },
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Long text",
+                        "excerpt": "A paragraph goes in a Textarea, which grows with what its reader writes and wraps each line at the width of the form, so nobody scrolls sideways to read the end of a sentence. Here a placeholder shows an example of the text before anything is written, and the helper text under the box says what the…"
+                    }
+                ]
+            }
+        },
+        {
+            "description": "A page beats an upgrade guide that holds the word more often.",
+            "tool": "search-docs",
+            "arguments": { "query": "unique" },
+            "answer": {
+                "matches": [
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Unique values",
+                        "excerpt": "`unique()` checks the address against the other records."
+                    },
+                    {
+                        "page": "prologue/upgrade/0-9",
+                        "title": "Upgrade to 0.9",
+                        "heading": "Renaming the unique rule",
+                        "excerpt": "`distinct()` is `unique()`. Write `unique()` in each form that has a unique field."
                     }
                 ]
             }
@@ -138,7 +157,7 @@
                         "excerpt": "`unique()` checks the address against the other records."
                     },
                     {
-                        "page": "shared/glossary",
+                        "page": "glossary",
                         "title": "Glossary",
                         "heading": "Terms",
                         "excerpt": "A relation manager edits a relation's records. An address is a URL."
@@ -186,7 +205,7 @@
             "answer": {
                 "page": "resources/relation-managers",
                 "title": "Related records",
-                "markdown": "# Related records\n\nEdit the records of a relation under their owner.\n\n## Declare the manager\n\nList it in `relation_managers`.\n\n```rs\nmanagers.add::<Comments>()\n```\n\n### Label its tab\n\nThe tab reads the manager's label.\n\n## Count the records\n\nA badge shows how many there are."
+                "markdown": "# Related records\n\nEdit the records of a relation under their owner.\n\n## Declare the manager\n\nList it in `relation_managers`.\n\n```rs\nmanagers.add::<Comments>()\n```\n\n### Label its tab\n\nThe tab reads the manager's label.\n\n## Count the records\n\nA badge shows how many there are.\n\n````md\n```sh\n# Counts them again\n```\n\n# Not a section\n````"
             }
         },
         {
@@ -208,8 +227,8 @@
         {
             "description": "No section under that heading.",
             "tool": "read-doc",
-            "arguments": { "page": "shared/glossary", "heading": "Names" },
-            "error": "`shared/glossary` has no section `Names`. Its sections: Glossary; Terms."
+            "arguments": { "page": "glossary", "heading": "Names" },
+            "error": "`glossary` has no section `Names`. Its sections: Glossary; Terms."
         }
     ]
 }

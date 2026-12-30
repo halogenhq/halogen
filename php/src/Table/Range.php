@@ -15,11 +15,13 @@ final class Range extends Summarizer
         return new self;
     }
 
+    /** @internal */
     public function kind(): SummaryKind
     {
         return SummaryKind::Range;
     }
 
+    /** @internal */
     public function accepts(): array
     {
         return [ValueKind::Text, ValueKind::Number, ValueKind::Date];

@@ -1,6 +1,6 @@
 use crate::support::User;
 use halogen::form::{Form, TextInput};
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{Table, TextColumn};
 use laravel::auth::policy;
 use laravel::model::model;
 use laravel::time::Timestamp;
@@ -50,8 +50,6 @@ impl halogen::ResourceHooks for LabelResource {
     fn table(table: Table<Label>) -> Table<Label> {
         table
             .columns((TextColumn::new(Label::name),))
-            .without_pagination()
-            .default_sort(Label::order_column, SortDirection::Asc)
             .reorderable(Label::order_column)
     }
 }

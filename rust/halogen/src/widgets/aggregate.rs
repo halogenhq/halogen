@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::marker::PhantomData;
 
 use laravel::db::{AssertSqlSafe, Builder, Condition, Decode, Driver, Expr, Row, col};
@@ -8,14 +9,15 @@ use laravel::time::{Span, Timestamp, ToSpan, Weekday, ZonedDateTime, civil};
 use serde::Serialize;
 use serde_json::Value;
 
+use super::stats::{ListLink, ListUrl};
 use super::{Context, Stat, Widget};
-use crate::HasOptions;
 use crate::form::to_wire;
 use crate::i18n::{self, Label};
 use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text};
 use crate::resource::ModelQuery;
 use crate::resource::{BoxFuture, Labels};
 use crate::schema::{Interval, StatComparison, StatRange};
+use crate::{HasOptions, ModelResource};
 
 /// A column type that a [`Stat`], a [`Trend`] or a [`Partition`] can add up, average, or take the
 /// smallest or largest value of: an integer, a float or a `Decimal`, or an `Option` of one.
@@ -262,14 +264,16 @@ pub trait Aggregates: HasQuery {
     fn trend(query: Self::Query, aggregate: Aggregate, buckets: Buckets) -> BoxFuture<'static, Vec<TrendRow>>;
 
     /// The value of `aggregate` over `query`'s rows per value of their `column`, a key of the related
-    /// model that `labels` names, as one `GROUP BY` that joins the related model: each group's label
-    /// and value, in the order of the labels. A row without a related record is left out.
+    /// model that `labels` names, as one `GROUP BY` that joins the related model: each group's key,
+    /// which `key` reads, its label and its value, in the order of the labels. A row without a related
+    /// record is left out.
     fn partition(
         query: Self::Query,
         aggregate: Aggregate,
         column: &'static str,
+        key: fn(&Row, usize) -> laravel::Result<Value>,
         labels: PartitionLabels,
-    ) -> BoxFuture<'static, Vec<(String, f64)>>;
+    ) -> BoxFuture<'static, Vec<(Value, String, f64)>>;
 
     /// The value of `aggregate` over `query`'s rows per value of their `column`, as one `GROUP BY`:
     /// each value that the rows hold, as a `K` that reads `null` (an `Option`), in no order.
@@ -349,40 +353,38 @@ impl<M: Model> Aggregates for M {
         query: Builder<M>,
         aggregate: Aggregate,
         column: &'static str,
+        key: fn(&Row, usize) -> laravel::Result<Value>,
         labels: PartitionLabels,
-    ) -> BoxFuture<'static, Vec<(String, f64)>> {
+    ) -> BoxFuture<'static, Vec<(Value, String, f64)>> {
         let table = M::META.table;
-        let key = col(format!("{table}.{column}"));
+        let held = col(format!("{table}.{column}"));
         let label = col(format!("{}.{}", labels.table, labels.column));
         let related = col(format!("{}.{}", labels.table, labels.key));
-        let exact = is_exact_average(aggregate);
         let (value, count) = measured(table, aggregate);
         Box::pin(async move {
-            let query = query
+            let rows = query
                 .unordered()
-                .select_column(key.clone())
-                .join(labels.table, related.eq(key.clone()))
-                .group_by([key, label.clone()])
-                .order_by(label.clone().asc());
-            let groups = match aggregate.number {
-                Number::Float => groups::<f64>(query, label, value, count)
-                    .await?
-                    .into_iter()
-                    .map(|(label, value, _)| (label, value.unwrap_or_default()))
-                    .collect(),
-                Number::Integer | Number::Decimal => groups::<Decimal>(query, label, value, count)
-                    .await?
-                    .into_iter()
-                    .map(|(label, value, count)| {
-                        if exact {
-                            (label, to_f64(decimal_average(value, count)))
-                        } else {
-                            (label, to_f64(value))
-                        }
-                    })
-                    .collect(),
-            };
-            Ok(groups)
+                .select_column(held.clone())
+                .join(labels.table, related.eq(held.clone()))
+                .select((
+                    held.clone().alias("key"),
+                    label.clone().alias("label"),
+                    value.alias("aggregate"),
+                    count.alias("rows"),
+                ))
+                .group_by([held, label.clone()])
+                .order_by(label.asc())
+                .into_query()
+                .select()
+                .await?;
+            rows.iter()
+                .map(|row| {
+                    let label = row.try_get::<Option<String>>(1)?.unwrap_or_default();
+                    let count = row.try_get::<Option<i64>>(3)?.unwrap_or_default();
+                    let (value, _) = read_measure(row, 2, aggregate, count)?;
+                    Ok((key(row, 0)?, label, value))
+                })
+                .collect()
         })
     }
 
@@ -738,22 +740,6 @@ fn position(driver: Driver, index: usize) -> Expr {
     laravel::db::expr(laravel::db::raw!(AssertSqlSafe(sql)))
 }
 
-async fn groups<T: Decode + Send + 'static>(
-    query: Builder,
-    label: Expr,
-    value: Expr,
-    count: Expr,
-) -> laravel::Result<Vec<(String, Option<T>, i64)>> {
-    let rows: Vec<(Option<String>, Option<T>, Option<i64>)> = query
-        .select((label.alias("label"), value.alias("aggregate"), count.alias("rows")))
-        .get()
-        .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(label, value, count)| (label.unwrap_or_default(), value, count.unwrap_or_default()))
-        .collect())
-}
-
 /// The aggregates of a query's rows that a [`Stat`] shows, which [`Stat::of`] starts: its label,
 /// comparison and ranges, then the aggregate as the terminal call, which runs it:
 /// `Stat::of(Order::query()).label("Revenue").sum(Order::total).await?`.
@@ -1070,6 +1056,7 @@ pub struct Trend<M: HasQuery> {
     interval: Interval,
     week_start: Weekday,
     range: Range,
+    link: Option<LinkOf>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -1100,6 +1087,7 @@ pub struct TrendValue {
     pub aggregate: f64,
     /// Whether the bucket is still in progress, as today's is.
     pub partial: bool,
+    pub(super) link: Option<ListLink>,
 }
 
 impl TrendValue {
@@ -1110,6 +1098,7 @@ impl TrendValue {
             interval,
             aggregate,
             partial: false,
+            link: None,
         }
     }
 
@@ -1140,6 +1129,7 @@ impl<M: Aggregates> Trend<M> {
             interval: Interval::Day,
             week_start: Weekday::Monday,
             range: Range::Last(30),
+            link: None,
             model: PhantomData,
         }
     }
@@ -1166,6 +1156,16 @@ impl<M: Aggregates> Trend<M> {
     /// those days.
     pub fn between(mut self, from: civil::Date, to: civil::Date) -> Self {
         self.range = Range::Between(from.min(to), from.max(to));
+        self
+    }
+
+    /// Links each value to the list that `url` returns for its bucket, which a chart opens for a user
+    /// who may see that list. `url` takes the bucket's days as a [`DateFilter`](crate::table::DateFilter)
+    /// does, as `2026-12-01..2026-12-07`, or for a minute or an hour, its times, as
+    /// `2026-12-01T09:00..2026-12-01T09:59`, which a filter with a time takes:
+    /// `.url_with(|days| ListUrl::<PostResource>::new().filter(Post::created_at, days))`.
+    pub fn url_with<R: ModelResource>(mut self, url: impl Fn(&str) -> ListUrl<R> + Send + Sync + 'static) -> Self {
+        self.link = Some(link_of(url));
         self
     }
 
@@ -1218,13 +1218,20 @@ impl<M: Aggregates> Trend<M> {
             interval,
             week_start,
             range,
+            link,
             ..
         } = self;
         let calendar = Calendar { interval, week_start };
         Box::pin(async move {
             let span = calendar.span(range, date, moment)?;
             let rows = M::trend(query, aggregate, span.buckets()).await?;
-            span.fill(aggregate.function, &rows)
+            let mut values = span.fill(aggregate.function, &rows)?;
+            if let Some(link) = link {
+                for (value, days) in values.iter_mut().zip(span.filters()?) {
+                    value.link = Some(link(&days));
+                }
+            }
+            Ok(values)
         })
     }
 }
@@ -1387,6 +1394,31 @@ impl CalendarSpan {
         Ok(self.calendar.start(at))
     }
 
+    // What a date filter takes to keep the rows of each bucket.
+    fn filters(&self) -> laravel::Result<Vec<String>> {
+        let mut filters = Vec::new();
+        let mut start = self.from;
+        while start < self.to {
+            let next = self.calendar.next(start)?;
+            filters.push(self.filter(start, next)?);
+            start = next;
+        }
+        Ok(filters)
+    }
+
+    // The first and the last day from `start` to `next`, or the first and the last minute.
+    fn filter(&self, start: civil::DateTime, next: civil::DateTime) -> laravel::Result<String> {
+        let until = next.min(self.to);
+        if !self.calendar.is_exact() {
+            return Ok(format!("{}..{}", start.date(), until.date().yesterday()?));
+        }
+        let shown = |at: civil::DateTime| -> laravel::Result<_> {
+            let at = self.zone.to_datetime(self.clock.to_timestamp(at)?);
+            Ok(at.strftime("%Y-%m-%dT%H:%M"))
+        };
+        Ok(format!("{}..{}", shown(start)?, shown(until.checked_sub(1.minute())?)?))
+    }
+
     // Every bucket, with the value of its `rows`.
     fn fill(&self, function: Function, rows: &[TrendRow]) -> laravel::Result<Vec<TrendValue>> {
         let starts = rows
@@ -1406,6 +1438,7 @@ impl CalendarSpan {
                 interval: self.calendar.interval,
                 aggregate: combine(function, bucket),
                 partial: start <= self.now && self.now < next,
+                link: None,
             });
             start = next;
         }
@@ -1495,6 +1528,7 @@ pub struct Partition<M: HasQuery, K, L = ()> {
     column: &'static str,
     key: PhantomData<fn() -> K>,
     labels: L,
+    link: Option<LinkOf>,
 }
 
 impl<M: HasQuery, K, L> std::fmt::Debug for Partition<M, K, L> {
@@ -1514,6 +1548,7 @@ pub struct PartitionValue {
     pub label: String,
     /// The aggregate's value over the group's rows.
     pub aggregate: f64,
+    pub(super) link: Option<ListLink>,
 }
 
 impl PartitionValue {
@@ -1522,6 +1557,7 @@ impl PartitionValue {
         Self {
             label: label.into(),
             aggregate,
+            link: None,
         }
     }
 }
@@ -1535,6 +1571,7 @@ impl<M: Aggregates, K> Partition<M, K> {
             column: column.name(),
             key: PhantomData,
             labels: (),
+            link: None,
         }
     }
 
@@ -1556,11 +1593,23 @@ impl<M: Aggregates, K> Partition<M, K> {
                 key: R::key(),
                 column: label.name(),
             },
+            link: self.link,
         }
     }
 }
 
-impl<M: Aggregates, K> Partition<M, K, PartitionLabels> {
+impl<M: Aggregates, K, L> Partition<M, K, L> {
+    /// Links each value to the list that `url` returns for its group, which a chart opens for a user
+    /// who may see that list. `url` takes the group's value as a filter does, an option's or a related
+    /// record's key: `.url_with(|status| ListUrl::<PostResource>::new().filter(Post::status, status))`.
+    /// "Other" leads nowhere.
+    pub fn url_with<R: ModelResource>(mut self, url: impl Fn(&str) -> ListUrl<R> + Send + Sync + 'static) -> Self {
+        self.link = Some(link_of(url));
+        self
+    }
+}
+
+impl<M: Aggregates, K: Decode + Serialize + Send + 'static> Partition<M, K, PartitionLabels> {
     /// The number of the query's rows per group.
     pub fn count(self) -> BoxFuture<'static, Vec<PartitionValue>> {
         self.run(Aggregate::count())
@@ -1603,12 +1652,17 @@ impl<M: Aggregates, K> Partition<M, K, PartitionLabels> {
     }
 
     fn run(self, aggregate: Aggregate) -> BoxFuture<'static, Vec<PartitionValue>> {
-        let groups = M::partition(self.query, aggregate, self.column, self.labels);
+        let groups = M::partition(self.query, aggregate, self.column, decoded::<K>, self.labels);
+        let link = self.link;
         Box::pin(async move {
             Ok(groups
                 .await?
                 .into_iter()
-                .map(|(label, aggregate)| PartitionValue { label, aggregate })
+                .map(|(key, label, aggregate)| PartitionValue {
+                    label,
+                    aggregate,
+                    link: link.as_ref().map(|link| link(&filter_text(&key))),
+                })
                 .collect())
         })
     }
@@ -1658,6 +1712,7 @@ impl<M: Aggregates, K: Grouped> Partition<M, K> {
 
     fn run(self, aggregate: Aggregate) -> BoxFuture<'static, Vec<PartitionValue>> {
         let rows = M::group::<Option<K>>(self.query, aggregate, self.column);
+        let link = self.link;
         Box::pin(async move {
             let rows = rows
                 .await?
@@ -1673,12 +1728,34 @@ impl<M: Aggregates, K: Grouped> Partition<M, K> {
                 .collect::<laravel::Result<Vec<_>>>()?;
             let named = K::GROUPS.named(|key| Box::pin(crate::panel::message(key))).await?;
             let (mut groups, other) = arranged(aggregate.function, rows, &named);
+            if let Some(link) = link {
+                for (group, (value, _)) in groups.iter_mut().zip(&named) {
+                    group.link = Some(link(&filter_text(value)));
+                }
+            }
             if let Some(aggregate) = other {
-                let label = crate::panel::message(OTHER).await?;
-                groups.push(PartitionValue { label, aggregate });
+                groups.push(PartitionValue::new(crate::panel::message(OTHER).await?, aggregate));
             }
             Ok(groups)
         })
+    }
+}
+
+type LinkOf = Box<dyn Fn(&str) -> ListLink + Send + Sync>;
+
+fn link_of<R: ModelResource>(url: impl Fn(&str) -> ListUrl<R> + Send + Sync + 'static) -> LinkOf {
+    Box::new(move |value| url(value).into_link())
+}
+
+fn decoded<K: Decode + Serialize>(row: &Row, index: usize) -> laravel::Result<Value> {
+    Ok(serde_json::to_value(K::decode(row, index)?)?)
+}
+
+// `value` as the query string carries it in a filter.
+fn filter_text(value: &Value) -> Cow<'_, str> {
+    match value {
+        Value::String(text) => Cow::Borrowed(text),
+        value => Cow::Owned(value.to_string()),
     }
 }
 
@@ -1760,10 +1837,7 @@ pub(crate) fn arranged(
     let shown = named.len().min(MAX_GROUPS - 1);
     let mut groups: Vec<PartitionValue> = named[..shown]
         .iter()
-        .map(|(_, label)| PartitionValue {
-            label: label.clone(),
-            aggregate: 0.0,
-        })
+        .map(|(_, label)| PartitionValue::new(label.clone(), 0.0))
         .collect();
     let mut rest = Vec::new();
     for row in rows {
@@ -1869,13 +1943,14 @@ mod tests {
             query: GiftCards,
             aggregate: Aggregate,
             column: &'static str,
+            _: fn(&Row, usize) -> laravel::Result<Value>,
             labels: PartitionLabels,
-        ) -> BoxFuture<'static, Vec<(String, f64)>> {
+        ) -> BoxFuture<'static, Vec<(Value, String, f64)>> {
             let label = format!(
                 "{:?} of {column} by {}.{}",
                 aggregate.function, labels.table, labels.column
             );
-            Box::pin(async move { Ok(vec![(label, query.0.as_f64().unwrap_or_default())]) })
+            Box::pin(async move { Ok(vec![(json!(1), label, query.0.as_f64().unwrap_or_default())]) })
         }
 
         fn group<K: Decode + Send + 'static>(
@@ -2000,10 +2075,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             groups,
-            [PartitionValue {
-                label: "Sum of category_id by gift_cards.name".into(),
-                aggregate: 3.0,
-            }]
+            [PartitionValue::new("Sum of category_id by gift_cards.name", 3.0)]
         );
     }
 
@@ -2013,14 +2085,8 @@ mod tests {
         assert_eq!(
             groups,
             [
-                PartitionValue {
-                    label: "Classic".into(),
-                    aggregate: 0.0,
-                },
-                PartitionValue {
-                    label: "Birthday".into(),
-                    aggregate: 0.0,
-                },
+                PartitionValue::new("Classic", 0.0),
+                PartitionValue::new("Birthday", 0.0)
             ]
         );
     }

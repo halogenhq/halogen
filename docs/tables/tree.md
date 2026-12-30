@@ -1,12 +1,6 @@
 ---
 title: Tree
 description: Show each record under its parent, and let your team put records in order and move them from one parent to another.
-type: how-to
-related:
-  - tables/reordering
-  - tables/grouping
-  - forms/relationship-select
-  - resources/lifecycle-hooks
 ---
 
 ## Introduction
@@ -25,9 +19,9 @@ If someone searches, filters or sorts in another way, the table lists the matchi
 
 ## Preparing the table
 
-A tree needs every record at once. When the panel starts, Halogen checks that the table:
+A tree shows every record at once, on [one page](sorting-and-pagination.md#showing-everything-on-one-page). When the panel starts, Halogen checks that the table:
 
-- shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page), as a [client-side table](custom-data.md#client-side) also does
+- has no [pages by cursor](sorting-and-pagination.md#keep-a-cursor-stable)
 - has no [tabs](tabs-and-saved-views.md), [groups](grouping.md), [cards](layout.md#showing-records-as-cards) or [rows that expand](layout.md#expanding-a-row)
 - is the resource's own table, and not the one of a [lens](../resources/lenses.md) or a [relation manager](../resources/managing-relationships.md)
 
@@ -35,7 +29,7 @@ A tree holds up to 1,000 records. A longer list shows plain rows on pages, and n
 
 ## Reordering the tree
 
-You may let your team move the records. Keep each record's position in an integer column and pass it to :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`]:
+You may let your team move the records. Keep each record's position in an integer column and pass it to :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`], which also makes it the table's default sort:
 
 ::include[../../rust/examples/shop/docs/tables/src/tree.rs#tables/tree/reorder]{meta='title="src/admin/resources/categories.rs" preview="The tree of categories with a handle beside each row, under a Finish reordering button."'}
 

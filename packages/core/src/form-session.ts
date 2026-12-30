@@ -8,8 +8,8 @@ import {
     type VisitOptions,
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
-import { shownFields, type FormField } from './components';
-import type { FieldState } from './expr';
+import { shownFields, type FormField, isBuiltin } from './components';
+import { inLocale as valuesInLocale, type FieldState } from './expr';
 import { errorsAfterChange, hasError, validatesOnBlur } from './field-text';
 import { nestedForms } from './form-item';
 import {
@@ -22,7 +22,7 @@ import {
     type FieldConflict,
 } from './form-merge';
 import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
-import { inLocaleOf, isTranslatable, startingLocale, withLocaleValue } from './form-locales';
+import { inLocaleOf, isTranslatable, startingLocale, translatableNames, withLocaleValue } from './form-locales';
 import {
     changeFieldAt,
     fieldReader,
@@ -79,6 +79,7 @@ import type {
 } from './contract.gen';
 
 // How long after the last change the draft is remembered, since each write clones and encrypts the whole page.
+/** @internal */
 export const DRAFT_PAUSE = 500;
 
 // Where a save goes, which Precognition asks too, with `wrap` placing the values in a larger body.
@@ -147,6 +148,7 @@ type Submission = {
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
 // version of the record it started from, and when another save changed the record since, the server writes nothing and
 // flashes a `conflict` (D24), which the form merges, saving again when no field conflicts.
+/** @internal */
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
     const shown = keepLast(shownFields);
@@ -206,6 +208,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
     // The content locale that the translatable fields show, which a switch changes without a request.
     let locale = startingLocale(options.locales, options.address ?? '');
+    // The one beside it, which the user asked for.
+    let secondLocale: string | null = null;
 
     const listeners = new Set<() => void>();
     let stopFollowing: (() => void) | undefined;
@@ -468,11 +472,13 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
-    const setValue = (name: string, given: FormDataConvertible) => {
+    const setValue = (name: string, given: FormDataConvertible) => writeValue(name, given, locale);
+
+    const writeValue = (name: string, given: FormDataConvertible, shown: string | null) => {
         const fields = fieldsOf();
         const field = fields.find((candidate) => candidate.name === name);
-        // A translatable field takes a text in the locale that shows, and a map of locales, as a suggestion's, whole.
-        const written = field && isTranslatable(field) && !isObject(given) ? locale : null;
+        // A translatable field takes a text in the locale that it shows, and a map of locales, as a suggestion's, whole.
+        const written = field && isTranslatable(field) && !isObject(given) ? shown : null;
         const value = written === null ? given : withLocaleValue(values[name], written, given);
         following.delete(name);
         const derived = derivedValues(fields, following, name, { ...values, [name]: value });
@@ -499,8 +505,44 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const setLocale = (next: string) => {
         if (next === locale || !options.locales?.available.some(({ code }) => code === next)) return;
+        if (next === secondLocale) secondLocale = locale;
         locale = next;
         emit();
+    };
+
+    const setSecondLocale = (next: string | null) => {
+        const others = options.locales?.available.filter(({ code }) => code !== locale) ?? [];
+        const chosen = next === null ? undefined : (others.find(({ code }) => code === next) ?? others[0]);
+        if (secondLocale === (chosen?.code ?? null)) return;
+        secondLocale = chosen?.code ?? null;
+        emit();
+    };
+
+    const localized = new Map<string, FormStore>();
+    const inLocale = (code: string): FormStore => {
+        let shown = localized.get(code);
+        if (!shown) {
+            const at = keepLast((form: FormSnapshot): FormSnapshot => ({ ...form, locale: code }));
+            const getAt = () => at(getSnapshot());
+            shown = {
+                ...store,
+                getSnapshot: getAt,
+                getField: fieldReader(getAt),
+                setValue: (name, value) => writeValue(name, value, code),
+                validateField: (name) => validateIn(name, code),
+                runAction: (action) => runActionIn(action, code),
+                acceptSuggestion: (name) => acceptAt(pathIn(name, code)),
+                dismissSuggestion: (name) => dismissAt(pathIn(name, code)),
+            };
+            localized.set(code, shown);
+        }
+        return shown;
+    };
+
+    // Where a translatable field's error and suggestion are, as `title.vi`.
+    const pathIn = (name: string, shown: string | null) => {
+        const field = fieldsOf().find((candidate) => candidate.name === name);
+        return shown !== null && field && isTranslatable(field) ? `${name}.${shown}` : name;
     };
 
     const isFieldLocked = (name: string) => {
@@ -515,14 +557,20 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             : options.actions?.states[action.name];
     };
 
-    const runAction = (action: FormAction) => {
+    const runAction = (action: FormAction) => runActionIn(action, locale);
+
+    const runActionIn = (action: FormAction, shown: string | null) => {
         const { actions, notify, t } = options;
         if (action.transform) {
+            const fields = fieldsOf();
+            // It reads and writes a translatable field in the locale that shows the action.
             runTransform(action.transform, {
-                fields: fieldsOf(),
-                values,
+                fields: fields.map((field) =>
+                    isTranslatable(field) ? ({ ...field, translatable: false } as FormField) : field,
+                ),
+                values: shown === null ? values : valuesInLocale(values, translatableNames(fields), shown),
                 isLocked: isFieldLocked,
-                setValue,
+                setValue: (name, value) => writeValue(name, value, shown),
                 copied: (done) => notify(copyNotification(t, done)),
             });
             return;
@@ -749,17 +797,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     // Precognition holds its requests back as the user moves on, and sends a value only once it changed since the
     // server last saw it.
-    const validateField = (name: string) => {
+    const validateField = (name: string) => validateIn(name, locale);
+
+    const validateIn = (name: string, shown: string | null) => {
         if (!validatesFields()) return;
         const value = resolved().values[name];
         // A translatable field asks about the locale that the user types in alone, whose errors the save names
         // `summary.vi`, so that a locale that they haven't reached yet shows none.
-        const field = fieldsOf().find((candidate) => candidate.name === name);
-        if (locale !== null && field && isTranslatable(field)) {
-            precognition().validate(`${name}.${locale}`, inLocaleOf(value, locale), refusals());
-            return;
-        }
-        precognition().validate(name, value, refusals());
+        const path = pathIn(name, shown);
+        precognition().validate(path, path === name ? value : inLocaleOf(value, shown!), refusals());
     };
 
     const submit: FormStore['submit'] = (method, url, visit, wrap) => {
@@ -883,7 +929,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             const component = shown.get(name);
             if (!component || isFieldLocked(name)) continue;
             // A translatable field's suggestion is for the locale that the form shows as it comes.
-            const path = isTranslatable(component) && field === name && locale !== null ? `${name}.${locale}` : field;
+            const path = field === name ? pathIn(name, locale) : field;
             next[path] = { value: value as FormDataConvertible, label };
             over[path] = valueAt(values, path);
         }
@@ -899,7 +945,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         suggestedOver = kept(suggestedOver);
     };
 
-    const acceptSuggestion = (path: string) => {
+    const acceptSuggestion = (name: string) => acceptAt(pathIn(name, locale));
+
+    const acceptAt = (path: string) => {
         const suggestion = suggestions[path];
         if (!suggestion) return;
         forgetSuggestions([path]);
@@ -907,7 +955,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
-    const dismissSuggestion = (path: string) => {
+    const dismissSuggestion = (name: string) => dismissAt(pathIn(name, locale));
+
+    const dismissAt = (path: string) => {
         forgetSuggestions([path]);
         emit();
     };
@@ -933,6 +983,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             operation,
             record,
             siblings: [],
+            around: null,
             fields: fieldsOf(),
             values,
             states,
@@ -961,6 +1012,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             runningAction,
             locales: options.locales,
             locale,
+            secondLocale,
         };
     };
 
@@ -1023,6 +1075,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (locale === null || !next.locales?.available.some(({ code }) => code === locale)) {
             locale = startingLocale(next.locales, next.address ?? '');
         }
+        if (secondLocale === locale || !next.locales?.available.some(({ code }) => code === secondLocale)) {
+            secondLocale = null;
+        }
         if (isShown) publish();
     };
 
@@ -1036,6 +1091,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         ),
         setValue,
         setLocale,
+        setSecondLocale,
+        inLocale,
         setErrors: replaceErrors,
         clearErrors,
         submit,
@@ -1070,5 +1127,11 @@ function drafted(fields: FormField[], initial: FormValues, draft: FormValues): F
     return Object.keys(draft).reduce(
         (values, name) => ({ ...values, ...derivedValues(fields, following, name, values), ...draft }),
         { ...initial, ...draft },
+    );
+}
+
+export function collaborativeFields(components: Component[]): string[] {
+    return shownFields(components, 'edit').flatMap((field) =>
+        isBuiltin(field) && field.component === 'RichEditor' && field.collaborative ? [field.name] : [],
     );
 }

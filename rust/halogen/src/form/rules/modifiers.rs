@@ -157,10 +157,7 @@ macro_rules! text_rules {
             pub fn ipv4(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.spec.field.rules_mut().add(
-                    $crate::form::RuleKind::Ipv4,
-                    ::laravel::validation::Rule::custom($crate::form::rules::IpVersion::V4),
-                );
+                self.spec.field.rules_mut().add($crate::form::RuleKind::Ipv4, ::laravel::validation::Rule::ipv4());
                 self
             }
 
@@ -168,10 +165,7 @@ macro_rules! text_rules {
             pub fn ipv6(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.spec.field.rules_mut().add(
-                    $crate::form::RuleKind::Ipv6,
-                    ::laravel::validation::Rule::custom($crate::form::rules::IpVersion::V6),
-                );
+                self.spec.field.rules_mut().add($crate::form::RuleKind::Ipv6, ::laravel::validation::Rule::ipv6());
                 self
             }
 

@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { formPage, type Field } from './form-page';
 import {
     announced,
+    chooseFiles,
     click,
     find,
     focus,
@@ -25,6 +26,30 @@ const status = {
     ],
 };
 const author = { component: 'Select', relationship: { titleAttribute: 'name' } };
+const input = (name: string, label: string, more: object = {}) => ({
+    component: 'TextInput',
+    name,
+    label,
+    required: false,
+    ...more,
+});
+// The create form of a related resource, as the server answers it.
+const tag = {
+    heading: 'Create tag',
+    resource: 'tags',
+    resourceUrl: '/admin/tags',
+    form: {
+        columns: {},
+        components: [
+            input('name', 'Name', { required: true }),
+            input('slug', 'Slug', { deriveFrom: { field: 'name', using: 'slug' } }),
+            input('color', 'Color'),
+        ],
+    },
+    optionLabels: {},
+    fileUrls: {},
+    downloadUrls: {},
+};
 const people = [
     { value: '1', label: 'Ann' },
     { value: '2', label: 'Bao' },
@@ -142,13 +167,15 @@ export function runSelects({ mount }: SelectsOptions): void {
                 expect(await form.written()).toBe('paris');
             });
 
-            it('shows each option with its image and its description', async () => {
+            it('shows each option with its image, its icon and its description', async () => {
                 const ann = { value: '1', label: 'Ann', description: 'Section editor', image: '/storage/ann.png' };
-                await form.field({ ...status, options: [ann], searchable: true });
+                const bao = { value: '2', label: 'Bao', icon: 'user' };
+                await form.field({ ...status, options: [ann, bao], searchable: true });
                 await press(await select(), 'ArrowDown');
                 const option = await get('option', /Ann/);
                 expect(said(option)).toContain('Section editor');
                 expect(option.querySelector('img')?.getAttribute('src')).toBe('/storage/ann.png');
+                expect((await get('option', 'Bao')).querySelector('svg')).not.toBeNull();
             });
 
             it('shows its own message when there is no option', async () => {
@@ -374,16 +401,6 @@ export function runSelects({ mount }: SelectsOptions): void {
             });
 
             it('opens the create form on Enter, with the name the user typed, and chooses the record it saves', async () => {
-                const name = { component: 'TextInput', name: 'name', label: 'Name', required: true };
-                const tag = {
-                    heading: 'Create tag',
-                    resource: 'tags',
-                    resourceUrl: '/admin/tags',
-                    form: { columns: {}, components: [name] },
-                    optionLabels: {},
-                    fileUrls: {},
-                    downloadUrls: {},
-                };
                 form.answers(({ url }) => (url.includes('/option-form') ? tag : []));
                 await form.field({ ...author, multiple: true, createOptionForm: true }, []);
                 const input = await select();
@@ -393,14 +410,79 @@ export function runSelects({ mount }: SelectsOptions): void {
                 const dialog = within(await get('dialog', 'Create tag'));
                 const typed = await dialog.findByRole<HTMLInputElement>('textbox', { name: /Name/ });
                 await waitFor(() => expect(typed.value).toBe('WebAssembly'));
+                const slug = dialog.getByRole<HTMLInputElement>('textbox', { name: /Slug/ });
+                expect(slug.value, 'as if the user had typed the name in the form').toBe('webassembly');
+                // The browser would submit a form inside the page's as the page's.
+                expect(document.querySelector('form form')).toBeNull();
                 await form.audit();
                 await click(dialog.getByRole('button', { name: 'Create' }));
                 const { method, path, data, options } = form.visits.at(-1)!;
                 expect([method, path]).toEqual(['post', '/admin/posts/fields/title/option-form']);
-                expect(data).toEqual({ name: 'WebAssembly' });
+                expect(data).toEqual({ name: 'WebAssembly', slug: 'webassembly', color: '' });
                 options.onFlash?.({ option: { value: '9', label: 'WebAssembly' } } as never);
                 await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
                 expect(await form.written()).toEqual(['9']);
+            });
+
+            it('waits for the create form on its heading, then goes to the first field left empty', async () => {
+                const held = form.holds();
+                await form.field({ ...author, multiple: true, createOptionForm: true }, []);
+                const input = await select();
+                await type(input, 'WebAssembly');
+                await waitFor(() => expect(held).not.toEqual([]));
+                for (const search of held.splice(0)) await search.answer([]);
+                await get('option', 'Create “WebAssembly”');
+                await press(input, 'Enter');
+                await get('dialog');
+                const heading = await get('heading', /^Create/);
+                await waitFor(() => expect(document.activeElement).toBe(heading));
+                await waitFor(() => expect(held.at(-1)?.url).toContain('/option-form'));
+                await held.at(-1)!.answer(tag);
+                const color = await within(await get('dialog')).findByRole('textbox', { name: 'Color' });
+                await waitFor(() => expect(document.activeElement).toBe(color));
+            });
+
+            it("edits the chosen record in its resource's form, whose files and choices are its own", async () => {
+                vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:photo');
+                const city = { ...author, name: 'city_id', label: 'City', required: false };
+                const photos = { component: 'FileUpload', name: 'photos', label: 'Photos', required: false };
+                const venue = {
+                    ...tag,
+                    heading: 'Edit venue',
+                    resource: 'venues',
+                    resourceUrl: '/admin/venues',
+                    form: { columns: {}, components: [city, { ...photos, image: true, multiple: true }] },
+                    record: { city_id: '4', photos: ['venues/hub.jpg'] },
+                    recordKey: 'toong-hub',
+                    optionLabels: { city_id: 'Hanoi' },
+                    fileUrls: { photos: { 'venues/hub.jpg': '/storage/venues/hub.jpg' } },
+                };
+                form.answers(({ url }) => {
+                    if (url.includes('/option-form')) return venue;
+                    return url.includes('/uploads') ? { token: 'tok' } : [];
+                });
+                await fieldOf({ ...author, editOptionForm: true }, held('7', 'Toong Hub'));
+                await click(await get('button', 'Edit the record chosen for Title'));
+                const dialog = within(await get('dialog', 'Edit venue'));
+                const chosen = await dialog.findByRole<HTMLInputElement>('combobox', { name: 'City' });
+                expect(chosen.value).toBe('Hanoi');
+                await dialog.findByText('hub.jpg');
+                expect(document.querySelector('[role=dialog] img')?.getAttribute('src')).toBe(
+                    '/storage/venues/hub.jpg',
+                );
+                await press(chosen, 'ArrowDown');
+                await waitFor(() =>
+                    expect(optionRequests().at(-1)?.url).toBe('/admin/venues/fields/city_id/options?record=toong-hub'),
+                );
+                await chooseFiles(new File(['jpg'], 'door.jpg', { type: 'image/jpeg' }));
+                await dialog.findByText('door.jpg');
+                const upload = form.requests.find(({ url }) => url.includes('/uploads'))!;
+                const { searchParams } = new URL(upload.url, location.href);
+                expect(Object.fromEntries(searchParams)).toEqual({
+                    resource: 'venues',
+                    record: 'toong-hub',
+                    field: 'photos',
+                });
             });
 
             it('edits the chosen record from inside the field, and offers nothing on a read-only one', async () => {
@@ -504,6 +586,28 @@ export function runSelects({ mount }: SelectsOptions): void {
                         ['10', '3'],
                     ]),
                 );
+            });
+
+            it('narrows the options of each item by a field of the form around it', async () => {
+                form.answers(({ params }) => cities[params?.parent as string] ?? []);
+                const legs = {
+                    component: 'Repeater',
+                    name: 'legs',
+                    label: 'Legs',
+                    required: false,
+                    children: [{ ...city, optionsFrom: '../country_id' }],
+                };
+                const all = () => screen.getAllByRole('combobox', { name: 'Title' });
+                await form.show([country, legs], {
+                    record: { country_id: '1', legs: [{ title: '10' }, { title: '11' }] },
+                });
+                await waitFor(() => expect(all().map(said)).toEqual(['Paris', 'Lyon']));
+                await move('2');
+                await waitFor(() => expect(all().map(said).join()).not.toMatch(/Paris|Lyon/));
+                await click(all()[1]);
+                await pick('Berlin');
+                expect(await form.written('legs')).toEqual([{ title: null }, { title: '20' }]);
+                await form.audit();
             });
 
             it('searches those of its value, and asks for the field while that is empty', async () => {
@@ -648,6 +752,29 @@ export function runSelects({ mount }: SelectsOptions): void {
                 await click(within(await get('dialog')).getByRole('button', { name: 'Cancel' }));
                 await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
                 expect(await form.written()).toBe('1');
+            });
+
+            it("asks for the table of the type that a polymorphic relation's type field holds, where it has one", async () => {
+                const kind = input('lead_type', 'Type');
+                const lead = {
+                    ...table,
+                    relationship: undefined,
+                    tableSelect: undefined,
+                    name: 'lead_id',
+                    label: 'Lead',
+                    searchResults: true,
+                    optionsFrom: 'lead_type',
+                    typeModals: { post: { tableSelect: true } },
+                };
+                form.answers(({ url, params }) => (url.includes('/table') ? answer(params) : []));
+                await form.show([kind, lead], { record: { lead_type: 'meetup', lead_id: null } });
+                await get('combobox', 'Lead');
+                expect(screen.queryByRole('button', { name: 'Choose Lead from a table' })).toBeNull();
+                await type(await labelled('Type'), 'post');
+                await click(await get('button', 'Choose Lead from a table'));
+                await row(titles[0]);
+                const { url, params } = form.requests.at(-1)!;
+                expect([url, params?.parent]).toEqual(['/admin/posts/fields/lead_id/table?record=1', 'post']);
             });
 
             it('says that the table failed to load', async () => {

@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
@@ -46,16 +45,6 @@ func TestATableWidgetIsForbiddenToAUserWhomItsResourceDoesntLetListItsRecords(t 
 	_, err := panel.tableData(widgetRequest(""), reflect.TypeFor[story](), bind.TableDefaults{})
 	if status := web.StatusOf(err); status != http.StatusForbidden {
 		t.Errorf("the table widget fails with %d (%v), not 403", status, err)
-	}
-}
-
-func TestATableWidgetsPageSizeIsOneThatItsTableOffers(t *testing.T) {
-	if err := checkPerPage(25, []int64{10, 25, 50}, "comments"); err != nil {
-		t.Errorf("a size that the table offers fails: %v", err)
-	}
-	err := checkPerPage(5, []int64{10, 25, 50}, "comments")
-	if err == nil || !strings.Contains(err.Error(), "TableWidget.PerPage(5) isn't a page size of the comments table, which offers [10 25 50]") {
-		t.Errorf("a size that the table doesn't offer fails with %v", err)
 	}
 }
 

@@ -1,15 +1,8 @@
 <script setup lang="ts">
 import type { Icon, TextEntry } from '@halogenhq/core';
+import { type TextFormat, FONT_WEIGHTS } from '@halogenhq/core/value-look';
 import { computed } from 'vue';
-import {
-    FONT_FAMILIES,
-    FONT_WEIGHTS,
-    LINE_CLAMP,
-    lines,
-    TEXT_SIZES,
-    TextItem,
-    type TextFormat,
-} from '@/components/columns/text-column';
+import { FONT_FAMILIES, LINE_CLAMP, lines, TEXT_SIZES, TextItem } from '@/components/columns/text-column';
 import { cn } from '@/lib/cn';
 
 // The value as its entry lays it out: as HTML, as bullet points, or as a line or a list of its items.

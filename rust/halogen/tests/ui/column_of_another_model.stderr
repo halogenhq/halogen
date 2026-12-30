@@ -1,30 +1,306 @@
-error[E0277]: `halogen::form::TextInput<Comment, String>` isn't a component of a `Form<Post>`
- --> tests/ui/column_of_another_model.rs:9:44
-  |
-9 |     let _ = Form::<Post>::new().components([TextInput::new(Comment::body)]);
-  |                                 ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
-  |                                 |
-  |                                 required by a bound introduced by this call
-  |
-  = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
-help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment, String>`
-      but trait `FormComponent<Comment>` is implemented for it
- --> src/form/field/macros.rs
-  |
-  |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
-  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  |
- ::: src/form/fields/text_input.rs
-  |
-  | field!(TextInput<V, S>, TextInputSpec);
-  | -------------------------------------- in this macro invocation
-  = help: for that trait implementation, expected `Comment`, found `Post`
-  = note: required for `[halogen::form::TextInput<Comment, String>; 1]` to implement `IntoComponents<(dyn FormComponent<Post> + 'static)>`
-note: required by a bound in `halogen::form::Form::<M>::components`
- --> src/form/mod.rs
-  |
-  | impl<M: 'static> Form<M> {
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/column_of_another_model.rs:50:37
+   |
+50 |     page.assert_table_column_exists(User::name);
+   |          -------------------------- ^^^^^^^^^^ expected a column of `Post`
+   |          |
+   |          required by a bound introduced by this call
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:10:1
+   |
+10 | support::model!(Post { id: i64, user_id: i64, title: String });
+   | -------------------------------------------------------------- in this macro invocation
+note: required by a bound in `halogen::testing::page::table::<impl AssertableHalogenPage<R>>::assert_table_column_exists`
+  --> src/testing/page/table.rs
+   |
+   | impl<R: ModelResource> AssertableHalogenPage<R> {
 ...
-  |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
-  |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
-  = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+   |     pub fn assert_table_column_exists<C: ModelColumn<R::Model>>(&self, column: C) -> &Self {
+   |                                          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::testing::page::table::<impl AssertableHalogenPage<R>>::assert_table_column_exists`
+
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/column_of_another_model.rs:51:33
+   |
+51 |     page.assert_has_form_errors([User::name]);
+   |          ---------------------- ^^^^^^^^^^^^ expected a column of `Post`
+   |          |
+   |          required by a bound introduced by this call
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:10:1
+   |
+10 | support::model!(Post { id: i64, user_id: i64, title: String });
+   | -------------------------------------------------------------- in this macro invocation
+   = note: required for `[support::Column<User, std::string::String>; 1]` to implement `IntoModelColumns<Post>`
+note: required by a bound in `halogen::testing::page::form::<impl AssertableHalogenPage<R>>::assert_has_form_errors`
+  --> src/testing/page/form.rs
+   |
+   | impl<R: ModelResource> AssertableHalogenPage<R> {
+...
+   |     pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<R::Model>) -> &Self {
+   |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::testing::page::form::<impl AssertableHalogenPage<R>>::assert_has_form_errors`
+
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/column_of_another_model.rs:52:65
+   |
+52 |     let _ = panel.sort(Post::title, SortDirection::Desc).filter(User::name, "Ann");
+   |                                                          ------ ^^^^^^^^^^ expected a column of `Post`
+   |                                                          |
+   |                                                          required by a bound introduced by this call
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:10:1
+   |
+10 | support::model!(Post { id: i64, user_id: i64, title: String });
+   | -------------------------------------------------------------- in this macro invocation
+note: required by a bound in `TestPanel::<'a, U, T>::filter`
+  --> src/testing/panel.rs
+   |
+   | impl<'a, U, T> TestPanel<'a, U, T> {
+...
+   |     pub fn filter<M, C: ModelColumn<M>>(self, column: C, value: impl Serialize) -> TestPanel<'a, U, Of<M>>
+   |                         ^^^^^^^^^^^^^^ required by this bound in `TestPanel::<'a, U, T>::filter`
+
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/column_of_another_model.rs:53:41
+   |
+53 |     let _ = FormData::<Post>::new().set(User::name, "Ann");
+   |                                     --- ^^^^^^^^^^ expected a column of `Post`
+   |                                     |
+   |                                     required by a bound introduced by this call
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:10:1
+   |
+10 | support::model!(Post { id: i64, user_id: i64, title: String });
+   | -------------------------------------------------------------- in this macro invocation
+note: required by a bound in `FormData::<M>::set`
+  --> src/form/form_data.rs
+   |
+   | impl<M> FormData<M> {
+...
+   |     pub fn set<C>(mut self, column: C, value: impl IntoInput<<C::Value as FormValue>::Input>) -> Self
+   |     where
+   |         C: ModelColumn<M>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `FormData::<M>::set`
+
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/column_of_another_model.rs:53:13
+   |
+53 |     let _ = FormData::<Post>::new().set(User::name, "Ann");
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a column of `Post`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:10:1
+   |
+10 | support::model!(Post { id: i64, user_id: i64, title: String });
+   | -------------------------------------------------------------- in this macro invocation
+
+error[E0277]: `support::Column<Post, std::string::String>` isn't a column of `User`
+  --> tests/ui/column_of_another_model.rs:58:70
+   |
+58 |         .components((Select::relationship(Post::user_id, User::name).searchable_columns([Post::title]),));
+   |                                                                      ^^^^^^^^^^^^^^^^^^ expected a column of `User`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<User>` is not implemented for `support::Column<Post, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<User>` is implemented for `support::Column<User, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:11:1
+   |
+11 | support::model!(User { id: i64, name: String });
+   | ----------------------------------------------- in this macro invocation
+note: required by a bound in `form::fields::relation::<impl halogen::form::Select<M, V, R>>::searchable_columns`
+  --> src/form/fields/relation.rs
+   |
+   | impl<M, V, R: HasQuery> Select<M, V, R> {
+...
+   |     pub fn searchable_columns<C>(mut self, columns: impl IntoIterator<Item = C>) -> Self
+   |     where
+   |         C: ModelColumn<R>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `form::fields::relation::<impl Select<M, V, R>>::searchable_columns`
+
+error[E0277]: `support::Column<Post, std::string::String>` isn't a column of `User`
+  --> tests/ui/column_of_another_model.rs:58:22
+   |
+58 |         .components((Select::relationship(Post::user_id, User::name).searchable_columns([Post::title]),));
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a column of `User`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<User>` is not implemented for `support::Column<Post, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<User>` is implemented for `support::Column<User, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:11:1
+   |
+11 | support::model!(User { id: i64, name: String });
+   | ----------------------------------------------- in this macro invocation
+
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/column_of_another_model.rs:59:45
+   |
+59 |     let _ = GlobalSearchColumn::new::<Post, _>(User::name);
+   |                                             ^ expected a column of `Post`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:10:1
+   |
+10 | support::model!(Post { id: i64, user_id: i64, title: String });
+   | -------------------------------------------------------------- in this macro invocation
+note: required by a bound in `GlobalSearchColumn::new`
+  --> src/global_search.rs
+   |
+   | impl GlobalSearchColumn {
+   |     /// The model's column `column`, as `Post::title`.
+   |     pub fn new<M, C: ModelColumn<M>>(column: C) -> Self {
+   |                      ^^^^^^^^^^^^^^ required by this bound in `GlobalSearchColumn::new`
+
+error[E0277]: `support::Column<Post, std::string::String>` isn't a column of `User`
+  --> tests/ui/column_of_another_model.rs:61:60
+   |
+61 |     let _ = GlobalSearchColumn::relationship::<Post, _, _, _>(Post::user, "user", Post::title);
+   |                                                            ^ expected a column of `User`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<User>` is not implemented for `support::Column<Post, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<User>` is implemented for `support::Column<User, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/column_of_another_model.rs:11:1
+   |
+11 | support::model!(User { id: i64, name: String });
+   | ----------------------------------------------- in this macro invocation
+note: required by a bound in `GlobalSearchColumn::relationship`
+  --> src/global_search.rs
+   |
+   | impl GlobalSearchColumn {
+...
+   |     pub fn relationship<M, R, Q, C>(relation: R, name: &'static str, column: C) -> Self
+...
+   |         C: ModelColumn<<M as HasRelation<R>>::Related>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `GlobalSearchColumn::relationship`

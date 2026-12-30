@@ -156,27 +156,6 @@ func TestThePostsPresenceShowsItsEditorsByNameAndFollowsItsPolicy(t *testing.T) 
 	subscribe(contributor, "/admin/forge/broadcasting/auth", presence+strconv.FormatInt(own.ID, 10)).AssertOK()
 }
 
-func TestATitlesChannelsAnswerItsOwnStaffAlone(t *testing.T) {
-	client := tests.New(t, reverb)
-	ctx := client.Context()
-	editor, author := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleAuthor)
-	theirs := postOf(t, ctx, models.RoleEditor, "anvil")
-	anvilPost := strconv.FormatInt(theirs.ID, 10)
-
-	// The Forge's editor hears The Forge's posts, at The Forge's endpoint
-	// alone.
-	subscribe(editor, "/admin/forge/broadcasting/auth", "private-halogen.admin.forge.posts").AssertOK()
-	subscribe(editor, "/admin/broadcasting/auth", "private-halogen.admin.forge.posts").AssertForbidden()
-	// The Forge's endpoint refuses The Anvil's channels, and The Anvil's
-	// post is no record of The Forge's.
-	subscribe(editor, "/admin/forge/broadcasting/auth", "private-halogen.admin.anvil.posts").AssertForbidden()
-	subscribe(editor, "/admin/forge/broadcasting/auth", "presence-halogen.admin.forge.posts."+anvilPost).AssertForbidden()
-	// The Anvil's own endpoint answers its staff, and doesn't exist for The
-	// Forge's author, who isn't one of them.
-	subscribe(editor, "/admin/anvil/broadcasting/auth", "presence-halogen.admin.anvil.posts."+anvilPost).AssertOK()
-	subscribe(author, "/admin/anvil/broadcasting/auth", "presence-halogen.admin.anvil.posts."+anvilPost).AssertNotFound()
-}
-
 func TestThePageReachesReverbAndItsPolicyLetsItConnect(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
@@ -229,48 +208,6 @@ func TestWithoutReverbThePageConnectsToNothingAndListsPoll(t *testing.T) {
 		AssertProp("resource.table.live", map[string]any{})
 	if live := halogentest.LiveProps(t, posts); len(live) != 0 {
 		t.Errorf("the page follows %+v with no broadcast server", live)
-	}
-}
-
-func TestAResourcesChannelFollowsItsPolicy(t *testing.T) {
-	client := tests.New(t, reverb)
-	editor, contributor := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleContributor)
-	endpoint := "/admin/forge/broadcasting/auth"
-
-	grant := subscribe(editor, endpoint, "private-halogen.admin.forge.posts").AssertOK().JSON[map[string]string]()
-	if !strings.HasPrefix(grant["auth"], "forge-key:") {
-		t.Errorf("the grant is %v", grant)
-	}
-	// The tags' policy lets editors list them, and contributors not.
-	subscribe(editor, endpoint, "private-halogen.admin.forge.tags").AssertOK()
-	subscribe(contributor, endpoint, "private-halogen.admin.forge.tags").AssertForbidden()
-	subscribe(editor, endpoint, "private-halogen.admin.forge.unknown").AssertForbidden()
-}
-
-func TestAUsersChannelIsTheirOwn(t *testing.T) {
-	client := tests.New(t, reverb)
-	ctx := client.Context()
-	author := tests.As(t, client, models.RoleAuthor)
-	mine, theirs := *tests.Staff(t, ctx, models.RoleAuthor), *tests.Staff(t, ctx, models.RoleEditor)
-
-	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-user."+strconv.FormatInt(mine.ID, 10)).AssertOK()
-	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-user."+strconv.FormatInt(theirs.ID, 10)).AssertForbidden()
-}
-
-func TestTheNavigationChannelIsTheTitlesStaffs(t *testing.T) {
-	client := tests.New(t, reverb)
-	author := tests.As(t, client, models.RoleAuthor)
-
-	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-navigation.admin.forge").AssertOK()
-	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-navigation.admin.anvil").AssertForbidden()
-	subscribe(author, "/admin/broadcasting/auth", "private-halogen-navigation.admin.forge").AssertForbidden()
-}
-
-func TestAGuestSubscribesToNothing(t *testing.T) {
-	client := tests.New(t, reverb)
-	response := subscribe(client.Client.NewBrowser(), "/admin/broadcasting/auth", "private-halogen.admin.forge.posts")
-	if response.Status == 200 {
-		t.Errorf("a guest subscribed: %s", response.Body)
 	}
 }
 

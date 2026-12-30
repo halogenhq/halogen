@@ -142,8 +142,8 @@ func (f *field[Self]) RequiredOn(operations ...schema.Operation) Self {
 	return f.self
 }
 
-// Translatable keeps a value for each of the panel's content locales, which
-// a switcher at the top of the form shows one at a time, in a JSON column
+// Translatable keeps a value for each of the panel's content locales, of
+// which a switcher at the top of the form shows one or two, in a JSON column
 // that maps each locale to its value, such as {"en": "Hello", "vi": "Xin
 // chào"}, a db.JSON[any] field of the model:
 //

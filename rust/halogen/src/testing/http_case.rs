@@ -628,7 +628,7 @@ impl Request {
             let fields: Vec<(&str, String)> = form
                 .iter()
                 .map(|(key, value)| match value {
-                    Value::String(text) => (key.as_str(), text.clone()),
+                    Value::String(text) => (key.as_str(), filled(text, captured)),
                     other => (key.as_str(), other.to_string()),
                 })
                 .collect();
@@ -693,7 +693,7 @@ struct Expected {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     headers: BTreeMap<String, Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    redirect: Option<String>,
+    redirect: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     component: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -780,12 +780,18 @@ impl Expected {
                 }
             }
         }
-        if let Some(redirect) = &self.redirect {
+        if let Some(want) = &self.redirect {
             let location = response.header("location").unwrap_or_default();
             let root = app.config().app.url.trim_end_matches('/');
             let relative = location.strip_prefix(root).unwrap_or(location);
-            if relative != redirect && location != redirect {
-                problems.push(format!("the redirect is to {location:?}, not {redirect:?}"));
+            if want.is_object() {
+                let (url, query) = location.split_once('?').unwrap_or((location, ""));
+                let query: BTreeMap<_, _> = form_urlencoded::parse(query.as_bytes()).collect();
+                let location = json!({ "url": url, "query": query });
+                matches(want, &location, "redirect", &mut problems);
+                capture(want, &location, captured);
+            } else if want != relative && want != location {
+                problems.push(format!("the redirect is to {location:?}, not {want}"));
             }
         }
         if let Some(json) = &self.json {

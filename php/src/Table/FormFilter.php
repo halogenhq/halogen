@@ -85,11 +85,13 @@ final class FormFilter extends FieldsFilter
         return $filter;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base(), form: $this->form->toSchema($this->shown ?? new ShownForm($this->form->fields, fn (): bool => true)));
     }
 
+    /** @internal */
     public function read(array $asked): ?array
     {
         $names = array_map(fn (Field $field): string => $field->name(), array_filter($this->shownFields(), fn (Field $field): bool => ! $field->isLocked));
@@ -111,6 +113,7 @@ final class FormFilter extends FieldsFilter
         return $this->input($value);
     }
 
+    /** @internal */
     public function problems(): array
     {
         return $this->query === null ? ['has no query to keep: call queryUsing()'] : [];

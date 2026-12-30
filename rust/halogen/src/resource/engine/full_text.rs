@@ -4,7 +4,6 @@ use laravel::db::{
 
 use super::model::ModelFacts;
 use super::query::ModelQuery;
-use crate::model_database::quote_column;
 use crate::table::search::{Place, fts_table, fts5_query, mysql_full_text, postgres_full_text_query};
 use crate::table::{SearchMode, TableSpec};
 
@@ -34,7 +33,7 @@ pub(crate) fn full_text_match(
                 let contains = columns
                     .iter()
                     .map(|name| {
-                        model.text_matches(&model.qualified(name), &term, true, SearchMode::Contains, Place::Within)
+                        model.text_matches(model.column(name), &term, true, SearchMode::Contains, Place::Within)
                     })
                     .collect::<laravel::Result<Vec<_>>>()?;
                 conditions.push(db::any(contains));
@@ -46,14 +45,16 @@ pub(crate) fn full_text_match(
     if words.is_empty() {
         return Ok(None);
     }
-    let fts = quote_column(driver, &fts_table(model.table));
-    let words = connection.escape(words.as_str())?;
-    let key = quote_column(driver, &model.qualified(model.record().key));
-    let matches = raw!(AssertSqlSafe(format!(
-        "{key} in (select rowid from {fts} where {fts} match {})",
-        words.as_str(),
-    )));
-    Ok(Some(matches.into()))
+    let fts = fts_table(model.table);
+    let matches = fts_matches(&fts, words);
+    let rows = connection.table(fts).select((raw!("rowid"),)).filter(matches);
+    Ok(Some(model.key_column().is_in(rows)))
+}
+
+// An FTS5 table names itself as the column that `match` searches.
+fn fts_matches(table: &str, words: String) -> Raw {
+    let index = col(table);
+    raw!("{index} match {words}")
 }
 
 // A search of the words of a full-text index on Postgres, MySQL and MariaDB.
@@ -159,11 +160,7 @@ pub(crate) fn relevance(
         return Ok(None);
     }
     let fts = fts_table(model.table);
-    let matches = raw!(AssertSqlSafe(format!(
-        "{} match {}",
-        quote_column(driver, &fts),
-        connection.escape(words.as_str())?.as_str(),
-    )));
+    let matches = fts_matches(&fts, words);
     Ok(Some(Relevance {
         // Distinct, a no-op on rowids, keeps SQLite from flattening the scores into the page's join
         // (rule 4 of its query flattener), which would run the match once per record: 62 s at 1M

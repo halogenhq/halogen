@@ -11,7 +11,6 @@ use laravel::db::{self, AfterCommitError, TransactionObserver, TransactionOutcom
 use laravel::http::UploadedFile;
 use laravel::storage::{self, DeleteFailed, Disk};
 use laravel::stream::TryStreamExt;
-use laravel::time::ToSpan;
 use laravel::validation::{self, InputValue, InvalidInput, Message, Rule, RuleError, ValidationRule};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -21,7 +20,7 @@ use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
-use crate::file_details::all_file_details;
+use crate::file_details::{all_file_details, link_end};
 use crate::form::with_attribute;
 use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field, fields_of_page};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
@@ -33,8 +32,6 @@ use crate::schema::{self, AspectRatio, ImageDimensions, PanelLayout};
 pub(crate) const TEMPORARY_DIRECTORY: &str = "halogen-tmp";
 
 pub(crate) const UPLOAD_LIFETIME_HOURS: i64 = 24;
-
-pub(crate) const LINK_LIFETIME_MINUTES: i64 = 30;
 
 const AVATAR_SIZE: u32 = 500;
 
@@ -97,7 +94,7 @@ impl FileStorage {
         if self.is_public() {
             disk.url(path).await
         } else {
-            disk.temporary_url(path, LINK_LIFETIME_MINUTES.minutes()).await
+            disk.temporary_url(path, link_end()?).await
         }
     }
 
@@ -106,7 +103,7 @@ impl FileStorage {
         if let Some(name) = name {
             download = download.name(name);
         }
-        download.temporary_url(LINK_LIFETIME_MINUTES.minutes()).await
+        download.temporary_url(link_end()?).await
     }
 }
 

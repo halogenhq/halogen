@@ -21,6 +21,7 @@ use Halogen\Schema\Select as Schema;
 use Halogen\Schema\SelectOption;
 use Halogen\Schema\SelectPosition;
 use Halogen\Support\Codes;
+use Halogen\Support\WithoutIcons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -30,7 +31,7 @@ use Illuminate\Support\Collection;
 final class Select extends Field implements ChoosesRecords, OpensRecords
 {
     /** @use OffersRecords<TRelated> */
-    use FindsOptions, OffersRecords, TakesOptionGroups, TakesOptions, TakesSeveral {
+    use FindsOptions, OffersRecords, TakesOptionGroups, TakesOptions, TakesSeveral, WithoutIcons {
         TakesOptions::validationRules as private optionRules;
         TakesOptions::dehydrate as private dehydrateOption;
     }
@@ -428,6 +429,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         $this->pair = $other;
     }
 
+    /** @internal */
     public function dependsOn(): array
     {
         return [...$this->parentsOfOptions(), ...($this->pair === null ? [] : [$this->pair->name()])];
@@ -439,6 +441,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         $this->modals = $offered === null ? null : $grant($this, $offered);
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -472,6 +475,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return match (true) {
@@ -482,6 +486,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         };
     }
 
+    /** @internal */
     public function rulesBeside(SubmittedForm $form): array
     {
         $other = $this->pair;
@@ -489,11 +494,13 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         return [...parent::rulesBeside($form), ...($other !== null && filled($form->values->get($other->name())) ? [new RequiredWith($other->attribute())] : [])];
     }
 
+    /** @internal */
     public function choiceRules(SubmittedForm $form): array
     {
         return $this->findsOptions() ? [$this->found($form)] : [];
     }
 
+    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
         $keys = is_array($value) ? array_values(array_unique(array_map(self::text(...), $value))) : $value;
@@ -501,11 +508,13 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         return $this->isLink || $this->findsOptions() ? $keys : $this->dehydrateOption($value);
     }
 
+    /** @internal */
     public function mayWriteNull(): bool
     {
         return ($this->isNullable || $this->isRelationship()) && parent::mayWriteNull();
     }
 
+    /** @internal */
     public function problems(): array
     {
         $problems = array_keys(array_filter([

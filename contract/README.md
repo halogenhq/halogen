@@ -221,6 +221,25 @@ A select filter finds its options at `GET {list}/filters/{filter}/options`, wher
 
 A select in a filter's form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`. It reads the query and answers as a form's own option search does, under the same policy, scope and limits. A record that it doesn't offer refuses the filter's value.
 
+## Name a field from an item
+
+The items of a repeater and a builder, and the related record that a layout edits, each have a form of their own inside another one. A name there is of a field of the same item. Start it with `../` to name a field of the form around the item:
+
+```json
+{ "op": "filled", "field": "../departure_id" }
+```
+
+| Part | Rule |
+|---|---|
+| Where it may stand | The `field` of an `Expr`, also in its `than`, and the names in a select's `optionsFrom`. Any other key names a field of the same item. |
+| `../` | One form outwards. Repeat it for an item inside an item, as in `../../country_id`. The list's name, an item's index and a block's `data` don't count. |
+| The value | The one that the form around submits, as its own conditions read it. A field that is hidden, disabled or kept from the user reads as `null`, and a translatable one in the first content locale. |
+| The order | Settle the conditions of the form around first, then those of its items. A form never names a field inside its items, so no circle can start there. |
+| The options | A request for them carries the value in `parent`, as it does for a field of the item. On an edit, a field that the user can't change gives the record's value. A change of the field around clears the choice in each item. |
+| What the boot refuses | More `../` than there are forms around the item, a field that the form around doesn't have, and the list or the related record that holds the item. |
+
+No column's name starts with `../`, so a renderer tells the two apart by the prefix alone.
+
 ## Ask about a field of a form
 
 A field asks the server while the user types: for its options, its table, its option form, the people to mention, and the form and preview of a block. Every such request, under `{form}/fields/{field}/`, names the page that it comes from with one key of the query string:
@@ -240,7 +259,7 @@ A link from a list to a record's Edit or View page has the list's query under on
 
 | Key | What it holds |
 |---|---|
-| `list` | The query string of the list's table without its page, encoded as one value, as in `list=tab%3Dpending%26sort%3D-created_at`. It is empty for a list as it opens. |
+| `list` | The query string of the list's table without `page` and `per_page`, encoded as one value, as in `list=tab%3Dpending%26sort%3D-created_at`. It is empty for a list as it opens. |
 | `lens`, inside `list` | The lens whose list it is |
 
 The backend reads `list` as it reads the list's own address, with the same limits and for the same user. The page then has the optional prop `recordNavigation`.
@@ -271,7 +290,7 @@ A column or an entry whose images come with names, such as a record's media, has
 - **`url` answers with that type** and `X-Content-Type-Options: nosniff`, inline. A file without a `viewer` has no `url`.
 - **A PDF's `url` is the panel's own**, `{panel}/uploads/pdf`, whose `file` names the file for as long as `expiresAt` says and is the authorization. Any other `file` answers `404`. The response can't carry a `sandbox` policy, in which WebKit draws no PDF.
 - **A missing file has its `name` alone.** One that the disk can't read has its `downloadUrl` and no `viewer`.
-- **The links expire.** A renderer reloads the prop that holds them before it opens a file whose `expiresAt` has passed.
+- **The links expire.** A renderer reloads the prop that holds them before it opens a file whose `expiresAt` has passed. They end on a multiple of five minutes (`conformance/vectors/file-links.json`), so a page that loads again gets the same links and its browser keeps the images. A link that a bucket signs differs each time.
 
 ## Open an action from a link
 
@@ -320,13 +339,15 @@ Some keys come from a label: those of a tab, a wizard step, a lazy section and a
 
 A resource and a page have `"v": 1`, a `const` in the schema. A release of Halogen doesn't change it. If a backend departs from the intended format, fix the backend. If a definition describes that format wrongly, fix the definition.
 
-Until P18 T18.6 freezes v1, you can rename a key after a review. Change the contract, its three copies, every backend, core, every renderer and the affected cases in one commit, and freeze the [corpus](../conformance/corpus/v1) again.
+Until P18 T18.6 freezes v1, you can rename a key after a review. Change the contract, its three copies, every backend, core, every renderer and the affected cases, [the corpus](../conformance/corpus/v1)'s among them, in one commit.
 
-After the freeze, you can still add optional properties, definitions, built-ins and values of an open set, with their corpus files, checksums and parity declarations. Existing files keep their hashes. These changes need a major version:
+After the freeze, you can still add optional properties, definitions, built-ins and values of an open set, with their corpus files and parity declarations. Existing corpus files stay as they are. These changes need a major version:
 
 - A property removed or renamed.
 - An optional key that becomes required.
 - A narrower type, or another meaning.
+
+`nightly.yml` validates the corpus, the presence cases and the streams of the last release against the contract. From `1.0.0-rc.1` on, a release waits for it.
 
 For one, copy `v1/` to `v2/`, set `v` to 2 and keep every renderer able to read the version before.
 
@@ -341,12 +362,6 @@ npm run contract:types --workspace @halogenhq/core
 
 `go generate` runs [gen_icons.go](../go/schema/gen_icons.go) through the directive in [scalars.go](../go/schema/scalars.go). It reads Go's copy of `icons.schema.json` and writes one `schema.Icon` constant per Lucide name to [icons.go](../go/schema/icons.go), such as `schema.IconEye` for `"eye"`.
 
-If you change the corpus before the freeze, write its checksums again:
-
-```sh
-(cd conformance/corpus/v1 && shasum -a 256 *.json > ../v1.sha256)
-```
-
 `composer icons` writes the cases of [Icon](../php/src/Schema/Icon.php) from the contract. The other types under `php/src/Schema` are written by hand, and `vendor/bin/pest tests/Contract` compares each with its definition.
 
 One commit holds the source, the three copies, `go/schema/icons.go`, `php/src/Schema/Icon.php` and `packages/core/src/contract.gen.ts`. CI checks each: `npm run copies:check` compares the copies with `contract/v1`, core generates its types again and compares them with the index, and `go-lint` fails when `go generate ./schema` changes a file under `go/`.
@@ -354,7 +369,6 @@ One commit holds the source, the three copies, `go/schema/icons.go`, `php/src/Sc
 ## Verify the contract
 
 ```sh
-(cd conformance/corpus/v1 && shasum -a 256 -c ../v1.sha256)
 npm test --workspace @halogenhq/conformance
 (cd rust && cargo test -p halogen-schema && cargo test -p halogen --test parity)
 (cd go && go test ./schema/... ./halogentest/parity)
@@ -366,7 +380,7 @@ One suite for each language reads the same corpus and presence cases, with no ne
 | Suite | Checks |
 |---|---|
 | Ajv 2020 | The definitions compile in strict mode, and each built-in union reserves exactly its names |
-| Rust's `jsonschema` | Each value validates and survives a round trip through serde |
+| Rust's `jsonschema` | Each value validates and survives a round trip through serde, and so do values written from each definition |
 | Go's `santhosh-tekuri/jsonschema` | Each value validates and survives a round trip through `encoding/json/v2` |
 | PHP's `opis/json-schema` | Each value validates and survives a round trip through the classes of `Halogen\Schema`, which have the properties of their definitions |
 

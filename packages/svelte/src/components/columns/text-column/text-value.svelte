@@ -1,10 +1,10 @@
 <script lang="ts">
     import { colorClass } from '@halogenhq/core';
     import { forValue } from '@halogenhq/core/table';
+    import type { TextFormat } from '@halogenhq/core/value-look';
     import Icon from '@/components/icon.svelte';
     import StatusBadge from '@/components/patterns/status-badge.svelte';
     import FormattedText from './formatted-text.svelte';
-    import type { TextFormat } from './text';
 
     let { format, item, last }: { format: TextFormat; item: unknown; last?: boolean } = $props();
     const tone = $derived(forValue(format.colors, item)?.color ?? format.color ?? undefined);

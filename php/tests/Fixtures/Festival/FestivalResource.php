@@ -63,7 +63,7 @@ class FestivalResource extends Resource
             Builder::make($festival->sections)->blocks([
                 BuilderBlock::make('heading', Heading::class, fn (Columns $heading): array => [TextInput::make($heading->content)->required()]),
                 BuilderBlock::make('story', Story::class, fn (Columns $story): array => [
-                    Select::records($story->band_id, Band::class, fn (Columns $band) => $band->name)->searchable(),
+                    Select::records($story->band_id, Band::class, fn (Columns $band) => $band->name)->searchable()->createOptionForm()->editOptionForm(),
                     TextInput::make($story->title)->required(),
                 ])->maxItems(1),
             ]),

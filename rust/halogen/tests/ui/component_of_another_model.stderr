@@ -1,0 +1,212 @@
+error[E0277]: `halogen::form::TextInput<Comment, std::string::String>` isn't a component of a `Form<Heading>`
+  --> tests/ui/component_of_another_model.rs:24:24
+   |
+24 |     definition.schema((TextInput::new(Comment::body),))
+   |                ------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Heading`
+   |                |
+   |                required by a bound introduced by this call
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Heading>` is not implemented for `halogen::form::TextInput<Comment, std::string::String>`
+      but trait `FormComponent<Comment>` is implemented for it
+  --> src/form/field/macros.rs
+   |
+   |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput<V, S>, TextInputSpec);
+   | -------------------------------------- in this macro invocation
+   = help: for that trait implementation, expected `Comment`, found `Heading`
+   = note: required for `(halogen::form::TextInput<Comment, std::string::String>,)` to implement `IntoComponents<(dyn FormComponent<Heading> + 'static)>`
+note: required by a bound in `ActionDefinition::<M, I>::schema`
+  --> src/action/definition.rs
+   |
+   | impl<M: 'static, I: 'static> ActionDefinition<M, I> {
+...
+   |     pub fn schema(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
+   |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ActionDefinition::<M, I>::schema`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::form::TextInput<Comment, std::string::String>` isn't a component of a `Form<Post>`
+  --> tests/ui/component_of_another_model.rs:31:9
+   |
+29 |     let _ = Form::<Post>::new().components((
+   |                                 ---------- required by a bound introduced by this call
+30 |         TextInput::new(Post::title),
+31 |         TextInput::new(Comment::body),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment, std::string::String>`
+      but trait `FormComponent<Comment>` is implemented for it
+  --> src/form/field/macros.rs
+   |
+   |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput<V, S>, TextInputSpec);
+   | -------------------------------------- in this macro invocation
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `(halogen::form::TextInput<Post, std::string::String>, halogen::form::TextInput<Comment, std::string::String>, halogen::form::Toggle<Post>)` to implement `IntoComponents<(dyn FormComponent<Post> + 'static)>`
+note: required by a bound in `halogen::form::Form::<M>::components`
+  --> src/form/mod.rs
+   |
+   | impl<M: 'static> Form<M> {
+...
+   |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::form::TextInput<Comment, std::string::String>` isn't a component of a `Form<Post>`
+  --> tests/ui/component_of_another_model.rs:35:71
+   |
+35 |         Section::new("Details").schema((Toggle::new(Post::published), TextInput::new(Comment::body))),
+   |                                 ------                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+   |                                 |
+   |                                 required by a bound introduced by this call
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment, std::string::String>`
+      but trait `FormComponent<Comment>` is implemented for it
+  --> src/form/field/macros.rs
+   |
+   |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput<V, S>, TextInputSpec);
+   | -------------------------------------- in this macro invocation
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `(halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, std::string::String>)` to implement `IntoComponents<(dyn FormComponent<Post> + 'static)>`
+note: required by a bound in `halogen::form::Section::<C>::schema`
+  --> src/form/layouts/section.rs
+   |
+   | impl<C: LayoutChild + ?Sized> Section<C> {
+   |     /// Adds components after the ones the section already has, as [`Form::components`](crate::form::Form::components) does.
+   |     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
+   |                                              ^^^^^^^^^^^^^^^^^ required by this bound in `Section::<C>::schema`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::form::TextInput<Post, std::string::String>` isn't a component of a `Form<Heading>`
+  --> tests/ui/component_of_another_model.rs:36:85
+   |
+36 |         Repeater::new(Post::headings).schema(|item: Form<Heading>| item.components((TextInput::new(Post::title),))),
+   |                                                                         ----------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Heading`
+   |                                                                         |
+   |                                                                         required by a bound introduced by this call
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Heading>` is not implemented for `halogen::form::TextInput<Post, std::string::String>`
+      but trait `FormComponent<Post>` is implemented for it
+  --> src/form/field/macros.rs
+   |
+   |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput<V, S>, TextInputSpec);
+   | -------------------------------------- in this macro invocation
+   = help: for that trait implementation, expected `Post`, found `Heading`
+   = note: required for `(halogen::form::TextInput<Post, std::string::String>,)` to implement `IntoComponents<(dyn FormComponent<Heading> + 'static)>`
+note: required by a bound in `halogen::form::Form::<M>::components`
+  --> src/form/mod.rs
+   |
+   | impl<M: 'static> Form<M> {
+...
+   |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::form::TextInput<Post, std::string::String>` isn't a component of a `Form<Heading>`
+  --> tests/ui/component_of_another_model.rs:37:82
+   |
+37 |         Builder::new(Post::body).block(Block::heading, |block| block.components((TextInput::new(Post::title),))),
+   |                                                                      ----------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Heading`
+   |                                                                      |
+   |                                                                      required by a bound introduced by this call
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Heading>` is not implemented for `halogen::form::TextInput<Post, std::string::String>`
+      but trait `FormComponent<Post>` is implemented for it
+  --> src/form/field/macros.rs
+   |
+   |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput<V, S>, TextInputSpec);
+   | -------------------------------------- in this macro invocation
+   = help: for that trait implementation, expected `Post`, found `Heading`
+   = note: required for `(halogen::form::TextInput<Post, std::string::String>,)` to implement `IntoComponents<(dyn FormComponent<Heading> + 'static)>`
+note: required by a bound in `halogen::form::Form::<M>::components`
+  --> src/form/mod.rs
+   |
+   | impl<M: 'static> Form<M> {
+...
+   |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::form::Grid<(dyn FormComponent<Comment> + 'static)>` isn't a component of a `Form<Post>`
+  --> tests/ui/component_of_another_model.rs:39:44
+   |
+39 |     let _ = Form::<Post>::new().components([Grid::new().columns(3).schema([TextInput::new(Comment::body)])]);
+   |                                 ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+   |                                 |
+   |                                 required by a bound introduced by this call
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Post>` is not implemented for `halogen::form::Grid<(dyn FormComponent<Comment> + 'static)>`
+      but trait `FormComponent<Comment>` is implemented for it
+  --> src/form/layouts/mod.rs
+   |
+   |         impl<M: 'static> $crate::form::FormComponent<M> for $ty<dyn $crate::form::FormComponent<M>> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/layouts/grid.rs
+   |
+   | layout!(Grid, "grid", infolist);
+   | ------------------------------- in this macro invocation
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `[halogen::form::Grid<(dyn FormComponent<Comment> + 'static)>; 1]` to implement `IntoComponents<(dyn FormComponent<Post> + 'static)>`
+note: required by a bound in `halogen::form::Form::<M>::components`
+  --> src/form/mod.rs
+   |
+   | impl<M: 'static> Form<M> {
+...
+   |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   = note: this error originates in the macro `$crate::form::layouts::layout` which comes from the expansion of the macro `layout` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::table::TextColumn<Comment, std::string::String>` isn't a column of a `Table<Post>`
+  --> tests/ui/component_of_another_model.rs:40:73
+   |
+40 |     let _ = Table::<Post>::new().columns((TextColumn::new(Post::title), TextColumn::new(Comment::body)));
+   |                                  -------                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't bound to a column of `Post`
+   |                                  |
+   |                                  required by a bound introduced by this call
+   |
+   = note: a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`
+   = note: an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description
+help: the trait `TableColumn<Post>` is not implemented for `halogen::table::TextColumn<Comment, std::string::String>`
+      but trait `TableColumn<Comment>` is implemented for it
+  --> src/table/columns/text_column.rs
+   |
+   | impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `(halogen::table::TextColumn<Post, std::string::String>, halogen::table::TextColumn<Comment, std::string::String>)` to implement `halogen::table::IntoColumns<Post>`
+note: required by a bound in `table::builder::<impl halogen::table::Table<M>>::columns`
+  --> src/table/builder.rs
+   |
+   | impl<M: 'static> Table<M> {
+...
+   |     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
+   |                                            ^^^^^^^^^^^^^^ required by this bound in `table::builder::<impl Table<M>>::columns`

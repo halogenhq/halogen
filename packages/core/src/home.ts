@@ -6,10 +6,12 @@ import type { StorageOwner } from './user-storage';
 type HomePanel = Pick<Panel, 'path' | 'navigation' | 'creatableResources'>;
 
 // `create` is where the user creates one of the resource's records, when they may.
+/** @internal */
 export type HomeItem = { item: NavigationItem; create?: CreatableResource };
 export type HomeGroup = { label?: string; items: HomeItem[] };
 
 // The pages of the menu in its order, each child after its parent.
+/** @internal */
 export function homeGroups({ navigation = [], creatableResources = [] }: HomePanel): HomeGroup[] {
     const created = new Map(creatableResources.map((resource) => [resource.url, resource]));
     return navigation
@@ -23,9 +25,11 @@ export function homeGroups({ navigation = [], creatableResources = [] }: HomePan
         .filter((group) => group.items.length > 0);
 }
 
+/** @internal */
 export type HomeRecord = RecentRecord & { url: string; icon?: Icon };
 
 // Those of the resources that the menu still lists, since the user may have lost a resource since.
+/** @internal */
 export function homeRecords(owner: StorageOwner & { panel: HomePanel }): HomeRecord[] {
     const { path, navigation } = owner.panel;
     const items = new Map(navigationItems(navigation).map((item) => [item.url, item]));

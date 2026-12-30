@@ -168,7 +168,7 @@ impl halogen::ResourceHooks for SubscriberResource {
                     .interests
                     .0
                     .iter()
-                    .map(|key| edition(key).to_owned())
+                    .map(|key| lang::get!(edition(key)))
                     .collect::<Vec<_>>()
             })
             .list()

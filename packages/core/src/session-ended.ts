@@ -35,6 +35,7 @@ export function hasUnsavedForm(): boolean {
 }
 
 // The renderer follows the session before its app starts, and a second call returns the first one's stop.
+/** @internal */
 export function followSession(shown: SessionToasts): () => void {
     if (stopFollowing) return stopFollowing;
     toasts = shown;

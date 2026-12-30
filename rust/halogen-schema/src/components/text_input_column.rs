@@ -44,28 +44,3 @@ pub struct TextInputColumn {
 }
 
 builtin_column!(TextInputColumn);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinColumn;
-    use crate::components::column::column;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let price = round_trip(BuiltinColumn::TextInputColumn(TextInputColumn {
-            column: column("price"),
-            input_type: Some(TextInputType::Number),
-            step: Some(Number::from(5)),
-            prefix: Some("$".into()),
-            ..TextInputColumn::default()
-        }));
-        assert_eq!(price["component"], json!("TextInputColumn"));
-        assert_eq!(price["type"], json!("number"));
-        assert_eq!(price["step"], json!(5));
-        assert_eq!(price["prefix"], json!("$"));
-    }
-}

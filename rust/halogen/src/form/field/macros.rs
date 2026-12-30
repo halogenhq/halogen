@@ -22,8 +22,8 @@ macro_rules! field {
                 self
             }
 
-            /// Keeps a value for each of the panel's content locales, which a switcher at the top of
-            /// the form shows one at a time, in a JSON column that maps each locale to its value, such
+            /// Keeps a value for each of the panel's content locales, of which a switcher at the
+            /// top of the form shows one or two, in a JSON column that maps each locale to its value, such
             /// as `{"en": "Hello", "vi": "Xin chào"}`. Each locale is validated on every save, with its
             /// errors under `title.vi`, a blank value removes its locale, and a locale that the panel
             /// doesn't list keeps its value. An expression reads the panel's first locale's value.
@@ -123,7 +123,7 @@ macro_rules! field {
             pub fn same<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
                 self.spec.field
                     .rules_mut()
-                    .add($crate::form::RuleKind::Same, ::laravel::validation::Rule::same(column.name()));
+                    .add_compared($crate::form::RuleKind::Same, column.name(), ::laravel::validation::Rule::same);
                 self
             }
 
@@ -207,9 +207,10 @@ macro_rules! field {
 
             /// Requires a value other than `column`'s field's, as in `different(User::email)`.
             pub fn different<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
-                self.spec.field.rules_mut().add(
+                self.spec.field.rules_mut().add_compared(
                     $crate::form::RuleKind::Different,
-                    ::laravel::validation::Rule::different(column.name()),
+                    column.name(),
+                    ::laravel::validation::Rule::different,
                 );
                 self
             }

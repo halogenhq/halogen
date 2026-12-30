@@ -1,16 +1,6 @@
 ---
 title: File Upload
 description: Let your team upload files and images, and choose where to keep them.
-type: reference
-related:
-  - forms/hidden
-  - forms/rich-editor
-  - forms/validation
-  - production/queues-and-files
-filament: FileUpload
-api:
-  rust: halogen::form::FileUpload
-  go: halogenhq.dev/halogen/form.FileUpload
 ---
 
 ## Introduction
@@ -125,7 +115,7 @@ Each file gets a random name, so two uploads never replace each other. To keep t
 
 ### Public and private files [#visibility]
 
-Files on the disk named `public` have public URLs. On any other disk, the form shows them with signed URLs that expire after 30 minutes. If another disk is public, such as an S3 bucket, you may say so using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
+Files on the disk named `public` have public URLs. On any other disk, the form shows them with signed URLs that work for at least 30 minutes. If another disk is public, such as an S3 bucket, you may say so using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/3]{meta='title="src/admin/resources/products.rs"'}
 

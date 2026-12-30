@@ -30,11 +30,13 @@ final class FiltersGrid implements FiltersFormPart
         return $this;
     }
 
+    /** @internal */
     public function names(): array
     {
         return $this->filters;
     }
 
+    /** @internal */
     public function toSchema(array $shown): ?FiltersFormGrid
     {
         $filters = array_values(array_intersect($this->filters, $shown));

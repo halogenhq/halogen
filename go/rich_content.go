@@ -89,7 +89,7 @@ func (pg *resourcePages) editorBlock(r *web.Request, id string) (bind.EditorBloc
 // An option form's edit shares the route's shape.
 func (pg *resourcePages) fieldForm(r *web.Request) *web.Response {
 	if r.PathValue("form") != "blocks" {
-		return pg.optionFormEdit(r)
+		return pg.formOptionForm(r)
 	}
 	block, err := pg.editorBlock(r, r.PathValue("key"))
 	if err != nil {

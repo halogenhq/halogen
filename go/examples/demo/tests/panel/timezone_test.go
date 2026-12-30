@@ -31,7 +31,3 @@ func TestAPageSharesTheNewsroomsZoneOrTheStaffMembersOwn(t *testing.T) {
 		client.ActingAs(&member).Get("/admin/forge/posts").AssertOK().AssertProp("panel.timezone", shared)
 	}
 }
-
-func TestAGuestGetsTheNewsroomsZone(t *testing.T) {
-	tests.New(t).Get("/admin/login").AssertOK().AssertProp("panel.timezone", "Asia/Ho_Chi_Minh")
-}

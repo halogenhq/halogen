@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Academy;
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\RecordPage;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends RecordPage<Course, Invite> */
 class OutlinePage extends RecordPage
@@ -26,12 +24,12 @@ class OutlinePage extends RecordPage
         return Form::make([TextInput::make($invite->title)]);
     }
 
-    public function heading(Model $course, Input $invite): string
+    public function heading(Course $course, Invite $invite): string
     {
         return "Outline of {$course->title}, as {$invite->title}";
     }
 
-    public function mount(Model $course): Input
+    public function mount(Course $course): Invite
     {
         return new Invite(strtoupper($course->title), null);
     }

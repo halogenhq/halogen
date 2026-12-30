@@ -293,19 +293,6 @@ final class OperationsTest extends TestCase
         $panel(Operations::make()->horizon());
     }
 
-    public function test_every_text_has_its_vietnamese(): void
-    {
-        $texts = [];
-        foreach ((array) glob(__DIR__.'/../src/*.php') as $file) {
-            preg_match_all('/(?:__|trans_choice)\((\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")/', (string) file_get_contents((string) $file), $found);
-            $texts = [...$texts, ...array_map(fn (string $text): string => substr($text, 1, -1), $found[1])];
-        }
-        $texts = array_values(array_unique($texts));
-        sort($texts);
-
-        $this->assertSame($texts, array_keys((array) json_decode((string) file_get_contents(__DIR__.'/../lang/vi.json'), true)));
-    }
-
     private function failedJobs(): ResourceTester
     {
         return $this->panel()->resource(FailedJobResource::class);

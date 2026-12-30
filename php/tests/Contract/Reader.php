@@ -109,6 +109,9 @@ final class Reader
                 $arguments[$name] = self::value($place, $values[$name]);
             }
         }
+        if (! Definitions::has($class)) {
+            return new Map([...$values, ...$arguments]);
+        }
         foreach ($shape['spreads'] as $name => ['type' => $type, 'pattern' => $pattern, 'place' => $place]) {
             if ($pattern === null) {
                 $arguments[$name] = self::instance($type, $value);

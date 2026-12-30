@@ -1,13 +1,6 @@
 ---
 title: Commands
 description: Look up every Halogen command, the files it writes and the options it takes.
-type: reference
-related:
-  - getting-started/installation
-  - reference/configuration
-  - customization/index
-  - plugins/build-a-plugin
-  - production/health-checks
 ---
 
 ## Introduction
@@ -242,6 +235,8 @@ The `make:halogen-*` commands write ordinary code for you to change. A few optio
 | `--force`, `-F` | Replace a file that exists. Without it, the command stops. |
 
 A command that needs no model, such as the one for a cluster, refuses the first two. Halogen registers most of what it writes for you, and prints any step that is left.
+
+The tests of the admin panel go in `tests/admin/`, and those of another panel in a directory of its own, such as `tests/wholesale/`. Each directory is [one test program](../testing/index.md#running-the-tests), and the command adds the file to its `main.rs`.
 :::
 
 :::go
@@ -397,7 +392,7 @@ php artisan make:halogen-exporter Order
 :::php
 | Option | Does |
 |---|---|
-| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.16.1 or later](../resources/exporting.md). |
+| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.20.2 or later](../resources/exporting.md). |
 :::
 
 ### make:halogen-importer
@@ -941,7 +936,7 @@ php artisan halogen:doctor --strict
 | `--strict` | Exit with `1` when it finds something. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 
-It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also finds what PHPStan lacks to check your columns, such as Larastan. For known security problems in your packages, use `composer audit`.
+It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also says what your PHPStan lacks to check your columns, which `--strict` doesn't count. For known security problems in your packages, use `composer audit`.
 :::
 
 You may run it in a test, so that a mistake never reaches production:
@@ -977,7 +972,15 @@ It writes to `lang/es.json`, with the English text as the key and an empty trans
 :::
 
 :::php
-You write the messages you want to translate in a JSON file, and pass its path to the panel's `translations` method. `halogen:doctor` lists the labels of your own that a language leaves in English.
+The `halogen:lang` command adds Halogen's messages to a language file of your application, so that you can translate the panel:
+
+```sh
+php artisan halogen:lang es
+```
+
+It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+
+`halogen:doctor` lists the labels of your own that a language leaves in English.
 :::
 
 [Translating the panel](../panels/languages.md#translations) explains the file.

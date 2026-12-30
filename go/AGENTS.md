@@ -16,8 +16,8 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | `console` | The commands, with the skills that the module ships in `agents` |
 | `views` | The root view |
 | `schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |
-| `react` | The React renderer's package, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects it with `.Renderer(react.New())` |
-| `internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the doctor's report (`doctor`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
+| `react`, `vue`, `svelte` | A package for each renderer, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects one with `.Renderer(react.New())` |
+| `internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the doctor's report (`doctor`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag, with CI's copy of the docs in `docs`) and more, each with a package comment |
 | `halogentest` | The test kit: the assertions of a list, a form, an action and more. `conformance/` runs the suites that test Halogen itself, such as the HTTP cases, and `parity/` holds builder parity's declarations |
 | `examples/demo` | The Forge, with its plugin in `plugins/redirects`. It takes what every Forge shares from [`examples/forge`](../examples/forge/README.md): the public files as links, and what it embeds as copies |
 | `examples/shop` | Shop, with the docs' samples between `//#region` markers |
@@ -29,7 +29,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | Area | Command |
 |---|---|
 | Format and lints | `gofmt -l .`, `go tool -modfile=<path to tools/go.mod> golangci-lint run ./...` (the root's `.golangci.yml`), the same with `govulncheck ./...`, and `go mod tidy -diff`, in each module |
-| The module's tests | `go test ./...` here, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. `go test ./schema` round-trips the contract |
+| The module's tests | `go test ./...` here, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. The Forge's cases that read the docs need the tag too, and are skipped without it. `go test ./schema` round-trips the contract |
 | The Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/demo`, then in `plugins/redirects`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |
 | A plugin | `go test ./...` in `../plugins/<name>/go`, on SQLite or on `DATABASE_URL` |
 | Shop and its samples | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/shop` |

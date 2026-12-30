@@ -1,0 +1,363 @@
+error[E0277]: a text input can't edit a column of type `bool`
+ --> tests/ui/text_field_on_another_column.rs:9:24
+  |
+9 |         TextInput::new(Post::published),
+  |         -------------- ^^^^^^^^^^^^^^^ this column isn't text, a number or an IP address
+  |         |
+  |         required by a bound introduced by this call
+  |
+  = help: the trait `TextInputValue` is not implemented for `bool`
+  = note: `TextInput` takes a `String`, `PasswordHash`, `Secret`, integer, `f32`, `f64`, `Decimal` or `IpAddr` column, or an `Option` of one but a `PasswordHash`; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+  = help: the following other types implement trait `TextInputValue`:
+            IpAddr
+            Ipv4Addr
+            Ipv6Addr
+            Option<IpAddr>
+            Option<Ipv4Addr>
+            Option<Ipv6Addr>
+            Option<String>
+            Option<f32>
+          and $N others
+note: required by a bound in `halogen::form::TextInput::<M, V>::new`
+ --> src/form/fields/text_input.rs
+  |
+  | impl<M, V> TextInput<M, V> {
+  |     /// A text input that writes `column`, labelled from the column's name unless `label` sets another.
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: TextInputValue + FormValue,
+  |                   ^^^^^^^^^^^^^^ required by this bound in `TextInput::<M, V>::new`
+
+error[E0277]: a text field can't edit a column of type `bool`
+  --> tests/ui/text_field_on_another_column.rs:10:23
+   |
+10 |         Textarea::new(Post::published),
+   |         ------------- ^^^^^^^^^^^^^^^ this column isn't text
+   |         |
+   |         required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Text` is not implemented for `bool`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::Textarea::<M>::new`
+  --> src/form/fields/textarea.rs
+   |
+   | impl<M> Textarea<M> {
+   |     /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
+   |     pub fn new<C>(column: C) -> Self
+...
+   |         C::Value: Text,
+   |                   ^^^^ required by this bound in `Textarea::<M>::new`
+
+error[E0277]: a text field can't edit a column of type `Option<i64>`
+  --> tests/ui/text_field_on_another_column.rs:11:23
+   |
+11 |         Textarea::new(Post::likes),
+   |         ------------- ^^^^^^^^^^^ this column isn't text
+   |         |
+   |         required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Text` is not implemented for `Option<i64>`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the trait `halogen::Text` is implemented for `Option<String>`
+  --> src/model_column.rs
+   |
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::form::Textarea::<M>::new`
+  --> src/form/fields/textarea.rs
+   |
+   | impl<M> Textarea<M> {
+   |     /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
+   |     pub fn new<C>(column: C) -> Self
+...
+   |         C::Value: Text,
+   |                   ^^^^ required by this bound in `Textarea::<M>::new`
+
+error[E0277]: a text field can't edit a column of type `bool`
+  --> tests/ui/text_field_on_another_column.rs:12:26
+   |
+12 |         ColorPicker::new(Post::published),
+   |         ---------------- ^^^^^^^^^^^^^^^ this column isn't text
+   |         |
+   |         required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Text` is not implemented for `bool`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::ColorPicker::<M>::new`
+  --> src/form/fields/color_picker.rs
+   |
+   | impl<M> ColorPicker<M> {
+   |     /// A color picker that writes `column`, labelled from the column's name unless `label` sets another.
+   |     pub fn new<C>(column: C) -> Self
+...
+   |         C::Value: Text,
+   |                   ^^^^ required by this bound in `ColorPicker::<M>::new`
+
+error[E0277]: a text field can't edit a column of type `bool`
+  --> tests/ui/text_field_on_another_column.rs:13:25
+   |
+13 |         IconPicker::new(Post::published),
+   |         --------------- ^^^^^^^^^^^^^^^ this column isn't text
+   |         |
+   |         required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Text` is not implemented for `bool`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::IconPicker::<M>::new`
+  --> src/form/fields/icon_picker.rs
+   |
+   | impl<M> IconPicker<M> {
+   |     /// An icon picker that writes `column`, labelled from the column's name unless `label` sets another.
+   |     pub fn new<C>(column: C) -> Self
+...
+   |         C::Value: Text,
+   |                   ^^^^ required by this bound in `IconPicker::<M>::new`
+
+error[E0277]: a text field can't edit a column of type `bool`
+  --> tests/ui/text_field_on_another_column.rs:14:25
+   |
+14 |         PhoneInput::new(Post::published),
+   |         --------------- ^^^^^^^^^^^^^^^ this column isn't text
+   |         |
+   |         required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Text` is not implemented for `bool`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::PhoneInput::<M>::new`
+  --> src/form/fields/phone_input.rs
+   |
+   | impl<M> PhoneInput<M> {
+   |     /// A phone number input that writes `column`, labelled from the column's name unless `label` sets another.
+   |     pub fn new<C>(column: C) -> Self
+...
+   |         C::Value: Text,
+   |                   ^^^^ required by this bound in `PhoneInput::<M>::new`
+
+error[E0277]: a text field can't edit a column of type `i32`
+  --> tests/ui/text_field_on_another_column.rs:15:37
+   |
+15 |         TextInput::new(Post::views).max_length(10),
+   |                                     ^^^^^^^^^^ this column isn't text
+   |
+   = help: the trait `halogen::Text` is not implemented for `i32`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::TextInput::<M, V, S>::max_length`
+  --> src/form/rules/modifiers.rs
+   |
+   |         impl<M $($(, $p)+)?> $ty<M $($(, $p)+)?> {
+   |             /// Allows at most `max` characters.
+   |             pub fn max_length(mut self, max: usize) -> Self
+   |             $(where $v: $bound)?
+   |                         ^^^^^^ required by this bound in `TextInput::<M, V, S>::max_length`
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | text_rules!(TextInput<V, S> where V: Text);
+   | ------------------------------------------ in this macro invocation
+   = note: this error originates in the macro `text_rules` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: a text field can't edit a column of type `i32`
+  --> tests/ui/text_field_on_another_column.rs:16:37
+   |
+16 |         TextInput::new(Post::views).password(),
+   |                                     ^^^^^^^^ this column isn't text
+   |
+   = help: the trait `halogen::Text` is not implemented for `i32`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::TextInput::<M, V>::password`
+  --> src/form/fields/text_input.rs
+   |
+   | impl<M, V> TextInput<M, V, Unmasked> {
+...
+   |     pub fn password(mut self) -> TextInput<M, V, Masked>
+   |     where
+   |         V: Text,
+   |            ^^^^ required by this bound in `TextInput::<M, V>::password`
+
+error[E0277]: a text field can't edit a column of type `i32`
+  --> tests/ui/text_field_on_another_column.rs:17:37
+   |
+17 |         TextInput::new(Post::views).datalist(["100"]),
+   |                                     ^^^^^^^^ this column isn't text
+   |
+   = help: the trait `halogen::Text` is not implemented for `i32`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::TextInput::<M, V, S>::datalist`
+  --> src/form/fields/text_input.rs
+   |
+   | impl<M, V, S> TextInput<M, V, S> {
+...
+   |     pub fn datalist<T: Into<String>>(mut self, suggestions: impl IntoIterator<Item = T>) -> Self
+   |     where
+   |         V: Text,
+   |            ^^^^ required by this bound in `TextInput::<M, V, S>::datalist`
+
+error[E0277]: a text field can't edit a column of type `i32`
+  --> tests/ui/text_field_on_another_column.rs:18:37
+   |
+18 |         TextInput::new(Post::views).autocapitalize(Autocapitalize::Words),
+   |                                     ^^^^^^^^^^^^^^ this column isn't text
+   |
+   = help: the trait `halogen::Text` is not implemented for `i32`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::TextInput::<M, V, S>::autocapitalize`
+  --> src/form/fields/text_input.rs
+   |
+   | impl<M, V, S> TextInput<M, V, S> {
+...
+   |     pub fn autocapitalize(mut self, autocapitalize: Autocapitalize) -> Self
+   |     where
+   |         V: Text,
+   |            ^^^^ required by this bound in `TextInput::<M, V, S>::autocapitalize`
+
+error[E0277]: a text field can't edit a column of type `i32`
+  --> tests/ui/text_field_on_another_column.rs:19:42
+   |
+19 |         TextInput::new(Post::views).mask(Pattern::new("99-99")),
+   |                                     ---- ^^^^^^^^^^^^^^^^^^^^^ this column isn't text
+   |                                     |
+   |                                     required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Text` is not implemented for `i32`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+   = note: required for `halogen::form::Pattern` to implement `InputMask<i32>`
+note: required by a bound in `halogen::form::TextInput::<M, V, S>::mask`
+  --> src/form/fields/text_input.rs
+   |
+   | impl<M, V, S> TextInput<M, V, S> {
+...
+   |     pub fn mask(mut self, mask: impl InputMask<V>) -> Self {
+   |                                      ^^^^^^^^^^^^ required by this bound in `TextInput::<M, V, S>::mask`
+
+error[E0277]: a number modifier or constraint can't apply to a column of type `String`
+  --> tests/ui/text_field_on_another_column.rs:20:42
+   |
+20 |           TextInput::new(Post::title).mask(Money {
+   |  _____________________________________----_^
+   | |                                     |
+   | |                                     required by a bound introduced by this call
+21 | |             thousands: ',',
+22 | |             decimal: '.',
+23 | |             precision: 0,
+24 | |         }),
+   | |_________^ this column isn't a number
+   |
+   = help: the trait `halogen::Numeric` is not implemented for `String`
+   = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
+   = help: the following other types implement trait `halogen::Numeric`:
+             Option<T>
+             f32
+             f64
+             i16
+             i32
+             i64
+             i8
+             laravel::numeric::Decimal
+           and $N others
+   = note: required for `halogen::form::Money` to implement `InputMask<String>`
+note: required by a bound in `halogen::form::TextInput::<M, V, S>::mask`
+  --> src/form/fields/text_input.rs
+   |
+   | impl<M, V, S> TextInput<M, V, S> {
+...
+   |     pub fn mask(mut self, mask: impl InputMask<V>) -> Self {
+   |                                      ^^^^^^^^^^^^ required by this bound in `TextInput::<M, V, S>::mask`

@@ -16,15 +16,22 @@ import {
     type SelectedRecords,
 } from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
-import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
+import {
+    isRowClick,
+    ROW_PROPS,
+    rowTint,
+    type RowRules,
+    type Selection,
+    type RowState,
+    type RecordNesting,
+} from '@halogenhq/core/table';
 import type { Row } from '@tanstack/vue-table';
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
 import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import type { RecordRunProps } from '@/components/actions/record-actions';
-import { forwardToRowLink, sameRow, type RowsContext, type RowState } from '@/components/table/data-table-cells';
+import { forwardToRowLink, sameRow, type RowsContext } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
-import type { RecordNesting } from '@/components/table/use-record-tree';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -124,7 +131,8 @@ export function useRowsContext(
                 rules.value.allows(record, 'update'),
             clicks: !reordering.value && rules.value.clicks(record, canSelect),
             opens: reordering.value ? null : rules.value.rowAction(record),
-            expanded: !!expansion.expanded.value[row.id],
+            expands: expansion.rowExpands(record),
+            expanded: expansion.rowExpands(record) && !!expansion.expanded.value[row.id],
             tree: nesting.value?.place(row.id) ?? null,
         };
     };
@@ -271,9 +279,6 @@ export function useRowsContext(
             };
         },
         columnAction,
-        get expands() {
-            return expansion.expands.value;
-        },
         get infolist() {
             return expansion.infolist.value;
         },

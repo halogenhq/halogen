@@ -647,35 +647,6 @@ mod tests {
     }
 
     #[test]
-    fn a_relation_managers_form_opens_no_option_form_of_any_type() {
-        let form = |select| Form::<Newsletter>::new().components((select,));
-        let creates = form(MorphToSelect::new(
-            Newsletter::lead_type,
-            Newsletter::lead_id,
-            (
-                MorphToSelectType::new(Article::title),
-                MorphToSelectType::new(LiveStream::name).edit_option_form(),
-            ),
-        ));
-        assert_eq!(
-            crate::macro_support::option_form_problems("the `issues` manager", &creates.spec),
-            [
-                "the `issues` manager's form opens no option form: drop `create_option_form` and `edit_option_form` \
-              from its `lead_id` select, which the resource's form can have"
-            ]
-        );
-        let picks = form(MorphToSelect::new(
-            Newsletter::lead_type,
-            Newsletter::lead_id,
-            (
-                MorphToSelectType::new(Article::title).table_select(),
-                MorphToSelectType::new(LiveStream::name),
-            ),
-        ));
-        assert!(crate::macro_support::option_form_problems("the `issues` manager", &picks.spec).is_empty());
-    }
-
-    #[test]
     fn it_fuses_the_type_with_a_search_of_its_records() {
         let schema = serde_json::to_value(lead().spec.to_schema()).unwrap();
         assert_eq!(
@@ -874,9 +845,9 @@ mod tests {
 
     #[test]
     #[should_panic(
-        expected = "the `lead_id` field of the `picks` repeater's items can't be a select with option forms or a table"
+        expected = "the `lead_id` field of the `picks` repeater's items can't be a select with a table to choose from"
     )]
-    fn a_lists_items_open_no_modal_of_a_type() {
+    fn a_lists_items_open_no_table_of_a_type() {
         let _ = picks(MorphToSelectType::new(LiveStream::name).table_select());
     }
 

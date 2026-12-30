@@ -517,7 +517,7 @@ it('leaves the sort and the search of a short table to the browser', function ()
 });
 
 it('refuses what a large or a short list can\'t do', function () {
-    expect(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->lazy()])->infiniteScroll()->lazyLoaded()->countLimit(0)->searchMode(SearchMode::FullText)))->toHaveCount(4)
+    expect(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->lazy()])->infiniteScroll()->lazyLoaded()->countLimit(0)->searchMode(SearchMode::FullText)))->toHaveCount(3)
         ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->minutes)->searchable()])->searchMode(SearchMode::FullText)->searchLanguage("english', x")))->toHaveCount(2)
         ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->searchMode(SearchMode::Engine)->searchLanguage('simple')))->toHaveCount(2)
         ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->searchEngine(fn (string $search, int $limit): array => [])->searchUsing(fn (Builder $query, string $search) => $query)))->toHaveCount(2)

@@ -36,11 +36,11 @@ impl<M: 'static> Table<M> {
     /// [`tree`](Self::tree) sends the one record that moves, and each parent's records have
     /// positions of their own.
     ///
-    /// The table shows every record on one page, as [`without_pagination`](Self::without_pagination)
-    /// or [`client_side`](Self::client_side) make it, and sorts them by `column` by default, in the
-    /// [`reorder_direction`](Self::reorder_direction): the panel refuses to boot otherwise, and
-    /// when the table has groups. A resource whose table is reorderable fails to compile without
-    /// the policy's `pub fn reorder(user: &User)`.
+    /// The table shows its records on one page, as [`without_pagination`](Self::without_pagination)
+    /// does, and sorts them by `column`, in the [`reorder_direction`](Self::reorder_direction). The
+    /// panel refuses to boot when it has another default sort, groups or pages by a cursor. A
+    /// resource whose table is reorderable fails to compile without the policy's
+    /// `pub fn reorder(user: &User)`.
     pub fn reorderable<C>(mut self, column: C) -> Self
     where
         C: ModelColumn<M>,
@@ -74,22 +74,35 @@ impl TableSpec {
         })
     }
 
-    // Pages would leave records out of the order that the user sends.
+    // Pages would leave records out of the order that the user sends, and children away from their parents.
+    pub(super) fn in_order(mut self) -> Self {
+        if self.reorder.is_none() && self.tree.is_none() {
+            return self;
+        }
+        self.pagination.show_one_page();
+        if self.default_sort.is_empty()
+            && let Some(column) = self.reorder
+        {
+            self.default_sort.push(DefaultLevel {
+                name: column,
+                direction: self.reorder_direction.unwrap_or(SortDirection::Asc),
+                named: false,
+                order: None,
+            });
+        }
+        self
+    }
+
     pub(super) fn reorder_problems(&self, owner: &str) -> Vec<String> {
         let Some(reorder) = self.reorder_column() else {
-            return match self.reorder_direction {
-                Some(_) => vec![format!(
-                    "{owner}'s `reorder_direction(..)` orders nothing: add `reorderable(..)` to the table"
-                )],
-                None => Vec::new(),
-            };
+            return Vec::new();
         };
         let column = reorder.column;
         let mut problems = Vec::new();
-        if self.is_paginated() {
+        if self.pagination_mode().is_cursor() {
             problems.push(format!(
-                "{owner} puts every one of its records in order, which one page shows: add `without_pagination()` or \
-                 `client_side()` to the table"
+                "{owner} puts every one of its records in order on one page: remove its pages by a cursor or \
+                 `reorderable(..)`"
             ));
         }
         if self.has_groups() {
@@ -110,8 +123,8 @@ impl TableSpec {
                 SortDirection::Desc => "Desc",
             };
             problems.push(format!(
-                "{owner} keeps its order in `{column}`, so it lists its records by it: set \
-                 `default_sort(..::{column}, SortDirection::{direction})` alone as the table's default sort"
+                "{owner} keeps its order in `{column}`, so it lists its records by it: remove \
+                 its default sort, or make it `default_sort(..::{column}, SortDirection::{direction})` alone"
             ));
         }
         problems
@@ -127,74 +140,73 @@ mod tests {
     fn reorderable() -> Table<Post> {
         Table::new()
             .columns((TextColumn::new(Post::TITLE),))
-            .without_pagination()
-            .default_sort(Post::VIEWS, SortDirection::Asc)
             .reorderable(Post::VIEWS)
     }
 
-    #[test]
-    fn a_reorderable_table_on_one_page_sorted_by_its_positions_boots() {
-        assert!(reorderable().spec.reorder_problems("PostResource").is_empty());
-        let descending = reorderable()
-            .default_sort(Post::VIEWS, SortDirection::Desc)
-            .reorder_direction(SortDirection::Desc);
-        assert!(descending.spec.reorder_problems("PostResource").is_empty());
-        assert!(
-            Table::<Post>::new()
-                .client_side()
-                .default_sort(Post::VIEWS, SortDirection::Asc)
-                .reorderable(Post::VIEWS)
-                .spec
-                .reorder_problems("PostResource")
-                .is_empty()
-        );
+    fn problems(table: Table<Post>) -> Vec<String> {
+        TableSpec::from(table).reorder_problems("PostResource")
     }
 
     #[test]
-    fn a_reorderable_table_refuses_pages_groups_and_another_default_sort() {
-        let paged = Table::<Post>::new()
-            .default_sort(Post::VIEWS, SortDirection::Asc)
-            .reorderable(Post::VIEWS);
-        assert_eq!(
-            paged.spec.reorder_problems("PostResource"),
-            [
-                "PostResource puts every one of its records in order, which one page shows: add `without_pagination()` \
-              or `client_side()` to the table"
-            ]
-        );
+    fn a_reorderable_table_shows_one_page_sorted_by_its_positions() {
+        let descending = reorderable().reorder_direction(SortDirection::Desc);
+        let paged = reorderable().paginated([5, 10]);
+        let client_side = reorderable().client_side();
+        let spelled = reorderable()
+            .without_pagination()
+            .default_sort(Post::VIEWS, SortDirection::Asc);
+        for (table, is_descending) in [
+            (reorderable(), false),
+            (descending, true),
+            (paged, false),
+            (client_side, false),
+            (spelled, false),
+        ] {
+            let spec = TableSpec::from(table);
+            assert!(spec.reorder_problems("PostResource").is_empty());
+            assert!(!spec.is_paginated());
+            let sort = spec.default_sort_levels();
+            assert_eq!(
+                sort.iter()
+                    .map(|level| (level.name.as_str(), level.descending))
+                    .collect::<Vec<_>>(),
+                [("views", is_descending)]
+            );
+        }
+    }
+
+    #[test]
+    fn a_reorderable_table_refuses_a_cursor_groups_and_another_default_sort() {
+        for table in [reorderable().cursor_paginate(), reorderable().infinite_scroll()] {
+            assert_eq!(
+                problems(table),
+                [
+                    "PostResource puts every one of its records in order on one page: remove its pages by a cursor \
+                  or `reorderable(..)`"
+                ]
+            );
+        }
 
         let grouped = reorderable().groups([Group::new(Post::PUBLISHED)]);
         assert_eq!(
-            grouped.spec.reorder_problems("PostResource"),
+            problems(grouped),
             [
                 "PostResource can't group its records and keep them in the order of `views`: remove `groups(..)` \
               or `reorderable(..)`"
             ]
         );
 
-        let unsorted = Table::<Post>::new().without_pagination().reorderable(Post::VIEWS);
-        let sorted_otherwise = reorderable().default_sort(Post::TITLE, SortDirection::Asc);
-        let against = reorderable().reorder_direction(SortDirection::Desc);
-        for table in [unsorted, sorted_otherwise] {
-            assert_eq!(
-                table.spec.reorder_problems("PostResource"),
-                [
-                    "PostResource keeps its order in `views`, so it lists its records by it: set \
-                  `default_sort(..::views, SortDirection::Asc)` alone as the table's default sort"
-                ]
-            );
-        }
-        assert!(against.spec.reorder_problems("PostResource")[0].contains("SortDirection::Desc"));
-    }
-
-    #[test]
-    fn a_direction_without_a_position_column_orders_nothing() {
-        let table = Table::<Post>::new().reorder_direction(SortDirection::Desc);
         assert_eq!(
-            table.spec.reorder_problems("PostResource"),
-            ["PostResource's `reorder_direction(..)` orders nothing: add `reorderable(..)` to the table"]
+            problems(reorderable().default_sort(Post::TITLE, SortDirection::Asc)),
+            [
+                "PostResource keeps its order in `views`, so it lists its records by it: remove its default sort, or \
+              make it `default_sort(..::views, SortDirection::Asc)` alone"
+            ]
         );
-        assert!(Table::<Post>::new().spec.reorder_problems("PostResource").is_empty());
+        let against = reorderable()
+            .default_sort(Post::VIEWS, SortDirection::Asc)
+            .reorder_direction(SortDirection::Desc);
+        assert!(problems(against)[0].contains("SortDirection::Desc"));
     }
 
     #[test]

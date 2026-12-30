@@ -14,9 +14,6 @@ categories = ["web-programming"]
 # What the crate publishes. `cargo package --list` shows it.
 include = ["/src", "/lang", "/README.md", "/LICENSE"]
 
-[lints]
-workspace = true
-
 # The application enables the feature of each driver whose connection it sets with typed options, and `s3` for a disk on
 # S3, which Spatie's crate reads behind features of its own. A check of the crate alone and the API docs take SQLite's.
 [features]
@@ -26,7 +23,7 @@ database-sqlite = ["laravel-rust/database-sqlite", "spatie-laravel-backup/databa
 s3 = ["laravel-rust/s3", "spatie-laravel-backup/s3"]
 
 [dependencies]
-halogen = { path = "../../../rust/halogen", version = "0.9.0-dev.0", default-features = false }
+halogen = { path = "../../../rust/halogen", version = "0.10.0-dev.0", default-features = false }
 hex = "0.4.3"
 hmac = "0.13.0"
 laravel-rust = { version = "0.7.0", default-features = false }
@@ -38,7 +35,7 @@ tokio-util = { version = "0.7", features = ["rt"] }
 tracing.workspace = true
 
 [dev-dependencies]
-halogen-react = { path = "../../../rust/halogen-react", version = "0.9.0-dev.0" }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.10.0-dev.0" }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.7.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 serde_json.workspace = true

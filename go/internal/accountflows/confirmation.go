@@ -116,7 +116,7 @@ func (a *Accounts) isWithinTimeout(r *web.Request, key string) bool {
 		return false
 	}
 	last, ok := accountsession.ConfirmedOf(r.Session(), key, user)
-	if !ok || !last.IsOf(r, user) {
+	if !ok || !last.IsOf(user) {
 		return false
 	}
 	age := date.Now(r).Sub(last.At)

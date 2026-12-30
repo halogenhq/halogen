@@ -14,6 +14,10 @@ on:
         description: The renderers that draw them, as a JSON list.
         type: string
         default: '["react", "vue", "svelte"]'
+      exclude:
+        description: The pairs of a language and a renderer to leave out, as a JSON list of objects.
+        type: string
+        default: '[]'
       browser:
         description: The browser whose projects run, chromium or webkit.
         type: string
@@ -84,6 +88,7 @@ jobs:
         language: ${{ fromJSON(inputs.languages) }}
         renderer: ${{ fromJSON(inputs.renderers) }}
         part: ${{ fromJSON(inputs.parts) }}
+        exclude: ${{ fromJSON(inputs.exclude) }}
     # PostgreSQL's Debian image orders text by its en_US.utf8 locale, as the sorts expect (D41). Alpine's orders it by byte.
     services:
       postgres:
@@ -134,6 +139,7 @@ jobs:
         with:
           name: ${{ matrix.part == 'trace' && format('trace-{0}-{1}', matrix.language, matrix.renderer) || format('blob-{0}-{1}', inputs.browser, strategy.job-index) }}
           path: ${{ matrix.part == 'trace' && 'conformance/browser/test-results/trace-*.json' || 'conformance/browser/blob-report' }}
+          retention-days: 14
 
   # One HTML report of the shards of a failed run.
   report:

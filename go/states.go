@@ -398,8 +398,9 @@ func (u formStateUpdate) answer(r *web.Request, inputs []bind.Input, operation s
 type modalQuestion string
 
 const (
-	modalStateQuestion   modalQuestion = "state"
-	modalOptionsQuestion modalQuestion = "options"
+	modalStateQuestion      modalQuestion = "state"
+	modalOptionsQuestion    modalQuestion = "options"
+	modalOptionFormQuestion modalQuestion = "option-form"
 )
 
 type modalQuestionKey struct{}
@@ -426,6 +427,11 @@ func modalOptions(run web.Handler) web.Handler {
 	return func(r *web.Request) *web.Response { return modalOptionsQuestion.ask(run, r) }
 }
 
+// modalOptionForm is the route of the option form of a select of an action's modal.
+func modalOptionForm(run web.Handler) web.Handler {
+	return func(r *web.Request) *web.Response { return modalOptionFormQuestion.ask(run, r) }
+}
+
 // Whether the request asks about an action's input alone and runs nothing.
 func asksOnly(r *web.Request) bool {
 	return precognitionOf(r) != nil || modalQuestionOf(r) != ""
@@ -438,6 +444,8 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 		return answerState(r, action.Inputs, schema.OperationCreate)
 	case modalOptionsQuestion:
 		return pg.panel.formOptions(r, action.Inputs)
+	case modalOptionFormQuestion:
+		return pg.modalOptionForm(r, action.Inputs)
 	}
 	if precognitionOf(r) == nil {
 		return nil
@@ -451,24 +459,59 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	return prepared(r, run.values, action.Inputs, action.StepHooks, schema.OperationCreate, *run.check, err)
 }
 
-const formStateSegment = "form-state"
+const (
+	formStateSegment  = "form-state"
+	optionFormSegment = "option-form"
+	previewSegment    = "preview"
+)
 
-// The options of a modal that opens on no record, whose path the router reads as a record page's.
-func (pg *resourcePages) recordLessModalOptions(r *web.Request) *web.Response {
+// The options and the option form of a modal that opens on no record, whose path the router reads as a record page's.
+func (pg *resourcePages) recordLessModal(r *web.Request) *web.Response {
 	r.SetPathValue("action", r.PathValue("page"))
+	ask := modalOptions
+	if r.PathValue("options") == optionFormSegment {
+		ask = modalOptionForm
+	}
 	if r.PathValue("record") == "bulk-actions" {
-		return modalOptions(pg.bulkAction)(r)
+		return ask(pg.bulkAction)(r)
 	}
 
-	return modalOptions(pg.resourceAction)(r)
+	return ask(pg.resourceAction)(r)
+}
+
+func (pg *resourcePages) storedPreviewOrOptionForm(r *web.Request) *web.Response {
+	switch r.PathValue("fields") + "/" + r.PathValue("blocks") + "/" + r.PathValue("preview") {
+	case "fields/blocks/" + previewSegment:
+		return pg.storedBlockPreview(r)
+	case "actions/fields/" + optionFormSegment, "bulk-actions/fields/" + optionFormSegment:
+		r.SetPathValue("record", r.PathValue("fields"))
+		r.SetPathValue("page", r.PathValue("field"))
+		r.SetPathValue("field", r.PathValue("block"))
+		r.SetPathValue("options", optionFormSegment)
+		return pg.recordLessModal(r)
+	}
+
+	return web.Abort(http.StatusNotFound)
+}
+
+func (pg *resourcePages) relationBulkStateOrOptionForm(r *web.Request) *web.Response {
+	switch r.PathValue("bulk") + "/" + r.PathValue("form") {
+	case "bulk-actions/" + formStateSegment:
+		return modalState(pg.relationBulkAction)(r)
+	case "fields/" + optionFormSegment:
+		r.SetPathValue("field", r.PathValue("action"))
+		return pg.relationOptionForm(r)
+	}
+
+	return web.Abort(http.StatusNotFound)
 }
 
 // A modal's state has the shape of an option form's post, so they share its route.
 func (pg *resourcePages) optionFormOrModalState(r *web.Request) *web.Response {
 	var run web.Handler
 	switch r.PathValue("fields") + "/" + r.PathValue("form") {
-	case "fields/option-form":
-		return pg.optionFormStore(r)
+	case "fields/" + optionFormSegment:
+		return pg.formOptionForm(r)
 	case "actions/" + formStateSegment:
 		run = pg.resourceAction
 	case "bulk-actions/" + formStateSegment:
@@ -481,7 +524,7 @@ func (pg *resourcePages) optionFormOrModalState(r *web.Request) *web.Response {
 	return modalState(run)(r)
 }
 
-// The routes of a modal's state that the router can't tell from one that writes the session.
-func isModalState(r *web.Request) bool {
-	return r.PathValue("form") == formStateSegment
+// The routes of a modal's state and of a block's preview that the router can't tell from one that writes the session.
+func isPartOfPage(r *web.Request) bool {
+	return r.PathValue("form") == formStateSegment || r.PathValue("preview") == previewSegment
 }

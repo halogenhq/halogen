@@ -70,6 +70,7 @@ final class Toggle extends Field
         return $this;
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(

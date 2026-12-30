@@ -238,14 +238,43 @@ impl Project<'_> {
 
     /// Declares `pub mod module;` in `file`, and returns what became of it.
     pub(super) fn declare(&self, file: &str, module: &str, notes: &mut Vec<Note>) -> Result<Edit, String> {
-        let declared = self.edit(file, |source| edit::declare_module(source, module, true))?;
+        self.declare_module(file, module, true, notes)
+    }
+
+    fn declare_module(&self, file: &str, module: &str, public: bool, notes: &mut Vec<Note>) -> Result<Edit, String> {
+        let declared = self.edit(file, |source| edit::declare_module(source, module, public))?;
         if declared == Edit::Unplaced {
+            let visibility = if public { "pub " } else { "" };
             notes.push(Note::Snippet(
                 format!("Declare the module in {file}"),
-                format!("pub mod {module};"),
+                format!("{visibility}mod {module};"),
             ));
         }
         Ok(declared)
+    }
+
+    /// The file of `panel`'s test `module`, in the directory that Cargo builds as one test program,
+    /// `tests/admin/`, or `tests/admin_panel/` beside a `tests/admin.rs`, since Cargo refuses two
+    /// programs of one name.
+    pub(super) fn test_file(&self, panel: &PanelModule, module: &str) -> String {
+        let name = &panel.name;
+        let suffix = if self.exists(&format!("tests/{name}.rs")) {
+            "_panel"
+        } else {
+            ""
+        };
+        format!("tests/{name}{suffix}/{module}.rs")
+    }
+
+    /// Declares the test `file` in the `main.rs` beside it, which it creates when there is none.
+    pub(super) fn declare_test(&self, file: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+        let (directory, test) = file.rsplit_once('/').unwrap_or(("tests", file));
+        let main = format!("{directory}/main.rs");
+        if !self.exists(&main) {
+            self.write(&main, "")?;
+        }
+        self.declare_module(&main, test.trim_end_matches(".rs"), false, notes)?;
+        Ok(())
     }
 
     /// Declares `pub mod module;` in `src/lib.rs`.

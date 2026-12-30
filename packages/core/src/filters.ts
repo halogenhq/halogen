@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import { isBuiltinFilterName } from './components';
 import { isObject, sameJson } from './json';
 import { dateEnds, namedRange, RANGE_LABELS } from './date-filter';
@@ -16,9 +18,8 @@ import type {
     OptionLabels,
     SelectFilter,
     Table,
+    Width,
 } from './contract.gen';
-
-export { isBuiltinFilterName } from './components';
 
 export type FilterOf<C extends BuiltinFilter['component']> = Extract<BuiltinFilter, { component: C }>;
 
@@ -81,6 +82,9 @@ export function promotedFilters(table: Pick<Table, 'filters' | 'filtersLayout'>)
     return opensFilters(table.filtersLayout) ? table.filters.filter((filter) => filter.promoted === true) : [];
 }
 
+// More promoted filters than these squeeze the search, so they take a line of their own under it.
+export const PROMOTED_BESIDE_SEARCH = 3;
+
 // The list's region width from which every filter shows without the button that opens them all.
 export function filtersInlineFrom(
     table: Pick<Table, 'filters' | 'filtersLayout'>,
@@ -108,7 +112,7 @@ export function changedFilters(applied: Record<string, FilterValue>, draft: Reco
 }
 
 // `part` is `null` for the filters that no part names.
-export type FiltersFormPart = { part: FiltersFormComponent | null; filters: Filter[] };
+type FiltersFormPart = { part: FiltersFormComponent | null; filters: Filter[] };
 
 // The filters that no part names come last, in the table's order. A part without a filter to show is left out.
 export function filtersFormParts(filters: Filter[], schema: FiltersFormComponent[] | undefined): FiltersFormPart[] {
@@ -298,7 +302,7 @@ export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<s
 // By filter name, then by value.
 export type FilterLabels = Record<string, Record<string, string>>;
 
-export type FilterLabelsOptions = {
+type FilterLabelsOptions = {
     filters: Filter[];
     values: Record<string, FilterValue>;
     // The list's URL, under which `filters/{name}/options` answers the labels of a filter's chosen records.
@@ -425,3 +429,17 @@ function labelledOptions(filter: Filter, t: Translator): FilterOption[] {
 function toEntry(option: FilterOption): [string, string] {
     return [option.value, option.label];
 }
+
+export const DROPDOWN_WIDTHS: Record<Width, string> = {
+    sm: 'w-sm',
+    md: 'w-md',
+    lg: 'w-lg',
+    xl: 'w-xl',
+    '2xl': 'w-2xl',
+    '3xl': 'w-3xl',
+    '4xl': 'w-4xl',
+    '5xl': 'w-5xl',
+    '6xl': 'w-6xl',
+    '7xl': 'w-7xl',
+    full: 'w-(--available-width)',
+};

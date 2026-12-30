@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import { isBuiltin, isLayout, isRelated, placement, shownComponents } from './components';
 import type {
     ColumnSpan,
@@ -183,7 +185,7 @@ function isFramed(component: Component, operation: Operation): boolean {
 }
 
 // The date and time inputs of several fields in a grid that pick in one zone, which the grid then says once, after the last of them.
-export type SharedZone = { inputs: DateTimePicker[]; after: Component };
+type SharedZone = { inputs: DateTimePicker[]; after: Component };
 
 export function sharedZone(components: Component[], operation: Operation): SharedZone | undefined {
     const zoned = shownComponents(components, operation).flatMap((component) => {
@@ -204,3 +206,5 @@ function isZoned(component: Component): component is Extract<Component, { compon
         !component.withoutTimezone
     );
 }
+
+export { formWidth } from './form-width';

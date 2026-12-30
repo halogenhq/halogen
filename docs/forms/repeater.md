@@ -1,16 +1,6 @@
 ---
 title: Repeater
 description: Let your team edit a list of items, each with the same fields, from a JSON column or related records.
-type: reference
-related:
-  - forms/builder
-  - forms/tags-input
-  - forms/relationship-select
-  - resources/managing-relationships
-filament: Repeater
-api:
-  rust: halogen::form::Repeater
-  go: halogenhq.dev/halogen/form.Repeater
 ---
 
 ## Introduction
@@ -305,13 +295,17 @@ You may add your own buttons to each item using :rust[`extra_item_actions`]:go[`
 
 These buttons work in the browser, so they may copy a value or fill in a field. They can only use the fields of the item's form. For the actions you may use, see [form actions](form-actions.md).
 
+## Reading the form around an item
+
+An item may follow a field outside the list. For example, each address may ask for a postal code only when the customer lives in the United States. A [condition](conditional-fields.md#reading-the-form-around-an-item) reads such a field, and so may the [options of a select](select.md#depending-on-the-form-around-an-item).
+
 ## What an item may hold
 
 Most fields work inside an item, with a few exceptions:
 
 - A field :php[of a JSON column ]can't use the :rust[`unique`]:go[`Unique`]:php[`unique`] rule. To keep the items of one list different, see [requiring different values](#requiring-different-values).
 - A field can't have a form action that runs on the server.
-- :rust[A select can't create or edit its options, or choose them from a table.]:go[A select can't create or edit its options, or choose them from a table.]:php[A select of a JSON column can't read a relationship or create its options. Choose a record with `Select::records`.]
+- A select can't choose from a [table](relationship-select.md#choosing-a-record-from-a-table). It may still [create and edit its options](relationship-select.md#where-a-select-may-open-a-form).:php[ In a JSON column, use `Select::records`, since the items have no relationship to read.]
 - The items of a JSON column can't hold a repeater of related records.
 
 A JSON column is saved as a whole. If the user may not see or change one field of the items, they can't edit the list.

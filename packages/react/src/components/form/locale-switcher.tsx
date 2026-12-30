@@ -1,13 +1,27 @@
-import { localeMarks, requiredLocales, type ContentLocale, type FormLocales, type FormStore } from '@halogenhq/core';
-import { addressInLocale, startingLocale } from '@halogenhq/core/content-locales';
+import {
+    localeMarks,
+    requiredLocales,
+    userStorageKey,
+    type ContentLocale,
+    type FormLocales,
+    type FormStore,
+} from '@halogenhq/core';
+import {
+    addressInLocale,
+    restoreSecondLocale,
+    showSecondLocale,
+    startingLocale,
+} from '@halogenhq/core/content-locales';
 import { router, usePage } from '@inertiajs/react';
-import { CircleAlertIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { CircleAlertIcon, Columns2Icon } from 'lucide-react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { RequiredMark } from '@/components/fields/field-label';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { NameTip } from '@/components/patterns/tip';
+import { Toggle } from '@/components/ui/toggle';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
+import { useAuth, usePanel } from '@/lib/panel-context';
 
 type Mark = 'errors' | 'missing' | 'none';
 
@@ -21,7 +35,11 @@ export function LocaleSwitcher({ store, inAddress = false }: { store: FormStore;
     const { url } = usePage();
     useEffect(() => {
         if (!inAddress || !locales || locale === null || locale === startingLocale(locales, url)) return;
-        router.replace({ url: addressInLocale(url, locale), preserveScroll: true, preserveState: true });
+        router.replace({
+            url: addressInLocale(url, locale),
+            preserveScroll: true,
+            preserveState: true,
+        });
     }, [inAddress, locale, locales, url]);
     // One word a locale, in the switcher's order, so that a list of the same marks is the same.
     const marks = useFormSelector(store, (form) => {
@@ -43,7 +61,63 @@ export function LocaleSwitcher({ store, inAddress = false }: { store: FormStore;
             onChange={store.setLocale}
             marks={marks}
             required={required}
-        />
+        >
+            {locales.available.length > 1 && <SecondLocale store={store} locales={locales.available} first={locale} />}
+        </ContentLocaleSwitcher>
+    );
+}
+
+// Shows the translatable fields in a second locale too, which the browser keeps for the panel's other forms.
+function SecondLocale({
+    store,
+    locales,
+    first,
+}: {
+    store: FormStore;
+    locales: readonly ContentLocale[];
+    first: string;
+}) {
+    const t = useTranslator();
+    const second = useFormSelector(store, (form) => form.secondLocale);
+    const auth = useAuth();
+    const panel = usePanel();
+    const key = userStorageKey('second-locale', { auth, panel }, panel.path);
+    useLayoutEffect(() => restoreSecondLocale(store, key), [store, key]);
+    const others = locales.filter(({ code }) => code !== first);
+    return (
+        <>
+            <NameTip
+                name={t('forms.locales.show_second')}
+                render={
+                    <Toggle
+                        size="sm"
+                        variant="outline"
+                        pressed={second !== null}
+                        onPressedChange={(pressed) => showSecondLocale(store, key, pressed ? locales[0].code : null)}
+                    />
+                }
+            >
+                <Columns2Icon aria-hidden />
+            </NameTip>
+            {second !== null && others.length > 1 && (
+                <Segmented
+                    aria-label={t('forms.locales.second')}
+                    size="sm"
+                    value={second}
+                    onValueChange={(code) => showSecondLocale(store, key, code)}
+                >
+                    {others.map(({ code, label }) => (
+                        <Segment
+                            key={code}
+                            value={code}
+                            className="h-7 text-muted-foreground aria-pressed:text-foreground"
+                        >
+                            {label}
+                        </Segment>
+                    ))}
+                </Segmented>
+            )}
+        </>
     );
 }
 
@@ -55,7 +129,11 @@ export function InfolistLocaleSwitcher({ locales }: { locales: FormLocales }) {
             locales={locales.available}
             value={startingLocale(locales, url) ?? locales.active}
             onChange={(locale) =>
-                router.visit(addressInLocale(url, locale), { preserveScroll: true, preserveState: true, replace: true })
+                router.visit(addressInLocale(url, locale), {
+                    preserveScroll: true,
+                    preserveState: true,
+                    replace: true,
+                })
             }
         />
     );
@@ -68,6 +146,7 @@ export function ContentLocaleSwitcher({
     onChange,
     marks = [],
     required = [],
+    children,
 }: {
     locales: readonly ContentLocale[];
     value: string;
@@ -75,10 +154,12 @@ export function ContentLocaleSwitcher({
     marks?: readonly Mark[];
     // The codes of those that a field needs a value in.
     required?: readonly string[];
+    // What follows the locales.
+    children?: ReactNode;
 }) {
     const t = useTranslator();
     return (
-        <div data-halogen-locale-switcher="" className="flex items-center gap-2">
+        <div data-halogen-locale-switcher="" className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">{t('forms.locales.label')}</span>
             <Segmented aria-label={t('forms.locales.label')} size="sm" value={value} onValueChange={onChange}>
                 {locales.map(({ code, label }, index) => {
@@ -115,6 +196,7 @@ export function ContentLocaleSwitcher({
                     );
                 })}
             </Segmented>
+            {children}
         </div>
     );
 }

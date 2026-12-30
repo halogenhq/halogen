@@ -8,7 +8,7 @@ mod tests;
 mod validate;
 
 pub use self::check::SchemaError;
-pub(crate) use self::field_rules::{FieldRules, IpVersion};
+pub(crate) use self::field_rules::FieldRules;
 pub(crate) use self::messages::{Wording, key_of, with_attribute, word};
 pub(crate) use self::modifiers::{date_rules, text_rules};
 #[cfg(test)]

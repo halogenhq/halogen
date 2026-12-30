@@ -18,3 +18,24 @@ func NewslettersForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/expressions/count-gt
+
+//#region forms/expressions/outer-field
+
+// PostalCodeForm asks a customer in the United States for the code of each address.
+func PostalCodeForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Country).Options(
+			form.Option("Canada", "Canada"),
+			form.Option("United States", "United States"),
+		),
+		form.NewRepeater(&c.Addresses).Schema(func(a *models.Address) []form.Component {
+			return []form.Component{
+				form.NewTextInput(&a.Street),
+				form.NewTextInput(&a.PostalCode).
+					RequiredWhen(form.Field(&c.Country).Eq("United States")),
+			}
+		}),
+	)
+}
+
+//#endregion forms/expressions/outer-field

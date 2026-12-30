@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin\Pages;
 
 use App\Models\User;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Authorization\PanelAbilities;
 use Halogen\Eloquent\Columns;
@@ -13,7 +12,6 @@ use Halogen\Form\Form;
 use Halogen\Form\KeyValue;
 use Halogen\RecordPage;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * An admin reads here what a role gives a colleague before changing it.
@@ -51,7 +49,7 @@ final class AccessPage extends RecordPage
         ]);
     }
 
-    public function mount(Model $member): Input
+    public function mount(User $member): MemberAccess
     {
         $abilities = [];
         foreach ($this->abilities->all() as $listed) {

@@ -1,9 +1,17 @@
-import { builtinName, isPanelUrl, isSafeUrl, pathOf, type Action, type RecordActionState } from '@halogenhq/core';
+import {
+    builtinName,
+    isPanelUrl,
+    isSafeUrl,
+    pathOf,
+    type Action,
+    type RecordActionState,
+    type KeyBinding,
+} from '@halogenhq/core';
 import { actionLabel } from '@halogenhq/core/action-items';
 import { router } from '@inertiajs/svelte';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context.svelte';
-import { useKeyBindings, type KeyBinding } from '@/lib/use-key-bindings.svelte';
+import { useKeyBindings } from '@/lib/use-key-bindings.svelte';
 
 export type ActionRun = {
     // By the action's name. One without a state isn't shown.

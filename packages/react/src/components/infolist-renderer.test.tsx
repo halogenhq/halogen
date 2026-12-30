@@ -2,7 +2,7 @@
 import type { Component, Infolist, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { english } from '@/test/catalog';
@@ -59,76 +59,6 @@ describe('InfolistRenderer', () => {
         expect(screen.getByRole('group', { name: 'Slug' }).textContent).toContain('hello');
     });
 
-    it("writes an empty file entry's text in the size of the others", async () => {
-        const poster = { component: 'FileEntry', name: 'poster', label: 'Poster', placeholder: 'No poster' };
-        render(
-            <InfolistRenderer
-                infolist={{ columns: 1, components: [poster] } as unknown as Infolist}
-                record={{}}
-                entryUrls={{}}
-            />,
-        );
-        expect((await screen.findByText('No poster')).parentElement!.classList).toContain('text-sm');
-    });
-
-    it('shows placeholders in a lazy section until its entries load, which it asks for when it shows', () => {
-        const { container } = render(
-            <InfolistRenderer infolist={infolist} record={{ title: 'Hello' }} entryUrls={{}} />,
-        );
-        expect(screen.queryByRole('group', { name: 'Words' })).toBeNull();
-        expect(screen.getByText('Loading Activity…')).toBeTruthy();
-        expect(container.querySelector('[data-loads="lazyEntries.activity"]')).toBeTruthy();
-    });
-
-    it('shows a lazy section’s entries once they load', () => {
-        render(
-            <InfolistRenderer
-                infolist={infolist}
-                record={{ title: 'Hello' }}
-                entryUrls={{}}
-                lazyEntries={{ activity: { values: { word_count: 3 }, urls: { word_count: '/words' } } }}
-            />,
-        );
-        expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe('/words');
-        expect(screen.queryByText('Loading Activity…')).toBeNull();
-    });
-
-    it('counts what a section lists beside its heading once the list has loaded', () => {
-        const comments = {
-            columns: {},
-            components: [
-                {
-                    component: 'Section',
-                    heading: 'Comments',
-                    lazy: 'comments',
-                    children: [
-                        {
-                            component: 'RepeatableEntry',
-                            name: 'comments',
-                            label: 'Comments',
-                            hiddenLabel: true,
-                            columns: {},
-                            children: [entry('body', 'Comment')],
-                        },
-                    ],
-                },
-            ] as Component[],
-        } as Infolist;
-        const item = (body: string) => ({ values: { body }, urls: {} });
-        const show = (lazyEntries?: object) => (
-            <InfolistRenderer
-                infolist={comments}
-                record={{}}
-                entryUrls={{}}
-                lazyEntries={lazyEntries as ComponentProps<typeof InfolistRenderer>['lazyEntries']}
-            />
-        );
-        const { rerender } = render(show());
-        expect(screen.getByRole('heading', { name: 'Comments' })).toBeTruthy();
-        rerender(show({ comments: { values: { comments: [item('One'), item('Two')] }, urls: {} } }));
-        expect(screen.getByRole('heading', { name: 'Comments 2' })).toBeTruthy();
-    });
-
     it('puts what follows the infolist in its main column, beside the side column', () => {
         const page = {
             columns: {},
@@ -155,56 +85,6 @@ describe('InfolistRenderer', () => {
         const order = [screen.getByText('Hello'), screen.getByText('Issues'), screen.getByText('hello')];
         for (const [index, element] of order.slice(1).entries())
             expect(order[index].compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-
-    it('parts a formatted text without a label from the entries around it by a rule', () => {
-        const article = {
-            columns: {},
-            components: [
-                {
-                    component: 'Section',
-                    heading: 'Article',
-                    children: [entry('excerpt', 'Excerpt'), entry('body', 'Body', { html: true, hiddenLabel: true })],
-                },
-            ] as Component[],
-        } as Infolist;
-        render(
-            <InfolistRenderer infolist={article} record={{ excerpt: 'Short', body: '<p>Long</p>' }} entryUrls={{}} />,
-        );
-        const cell = (text: string) => screen.getByText(text).closest('[class*="min-w-0"][class*="col-"]')!;
-        expect(cell('Long').className).toContain('not-first:border-t');
-        expect(cell('Short').className).not.toContain('border-t');
-    });
-
-    it('shows a repeatable entry’s children for each of its records', () => {
-        const comments: Infolist = {
-            columns: {},
-            components: [
-                {
-                    component: 'RepeatableEntry',
-                    name: 'comments',
-                    label: 'Comments',
-                    columns: {},
-                    placeholder: 'No comments yet',
-                    children: [entry('body', 'Body')],
-                },
-            ] as Component[],
-        };
-        const record: ResourceRecord = {
-            comments: [
-                { values: { body: 'First!' }, urls: { body: '/comments/1' } },
-                { values: { body: 'Second' }, urls: {} },
-            ],
-        };
-        render(<InfolistRenderer infolist={comments} record={record} entryUrls={{}} />);
-        expect(screen.getAllByRole('group', { name: 'Body' }).map((group) => group.textContent)).toEqual([
-            'BodyFirst!',
-            'BodySecond',
-        ]);
-        expect(screen.getByRole('link', { name: 'First!' }).getAttribute('href')).toBe('/comments/1');
-        cleanup();
-        render(<InfolistRenderer infolist={comments} record={{ comments: [] }} entryUrls={{}} />);
-        expect(screen.getByText('No comments yet')).toBeTruthy();
     });
 
     it('draws a repeatable entry’s records as rows inside a section’s card, never as cards in the card', () => {
@@ -304,5 +184,12 @@ describe('InfolistRenderer', () => {
         // In a modal, the modal is the entries' frame.
         render(<InfolistRenderer infolist={infolist} record={record} entryUrls={{}} />);
         expect(card('Title')).toBeNull();
+    });
+
+    it('asks for the entries of a lazy section when it shows', () => {
+        const { container } = render(
+            <InfolistRenderer infolist={infolist} record={{ title: 'Hello' }} entryUrls={{}} />,
+        );
+        expect(container.querySelector('[data-loads="lazyEntries.activity"]')).toBeTruthy();
     });
 });

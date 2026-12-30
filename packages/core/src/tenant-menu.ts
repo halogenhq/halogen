@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type { TenantItem } from './contract.gen';
 import { foldSearch } from './search-fold';
 

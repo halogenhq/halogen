@@ -1,0 +1,212 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor creates a tag from the post form, whose tags select opens the tags' own create form in the editor's language, and comes back with the tag to choose. The tags' own rules hold, so a name and a hashtag that are taken are refused. An author, whom the tags' policy keeps from creating one, sees no such button and is refused the form and its save, and nobody opens the form of a select that has none, or edits a tag where the select only creates.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": [
+                                {
+                                    "component": "Flex",
+                                    "children": {
+                                        "$contains": [
+                                            {
+                                                "children": {
+                                                    "$contains": [
+                                                        {
+                                                            "children": {
+                                                                "$contains": [
+                                                                    {
+                                                                        "component": "Select",
+                                                                        "name": "tags",
+                                                                        "createOptionForm": true,
+                                                                        "editOptionForm": "$absent",
+                                                                        "$etc": true
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "$etc": true
+                                                        }
+                                                    ]
+                                                },
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/tags/option-form",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "heading": "Tạo thẻ",
+                    "resource": "tags",
+                    "resourceUrl": "/admin/forge/tags",
+                    "form": {
+                        "components": [
+                            { "component": "TextInput", "name": "name", "$etc": true },
+                            { "component": "TextInput", "name": "handle", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/fields/tags/option-form",
+                "inertia": true,
+                "from": "/admin/forge/posts/create",
+                "json": { "name": "Kotlin", "handle": "kotlin" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/create" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "query": { "search": "Kotlin" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "name": "Kotlin", "handle": "kotlin", "$etc": true }], "$etc": true },
+                    "$etc": true
+                },
+                "flash": { "option": { "value": "$any", "label": "Kotlin", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/fields/tags/option-form",
+                "json": { "name": "Kotlin", "handle": "kotlin" }
+            },
+            "response": { "status": 422, "json": { "errors": { "name": "$any", "handle": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/create",
+                "persona": "author"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": [
+                                {
+                                    "component": "Flex",
+                                    "children": {
+                                        "$contains": [
+                                            {
+                                                "children": {
+                                                    "$contains": [
+                                                        {
+                                                            "children": {
+                                                                "$contains": [
+                                                                    {
+                                                                        "component": "Select",
+                                                                        "name": "tags",
+                                                                        "createOptionForm": "$absent",
+                                                                        "editOptionForm": "$absent",
+                                                                        "$etc": true
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "$etc": true
+                                                        }
+                                                    ]
+                                                },
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/tags/option-form",
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/fields/tags/option-form",
+                "persona": "author",
+                "json": { "name": "Go", "handle": "go" },
+                "inertia": true,
+                "from": "/admin/forge/posts/create"
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/create" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 13, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/category_id/option-form",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/tags/option-form/1",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

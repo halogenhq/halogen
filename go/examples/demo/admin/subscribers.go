@@ -107,10 +107,10 @@ func Subscribers() *Resource[models.Subscriber] {
 			return entries.New(
 				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).Copyable(),
 				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
-				entries.NewComputedTextEntry("editions", func(_ context.Context, s *models.Subscriber) []string {
+				entries.NewComputedTextEntry("editions", func(ctx context.Context, s *models.Subscriber) []string {
 					names := make([]string, len(s.Interests.V))
 					for i, key := range s.Interests.V {
-						names[i] = edition(key)
+						names[i] = lang.Get(ctx, edition(key))
 					}
 					return names
 				}).List().Bulleted().Placeholder("No edition"),

@@ -129,7 +129,8 @@ final class ProgramProblems
         return $problems;
     }
 
-    private static function runs(BoundAction $action): bool
+    /** Whether a program runs the action, and not only the panel's pages. */
+    public static function runs(BoundAction $action): bool
     {
         return $action->handler !== null
             ? in_array($action->kind, [ActionKind::Record, ActionKind::Resource, ActionKind::Bulk], true)

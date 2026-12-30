@@ -9,7 +9,6 @@ use Halogen\Form\Field;
 use Halogen\Http\ResourceAccess;
 use Halogen\I18n\Translations;
 use Halogen\Resource;
-use Halogen\Schema\Operation;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** @internal */
@@ -54,7 +53,7 @@ final readonly class Imports
             }
             $opened = (clone $field)->open();
 
-            return $opened->writesOn(Operation::Create) || $opened->writesOn(Operation::Edit);
+            return $opened->isWritable();
         });
     }
 

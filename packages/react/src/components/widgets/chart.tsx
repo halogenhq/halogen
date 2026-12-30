@@ -10,6 +10,7 @@ import {
     type ChartFormats,
     type ChartSize,
 } from '@halogenhq/core/chart';
+import { Link } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { BrowserSuspense } from '@/components/suspense';
@@ -256,7 +257,7 @@ function DataTable({ data, caption }: { data: Chart; caption?: string | null }) 
                         </TableHead>
                         {datasets.map((dataset, index) => (
                             <TableCell key={index} className="text-end tabular-nums">
-                                {format.value(dataset.data?.[row])}
+                                <Behind url={dataset.urls?.[row]}>{format.value(dataset.data?.[row])}</Behind>
                             </TableCell>
                         ))}
                     </TableRow>
@@ -297,7 +298,9 @@ function PointsTable({ data, caption }: { data: Chart; caption?: string | null }
                                 {dataset.label}
                             </TableHead>
                             <TableCell className="text-end tabular-nums">{format.number(point.x)}</TableCell>
-                            <TableCell className="text-end tabular-nums">{format.value(point.y)}</TableCell>
+                            <TableCell className="text-end tabular-nums">
+                                <Behind url={dataset.urls?.[row]}>{format.value(point.y)}</Behind>
+                            </TableCell>
                             {bubble && (
                                 <TableCell className="text-end tabular-nums">{format.number(point.r)}</TableCell>
                             )}
@@ -306,5 +309,18 @@ function PointsTable({ data, caption }: { data: Chart; caption?: string | null }
                 )}
             </TableBody>
         </Table>
+    );
+}
+
+// A value that leads to the list of the records behind it.
+function Behind({ url, children }: { url: string | null | undefined; children: ReactNode }) {
+    if (!url) return children;
+    return (
+        <Link
+            href={url}
+            className="relative hit-area rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+            {children}
+        </Link>
     );
 }

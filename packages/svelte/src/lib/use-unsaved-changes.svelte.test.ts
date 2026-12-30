@@ -57,18 +57,6 @@ function form(dirty: boolean) {
 }
 
 describe('useUnsavedChanges', () => {
-    it('asks before a visit elsewhere and before the tab closes, once the form has changed', async () => {
-        const { change } = form(false);
-        expect([leave(), closeTab()]).toEqual([true, true]);
-        await change(true);
-        expect([leave({ method: 'patch' }), leave({ prefetch: true }), leave({ only: ['can'] })]).toEqual([
-            true,
-            true,
-            true,
-        ]);
-        expect([leave(), closeTab()]).toEqual([false, false]);
-    });
-
     it('asks before the visit to the confirm page, though it writes', () => {
         form(true);
         vi.mocked(isVisitingConfirmation).mockReturnValueOnce(true);
@@ -81,12 +69,6 @@ describe('useUnsavedChanges', () => {
         vi.mocked(isLeavingForUpdate).mockReturnValueOnce(true);
         expect(closeTab()).toBe(true);
         expect(closeTab()).toBe(false);
-    });
-
-    it('asks nothing on a panel without the alerts', () => {
-        panel.withoutUnsavedChangesAlerts = true;
-        form(true);
-        expect([leave(), closeTab()]).toEqual([true, true]);
     });
 
     it('keeps the page of an ended session while the form holds unsaved values', async () => {

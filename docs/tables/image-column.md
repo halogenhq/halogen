@@ -1,17 +1,6 @@
 ---
 title: Image Column
 description: Show photos from URLs, a storage disk or another service, crop, stack and describe them, and open them over the list.
-type: reference
-related:
-  - tables/columns
-  - tables/layout
-  - forms/file-upload
-  - customization/custom-components
-filament: ImageColumn
-api:
-  rust: halogen::table::ImageColumn
-  go: halogenhq.dev/halogen/table.ImageColumn
-  php: Halogen\Table\ImageColumn
 ---
 
 ## Introduction

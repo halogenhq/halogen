@@ -1,9 +1,12 @@
 name: nightly
 
-# Two parts on one commit. What a release waits for, which `ci` joins: ci.yml's jobs with the other engines and framework
-# versions, the browser suite in Chromium on every Forge, the first installs and the packages. And a report, which holds
-# back no release: WebKit, the frameworks' next minor and the links on the web. By hand on any branch:
-# `gh workflow run nightly.yml --ref <branch>`.
+# An ordinary night on main tests what the pushes to it don't: the oldest version of each engine, the frameworks' other
+# versions, the browser suite, the first installs and the packages. A push to `release/X.Y.Z`, and a run by hand with
+# `full`, add ci.yml's jobs, the newest engines and the browser suite on every Forge with every renderer (D97).
+# A release waits for `ci`, which joins the jobs but a report's: WebKit, the frameworks' next minor, the upgrade from the
+# last release and the links on the web. A red job of the report leaves the run green, but for WebKit's, since a job that
+# calls a workflow takes no `continue-on-error`.
+# By hand on any branch: `gh workflow run nightly.yml --ref <branch>`, with `-f full=true` for all of it.
 
 on:
   schedule:
@@ -11,6 +14,11 @@ on:
   push:
     branches: ['release/*.*.*']
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run all that a release waits for, the Go and PHP Forge with every renderer and in WebKit among it.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -19,7 +27,9 @@ concurrency:
   group: night-${{ github.ref }}
 
 jobs:
+  # On main each push has run them.
   checks:
+    if: startsWith(github.ref, 'refs/heads/release/') || inputs.full
     permissions:
       actions: read
       contents: read
@@ -40,7 +50,7 @@ jobs:
         with:
           name: nightly-copies
 
-  # Each vendor's oldest and newest supported release (P45), but for PostgreSQL 19, which the checks take.
+  # Each vendor's oldest supported release (P45), which lacks the most. ci.yml takes PostgreSQL 19.
   engines:
     name: ${{ matrix.language }} on ${{ matrix.engine }}
     needs: copies
@@ -52,7 +62,7 @@ jobs:
       fail-fast: false
       matrix:
         language: [rust, go, php]
-        engine: [PostgreSQL 15, MySQL 8.4, MySQL 9.7, MariaDB 10.11, MariaDB 12.3, SQLite]
+        engine: [PostgreSQL 15, MySQL 8.4, MariaDB 10.11, SQLite]
         include:
           - engine: PostgreSQL 15
             postgres: postgres:15
@@ -65,22 +75,10 @@ jobs:
             url: &mysql-url mysql://root:password@127.0.0.1:3306/halogen
             feature: mysql
             connection: mysql
-          - engine: MySQL 9.7
-            mysql: mysql:9.7
-            health: *mysql
-            url: *mysql-url
-            feature: mysql
-            connection: mysql
           - engine: MariaDB 10.11
             mysql: mariadb:10.11
             health: &mariadb healthcheck.sh --connect --innodb_initialized
             url: &mariadb-url mariadb://root:password@127.0.0.1:3306/halogen
-            feature: mysql
-            connection: mariadb
-          - engine: MariaDB 12.3
-            mysql: mariadb:12.3
-            health: *mariadb
-            url: *mariadb-url
             feature: mysql
             connection: mariadb
           - engine: SQLite
@@ -88,7 +86,7 @@ jobs:
             feature: sqlite
             connection: sqlite
     # An empty image starts no service.
-    services:
+    services: &engine
       postgres:
         image: ${{ matrix.postgres || '' }}
         env:
@@ -108,7 +106,7 @@ jobs:
           - 3306:3306
         options: >-
           --health-cmd "${{ matrix.health }}" --health-interval 5s --health-timeout 5s --health-retries 20
-    steps:
+    steps: &engine-tests
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -133,7 +131,7 @@ jobs:
           status=0
           for package in "halogen-demo --no-default-features --features $FEATURE" "halogen-shop --no-default-features --features $FEATURE" "halogen-redirects $PLUGINS"; do
             # shellcheck disable=SC2086
-            cargo nextest run -p $package --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"} || status=1
+            cargo nextest run -p $package --cargo-profile ci --locked --no-fail-fast || status=1
           done
           exit "$status"
         working-directory: rust
@@ -143,8 +141,6 @@ jobs:
             -p halogen-backup -p halogen-feature-flags -p halogen-health -p halogen-maps -p halogen-media-library
             -p halogen-operations -p halogen-permissions -p halogen-settings -p halogen-tags -p halogen-translatable
           DATABASE_URL: ${{ matrix.engine == 'SQLite' && 'sqlite:///tmp/halogen.sqlite?mode=rwc' || matrix.url }}
-          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
-          THREADS: ${{ matrix.engine == 'SQLite' && '1' || '' }}
 
       - if: matrix.language == 'go'
         uses: ./.github/actions/setup-go
@@ -194,7 +190,7 @@ jobs:
       - if: ${{ !cancelled() && matrix.language == 'php' }}
         run: |
           status=0
-          for plugin in */php; do vendor/bin/phpunit "$plugin/tests" || status=1; done
+          for tests in WordsTest.php */php/tests; do vendor/bin/phpunit "$tests" || status=1; done
           exit "$status"
         working-directory: plugins
         env:
@@ -204,6 +200,36 @@ jobs:
           DB_DATABASE: ${{ matrix.engine == 'SQLite' && ':memory:' || 'halogen' }}
           DB_USERNAME: ${{ matrix.connection == 'pgsql' && 'postgres' || 'root' }}
           DB_PASSWORD: password
+
+  # Each vendor's newest, but for PostgreSQL's.
+  newest-engines:
+    name: ${{ matrix.language }} on ${{ matrix.engine }}
+    needs: copies
+    if: startsWith(github.ref, 'refs/heads/release/') || inputs.full
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [rust, go, php]
+        engine: [MySQL 9.7, MariaDB 12.3]
+        include:
+          - engine: MySQL 9.7
+            mysql: mysql:9.7
+            health: *mysql
+            url: *mysql-url
+            feature: mysql
+            connection: mysql
+          - engine: MariaDB 12.3
+            mysql: mariadb:12.3
+            health: *mariadb
+            url: *mariadb-url
+            feature: mysql
+            connection: mariadb
+    services: *engine
+    steps: *engine-tests
 
   # The frameworks' versions beside the ones that the lock files hold, which every other job tests: the latest patch of the
   # minor that Halogen requires and, for PHP, the oldest and the latest that composer.json allows.
@@ -310,6 +336,7 @@ jobs:
   # The branches that the frameworks' next minors are cut from (D75). A red one is that minor's port, so `ci` leaves it out.
   laravel-next:
     name: ${{ matrix.name }}
+    continue-on-error: true
     needs: copies
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     runs-on: ubuntu-latest
@@ -344,10 +371,10 @@ jobs:
         # A release branch may hold the fix of what stops the released version.
         halogen: ${{ fromJSON(startsWith(github.ref, 'refs/heads/release/') && '["commit"]' || '["commit", "released"]') }}
     services: *postgres
-    env:
+    env: &first-install-env
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
       GOPRIVATE: ${{ matrix.halogen == 'commit' && 'halogenhq.dev' || '' }}
-    steps:
+    steps: &first-install
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -365,14 +392,153 @@ jobs:
           language: ${{ matrix.language }}
           halogen: ${{ matrix.halogen }}
 
+  # A panel on the release before this commit, with its rows, moved to this commit by the upgrade guide. A report, since it
+  # starts on the release, whose installation in a new application this commit may be there to fix.
+  upgrade:
+    name: upgrade (${{ matrix.language }})
+    continue-on-error: true
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [rust, go, php]
+        halogen: [upgrade]
+    services: *postgres
+    env: *first-install-env
+    steps: *first-install
+
+  # What breaks an application since the last release, as "What a release may change" in `docs/prologue/support-policy.md`
+  # counts it, but for the plugins. A break fails the job once both have the same major, so from 1.0.0-rc.1 on. Until then
+  # it is a report in the job's summary.
+  breaking:
+    name: breaking changes (${{ matrix.api }})
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [rust, go, php, contract]
+    defaults:
+      run:
+        shell: bash
+    env:
+      REPORT: ${{ github.workspace }}/breaking.txt
+      NO_COLOR: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: release
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          major=$(jq -r '.version | split(".")[0]' packages/core/package.json)
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
+          echo "same-major=$([[ $major != 0 && $tag == v$major.* ]] && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+
+      - if: matrix.api == 'rust' || matrix.api == 'go'
+        uses: ./.github/actions/use-copies
+        with:
+          name: nightly-copies
+
+      - if: matrix.api == 'rust'
+        uses: ./.github/actions/setup-rust
+      - if: matrix.api == 'rust'
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: cargo-semver-checks@0.52.0
+          fallback: none
+      # `minor` holds each version to what a minor may change. The tool reads no macros, and names no dependency's feature,
+      # so both manifests get the database driver that an application picks.
+      - if: matrix.api == 'rust'
+        continue-on-error: ${{ steps.release.outputs.same-major == 'false' }}
+        run: |
+          git worktree add "$RUNNER_TEMP/release" "$RELEASE"
+          for rust in . "$RUNNER_TEMP/release/rust"; do
+            cargo add --manifest-path "$rust/halogen/Cargo.toml" laravel-rust --features database-postgres
+          done
+          cargo semver-checks --release-type minor --baseline-root "$RUNNER_TEMP/release/rust" \
+            -p halogen -p halogen-schema -p halogen-react -p halogen-vue -p halogen-svelte 2>&1 | tee "$REPORT"
+        working-directory: rust
+        env:
+          RELEASE: ${{ steps.release.outputs.tag }}
+
+      - if: matrix.api == 'go'
+        uses: ./.github/actions/setup-go
+      # apidiff ends with 0 whatever it finds, and tells of a struct that a field took its `==` from, which a release may add.
+      - if: matrix.api == 'go'
+        continue-on-error: ${{ steps.release.outputs.same-major == 'false' }}
+        run: |
+          apidiff=(go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" apidiff -m)
+          git worktree add "$RUNNER_TEMP/release" "$RELEASE"
+          (cd "$RUNNER_TEMP/release/go" && "${apidiff[@]}" -w "$RUNNER_TEMP/release.zip" halogenhq.dev/halogen)
+          "${apidiff[@]}" -incompatible "$RUNNER_TEMP/release.zip" halogenhq.dev/halogen > "$RUNNER_TEMP/changes.txt"
+          ! grep -v ': old is comparable, new is not$' "$RUNNER_TEMP/changes.txt" | tee "$REPORT"
+        working-directory: go
+        env:
+          RELEASE: ${{ steps.release.outputs.tag }}
+
+      - if: matrix.api == 'php'
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2, roave/backward-compatibility-check:8.27.0
+      # It clones a repository whose root has the composer.json, as the split of a release has.
+      - if: matrix.api == 'php'
+        continue-on-error: ${{ steps.release.outputs.same-major == 'false' }}
+        run: |
+          release=$(git commit-tree "$RELEASE:php" -m "$RELEASE")
+          commit=$(git commit-tree HEAD:php -p "$release" -m "$GITHUB_SHA")
+          git init --quiet "$RUNNER_TEMP/php"
+          git push --quiet "$RUNNER_TEMP/php" "$commit:refs/heads/commit"
+          cd "$RUNNER_TEMP/php"
+          git checkout --quiet commit
+          roave-backward-compatibility-check "--from=$release" "--to=$commit" 2>&1 | tee "$REPORT"
+        env:
+          RELEASE: ${{ steps.release.outputs.tag }}
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@localhost
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@localhost
+
+      - if: matrix.api == 'contract'
+        uses: ./.github/actions/setup-node
+      - if: matrix.api == 'contract'
+        run: npm ci --ignore-scripts
+      # What the release sent, against the definitions of this commit.
+      - if: matrix.api == 'contract'
+        continue-on-error: ${{ steps.release.outputs.same-major == 'false' }}
+        run: |
+          git checkout "$RELEASE" -- conformance/corpus/v1 conformance/contract/v1 conformance/assistant/streams ':!conformance/assistant/streams/case.schema.json'
+          npm test --workspace @halogenhq/conformance -- contract.test.ts --testNamePattern 'validates|is a stream case' --reporter dot 2>&1 | tee "$REPORT"
+        env:
+          RELEASE: ${{ steps.release.outputs.tag }}
+
+      - if: always() && hashFiles('breaking.txt') != ''
+        run: |
+          { echo "### ${{ matrix.api }}, since $RELEASE"; echo '```'; cat "$REPORT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          RELEASE: ${{ steps.release.outputs.tag }}
+
   # The crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each verifies
-  # against the others of this commit, and the npm packages' advisories.
+  # against the others of this commit, and the dependencies' advisories, which a day may add with no push.
   packages:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
     env:
+      # Where ci.yml's jobs run, they check the other languages' advisories.
+      ADVISORIES: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) }}
       CRATES: --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects --exclude halogen-shop*
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -381,7 +547,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
       - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
-          tool: cargo-hack@0.6.48
+          tool: cargo-hack@0.6.48,cargo-deny@0.22.3
           fallback: none
       # cargo-hack warns that it finds no `halogen-shop*`, a pattern that Cargo alone reads.
       - run: cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked $CRATES
@@ -393,6 +559,20 @@ jobs:
         uses: ./.github/actions/setup-node
       - if: ${{ !cancelled() }}
         run: npm audit
+      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+        run: cargo deny check advisories
+        working-directory: rust
+      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+        uses: ./.github/actions/setup-go
+      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+        run: |
+          for module in go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects plugins/*/go; do
+            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1
+          done
+      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+        uses: ./.github/actions/setup-php
+      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+        run: for directory in php php/examples/demo php/examples/shop plugins; do composer audit --working-dir "$directory" || exit 1; done
 
   # The repositories that each language's `make:halogen-plugin` writes from its Shop's console, outside both, on this
   # commit's Halogen, for the name Example. Beside its own directory, each writes what the other does, but for its lines
@@ -509,6 +689,8 @@ jobs:
       - run: vendor/bin/phpunit
         working-directory: plugin-php/php
 
+  # A renderer's fault doesn't depend on the language, nor a language's on the renderer, so Rust has the three renderers
+  # and Go and PHP have React.
   browser:
     needs: copies
     permissions:
@@ -517,6 +699,11 @@ jobs:
     with:
       languages: '["rust", "go", "php"]'
       parts: '["1/3", "2/3", "3/3", "trace"]'
+      exclude: >-
+        ${{ (startsWith(github.ref, 'refs/heads/release/') || inputs.full) && '[]' || '[
+        {"language": "go", "renderer": "vue"}, {"language": "go", "renderer": "svelte"},
+        {"language": "php", "renderer": "vue"}, {"language": "php", "renderer": "svelte"}
+        ]' }}
       copies: nightly-copies
 
   # The specs of the layout and the focus once more. A report: what WebKit finds holds back no release.
@@ -526,13 +713,14 @@ jobs:
       contents: read
     uses: ./.github/workflows/browser.yml
     with:
-      languages: '["rust", "go", "php"]'
+      languages: ${{ (startsWith(github.ref, 'refs/heads/release/') || inputs.full) && '["rust", "go", "php"]' || '["rust"]' }}
       browser: webkit
       parts: '["1/1"]'
       copies: nightly-copies
 
-  # The docs' links on the web, which ci.yml checks offline. A report: a site that is down for a night fails nothing.
+  # The links on the web and to the repository's files. A report: a site that is down for a night fails nothing.
   links:
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -545,20 +733,20 @@ jobs:
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
-          fail: false
+          fail: true
           args: >-
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            --remap '^https://halogenhq\.dev/(?:rust|go)/docs/0\.x/prologue/upgrade/([0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/prologue/upgrade/$1.md'
-            --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/index.md'
-            --remap '^https://halogenhq\.dev/(?:(?:rust|go)/)?docs/main/([a-z0-9-]+)/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/$2.md'
+            --remap '^https://halogenhq\.dev/(?:rust|go|php)/docs/0\.x/prologue/upgrade/([0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/prologue/upgrade/$1.md'
+            --remap '^https://halogenhq\.dev/(?:(?:rust|go|php)/)?docs/main/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/index.md'
+            --remap '^https://halogenhq\.dev/(?:(?:rust|go|php)/)?docs/main/([a-z0-9-]+)/([a-z0-9-]+)(?:#.*)?$ file://${{ github.workspace }}/docs/$1/$2.md'
             'docs/**/*.md' '**/README.md' CHANGELOG.md .github/SECURITY.md .github/CONTRIBUTING.md
 
   # The check that the release workflow reads before it publishes, named as ci.yml's.
   ci:
     if: always()
-    needs: [checks, copies, engines, laravel, first-install, packages, plugin, browser]
+    needs: [checks, copies, engines, newest-engines, laravel, first-install, breaking, packages, plugin, browser]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
@@ -566,3 +754,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
+          allowed-skips: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) && 'checks, newest-engines' || '' }}

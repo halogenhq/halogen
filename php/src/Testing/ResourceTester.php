@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Closure;
+use Halogen\Action\ActionKind;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Http\ResourceActions;
 use Halogen\Imports\CsvRows;
 use Halogen\RecordFormPage;
 use Halogen\RecordPage;
@@ -177,7 +179,9 @@ final class ResourceTester
     {
         $path = WireNames::segment($record).'/actions/'.WireNames::action($action);
 
-        return $this->panel->write('POST', $this->path($version === null ? $path : "{$path}?".http_build_query(['version' => $version])), $input, $this->list());
+        $answer = $this->panel->write('POST', $this->path($version === null ? $path : "{$path}?".http_build_query(['version' => $version])), $input, $this->list());
+
+        return $this->ran($answer, $action, ActionKind::Record, 'on a record: add it to recordActions(), viewHeaderActions() or editHeaderActions()');
     }
 
     /**
@@ -238,7 +242,9 @@ final class ResourceTester
      */
     public function callResourceAction(string $action, array $input = []): PanelResponse
     {
-        return $this->panel->write('POST', $this->path('actions/'.WireNames::action($action)), $input, $this->list());
+        $answer = $this->panel->write('POST', $this->path('actions/'.WireNames::action($action)), $input, $this->list());
+
+        return $this->ran($answer, $action, ActionKind::Resource, 'above its list: add it to indexHeaderActions() or toolbarActions()');
     }
 
     /**
@@ -285,7 +291,7 @@ final class ResourceTester
     {
         $found = array_find(app(RelationManagers::class)->of($this->resource), fn (RegisteredManager $one): bool => ($one->manager instanceof NestedManager ? $one->manager->nested : $one->manager) instanceof $manager);
 
-        return new RelationManagerTester($this->panel, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::segment($owner)));
+        return new RelationManagerTester($this->panel, $this->resource, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::segment($owner)));
     }
 
     /**
@@ -396,7 +402,8 @@ final class ResourceTester
 
     /**
      * Compares the form and the table that the user sees with those in `tests/snapshots`, as `posts.admin.json` for the
-     * name `admin`. A file that is missing or differs is written, and the assertion fails, so that the change is reviewed.
+     * name `admin`. A file that differs is written again, and the assertion fails, so that the change is reviewed. A missing one is
+     * written, and fails where `CI` is set.
      */
     public function assertSchemaSnapshot(string $name): void
     {
@@ -481,7 +488,14 @@ final class ResourceTester
     /** @param array<string, mixed> $selection */
     private function bulk(string $action, array $selection): PanelResponse
     {
-        return $this->panel->write('POST', $this->list('bulk-actions/'.WireNames::action($action)), $selection, $this->list());
+        $answer = $this->panel->write('POST', $this->list('bulk-actions/'.WireNames::action($action)), $selection, $this->list());
+
+        return $this->ran($answer, $action, ActionKind::Bulk, 'on a selection: add it to toolbarActions()');
+    }
+
+    private function ran(PanelResponse $answer, string $action, ActionKind $kind, string $place): PanelResponse
+    {
+        return $this->panel->ran($answer, $action, $kind, $this->resource::class." places no action {$action} {$place}.", fn (ResourceActions $actions): iterable => $actions->all($this->resource));
     }
 
     private function form(Model|int|string $record): string

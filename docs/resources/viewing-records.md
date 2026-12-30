@@ -1,13 +1,6 @@
 ---
 title: Viewing Records
 description: Show a record read-only, give readers their own permission and move through a filtered list.
-type: how-to
-related:
-  - resources/listing-records
-  - resources/editing-records
-  - resources/record-pages
-  - infolists/index
-filament: ViewRecord
 ---
 
 ## Introduction

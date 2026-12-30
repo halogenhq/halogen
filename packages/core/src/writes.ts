@@ -8,6 +8,7 @@ import {
     type ReloadOptions,
     type RequestPayload,
     type VisitOptions,
+    type PageProps,
 } from '@inertiajs/core';
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { keepIconNodes } from './icon-nodes';
@@ -45,6 +46,7 @@ function trackVisit(of: Counts, { method, async }: PendingVisit, change: 1 | -1)
 // is async, and an idle page's session ends on time. The server saves it for a whole page without the header, which
 // would keep a click from the page that Inertia prefetched for it. The browser sends the header again with the page that
 // a write redirects to.
+/** @internal */
 export function visitOptions(_href: string, options: VisitOptions): VisitOptions {
     const { method = 'get', async, only, except, reset, headers } = options;
     const isPartial = [only, except, reset].some((props) => props?.length);
@@ -59,6 +61,7 @@ const stoppedVisits = new WeakSet<object>();
 // events count the visits. The renderer starts counting before its app, and a second call returns the first one's stop.
 // The stop clears what is in flight, and Inertia hands a visit's `start` and `finish` the same object, so a visit that
 // the stop cut off doesn't count once it finishes.
+/** @internal */
 export function trackVisits(): () => void {
     if (stopTracking) return stopTracking;
     const session = counts;
@@ -112,6 +115,7 @@ function followReturns(): () => void {
 
 // Whether the page that draws is one that the user came back to, whose scroll Inertia is about to restore: what the page
 // draws later than that comes too late for it.
+/** @internal */
 export function isReturning(): boolean {
     return returning;
 }
@@ -228,6 +232,7 @@ export function visitConfirmation(url: string, data: RequestPayload): void {
 }
 
 // Whether the visit that is about to start leaves the page for the confirm page, though it writes.
+/** @internal */
 export function isVisitingConfirmation(): boolean {
     return confirming;
 }
@@ -289,6 +294,7 @@ export function withRecordsPatch<R extends { data: ResourceRecord[] }>(
 }
 
 // A record that `keys` leaves out goes after the ones it names.
+/** @internal */
 export function withRecordOrder<R extends { data: ResourceRecord[] }>(records: R, keyName: string, keys: string[]): R {
     const place = new Map(keys.map((key, index) => [key, index]));
     const at = (record: ResourceRecord) => place.get(String(record[keyName])) ?? keys.length;
@@ -297,6 +303,19 @@ export function withRecordOrder<R extends { data: ResourceRecord[] }>(records: R
 
 // A write that lands back on the page failed when a danger toast tells so: an action halted, the session expired, the
 // record is gone or the server failed. The page keeps what the user entered.
+/** @internal */
 export function failed(page: Page): boolean {
     return (page.flash as Flash | undefined)?.toasts?.some((toast) => toast.status === 'danger') ?? false;
 }
+
+/** @internal */
+export type RecordWrite = {
+    method: 'patch' | 'post';
+    url: string;
+    // Read as the write starts, once the visits before it end.
+    data: () => Record<string, string | string[] | number | null>;
+    // The page's props with the write made, which go back when the server refuses it.
+    optimistic: (props: PageProps) => Partial<PageProps>;
+    // Takes the page that the server answers with before it shows, with its toasts.
+    onAnswer?: (page: Page) => void;
+};

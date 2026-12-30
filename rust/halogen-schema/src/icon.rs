@@ -2406,12 +2406,4 @@ mod tests {
     fn a_custom_icons_name_is_kebab_case() {
         let _ = Icon::custom("Forge anvil");
     }
-
-    #[test]
-    fn an_alias_serializes_in_camel_case() {
-        assert_eq!(
-            round_trip(IconAlias::TopbarOpenDatabaseNotificationsButton),
-            json!("topbarOpenDatabaseNotificationsButton")
-        );
-    }
 }

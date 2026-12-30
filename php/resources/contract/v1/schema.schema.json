@@ -2605,6 +2605,16 @@
                         "$ref": "#/$defs/ChartPoint"
                     },
                     "type": "array"
+                },
+                "urls": {
+                    "description": "The list of the records behind each value or point, in their order, `null` for one without a\nlist. Absent when none has one that the user may open.",
+                    "items": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -10505,6 +10515,10 @@
                 "can": {
                     "$ref": "./records.schema.json#/$defs/RecordAbilities",
                     "description": "What the user may do to each record of the page."
+                },
+                "listUrl": {
+                    "description": "The resource's list, without a query, which **Open the list** leads to with the table's own.\nAbsent when the list can't show the same records: for a nested resource, for a widget that\nnarrows its query, and for a table apart from a resource.",
+                    "type": "string"
                 },
                 "paginated": {
                     "description": "Whether the table pages its records, rather than showing the first of them alone.",

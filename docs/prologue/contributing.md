@@ -1,11 +1,6 @@
 ---
 title: Contributing
 description: Report a bug, suggest a feature or change Halogen's code, and run the checks before you open a pull request.
-type: how-to
-related:
-  - prologue/support-policy
-  - shared/schema
-  - shared/index
 ---
 
 ## Introduction
@@ -41,6 +36,12 @@ A good way to learn an area is to follow one value. Start at the builder that a 
 | `examples/shop` in `rust`, `go` and `php` | Shop, the store that the samples of this documentation come from |
 
 ## Making a change [#develop]
+
+Fork the repository, and clone your fork without the old versions of its files. The history holds many builds of the renderers, and Git gets an old file once a command asks for it:
+
+```sh
+git clone --filter=blob:none https://github.com/<your-name>/halogen
+```
 
 Create a branch with a name in lowercase, and write a test that fails first. Take the expected result from the [rules of the contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md), and not from what one language does today.
 
@@ -84,14 +85,14 @@ npm test --workspace @halogenhq/react -- corpus
 
 For the other renderers, the workspaces are `@halogenhq/vue` and `@halogenhq/svelte`.
 
-Each language contains a copy of the built renderers. If your local tests need your changes to them, build the copies, and compare them with their sources:
+Each language contains a copy of the built renderers. On `main`, it's the copy of the last release. Build the copies before you run an example or a test that opens a page, and compare them with their sources:
 
 ```sh
 npm run copies
 npm run copies:check
 ```
 
-Before you commit, run `npm run copies:restore`. CI writes the built files, the messages, the index of the documentation and the build of the demo each night, so leave them out of your pull request. You write a few other copies yourself, such as those of `contract/v1`, and they belong in it. The file `scripts/copies.json` lists every copy, and `writer` says who writes it.
+Before you commit, run `npm run copies:restore`. CI writes the built files, the messages, the index of the documentation and the build of the demo before each release, so leave them out of your pull request. You write a few other copies yourself, such as those of `contract/v1`, and they belong in it. The file `scripts/copies.json` lists every copy, and `writer` says who writes it.
 
 ### Checking Rust
 
@@ -153,11 +154,11 @@ The repository of each plugin, such as `halogenhq/halogen-media-library`, is a r
 
 A feature also needs a place in the demo, where others can try it. Put it where a magazine would use it. The demo data must be the same each time, and a test picks its user by role.
 
-Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/forge/coverage-map.md), with the code and the tests in each language. If the magazine has no use for the feature, add it to the list **Not placed**.
+Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/forge/coverage-map.md): the feature, where the magazine uses it and why, and its docs page. If the magazine has no use for the feature, leave it out and test it on its own.
 
 ## Writing the documentation
 
-Change the page of the feature in the same pull request. Rewrite the page as a whole, so that it reads as one text, and don't add a paragraph at its end.
+Change the page of the feature in the same pull request. A small fix goes where it belongs in the text. If the subject or the order of the page changes, rewrite the page, so that it still reads as one text.
 
 The pages are in `docs/`, and one page serves every language. The samples come from Shop, where the same sample has the same name in each language. If you add a preview, register it in every language, because all are compared with the same stored result.
 

@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/import`: how an import's dialog reads the header row of the file that the user picks, and which of
 // its headers each of the import's columns reads. Only a renderer's import dialog imports it, so it stays out of the
 // panel's shell chunk.

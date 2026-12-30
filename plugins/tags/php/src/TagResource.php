@@ -108,8 +108,6 @@ abstract class TagResource extends Resource
             TextColumn::loaded('records', $this->carried(...))->label(__('Records')),
         ])
             ->searchUsing(fn (Builder $tags, string $text) => TagNames::search($tags, $text))
-            ->withoutPagination()
-            ->defaultSort($order)
             ->reorderable($order)
             ->recordActions([RenameTag::class, DeleteAction::make()])
             ->toolbarActions([DeleteBulkAction::make()]);

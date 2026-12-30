@@ -15,8 +15,8 @@ final readonly class OpenSpout
 {
     private const string PACKAGE = 'openspout/openspout';
 
-    // The first release that bounds what a workbook's attributes make it allocate (GHSA-84qc-g7hh-cwgg).
-    private const string REQUIRED = '5.16.1';
+    // The first release that bounds what a crafted workbook makes it allocate (GHSA-pq3h-25qj-3r5g).
+    private const string REQUIRED = '5.20.2';
 
     public function __construct(public ?string $version) {}
 

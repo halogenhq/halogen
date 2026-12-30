@@ -43,7 +43,7 @@ func HasPassed(r *web.Request, panel string, user auth.Authenticatable) bool {
 	if accountsession.HasMark(r, r.Session(), passedKey, user) {
 		return true
 	}
-	if acting, ok := r.Context().Value(passedUser{}).(accountsession.Confirmed); ok && acting.IsOf(r, user) {
+	if acting, ok := r.Context().Value(passedUser{}).(accountsession.Confirmed); ok && acting.IsOf(user) {
 		return true
 	}
 	state, ok := impersonation(r)

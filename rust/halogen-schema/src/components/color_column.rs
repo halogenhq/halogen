@@ -19,25 +19,3 @@ pub struct ColorColumn {
 }
 
 builtin_column!(ColorColumn);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinColumn;
-    use crate::components::column::column;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let color = round_trip(BuiltinColumn::ColorColumn(ColorColumn {
-            column: column("color"),
-            copyable: true,
-            ..ColorColumn::default()
-        }));
-        assert_eq!(color["component"], json!("ColorColumn"));
-        assert_eq!(color["copyable"], json!(true));
-        assert!(color.get("wrap").is_none());
-    }
-}

@@ -75,6 +75,7 @@ final class ImageColumn extends Column
         return $this->showsList() && $this->column instanceof ModelColumn ? [ValueKind::Json] : [ValueKind::Text, ValueKind::Json];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return array_keys(array_filter([
@@ -84,6 +85,7 @@ final class ImageColumn extends Column
         ]));
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         return new Schema($this->base($card), ...$this->imageProperties(), lazy: $this->isLazy ?: Absent::Property);

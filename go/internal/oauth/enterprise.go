@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/date"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/credentials"
 )
 
 // Enterprise-managed authorization, MCP's extension io.modelcontextprotocol/enterprise-managed-authorization: a client
@@ -131,7 +132,7 @@ func (p *IdentityProvider) Accept(ctx context.Context, request AssertionRequest)
 		return nil, err
 	}
 	// Last, so that an assertion which fails another check doesn't use up its jti.
-	key := "halogen.mcp.id_jag:" + HashOf(assertion.Issuer+"\n"+jti)
+	key := "halogen.mcp.id_jag:" + credentials.Hash(assertion.Issuer+"\n"+jti)
 	first, err := cache.Add(ctx, key, true, max(assertion.ExpiresAt.Sub(at)+leeway, time.Second))
 	if err != nil {
 		return nil, err
@@ -190,7 +191,7 @@ func parseJWKS(body []byte) ([]jwk, error) {
 }
 
 func (p *IdentityProvider) keys(ctx context.Context, refresh bool) ([]jwk, error) {
-	hashed := HashOf(p.JWKSURI)
+	hashed := credentials.Hash(p.JWKSURI)
 	key := "halogen.mcp.jwks:" + hashed
 	cached, ok, err := cache.Get[jsontext.Value](ctx, key)
 	if err != nil {

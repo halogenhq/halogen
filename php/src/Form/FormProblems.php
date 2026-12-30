@@ -69,9 +69,8 @@ final readonly class FormProblems
             }
         }
         foreach ($resource instanceof PageResource ? $form->fields : [] as $field) {
-            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
-            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
-                $this->check->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
+            if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensModal())) {
+                $this->check->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which a page can't. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
         $isOfRecords = ! $isModal && ! $isItem && ! $resource instanceof PageResource && ($isPage || $resource instanceof ManagedResource);
@@ -102,6 +101,9 @@ final readonly class FormProblems
             $this->saveButtons($at, $resource, $form);
         }
         $cycle = self::cycle(array_filter($form->fields, DeclarationCheck::isNamed(...)));
+        if (! $isItem) {
+            $this->outerFields($at, $form, []);
+        }
         if ($cycle !== []) {
             $this->check->problems[] = "{$at}: the conditions that hide or disable [".implode('] and [', $cycle).'] read these fields themselves, so the form never settles which of them it submits.';
         }
@@ -191,7 +193,7 @@ final readonly class FormProblems
             }
             foreach ($button->names() as $name) {
                 $fields = array_filter($form->fields, fn (Field $field): bool => DeclarationCheck::isNamed($field) && $field->name() === $name);
-                $written = array_filter($fields, fn (Field $field): bool => $field->writesOn(Operation::Create) || $field->writesOn(Operation::Edit));
+                $written = array_filter($fields, fn (Field $field): bool => $field->isWritable());
                 if ($written === []) {
                     $this->check->problems[] = $fields === []
                         ? "{$of} sets [{$name}], which the form has no field for. Add one: Hidden::make() shows nothing."
@@ -202,6 +204,40 @@ final readonly class FormProblems
             }
             foreach ($button->shown->abilities as $ability) {
                 $this->check->abilities->itemAbility($of, $resource, $ability);
+            }
+        }
+    }
+
+    /**
+     * The fields of the forms around that a form of items reads.
+     *
+     * @param  list<array{Form, string}>  $around  Each form around this one from the outermost, with its field that holds the items.
+     */
+    public function outerFields(string $at, Form $form, array $around): void
+    {
+        foreach (array_filter($form->fields, DeclarationCheck::isNamed(...)) as $field) {
+            $base = $field->base();
+            $conditions = array_filter([$base->visibleWhen, $base->hiddenWhen, $base->disabledWhen, $base->requiredWhen], fn (mixed $condition): bool => $condition instanceof Expr);
+            $names = array_merge($field instanceof Select ? $field->parentsOfOptions() : [], ...array_map(Condition::fields(...), array_values($conditions)));
+            foreach (array_unique($names) as $name) {
+                $outer = (string) preg_replace('~^(\.\./)+~', '', $name);
+                $forms = intdiv(strlen($name) - strlen($outer), strlen(FieldValue::OUTER));
+                [$read, $list] = $around[count($around) - $forms] ?? [null, ''];
+                $problem = match (true) {
+                    $forms === 0 => null,
+                    $read === null => 'no form is that far around it',
+                    $list === $outer => 'that field holds the item itself',
+                    ! array_any($read->fields, fn (Field $field): bool => DeclarationCheck::isNamed($field) && $field->name() === $outer) => 'the form around it has no such field',
+                    default => null,
+                };
+                if ($problem !== null) {
+                    $this->check->problems[] = "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}] reads [{$name}] with outerField(), and {$problem}".'. Take a field of the form that holds the item\'s list, and add outer() for each form further out.';
+                }
+            }
+        }
+        foreach ($form->fields as $field) {
+            foreach ($field instanceof ListField ? $field->itemForms() : [] as $item) {
+                $this->outerFields($at.' '.DeclarationCheck::kindOf($field)." [{$field->name()}]".($item->block === null ? '' : " [{$item->block}]"), $item->form, [...$around, [$form, $field->name()]]);
             }
         }
     }

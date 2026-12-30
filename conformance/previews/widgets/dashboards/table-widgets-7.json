@@ -339,6 +339,7 @@
                 "filters": {},
                 "tab": "all"
             },
+            "listUrl": "/admin/orders",
             "paginated": false
         }
     }

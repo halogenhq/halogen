@@ -8,7 +8,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
-use crate::action::run::{RunInput, assert_no_uploads, check_modal, validated};
+use crate::action::run::{RunInput, assert_no_option_forms, assert_no_uploads, check_modal, validated};
 use crate::form::{Form, FormComponent, FormSpec, IntoComponents};
 
 // The options that a user chose, as their input.
@@ -28,7 +28,15 @@ impl OptionsForm {
         let mut form: FormSpec = Form::<I>::new().into();
         form.add(components.into_components());
         check_modal(action, Some(&form));
+        assert_no_option_forms(action, Some(&form));
         assert_no_uploads(action, Some(&form), "an export's and an import's options");
+        if let Some(field) = form.fields().find(|field| field.is_current_password()) {
+            panic!(
+                "the action `{action}`'s options take the current password in `{}`, which a queue doesn't keep: drop \
+                 the field",
+                field.name(),
+            );
+        }
         Self {
             form: Arc::new(form),
             input: TypeId::of::<I>(),
@@ -189,5 +197,28 @@ pub(crate) mod fixtures {
     pub(crate) fn chosen(loud: bool) -> Options {
         let values = Map::from_iter([("loud".to_owned(), Value::Bool(loud))]);
         loudness().decode(&values).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::{Deserialize, Serialize};
+
+    use super::*;
+    use crate::action::InputField;
+    use crate::form::TextInput;
+
+    #[derive(Serialize, Deserialize)]
+    struct Signature {
+        password: String,
+    }
+
+    impl Input for Signature {}
+
+    #[test]
+    #[should_panic(expected = "the action `export`'s options take the current password in `password`")]
+    fn options_take_no_current_password() {
+        let password = InputField::<Signature, String>::new("password");
+        OptionsForm::new::<Signature>("export", (TextInput::new(password).password().current_password(),));
     }
 }

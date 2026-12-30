@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Docs\CustomPages\Store;
 
 // #region panels/pages/settings-store
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Schema\Icon;
 
 /** @extends FormPage<StoreSettings> */
@@ -54,11 +52,9 @@ final class SettingsPage extends FormPage
         return $this->store->version();
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(StoreSettings $data): void
     {
         $this->store->save($data);
-
-        return null;
     }
 }
 // #endregion panels/pages/settings-store

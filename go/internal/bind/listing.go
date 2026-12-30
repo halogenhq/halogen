@@ -38,11 +38,7 @@ type Listing struct {
 // default sort's, then key's, in the direction of the level before it, so
 // that a page holds the same records each time.
 func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuery, key string, totals Totals) (Listing, error) {
-	relations := table.Relations()
-	if group, ok := table.OpenGroup(query); ok && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
-		relations = append(relations, group.Related.Relation)
-	}
-	if len(relations) > 0 {
+	if relations := table.Relations(query); len(relations) > 0 {
 		q = q.With(relations...)
 	}
 	q = WithAggregates(q, table.Aggregates, totals)
@@ -86,7 +82,7 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, totals 
 	descending := false
 	if group, ok := t.OpenGroup(query); ok {
 		descending = query.Group.Descending
-		terms = t.groupTerms(d, group, descending)
+		terms = t.groupTerms(d, group, query.Locale, descending)
 	}
 	levels := query.Sort
 	if t.OrdersByRelevance(query) {
@@ -320,7 +316,7 @@ func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQu
 		if err != nil {
 			return nil, err
 		}
-		q = Constrain(ctx, q, constraints)
+		q = Constrain(ctx, q, table.constraintsShown(constraints))
 	}
 	if query.Tab != nil {
 		if tab, ok := table.OpenTab(*query.Tab); ok {
@@ -340,7 +336,7 @@ func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQu
 // columns.
 func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row schema.ResourceRecord) error {
 	for name, column := range t.Related {
-		value, err := column.read(writer, record)
+		value, err := column.read(ctx, writer, record)
 		if err != nil {
 			return err
 		}
@@ -386,7 +382,15 @@ func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row sc
 	return nil
 }
 
-func (c RelatedColumn) read(writer *wire.Writer, record any) (jsontext.Value, error) {
+func (c RelatedColumn) read(ctx context.Context, writer *wire.Writer, record any) (jsontext.Value, error) {
+	if translations, ok := TranslationsOf(ctx); ok && c.Translated {
+		shown, err := c.translation(ctx, translations, record)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(shown)
+	}
+
 	return writer.Related(record, c.Relation, c.Column)
 }
 

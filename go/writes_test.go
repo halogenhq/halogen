@@ -731,7 +731,7 @@ func TestADependentSelectOfARelatedRecordReadsAParentThatItsItemLeavesOut(t *tes
 
 	for city, valid := range map[string]bool{"han": true, "hue": true, "kyo": false} {
 		input := map[string]any{"nights": []any{map[string]any{"id": 2.0, "country": "jp", "city": city}}}
-		submitted, err := validate.Submitted(t.Context(), inputs, input, bind.States{}, schema.OperationEdit)
+		submitted, err := validate.Submitted(t.Context(), inputs, input, nil, bind.States{}, schema.OperationEdit)
 		if err != nil {
 			t.Fatal(err)
 		}

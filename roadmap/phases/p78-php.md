@@ -1,8 +1,8 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-25: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left is what T78.1, T78.40 and T78.42 name.
+- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-26: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left is what T78.1, T78.40 and T78.42 name.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
-- **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
+- **Source:** D85, D86 and D62; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
 - **Depends on:** P69 (done), and P70's G1 to G12, since PHP ports what Rust and Go both have. P79's T79.3, T79.5, T79.7 and T79.8 (done) make PHP one entry in each list of languages (D86). It waits for neither P21 nor 1.0. PH14 lands with P71.
 - **Upstream:** none yet. An ask to `laravel/framework`, `inertiajs/inertia-laravel`, `laravel/ai` or `laravel/mcp` takes an LP number in the roadmap's upstream tables. It follows AGENTS.md's rule: a reproduction in a scratch app, filed by the orchestrator, one at a time (D38).
@@ -50,15 +50,15 @@ D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `g
 
 - **One package.** Composer has no workspaces and no package inside a package, so the renderers are namespaces of `halogen/halogen`, as they are packages of Go's module, and a host selects one with `->renderer(React::class)`.
 - **What ships:** `php/.gitattributes` marks `examples/` and `tests/` `export-ignore`, so the archive that Packagist serves holds the package alone.
-- **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`, and so does the package, for its own CI (`roadmap/spike/s7-php.md`).
+- **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`, and so does the package, for its own CI.
 - **Tools:** Pint, PHPStan and Larastan, as development dependencies of the package and each application.
 - **The neutrality boundary (D57)** covers `php/` but `php/react`, `php/README.md` and `php/examples`.
-- **The copies** are entries of `scripts/copies.json` (T79.3): `contract/v1`, the catalogs, the icons' drawings, the development server's `server.json` and `docs.json`, the theme's contrast and contract files and the plugin stubs into `php/resources/` and `php/stubs/`, the bundle and stubs into `php/react/`, and The Forge's script into `php/examples/demo`, each written by whoever writes the Rust and Go copies of the same source.
+- **The copies** are entries of `scripts/copies.json` (T79.3): `contract/v1`, the catalogs, the icons' drawings, the development server's `server.json`, the docs into `php/docs`, the theme's contrast and contract files and the plugin stubs into `php/resources/` and `php/stubs/`, the bundle and stubs into `php/react/`, and The Forge's script into `php/examples/demo`, each written by whoever writes the Rust and Go copies of the same source.
 - **The skills:** `writing-halogen-php-packages` at the root, beside the Go one. Laravel PHP's skeleton ships no skills, only `AGENTS.md` and Boost's guidelines. T78.1 reads what `boost:install` writes and records whether `php/` carries Boost's skills as `rust/` and `go/` carry their skeletons'.
 
 ## Declarations
 
-Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So `form()` and `table()` take a `Columns` of the model, and a field names its column by reading it, as `$post->title` or `$post->author->name` (D92, [S7](../spike/s7-php.md)). Halogen checks that name three times.
+Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So `form()` and `table()` take a `Columns` of the model, and a field names its column by reading it, as `$post->title` or `$post->author->name` (D92). Halogen checks that name three times.
 
 | Check | When | Against |
 |---|---|---|
@@ -250,7 +250,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 |---|---|---|---|
 | T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | in part, see the notes |
 | T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | done |
-| T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
+| T78.3 | **The declarations' spike.** See the notes below. | `php/extension.neon`, `php/src/PHPStan/**` | done |
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | done |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
@@ -334,7 +334,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
   - the boot check of casts, relations and abilities, with all problems in one exception;
   - `assertPanelBoots()` against the migrated database.
 - **It measures** the cost of building the resource on a request under PHP-FPM, against the boot under Octane.
-- **It records** in `roadmap/spike/s7-php.md`: what each check catches, what it misses, and what the analysis needs from Larastan's public API. If the analysis can't be built on PHPStan's and Larastan's documented extension points, the docs say that PHP checks at boot and in tests, and the record says why.
+- **It records** what each check catches, what it misses, and what the analysis needs from Larastan's public API. If the analysis can't be built on PHPStan's and Larastan's documented extension points, the docs say that PHP checks at boot and in tests, and the record says why.
 
 **T78.4 notes**
 - **The login page** of a scratch app draws from the package's `dist/` with no Node, under a strict CSP, from the route and from a published copy.
@@ -600,7 +600,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`Group` and `Fieldset` edit one related record** (P32 T32.6) through `belongsTo()` and `hasOne()`. Its values are an object under the relation's name, or `null` where there is none. One transaction writes both records, that of a belongs-to first.
 - **The related resource's policy decides.** A user who may not update the record reads its fields, and one who may not view it sees no layout. A create is a 403 where the record can't do without a related one that the user may not create. A related record in the trash, of another tenant or outside its resource's query hides the layout, so no save puts another in its place.
 - **A form names the related record that it was filled from.** Where another save put a different one in its place, nothing is written and the user gets the conflict.
-- **The boot check refuses the layout** in a list's item, an action's modal, a relation manager, a simple resource and a page, and refuses in it another such layout, `distinct()`, an action, an option form and a select that links several records.
+- **The boot check refuses the layout** in a list's item, an action's modal, a relation manager, a simple resource and a page, and refuses in it another such layout, `distinct()`, an action, a table to choose from and a select that links several records.
 - **The join row of a relation manager** is such a layout in the related record's modals, as `join_row`. The row has no policy: the owner's and the related record's decide.
 - **In The Forge:** a post's text and its signed preview on the website, a meetup's blurb, lineup and agenda, both Add speakers, an issue's note and sections, a comment's Markdown and a beat's Edit modal. `php/examples/demo/tests/EditorsTest.php` covers what the HTTP cases don't.
 - **Left:** two people in one text (T78.38).
@@ -624,7 +624,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The owner comes first.** It is found in its own scope and asked its policy before anything of the relation is read. A related record outside the relation is a 404. A link asks both sides, and each write locks its rows and asks again in its transaction.
 - **A refused link** goes back with a toast. A record that the select doesn't offer is a 422 on `records`.
 - **A manager is a class** that extends `RelationManager<Owner, Related>`. `relationship()` names the relation from the owner's columns, so analysis checks it.
-- **The boot check** refuses what a manager can't run: `ReplicateAction`, a download and a select's option form.
+- **The boot check** refuses what a manager can't run: `ReplicateAction` and a download.
 - **The test kit** starts at `$this->panel('admin', $tenant)`. `resource()` and `relationManager()` visit pages, validate, write and run actions, and what a page shows is asserted on it. A failed assertion says what the page has. Fields' conditions are read as the browser reads them.
 - **Not in PHP:** a relation that links one record twice.
 - **In The Forge:** the posts, reviews and beats of the staff, a post's comments, tags and issues, a meetup's issues, a section's comments and a venue's meetups.

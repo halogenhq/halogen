@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
@@ -156,11 +157,19 @@ impl<U: PanelUser> UserRecords<'_, U> {
             .await?;
         let (count, _) = index.matching(schema.count_limit);
         let is_whole = self.is_whole();
+        // A title that no hook of the host's gives comes from its column.
+        let is_titled = is_whole
+            || !resource.identity().has_own_title()
+                && declared
+                    .table
+                    .columns
+                    .iter()
+                    .any(|column| Some(&column.name) == declared.record_title_attribute.as_ref());
         let rows: Vec<Value> = match index.records.get_mut("data").map(Value::take) {
             Some(Value::Array(rows)) => rows
                 .into_iter()
                 .filter_map(|row| match row {
-                    Value::Object(row) => Some(Value::Object(drawn_row(row, &declared, is_whole, closed))),
+                    Value::Object(row) => Some(Value::Object(drawn_row(row, &declared, (is_whole, is_titled), closed))),
                     _ => None,
                 })
                 .collect(),
@@ -355,12 +364,12 @@ fn still(resource: schema::Resource, columns: Vec<schema::Column>) -> schema::Re
     }
 }
 
-// The row with the values of the card's columns alone, and what a function of the host's gives them when `is_whole`. A
-// cell's label is the title of the record that it chooses.
+// The row with the values of the card's columns alone, what a function of the host's gives them when `is_whole`, and its
+// title when `is_titled`. A cell's label is the title of the record that it chooses.
 fn drawn_row(
     row: Map<String, Value>,
     resource: &schema::Resource,
-    is_whole: bool,
+    (is_whole, is_titled): (bool, bool),
     closed: &[&str],
 ) -> Map<String, Value> {
     let column = |name: &str| resource.table.columns.iter().find(|column| column.name == name);
@@ -368,7 +377,7 @@ fn drawn_row(
         .filter_map(|(name, mut value)| {
             match name.as_str() {
                 name if name == resource.record_route_key_name => {}
-                RECORD_TITLE if is_whole => shorten(&mut value, false),
+                RECORD_TITLE if is_titled => shorten(&mut value, false),
                 RECORD_COLOR if is_whole => {}
                 RECORD_LOCALES | CELL_STATES | MAX_VALUES | CURRENCIES if is_whole || name == RECORD_LOCALES => {
                     value.as_object_mut()?.retain(|name, _| column(name).is_some());
@@ -526,12 +535,12 @@ fn shorten(value: &mut Value, is_html: bool) {
         Value::String(text) if is_html => {
             let still = without_images(text);
             *text = if still.chars().count() > LONGEST_TEXT {
-                escape(&short(plain_text(&still)))
+                escape(&plain_text(&still).limit_with(LONGEST_TEXT, "…"))
             } else {
                 still
             };
         }
-        Value::String(text) => *text = short(std::mem::take(text)),
+        Value::String(text) => *text = text.limit_with(LONGEST_TEXT, "…"),
         Value::Array(items) => items.iter_mut().for_each(|item| shorten(item, is_html)),
         Value::Object(members) => members.values_mut().for_each(|value| shorten(value, is_html)),
         _ => {}
@@ -556,14 +565,7 @@ fn plain_text(html: &str) -> String {
             Piece::Text(text) => text,
         })
         .collect();
-    unescape(&text).split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn short(text: String) -> String {
-    match text.char_indices().nth(LONGEST_TEXT) {
-        Some((end, _)) => format!("{}…", text[..end].trim_end()),
-        None => text,
-    }
+    unescape(&text).squish()
 }
 
 #[cfg(test)]

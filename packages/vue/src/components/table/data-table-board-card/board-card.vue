@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Column } from '@halogenhq/core';
-import { cardImage, cardPlaces, factKind, hasSwatch } from '@halogenhq/core/table';
+import { cardImage, cardPlaces, factKind, hasSwatch, type RowState } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import CardMenuTrigger from '@/components/table/data-table-board-menu/card-menu-trigger.vue';
 import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
@@ -12,7 +12,6 @@ import {
     RowHooks,
     SelectRowCheckbox,
     useRows,
-    type RowState,
 } from '@/components/table/data-table-cells';
 import CardFact from './card-fact.vue';
 
@@ -133,9 +132,9 @@ const hasActions = computed(() => Object.keys(state.actions).length > 0);
                 </dl>
             </div>
         </div>
-        <div v-if="rows.expands || rows.hasHooks" class="flex items-center justify-end gap-1">
+        <div v-if="state.expands || rows.hasHooks" class="flex items-center justify-end gap-1">
             <RowHooks />
-            <ExpandCell v-if="rows.expands" inline />
+            <ExpandCell inline />
         </div>
         <RowExpansionPanel />
         <div :class="CHECKBOX"><SelectRowCheckbox /></div>

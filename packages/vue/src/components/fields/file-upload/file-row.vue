@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FileUpload } from '@halogenhq/core';
+import type { FileItemValue } from '@halogenhq/core/files';
 import { XIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { SortableButtons, SortableHandle, SortableItem } from '@/components/fields/sortable';
@@ -8,7 +9,6 @@ import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import FileBox from './file-box.vue';
 import FileItem from './file-item.vue';
-import type { FileItemValue } from './files';
 
 const { item, component, instructions } = defineProps<{
     item: FileItemValue;

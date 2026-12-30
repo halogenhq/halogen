@@ -12,6 +12,7 @@ return new class extends Migration
     {
         Schema::create('terms', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('main_id')->nullable();
             $table->string('name');
             $table->json('summary')->nullable();
             $table->json('body')->nullable();

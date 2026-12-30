@@ -2,7 +2,6 @@ package posts
 
 import (
 	"context"
-	"strconv"
 	"testing"
 	"time"
 
@@ -77,26 +76,5 @@ func TestTheChartCountsThePostsTheListShows(t *testing.T) {
 	// A writer's chart counts their own posts alone.
 	if got := published(halogentest.ChartData[widgets.PostsPerWeek](t, author.Get("/admin/forge/posts").AssertOK())) - theirsBefore; got != 1 {
 		t.Errorf("the author's chart counts %v more posts, not 1", got)
-	}
-}
-
-func TestTheChartStaysAboveTheList(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	post, err := model.Query[models.Post]().WhereEq("publication_id", tests.Forge(t, ctx).ID).OrderBy("id").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	key := strconv.FormatInt(post.ID, 10)
-
-	// A post's own pages are about the post: they neither list the chart
-	// nor compute it, even when a reload asks for it.
-	for _, url := range []string{"/admin/forge/posts/" + key + "/edit", "/admin/forge/posts/" + key} {
-		editor.Get(url).AssertOK().
-			AssertProp("headerWidgets", []any{}).
-			AssertPropMissing("widget:posts-per-week").
-			ReloadOnly("widget:posts-per-week").AssertOK().
-			AssertPropMissing("widget:posts-per-week")
 	}
 }

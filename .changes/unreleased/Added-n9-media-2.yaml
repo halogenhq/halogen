@@ -1,3 +1,0 @@
-kind: Added
-body: '**Rust and Go:** A custom field''s props may come with each request, such as what the user may do in it: `props_with` in Rust and `PropsFunc` in Go.'
-time: 2026-12-27T17:21:00.000000+07:00

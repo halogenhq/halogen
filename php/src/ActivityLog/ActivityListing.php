@@ -298,7 +298,7 @@ final class ActivityListing
         $label = $resource === null && $read->kind === ActivityKind::Action ? $this->reader->ran($entry->event, $this->actions[''][$entry->event] ?? null) : $read->label;
         $read = $label === $read->label ? $read : self::labelled($read, $label);
 
-        $kind = $read->resourceLabel === Absent::Property ? null : Str::ucfirst($read->resourceLabel);
+        $kind = $projection === null || $projection->label === '' || $read->kind === ActivityKind::Security ? null : Str::ucfirst($projection->label);
         $named = $title ?? $entry->record_key;
 
         return new ResourceRecord([
@@ -312,7 +312,7 @@ final class ActivityListing
             'record_kind' => $named === null ? null : $kind,
             'record_key' => $entry->record_key,
             'event' => $entry->event,
-            'label' => $read->batchSize === Absent::Property ? $label : Catalog::fill(Catalog::current()->choice('activity.batch', $read->batchSize), ['label' => $label]),
+            'label' => is_int($read->batchSize) && $read->batchSize > 1 ? Catalog::fill(Catalog::current()->choice('activity.with_others', $read->batchSize - 1), ['label' => $label]) : $label,
             'entry' => $read,
         ]);
     }

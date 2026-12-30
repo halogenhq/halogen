@@ -21,43 +21,43 @@ When your client lists the tools of the `halogen` server, start with them. They 
 
 The server answers for the code that it was built from, so start it again after a change. If you can't, call one tool from the shell, which builds the code first: `npx @modelcontextprotocol/inspector --cli -e LOG_CHANNEL=stderr --method tools/call --tool-name doctor -- cargo run --features halogen/dev-mcp -- halogen:mcp`, with an argument as `--tool-arg panel=admin`. The server holds no record. It lists no tool outside the `local` and `testing` environments.
 
-Without the server, ask the developer to register its command, `cargo run --features halogen/dev-mcp -- halogen:mcp`, from the application's root. Until then, read the documentation on the site.
+Without the server, ask the developer to register its command, `cargo run --features halogen/dev-mcp -- halogen:mcp`, from the application's root. Until then, read the files below.
 
 ## Read the documentation of the resolved version
 
-Read the page of your task before you write, with `read-doc` or on the site. The site serves the latest release as `0.x` and the main branch as `main`, so compare with the version of `halogen` in `Cargo.lock`.
+The crate holds the docs of its own version as Markdown, in `~/.cargo/registry/src/*/halogen-<version>/docs`, with the version of `halogen` in `Cargo.lock`. For a crate from elsewhere, such as Git, `cargo metadata --format-version 1` has its `manifest_path`, and `docs` is beside that file.
 
-- [The index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) lists every page with its description and its Markdown URL. An application on Halogen's `main` branch has [an index of its own](https://halogenhq.dev/llms.mdx/rust/docs/main/llms.txt).
-- A page's Markdown is at its URL under `/llms.mdx`, with `.md` appended: [`https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md). A section's first page is the section's name, as in `forms.md`.
-- [One file](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) holds every page of that index.
+Read the page of your task before you write, there or with `read-doc`. `README.md` lists every page with its description.
 
-Then check each signature in the resolved crate, under `~/.cargo/registry/src` or in [the API reference](https://docs.rs/halogen). When a page names a method that the crate doesn't have, the crate is right.
+Where you can't open them, the site serves the latest release's: `forms/text-input.md` is [`https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md), and a section's `forms/index.md` is `forms.md`. [Its index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) lists them.
+
+Then check each signature in the crate's `src`, beside `docs`, or in [the API reference](https://docs.rs/halogen). When a page names a method that the crate doesn't have, the crate is right.
 
 Models, migrations, queues, mail and the framework's other topics belong to the documentation of Laravel Rust, at the version that the lock file resolves.
 
 ## Find the page
 
-| Task | Page |
+| Task | File of `docs` |
 |---|---|
-| Install a panel, or update this skill | [Installation](https://halogenhq.dev/llms.mdx/rust/docs/0.x/getting-started/installation.md), [Coding agents](https://halogenhq.dev/llms.mdx/rust/docs/0.x/getting-started/ai-coding-agents.md) |
-| See a whole application built | [Tutorial](https://halogenhq.dev/llms.mdx/rust/docs/0.x/tutorial/catalog.md) |
-| Declare a resource and its pages | [Resources](https://halogenhq.dev/llms.mdx/rust/docs/0.x/resources.md) |
-| Run code around a write, or replace it | [Lifecycle hooks](https://halogenhq.dev/llms.mdx/rust/docs/0.x/resources/lifecycle-hooks.md), [Replacing writes](https://halogenhq.dev/llms.mdx/rust/docs/0.x/resources/lifecycle-hooks.md#replacing-writes) |
-| Build a form and validate it | [Forms](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms.md), [Layout components](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/layout.md) |
-| List, search, sort and filter | [Tables](https://halogenhq.dev/llms.mdx/rust/docs/0.x/tables.md) |
-| Show a record | [Infolists](https://halogenhq.dev/llms.mdx/rust/docs/0.x/infolists.md) |
-| Run an operation on records | [Actions](https://halogenhq.dev/llms.mdx/rust/docs/0.x/actions.md) |
-| Add a settings page, a custom page or a dashboard | [Pages](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels/custom-pages.md), [Widgets](https://halogenhq.dev/llms.mdx/rust/docs/0.x/widgets.md) |
-| Configure the panel | [Panels](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels.md) |
-| Decide who may do what, and how they log in | [Users and access](https://halogenhq.dev/llms.mdx/rust/docs/0.x/users.md) |
-| Keep each tenant's records apart | [Tenancy](https://halogenhq.dev/llms.mdx/rust/docs/0.x/users/tenancy.md) |
-| Notify users, or show changes live | [Notifications](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels/notifications.md), [Realtime](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels/realtime.md) |
-| Open the panel to an API or to AI clients | [APIs and AI](https://halogenhq.dev/llms.mdx/rust/docs/0.x/ai-and-api.md) |
-| Write a component, a theme or a plugin | [Extend](https://halogenhq.dev/llms.mdx/rust/docs/0.x/customization.md), [Plugins](https://halogenhq.dev/llms.mdx/rust/docs/0.x/plugins.md), [Build a plugin](https://halogenhq.dev/llms.mdx/rust/docs/0.x/plugins/build-a-plugin.md) |
-| Test it | [Testing](https://halogenhq.dev/llms.mdx/rust/docs/0.x/testing.md) |
-| Read an error | [Compile errors](https://halogenhq.dev/llms.mdx/rust/docs/0.x/reference/error-messages.md#compile-errors), [Boot errors](https://halogenhq.dev/llms.mdx/rust/docs/0.x/reference/error-messages.md) |
-| Release, or upgrade | [Checklist](https://halogenhq.dev/llms.mdx/rust/docs/0.x/production/deployment.md#checklist), [Upgrade](https://halogenhq.dev/llms.mdx/rust/docs/0.x/prologue/upgrade.md) |
-| Port Filament code | [Filament to Halogen](https://halogenhq.dev/llms.mdx/rust/docs/0.x/reference/filament-map.md) |
+| Install a panel, or update this skill | `getting-started/installation.md`, `getting-started/ai-coding-agents.md` |
+| See a whole application built | `tutorial/catalog.md` |
+| Declare a resource and its pages | `resources/index.md` |
+| Run code around a write, or replace it | `resources/lifecycle-hooks.md` |
+| Build a form and validate it | `forms/index.md`, `forms/layout.md` |
+| List, search, sort and filter | `tables/index.md` |
+| Show a record | `infolists/index.md` |
+| Run an operation on records | `actions/index.md` |
+| Add a settings page, a custom page or a dashboard | `panels/custom-pages.md`, `widgets/index.md` |
+| Configure the panel | `panels/index.md` |
+| Decide who may do what, and how they log in | `users/index.md` |
+| Keep each tenant's records apart | `users/tenancy.md` |
+| Notify users, or show changes live | `panels/notifications.md`, `panels/realtime.md` |
+| Open the panel to an API or to AI clients | `ai-and-api/index.md` |
+| Write a component, a theme or a plugin | `customization/index.md`, `plugins/index.md`, `plugins/build-a-plugin.md` |
+| Test it | `testing/index.md` |
+| Read an error | `reference/error-messages.md` |
+| Release, or upgrade | `production/deployment.md`, `prologue/upgrade/index.md` |
+| Port Filament code | `reference/filament-map.md` |
 
 ## Declare with types
 
@@ -94,7 +94,7 @@ Don't derive a method from a PHP one by changing its case. Look the concept up i
 ## Check the change
 
 1. `cargo check`. The compiler rejects wrong columns, missing policy methods and unknown hooks.
-2. The panel's boot test, `tests/panel_boots.rs`, which calls `halogen::testing::assert_panel_boots`. It lists every invalid combination, each with its fix.
+2. The panel's boot test, `tests/admin/panel_boots.rs`, which calls `halogen::testing::assert_panel_boots`. It lists every invalid combination, each with its fix.
 3. `assert_resource_smoke` for each resource that you touched, with a user for each role that should be refused. With tenants, `assert_tenant_isolation` too.
 4. A test of the behaviour that you changed, through `halogen::testing`'s helpers.
 5. `laravel halogen:doctor`, or the `doctor` tool, when the database or the deployment's configuration changed.

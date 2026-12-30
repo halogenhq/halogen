@@ -12,7 +12,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use app::admin::actions::{ClearMyDrafts, SubmitForReview};
 use app::admin::panel;
-use app::admin::resources::{IssueResource, PostResource, StaffResource, SubscriberResource};
+use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
 use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
@@ -23,7 +23,7 @@ use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{Group, Table, TextColumn};
+use halogen::table::{Group, QueryBuilder, RelationshipConstraint, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::widgets::CustomWidget;
 use halogen::{
@@ -31,7 +31,10 @@ use halogen::{
     PanelPage, any_user,
 };
 use halogen_react::React;
+use laravel::Application;
 use laravel::auth::Access;
+use laravel::config::database::{ConnectionConfig, Source};
+use laravel::model::{BelongsTo, HasMany, model};
 use serde::{Deserialize, Serialize};
 
 /// The report that `panel` fails to boot with.
@@ -68,14 +71,14 @@ impl CustomPage for StyleGuide {
 }
 
 #[laravel::test]
-fn the_forges_panel_boots(_app: laravel::Application) {
+fn the_forges_panel_boots(_app: Application) {
     assert_panel_boots(&panel());
 }
 
 // The newsroom's, the records' and the portal's catalogs, and those that the plugins register: each locale that a
 // catalog holds has every key's message, and declares each key that it names.
 #[laravel::test]
-fn both_panels_boot_with_every_catalog_whole(_app: laravel::Application) {
+fn both_panels_boot_with_every_catalog_whole(_app: Application) {
     assert_panel_boots(&panel());
     assert_panel_boots(&app::write::panel());
 }
@@ -133,6 +136,163 @@ fn the_boot_refuses_a_passkey_login_without_passkeys_or_a_login_page() {
     assert!(hidden.contains("it has a passkey login and no login page"), "{hidden}");
 }
 
+#[model(connection = "directory")]
+pub struct Correspondent {
+    pub id: i64,
+    pub name: String,
+}
+
+#[model(connection = "directory")]
+pub struct Telegram {
+    pub id: i64,
+    pub dispatch_id: i64,
+    pub text: String,
+}
+
+#[model(table = "posts")]
+pub struct Dispatch {
+    pub id: i64,
+    pub correspondent_id: i64,
+    pub title: String,
+
+    #[belongs_to]
+    pub correspondent: BelongsTo<Correspondent>,
+
+    #[has_many]
+    pub telegrams: HasMany<Telegram>,
+}
+
+pub struct DispatchPolicy;
+
+impl DispatchPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _dispatch: &Dispatch) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _dispatch: &Dispatch) -> bool {
+        false
+    }
+
+    pub fn delete(_user: &User, _dispatch: &Dispatch) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(
+    model = Dispatch,
+    policy = DispatchPolicy,
+    without_tenant_scope,
+    user = User,
+    slug = "dispatches",
+    record_title_attribute = Dispatch::title,
+    globally_searchable_attributes = [Dispatch::title, (Dispatch::correspondent, Correspondent::name)]
+)]
+impl halogen::ResourceHooks for DispatchResource {
+    fn form(form: Form<Dispatch>) -> Form<Dispatch> {
+        form.components((TextInput::new(Dispatch::title).required(),))
+    }
+
+    fn table(table: Table<Dispatch>) -> Table<Dispatch> {
+        table
+            .columns((
+                TextColumn::new(Dispatch::title).sortable().searchable(),
+                TextColumn::relationship(Dispatch::correspondent, Correspondent::name)
+                    .sortable()
+                    .searchable(),
+                TextColumn::relationship(Dispatch::telegrams, Telegram::text).searchable(),
+                TextColumn::count(Dispatch::telegrams).sortable(),
+            ))
+            .groups([Group::relationship(Dispatch::correspondent, Correspondent::name)])
+            .filters((QueryBuilder::new().constraints((RelationshipConstraint::new(Dispatch::correspondent),)),))
+    }
+}
+
+#[halogen::resource(model = Dispatch, policy = DispatchPolicy, without_tenant_scope, user = User, slug = "read-dispatches")]
+impl halogen::ResourceHooks for ReadDispatchResource {
+    fn form(form: Form<Dispatch>) -> Form<Dispatch> {
+        form.components((TextInput::new(Dispatch::title).required(),))
+    }
+
+    fn table(table: Table<Dispatch>) -> Table<Dispatch> {
+        table.columns((
+            TextColumn::new(Dispatch::title).sortable().searchable(),
+            TextColumn::relationship(Dispatch::correspondent, Correspondent::name).searchable(),
+            TextColumn::relationship(Dispatch::telegrams, Telegram::text),
+            TextColumn::computed("telegram", |dispatch: &Dispatch| dispatch.title.clone())
+                .sortable_by([Dispatch::title]),
+        ))
+    }
+}
+
+fn with_a_directory(url: impl FnOnce(&str) -> String + 'static) -> Application {
+    app::testing::configure()
+        .with_config(|config, _| {
+            let Source::Url(own) = &config.database.connections[&config.database.default].source else {
+                panic!("The Forge's connection is a URL");
+            };
+            let directory = ConnectionConfig::new(url(own));
+            config.database.connections.insert("directory".to_owned(), directory);
+        })
+        .create()
+}
+
+fn with_a_directory_elsewhere() -> Application {
+    with_a_directory(|own| {
+        // A build has the driver of its own engine alone.
+        let (engine, _) = own.split_once(':').expect("a URL");
+        format!("{engine}://directory.test/directory")
+    })
+}
+
+fn with_a_directory_of_the_same_database() -> Application {
+    with_a_directory(|own| own.to_owned())
+}
+
+#[laravel::test(app = with_a_directory_elsewhere)]
+fn the_boot_refuses_a_query_through_records_of_another_database(_app: Application) {
+    let panel = || Panel::new(any_user::<User>).renderer::<React>();
+    let report = boot_report(&panel().resource::<DispatchResource>());
+    let refused: Vec<&str> = report
+        .lines()
+        .filter_map(|line| line.split_once("DispatchResource can't ")?.1.split_once(": `"))
+        .map(|(what, _)| what)
+        .collect();
+    assert_eq!(
+        refused,
+        [
+            "sort by `correspondent__name`",
+            "sort by `telegrams_count`",
+            "group by `correspondent__name`",
+            "search `telegrams__text`",
+            "filter through `correspondent`",
+            "search `correspondent__name` globally",
+        ],
+        "{report}"
+    );
+    assert!(
+        report.contains("of the connection `directory`, another database"),
+        "{report}"
+    );
+    assert_panel_boots(&panel().resource::<ReadDispatchResource>());
+}
+
+#[laravel::test(app = with_a_directory_of_the_same_database)]
+fn two_connections_to_one_database_share_its_records(_app: Application) {
+    assert_panel_boots(
+        &Panel::new(any_user::<User>)
+            .renderer::<React>()
+            .resource::<DispatchResource>(),
+    );
+}
+
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "unlabeled-categories")]
 impl halogen::ResourceHooks for UnlabeledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -186,7 +346,6 @@ impl halogen::ResourceHooks for CategoryTreeResource {
                 Group::new(Category::name).labels([("News", "News first")]),
             ))
             .infinite_scroll()
-            .lazy_loaded()
     }
 }
 
@@ -302,8 +461,6 @@ fn every_misuse_fails_the_boot_in_one_report() {
          Remove `sortable()` or `infinite_scroll()`
 - CategoryTreeResource can't sort `accent` by `color`: a cursor-paginated table can't sort by a column that holds \
          NULL. Sort it by columns that hold none, or remove `infinite_scroll()`
-- CategoryTreeResource can't load its records after its page and scroll infinitely, which appends each page's \
-         records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`
 - RuledCategoryResource's `rules` checks `parent_id`, which the form has no field for, so the rule never sees a \
          value that the form writes: add the field, or remove the rule
 - PaidPostResource's relationship select of `fee` writes a related record's key in a column that no \
@@ -488,7 +645,7 @@ fn actions_of_one_page_on_one_key_binding_fail_the_boot_naming_both() {
     );
 }
 
-/// Lists a category's posts, whose form there creates a tag and edits the author as the post's own does.
+/// Lists a category's posts, whose form there creates a tag through a form that leaves its handle out.
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "filed-categories")]
 impl halogen::ResourceHooks for FiledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -512,11 +669,8 @@ impl halogen::RelationManagerHooks for FiledPostsRelationManager {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             TextInput::new(Post::title).required(),
-            Select::relationship(Post::user_id, User::name)
-                .required()
-                .edit_option_form(),
-            Select::relationship(Post::reviewer_id, User::name).table_select::<StaffResource>(),
-            Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
+            Select::belongs_to_many(Post::tags, Tag::name)
+                .create_option_form_with(|tag: Form<Tag>| tag.components([TextInput::new(Tag::name).required()])),
         ))
     }
 
@@ -526,16 +680,11 @@ impl halogen::RelationManagerHooks for FiledPostsRelationManager {
 }
 
 #[test]
-fn an_option_form_in_a_relation_managers_form_fails_the_boot_naming_its_select() {
+fn a_relation_managers_create_form_that_leaves_out_a_required_column_fails_the_boot() {
     let report = boot_report(&panel().resource::<FiledCategoryResource>());
-    for select in ["user_id", "tags"] {
-        let problem = format!(
-            "FiledPostsRelationManager's form opens no option form: drop `create_option_form` and `edit_option_form` \
-             from its `{select}` select, which the resource's form can have"
-        );
-        assert!(report.contains(&problem), "{report}");
-    }
-    assert!(!report.contains("`reviewer_id`"), "{report}");
+    let problem = "the `filed-categories` resource's relation manager of `posts`'s `tags` creates a record through a \
+                   form that the `tags` resource can't save: it leaves out `handle`";
+    assert!(report.contains(problem), "{report}");
 }
 
 /// A page with a module that lists the next meetup alone, as after a component was registered in

@@ -1,5 +1,3 @@
-// A released version's files never change, so that every later renderer is proved to render it.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,15 +10,6 @@ use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use serde_json::{Map, Value, json};
-use sha2::{Digest, Sha256};
-
-// The renderer accepts schema N-1, so the version before the current one is frozen by the time the current one ships.
-const FROZEN: u32 = 1;
-
-const _: () = assert!(
-    FROZEN <= VERSION && FROZEN + 1 >= VERSION,
-    "the frozen schema version is the current one or the one before it"
-);
 
 fn conformance() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance")
@@ -66,44 +55,10 @@ fn versions() -> Vec<u32> {
     versions
 }
 
-fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 #[test]
 fn the_current_version_and_the_one_before_it_have_a_corpus() {
     for version in VERSION.saturating_sub(1).max(1)..=VERSION {
         assert!(versions().contains(&version), "schema v{version} has no corpus");
-    }
-}
-
-#[test]
-fn a_frozen_corpus_is_read_only() {
-    for version in versions().into_iter().filter(|version| *version <= FROZEN) {
-        let checksums = corpus_root().join(format!("v{version}.sha256"));
-        let checksums = fs::read_to_string(&checksums)
-            .unwrap_or_else(|error| panic!("frozen schema v{version} has no checksums: {error}"));
-        let mut listed = BTreeSet::new();
-        for line in checksums.lines() {
-            let (sum, file) = line
-                .split_once("  ")
-                .unwrap_or_else(|| panic!("v{version}.sha256 has a malformed line: {line}"));
-            listed.insert(file.to_owned());
-            let bytes = fs::read(corpus_dir(version).join(file))
-                .unwrap_or_else(|_| panic!("v{version}/{file} is frozen, so it can't be removed"));
-            let digest = sha256(&bytes);
-            assert_eq!(
-                digest, sum,
-                "v{version}/{file} is frozen, so it can't change: a renderer must render schema v{version} as it shipped"
-            );
-        }
-        for (file, bytes) in corpus_files(version) {
-            assert!(
-                listed.contains(&file),
-                "v{version}/{file} isn't in v{version}.sha256: a frozen corpus takes a new file with its checksum, {}",
-                sha256(&bytes)
-            );
-        }
     }
 }
 

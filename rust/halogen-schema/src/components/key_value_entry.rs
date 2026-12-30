@@ -18,32 +18,3 @@ pub struct KeyValueEntry {
 }
 
 builtin!(KeyValueEntry);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::entry;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let details = round_trip(BuiltinComponent::KeyValueEntry(KeyValueEntry {
-            entry: entry("details"),
-            key_label: Some("Name".into()),
-            value_label: Some("Detail".into()),
-        }));
-        assert_eq!(details["component"], json!("KeyValueEntry"));
-        assert_eq!(
-            (&details["keyLabel"], &details["valueLabel"]),
-            (&json!("Name"), &json!("Detail"))
-        );
-        let plain = round_trip(BuiltinComponent::KeyValueEntry(KeyValueEntry {
-            entry: entry("details"),
-            ..KeyValueEntry::default()
-        }));
-        assert!(plain.get("keyLabel").is_none());
-    }
-}

@@ -23,6 +23,7 @@ use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Table\Table;
 use Halogen\Tests\CommunityTestCase;
+use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Parity\Corpus;
 use Illuminate\Validation\Rule;
@@ -132,6 +133,27 @@ it('checks a field beside another', function (Closure $rule, mixed $value, mixed
     [fn (TextInput $field) => $field->requiredIfAccepted($booking->paid)->requiredWith($booking->code), '', 'x', 'The title field is required.'],
 ]);
 
+it('compares two fields as every language does', function (string $rule, array $field, array $other, bool $passes) use ($booking) {
+    /** @var array{kind: string, value?: mixed} $field */
+    /** @var array{kind: string, value?: mixed} $other */
+    [$own, $beside] = array_map(
+        fn (string $name, array $compared): TextInput => $compared['kind'] === 'text' ? TextInput::make($booking->input($name)) : TextInput::make($booking->input($name))->numeric(),
+        ['field', 'other'],
+        [$field, $other],
+    );
+    $own = $rule === 'same' ? $own->same($booking->input('other')) : $own->different($booking->input('other'));
+    $sent = array_map(fn (array $compared): mixed => $compared['value'], array_filter(['field' => $field, 'other' => $other], fn (array $compared): bool => isset($compared['value'])));
+    $refusal = $rule === 'same' ? 'The field field must match other.' : 'The field field and other must be different.';
+
+    expect(errorsOf([$own, $beside], $sent))->toBe($passes ? [] : ['field' => [$refusal]]);
+})->with(function (): iterable {
+    /** @var array{cases: list<array{name: string, rule: string, field: array<string, mixed>, other: array<string, mixed>, passes: bool}>} $vectors */
+    $vectors = json_decode((string) file_get_contents(Contract::root().'/conformance/vectors/rule-cases.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($vectors['cases'] as ['name' => $name, 'rule' => $rule, 'field' => $field, 'other' => $other, 'passes' => $passes]) {
+        yield "{$rule}: {$name}" => [$rule, $field, $other, $passes];
+    }
+});
+
 it('compares two numbers', function (string $rule, int $other, ?string $message) use ($booking) {
     $fields = [
         match ($rule) {
@@ -222,7 +244,7 @@ it('reports the rules that a field can\'t have', function () use ($booking) {
     $bookings = bookings([
         TextInput::make($booking->title)->regex('/^a$/')->notRegex('(')->lte($booking->reserved),
         TextInput::make($booking->capacity)->alpha()->startsWith('1')->gt($booking->reserved),
-        TextInput::make($booking->code)->liveOnBlur()->hintIconTooltip('Why?')->afterLabel(Slot::characterCount())->editableFor('publish'),
+        TextInput::make($booking->code)->liveOnBlur()->afterLabel(Slot::characterCount())->editableFor('publish'),
         TextInput::make($booking->status)->currentPassword(),
         TextInput::make($booking->pin)->password()->confirmed(),
         TextInput::make($booking->input('seat'))->unique(),
@@ -245,7 +267,6 @@ it('reports the rules that a field can\'t have', function () use ($booking) {
         'TextInput [capacity] has a rule that reads [reserved], and the form has no field of it.',
         'TextInput [code] counts its characters after its label: do it under the input, with `belowContent()`.',
         'TextInput [code] waits to send its state, and has no `afterStateUpdated()` that reads it.',
-        'TextInput [code] gives its hint\'s icon a tooltip without a `hintIcon()`.',
         'TextInput [code] asks for the ability [publish], which Halogen\\Tests\\Fixtures\\Policies\\BookingPolicy lacks.',
         'TextInput [status] takes the current password without masking it: call `password()` too.',
         'TextInput [pin] has a rule that reads [pin_confirmation], and the form has no field of it.',

@@ -1,3 +1,0 @@
-kind: Added
-body: 'The Media library plugin''s field may offer the files of every record: `existing_media` in Rust, `ExistingMedia` in Go and `existingMedia` in PHP. Whoever may open the Media page chooses among them, and a save copies the file to the record.'
-time: 2026-12-27T17:20:00.000000+07:00

@@ -1,10 +1,18 @@
-import { builtinName, isPanelUrl, isSafeUrl, pathOf, type Action, type RecordActionState } from '@halogenhq/core';
+import {
+    builtinName,
+    isPanelUrl,
+    isSafeUrl,
+    pathOf,
+    type Action,
+    type RecordActionState,
+    type KeyBinding,
+} from '@halogenhq/core';
 import { actionLabel } from '@halogenhq/core/action-items';
 import { router } from '@inertiajs/vue3';
 import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { useKeyBindings, type KeyBinding } from '@/lib/use-key-bindings';
+import { useKeyBindings } from '@/lib/use-key-bindings';
 
 export type ActionRun = {
     // By the action's name. One without a state isn't shown.

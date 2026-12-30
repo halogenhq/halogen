@@ -1,12 +1,6 @@
 ---
 title: Design Tokens & CSS
 description: Find the CSS variable that sets a color, a corner or a space, and the attribute that selects each part of the panel.
-type: reference
-related:
-  - customization/themes
-  - customization/custom-components
-  - panels/appearance
-  - shared/renderer-contract
 ---
 
 ## Introduction
@@ -245,7 +239,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 
 | Attribute | Part | Value | States |
 |---|---|---|---|
-| `data-halogen-shell` | The empty page that shows while the panel loads | `app` or `auth` | |
+| `data-halogen-shell` | The page that shows while the panel loads | `app` or `auth` | |
 | `data-halogen-layout` | Everything around the page | | |
 | `data-halogen-density` | An area with its own density | `comfortable` or `compact` | |
 | `data-halogen-sidebar` | The sidebar | | `expanded`, `collapsed` |

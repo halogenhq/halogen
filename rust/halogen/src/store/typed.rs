@@ -117,7 +117,7 @@ impl<R: StoreResource> StoreTyped<R> {
                 (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
-                let access = field_access(resource, &resource.form, user).await?;
+                let access = field_access(&resource.form, user).await?;
                 let entries = resource.form.entry_states(operation, record, &attributes, &access)?;
                 let mut shown = resource.edit_form().page_record(record).await?;
                 if let Value::Object(shown) = &mut shown {
@@ -196,6 +196,10 @@ impl<R: StoreResource> TypedResource<R::User> for StoreTyped<R> {
 
     fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
         super::declaration::title_of::<R>(record)
+    }
+
+    fn reported_column(&self) -> Option<&'static str> {
+        super::declaration::reported_column::<R>()
     }
 
     fn has_own_title(&self) -> bool {

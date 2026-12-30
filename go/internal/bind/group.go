@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -75,6 +78,15 @@ func (g Group) RecordGroups(ctx context.Context, writer *wire.Writer, records []
 			return nil, err
 		}
 		key := g.key(ctx, value)
+		if g.Related != nil {
+			relates, err := g.Related.relates(record)
+			if err != nil {
+				return nil, err
+			}
+			if !relates {
+				key = nil
+			}
+		}
 		if last := len(groups) - 1; last >= 0 && equalKeys(groups[last].Key, key) {
 			groups[last].Count++
 			continue
@@ -89,6 +101,32 @@ func (g Group) RecordGroups(ctx context.Context, writer *wire.Writer, records []
 	}
 
 	return groups, nil
+}
+
+// Blank keeps q's records to those of the group without a key.
+func (g Group) Blank(ctx context.Context, q rows.Rows) rows.Rows {
+	if g.Related != nil {
+		return q.WhereNotExists(g.Related.related(db.From(ctx).Dialect()))
+	}
+
+	return q.WhereNull(g.Column)
+}
+
+// Whether the relationship loaded a record into record that the list shows.
+func (c RelatedColumn) relates(record any) (bool, error) {
+	related, err := c.of(record)
+
+	return err == nil && !related.IsZero(), err
+}
+
+func (c RelatedColumn) of(record any) (reflect.Value, error) {
+	held := reflect.ValueOf(record).Elem()
+	relation, err := RelationNamed(held.Type(), c.Relation)
+	if err != nil {
+		return reflect.Value{}, err
+	}
+
+	return held.FieldByIndex(relation.Index), nil
 }
 
 // An instant groups by the day it falls on in the request's time zone.
@@ -132,12 +170,19 @@ func (g Group) Day(ctx context.Context, key string) (first, last any, ok bool) {
 
 func (g Group) title(ctx context.Context, writer *wire.Writer, record any, value jsontext.Value, key string) (*string, error) {
 	for _, label := range g.Labels {
-		if sameJSON(label.JSON, value) {
+		if SameJSON(label.JSON, value) {
 			return new(label.Label.Message(ctx)), nil
 		}
 	}
 	if g.Related == nil {
 		return &key, nil
+	}
+	if translations, ok := TranslationsOf(ctx); ok && g.Related.Translated {
+		shown, err := g.Related.translation(ctx, translations, record)
+		if title, ok := shown.(string); ok {
+			return &title, nil
+		}
+		return nil, err
 	}
 	related, err := writer.Related(record, g.Related.Relation, g.Related.Column)
 	if err != nil {

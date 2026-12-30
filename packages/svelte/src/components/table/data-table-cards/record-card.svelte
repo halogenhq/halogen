@@ -1,13 +1,19 @@
 <script lang="ts">
     import type { Column, ColumnLayout } from '@halogenhq/core';
-    import { actsOnTitleLine, cardImage, cardPlaces, firstColumn, isControlColumn } from '@halogenhq/core/table';
+    import {
+        actsOnTitleLine,
+        cardImage,
+        cardPlaces,
+        firstColumn,
+        isControlColumn,
+        type RowState,
+    } from '@halogenhq/core/table';
     import {
         ActionsCell,
         ExpandCell,
         RowExpansionPanel,
         SelectRowCheckbox,
         useRows,
-        type RowState,
     } from '@/components/table/data-table-cells';
     import { ItemContent, ItemMedia } from '@/components/ui/item';
     import { cn } from '@/lib/cn';
@@ -84,10 +90,7 @@
                 actsOnTitleLine(places) && 'pointer-coarse:group-has-[dl_:is(a,button)]/card:mb-2',
             )}
         >
-            {#if rows.expands}<ExpandCell inline />{/if}{#if hasActionBeside}<div
-                    class={BESIDE_MENU}
-                    data-beside-menu=""
-                >
+            <ExpandCell inline />{#if hasActionBeside}<div class={BESIDE_MENU} data-beside-menu="">
                     <ActionsCell place="primary" />
                 </div>{/if}<ActionsCell place={laidOut ? 'inline' : 'menu'} />
         </div>

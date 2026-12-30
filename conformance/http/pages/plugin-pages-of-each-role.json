@@ -1,0 +1,110 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The pages that the plugins add open to those whose work they are. The editor-in-chief alone reads the site's health, its backups and the roles, and every other member of the staff is refused each page.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/health",
+                "persona": "admin"
+            },
+            "response": { "status": 200, "component": "Halogen/Pages/Show", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/health",
+                "persona": "editor"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/health",
+                "persona": "author"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/health",
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/backups",
+                "persona": "admin"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/backups",
+                "persona": "editor"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/backups",
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/roles",
+                "persona": "admin"
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/roles",
+                "persona": "editor"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/roles",
+                "persona": "author"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/roles",
+                "persona": "contributor"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/roles",
+                "persona": "moderator"
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/roles",
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

@@ -70,7 +70,7 @@ func NewTreeSelect[V, R, T, P any](field *V, relation **R, title *T, parent *P) 
 		if err != nil {
 			return selectSource{}, err
 		}
-		options, err := treeOptions(choices, parentColumn, t.ignoreRecord)
+		options, err := treeOptions(choices, records, parentColumn, t.ignoreRecord)
 		if err != nil {
 			return selectSource{}, err
 		}
@@ -170,7 +170,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 }
 
 // An option under a record that is left out still names it as its parent, so that the renderer leaves it out too.
-func treeOptions(choices bind.Choices, parentColumn string, ignoreRecord bool) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
+func treeOptions(choices bind.Choices, records bind.Records, parentColumn string, ignoreRecord bool) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
 	t := choices.Model.Type()
 	key, err := model.KeyField(t)
 	if err != nil {
@@ -181,20 +181,17 @@ func treeOptions(choices bind.Choices, parentColumn string, ignoreRecord bool) (
 	if named, ok := choices.Model.New().(interface{ RouteKeyName() string }); ok {
 		routeKey = named.RouteKeyName()
 	}
-	var title, parent []int
+	var parent []int
 	for _, field := range db.Fields(t) {
-		switch field.Column {
-		case choices.Title:
-			title = field.Index
-		case parentColumn:
+		if field.Column == parentColumn {
 			parent = field.Index
 		}
 		if routeKey != "" && field.Column == routeKey {
 			routed = field.Index
 		}
 	}
-	if title == nil || parent == nil {
-		return nil, fmt.Errorf("%s has no %s and %s columns to show its records by and nest them under", t, choices.Title, parentColumn)
+	if parent == nil {
+		return nil, fmt.Errorf("%s has no %s column to nest its records under", t, parentColumn)
 	}
 
 	return func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
@@ -205,19 +202,15 @@ func treeOptions(choices bind.Choices, parentColumn string, ignoreRecord bool) (
 		if choices.Narrow != nil {
 			offered = choices.Narrow(ctx, offered)
 		}
-		found, err := bind.OrderBy(ctx, offered, choices.Title, false).Limit(treeOptionsLimit).Get(ctx)
+		found, err := bind.OrderByTitle(ctx, offered, choices.Model.New(), choices.Title).Limit(treeOptionsLimit).Get(ctx)
 		if err != nil {
 			return nil, err
 		}
 		options := make([]schema.SelectOption, 0, len(found))
-		for _, held := range found {
-			record := reflect.ValueOf(held).Elem()
+		for i, option := range records.Of(ctx, found) {
+			record := reflect.ValueOf(found[i]).Elem()
 			if ignoreRecord && query.Record != "" && fmt.Sprint(record.FieldByIndex(routed).Interface()) == query.Record {
 				continue
-			}
-			option := schema.SelectOption{
-				Value: fmt.Sprint(record.FieldByIndex(key.Index).Interface()),
-				Label: fmt.Sprint(record.FieldByIndex(title).Interface()),
 			}
 			above := record.FieldByIndex(parent)
 			if above.Kind() == reflect.Pointer {

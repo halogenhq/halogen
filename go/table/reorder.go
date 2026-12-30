@@ -1,10 +1,12 @@
 package table
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 )
 
 type reorder struct {
@@ -16,13 +18,14 @@ type reorder struct {
 // the records in order, by dragging a row's handle or with the keyboard,
 // and keeps each record's position, from 1, in the integer column of field:
 //
-//	table.New(...).WithoutPagination().DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).Reorderable(&c.Position)
+//	table.New(...).Reorderable(&c.Position)
 //
 // The list sends the order of every record of the resource's scope to
 // POST {panel}/{resource}/reorderings, which writes the positions in one
-// transaction. The table sorts its records by the column alone by default,
-// in ReorderDirection's direction, and the panel refuses to boot without
-// that sort or without the policy's Reorder.
+// transaction. The table shows its records on one page, as WithoutPagination
+// does, and sorts them by the column, in ReorderDirection's direction. The
+// panel refuses to boot without the policy's Reorder, and with another
+// default sort, Groups or pages by cursor.
 func (t *Table) Reorderable[V Position](field *V) *Table {
 	t.reorder.field = field
 
@@ -46,21 +49,33 @@ type Position interface {
 		*int | *int8 | *int16 | *int32 | *int64 | *uint | *uint8 | *uint16 | *uint32 | *uint64
 }
 
+// inOrder is the table with what its order or its tree needs: one page, and
+// for an order the sort by its column. Pages would leave records out of the
+// order that the user sends, and children away from their parents.
+func (t *Table) inOrder() *Table {
+	if t.reorder.field == nil && t.nesting.bound == nil {
+		return t
+	}
+	ordered := *t
+	if ordered.pages != pagingCursor {
+		ordered.WithoutPagination()
+	}
+	if ordered.reorder.field != nil && len(ordered.defaultSort) == 0 {
+		ordered.defaultSort = []*Sort{{site: callsite.Here(), field: ordered.reorder.field, direction: cmp.Or(ordered.reorder.direction, SortDirectionAsc)}}
+	}
+
+	return &ordered
+}
+
 func (o reorder) bind(probe *bind.Probe, table *bind.Table, defaultSort []*Sort) error {
 	if o.field == nil {
-		if o.direction != 0 {
-			return errors.New("its ReorderDirection orders nothing: add Reorderable to the table")
-		}
 		return nil
 	}
 	field, err := probe.Resolve(o.field)
 	if err != nil {
 		return fmt.Errorf("its Reorderable: %w", err)
 	}
-	direction := o.direction
-	if direction == 0 {
-		direction = SortDirectionAsc
-	}
+	direction := cmp.Or(o.direction, SortDirectionAsc)
 	sorted := len(defaultSort) == 1 && defaultSort[0].direction == direction
 	if sorted {
 		level, err := probe.Resolve(defaultSort[0].field)
@@ -71,10 +86,10 @@ func (o reorder) bind(probe *bind.Probe, table *bind.Table, defaultSort []*Sort)
 		if direction == SortDirectionDesc {
 			name = "Desc"
 		}
-		return fmt.Errorf("it keeps its order in the %s column, so it lists its records by it: set DefaultSortBy(table.NewSort(&...%s, table.SortDirection%s)) alone as its default sort", field.Column, field.Column, name)
+		return fmt.Errorf("it keeps its order in the %s column, so it lists its records by it: remove its default sort, or make it DefaultSort(&...%s, table.SortDirection%s) alone", field.Column, field.Column, name)
 	}
 	if table.Schema.WithoutPagination == nil {
-		return errors.New("a reorderable table shows every record on one page: add WithoutPagination or ClientSide")
+		return errors.New("a reorderable table shows every record on one page: remove CursorPaginate, InfiniteScroll or Reorderable")
 	}
 	if len(table.Groups) > 0 {
 		return errors.New("a grouped table cannot be reordered: remove Groups or Reorderable")

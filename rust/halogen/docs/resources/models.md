@@ -1,0 +1,76 @@
+# Model Keys and Connections
+
+Use a UUID, a ULID or text as a primary key, list a database view, read a second database, and see what a composite primary key needs.
+
+## Introduction
+
+A resource reads its records through your model, so it follows what the model says about its key and its table. You don't repeat any of this in the resource.
+
+Most models have a number as their key and a table in the default database. This page is about the others.
+
+## Choosing a key
+
+The panel finds each record by the key of its model. All of these work:
+
+| Key | How the model declares it | Who fills it in |
+|---|---|---|
+| A number | `pub id: i64` | The database |
+| A UUID | `pub id: Uuid` | Laravel |
+| A ULID | `pub id: Ulid` | Laravel |
+| Text, such as a country code | `pub code: String` with `#[key]` above it | You |
+
+If your team types the key, add a field for it to the form, and make it [unique](../forms/validation.md#keep-a-value-unique). A save that changes the key moves the record to another address. The related records keep the old key, unless a foreign key in your database [updates them](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK).
+
+### Keys that no address can hold
+
+The key is a part of the address of its record, such as `/admin/countries/VN`. Spaces, accents and characters such as `?` and `%` are fine, because Halogen encodes them. A few keys can't be part of an address:
+
+- `.` and `..`, which a browser removes
+- `create`, which opens the Create page
+
+If your records may have such a key, use another unique column in the address. See [linking to a resource](labels-and-urls.md#linking).
+
+## Composite keys
+
+The panel needs a key of one column. A model with two `#[key]` fields doesn't compile.
+
+If the primary key of your table has several columns, add a column with an ID of its own. Keep the old columns unique with an index.
+
+You don't need this for a table that only joins two models, such as products and tags. It needs no model, and your team edits it from either side. See [managing relationships](managing-relationships.md).
+
+## Listing a database view
+
+A resource can list a view as it lists a table. The view needs a column whose value is different in every row, which is the key. This one counts the customers of each country:
+
+```sql
+CREATE VIEW country_totals AS
+SELECT country, COUNT(*) AS customers
+FROM customers
+WHERE country IS NOT NULL
+GROUP BY country
+```
+
+The model names that column as its key:
+
+```rs title="src/models/country_total.rs"
+use laravel::model::model;
+
+#[model]
+pub struct CountryTotal {
+    #[key]
+    pub country: String,
+    pub customers: i64,
+}
+```
+
+Your team can search, sort and filter the list, and export it. Nobody can save a record to such a view, so refuse `create`, `update` and `delete` in its [policy](../users/policies.md). The panel then hides their buttons and closes their pages. If your team should open a row, allow `view`.
+
+The database counts again each time the list loads. If that is slow, use a table that a scheduled job fills.
+
+## Reading a second database
+
+Add the connection to `src/config/database.rs`, as [Laravel's docs](https://laravel.com/rust/docs/0.x/database#defining-more-connections) show. Then name it in the model, as in `#[model(connection = "stock")]`. The list, the forms, the actions, the imports and the exports of its resource all use that database.
+
+The panel's own tables, such as the [history](activity-log.md) and the [notifications](../panels/notifications.md), stay in the default database.
+
+Your team can choose a record of another database in a select, and see it in the list. Name the connection in both models, because a relationship to a model without one uses the connection of the record. But a database can't join a table of another one. Don't make a column of the related model searchable or sortable, and don't filter by it.

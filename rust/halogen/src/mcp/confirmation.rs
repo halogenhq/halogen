@@ -35,9 +35,6 @@ struct State {
     credential: String,
     tool: String,
     digest: String,
-    // Whether the cache holds what the question was about. Halogen 0.5.0's didn't, and is asked again.
-    #[serde(default)]
-    is_held: bool,
     elicitation: Mode,
     expires: i64,
 }
@@ -72,7 +69,7 @@ impl<U: PanelUser> Confirmation<'_, U> {
 
     /// The arguments that the call runs with: `sent`, or those that the user was asked about.
     pub(super) async fn arguments(&self, sent: JsonObject) -> laravel::Result<JsonObject> {
-        match self.state().filter(|state| state.is_held) {
+        match self.state() {
             Some(state) => Ok(state.asked().await?.unwrap_or(sent)),
             None => Ok(sent),
         }
@@ -83,9 +80,6 @@ impl<U: PanelUser> Confirmation<'_, U> {
             return Ok(false);
         }
         let state = self.state().ok_or_else(invalid)?;
-        if !state.is_held {
-            return Ok(false);
-        }
         if state.asked().await?.is_none() {
             return Err(invalid());
         }
@@ -173,7 +167,6 @@ impl<U: PanelUser> Confirmation<'_, U> {
             credential: self.caller.ai.credential_key(),
             tool: self.tool.name().to_owned(),
             digest: digest(&self.round.arguments),
-            is_held: true,
             elicitation: mode,
             expires: now() + LIFETIME_SECONDS,
         };

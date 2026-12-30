@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	_ "embed"
+	"errors"
 	"flag"
 	"fmt"
 	"go/token"
@@ -272,10 +273,27 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	for at, step := range steps {
 		steps[at] = fmt.Sprintf("  %d. %s", at+1, step)
 	}
-	c.Successf("Your panel is ready. Next:\n\n%s\n\nThen open %s\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart",
-		strings.Join(steps, "\n"), safeurl.Address(config.From(ctx).App.URL, "", "/"+i.dir))
+	agents := ""
+	if hasOtherSkills(base) {
+		agents = "\nFor your coding agent: laravel halogen:install --agents"
+		if i.dir != panelDir {
+			agents += " --dir " + i.dir
+		}
+	}
+	c.Successf("Your panel is ready. Next:\n\n%s\n\nThen open %s\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart%s",
+		strings.Join(steps, "\n"), safeurl.Address(config.From(ctx).App.URL, "", "/"+i.dir), agents)
 
 	return nil
+}
+
+// Whether the application keeps skills for coding agents, and Halogen's isn't one.
+func hasOtherSkills(base string) bool {
+	if _, err := os.Stat(filepath.Join(base, ".agents", "skills")); err != nil {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(base, filepath.FromSlash(skillFile)))
+
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 func (i *installCommand) migrates() bool {

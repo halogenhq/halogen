@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Laravel Rust and Laravel PHP:** The panel''s check at boot refuses a global search in a column of a related model of another database, and names the column.'
+time: 2026-12-29T15:01:00+07:00

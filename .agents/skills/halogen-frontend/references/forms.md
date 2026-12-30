@@ -11,6 +11,8 @@ Core decides what a form holds, shows and sends. The renderer draws it.
 | `subscribe`, `getSnapshot` | The whole form: a `FormSnapshot`, the same object until something changes |
 | `getField(name)` | One field: its value, its state, its error, its patch and the assistant's suggestion, the same object until one of them changes |
 | `item(list, index)` | One item of a repeater, or one block's data, as a `FormStore` of its own. It reads its part of the list's snapshot and writes through the list, and it gives the server its fields' paths. Its fields have no validation on blur: they validate with the save |
+| `setLocale(locale)`, `setSecondLocale(locale)` | The content languages that the translatable fields show: one, or two side by side |
+| `inLocale(locale)` | The same form with its translatable fields in that language, which the second of two inputs reads and writes through |
 | `changeField`, `leaveField` | What a control runs as the user changes it and leaves it: the write, the live update and the validation |
 | `suggest`, `acceptSuggestion`, `acceptSuggestions`, `dismissSuggestion`, `dismissSuggestions` | The assistant's suggested values, which the form shows until the user takes or drops them |
 
@@ -52,7 +54,7 @@ The session owns both timers. A renderer passes `draftKey` and `autosave`, and d
 - **A save that failed** leaves its reason in `failure`: `offline`, `unreachable` or `refused`. `retry` sends the same save again with the latest values.
 - **The status** beside the form's actions (`FormStatus`) is the first that holds of saving, `failure` with Retry, the count of `errors`, `isDirty` and the autosave's `saved`.
 - **The focus** goes to the first invalid control after a failed save (`useFocusFirstError`), and stays where it is after an autosave. `focusError` sends the control the `invalid` event of the browser's own validation, which opens the tabs, the sections and the items around it.
-- **An ended session** refuses the save, the autosave, the validation, the live change and the action with a `401`. The form keeps its values and stays unsaved, and [core's toast](../SKILL.md#an-ended-session) leads to the login.
+- **An ended session** refuses the save, the autosave, the validation, the live change and the action with a `401`. The form keeps its values and stays unsaved, and [core's toast](requests.md#an-ended-session) leads to the login.
 - **What a save waits for:** the uploads, the live changes, a validation, a form action and a visit in flight.
 
 ## Live fields and form actions

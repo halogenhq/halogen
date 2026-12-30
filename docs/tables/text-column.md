@@ -1,17 +1,6 @@
 ---
 title: Text Column
 description: Show text, badges, prices, dates and lists, with a description or an action for each row.
-type: reference
-related:
-  - tables/columns
-  - tables/relationship-columns
-  - tables/searching
-  - tables/grouping
-filament: TextColumn
-api:
-  rust: halogen::table::TextColumn
-  go: halogenhq.dev/halogen/table.TextColumn
-  php: Halogen\Table\TextColumn
 ---
 
 ## Introduction
@@ -181,7 +170,7 @@ The `EnumIcons` method reads [the icons of the enum](../resources/enums.md#choos
 :::
 
 :::php
-Here, `OrderStatus::icons()` returns an icon for each value, as in `['shipped' => Icon::Truck]`. The badge of an [enum that has icons](../resources/enums.md#choosing-the-icons) shows them without this method, as it shows the colors.
+Here, `OrderStatus::icons()` returns an icon for each value, as in `['shipped' => Icon::Truck]`. The badge of an [enum that has icons](../resources/enums.md#choosing-the-icons) shows them without this method, as it shows the colors. To leave them out, call `withoutIcons`.
 :::
 
 A value without an icon shows the column's icon if it has one. In a list of badges, each badge has its own icon. A list shown as text has the column's icon only.
@@ -684,7 +673,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Labels | `labels`, `enum_labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
 | Colors | `color`, `colors`, `enum_colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
-| Icon | `icon`, `icons`, `enum_icons`, `icon_with` | `Icon`, `Icons`, `EnumIcons`, `ValueIcon`, `IconFunc` | `icon`, `icons`, `iconUsing` | Use one icon, an icon per value or a function. |
+| Icon | `icon`, `icons`, `enum_icons`, `icon_with` | `Icon`, `Icons`, `EnumIcons`, `ValueIcon`, `IconFunc` | `icon`, `icons`, `withoutIcons`, `iconUsing` | Use one icon, an icon per value or a function. |
 | Numbers | `numeric`, `money`, `money_with` | `Numeric`, `Money`, `MoneyFunc` | `numeric`, `money`, `moneyUsing` | Set decimal places, one currency, or a currency for each record. |
 | Scale | `divide_by`, `minor_units`, `compact` | `DivideBy`, `MinorUnits`, `Compact` | `divideBy`, `minorUnits`, `compact` | Change units, read amounts stored in cents or shorten large numbers. |
 | Locale | `locale` | `Locale` | `locale` | Choose a number format by language tag. |

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Resource } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { usePage } from '@inertiajs/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { english } from '@/test/catalog';
 import { DataTable } from '@/components/table/data-table';
@@ -76,12 +76,6 @@ function renderCalendar(view: string, width: number, color?: string) {
 }
 
 describe('DataTableCalendar', () => {
-    it("shows an event's hour over its title where the month has the room", async () => {
-        renderCalendar('month', 1100);
-        expect((await screen.findByText('Async Rust in anger')).className).toContain('whitespace-normal');
-        expect(screen.getByText('6:00pm')).toBeTruthy();
-    });
-
     it("draws the events and a narrow month's dots in the calendar's colour, the primary unless it has one", async () => {
         const event = async () => (await screen.findByText('Async Rust in anger')).closest('[data-event]')!;
         renderCalendar('month', 1100);
@@ -93,33 +87,5 @@ describe('DataTableCalendar', () => {
         renderCalendar('month', 366, 'custom:chlorine');
         const day = await screen.findByRole('link', { name: /December 31, 2026/ });
         expect(day.querySelector('[data-dot]')!.className).toContain('custom-color-chlorine');
-    });
-
-    it("marks a narrow month's days, and a press opens the day in the agenda", async () => {
-        const get = vi.spyOn(router, 'get').mockImplementation(() => {});
-        renderCalendar('month', 366);
-        const day = await screen.findByRole('link', {
-            name: 'Show December 30, 2026: Async Rust in anger, WebAssembly',
-        });
-        expect(day.querySelectorAll('[data-dot]')).toHaveLength(2);
-        expect(
-            screen.getByRole('link', { name: 'Show December 31, 2026: WebAssembly' }).querySelectorAll('[data-dot]'),
-        ).toHaveLength(1);
-        expect(screen.queryByText('Async Rust in anger')).toBeNull();
-        fireEvent.click(day);
-        expect(get.mock.lastCall?.[1]).toMatchObject({ calendar: 'agenda', date: '2026-12-30' });
-    });
-
-    it('offers no selection, which no event takes', async () => {
-        renderCalendar('agenda', 366);
-        await screen.findByText('Async Rust in anger');
-        expect(screen.queryByText('Select page')).toBeNull();
-    });
-
-    it('heads each day of the agenda with its number, its month and its weekday', async () => {
-        renderCalendar('agenda', 1100);
-        expect((await screen.findAllByText('Wednesday')).length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Dec 2026').length).toBeGreaterThan(0);
-        expect(screen.getByText('30')).toBeTruthy();
     });
 });

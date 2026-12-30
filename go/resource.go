@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -214,10 +215,7 @@ type resolution struct {
 	exposures    [bind.Interfaces]bind.Exposure
 	export       *bind.Exporter
 	imports      *bind.Importer
-	// createForms are the related resources that create a select's records
-	// through its CreateOptionFormWith, by that form.
-	createForms map[*bind.Form]*resource
-	lensLists   []*resource
+	lensLists    []*resource
 	// lensOf is the resource that a lens lists, whose own list has none.
 	lensOf *resource
 }
@@ -790,16 +788,21 @@ func (r *resource) recordTitle(ctx context.Context, record any) (string, error) 
 		return r.titleFunc(ctx, record), nil
 	}
 
-	return r.columnTitle(record)
+	return r.columnTitle(ctx, record)
 }
 
-func (r *resource) columnTitle(record any) (string, error) {
+func (r *resource) columnTitle(ctx context.Context, record any) (string, error) {
 	if r.resolved.titleColumn == "" {
 		return "", nil
 	}
 	value, err := wire.NewWriter().Attribute(record, r.resolved.titleColumn)
 	if err != nil {
 		return "", err
+	}
+	if value.Kind() == '{' {
+		if driver, locale := r.titleTranslations(ctx); driver != nil {
+			return r.translatedTitle(ctx, driver, record, locale)
+		}
 	}
 	var title string
 	if json.Unmarshal(value, &title) == nil {
@@ -1658,7 +1661,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err := r.loadAggregates(req, items, list.Aggregates, totals.Values); err != nil {
 		return recordList{}, err
 	}
-	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {
+	if err := r.keepShown(req, items, list.Relations(query)); err != nil {
 		return recordList{}, err
 	}
 	trends, err := r.listTrends(req, items, list.Trends)
@@ -1678,6 +1681,9 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 			row[name] = lines[i]
 		}
 		if err := bind.TranslateRecord(req, items[i], row, list.Translatable); err != nil {
+			return recordList{}, err
+		}
+		if err := r.addTranslatedTitle(req, row, items[i]); err != nil {
 			return recordList{}, err
 		}
 	}
@@ -1760,8 +1766,16 @@ func hasFilterForms(list *bind.Table) bool {
 	return slices.ContainsFunc(list.Filters, func(filter bind.Filter) bool { return filter.FormValues != nil })
 }
 
-func (r *resource) tabCounts(ctx context.Context) (map[string]int64, error) {
-	return r.records.countTabs(ctx, r)
+// Counts that fail are reported and left out, as shownBadge does.
+func (r *resource) tabCounts(ctx context.Context) (schema.Nullable[map[string]int64], error) {
+	counts, err := r.records.countTabs(ctx, r)
+	if err != nil {
+		laravel.Report(ctx, err)
+
+		return schema.Null[map[string]int64](), nil
+	}
+
+	return schema.NewNullable(counts), nil
 }
 
 func (tableRecords) countTabs(ctx context.Context, r *resource) (map[string]int64, error) {
@@ -1858,6 +1872,9 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 		return nil, err
 	}
 	access.Hide(attributes)
+	if err := r.addTranslatedTitle(ctx, attributes, record); err != nil {
+		return nil, err
+	}
 	encoded, err := json.Marshal(version)
 	if err != nil {
 		return nil, err

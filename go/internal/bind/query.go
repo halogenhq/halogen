@@ -172,6 +172,20 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	return query
 }
 
+// JoinSize returns the page sizes with size among them, before the first
+// that is larger.
+func JoinSize[S ~int | ~int64](sizes []S, size S) []S {
+	if slices.Contains(sizes, size) {
+		return sizes
+	}
+	at := slices.IndexFunc(sizes, func(offered S) bool { return offered > size })
+	if at < 0 {
+		at = len(sizes)
+	}
+
+	return slices.Insert(slices.Clone(sizes), at, size)
+}
+
 // PageSize returns the size of the page that query asks for, or else the
 // table's default.
 func (t *Table) PageSize(query schema.TableQuery) int {

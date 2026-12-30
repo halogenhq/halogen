@@ -1,7 +1,7 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
 // its titles: the newsroom's posts, sections and tags, the meetups and their
 // venues, the newsletter's readers and issues, and the staff. The coverage
-// map, examples/forge/coverage-map.md, leads from each feature to its code.
+// map, examples/forge/coverage-map.md, says where each feature is and why.
 package admin
 
 import (
@@ -69,6 +69,11 @@ func Panel() *halogen.Panel[models.User] {
 	posts := Posts(comments, tags).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
+	subscribers := Subscribers().NavigationIcon(schema.IconMail).NavigationGroup(deskAudience).NavigationSort(1)
+	subscribers.HeaderWidgets(
+		halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
+		halogenwidgets.New(widgets.SubscribersByStatus{Subscribers: subscribers, Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
+	)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose
 	// slots are records of their own under the meetup.
@@ -213,8 +218,8 @@ func Panel() *halogen.Panel[models.User] {
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
-		Resources(newsroomResources(posts, comments, tags, meetups, agenda)...).
-		Dashboards(dashboards(comments, meetups)...).
+		Resources(newsroomResources(posts, comments, tags, meetups, agenda, subscribers)...).
+		Dashboards(dashboards(posts, comments, subscribers, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
 		// The profile's section says why staff don't delete their own
@@ -291,7 +296,7 @@ func avatar(u *models.User) *string {
 }
 
 // In the sidebar's order.
-func newsroomResources(posts *Resource[models.Post], comments *Resource[models.Comment], tags *Resource[models.Tag], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
+func newsroomResources(posts *Resource[models.Post], comments *Resource[models.Comment], tags *Resource[models.Tag], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem], subscribers *Resource[models.Subscriber]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
 		comments,
@@ -303,11 +308,7 @@ func newsroomResources(posts *Resource[models.Post], comments *Resource[models.C
 		agenda,
 		Venues(meetups).NavigationIcon(schema.IconMapPin).NavigationGroup(deskEvents).NavigationSort(2).
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogenwidgets.PageView)),
-		Subscribers().NavigationIcon(schema.IconMail).NavigationGroup(deskAudience).NavigationSort(1).
-			HeaderWidgets(
-				halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
-				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
-			),
+		subscribers,
 		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2).
 			// The editor follows the send on the issue's page, where they
 			// started it.

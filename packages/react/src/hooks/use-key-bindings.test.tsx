@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Action, RecordActionState, Resource } from '@halogenhq/core';
+import { type Action, type RecordActionState, type Resource, isSingleKey, availableKeys } from '@halogenhq/core';
 import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -8,13 +8,7 @@ import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordActions } from '@/components/actions/record-actions';
 import type { ActionRunner } from '@/components/actions/action-runner';
-import {
-    availableKeys,
-    isSingleKey,
-    useKeyBindings,
-    useRowKeyBindings,
-    useSingleKeyShortcuts,
-} from '@/hooks/use-key-bindings';
+import { useKeyBindings, useRowKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
 
 const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false, keyBindings: 'a' };
 

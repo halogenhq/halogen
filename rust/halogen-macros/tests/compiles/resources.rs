@@ -2,7 +2,7 @@ use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolic
 use halogen::action::Actions;
 use halogen::form::{DateTimePicker, Form, Rule, Rules, Select, TextInput, Textarea, Toggle};
 use halogen::macro_support::ResourceCapabilities;
-use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
+use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Resource};
 use laravel::auth::{Access, policy};
 use laravel::db::Builder;
@@ -88,8 +88,6 @@ impl halogen::ResourceHooks for ShelfResource {
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns((TextColumn::new(Category::name),))
-            .without_pagination()
-            .default_sort(Category::position, SortDirection::Asc)
             .reorderable(Category::position)
     }
 

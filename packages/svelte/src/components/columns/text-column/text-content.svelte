@@ -5,9 +5,10 @@
 
 <script lang="ts">
     import type { TextColumn } from '@halogenhq/core';
+    import { type TextFormat, FONT_WEIGHTS } from '@halogenhq/core/value-look';
     import { cn } from '@/lib/cn';
     import CutText from './cut-text.svelte';
-    import { CELL_ITEMS, FONT_FAMILIES, FONT_WEIGHTS, LINE_CLAMP, lines, TEXT_SIZES, type TextFormat } from './text';
+    import { CELL_ITEMS, FONT_FAMILIES, LINE_CLAMP, lines, TEXT_SIZES } from './text';
     import TextItem from './text-item.svelte';
 
     // The value as its column lays it out: as HTML, as bullet points, or as a line or a list of its items.

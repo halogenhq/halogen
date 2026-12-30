@@ -108,7 +108,7 @@ final class WidgetTable
     }
 
     /**
-     * One of the table's page sizes.
+     * Joins the table's page sizes, up to its `maxSelectableRecords()`.
      *
      * @return $this
      */

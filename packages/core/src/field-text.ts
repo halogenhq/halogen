@@ -1,14 +1,20 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, type FormField } from './components';
-import type { Component, FieldBase, TextEntry, TextInput } from './contract.gen';
+import type { Component, DateTimePicker, FieldBase, TextEntry, TextInput } from './contract.gen';
+import { nativeText } from './date-time';
+import { formatNumber } from './format';
+import { formatDate } from './formatted-date';
+import type { Locale } from './i18n';
 
 // The renderer has already folded `requiredOn` and a `requiredWhen` that holds into `required`.
+/** @internal */
 export function showsRequiredMark(component: Pick<FieldBase, 'required' | 'withoutRequiredMark' | 'hiddenLabel'>) {
     return component.required && !component.withoutRequiredMark && !component.hiddenLabel;
 }
 
 // An account page's short form needs every field, so none is marked. A checkbox is a choice, which the rule passes over,
 // and a field that may stay empty, or one in a layout, brings the marks back.
+/** @internal */
 export function withoutRequiredMarks(components: Component[]): Component[] {
     const isNeeded = (component: Component) =>
         isBuiltin(component) &&
@@ -23,6 +29,7 @@ export function withoutRequiredMarks(components: Component[]): Component[] {
 }
 
 // By Unicode code point, as the server's length rule counts, so that an emoji counts once.
+/** @internal */
 export function characterCount(value: FormDataConvertible | undefined): number {
     return typeof value === 'string' ? Array.from(value).length : 0;
 }
@@ -33,6 +40,7 @@ export function validatesOnBlur(component: Pick<FieldBase, 'liveValidation'>, op
 }
 
 // A repeater's field has an error when one of its items does, as `name.0.title`.
+/** @internal */
 export function hasError(errors: Record<string, string>, name: string) {
     return !!errors[name] || Object.keys(errors).some((key) => key.startsWith(`${name}.`));
 }
@@ -57,6 +65,7 @@ export function errorsAfterChange(
 
 // How a View page writes a text input's value. A unit in words stands apart from its number, as in "14 min", and a symbol
 // doesn't, as in "14%".
+/** @internal */
 export function inputFormat({
     currency,
     minorUnits,
@@ -70,19 +79,56 @@ export function inputFormat({
     };
 }
 
+// The value of a field of money, of a date or of a time in a line of text, as in "$19.99" and "Mar 4, 2026", and undefined
+// for any other field.
+/** @internal */
+export function valueText(field: Component | FormField | undefined, value: unknown, locale: Locale) {
+    if (!field || !isBuiltin(field)) return;
+    switch (field.component) {
+        case 'TextInput':
+            return amountText(field, value, locale.formattingLocale);
+        case 'DateTimePicker':
+        case 'TimePicker':
+            return typeof value === 'string' ? dateText(field, value, locale) : undefined;
+        default:
+            return;
+    }
+}
+
+function amountText({ currency, minorUnits }: TextInput, value: unknown, locale: string) {
+    return currency ? (formatNumber(value, { currency, minorUnits, locale }) ?? undefined) : undefined;
+}
+
+function dateText(
+    field: ({ component: 'DateTimePicker' } & DateTimePicker) | { component: 'TimePicker' },
+    value: string,
+    { formattingLocale: locale, timeZone }: Locale,
+) {
+    const isTime = field.component === 'TimePicker';
+    const wall = isTime ? value : nativeText(value, field, field.timezone ?? timeZone, 19);
+    const format = isTime ? 'time' : field.withoutTime ? 'date' : 'dateTime';
+    // Two times of one minute read apart.
+    const timeStyle = /:\d{2}:(?!00)\d{2}/.test(wall) ? 'medium' : 'short';
+    return formatDate(wall, { format, locale, timeStyle })?.text;
+}
+
 // The ID of the title that names an option's control on its card.
+/** @internal */
 export function titleId(id: string) {
     return `${id}-title`;
 }
 
+/** @internal */
 export function descriptionId(id: string) {
     return `${id}-description`;
 }
 
+/** @internal */
 export function hintId(id: string) {
     return `${id}-hint`;
 }
 
+/** @internal */
 export function errorId(id: string) {
     return `${id}-error`;
 }

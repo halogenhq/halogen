@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { colorClass, hintId, showsRequiredMark, type FieldBase } from '@halogenhq/core';
+import { colorClass, showsRequiredMark, type FieldBase, hintId } from '@halogenhq/core';
 import { hasHint } from '@halogenhq/core/form-control';
+import { ENTRY_LABEL } from '@halogenhq/core/value-look';
 import { computed, type HTMLAttributes } from 'vue';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { HintActions, useIsViewPage } from '@/components/fields/form-actions';
 import Icon from '@/components/icon.vue';
 import { useLiveFields } from '@/components/presence-avatars';

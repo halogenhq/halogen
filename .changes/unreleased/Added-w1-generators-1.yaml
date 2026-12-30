@@ -1,3 +1,0 @@
-kind: Added
-body: 'In PHP, `make:halogen-resource` takes `--record-title-attribute`, `--view`, `--simple` and `--all`, and writes the relation managers and a test.'
-time: 2026-12-28T05:34:25.849673+07:00

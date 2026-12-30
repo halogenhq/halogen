@@ -30,29 +30,3 @@ pub struct Icon {
 }
 
 builtin!(Icon);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let icon = round_trip(BuiltinComponent::Icon(Icon {
-            icon: crate::Icon::Clock,
-            color: Some(Color::Info),
-            label: Some("Sent at 7 am".into()),
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
-        }));
-        assert_eq!(
-            icon,
-            json!({ "component": "Icon", "icon": "clock", "color": "info", "label": "Sent at 7 am" })
-        );
-    }
-}

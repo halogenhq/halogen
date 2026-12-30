@@ -31,8 +31,6 @@ final class MenuCategoryResource extends Resource
     public function table(Columns $category): Table
     {
         return Table::make([TextColumn::make($category->name)])
-            ->withoutPagination()
-            ->defaultSort($category->position)
             ->tree($category->parent)
             ->reorderable($category->position);
     }

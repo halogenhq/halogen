@@ -1,4 +1,4 @@
-use std::any::{Any, type_name};
+use std::any::{Any, TypeId, type_name};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -70,16 +70,8 @@ impl<'a> ErasedRecord<'a> {
         self.type_name
     }
 
-    /// The same record, borrowed.
-    pub fn reborrow(&self) -> ErasedRecord<'_> {
-        ErasedRecord {
-            record: Held::Borrowed(self.as_any()),
-            type_name: self.type_name,
-            resource: Cow::Borrowed(&self.resource),
-            trends: self.trends.clone(),
-            peeks: self.peeks.clone(),
-            private_files: self.private_files,
-        }
+    pub(crate) fn model(&self) -> TypeId {
+        self.as_any().type_id()
     }
 
     /// The record as `M`.
@@ -273,7 +265,6 @@ mod tests {
         let post = Post(1);
         let borrowed = ErasedRecord::new("posts", &post);
         assert_eq!(borrowed.downcast_ref::<Post>().unwrap(), &post);
-        assert_eq!(borrowed.reborrow().downcast_ref::<Post>().unwrap(), &post);
         assert_eq!(borrowed.downcast::<Post>().unwrap_err().status(), 500);
 
         let owned = ErasedRecord::owned("posts", Post(2));

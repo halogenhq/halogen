@@ -6,7 +6,6 @@ namespace Docs\Integrations;
 
 use App\Models\User;
 use Docs\Users\Profile\ProfileData;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\AiAccess;
 use Halogen\Form\Form;
@@ -42,7 +41,7 @@ final class ProfilePage extends FormPage
         return $this->user === null ? null : new ProfileData($this->user->name);
     }
 
-    public function submit(Input $data): Notification
+    public function submit(ProfileData $data): Notification
     {
         $this->user?->forceFill(['name' => $data->name])->save();
 

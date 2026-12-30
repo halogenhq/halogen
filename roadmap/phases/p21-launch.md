@@ -2,8 +2,8 @@
 
 - **Status:** in progress: T21.5 is done (v0.3.0); T21.1 to T21.4 and T21.6 to T21.9 wait for the gate
 - **Effort:** about 12 lane-days (estimate) beside the fixes, which land in the phases that own them: the gate's ledger 0.5, the release candidate on CI 2, the audits 4, the Rust docs 1, 0.3.0 0.5, the changelog and guides 1.5, 1.0 0.5, the website and the demo 1.5, the announcements 0.5
-- **Source:** D8, D16, D38, D60, D62, D63; the parity research's sections 5 and 6 (`roadmap/research/filament-parity-2026-12-02.md`), whose addition for P21 is that 1.0 is published only after the gate; the roadmap's Releases section; `.craft.yml` and `.github/workflows/release.yml`
-- **Milestone:** Halogen 1.0, step 4 of [the roadmap](../README.md#4-halogen-10). D91 sets when it comes: on Laravel 1.0 or later, after a candidate held for four weeks and outside use.
+- **Source:** D8, D16, D38, D60, D62, D63; the parity research's sections 5 and 6, whose addition for P21 is that 1.0 is published only after the gate; the roadmap's Releases section; `.craft.yml` and `.github/workflows/release.yml`
+- **Milestone:** Halogen 1.0, step 5 of [the roadmap](../README.md#5-halogen-10). D91 sets when it comes: on Laravel 1.0 or later, after a candidate held for four weeks and outside use.
 - **Depends on:** the gate: every must-v1 phase of the roadmap's table complete and verified, wave Z last (P43 T43.10's coverage, P19 T19.7's pages, P18 T18.6's re-freeze of schema v1), on wave Y2's hardening (P36 T36.8, CI as the gate, and T36.9, the security review; P38 T38.5 and T38.8, the bench on the release candidate) and wave Y8's verification of what waves Y4 to Y7 added (P36 T36.10 to T36.12: CI as the gate for it, its security review, and accessibility and visual baselines per renderer). T21.5, the 0.3.0 release, depends only on the maintainer's setup of the release workflow and runs first.
 - **Upstream:** none of its own. T14.8 waits on the maintainer's choice, since U14 was closed as not planned. T45.7 and P66 T66.8's retry in Rust wait for the Laravel release that has U31's and U10's fixes, and T55.1 on modelcontextprotocol/conformance#453. T45.3's SQLite folding and T51.6's invitation have no open ask, since U23 and U20 were closed on 2026-12-18 without a change, and T42.1 and T73.21 have none filed: T21.1 records the maintainer's decision on each under D38. Only Go's provider layer of P56 waits on an AI SDK, under D60's exception (P70 T70.60).
 - **Priority:** the launch (D8, D16)
@@ -19,11 +19,11 @@
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T21.1 | **The gate's ledger.** See the notes below. | `roadmap/README.md` (the phase table, the milestones, the Backlog), the status lines of the phase specs | todo |
-| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate, `cargo-semver-checks` and `gorelease` on release branches. D73, D75, D87 and D88 replace the engines, versions, sizes and baselines that its notes name |
-| T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/research/release-audit-<date>.md` (created), the fixes in the phases that own them | todo: security and accessibility gate, and performance is measured and reported (D87) |
-| T21.4 | **The Rust docs, complete.** See the notes below. | `docs/rust/**`, `docs/shared/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo: P80 wrote the docs. Left: the API docs and the READMEs, in both languages |
+| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate. The night compares each language and the contract with the last release, and refuses a break from `1.0.0-rc.1` on. D73, D75, D87 and D88 replace the engines, versions, sizes and baselines that its notes name |
+| T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/release-audit-<date>.md` (created), the fixes in the phases that own them | todo: security and accessibility gate, and performance is measured and reported (D87) |
+| T21.4 | **The docs, complete.** See the notes below. | `docs/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo: P80 wrote the docs. Left: the API docs and the READMEs, in each language |
 | T21.5 | **0.3.0 through the release workflow.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/0-3.md`, `roadmap/README.md` (Releases) | done: `v0.3.0` |
-| T21.6 | **The changelog, the upgrade guide and the support terms for 1.0.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/{index,1-0}.md` and their `meta.json`, the docs skill's `outline.md`, `docs/shared/support-policy.md`, `SECURITY.md` | todo |
+| T21.6 | **The changelog, the upgrade guide and the support terms for 1.0.** See the notes below. | `CHANGELOG.md`, `docs/prologue/upgrade/{index,1-0}.md` and their `meta.json`, `docs/prologue/support-policy.md`, `SECURITY.md` | todo |
 | T21.7 | **The 1.0 release.** See the notes below. | the release workflow's run, `.craft.yml` (the Go target when P70 is done), `roadmap/README.md` (Releases, the milestones, P21's row) | todo: `1.0.0-rc.1` first, held for four weeks |
 | T21.8 | **The website and the demo at 1.0.** See the notes below. | `halogenhq/website` (its own repository), the demo's deploy in `rust/examples/demo/deploy/cloudflare` | todo |
 | T21.9 | **The launch announcements, as drafts.** See the notes below. | none in this repository: the drafts go to the maintainer | todo |
@@ -33,7 +33,7 @@
 - **Provider support (D60).** Count T56.17 as decided while U41 is open. The ledger records both MCP servers as stable (D68).
 - **Blocked tasks (D38).** For each task still waiting on an upstream ask, the maintainer decides whether 1.0 waits for it or ships it as a documented limitation; a limitation is stated on the docs page of its feature, and the task stays `blocked` in its phase, which the ledger then counts as decided.
 - **The Backlog.** Each row is taken by a phase and done, or kept for after 1.0 by the maintainer's decision, written on its row.
-- **The schema.** P18 T18.6 has re-frozen schema v1: `conformance/corpus/v1.sha256` matches the corpus, and builder parity and the contract's suites pass in Rust and in whatever Go builds.
+- **The schema.** P18 T18.6 has re-frozen schema v1: the corpus matches its checksums, and builder parity and the contract's suites pass in Rust and in whatever Go builds.
 - **The demo's coverage.** P43 T43.10 is done: every feature in the coverage map has its place, and each "Not placed" row says why.
 
 **T21.2 notes**
@@ -45,7 +45,7 @@
   - **Security:** T36.9's and T36.11's checklists on everything that landed after those reviews (wave Z and T21.2's fixes), and an adversarial pass over every route of every panel and tenant, the contributors' portal, guest access, uploads and private files, exports and imports, the CSP, plugins' routes and hooks, the official plugins, the session lock, the maintenance bypass, the MCP server with its OAuth and tokens, the HTTP API, and the assistant's tools and generative UI.
   - **Performance:** the bench's numbers on the candidate (P38 T38.5 and T38.8); queries per page and per partial reload of The Forge's lists, forms and dashboards; the size of each renderer's bundle; and the export and import paths at a million rows.
   - **Accessibility:** WCAG 2.2 AA (D37) beyond what axe finds, under each renderer: keyboard paths through every page kind, focus order and its return after a modal or a sheet, names and live announcements, target sizes under a mouse and a coarse pointer, contrast in both themes and densities, reduced motion and right-to-left layouts.
-- **Each finding** of medium severity or above becomes a task in its phase, fixed and verified by CI on the candidate before T21.7; a lower one is fixed or recorded with the maintainer's decision. `roadmap/research/release-audit-<date>.md` records the checklists, the findings and where each went.
+- **Each finding** of medium severity or above becomes a task in its phase, fixed and verified by CI on the candidate before T21.7; a lower one is fixed or recorded with the maintainer's decision. `roadmap/release-audit-<date>.md` records the checklists, the findings and where each went.
 
 **T21.4 notes**
 - **The checks pass on the candidate:** `cargo test -p halogen --test docs` (the outline, the pages, the sidebars, the links, the Go pages' list and headings, the shared pages), Shop's doctests and docs previews, and the renderer's `previews` test.
@@ -61,7 +61,7 @@
 **T21.6 notes**
 - **`CHANGELOG.md`'s `[1.0.0]`** describes every package that 1.0 publishes, the Go module among them.
 - **`upgrade/1-0`** takes a host from the last 0.x release to 1.0, with its row in the outline and the Upgrade guides' `meta.json`, and `upgrade/index` is rewritten whole to list it. It belongs to the Rust docs: the Go docs get a guide only for a release with a Go migration (D63).
-- **The support terms** that `docs/shared/support-policy.md` gives from 1.0 on (features on the latest major, bug fixes for it and its predecessor, security fixes for the predecessor for a year after its successor ships) are confirmed by the maintainer and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
+- **The support terms** that `docs/prologue/support-policy.md` gives from 1.0 on (features on the latest major, bug fixes for it and its predecessor, security fixes for the predecessor for a year after its successor ships) are confirmed by the maintainer and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
 - **Compatibility (D60, D68).** AI access, the panel's MCP server, the assistant, dev-time MCP and the HTTP API are stable at 1.0 in both languages. Only Go's assistant provider layer is experimental, until Laravel Go's AI SDK (laravel/go-framework#741) replaces it as Rust's did in P56 T56.17. Its API may change in a minor release until then.
 
 **T21.7 notes**

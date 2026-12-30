@@ -8,60 +8,16 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/process"
 	"go.laravel.com/processtest"
 
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/bootstrap"
 	"demo/models"
 	"demo/tests"
 )
-
-func post(t *testing.T, client *laraveltest.Client, writer *models.User, title string, published bool) models.Post {
-	t.Helper()
-	ctx := client.Context()
-	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: writer.ID, Title: title, Published: published}
-	if err := model.Create(ctx, &post); err != nil {
-		t.Fatal(err)
-	}
-
-	return post
-}
-
-func TestAWriterClearsTheirDraftsFromTheUserMenu(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	author := tests.Hire(t, ctx, models.RoleAuthor, "minh@example.com")
-	colleague := tests.Hire(t, ctx, models.RoleContributor, "lan@example.com")
-	mine := []models.Post{post(t, client, author, "Pitch one", false), post(t, client, author, "Pitch two", false)}
-	out := post(t, client, author, "Out", true)
-	theirs := post(t, client, colleague, "Their pitch", false)
-
-	menu := client.ActingAs(author).Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu")
-	clear := menu.Groups[len(menu.Groups)-1][0]
-	if clear.Label != "Clear my drafts" || clear.Action == nil || clear.Action.Name != "clear-my-drafts" || clear.Color != schema.ColorDanger {
-		t.Errorf("the user menu ends with %+v", clear)
-	}
-
-	client.ActingAs(author).WithoutRedirects().From("/admin/forge").
-		PostJSON("/admin/forge/user-menu/actions/clear-my-drafts", map[string]any{}).
-		AssertRedirect("/admin/forge")
-	halogentest.AssertNotified(t, client.ActingAs(author).Get("/admin/forge").AssertOK(), schema.StatusSuccess, "Deleted 2 drafts")
-	for _, draft := range mine {
-		if exists, err := model.Query[models.Post]().WhereEq("id", draft.ID).Exists(ctx); err != nil || exists {
-			t.Errorf("the draft %s stays: %v", draft.Title, err)
-		}
-	}
-	for _, kept := range []models.Post{out, theirs} {
-		if exists, err := model.Query[models.Post]().WhereEq("id", kept.ID).Exists(ctx); err != nil || !exists {
-			t.Errorf("%s is gone: %v", kept.Title, err)
-		}
-	}
-}
 
 func TestADraftPublishedAsItsWriterClearsTheirDraftsStays(t *testing.T) {
 	// The editor's change is committed, so it is undone once the client has

@@ -1,0 +1,3 @@
+kind: Security
+body: '**Laravel PHP:** Excel files need OpenSpout 5.20.2 or later. Older versions run out of memory on a [crafted workbook](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g).'
+time: 2026-12-30T05:20:00+07:00

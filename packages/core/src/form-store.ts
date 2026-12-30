@@ -30,6 +30,8 @@ export type FormSnapshot = {
     record?: Record<string, unknown>;
     // An item's alone: the values of the list's others, of the same type of block.
     siblings: Record<string, unknown>[];
+    // The form that the item is in.
+    around: FormSnapshot | null;
     // Inside layouts or not.
     fields: FormField[];
     values: FormValues;
@@ -37,7 +39,8 @@ export type FormSnapshot = {
     states: ReadonlyMap<string, FieldState>;
     // What the live fields' hooks changed, by field, or by an item's field's path, as `sections.2.data.title`.
     patches: Record<string, FieldPatch>;
-    // What the form would send, which the conditions of a layout or a callout read.
+    // What the form would send, which the conditions of a layout or a callout read, with what an item's read of the forms
+    // around it by those names, as `../title`.
     submitted: FormValues;
     // The server's, and one for each field whose conditions never settle.
     errors: Record<string, string>;
@@ -61,9 +64,11 @@ export type FormSnapshot = {
     suggestions: Readonly<Record<string, FieldSuggestion>>;
     // The form action that runs on the server, which keeps the others from running.
     runningAction: string | null;
-    // The content locales of a form with translatable fields, and the one that it shows them in.
+    // The content locales of a form with translatable fields, the one that it shows them in, and the one that it shows
+    // beside it, if the user asked for a second.
     locales: FormLocales | undefined;
     locale: string | null;
+    secondLocale: string | null;
 };
 
 // A value that the assistant suggests for a field, which the field shows until the user accepts or dismisses it.
@@ -91,8 +96,12 @@ export type FormStore = {
     // Writes what the user gave the field, and the fields that still follow it derive theirs. A translatable field takes
     // it in the locale that the form shows.
     setValue: (name: string, value: FormDataConvertible) => void;
-    // Shows the translatable fields in `locale`, keeping every locale's unsaved input.
+    // Shows the translatable fields in `locale`, keeping every locale's unsaved input. The second one trades places.
     setLocale: (locale: string) => void;
+    // Shows them in `locale` too, or in the first that doesn't show yet when that is none of them, and `null` in one alone.
+    setSecondLocale: (locale: string | null) => void;
+    // The same form with its translatable fields in `locale`.
+    inLocale: (locale: string) => FormStore;
     setErrors: (errors: Record<string, string>) => void;
     // Takes away the errors of the field at `path` once its value changed (`errorsAfterChange`).
     clearErrors: (path: string, field: FormField) => void;
@@ -177,6 +186,7 @@ export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getFiel
 
 // The store as `form` has it, for what reads it by its methods. That is the store itself but while a part takes over what
 // the server drew, which the form may have changed since.
+/** @internal */
 export function storeAt(store: FormStore, form: FormSnapshot): FormStore {
     if (form === store.getSnapshot()) return store;
     const getSnapshot = () => form;

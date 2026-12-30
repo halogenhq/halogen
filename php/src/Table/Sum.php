@@ -15,11 +15,13 @@ final class Sum extends Summarizer
         return new self;
     }
 
+    /** @internal */
     public function kind(): SummaryKind
     {
         return SummaryKind::Sum;
     }
 
+    /** @internal */
     public function accepts(): array
     {
         return [ValueKind::Number];

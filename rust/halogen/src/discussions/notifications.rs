@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use laravel::notification::{self, Receives, ToChannel};
 use laravel::queue::{Queueable, job};
+use laravel::str::Str;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -323,11 +324,7 @@ pub(crate) async fn notify<U: PanelUser>(
 const EXCERPT: usize = 140;
 
 fn excerpt(body: &str) -> String {
-    let line = body.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(EXCERPT) {
-        Some((end, _)) => format!("{}…", line[..end].trim_end()),
-        None => line,
-    }
+    body.squish().limit_with(EXCERPT, "…")
 }
 
 fn email(reader: &Reader, notification: &schema::Notification) -> DiscussionEmail {

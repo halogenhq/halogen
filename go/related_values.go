@@ -558,7 +558,7 @@ func (v joinRowsValue) write(ctx context.Context, r *resource, w relatedWrite) (
 		return nil, err
 	}
 	current, err := joinRowItems(ctx, rows, w.record)
-	if err != nil || sameJSON(old, current) {
+	if err != nil || bind.SameJSON(old, current) {
 		return nil, err
 	}
 
@@ -664,7 +664,7 @@ func (v joinRowValue) write(ctx context.Context, r *resource, w relatedWrite) (*
 		return nil, err
 	}
 	current, err := r.joinRowValues(ctx, w.record)
-	if err != nil || sameJSON(old, current) {
+	if err != nil || bind.SameJSON(old, current) {
 		return nil, err
 	}
 

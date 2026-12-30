@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isScene, type Scene } from '@halogenhq/conformance/scene';
+import { isScene, scenePage, type Scene } from '@halogenhq/conformance/scene';
 import type { EntryAction } from '@halogenhq/core';
 import { computed } from 'vue';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -7,6 +7,7 @@ import InfolistRenderer from '@/components/infolist-renderer.vue';
 import { RenderHook } from '@/components/render-hook';
 import { NavUser } from '@/components/shell/nav-user';
 import { TenantMenu } from '@/components/shell/tenant-menu';
+import PartSuspense from '@/components/suspense.vue';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { Widgets } from '@/components/widgets/widget';
 import ActionSceneView from './action-scene.vue';
@@ -61,6 +62,6 @@ const shown = ({ action, state }: EntryAction, view: 'button' | 'iconButton' | '
         <Widgets v-else-if="widgets" :widgets="widgets.widgets" />
         <RenderHook v-else-if="renderHook" :hook="renderHook.hook" />
         <CustomPageSceneView v-else-if="customPage" :page="customPage.page" />
-        <PageSceneView v-else :resource-page="isScene(scene, 'resourcePage') ? scene.resourcePage : undefined" />
+        <PartSuspense v-else><PageSceneView :component="scenePage(scene).component" /></PartSuspense>
     </component>
 </template>

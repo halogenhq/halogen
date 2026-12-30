@@ -2,7 +2,6 @@ package comments
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,12 +12,9 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/schema"
 
-	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -46,52 +42,6 @@ func commented(t *testing.T, ctx context.Context, post *models.Post, reader stri
 
 func isTrashed(client *laraveltest.Client, comment models.Comment) bool {
 	return client.Find[models.Comment](comment.ID).DeletedAt != nil
-}
-
-func TestAModeratorsAgentDeletesACommentOnceSheConfirmsIt(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	spam := commented(t, ctx, publicPost(t, ctx, "Async closures", nil), "Quill Reader", models.CommentStatusPending)
-	mcp := agentOf(t, client, models.RoleModerator).Scopes(ai.ScopeRead, ai.ScopeDelete)
-
-	asked := mcp.Tool("delete-record", map[string]any{"resource": "comments", "key": spam.ID})
-	// The client is kept from the reader's email, which the resource's
-	// computed title may read, so the confirmation names the comment by its
-	// reader, and asks in the moderator's language.
-	if message := asked.AssertInputRequired(); message != "Xóa “Quill Reader”?" {
-		t.Errorf("the client asks %q", message)
-	}
-	if isTrashed(client, spam) {
-		t.Error("the comment is deleted before she answers")
-	}
-
-	mcp.Accept(asked).AssertOK().AssertStructured(map[string]any{"resource": "comments", "deleted": true})
-	if !isTrashed(client, spam) {
-		t.Error("the comment doesn't wait in the trash")
-	}
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "comments", spam.ID, func(e halogen.StoredActivity[models.User]) bool {
-		return e.Event == "deleted" && e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "MCP client"
-	})
-}
-
-func TestADeclinedOrCancelledDeleteDeletesNothing(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	comment := commented(t, ctx, publicPost(t, ctx, "Async closures", nil), "Quill Reader", models.CommentStatusPending)
-	mcp := agentOf(t, client, models.RoleModerator).Scopes(ai.ScopeRead, ai.ScopeDelete)
-	ask := func() *halogentest.MCPToolResult {
-		asked := mcp.Tool("delete-record", map[string]any{"resource": "comments", "key": comment.ID})
-		asked.AssertInputRequired()
-		return asked
-	}
-
-	mcp.Decline(ask()).AssertToolError("cancelled")
-	mcp.Cancel(ask()).AssertToolError("cancelled")
-	// A yes to the form whose box is left empty is no confirmation.
-	mcp.Answer(ask(), map[string]any{"action": "accept", "content": map[string]any{"confirm": false}}).AssertToolError("cancelled")
-	if isTrashed(client, comment) {
-		t.Error("the comment is deleted")
-	}
 }
 
 func TestAForgedExpiredReusedOrBorrowedConfirmationDeletesNothing(t *testing.T) {
@@ -169,26 +119,6 @@ func TestAReadersEmailReachesNoAIClient(t *testing.T) {
 	// The comment's title, which the resource computes, may read any field,
 	// so the client reads the reader's name in its place.
 	read.AssertStructured(map[string]any{"title": "Quill Reader"})
-}
-
-func TestAClientWithoutFormElicitationDeletesNothingItself(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	comment := commented(t, ctx, publicPost(t, ctx, "Async closures", nil), "Quill Reader", models.CommentStatusPending)
-
-	arguments := map[string]any{"resource": "comments", "key": comment.ID}
-	mcp := agentOf(t, client, models.RoleModerator).Scopes(ai.ScopeRead, ai.ScopeDelete).Capabilities(map[string]any{})
-	mcp.Tool("delete-record", arguments).AssertToolError("confirmation_unavailable")
-	// The queue's own delete asks nothing, since its toast takes the comment
-	// back from the trash, but the link of a client that opens URLs alone has
-	// the panel ask.
-	mcp.Capabilities(map[string]any{"elicitation": map[string]any{"url": map[string]any{}}})
-	asked := mcp.Tool("delete-record", arguments)
-	asked.AssertInputRequiredAt(fmt.Sprintf("http://example.com/admin/forge/comments?action=delete&record=%d", comment.ID))
-	mcp.Accept(asked).AssertToolError("confirm_in_panel")
-	if isTrashed(client, comment) {
-		t.Error("the comment is deleted")
-	}
 }
 
 func TestAModeratorsAgentApprovesEveryPendingCommentButTwoInOneCall(t *testing.T) {

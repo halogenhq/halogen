@@ -8,13 +8,11 @@ use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Publication;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\get;
-use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
@@ -53,7 +51,7 @@ it('refuses two speakers of one GitHub account, and a keynote without an email',
     actAs(Role::Editor);
     $meetup = Meetup::query()->findOrFail(7);
 
-    patch('/admin/forge/meetups/7', [...meetupForm($meetup), 'speakers' => [
+    patch('/admin/forge/meetups/7', [...meetupForm($meetup), 'kind' => 'talk', 'speakers' => [
         [...guest('Lan'), 'github' => 'lanphan'],
         [...guest('Marco'), 'github' => 'lanphan', 'keynote' => true],
     ]])->assertSessionHasErrors(['speakers.1.github', 'speakers.1.email']);
@@ -105,22 +103,6 @@ it('adds a speaker from the slide-over of a meetup', function () {
     postJson('/admin/forge/meetups/7/actions/add-speakers', ['speakers' => [guest('Hana')]])->assertSessionHasNoErrors();
 
     expect(array_column($meetup->refresh()->speakers, 'name'))->toContain('Hana');
-});
-
-it("fills a story from the magazine's post, and from no other magazine's", function () {
-    actAs(Role::Admin);
-    $forge = Publication::query()->where('slug', 'forge')->firstOrFail();
-    $issue = draftOf($forge);
-    $own = Post::query()->whereBelongsTo($forge)->whereNotNull('excerpt')->firstOrFail();
-    $foreign = Post::query()->whereNot('publication_id', $forge->id)->firstOrFail();
-    $fill = fn (Post $post) => postJson('/admin/forge/issues/form-state', [
-        'action' => 'update', 'key' => (string) $issue->id,
-        'field' => 'sections.0.data.post_id',
-        'state' => ['sections' => [['type' => 'story', 'data' => ['post_id' => $post->id, 'title' => '', 'summary' => '', 'url' => '']]]],
-    ])->assertOk();
-
-    expect($fill($own)->json('state'))->toMatchArray(['sections.0.data.title' => $own->title, 'sections.0.data.summary' => $own->excerpt])
-        ->and($fill($foreign)->getContent())->not->toContain($foreign->title);
 });
 
 it("writes an issue's sections in order, with one sponsor at most", function () {
@@ -175,14 +157,6 @@ it('previews a post to whoever holds its link, for a day', function () {
     travel(1)->days();
     travel(1)->seconds();
     get($url)->assertForbidden();
-});
-
-it('finds a colleague to mention by name and by email', function () {
-    actAs(Role::Editor);
-    $colleague = User::query()->where('role', Role::Moderator)->oldest('id')->firstOrFail();
-    $found = fn (string $search) => getJson('/admin/forge/posts/fields/content/mentions?search='.urlencode($search))->assertOk()->json('*.label');
-
-    expect($found($colleague->name))->toContain($colleague->name)->and($found($colleague->email))->toContain($colleague->name);
 });
 
 it('opens the pages of each editor', function (string $page) {

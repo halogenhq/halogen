@@ -1,8 +1,8 @@
 use super::wizard::StepSpec;
 use super::{
     Layout, LayoutChild, LayoutChildSpec, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
-    infolist_schema, infolist_schema_for, visibility,
+    children_restrictions, children_schema, children_steps, children_visibilities, hide_children, infolist_entries,
+    infolist_layouts, infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::SaveSectionAction;
 use crate::action::form_action::FormActionEntry;
@@ -427,6 +427,14 @@ impl FormComponentSpec for SectionSpec<dyn FormComponentSpec> {
 
     fn entries(&self) -> Vec<&dyn EntrySpec> {
         children_entries(&self.components)
+    }
+
+    fn visibilities(&self) -> Vec<&Visibility> {
+        let own = &self.shown.visibility;
+        [own]
+            .into_iter()
+            .chain(children_visibilities(&self.components))
+            .collect()
     }
 
     fn form_actions(&self) -> Vec<&FormActionEntry> {

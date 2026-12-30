@@ -1,13 +1,6 @@
 ---
 title: Inviting Colleagues
 description: Create an account for a colleague and email them an invitation, so that they choose their own password.
-type: how-to
-related:
-  - users/password-reset
-  - users/registration
-  - users/policies
-  - resources/lifecycle-hooks
-  - production/queues-and-files
 ---
 
 ## Introduction

@@ -46,6 +46,7 @@ const SEPARATOR = /[\p{White_Space}_-]/u;
 
 // The server's slug rule, so that a slug the browser derives is the one the server would: letters and digits of any
 // script in lowercase, with one `-` for each run of whitespace, `-` and `_` between them, and `@` as the word `at`.
+/** @internal */
 export function slug(text: string): string {
     let slug = '';
     let separates = false;

@@ -1,12 +1,6 @@
 ---
 title: Translatable Fields
 description: Write a field in several languages, require some of them and find what isn't translated yet.
-type: how-to
-related:
-  - panels/languages
-  - forms/validation
-  - forms/conditional-fields
-  - tables/text-column
 ---
 
 ## Introduction
@@ -19,7 +13,7 @@ If your store sells in several languages, a product needs its summary in each of
 
 ::include[../../php/examples/shop/docs/app/Forms/TranslatableFields/ProductResource.php#forms/translatable-fields/field]{meta='title="app/Admin/ProductResource.php"'}
 
-A switcher at the top of the form shows one language at a time. Your team may write the English summary, switch to Vietnamese and write that one, then save both together.
+A switcher at the top of the form picks the language that the field shows. Your team may write the English summary, switch to Vietnamese and write that one, then save both together. They may also [show two languages](#showing-two-languages) and translate one beside the other.
 
 This page is about the content that your team writes. To show the panel itself in another language, see [languages](../panels/languages.md).
 
@@ -63,7 +57,7 @@ The form opens in the language named in the page's address, as in `?locale=vi`, 
 - A related one, such as `pt-BR` for someone who reads `pt-PT`.
 - The main language.
 
-Switching languages sends nothing to the server, and the text already typed stays in the form. The switcher has an asterisk beside each language that a field requires. It also marks the languages that have an error or a missing value.
+Switching languages sends nothing to the server, and the text already typed stays in the form. The switcher has an asterisk beside each language that a field requires. It also marks the languages that have an error or a missing value. The label of a required field has an asterisk only in the languages that need a value.
 
 When someone saves, each language is stored by itself:
 
@@ -71,6 +65,17 @@ When someone saves, each language is stored by itself:
 - An empty value removes it.
 - A language that a request leaves out keeps its value.
 - A language your panel doesn't list keeps its value too.
+
+### Showing two languages
+
+To translate a text, it helps to see it. The button beside the switcher shows each translatable field twice, in the language of the switcher and in a second one. You don't need to set anything up: every form with two languages or more has the button.
+
+- Both inputs may be edited, and each has its language in its label, such as "Summary (Vietnamese)".
+- The two sit side by side, or one under the other where the form is narrow, such as on a phone.
+- The second language is the main one, or the next one if the form already shows the main one. If your panel lists three languages or more, a second switcher picks another.
+- The browser remembers the choice, so the next record opens with the same two languages.
+
+Fields [joined under one label](layout.md#fused-group) show one language.
 
 ### Requiring a translation
 
@@ -123,6 +128,10 @@ On the View page, a [text entry](../infolists/text-entry.md) has the same method
 ::include[../../go/examples/shop/admin/products.go#forms/translatable-fields/entry]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/app/Admin/ProductResource.php#forms/translatable-fields/entry]{meta='title="app/Admin/ProductResource.php"'}
+
+A [record's title](../resources/labels-and-urls.md#name-individual-records) may be a translated column too. Its pages, its messages and the selects that offer it name the record in the chosen language, or in the fallback. The selects also sort and search by that name, as a list does with a translated column.
+
+A column or an entry that shows a translated column of a [related record](../tables/relationship-columns.md) needs no method. It shows the chosen language or the fallback, and the list sorts and searches by it.
 
 ### Finding missing translations
 

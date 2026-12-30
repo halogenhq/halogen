@@ -11,6 +11,8 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
+
+	"halogenhq.dev/halogen/internal/dialect"
 )
 
 // Screens keeps the screens that a panel's assistant composed and its users
@@ -111,7 +113,7 @@ func (s *Screens) Find(ctx context.Context, user, place, id string) (SavedScreen
 // Save keeps screen as user's in place, titled title, unshared and
 // unpinned, and returns it.
 func (s *Screens) Save(ctx context.Context, user, place, title string, screen jsontext.Value) (SavedScreen, error) {
-	at := now(ctx)
+	at := dialect.Now(ctx)
 	saved := SavedScreen{ID: str.ULID(), UserID: user, Title: title, Screen: screen, UpdatedAt: at}
 	err := db.Table(s.table).Insert(ctx, db.Values{
 		"id": saved.ID, "panel": place, "user_id": user, "title": crypt.NewEncrypted(title), "screen": crypt.NewEncrypted(screen),
@@ -124,7 +126,7 @@ func (s *Screens) Save(ctx context.Context, user, place, title string, screen js
 // Change sets what changes holds of user's screen id in place, and reports
 // whether they have it.
 func (s *Screens) Change(ctx context.Context, user, place, id string, changes ScreenChanges) (bool, error) {
-	values := db.Values{"updated_at": now(ctx)}
+	values := db.Values{"updated_at": dialect.Now(ctx)}
 	if changes.Title != nil {
 		values["title"] = crypt.NewEncrypted(*changes.Title)
 	}

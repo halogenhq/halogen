@@ -46,6 +46,7 @@ final class Image extends Layout
         return $this;
     }
 
+    /** @internal */
     public function misuses(): array
     {
         return array_keys(array_filter([
@@ -54,6 +55,7 @@ final class Image extends Layout
         ]));
     }
 
+    /** @internal */
     protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(

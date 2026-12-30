@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Breaking:** In PHP, `make:halogen-exporter` exports the columns of the list and refuses `--generate`, as in Rust and Go.'
-time: 2026-12-28T05:34:25.850154+07:00

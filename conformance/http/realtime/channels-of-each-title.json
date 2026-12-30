@@ -1,0 +1,84 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A title's channels answer its own staff, at its own endpoint. The Forge's editor hears The Forge's posts there, and neither the panel's own endpoint nor The Forge's opens another title's channel or the presence of its post. The Anvil's endpoint answers an editor who works for both, and is missing for a writer of The Forge alone. The navigation's channel keeps to the same titles.",
+    "persona": "editor",
+    "env": {
+        "BROADCAST_CONNECTION": "reverb",
+        "REVERB_APP_ID": "forge",
+        "REVERB_APP_KEY": "forge-key",
+        "REVERB_APP_SECRET": "forge-secret",
+        "REVERB_HOST": "ws.theforge.test",
+        "REVERB_PORT": "443",
+        "REVERB_SCHEME": "https"
+    },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.forge.posts" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen.admin.anvil.posts" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "presence-halogen.admin.forge.posts.65" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/anvil/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "presence-halogen.admin.anvil.posts.65" }
+            },
+            "response": { "status": 200, "json": { "auth": "$any", "channel_data": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/anvil/broadcasting/auth",
+                "persona": "author",
+                "json": { "socket_id": "1234.5678", "channel_name": "presence-halogen.admin.anvil.posts.65" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "author",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen-navigation.admin.forge" }
+            },
+            "response": { "status": 200, "json": { "auth": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "persona": "author",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen-navigation.admin.anvil" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/broadcasting/auth",
+                "persona": "author",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen-navigation.admin.forge" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

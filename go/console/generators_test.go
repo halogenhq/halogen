@@ -257,6 +257,20 @@ func TestInstallWritesTheAgentSkillOnceAndKeepsAnEditedOne(t *testing.T) {
 	}
 }
 
+func TestInstallNamesTheAgentSkillWhereTheApplicationKeepsSkills(t *testing.T) {
+	client, base := application(t)
+	const offered = "For your coding agent: laravel halogen:install --agents"
+
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().AssertErrorOutputMissing(offered)
+	if err := os.MkdirAll(filepath.Join(base, ".agents", "skills", "validation-and-input"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("halogen:install --renderer example.com/renderer --dir office").AssertSuccessful().
+		AssertErrorOutputContains(offered + " --dir office\n")
+	client.Command("halogen:install --renderer example.com/renderer --dir desk --agents").AssertSuccessful().
+		AssertErrorOutputMissing(offered)
+}
+
 func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 	client, base := application(t)
 	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
@@ -400,7 +414,7 @@ func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
 		AssertErrorOutputContains("The halogen_conversations tables have their migration at `database/migrations/")
 }
 
-func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
+func TestMakeResourceWritesItsSmokeTest(t *testing.T) {
 	client, base := application(t)
 	if err := os.MkdirAll(filepath.Join(base, "database/factories"), 0o755); err != nil {
 		t.Fatal(err)
@@ -412,7 +426,7 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 	put(t, base, "models/blog_post.go", blogPost)
 	client.Command("make:halogen-resource BlogPost", laraveltest.Answer("Who may view, create, update and delete blog posts?", "Everyone who may open the panel")).AssertSuccessful().
 		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost` let every panel user in: narrow them to the application's rules before you deploy.").
-		AssertErrorOutputContains("Created `admin/blog_posts_test.go`, whose first run writes the schema's snapshot for you to review and commit.").
+		AssertErrorOutputContains("Created `admin/blog_posts_test.go`.").
 		AssertErrorOutputContains("`admin/blog_posts_test.go` creates its BlogPost records with `factories.BlogPost`: give BlogPost a factory before you run it.").
 		AssertErrorOutputMissing("its User records")
 	assertHolds(t, read(t, base, "admin/blog_posts_test.go"),
@@ -421,8 +435,6 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 		"func TestBlogPostsPassTheSmokeTest(t *testing.T) {",
 		`halogentest.AssertResourceSmoke(t, client, "admin", admin.BlogPosts(), &user, func(ctx context.Context) (*models.BlogPost, error) {`,
 		"record, err := factories.BlogPost.Create(ctx)",
-		"// TestBlogPostsKeepTheirSchema keeps what a user sees of the blog posts'\n// form and table in testdata/snapshots/blog-posts.user.json.",
-		`halogentest.AssertSchemaSnapshot(t, client, "admin", admin.BlogPosts(), &user, "user")`,
 	)
 	if tests := read(t, base, "admin/blog_posts_test.go"); strings.Contains(tests, "t.Skip") {
 		t.Errorf("a test of an open policy is skipped:\n%s", tests)
@@ -435,14 +447,14 @@ func TestMakeResourceWritesAPolicyThatRefusesEveryoneWithoutAnAnswer(t *testing.
 	client.Command("make:halogen-resource BlogPost --view").AssertSuccessful().
 		AssertErrorOutputContains("The fields of BlogPost go without the lengths, the unique checks and the long text that its table would give").
 		AssertErrorOutputContains("Nobody passes `ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` until you write the rules.").
-		AssertErrorOutputContains("Its tests are skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
+		AssertErrorOutputContains("It is skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
 	assertHolds(t, read(t, base, "admin/blog_posts.go"), "form.NewTextInput(&p.Title).Required(),\n\t\tform.NewTextInput(&p.Summary),\n", "table.NewTextColumn(&p.Title).Searchable().Sortable(),")
 	policy := read(t, base, "policies/blog_post.go")
 	assertHolds(t, policy, `return auth.Deny("Nobody may list blog posts yet.")`)
 	if strings.Contains(policy, "return nil") || strings.Count(policy, "auth.Deny(") != 5 {
 		t.Errorf("the policy lets someone in:\n%s", policy)
 	}
-	if tests := read(t, base, "admin/blog_posts_test.go"); strings.Count(tests, "\tt.Skip(") != 2 {
+	if tests := read(t, base, "admin/blog_posts_test.go"); !strings.Contains(tests, "\tt.Skip(") {
 		t.Errorf("a test of a policy that refuses everyone isn't skipped:\n%s", tests)
 	}
 }

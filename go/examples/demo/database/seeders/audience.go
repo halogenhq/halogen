@@ -261,11 +261,35 @@ func planningThread(ctx context.Context, next *models.Issue) error {
 	return err
 }
 
+// How many readers join on a day, by how long ago it was in the 28 days between
+// two issues: most as one goes out and readers pass it on, and some more with a
+// big story.
+var signUps = [28]int{5, 2, 1, 0, 2, 2, 1, 0, 0, 1, 4, 2, 1, 1, 0, 1, 1, 1, 3, 1, 0, 1, 1, 0, 2, 3, 4, 5}
+
+// How many days ago each of 500 readers joined, the newest first: fewer the
+// longer ago.
+func joinedDaysAgo() []int {
+	days := []int{}
+	for day := 1; len(days) < 500; day++ {
+		for range (signUps[day%28]*(730-day) + 365) / 730 {
+			days = append(days, day)
+		}
+	}
+
+	return days
+}
+
 // Most are subscribed, and the newest are last.
 func subscribers(ctx context.Context, publication int64, count int) []models.Subscriber {
 	rows := make([]models.Subscriber, count)
+	daysAgo := joinedDaysAgo()
 	for index := range rows {
-		first, last := firstNames[index%20], lastNames[index/20]
+		// Past the first 40, whom the HTTP cases find by name, the names come in no order.
+		named := index
+		if index >= 40 {
+			named = 40 + (index-40)*187%460
+		}
+		first, last := firstNames[named%20], lastNames[named/20]
 		status := models.SubscriberStatusSubscribed
 		switch {
 		case index%10 == 1:
@@ -282,7 +306,7 @@ func subscribers(ctx context.Context, publication int64, count int) []models.Sub
 				interests = append(interests, edition.Key)
 			}
 		}
-		joined := at(ctx, -365+(index*365)/500, index%14+1, index%60)
+		joined := at(ctx, -daysAgo[499-index], index%14+1, index%60)
 		row := models.Subscriber{
 			PublicationID: publication,
 			Email:         fmt.Sprintf("%s.%s@example.net", strings.ToLower(first), strings.ToLower(last)),

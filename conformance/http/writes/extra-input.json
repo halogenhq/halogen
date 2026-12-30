@@ -64,7 +64,7 @@
                 "flash": {
                     "toasts": {
                         "$contains": [
-                            { "status": "info", "title": "Confirmation email sent", "$etc": true },
+                            { "status": "info", "title": "Confirmation email sent", "bodyHtml": "$any", "color": "info", "$etc": true },
                             { "status": "success", "title": "Subscriber created", "$etc": true }
                         ]
                     }

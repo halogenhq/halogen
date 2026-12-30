@@ -1,13 +1,6 @@
 ---
 title: Record Pages
 description: Give a record its own pages for one task or for a table of related records, and link them in its sub-navigation.
-type: how-to
-related:
-  - resources/managing-relationships
-  - resources/nested-resources
-  - resources/editing-records
-  - panels/custom-pages
-filament: getRecordSubNavigation
 ---
 
 ## Introduction
@@ -47,7 +40,7 @@ If you return no message, your team sees "Saved". If you leave out `SubmitFunc`,
 :::
 
 :::php
-If you return `null`, your team sees "Saved". For a read-only form, extend `RecordPage`, which has no `submit`.
+Name your own model and class as the types of the parameters, as above. If `submit` returns nothing, your team sees "Saved". For a read-only form, extend `RecordPage`, which has no `submit`.
 
 The `submit` method runs in a transaction, with the record locked.
 :::

@@ -1,3 +1,5 @@
+/** @module @internal */
+
 import type {
     ColumnSpan,
     GridDirection,
@@ -5,6 +7,7 @@ import type {
     ResponsiveCount,
     ResponsiveOrder,
     Stat,
+    ContainerSize,
 } from './contract.gen';
 
 const sizes = ['default', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'] as const;
@@ -155,7 +158,7 @@ export function balancedColumns(widths: readonly number[], gap: number, room: nu
 }
 
 // What one figure of an overview takes: a wide one has a range or a line beside it, and a long one is as wide as a phone.
-export type StatRoom = { isWide?: boolean; isLong?: boolean; hasLine?: boolean };
+type StatRoom = { isWide?: boolean; isLong?: boolean; hasLine?: boolean };
 
 // One value draws no line.
 export const hasLine = (stat: Pick<Stat, 'chart'>) => (stat.chart?.length ?? 0) > 1;
@@ -291,3 +294,18 @@ export function gridItem(
     );
     return { className: `${placed.className} ${orders.className}`, style: { ...placed.style, ...orders.style } };
 }
+
+// Hides a widget in a grid narrower than the container size from which it shows.
+export const HIDDEN_BELOW: Record<ContainerSize, string> = {
+    xs: '@max-xs:hidden',
+    sm: '@max-sm:hidden',
+    md: '@max-md:hidden',
+    lg: '@max-lg:hidden',
+    xl: '@max-xl:hidden',
+    '2xl': '@max-2xl:hidden',
+    '3xl': '@max-3xl:hidden',
+    '4xl': '@max-4xl:hidden',
+    '5xl': '@max-5xl:hidden',
+    '6xl': '@max-6xl:hidden',
+    '7xl': '@max-7xl:hidden',
+};

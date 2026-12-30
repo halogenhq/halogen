@@ -1,8 +1,9 @@
 import type { FormValues } from '@halogenhq/core';
-import { itemHeading, itemLabel, type ListAbilities } from '@halogenhq/core/list-fields';
+import { itemHeading, itemLabel, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
 import { untrack } from 'svelte';
-import { useItem, type ListEdits, type ListFieldProps } from '@/components/fields/item-list';
+import { useItem, type ListFieldProps } from '@/components/fields/item-list';
 import { useTranslator } from '@/lib/i18n';
+import { useLocale } from '@/lib/panel-context.svelte';
 import { useFormSelector } from '@/lib/use-form-store.svelte';
 import { useItemContext } from '@/lib/use-item-context.svelte';
 
@@ -18,12 +19,13 @@ export type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' 
 
 export function useRow(row: () => RowProps) {
     const t = useTranslator();
+    const locale = useLocale();
     const { item, error, invalid } = useItem(
         untrack(() => row().context.store),
         () => row().component.name,
         () => row().index,
     );
-    const label = useFormSelector(item, (form) => itemLabel(form.values, row().component));
+    const label = useFormSelector(item, (form) => itemLabel(form.values, row().component, locale.current));
     const heading = $derived(itemHeading(row().component, row().index, label.current, t));
     const context = useItemContext(
         () => row().context,

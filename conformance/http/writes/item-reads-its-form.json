@@ -1,0 +1,57 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The fields of an item read the form around it: a keynote speaker leaves an email, and a social evening has no keynote, so its kind hides the toggle of each speaker. An editor's save of a talk whose keynote speaker has no email fails on that speaker. A social evening saves the same speaker, as the keynote that asks for the email isn't submitted.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "json": {
+                    "title": "Year-end editors' social",
+                    "kind": "talk",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 60,
+                    "reserved_seats": 0,
+                    "speakers": [{ "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": true }]
+                }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "speakers.0.email": "$any" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "inertia": true,
+                "from": "/admin/forge/meetups/7/edit",
+                "json": {
+                    "title": "Year-end editors' social",
+                    "kind": "social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 60,
+                    "reserved_seats": 0,
+                    "speakers": [{ "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": true }]
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/7/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 7,
+                        "kind": "social",
+                        "speakers": [{ "name": "Linh", "topic": "Engines", "minutes": 20, "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -5,13 +5,13 @@ use crate::schema;
 
 impl<M: 'static> Table<M> {
     /// Shows each record under the one whose key its `column` holds, as in
-    /// `tree(Category::parent_id)`, in the table's default sort and on one page. A search, a filter
-    /// and another sort list the records flat.
+    /// `tree(Category::parent_id)`, in the table's default sort and on one page, as
+    /// [`without_pagination`](Self::without_pagination) does. A search, a filter and another sort list
+    /// the records flat.
     ///
     /// ```ignore
     /// Table::new()
     ///     .columns((TextColumn::new(Category::name),))
-    ///     .without_pagination()
     ///     .default_sort(Category::position, SortDirection::Asc)
     ///     .tree(Category::parent_id)
     /// ```
@@ -89,12 +89,7 @@ impl TableSpec {
 
     pub(super) fn tree_problems(&self, owner: &str) -> Vec<String> {
         if self.tree.is_none() {
-            return match self.max_depth {
-                Some(_) => vec![format!(
-                    "{owner}'s `max_depth(..)` counts the levels of a tree: add `tree(..)` to the table"
-                )],
-                None => Vec::new(),
-            };
+            return Vec::new();
         }
         let refused = [
             (
@@ -102,8 +97,8 @@ impl TableSpec {
                 "leaves no level to its tree: give `max_depth(..)` 1 or more",
             ),
             (
-                self.is_paginated(),
-                "needs every record of its tree on one page: add `without_pagination()` or `client_side()` to the table",
+                self.pagination_mode().is_cursor(),
+                "shows every record of its tree on one page: remove its pages by a cursor or `tree(..)`",
             ),
             (
                 !self.tabs.is_empty(),
@@ -146,7 +141,6 @@ mod tests {
     fn tree() -> Table<Post> {
         Table::new()
             .columns((TextColumn::new(Post::TITLE), TextColumn::new(Post::USER_ID)))
-            .without_pagination()
             .default_sort(Post::VIEWS, SortDirection::Asc)
             .tree(Post::USER_ID)
     }
@@ -159,7 +153,9 @@ mod tests {
             tree().reorderable(Post::VIEWS),
             tree().client_side(),
         ] {
-            assert_eq!(table.spec.tree_problems("PostResource"), [""; 0]);
+            let spec = TableSpec::from(table);
+            assert_eq!(spec.tree_problems("PostResource"), [""; 0]);
+            assert!(!spec.is_paginated());
         }
         assert_eq!(
             tree().max_depth(3).to_schema().tree,
@@ -172,17 +168,12 @@ mod tests {
     fn a_tree_refuses_what_lists_its_records_in_another_way() {
         let refused = [
             (
-                Table::<Post>::new().max_depth(2),
-                "PostResource's `max_depth(..)` counts the levels of a tree: add `tree(..)` to the table",
-            ),
-            (
                 tree().max_depth(0),
                 "PostResource leaves no level to its tree: give `max_depth(..)` 1 or more",
             ),
             (
-                Table::<Post>::new().tree(Post::USER_ID),
-                "PostResource needs every record of its tree on one page: add `without_pagination()` or \
-                 `client_side()` to the table",
+                tree().cursor_paginate(),
+                "PostResource shows every record of its tree on one page: remove its pages by a cursor or `tree(..)`",
             ),
             (
                 tree().tabs([Tab::new("drafts")]),

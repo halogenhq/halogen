@@ -130,7 +130,7 @@ it('offers and runs no action of a table that is read-only for the user', functi
     switchTo(user('writer', 'grace@example.com'));
     expect(data_get(bench(), 'resource.table'))->toMatchArray(['readOnly' => true, 'recordActions' => []])
         ->and(wire(data_get(bench(), 'resource.table.columns.0')))->not->toHaveKey('action');
-    post("/workshop/repairs/{$repair->id}/actions/finish")->assertNotFound();
+    post("/workshop/repairs/{$repair->id}/actions/finish")->assertForbidden();
 });
 
 it('reads the records after the page where the table is slow', function () {
@@ -175,8 +175,19 @@ it('sorts and searches a column as its codes are written', function () {
         ->and($titles('sort=-title'))->toBe(['b', 'a', 'B', 'A'])
         ->and($titles('sort=notes,title'))->toBe(['A', 'B', 'b', 'a'])
         ->and($titles('sort=-notes,title'))->toBe(['A', 'B', 'a', 'b'])
-        ->and($titles('search=B'))->toBe(['B'])
-        ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->sortNulls(Nulls::First)])))->toHaveCount(1);
+        ->and($titles('search=B'))->toBe(['B']);
+});
+
+it('orders its default sort as a column that the user can\'t sort by says', function () {
+    repairs(fn (Columns $repair): Table => Table::make([
+        TextColumn::make($repair->title),
+        TextColumn::make($repair->notes)->sortNulls(Nulls::First),
+    ])->defaultSort($repair->notes, SortDirection::Descending));
+    foreach (['x' => 'a', 'y' => null, 'z' => 'b'] as $title => $notes) {
+        repair(['title' => $title, 'notes' => $notes]);
+    }
+
+    expect(data_get(bench(), 'records.data.*.title'))->toBe(['y', 'z', 'x']);
 });
 
 it('loads the options of a filter for its user after the records', function () {

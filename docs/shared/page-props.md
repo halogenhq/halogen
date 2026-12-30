@@ -1,12 +1,6 @@
 ---
 title: Page Props
 description: Find the pages that a renderer draws, the props of each one, and when those props arrive.
-type: reference
-related:
-  - shared/schema
-  - shared/records-and-queries
-  - shared/routes
-  - shared/renderer-contract
 ---
 
 ## Introduction

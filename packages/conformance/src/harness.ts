@@ -13,7 +13,7 @@ import {
 } from '@inertiajs/core';
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, vi, type MockInstance } from 'vitest';
 import messages from '@halogenhq/core/lang/en.json';
 import vietnamese from '@halogenhq/core/lang/vi.json';
 import type { Message, Query } from './case.gen';
@@ -166,6 +166,32 @@ export async function tabTo(element: HTMLElement): Promise<void> {
     await focus(element);
 }
 
+// jsdom has no Web Animations, with which a sheet over another part of the page dims what lies behind it.
+export function withoutAnimations() {
+    const animation = Object.assign(new EventTarget(), {
+        finished: Promise.resolve(),
+        currentTime: 0,
+        cancel() {},
+        pause() {},
+        play() {},
+        finish() {},
+    });
+    Element.prototype.animate = () => animation as unknown as Animation;
+    onTestFinished(() => void Reflect.deleteProperty(Element.prototype, 'animate'));
+}
+
+// The browser's file dialog, which has no role, gives the input its files.
+export const chooser = () =>
+    waitFor(() => {
+        const input = document.querySelector<HTMLInputElement>('input[type=file]');
+        if (!input) throw new Error('The page takes no file');
+        return input;
+    });
+export async function chooseFiles(...chosen: File[]) {
+    fireEvent.change(await chooser(), { target: { files: chosen } });
+    await settle();
+}
+
 export async function blur(element: HTMLElement): Promise<void> {
     element.focus();
     element.blur();
@@ -177,7 +203,7 @@ export async function get<E extends HTMLElement = HTMLElement>(role: string, nam
     return screen.findByRole<E>(role, { name }, { timeout: 5000 });
 }
 
-export async function labelled<E extends HTMLElement = HTMLInputElement>(label: string): Promise<E> {
+export async function labelled<E extends HTMLElement = HTMLInputElement>(label: string | RegExp): Promise<E> {
     return screen.findByLabelText<E>(label, undefined, { timeout: 5000 });
 }
 

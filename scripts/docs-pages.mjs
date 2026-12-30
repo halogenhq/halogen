@@ -21,8 +21,8 @@ export const docs = join(repository, 'docs');
 // holds those. `title` heads its column in a table. `guidesFrom` is the minor that a language's first upgrade guide
 // moves to.
 export const languages = [
-    { slug: 'rust', title: 'Rust', extensions: ['.rs'], shop: 'rust/examples/shop', guidesFrom: 4 },
-    { slug: 'go', title: 'Go', extensions: ['.go'], shop: 'go/examples/shop', guidesFrom: 4 },
+    { slug: 'rust', title: 'Rust', extensions: ['.rs'], shop: 'rust/examples/shop', guidesFrom: 7 },
+    { slug: 'go', title: 'Go', extensions: ['.go'], shop: 'go/examples/shop', guidesFrom: 7 },
     { slug: 'php', title: 'PHP', extensions: ['.php'], shop: 'php/examples/shop', guidesFrom: 8 },
 ];
 
@@ -562,7 +562,7 @@ function isFile(path) {
 
 // A page, as `widgets/stats`, `widgets/index`, `widgets` for its index or `shared/glossary`: the file that `language`
 // reads it from, or undefined when the language has no such page.
-export function source(page, language) {
+function source(page, language) {
     if (waits(page, language, knownMissing) || waits(`${page}/index`, language, knownMissing)) return;
     return [`${page}.${language}.md`, `${page}.md`, `${page}/index.${language}.md`, `${page}/index.md`]
         .map((file) => join(docs, file))

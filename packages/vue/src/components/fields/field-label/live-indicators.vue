@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import type { LiveFields } from '@halogenhq/core/realtime';
 import { computed } from 'vue';
 import { Button } from '@/components/patterns/button';
-import { PresenceAvatars, type LiveFields } from '@/components/presence-avatars';
+import { PresenceAvatars } from '@/components/presence-avatars';
 import { useTranslator } from '@/lib/i18n';
 
 // `label` names the group. When another user saved a value that conflicts with the user's, a button opens the choice of

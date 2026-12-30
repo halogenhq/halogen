@@ -28,6 +28,7 @@ use Halogen\Export\Xlsx;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
 use Halogen\Form\Hidden;
+use Halogen\Form\Markdown;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
@@ -124,8 +125,9 @@ final class SubscriberResource extends Resource
             return;
         }
         Notification::make(__('Confirmation email sent'))
-            ->body($subscriber->email)
+            ->body(Markdown::make(__('The link in it confirms **:email**.', ['email' => $subscriber->email])))
             ->status(Status::Info)
+            ->color(Color::Info)
             ->send();
     }
 

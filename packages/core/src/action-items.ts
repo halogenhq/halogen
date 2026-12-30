@@ -1,6 +1,7 @@
+/** @module @internal */
+
 // `@halogenhq/core/action-items`: how the actions of a page and of its records show, and what each run of theirs takes.
 export {
-    type HeaderSlots,
     type PrimaryChoice,
     type RowSlots,
     dangerOnly,
@@ -11,4 +12,6 @@ export {
     rowSlots,
 } from './action-slots';
 export { actionLabel, modalText, recordHeading } from './action-words';
-export { type RecordRun, type RecordRunOptions, type SelectedRecords, onRecord, recordActionRun } from './record-run';
+export { type RecordRunOptions, type SelectedRecords, onRecord, recordActionRun } from './record-run';
+export { actionButtonLook } from './action-button';
+export { type TriggerLook, LABELED_FROM, alignmentOf, triggerLook } from './action-look';

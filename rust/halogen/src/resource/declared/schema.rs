@@ -1,3 +1,5 @@
+use std::any::TypeId;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::{iter, ptr};
 
@@ -294,6 +296,33 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         names
     }
 
+    fn related_cursor_sorts(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+        let Some(model) = self.parts.model else {
+            return Vec::new();
+        };
+        let tables = self.parts.tables().filter(|table| table.pagination_mode().is_cursor());
+        let names: BTreeSet<_> = tables
+            .flat_map(|table| {
+                let sorted = table.sortable_columns().into_iter();
+                let sorted = sorted.flat_map(|sort| table.sort_columns(sort).unwrap_or_default());
+                sorted.chain(table.group_columns().into_iter().map(|(column, _)| column))
+            })
+            .collect();
+        // The table's own checks refuse a column that may hold NULL.
+        names
+            .into_iter()
+            .filter(|name| !model.is_nullable(name))
+            .filter_map(|name| {
+                let (_, relation, column) = model.related_column(name)?;
+                Some((name, relation.related.into(), column.name()))
+            })
+            .collect()
+    }
+
+    fn searched_related_maps(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+        self.parts.tables().flat_map(TableSpec::searched_related_maps).collect()
+    }
+
     fn expansion(&self) -> Option<&InfolistSpec> {
         self.table().expansion()
     }
@@ -441,11 +470,11 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
-        Box::pin(form_access(self, &self.parts.form, user))
+        Box::pin(form_access(&self.parts.form, user))
     }
 
     fn field_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
-        Box::pin(field_access(self, &self.parts.form, user))
+        Box::pin(field_access(&self.parts.form, user))
     }
 
     fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess> {
@@ -467,7 +496,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
         Box::pin(async move {
-            let access = fill_access(self, &self.parts.form, user, fill, self.parts.facts.decode).await?;
+            let access = fill_access(&self.parts.form, user, fill, self.parts.facts.decode).await?;
             create_access(self, &self.edit_form(), user, access).await
         })
     }
@@ -482,7 +511,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         form: &'a FormSpec,
     ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
         Box::pin(async move {
-            let (_, access) = form_for(self, form, user).await?;
+            let (_, access) = form_for(form, user).await?;
             let access = create_access(self, &self.edit_form(), user, access).await?;
             Ok((form.to_schema_for(&access), access))
         })
@@ -668,7 +697,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 records: &records,
                 toolbar: &parts.toolbar_actions,
             };
-            let access = form_access(self, &parts.form, user).await?;
+            let access = form_access(&parts.form, user).await?;
             let table = table_for(self.table(), Some(user)).await?;
             let schema = exposed_schema(&parts.form, &access, &table, actions, user, exposure).await?;
             Ok(if parts.writes.version_check {

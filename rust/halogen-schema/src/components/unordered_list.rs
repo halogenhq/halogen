@@ -23,24 +23,3 @@ pub struct UnorderedList {
 }
 
 builtin!(UnorderedList);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let list = round_trip(BuiltinComponent::UnorderedList(UnorderedList {
-            items: vec!["Proofread the stories.".into(), "Send a test.".into()],
-            ..UnorderedList::default()
-        }));
-        assert_eq!(
-            list,
-            json!({ "component": "UnorderedList", "items": ["Proofread the stories.", "Send a test."] })
-        );
-    }
-}

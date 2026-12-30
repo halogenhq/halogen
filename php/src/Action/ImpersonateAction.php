@@ -10,6 +10,7 @@ namespace Halogen\Action;
  */
 final class ImpersonateAction extends BuiltinAction
 {
+    /** @internal */
     public function builtin(): string
     {
         return 'impersonate';

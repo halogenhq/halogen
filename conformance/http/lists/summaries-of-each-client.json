@@ -1,0 +1,114 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator, the script that reports to her and her AI client count the same pending comments on one post, one of whose five she has marked as spam: the queue's summary beside its rows, the HTTP API's, which a script asks for, and that of the list that an AI client reads.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": { "name": "Queue report", "scopes": ["read"], "resources": ["comments"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "report" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/mark-as-spam",
+                "persona": "moderator",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "query": { "tab": "pending", "filter[post]": "1" }
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "query": { "tab": "pending", "filter[post]": "1" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "allSummaries": { "body": { "count": 4 } } }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": { "tab": "pending", "filter[post]": "1", "summaries": "true" },
+                "headers": { "authorization": "Bearer {report}" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "summaries": { "all": { "body": { "count": 4 } }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {report}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "comments",
+                            "tab": "pending",
+                            "filters": { "post": 1 },
+                            "summaries": true
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "summaries": { "all": { "body": { "count": 4 } }, "$etc": true },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

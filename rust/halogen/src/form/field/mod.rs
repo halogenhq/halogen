@@ -763,11 +763,6 @@ impl Field {
         self.rules.rules(self.is_required(), None, None)
     }
 
-    /// The rules that validate the field's input on `operation`'s page, as [`rules`](Self::rules).
-    pub fn rules_on(&self, operation: Operation) -> Vec<Rule> {
-        self.rules.rules(self.is_required_on(operation), None, None)
-    }
-
     pub(crate) fn base(&self) -> FieldBase {
         let required = [Operation::Create, Operation::Edit]
             .into_iter()
@@ -837,6 +832,16 @@ impl Field {
             || self.hidden_when.is_some()
             || self.disabled_when.is_some()
             || self.required_when.is_some()
+    }
+
+    /// The names that the field reads in its conditions and its options.
+    pub(crate) fn names_read(&self) -> Vec<&str> {
+        let mut names = self.excluded_by();
+        if let Some(expr) = &self.required_when {
+            fields_read(expr, &mut names);
+        }
+        names.extend(self.options_from().into_iter().flat_map(OptionsFrom::parents));
+        names
     }
 
     pub(crate) fn excluded_by(&self) -> Vec<&str> {

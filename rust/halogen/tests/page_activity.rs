@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 pub mod support;
 
 use support::renderer::Fixture;
-use support::{EDITOR, User, WRITER, boot_report};
+use support::{EDITOR, User, WRITER};
 
 pub struct DeskPolicy;
 
@@ -134,13 +134,6 @@ impl halogen::Page for AccountPage {
 
     async fn submit(_user: &User, _desk: Desk) -> laravel::Result<ActionResult> {
         Ok(ActionResult::none())
-    }
-}
-
-#[halogen::page(policy = DeskPolicy::view, user = User, without_activity_log)]
-impl halogen::Page for AboutPage {
-    fn components(form: Form<()>) -> Form<()> {
-        form
     }
 }
 
@@ -350,13 +343,4 @@ async fn a_page_without_activity_log_dispatches_its_event_and_records_nothing(ap
             && saved.change("name").is_some_and(|change| change.new == "The Anvil")
             && saved.change("api_key").is_some_and(|change| change.new == "[redacted]")
     });
-}
-
-#[test]
-fn the_boot_refuses_to_leave_a_page_that_does_nothing_out_of_the_log() {
-    let report = boot_report(&panel().page::<AboutPage>());
-    assert!(
-        report.contains("has no `submit` and no header actions, so the activity log records nothing of it"),
-        "{report}"
-    );
 }

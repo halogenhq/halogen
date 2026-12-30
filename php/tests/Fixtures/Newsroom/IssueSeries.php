@@ -13,6 +13,7 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\RelationManager;
 use Halogen\Schema\NavigationBadge;
@@ -36,7 +37,10 @@ final class IssueSeries extends RelationManager
 
     public function form(Columns $columns): Form
     {
-        return Form::make([TextInput::make($columns->title)->required()->maxLength(120)]);
+        return Form::make([
+            TextInput::make($columns->title)->required()->maxLength(120),
+            Select::belongsToMany($columns->tags->name)->createOptionForm(),
+        ]);
     }
 
     public function table(Columns $columns): Table

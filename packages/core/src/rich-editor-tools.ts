@@ -396,7 +396,7 @@ export function setLink(editor: Editor, address: string): void {
 }
 
 // Empty, it says that the image is decorative, which a screen reader skips.
-export function setAltText(editor: Editor, text: string): void {
+function setAltText(editor: Editor, text: string): void {
     editor
         .chain()
         .focus()

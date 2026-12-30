@@ -1,14 +1,6 @@
 ---
 title: Labels & URLs
 description: Name a resource and its records, arrange the sidebar and link to the right page, panel or action.
-type: how-to
-related:
-  - panels/navigation
-  - resources/listing-records
-  - resources/managing-relationships
-  - users/tenancy
-  - shared/routes
-filament: Resource
 ---
 
 ## Introduction
@@ -104,6 +96,8 @@ If one column isn't enough, use `RecordTitleFunc`. Load any relationship you rea
 :::php
 If one column isn't enough, return the title from the `recordTitleUsing` method, which receives the record. The list asks for it on each row, so load any relationship you read there in `query`.
 :::
+
+Choose a title that everyone who may open the list may read. Search results, messages and the selects of other forms show it, even if the form hides the column's field from a user.
 
 ### Changing page headings
 

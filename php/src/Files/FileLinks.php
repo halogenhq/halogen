@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Files;
 
+use Carbon\CarbonInterface;
 use Halogen\PanelDefinition;
 use Halogen\Schema\Absent;
 use Halogen\Schema\FileDetails;
 use Halogen\Schema\FileViewer;
 use Illuminate\Container\Attributes\Scoped;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\URL;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\PathTraversalDetected;
@@ -22,7 +24,9 @@ use Throwable;
 #[Scoped]
 final readonly class FileLinks
 {
-    public const int LIFETIME_MINUTES = 30;
+    private const int LIFETIME_MINUTES = 30;
+
+    private const int STEP_MINUTES = 5;
 
     public function __construct(private PanelDefinition $panel) {}
 
@@ -42,27 +46,36 @@ final readonly class FileLinks
         $name = self::named($path, $name);
         $type = $size = null;
         try {
-            if (! $storage->disk()->fileExists($path)) {
-                return new FileDetails($name);
-            }
-            $size = $storage->disk()->size($path);
-            $type = FileType::of(self::head($storage, $path));
+            [$size, $head] = self::read($storage->disk(), $path);
+            $type = FileType::of($head);
         } catch (PathTraversalDetected) {
             return new FileDetails($name);
         } catch (Throwable $unreadable) {
+            if (self::isMissing($storage->disk(), $path)) {
+                return new FileDetails($name);
+            }
             report($unreadable);
         }
 
         return new FileDetails(
             $name,
             // Before the links are signed, so that no page counts on one that is over.
-            expiresAt: (int) now()->addMinutes(self::LIFETIME_MINUTES)->getTimestamp(),
+            expiresAt: (int) self::end()->getTimestamp(),
             downloadUrl: $this->downloadUrl($storage, $path, $name),
             size: $size ?? Absent::Property,
             type: $type->mimeType ?? Absent::Property,
             url: $type === null ? Absent::Property : $this->signed($type->viewer === FileViewer::Pdf ? 'pdf' : 'file', $storage, $path, $name),
             viewer: $type->viewer ?? Absent::Property,
         );
+    }
+
+    /**
+     * When a link that is signed now ends. It is a multiple of five minutes, so a page that loads again gets the links that
+     * it has, and the browser keeps their images.
+     */
+    public static function end(): CarbonInterface
+    {
+        return now()->addMinutes(self::LIFETIME_MINUTES + self::STEP_MINUTES)->floorMinutes(self::STEP_MINUTES);
     }
 
     /** @throws FilesystemException */
@@ -78,11 +91,39 @@ final readonly class FileLinks
         return $head;
     }
 
+    /**
+     * In one read, since each question to a bucket is a request.
+     *
+     * @return array{int, string} The size and the first bytes.
+     *
+     * @throws FilesystemException
+     */
+    private static function read(FilesystemAdapter $disk, string $path): array
+    {
+        // Laravel's own `readStream()` reports a missing file, on a disk that is told to.
+        $stream = $disk->getDriver()->readStream($path);
+        $head = (string) stream_get_contents($stream, FileType::HEAD);
+        // What comes from the network as it is read doesn't know its size.
+        $size = stream_get_meta_data($stream)['seekable'] ? fstat($stream)['size'] ?? 0 : 0;
+        fclose($stream);
+
+        return [$size ?: $disk->size($path), $head];
+    }
+
+    private static function isMissing(FilesystemAdapter $disk, string $path): bool
+    {
+        try {
+            return ! $disk->fileExists($path);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     private function signed(string $as, FileStorage $storage, string $path, string $name): string
     {
         return URL::temporarySignedRoute(
             "halogen.{$this->panel->id}.uploads.show",
-            now()->addMinutes(self::LIFETIME_MINUTES),
+            self::end(),
             ['as' => $as, 'disk' => $storage->name(), 'file' => $path, 'name' => $name],
             absolute: false,
         );

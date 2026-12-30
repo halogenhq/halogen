@@ -40,7 +40,8 @@ final class Lineup
     /** @param list<array{name: string, topic: string, minutes: int}> $speakers */
     public static function extend(Meetup $meetup, array $speakers): void
     {
-        $meetup->forceFill(['speakers' => [...$meetup->speakers, ...$speakers]])->save();
+        $added = array_map(fn (array $speaker): array => get_object_vars(new Speaker(...$speaker)), $speakers);
+        $meetup->forceFill(['speakers' => [...$meetup->speakers, ...$added]])->save();
     }
 
     /**

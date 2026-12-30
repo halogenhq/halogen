@@ -1,10 +1,13 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"slices"
@@ -14,6 +17,8 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -179,9 +184,31 @@ func (p *panel) translationProblems(booted map[*resource]bool) []error {
 				}
 			}
 		}
+		for _, column := range resource.searchedLocaleMaps() {
+			if driver == nil || !driver.IsTranslatable(reflect.New(column.Model).Interface(), column.Column) {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource searches the JSON column %s, which the panel's translation driver doesn't translate: declare it among the related model's translatable columns, or leave it unsearchable", p.id, resource.Labels().Slug, column.Name()))
+			}
+		}
 	}
 
 	return problems
+}
+
+// The related records' JSON columns that the resource's list and global search look in.
+func (r *resource) searchedLocaleMaps() []bind.RelatedColumn {
+	columns := slices.Concat(r.resolved.list.SearchRelated, r.search.related)
+	for _, searched := range r.resolved.list.Individual {
+		columns = append(columns, searched.Related...)
+	}
+	var maps []bind.RelatedColumn
+	for _, column := range columns {
+		field, err := bind.ColumnOf(column.Model, column.Column)
+		if err == nil && bind.IsLocaleMap(field.Type) && !slices.ContainsFunc(maps, func(known bind.RelatedColumn) bool { return known.Name() == column.Name() }) {
+			maps = append(maps, column)
+		}
+	}
+
+	return maps
 }
 
 // A translatable field, column, entry or filter of a resource, which the boot checks.
@@ -206,7 +233,7 @@ func (r *resource) translated() []translatedPart {
 		}
 	}
 	if r.resolved.entries.infolist != nil {
-		for _, entry := range r.resolved.entries.infolist.Translatable() {
+		for _, entry := range bind.TranslatableEntries(r.resolved.entries.infolist.Entries) {
 			parts = append(parts, translatedPart{part: "entry", column: entry})
 		}
 	}
@@ -274,7 +301,7 @@ func (r *resource) translate(ctx context.Context, record, stored any, written *w
 		}
 		column := reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index)
 		// A copy of the stored record shares its map, which the driver mustn't change.
-		if err := setDecoded(column, held); err != nil {
+		if err := upload.SetPlain(column, held); err != nil {
 			return fmt.Errorf("halogen: the %s field's translations: %w", input.Field.Column, err)
 		}
 		sent, err := decodedMap(written.of(input.Field).Interface())
@@ -320,22 +347,78 @@ func decodedMap(value any) (map[string]any, error) {
 	return decoded, nil
 }
 
-func setDecoded(target reflect.Value, value any) error {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	decoded := reflect.New(target.Type())
-	if err := json.Unmarshal(encoded, decoded.Interface()); err != nil {
-		return err
-	}
-	target.Set(decoded.Elem())
-
-	return nil
-}
-
 func isBlank(value any) bool {
 	text, ok := value.(string)
 
 	return value == nil || ok && strings.TrimSpace(text) == ""
+}
+
+// titleTranslations returns the panel's translation driver, or nil when it doesn't translate the column that titles the
+// resource's records, with the content locale that the request shows.
+func (r *resource) titleTranslations(ctx context.Context) (TranslationDriver, string) {
+	panel, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok || panel.languages.translationDriver == nil || r.titleFunc != nil || r.resolved.titleColumn == "" ||
+		!panel.languages.translationDriver.IsTranslatable(r.model.New(), r.resolved.titleColumn) {
+		return nil, ""
+	}
+
+	return panel.languages.translationDriver, cmp.Or(bind.ShownContentLocale(ctx), panel.languages.contentLocalesIn(ctx).Active)
+}
+
+func (r *resource) translatedTitle(ctx context.Context, driver TranslationDriver, record any, locale string) (string, error) {
+	value, _, ok, err := driver.GetTranslation(ctx, record, r.resolved.titleColumn, locale, true)
+	if err != nil || !ok || value == nil {
+		return "", err
+	}
+
+	return fmt.Sprint(value), nil
+}
+
+// addTranslatedTitle adds to values, what a page shows of record, the record's title where the title column holds a value
+// for each locale. A hook may have changed what the form starts with, and then the title is the changed value.
+func (r *resource) addTranslatedTitle(ctx context.Context, values schema.ResourceRecord, record any) error {
+	shown := values[r.resolved.titleColumn]
+	if shown.Kind() != '{' {
+		return nil
+	}
+	driver, locale := r.titleTranslations(ctx)
+	if driver == nil {
+		return nil
+	}
+	stored, err := wire.NewWriter().Attribute(record, r.resolved.titleColumn)
+	if err != nil {
+		return err
+	}
+	var held, own map[string]any
+	if err := errors.Join(json.Unmarshal(shown, &held), json.Unmarshal(stored, &own)); err != nil {
+		return err
+	}
+	var title string
+	if reflect.DeepEqual(held, own) {
+		title, err = r.translatedTitle(ctx, driver, record, locale)
+	} else {
+		value := held[locale]
+		if isBlank(value) {
+			value = held[driver.FallbackLocale(ctx)]
+		}
+		if value != nil {
+			title = fmt.Sprint(value)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(title)
+	values[schema.RecordTitle] = encoded
+
+	return err
+}
+
+// showEntries puts entries, the values that a page's entries show of a record, in values. An entry of the title column
+// that shows text names the record by that text.
+func (r *resource) showEntries(values, entries schema.ResourceRecord) {
+	maps.Copy(values, entries)
+	if shown, ok := entries[r.resolved.titleColumn]; ok && r.titleFunc == nil && shown.Kind() != '{' {
+		delete(values, schema.RecordTitle)
+	}
 }

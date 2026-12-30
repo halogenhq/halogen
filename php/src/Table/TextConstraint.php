@@ -31,16 +31,19 @@ final class TextConstraint extends Constraint
         return $this;
     }
 
+    /** @internal */
     protected function kind(): QueryConstraintKind
     {
         return QueryConstraintKind::Text;
     }
 
+    /** @internal */
     protected function known(): array
     {
         return [QueryOperator::Contains, QueryOperator::StartsWith, QueryOperator::EndsWith, QueryOperator::Equals];
     }
 
+    /** @internal */
     protected function comparison(QueryOperator $operator, array $values): ?Closure
     {
         if (count($values) !== 1 || mb_strlen($values[0]) > self::MAX_LENGTH) {

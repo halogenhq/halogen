@@ -37,6 +37,7 @@ pub(crate) mod multi_factor_set_up;
 pub(crate) mod oauth_clients;
 pub(crate) mod oauth_consents;
 pub(crate) mod oauth_tokens;
+pub(crate) mod option_forms;
 pub(crate) mod page_action_runs;
 pub(crate) mod pages;
 #[cfg(feature = "passkeys")]

@@ -18,6 +18,7 @@ import {
     type ResourceRecord,
     modalWidth,
     focusFirstEmpty,
+    hasWizard,
 } from '@halogenhq/core';
 import { recordHeading } from '@halogenhq/core/action-items';
 import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
@@ -30,7 +31,7 @@ import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SaveButtons } from '@/components/form/save-buttons';
-import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
+import { MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';

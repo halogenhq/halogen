@@ -2,7 +2,9 @@ use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Connection, Decode, Expr, FromRow, IntoExpr, Row, Values, col};
+use laravel::db::{
+    self, Builder, Condition, Connection, Decode, Direction, Expr, FromRow, IntoExpr, Row, Values, col, raw,
+};
 use laravel::model::{Column, Model};
 use laravel::pagination::{CursorPaginator, SimplePaginator};
 use laravel::routing::RouteModel;
@@ -15,18 +17,19 @@ use serde_json::{Map, Value, json};
 use super::columns::{ColumnFact, ColumnKind, Decoded, DescribedAs, Literal, Searched};
 use super::conditions::untyped;
 use super::facts::RecordFacts;
-use super::order::{ROW_KEY, RelatedTrash};
+use super::order::{ROW_KEY, ShownRelated, Term, collated_translation};
 use super::query::ModelQuery;
 use super::record_files::Table;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
+use crate::form::translatable::{searched_locales, title_locale};
 use crate::model_column::RelationValue;
-use crate::model_database::{connection_of, text_matches, translation_matches, untranslated};
+use crate::model_database::{connection_of, text_matches, translation};
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::table::search::Place;
-use crate::table::{MAX_RELATED_MATCHES, SearchMode};
+use crate::table::{Collation, MAX_RELATED_MATCHES, Nulls, SearchMode};
 use crate::tenancy::TenantOwnership;
 use crate::widgets::{Aggregate, Aggregates, Buckets, GroupRow, TrendRow, Within, grouped};
 
@@ -42,7 +45,7 @@ pub struct ModelFacts {
     fields: Vec<FieldFact>,
     queries: Box<dyn TypedModel>,
     columns: Vec<ColumnFact>,
-    relations: Vec<RelationFact>,
+    pub(super) relations: Vec<RelationFact>,
     pub(crate) relation_columns: Vec<RelationColumn>,
     // The related columns that the global search looks in, by relation.
     searched_related: Vec<(&'static str, ColumnFact)>,
@@ -393,6 +396,13 @@ impl ModelFacts {
             .any(|(name, fact)| *name == relation && fact.name() == column && fact.is_text())
     }
 
+    // The related columns that the global search looks in, each with its relation.
+    pub(super) fn searched_related_names(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        self.searched_related
+            .iter()
+            .map(|(relation, fact)| (*relation, fact.name()))
+    }
+
     /// What the engine knows of its records, whatever its query.
     pub fn record(&self) -> &RecordFacts {
         &self.record
@@ -611,36 +621,70 @@ impl ModelFacts {
     }
 
     // `query` with the relations of the relation columns that `shown` names, or their aggregates, of the related records
-    // that `trash` leaves.
-    pub(crate) fn with_relations(&self, query: ModelQuery, shown: &[&str], trash: &RelatedTrash) -> ModelQuery {
+    // that `related` leaves.
+    pub(crate) fn with_relations(&self, query: ModelQuery, shown: &[&str], related: &ShownRelated) -> ModelQuery {
         self.relation_columns
             .iter()
             .filter(|column| shown.contains(&column.key()))
             .fold(query, |query, column| {
                 let condition = match column.value {
-                    RelationValue::Column(_) => trash.of(column.relation()),
-                    _ => trash.counted(column.relation()),
+                    RelationValue::Column(_) => related.shown(column.relation()),
+                    _ => related.counted(column.relation()),
                 };
                 column.load(query, condition)
             })
     }
 
-    // The values of the relation columns that `shown` names, from the relations that `with_relations` loaded.
+    // The values of the relation columns that `shown` names, from the relations that `with_relations` loaded with
+    // `related`.
     pub(crate) fn relation_values(
         &self,
         record: &ErasedRecord<'_>,
         shown: &[&str],
+        related: &ShownRelated,
     ) -> laravel::Result<Map<String, Value>> {
         self.relation_columns
             .iter()
             .filter(|column| shown.contains(&column.key()))
-            .map(|column| Ok((column.key().to_owned(), column.read(record)?)))
+            .map(|column| {
+                let value = if Self::hides(record, column, related) {
+                    Value::Null
+                } else {
+                    related.text(column.key(), column.read(record)?)
+                };
+                Ok((column.key().to_owned(), value))
+            })
             .collect()
     }
 
+    // Whether `column` shows a related record's column and `related` leaves out the one that `record` belongs to.
+    fn hides(record: &ErasedRecord<'_>, column: &RelationColumn, related: &ShownRelated) -> bool {
+        matches!(column.value, RelationValue::Column(_))
+            && related.may_hide(column.relation())
+            && !column.is_shown(record)
+    }
+
+    // The attributes that `related` leaves out of a whole record, which holds the related records that loaded.
+    pub(crate) fn hidden_relations(
+        &self,
+        record: &ErasedRecord<'_>,
+        shown: &[&str],
+        related: &ShownRelated,
+    ) -> impl Iterator<Item = &'static str> {
+        self.relation_columns
+            .iter()
+            .filter(move |column| shown.contains(&column.key()) && Self::hides(record, column, related))
+            .map(RelationColumn::relation)
+    }
+
     // The attributes of `record` that `names` names, a relation column's among them.
-    pub(crate) fn shown_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Value> {
-        let relations = self.relation_values(record, names)?;
+    pub(crate) fn shown_attributes(
+        &self,
+        record: &ErasedRecord<'_>,
+        names: &[&str],
+        related: &ShownRelated,
+    ) -> laravel::Result<Value> {
+        let relations = self.relation_values(record, names, related)?;
         Ok(Value::Object(self.record.attributes(record, names, relations)?))
     }
 
@@ -650,12 +694,21 @@ impl ModelFacts {
         Some((shown, self.relation(shown.relation)?, shown.column.as_ref()?))
     }
 
-    // The key of the record that the relation column `name` relates to `record`, or `null`: the foreign key that a
-    // `#[belongs_to]` relation's record holds, whether the relation loaded or not, or else the loaded record's.
-    pub(crate) fn related_key(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
+    // The key of the record that the relation column `name` relates to `record` and `related` leaves, or `null`: the
+    // foreign key that a `#[belongs_to]` relation's record holds, whether the relation loaded or not, or else the loaded
+    // record's.
+    pub(crate) fn related_key(
+        &self,
+        record: &ErasedRecord<'_>,
+        name: &str,
+        related: &ShownRelated,
+    ) -> laravel::Result<Value> {
         let Some(shown) = self.table_column(name) else {
             return Ok(Value::Null);
         };
+        if Self::hides(record, shown, related) {
+            return Ok(Value::Null);
+        }
         match self.foreign_key(shown.relation) {
             Some(foreign_key) => self.record.attribute(record, foreign_key.name),
             None => shown.related_key(record),
@@ -757,58 +810,95 @@ impl ModelFacts {
 
     pub(crate) fn text_matches(
         &self,
-        column: &str,
+        text: Expr,
         term: &str,
         folded: bool,
         mode: SearchMode,
         place: Place,
     ) -> laravel::Result<Condition> {
-        text_matches(&self.connection()?, column, term, folded, mode, place)
+        Ok(text_matches(
+            self.connection()?.driver(),
+            text,
+            term,
+            folded,
+            mode,
+            place,
+        ))
     }
 
-    // The condition that the translatable column `name` holds text that contains `term` in one of `locales`.
+    // Whether the panel's driver translates the column `name`.
+    pub(crate) async fn is_translated(&self, name: &str) -> bool {
+        title_locale(self.queries.model(), name).await.is_some()
+    }
+
+    // `query` in the order of the column `name`, which titles the records: that of a translated column of a list.
+    pub(super) async fn order_by_title(&self, query: ModelQuery, name: &str) -> laravel::Result<ModelQuery> {
+        let Some(locale) = title_locale(self.queries.model(), name).await else {
+            return Ok(query.order_by(self.column(name).order(Direction::Asc)));
+        };
+        let driver = self.connection()?.driver();
+        let term = Term {
+            target: collated_translation(
+                translation(&self.qualified(name), &locale),
+                driver,
+                Collation::default(),
+            ),
+            direction: Direction::Asc,
+            nulls: Nulls::default(),
+            is_nullable: true,
+        };
+        Ok(term.order(driver, query))
+    }
+
+    // The condition that the translatable column `column`, as a query names it, holds text with `term` at `place` in one
+    // of `locales`.
     pub(crate) fn translation_matches(
         &self,
-        name: &str,
+        column: &str,
         locales: &[String],
         term: &str,
         folded: bool,
+        place: Place,
     ) -> laravel::Result<Condition> {
-        let connection = self.connection()?;
         let matches = locales
             .iter()
-            .map(|locale| translation_matches(&connection, &self.qualified(name), locale, term, folded))
+            .map(|locale| {
+                let text = translation(column, locale);
+                self.text_matches(text, term, folded, SearchMode::Contains, place)
+            })
             .collect::<laravel::Result<Vec<_>>>()?;
         Ok(db::any(matches))
     }
 
     // The condition that the translatable column `name` holds no text in `locale`.
-    pub(crate) fn untranslated(&self, name: &str, locale: &str) -> laravel::Result<Condition> {
-        Ok(untranslated(self.connection()?.driver(), &self.qualified(name), locale))
+    pub(crate) fn untranslated(&self, name: &str, locale: &str) -> Condition {
+        let text = translation(&self.qualified(name), locale);
+        raw!("coalesce(trim({text}), '') = ''").into()
     }
 
     // The condition that the term `term` of a search puts on the searchable column `name`, or `None` when no value of
-    // the column can match it. A relationship's column matches the related records that its cell shows: those out of
-    // `trash`, and the one that a `#[belongs_to]` relation names.
+    // the column can match it. A relationship's column matches the related records that its cell shows, those that
+    // `related` leaves.
     pub(crate) async fn search_condition(
         &self,
         name: &str,
         term: &str,
         folded: bool,
         mode: SearchMode,
-        trash: &RelatedTrash,
+        related: &ShownRelated,
     ) -> laravel::Result<Option<Condition>> {
         if let Some((_, relation, column)) = self.related_column(name) {
-            if !column.is_text() {
-                return Ok(None);
-            }
             // Named alone, which the related model's query reads from its own table, even when the relation relates the
             // model's table to itself.
-            let mut matches = self.text_matches(column.name(), term, folded, mode, Place::Within)?;
-            if self.foreign_key(relation.name()).is_none()
-                && let Some(untrashed) = trash.of(relation.name())
-            {
-                matches &= untrashed;
+            let mut matches = if related.translates(name) {
+                self.translation_matches(column.name(), &searched_locales().await, term, folded, Place::Within)?
+            } else if column.is_text() {
+                self.text_matches(col(column.name()), term, folded, mode, Place::Within)?
+            } else {
+                return Ok(None);
+            };
+            if let Some(shown) = related.shown(relation.name()) {
+                matches &= shown;
             }
             return self.related_matches(relation, matches).await;
         }
@@ -816,7 +906,7 @@ impl ModelFacts {
             return Ok(None);
         };
         Ok(match column.search {
-            Searched::Text => Some(self.text_matches(&self.qualified(name), term, folded, mode, Place::Within)?),
+            Searched::Text => Some(self.text_matches(self.column(name), term, folded, mode, Place::Within)?),
             Searched::Value(decode) => decode(term).map(|value| self.column(name).eq(value)),
             Searched::Nothing => None,
         })

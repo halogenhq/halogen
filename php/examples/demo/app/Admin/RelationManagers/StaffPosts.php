@@ -72,7 +72,8 @@ final class StaffPosts extends RelationManager
             TextInput::make($post->title)->required()->maxLength(255),
             Select::enum($post->stage)->default(Stage::Pitch),
             Select::relationship($post->category->name)->label(__('Category')),
-            Select::belongsToMany($post->tags->name)->label(__('Tags')),
+            // An editor who files a writer's pitch tags it with a topic the magazine hasn't covered yet.
+            Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
         ]);
     }
 
@@ -80,7 +81,7 @@ final class StaffPosts extends RelationManager
     {
         return Table::make([
             TextColumn::make($post->title)->sortable()->searchable(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
+            TextColumn::enum($post->stage)->badge()->withoutIcons(),
             IconColumn::boolean($post->published),
             TextColumn::make($post->published_at)->date()->sortable(),
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee'),

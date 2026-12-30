@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Composer\InstalledVersions;
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
 use Halogen\ActivityLog\LogSecurityEvents;
@@ -21,6 +22,7 @@ use Halogen\Console\ExporterMakeCommand;
 use Halogen\Console\IconSetMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
+use Halogen\Console\LangCommand;
 use Halogen\Console\McpCommand;
 use Halogen\Console\McpToolCommand;
 use Halogen\Console\OpenApiCommand;
@@ -42,6 +44,7 @@ use Halogen\Support\JsonFiles;
 use Halogen\Support\OpenSpout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
+use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
@@ -86,8 +89,9 @@ final class HalogenServiceProvider extends ServiceProvider
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, OpenApiCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, SsrCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, LangCommand::class, OpenApiCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, SsrCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->optimizes('halogen:cache', 'halogen:clear', 'halogen');
+            AboutCommand::add('Halogen', $this->about(...));
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
             $this->publishesMigrations([dirname(__DIR__).'/database/ai' => $this->app->databasePath('migrations')], 'halogen-ai-migrations');
             foreach (['halogen-migrations' => '2026_12_23_000000_create_halogen_import_rows_table', 'halogen-activity-log-migrations' => '2026_12_23_000000_create_halogen_activity_log_table', 'halogen-discussions-migrations' => '2026_12_23_000000_create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => '2026_12_23_000000_create_halogen_collaboration_drafts_table', 'halogen-assistant-migrations' => '2026_12_24_000000_create_halogen_conversations_tables', 'halogen-saved-views-migrations' => '2026_01_01_000000_create_saved_views_table', 'halogen-dashboard-layouts-migrations' => '2026_12_27_000000_create_dashboard_layouts_table'] as $tag => $migration) {
@@ -107,6 +111,19 @@ final class HalogenServiceProvider extends ServiceProvider
     private function listen(string|array $events, string $listener): void
     {
         Event::listen($events, fn (object $event): mixed => app()->call("{$listener}@handle", ['event' => $event]));
+    }
+
+    /** @return array<string, mixed> */
+    private function about(Panels $panels, JsonFiles $files): array
+    {
+        $panels = $panels->all();
+
+        return array_filter([
+            'Version' => InstalledVersions::getPrettyVersion('halogen/halogen'),
+            'Panels' => implode(', ', array_column($panels, 'id')),
+            'Renderer' => implode(', ', array_unique(array_filter(array_map(fn (PanelDefinition $panel): ?string => $panel->renderer?->id, $panels)))),
+            'Cache' => AboutCommand::format($files->isCached(), console: fn (mixed $isCached): string => $isCached ? '<fg=green;options=bold>CACHED</>' : '<fg=yellow;options=bold>NOT CACHED</>'),
+        ]);
     }
 
     // An application in production has neither the command nor the server.

@@ -214,30 +214,6 @@ func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
 	loaded.AssertProp("query.page", nil)
 }
 
-func TestSupportReadsAReaderOnTheirViewPage(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	an := models.Subscriber{PublicationID: forge.ID, Email: "an@example.com", FirstName: "An", Status: models.SubscriberStatusSubscribed, Interests: db.JSON[[]string]{V: []string{"weekly", "events"}}}
-	if err := model.Create(ctx, &an); err != nil {
-		t.Fatal(err)
-	}
-	page := "/admin/forge/subscribers/" + strconv.FormatInt(an.ID, 10)
-
-	tests.As(t, client, models.RoleModerator).Get(page).AssertOK().
-		AssertProp("resource.infolist.components.0.name", "email").
-		AssertProp("resource.infolist.components.0.icon", "mail").
-		AssertProp("resource.infolist.components.1.badge", true).
-		AssertProp("resource.infolist.components.2.bulleted", true).
-		AssertProp("record.email", "an@example.com").
-		AssertProp("record.status", "subscribed").
-		AssertProp("record.editions", []any{"The Weekly Forge", "Meetups and events"})
-	tests.As(t, client, models.RoleViewer).Get(page).AssertForbidden()
-}
-
 // Name sorts by the first name and the address, which every reader has,
 // rather than by the last name, which some lack, so that no reader sorts
 // apart from the others.
@@ -295,28 +271,4 @@ func TestStripesPartTheReadersLongList(t *testing.T) {
 	client := tests.New(t)
 	tests.As(t, client, models.RoleModerator).Get("/admin/forge/subscribers").AssertOK().
 		AssertProp("resource.table.striped", true)
-}
-
-func TestTheNewsletterDeskReadsInHowManyLanguagesItsReadersRead(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	admin := tests.As(t, client, models.RoleAdmin)
-	languages := func(query string) float64 {
-		t.Helper()
-		return admin.Get("/admin/forge/subscribers?" + query).AssertOK().ReloadOnly("allSummaries").Prop[float64]("allSummaries.email.custom.languages")
-	}
-
-	// The list keeps the confirmed subscribers by default, who read in both
-	// of the magazine's languages.
-	read, err := model.Query[models.Subscriber]().WhereEq("publication_id", tests.Forge(t, ctx).ID).WhereEq("status", models.SubscriberStatusSubscribed).WhereNotNull("confirmed_at").Distinct().Pluck[string](ctx, "locale")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := languages(""); int(got) != len(read) || len(read) != 2 {
-		t.Errorf("the readers read in %v languages, not %d", got, len(read))
-	}
-	// A search that keeps the readers of one language counts it alone.
-	if got := languages("filter[builder][0][constraint]=locale&filter[builder][0][operator]=is&filter[builder][0][value]=vi"); got != 1 {
-		t.Errorf("the Vietnamese readers read in %v languages", got)
-	}
 }

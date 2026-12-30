@@ -41,16 +41,16 @@ func newItemForm[I any](build func(item *I) []Component) itemForm {
 	}
 }
 
-func (f itemForm) probe() *bind.Probe {
+func (f itemForm) probe(outer *bind.Probe, list string) *bind.Probe {
 	if !f.ofModel {
-		return bind.ItemProbeOf(f.item)
+		return bind.ItemProbeOf(f.item).Within(outer, list)
 	}
 	probe := bind.ProbeOfNew(reflect.New(f.item).Interface())
 	if f.nests {
 		probe.AllowChildren()
 	}
 
-	return probe
+	return probe.Within(outer, list)
 }
 
 type boundItems struct {
@@ -66,13 +66,16 @@ func (b boundItems) shown(ctx context.Context) ([]schema.Component, error) {
 	return form.Components, err
 }
 
-func (f itemForm) bind(what string) (boundItems, error) {
-	probe := f.probe()
+func (f itemForm) bind(outer *bind.Probe, list, what string) (boundItems, error) {
+	probe := f.probe(outer, list)
 	adjusting := &adjusting{}
 	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, f.components(probe))
 	adjustments, components, placeErr := adjusting.placed(components)
 	problems := append([]error{err, placeErr}, namesProblems(inputs, what)...)
-	problems = append(problems, bind.ModalProblems(inputs, what)...)
+	problems = append(problems, bind.TableSelectProblems(inputs, what)...)
+	if err := probe.UnreadableByItems(inputs); err != nil {
+		problems = append(problems, fmt.Errorf("%s: %w", what, err))
+	}
 	if slices.ContainsFunc(adjustments, func(adjustment bind.Adjustment) bool { return adjustment.VisibleFor != nil }) {
 		problems = append(problems, fmt.Errorf("%s can't hold a layout with a VisibleFor, which only a form's own components take", what))
 	}
@@ -403,7 +406,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		items.columns = r.columnsOfItem
 	}
 	what := "the " + column.Column + " repeater's items"
-	form, err := items.bind(what)
+	form, err := items.bind(probe, column.Column, what)
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -416,7 +419,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	if err != nil {
 		problems = append(problems, err)
 	}
-	itemProbe := items.probe()
+	itemProbe := items.probe(probe, column.Column)
 	var itemLabel *string
 	if r.itemLabel != nil {
 		field, err := r.itemLabel(itemProbe)

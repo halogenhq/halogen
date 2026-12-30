@@ -25,17 +25,24 @@ export function describeError(t: Translator, status: number): { title: string; d
     return { title: t(title), description: t(description) };
 }
 
-// What both implementations' frameworks answer a denial that gives no reason with, which the catalog words for the user.
-export const UNEXPLAINED_DENIAL = 'This action is unauthorized.';
+// What a policy's bare refusal and a bare 403 say in each framework, which the catalog words for the user.
+const UNAUTHORIZED = 'This action is unauthorized.';
+const FORBIDDEN = 'Forbidden';
+
+export function isUnexplained({ status, message }: PageError): boolean {
+    return status === 403 && ['', UNAUTHORIZED, FORBIDDEN].includes(message);
+}
 
 // A `402` says which tenant isn't subscribed, a `403` the policy's message and a `410` what expired, each written for the
 // user; any other status, and a denial without a reason of its own, says the catalog's.
-export function errorDescription(t: Translator, { status, message }: PageError): string {
-    const explained = !!message && !(status === 403 && message === UNEXPLAINED_DENIAL);
+export function errorDescription(t: Translator, error: PageError): string {
+    const { status, message } = error;
+    const explained = !!message && !isUnexplained(error);
     return [402, 403, 410].includes(status) && explained ? message : describeError(t, status).description;
 }
 
 // The errors of the fields that a request sends under `name`, by the fields' own names, as an export's options'.
+/** @internal */
 export function errorsUnder(errors: Record<string, string>, name: string): Record<string, string> {
     const under = Object.entries(errors).filter(([path]) => path.startsWith(`${name}.`));
     return Object.fromEntries(under.map(([path, message]) => [path.slice(name.length + 1), message]));
@@ -45,6 +52,7 @@ export function errorsUnder(errors: Record<string, string>, name: string): Recor
 const refusedBeforePanel = [405, 413, 423, 503];
 
 // None when the panel leaves such failures to Inertia's error dialog.
+/** @internal */
 export function refusalToast(panel: Panel | undefined, t: Translator, status: number): Notification | undefined {
     if (!panel || panel.withoutErrorNotifications || !refusedBeforePanel.includes(status)) return undefined;
     const worded = panel.errorNotifications?.[status];
@@ -83,6 +91,7 @@ export function errorToasts(errors: Record<string, string>, t: Translator): Noti
 
 // The `onHttpException` of a write that the page shows before the server answers: its refusal shows as a toast rather
 // than as the error page. `followSession` answers an ended session.
+/** @internal */
 export function keepPageOnRefusal(
     t: Translator,
     notify: (notification: Notification) => void,

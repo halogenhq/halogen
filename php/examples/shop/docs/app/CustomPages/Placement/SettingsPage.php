@@ -6,13 +6,11 @@ namespace Docs\CustomPages\Placement;
 
 use App\Models\Setting;
 use Docs\CustomPages\Settings\StoreSettings;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Section;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Width;
 
@@ -57,15 +55,13 @@ final class SettingsPage extends FormPage
         return new StoreSettings($setting->store_name, $setting->support_email, $setting->free_shipping_threshold);
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(StoreSettings $data): void
     {
         Setting::current()->forceFill([
             'store_name' => $data->store_name,
             'support_email' => $data->support_email,
             'free_shipping_threshold' => $data->free_shipping_threshold,
         ])->save();
-
-        return null;
     }
 
     // #region panels/pages/page-options

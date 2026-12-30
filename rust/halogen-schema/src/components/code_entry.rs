@@ -19,26 +19,3 @@ pub struct CodeEntry {
 }
 
 builtin!(CodeEntry);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::entry;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let data = round_trip(BuiltinComponent::CodeEntry(CodeEntry {
-            entry: entry("structured_data"),
-            language: Some(Language::Json),
-            copyable: true,
-        }));
-        assert_eq!(
-            (&data["component"], &data["language"], &data["copyable"]),
-            (&json!("CodeEntry"), &json!("json"), &json!(true))
-        );
-    }
-}

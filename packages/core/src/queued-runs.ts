@@ -5,21 +5,27 @@ import type { ToastNotification } from './toast-options';
 import { yieldToWrites } from './writes';
 
 // The prop of the user's background runs.
+/** @internal */
 export const QUEUED_RUNS = 'queuedRuns';
 
 // How often the runs reload in a panel that doesn't broadcast, in milliseconds.
+/** @internal */
 export const RUNS_INTERVAL = 3000;
 
+/** @internal */
 export const isGoing = (run: QueuedRun) => !run.notification;
 
 // An action on no record, such as a page's, runs on none.
+/** @internal */
 export const runTitle = (run: QueuedRun, t: Translator) =>
     run.records > 0 ? t('actions.queued.records', { label: run.label, count: run.records }) : run.label;
 
 // What stands for a run whose progress nothing measures.
+/** @internal */
 export const runState = (run: QueuedRun, t: Translator) =>
     t(run.isCancelled ? 'actions.queued.cancelling' : 'actions.queued.running');
 
+/** @internal */
 export function cancelRun({ cancelUrl }: QueuedRun): void {
     if (cancelUrl) router.delete(cancelUrl, { preserveScroll: true, preserveState: true, only: [QUEUED_RUNS] });
 }
@@ -140,4 +146,5 @@ export function createQueuedRuns() {
     };
 }
 
+/** @internal */
 export const queuedRuns = createQueuedRuns();

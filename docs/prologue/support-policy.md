@@ -1,12 +1,6 @@
 ---
 title: Support Policy
 description: Find out which releases receive fixes, which Laravel versions and browsers a panel supports, how accessible it is and what your plugins and themes may rely on.
-type: reference
-related:
-  - prologue/release-notes
-  - prologue/upgrade/index
-  - shared/schema
-  - customization/design-tokens
 ---
 
 ## Introduction
@@ -21,7 +15,8 @@ Each minor release of Halogen runs on one minor release of Laravel Rust and Lara
 
 | Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support | Docs |
 |---|---|---|---|---|---|
-| 0.8 | 0.7 | 0.7 | 13.47 or a later 13 release | Supported | [0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs) |
+| 0.9 | 0.7 | 0.7 | 13.47 or a later 13 release | Supported | [0.9.0](https://github.com/halogenhq/halogen/tree/v0.9.0/docs) |
+| 0.8 | 0.7 | 0.7 | 13.47 or a later 13 release | Security fixes until January 28, 2027 | [0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs) |
 | 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Security fixes until January 26, 2027 | [0.7.0](https://github.com/halogenhq/halogen/tree/v0.7.0/docs) |
 | 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 | [0.6.3](https://github.com/halogenhq/halogen/tree/v0.6.3/docs) |
 | 0.5 | 0.4 | 0.4 | None | Ended | [0.5.1](https://github.com/halogenhq/halogen/tree/v0.5.1/docs) |
@@ -72,19 +67,51 @@ If something in a panel keeps you from using it, please [open an issue](https://
 
 ## What a release may change
 
-A patch release may add features, as long as your code still works. :rust[It may also add fields to Halogen's types and variants to its enums. Build such a type with its constructor, end a pattern that takes it apart with `..`, and give a `match` a `_` arm.]:go[It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.]:php[It may also add optional fields to types that have defaults. When you build such a type, name its fields and use the defaults for the rest.]
+Before 1.0, a minor release may rename or remove public methods, and the old names stop working. The upgrade guide lists them. A patch release only adds and fixes things.
+
+From 1.0, a minor release only adds things too. Something is renamed or removed in a major release only. The minor release before it tells you the replacement, and accepts both names.
+
+### What counts as an addition [#additions]
+
+Each change in this table counts as an addition. The second column says how to write code that keeps working:
+
+| A release may add | Your code keeps working if you |
+|---|---|
+| A field to one of Halogen's types | :rust[Build the type with its constructor, or end it with `..Default::default()`. End a pattern that takes it apart with `..`.]:go[Name the fields when you build one, and use the defaults for the rest.]:php[Name the arguments when you build one, and use the defaults for the rest.] |
+| A case to an enum | :rust[Give each `match` a `_` arm.]:go[Give each `switch` a `default`.]:php[Give each `match` a `default` arm.] In TypeScript, give each `switch` a `default`. |
+| A method to :rust[a trait]:go[a struct]:php[a class] of Halogen | :rust[Do nothing. The method has a default.]:go[Do nothing. If you embed the struct, your own method of that name wins.]:php[Keep the methods of a class that you extend compatible with its own.] |
+| A property to what the server sends: the props of a page, a broadcast, or an answer of the [HTTP API](../ai-and-api/http-api.md) | Ignore a property that you don't know. |
+| An address, or an optional parameter, to the HTTP API | Do nothing. |
+| A tool, or an optional argument of one, to the [MCP server](../ai-and-api/mcp-server.md) | Do nothing. An AI app reads the list of tools when it connects. |
 
 :::rust
-You may write a store of your own for a table that Halogen keeps, such as `ActivityLogStore`. A method that a patch adds to such a trait has a default, so your store still compiles. The traits of `halogen::testing` are for calling only.
+You may implement a trait of Halogen, such as `ActivityLogStore`, which keeps the table of a feature. A release never adds a method without a default to it. The traits of `halogen::testing` are for calling only.
 :::
 
 :::go
-You may write a store of your own for a table that Halogen keeps, such as `ActivityLogStore`. A patch never adds a method to such an interface. It adds an interface of its own, which your store may implement too.
+You may implement an interface of Halogen, such as `ActivityLogStore`, which keeps the table of a feature. A release never adds a method to it. It adds an interface of its own, which your type may implement too.
 :::
 
-Before 1.0, a minor release may rename or remove public methods, and the old names stop working. The upgrade guide lists them.
+:::php
+You may implement an interface of Halogen, such as `Plugin` or `HasLabel`. A release never adds a method to it. It adds an interface of its own, which your class may implement too.
+:::
 
-From 1.0, a minor release only adds things. Something is renamed or removed in a major release only. The minor release before it tells you the replacement, and accepts both names.
+### What isn't promised [#internal]
+
+These parts belong to Halogen itself and may change in any release:
+
+- :rust[An item that the [documentation of the crates](../reference/method-names.md#package-apis) leaves out.]:go[A package under `internal`, which Go doesn't let you import.]:php[A class or a method marked `@internal`.]
+- An export of an npm package marked [`@internal`](../shared/javascript-packages.md#internal).
+- The words of a message, an error or the description of a tool. To tell errors apart, read their status or code.
+- The HTML inside the panel, and its default colors.
+
+:::rust
+The types in `halogen::schema` describe what the server sends to the browser. A release may add an optional field to any of them, also to one without a default. You may read them all, but only build those that have a `Default`.
+:::
+
+:::go
+The types in the package `schema` describe what the server sends to the browser. A release may add an optional field to any of them.
+:::
 
 ## Matching the versions of packages
 
@@ -98,6 +125,8 @@ Halogen consists of several packages, which are released together with one versi
 | npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte` |
 | Every language | The official plugins, such as Tags, from 0.8. Halogen 0.7 takes their version 0.3 |
 
+To see which version your application has, run :rust[`cargo tree -p halogen --depth 0`]:go[`go list -m halogenhq.dev/halogen`]:php[`php artisan about --only=halogen`]. Add it when you [report a bug](https://github.com/halogenhq/halogen/issues/new?template=bug-report.yml).:php[ The command also lists your panels and their renderer, and tells you whether the panels are cached.]
+
 Each release has a tag, `vX.Y.Z`. The Go module has a tag of its own on the same commit, `go/vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 
 A tag never changes. If a release is broken, a later version corrects it, and that version also retracts the broken one for Go. To use a development version from `main`, take all packages from the same commit.
@@ -109,15 +138,13 @@ A plugin or a theme may rely on these parts, which follow the rules above:
 - how a plugin is registered and started, its configuration, and the builders
 - the events that a write sends
 - the assets that a plugin declares, and the [imports](../shared/renderer-contract.md#the-import-map) it shares with the panel
-- the [registry and the exports](../shared/javascript-packages.md) of the JavaScript packages
+- the [registry and the exports](../shared/javascript-packages.md) of the npm packages that aren't marked `@internal`
 - the [properties and events](../shared/element-contract.md) of custom elements
 - the places of [render hooks](../customization/render-hooks.md)
 - the names and drawings of icons
 - the [design tokens](../customization/design-tokens.md) and the CSS hooks
 
-The HTML inside the panel and the default colors aren't part of this list, so they may change in any release.
-
-A panel and its renderer agree on a [version of the schema](../shared/schema.md#versioning), which is checked when the application starts. A renderer is tested with the current version and the one before it. The JavaScript that a plugin ships works with the version it declares, and with no other.
+A panel and its renderer agree on a [version of the schema](../shared/schema.md#versioning), which is checked when the application starts. A renderer is tested with the current version and the one before it. A renderer of your own uses parts of `@halogenhq/core` that are marked `@internal`, so let it [require one exact version](../shared/index.md#building-a-renderer) of that package. The JavaScript that a plugin ships works with the version it declares, and with no other.
 
 ### The version of the theme contract [#the-theme-contracts-version]
 
@@ -127,18 +154,7 @@ The version stays the same when Halogen adds tokens, hooks, values or states. It
 
 ## Reading the changelog [#changelog]
 
-The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists every change of a release. The same text is on the page of the [releases](https://github.com/halogenhq/halogen/releases):
-
-| Release | Changes |
-|---|---|
-| 0.8 | [0.8.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#080---2026-12-27) |
-| 0.7 | [0.7.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#070---2026-12-26) |
-| 0.6 | [0.6.3](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#063---2026-12-24), [0.6.2](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#062---2026-12-24), [0.6.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#061---2026-12-24), [0.6.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#060---2026-12-23) |
-| 0.5 | [0.5.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#051---2026-12-22), [0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) |
-| 0.4 | [0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17), [0.4.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#040---2026-12-17) |
-| 0.3 | [0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15) |
-| 0.2 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) |
-| 0.1 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) |
+The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists every change of a release. The same text is on the page of the [releases](https://github.com/halogenhq/halogen/releases).
 
 This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development. For an older release, open its docs from the [table above](#laravel-versions).
 

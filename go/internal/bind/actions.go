@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"iter"
 	"maps"
 	"reflect"
 	"slices"
@@ -511,13 +512,36 @@ func UniqueProblems(inputs []Input) []error {
 	return problems
 }
 
-// ModalProblems says which relationship selects among inputs, those of owner,
-// open a modal, which only a form's own fields do.
+// ModalProblems says which relationship selects among inputs, those of owner
+// and of its lists' items, open a modal, which only the forms of a resource
+// and of a relation manager and their actions' modals do.
 func ModalProblems(inputs []Input, owner string) []error {
+	return selectProblems(FieldsOf(inputs, ""), SelectModals.Any, func(path string) error {
+		return fmt.Errorf("%s can't open a modal from the %s select, which only the form of a resource or of a relation manager does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect", owner, path)
+	})
+}
+
+// OptionFormProblems says which relationship selects among inputs, those of
+// owner, the modal of an action outside a resource, open an option form.
+func OptionFormProblems(inputs []Input, owner string) []error {
+	return selectProblems(FieldsOf(inputs, ""), SelectModals.optionForm, func(path string) error {
+		return fmt.Errorf("%s can't open an option form from the %s select, which only the actions of a resource and of a relation manager do: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm", owner, path)
+	})
+}
+
+// TableSelectProblems says which relationship selects among inputs, those of
+// owner, choose from a table, which only a form's own fields do.
+func TableSelectProblems(inputs []Input, owner string) []error {
+	return selectProblems(FieldsOf(inputs, ""), func(modals SelectModals) bool { return modals.TableSelect }, func(path string) error {
+		return fmt.Errorf("%s can't open a table from the %s select, which only a form's own fields do: drop TableSelect", owner, path)
+	})
+}
+
+func selectProblems(fields iter.Seq2[string, Input], refused func(SelectModals) bool, problem func(path string) error) []error {
 	var problems []error
-	for _, input := range inputs {
-		if slices.ContainsFunc(input.Selects(), func(of Input) bool { return of.Modals.Any() }) {
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't open a modal from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect", owner, input.Field.Column)))
+	for path, input := range fields {
+		if slices.ContainsFunc(input.Selects(), func(of Input) bool { return refused(of.Modals) }) {
+			problems = append(problems, input.Site.At(problem(path)))
 		}
 	}
 

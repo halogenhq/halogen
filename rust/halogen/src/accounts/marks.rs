@@ -1,6 +1,6 @@
 // Panels of two user types may share a session, and each type may have a user of one key, so what the session keeps of a
-// user names their type. A bare key is what 0.5.0 kept, and what an application with one user type still does for a
-// second factor. It counts there alone. Each type keeps a mark of its own beside the one under the bare name.
+// user names their type. An application with one user type keeps a second factor's mark as the bare key, under the
+// bare name. It counts there alone.
 
 use laravel::auth::Authenticatable;
 use laravel::session::Session;

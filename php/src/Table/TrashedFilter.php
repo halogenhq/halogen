@@ -21,12 +21,17 @@ final class TrashedFilter extends ValueFilter
         return [];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema($this->base());
     }
 
-    /** @return '0'|'1'|null */
+    /**
+     * @internal
+     *
+     * @return '0'|'1'|null
+     */
     public function read(string|array $asked): ?string
     {
         return match ($asked) {
@@ -36,11 +41,13 @@ final class TrashedFilter extends ValueFilter
         };
     }
 
+    /** @internal */
     public function initial(): null
     {
         return null;
     }
 
+    /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
         if ($value === '0') {

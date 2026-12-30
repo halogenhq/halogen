@@ -1,16 +1,6 @@
 ---
 title: Languages & Time Zones
 description: Translate the panel, let users choose their language, and show dates and numbers the way they expect.
-type: how-to
-related:
-  - forms/translatable-fields
-  - panels/navigation
-  - panels/notifications
-  - shared/catalog-and-icons
-filament: Panel
-api:
-  rust: halogen::i18n
-  go: halogenhq.dev/halogen/i18n
 ---
 
 ## Introduction
@@ -74,7 +64,15 @@ There the key is the English text, as in every language file of Laravel. Message
 :::
 
 :::php
-If you'd rather translate the whole panel in one file, put the translations in `lang/es.json`. There the key is the English text, as in every JSON language file of Laravel. If both have a message, the one you pass to `translations` is used.
+If you'd rather translate the whole panel in one file, use the [`halogen:lang`](../reference/commands.md#halogenlang) command. It adds all of Halogen's messages to a file in your `lang` directory, with an empty translation for each:
+
+```sh
+php artisan halogen:lang es
+```
+
+There the key is the English text, as in every JSON language file of Laravel. Messages that you translated already stay as they are. If both have a message, the one you pass to `translations` is used.
+
+This file has the `one` and the `other` of a message, as English does. If your language has more cases, such as the `few` and `many` of Russian, write those in the file that you pass to `translations`.
 :::
 
 If a message is missing, the user sees it in English. If a key doesn't exist, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel's test fails], so you notice a typing mistake.

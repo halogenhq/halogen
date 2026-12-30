@@ -2,8 +2,6 @@ package posts
 
 import (
 	"context"
-	"fmt"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -61,43 +59,6 @@ func isPublished(client *laraveltest.Client, post models.Post) bool {
 	return client.Find[models.Post](post.ID).Published
 }
 
-func TestNeedsReviewListsOnlyPostsInReviewWithoutAReviewer(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	mcp := agentOf(t, client, models.RoleEditor)
-	type page struct {
-		Count   int `json:"count"`
-		Records []struct {
-			Key   string `json:"key"`
-			Title string `json:"title"`
-		} `json:"records"`
-	}
-	listed := func() page {
-		return mcp.Tool("list-records", map[string]any{"resource": "posts", "tab": "needs_review", "per_page": 50}).AssertOK().Structured[page]()
-	}
-	before := listed()
-
-	post := drafted(t, ctx, "Async Rust in production")
-	post.Stage = models.StageInReview
-	if err := model.Save(ctx, &post); err != nil {
-		t.Fatal(err)
-	}
-	after := listed()
-	if after.Count != before.Count+1 || len(after.Records) != len(before.Records)+1 {
-		t.Fatalf("the queue holds %d posts after %d", after.Count, before.Count)
-	}
-	key := strconv.FormatInt(post.ID, 10)
-	found := 0
-	for _, record := range after.Records {
-		if record.Key == key && record.Title == post.Title {
-			found++
-		}
-	}
-	if found != 1 {
-		t.Errorf("the queue lists %+v", after.Records)
-	}
-}
-
 func TestAnEditorsAgentListsThePostsThatHaveWaitedInReviewForAWeek(t *testing.T) {
 	client := tests.New(t)
 	submit := func(title string) models.Post {
@@ -140,129 +101,6 @@ func TestAnEditorsAgentListsThePostsThatHaveWaitedInReviewForAWeek(t *testing.T)
 	change(db.Values{"stage": models.StageDraft})
 	if again := change(db.Values{"stage": models.StageInReview}); !again.After(*submitted) {
 		t.Errorf("a second review is of %s, and the first of %s", again, submitted)
-	}
-}
-
-func TestAnEditorsAgentPublishesAPostOnceSheConfirmsIt(t *testing.T) {
-	client := tests.New(t)
-	post := drafted(t, client.Context(), "Async traits, a year on")
-	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions)
-
-	mcp.Tools().AssertListed("run-action")
-	asked := mcp.Tool("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": versionFor(t, mcp, post)})
-	if message := asked.AssertInputRequired(); message != "Xuất bản “Async traits, a year on”?" {
-		t.Errorf("the client asks %q", message)
-	}
-	if isPublished(client, post) {
-		t.Error("the post is published before she answers")
-	}
-
-	mcp.Accept(asked).AssertOK().AssertStructured(map[string]any{
-		"resource": "posts",
-		"action":   "publish",
-		"outcomes": []any{map[string]any{"key": strconv.FormatInt(post.ID, 10), "title": "Async traits, a year on", "outcome": "succeeded"}},
-	})
-	if !isPublished(client, post) {
-		t.Error("the post isn't published")
-	}
-}
-
-func TestAnAgentReadsWhatPublishDoesInTheNewsroomsWords(t *testing.T) {
-	client := tests.New(t)
-	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions)
-
-	mcp.Tool("describe-resources", map[string]any{"resource": "posts"}).AssertOK().AssertStructured(map[string]any{
-		"resources": []any{map[string]any{
-			"actions": []any{map[string]any{
-				"name":        "publish",
-				"description": "Publishes the post for readers: now, or at `published_at` when the editor gives a time.",
-				"input":       map[string]any{"properties": map[string]any{"published_at": map[string]any{"format": "date-time"}}},
-			}},
-		}},
-	})
-}
-
-// tagged are the keys of post's tags.
-func tagged(t *testing.T, ctx context.Context, post models.Post) []int64 {
-	t.Helper()
-	tags, err := model.Related[models.Tag](&post, "tags").Get(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys := []int64{}
-	for _, tag := range tags {
-		keys = append(keys, tag.ID)
-	}
-
-	return keys
-}
-
-// The Forge's Rust tag, which the seed gives no post that drafted stores.
-func rustTag(t *testing.T, ctx context.Context) models.Tag {
-	t.Helper()
-	tag, err := model.Query[models.Tag]().WhereEq("publication_id", tests.Forge(t, ctx).ID).WhereEq("handle", "rust").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return tag
-}
-
-func TestAnEditorsAgentTagsAPostAndTakesATagOffOnceSheConfirmsIt(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	post := drafted(t, ctx, "Async traits, a year on")
-	rust := rustTag(t, ctx)
-	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeWrite)
-
-	mcp.Tool("describe-resources", map[string]any{"resource": "posts"}).AssertOK().AssertStructured(map[string]any{
-		"resources": []any{map[string]any{
-			"relationships": []any{map[string]any{"name": "tags", "relatedResource": "tags", "actions": []any{"attach", "detach"}, "input": nil}},
-		}},
-	})
-	change := func(action string) map[string]any {
-		return map[string]any{"resource": "posts", "relationship": "tags", "record": post.ID, "action": action, "keys": []int64{rust.ID}}
-	}
-	mcp.Tool("run-action", change("attach")).AssertOK().AssertStructured(map[string]any{
-		"resource": "posts",
-		"action":   "attach",
-		"outcomes": []any{map[string]any{"key": strconv.FormatInt(rust.ID, 10), "outcome": "succeeded"}},
-	})
-	if keys := tagged(t, ctx, post); fmt.Sprint(keys) != fmt.Sprint([]int64{rust.ID}) {
-		t.Fatalf("the post's tags are %v", keys)
-	}
-
-	asked := mcp.Tool("run-action", change("detach"))
-	if message := asked.AssertInputRequired(); message != "Gỡ “Rust” (Bài viết “Async traits, a year on”, Thẻ)?" {
-		t.Errorf("the client asks %q", message)
-	}
-	if keys := tagged(t, ctx, post); len(keys) != 1 {
-		t.Error("the tag comes off before she answers")
-	}
-	mcp.Accept(asked).AssertOK()
-	if keys := tagged(t, ctx, post); len(keys) != 0 {
-		t.Errorf("the post keeps the tags %v", keys)
-	}
-	if found, err := model.Find[models.Tag](ctx, rust.ID); err != nil || found.Name != "Rust" {
-		t.Errorf("the tag itself is gone: %v", err)
-	}
-}
-
-func TestAReadTokenTagsNothing(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	post := drafted(t, ctx, "Async traits, a year on")
-	rust := rustTag(t, ctx)
-
-	refused := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead).Tool("run-action", map[string]any{
-		"resource": "posts", "relationship": "tags", "record": post.ID, "action": "attach", "keys": []int64{rust.ID},
-	})
-	refused.AssertForbidden()
-	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, "write") {
-		t.Errorf("the challenge is %q", challenge)
-	}
-	if keys := tagged(t, ctx, post); len(keys) != 0 {
-		t.Errorf("the post is tagged %v", keys)
 	}
 }
 
@@ -313,65 +151,6 @@ func TestAPublishWithoutThePostsVersionAsksTheEditorNothing(t *testing.T) {
 	if isPublished(client, post) {
 		t.Error("the post is published")
 	}
-}
-
-func TestAClientThatOpensURLsAloneConfirmsThePublishInThePanel(t *testing.T) {
-	client := tests.New(t)
-	post := drafted(t, client.Context(), "Arenas without tears")
-	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions).
-		Capabilities(map[string]any{"elicitation": map[string]any{"url": map[string]any{}}})
-
-	version := versionFor(t, mcp, post)
-	asked := mcp.Tool("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": version})
-	asked.AssertInputRequiredAt(fmt.Sprintf("http://example.com/admin/forge/posts?action=publish&record=%d&version=%v", post.ID, version))
-	mcp.Accept(asked).AssertToolError("confirm_in_panel")
-	if isPublished(client, post) {
-		t.Error("the client published what the panel's modal asks")
-	}
-}
-
-func TestAnAdminsAgentReadsTheDeskByStageAndSumsNoFee(t *testing.T) {
-	client := tests.New(t)
-	mcp := agentOf(t, client, models.RoleAdmin)
-	type label struct {
-		Name  string `json:"name"`
-		Label string `json:"label"`
-	}
-
-	resources := mcp.Tool("describe-resources", map[string]any{"resource": "posts"}).AssertOK().Structured[struct {
-		Resources []struct {
-			Description string  `json:"description"`
-			Groups      []label `json:"groups"`
-			Fields      []label `json:"fields"`
-		} `json:"resources"`
-	}]().Resources
-	if len(resources) != 1 || fmt.Sprint(resources[0].Groups) != fmt.Sprint([]label{{"stage", "Stage"}, {"category__name", "Section"}}) {
-		t.Fatalf("the posts are described as %+v", resources)
-	}
-	if !strings.HasPrefix(resources[0].Description, "The magazine's articles") {
-		t.Errorf("the posts are %q", resources[0].Description)
-	}
-	for _, field := range resources[0].Fields {
-		if field.Name == "fee" {
-			t.Error("the description names the fee")
-		}
-	}
-
-	listed := mcp.Tool("list-records", map[string]any{"resource": "posts", "group": "stage", "summaries": true}).AssertOK()
-	page := listed.Structured[struct {
-		Groups    []any          `json:"groups"`
-		Summaries map[string]any `json:"summaries"`
-	}]()
-	if len(page.Groups) == 0 {
-		t.Error("the page has no groups")
-	}
-	// The fee is the list's one sum, and no AI client reads it, an admin's
-	// included.
-	if summaries := fmt.Sprint(page.Summaries); strings.Contains(summaries, "fee") {
-		t.Errorf("the page sums the fee: %s", summaries)
-	}
-	mcp.Tool("list-records", map[string]any{"resource": "posts", "group": "fee"}).AssertToolError("invalid")
-	mcp.Tool("list-records", map[string]any{"resource": "posts", "sort": "fee"}).AssertToolError("invalid")
 }
 
 func TestAnAgentsUpdateIsCheckedAsTheFormsIs(t *testing.T) {

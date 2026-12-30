@@ -3,7 +3,12 @@ package bind
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
+	"reflect"
 	"slices"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -17,6 +22,9 @@ type (
 // Translations reads a translatable column of a record, as the panel's
 // translation driver does.
 type Translations interface {
+	// IsTranslatable reports whether column of model, a pointer to a zero
+	// record, holds translations.
+	IsTranslatable(model any, column string) bool
 	// GetTranslation returns record's value of column in locale, or with
 	// fallback in the locale that the driver falls back to for record, with
 	// the locale that holds it, and false when neither holds a value.
@@ -71,6 +79,17 @@ func SearchedLocales(ctx context.Context) []string {
 	return locales
 }
 
+// TranslatedColumns returns those of columns that the panel's driver on ctx
+// translates, of model, a pointer to a zero record.
+func TranslatedColumns(ctx context.Context, model any, columns []string) []string {
+	translations, ok := TranslationsOf(ctx)
+	if !ok {
+		return nil
+	}
+
+	return slices.DeleteFunc(slices.Clone(columns), func(column string) bool { return !translations.IsTranslatable(model, column) })
+}
+
 // TranslateRecord puts in values, a list's row or a page's entry states of
 // record, the value of each of names in the request's shown content locale,
 // as the panel's driver reads it from record with its fallback, and under
@@ -109,6 +128,75 @@ func TranslateRecord(ctx context.Context, record any, values schema.ResourceReco
 	values[schema.RecordLocales] = encoded
 
 	return err
+}
+
+// translatedTitle returns record's value of column in the request's shown
+// content locale, as TranslateRecord does, for a label of record, or "" when
+// neither the locale nor the fallback holds one.
+func translatedTitle(ctx context.Context, translations Translations, record any, column string) string {
+	value, _, found, err := translations.GetTranslation(ctx, record, column, ShownContentLocale(ctx), true)
+	if err != nil {
+		laravel.Report(ctx, err)
+	}
+	if !found || value == nil {
+		return ""
+	}
+
+	return fmt.Sprint(value)
+}
+
+func translatesColumn(ctx context.Context, model reflect.Type, column string) bool {
+	return len(TranslatedColumns(ctx, reflect.New(model).Interface(), []string{column})) > 0
+}
+
+// What c, a translated column, shows of record in the request's shown content locale: its related record's text, nil
+// without one, or a list of those that have one when the relationship relates many.
+func (c RelatedColumn) translation(ctx context.Context, translations Translations, record any) (any, error) {
+	related, err := c.of(record)
+	if err != nil || related.IsZero() {
+		return nil, err
+	}
+	text := func(one any) any {
+		if title := translatedTitle(ctx, translations, one, c.Column); title != "" {
+			return title
+		}
+		return nil
+	}
+	if related.Kind() != reflect.Slice {
+		return text(related.Interface()), nil
+	}
+	texts := []any{}
+	for i := range related.Len() {
+		if one := text(related.Index(i).Addr().Interface()); one != nil {
+			texts = append(texts, one)
+		}
+	}
+
+	return texts, nil
+}
+
+// RelatedTranslation returns what an entry shows of column of the records
+// that relation relates to record, in the request's shown content locale: a
+// text, nil without one, or a list of texts when it relates many. It returns
+// false when the panel's driver on ctx doesn't translate the column.
+func RelatedTranslation(ctx context.Context, record any, relation Relation, column string) (any, bool, error) {
+	translations, ok := TranslationsOf(ctx)
+	if !ok || !translatesColumn(ctx, relation.Related, column) {
+		return nil, false, nil
+	}
+	shown, err := RelatedColumn{Relation: relation.Name, Column: column}.translation(ctx, translations, record)
+
+	return shown, true, err
+}
+
+// IsLocaleMap reports whether a field of type t holds a JSON map of content
+// locales, as a translatable one does.
+func IsLocaleMap(t reflect.Type) bool {
+	if t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t == reflect.TypeFor[db.JSON[any]]()
 }
 
 // WithContentLocales returns ctx with the panel's content locales as the

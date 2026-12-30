@@ -38,28 +38,14 @@ laravel migrate
 laravel make:halogen-resource Visit 2>&1 | tee "$RUNNER_TEMP/visits.txt"
 grep 'laravel make:halogen-resource User' "$RUNNER_TEMP/visits.txt"
 # Its test needs a factory, and the panel's own tests boot the panel.
-rm tests/visits_resource.rs
+rm tests/admin/visits.rs
+sed -i '/^mod visits;$/d' tests/admin/main.rs
 
-# The email verification that `halogen:install --ai` needs, as in docs/users/registration.md#email-verification.
 laravel make:halogen-resource User
 # The tests of the resource need a policy that lets them in.
 sed -i 's/^        false$/        true/' src/policies/user.rs
-sed -i '/^#\[ignore = /d' tests/users_resource.rs
-sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
-grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
-sed -i 's|^    route\.get("/", welcome::show);$|&\n    route.get("/verify-email/{id}/{hash}", verify);|' src/routes/web.rs
-grep verify-email src/routes/web.rs
-cat >>src/routes/web.rs <<'RUST'
-
-#[laravel::auth::page(verify_email)]
-pub async fn verify(
-    verification: laravel::auth::EmailVerification<crate::models::User>,
-) -> laravel::Result<Redirect> {
-    verification.verify().await?;
-
-    Ok(Redirect::to("/"))
-}
-RUST
+sed -i '/^#\[ignore = /d' tests/admin/users.rs
+"$(dirname "$0")/verify-email.sh"
 
 # One build runs the rest.
 cargo build

@@ -8,13 +8,13 @@ use laravel::http::header;
 use laravel::prelude::*;
 use laravel::storage::{InvalidPath, NotFound, ReadFile};
 use laravel::stream::{StreamExt, iter, once};
-use laravel::time::ToSpan;
+use laravel::time::{RoundMode, Timestamp, TimestampRound, ToSpan, Unit};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::events::PANEL;
-use crate::form::{FileStorage, LINK_LIFETIME_MINUTES};
+use crate::form::FileStorage;
 use crate::resource::keys::UNRESERVED;
 use crate::schema::props::{FileDetails, FileViewer};
 
@@ -24,6 +24,10 @@ pub(crate) const PDF_PATH: &str = "/uploads/pdf";
 const HEAD: usize = 64;
 
 const CONCURRENT_READS: usize = 8;
+
+const LINK_LIFETIME_MINUTES: i64 = 30;
+
+const LINK_STEP_MINUTES: i64 = 5;
 
 const PDF: &str = "application/pdf";
 
@@ -103,16 +107,16 @@ pub(crate) async fn file_details(
             (None, None)
         }
     };
-    let lifetime = || LINK_LIFETIME_MINUTES.minutes();
+    let expires = link_end()?;
     details.size = size;
-    details.expires_at = Some(expiry());
-    details.download_url = Some(disk.download(path)?.name(name).temporary_url(lifetime()).await?);
+    details.expires_at = Some(expires.as_second());
+    details.download_url = Some(disk.download(path)?.name(name).temporary_url(expires).await?);
     if let Some((mime_type, viewer)) = viewed {
         let url = match viewer {
-            FileViewer::Pdf => pdf_url(storage, path, name)?,
+            FileViewer::Pdf => pdf_url(storage, path, name, expires)?,
             _ => {
                 let shown = disk.response(path)?.name(name).content_type(mime_type);
-                Some(shown.temporary_url(lifetime()).await?)
+                Some(shown.temporary_url(expires).await?)
             }
         };
         if url.is_some() {
@@ -178,8 +182,20 @@ async fn head_of(file: &mut ReadFile) -> laravel::Result<Vec<u8>> {
     Ok(head)
 }
 
-fn expiry() -> i64 {
-    laravel::now().timestamp().as_second() + LINK_LIFETIME_MINUTES * 60
+/// When a link that is signed now ends. It is a multiple of five minutes, so a page that loads again gets the links that
+/// it has, and the browser keeps their images.
+pub(crate) fn link_end() -> laravel::Result<Timestamp> {
+    link_end_from(laravel::now().timestamp())
+}
+
+fn link_end_from(now: Timestamp) -> laravel::Result<Timestamp> {
+    let step = TimestampRound::new()
+        .smallest(Unit::Minute)
+        .increment(LINK_STEP_MINUTES)
+        .mode(RoundMode::Trunc);
+    Ok(now
+        .checked_add((LINK_LIFETIME_MINUTES + LINK_STEP_MINUTES).minutes())?
+        .round(step)?)
 }
 
 // Names the file of a PDF's URL, as a disk's signature does in the framework's. `purpose` keeps any other value that the
@@ -196,7 +212,7 @@ struct PdfToken {
 
 // A disk serves its files in a sandbox, in which WebKit draws no PDF, and from a bucket's origin, which the panel's
 // policy frames nothing of, so the panel serves the PDFs itself. None outside a panel.
-fn pdf_url(storage: &FileStorage, path: &str, name: &str) -> laravel::Result<Option<String>> {
+fn pdf_url(storage: &FileStorage, path: &str, name: &str, expires: Timestamp) -> laravel::Result<Option<String>> {
     let Some(panel) = laravel::context::get_hidden::<String>(PANEL) else {
         return Ok(None);
     };
@@ -205,7 +221,7 @@ fn pdf_url(storage: &FileStorage, path: &str, name: &str) -> laravel::Result<Opt
         disk: storage.named().map(str::to_owned),
         path: path.to_owned(),
         name: name.to_owned(),
-        expires: expiry(),
+        expires: expires.as_second(),
     })?;
     Ok(Some(format!(
         "{}{PDF_PATH}?file={}",
@@ -286,6 +302,27 @@ mod tests {
                 .collect();
             let shown = viewed_as(&head).map(|(mime_type, viewer)| (mime_type.to_owned(), viewer));
             assert_eq!(shown, case.mime_type.zip(case.viewer), "{}", case.name);
+        }
+    }
+
+    #[test]
+    fn a_link_ends_on_a_multiple_of_five_minutes() {
+        #[derive(Deserialize)]
+        struct Ends {
+            cases: Vec<End>,
+        }
+
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct End {
+            now: Timestamp,
+            expires_at: Timestamp,
+        }
+
+        let vectors: Ends = serde_json::from_str(include_str!("../../../conformance/vectors/file-links.json")).unwrap();
+        assert!(!vectors.cases.is_empty());
+        for case in vectors.cases {
+            assert_eq!(link_end_from(case.now).unwrap(), case.expires_at, "{}", case.now);
         }
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\DeskTestCase;
+use Halogen\Tests\Fixtures\Desk\LatestStories;
 use Halogen\Tests\Fixtures\Desk\StoryFigures;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Support\Facades\Date;
@@ -57,7 +58,7 @@ it('computes the figures of what the resource lets the user reach', function () 
     $stats = widget('/desk/stories?search=rust', 'Index', 'story-figures', 'StatsOverview')['stats'];
     expect(data_get($stats, '*.value'))->toBe([2, '11.50', 'rust'])
         ->and(data_get($stats, '0.range'))->toBe('30d')
-        ->and(data_get($stats, '1.url'))->toBe('/desk/stories?filter%5Bfeatured%5D=true')
+        ->and(data_get($stats, '1.url'))->toBe('http://localhost/desk/stories?filter%5Bfeatured%5D=true')
         ->and(data_get(widget('/desk/stories?story-figures[range]=7d', 'Index', 'story-figures', 'StatsOverview'), 'stats.0'))->toMatchArray(['value' => 1, 'range' => '7d', 'comparison' => ['change' => null, 'days' => 7]]);
 });
 
@@ -110,6 +111,19 @@ it('lists the records of a resource, within its query and as its policy lets', f
         ->and(data_get($data, "can.{$old->id}"))->toBe(['view', 'update', 'delete'])
         ->and($data)->not->toHaveKey('recordUrls');
 });
+
+it('offers the page size of a widget beside those of its table', function () {
+    actingAs(user('admin'));
+    $own = article();
+    array_map(fn (int $day): Post => article(['published_at' => "2026-12-0{$day}"]), [1, 2, 3, 4]);
+    LatestStories::$perPage = 3;
+
+    $data = widget("/desk/stories/{$own->id}", 'View', 'latest-stories', 'TableWidgetData');
+    expect(data_get($data, 'records.data'))->toHaveCount(3)
+        ->and(data_get($data, 'resource.table.paginationPageOptions'))->toBe([3, 10, 25, 50, 100])
+        ->and(data_get(widget("/desk/stories/{$own->id}?latest-stories[per_page]=3", 'View', 'latest-stories', 'TableWidgetData'), 'records.data'))->toHaveCount(3)
+        ->and(data_get(widget("/desk/stories/{$own->id}?latest-stories[per_page]=10", 'View', 'latest-stories', 'TableWidgetData'), 'records.data'))->toHaveCount(4);
+})->after(fn () => LatestStories::$perPage = null);
 
 it('searches no table of a widget that leaves the search out', function () {
     actingAs(user('admin'));

@@ -1,16 +1,6 @@
 ---
 title: Relationship Select
 description: Let your team choose related records, create one without leaving the form or pick one from a tree.
-type: reference
-related:
-  - forms/select
-  - forms/checkbox-list
-  - forms/repeater
-  - forms/fields
-filament: Select
-api:
-  rust: halogen::form::Select
-  go: halogenhq.dev/halogen/form.Select
 ---
 
 ## Introduction
@@ -233,9 +223,17 @@ The button appears for users who may list the related records. To open the form 
 
 A select of several records can't have this button. :rust[The code doesn't compile.]:go[If it does, the panel doesn't start.]:php[If it does, the panel doesn't start.]
 
-:::warning
-These methods only work in the form of a resource. The panel doesn't start if you use them in an action, a relation manager, a page or a dashboard.
-:::
+### Where a select may open a form
+
+A select may create and edit its options in:
+
+- the form of a resource or a [relation manager](../resources/managing-relationships.md)
+- an item of a [repeater](repeater.md) or a [builder](builder.md), and the fields of a [related record](sections.md#edit-one-related-record)
+- the modal of a resource's or a relation manager's [action](../actions/modals.md#collecting-input)
+
+The select that opened the window chooses the record, so a new speaker lands in the item that asked for one. In a modal, the user must be allowed to run the action too.
+
+The panel doesn't start if you use these methods in a filter, a page or a dashboard, or in the options of an export or an import.
 
 ## Choosing a record from a table
 
@@ -249,7 +247,7 @@ A name isn't always enough to find the right record. You may let your team choos
 
 :rust[Pass the related resource as the type. ]The button opens the table in a window, with its columns, search, sorting, filters and tabs. The table only lists the records that the select offers, and it leaves out the resource's actions. The button only appears for users who may list those records.
 
-Your team may still search in the select itself. Unlike the two forms above, the table also works in the form of a [relation manager](../resources/managing-relationships.md).
+Your team may still search in the select itself. The table works in the form of a resource or a [relation manager](../resources/managing-relationships.md). An item and a modal can't open one.
 
 ## Tree selects [#tree-selects]
 

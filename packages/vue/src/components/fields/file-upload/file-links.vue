@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { FileUpload } from '@halogenhq/core';
+import type { FileItemValue } from '@halogenhq/core/files';
 import { DownloadIcon, EyeIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import DownloadLink from '@/components/files/download-link.vue';
 import type { FileOpeners } from '@/components/files/use-file-viewer';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
-import type { FileItemValue } from './files';
 
 const { item, component, open } = defineProps<{
     item: FileItemValue;

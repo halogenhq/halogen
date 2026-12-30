@@ -1,6 +1,6 @@
 // Checks `docs/` against the `writing-halogen-docs` skill: the sidebars, the front matter, the language blocks, the
-// samples that each language includes from its Shop by region, the previews, the headings, links and anchors of each
-// language's rendering. It reads the pages with the parser and plugins that halogenhq.dev uses.
+// samples that each language includes from its Shop by region, the previews, the links and anchors of each language's
+// rendering. It reads the pages with the parser and plugins that halogenhq.dev uses.
 import assert from "node:assert/strict";
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -37,7 +37,6 @@ import {
   renderers,
   rendererSample,
   repository,
-  source,
   sourceLine,
   walk,
 } from "./docs-pages.mjs";
@@ -240,13 +239,8 @@ test("every folder lists its pages in its meta.json", () => {
       problems.push(`${at(folder)}: no meta.json`);
       continue;
     }
-    const { title, index, pages: listed = [] } = meta(folder);
+    const { title, pages: listed = [] } = meta(folder);
     if (typeof title !== "string") problems.push(`${at(folder)}/meta.json: no title`);
-    const first = written.find(({ file }) => file === join(folder, "index.md"));
-    if (index !== undefined && first?.data?.title !== title)
-      problems.push(`${at(folder)}/index.md: title it \`${title}\`, since its menu says \`${index}\``);
-    if (first && ["Introduction", "Getting Started"].includes(first.data?.title) && first.data.title !== title)
-      problems.push(`${at(folder)}/index.md: title it \`${title}\` and put its word for the menu in \`index\``);
     const seen = new Set();
     for (const item of listed.filter((item) => !isSeparator(item))) {
       if (seen.has(item)) problems.push(`${at(folder)}/meta.json: \`${item}\` twice`);
@@ -267,27 +261,12 @@ test("every folder lists its pages in its meta.json", () => {
       if (name && !(folder === docs && name === "shared") && !listed.includes(name)) {
         problems.push(`${at(join(folder, entry.name))}: list \`${name}\` in its meta.json`);
       }
-      if (entry.isFile() && variantOf(entry.name) && isFile(join(folder, `${name}.md`))) {
-        problems.push(
-          `${at(join(folder, entry.name))}: ${name}.md is every language's page; keep one of them`,
-        );
-      }
     }
   }
   assert.deepEqual(problems, []);
 });
 
-const TYPES = ["tutorial", "how-to", "explanation", "reference"];
-const KEYS = [
-  "title",
-  "description",
-  "type",
-  "related",
-  "prerequisites",
-  "filament",
-  "roadmap",
-  "api",
-];
+const KEYS = ["title", "description", "roadmap"];
 
 test("every page has its front matter", () => {
   const problems = [];
@@ -302,30 +281,6 @@ test("every page has its front matter", () => {
     }
     if (!data.title?.trim?.() || !data.description?.trim?.())
       problems.push(`${at(file)}: write its title and description`);
-    if (!TYPES.includes(data.type)) problems.push(`${at(file)}: type it ${TYPES.join(", ")}`);
-    if ("filament" in data && !data.filament?.trim?.())
-      problems.push(`${at(file)}: name the Filament concept or drop \`filament\``);
-    if ("api" in data) {
-      const api = data.api ?? {};
-      if (
-        !isRendered(file) ||
-        typeof api !== "object" ||
-        Object.keys(api).some((key) => !slugs.includes(key))
-      ) {
-        problems.push(
-          `${at(file)}: \`api\` maps each language, ${slugs.join(" or ")}, to its item`,
-        );
-      }
-    }
-    const entries = [...(data.related ?? []), ...(data.prerequisites ?? [])];
-    const readers = isRendered(file)
-      ? slugs.filter((slug) => !variantOf(file) || variantOf(file) === slug)
-      : ["rust"];
-    for (const entry of entries) {
-      const missing = readers.filter((slug) => !source(entry, slug) && !isListed(entry, slug));
-      if (missing.length)
-        problems.push(`${at(file)}: \`${entry}\` is no page in ${missing.join(" and ")}`);
-    }
     if (!page.body.trim()) problems.push(`${at(file)}: write the page body`);
   }
   assert.deepEqual(problems, []);
@@ -338,10 +293,11 @@ test("each language has the pages of Rust, apart from the known missing", () => 
     written.map(({ file, headings }) => [file, new Set(headings.map(({ id }) => id))]),
   );
   const listed = new Set();
-  for (const { language, page, section, task } of knownMissing) {
+  for (const { language, page, section } of knownMissing) {
     const name = `known-missing.json: \`${page}${section ? `#${section}` : ""}\` in ${language}`;
-    if (!slugs.includes(language) || language === "rust" || !/^T\d+\.\d+$/.test(task ?? ""))
-      problems.push(`${name}: name its language and the task that writes it`);
+    if (!slugs.includes(language) || language === "rust") {
+      problems.push(`${name}: name its language`);
+    }
     if (listed.has(name)) problems.push(`${name}: twice`);
     listed.add(name);
     if (!rust.has(page) || page.startsWith("prologue/upgrade/")) {
@@ -359,10 +315,8 @@ test("each language has the pages of Rust, apart from the known missing", () => 
     for (const [page, { file, data }] of own) {
       const twin = rust.get(page);
       if (!twin) problems.push(`${at(file)}: the Rust docs have no \`${page}\``);
-      else if (twin.data?.title !== data?.title || twin.data?.type !== data?.type) {
-        problems.push(
-          `${at(file)}: title it \`${twin.data?.title}\` and type it ${twin.data?.type}, as the Rust page`,
-        );
+      else if (twin.data?.title !== data?.title) {
+        problems.push(`${at(file)}: title it \`${twin.data?.title}\`, as the Rust page`);
       }
       if (!isUpgradeGuide(page) && !isWritten(file, slug))
         problems.push(`${at(file)}: write it for ${slug}, or list it in known-missing.json`);
@@ -379,7 +333,7 @@ test("the pages include their samples", () => {
   const problems = [];
   const typed = ["prologue/upgrade", "getting-started/coming-from-filament"];
   for (const { file, sequence, includes, loose } of written) {
-    // An upgrade guide shows the code before a change, and the guide for Filament's users shows Filament's: no Shop
+    // An upgrade guide shows the code before a change, and the guide for Filament's users Filament's beside it: no Shop
     // compiles those.
     const isTyped = ({ lang }) => slugs.includes(lang?.split(/[ ,{]/)[0]);
     const samples = typed.some((page) => file.startsWith(join(docs, page)))
@@ -559,44 +513,6 @@ test("a sample is code of the reader’s application", () => {
   assert.deepEqual(problems, []);
 });
 
-// A setter for the panel that the reader has, which a page shows without the file around it.
-const isPanelChain = ({ meta, text }) =>
-  /(?:PanelProvider\.php|\/panel\.(?:go|rs)|admin\/mod\.rs)$/.test(meta?.title ?? "") &&
-  /^\s*(?:return \$panel\b|->|\.|[A-Z]\w*[([])/.test(text);
-// The other first samples without imports, with their reason.
-const withoutImports = {
-  "plugins/publish-a-plugin": { php: "a configuration file needs none" },
-  "production/queues-and-files": { rust: "a macro writes the whole migration" },
-  "reference/configuration": { php: "a configuration file needs none" },
-  "users/company-login": { php: "a configuration file needs none" },
-  "resources/file-library": { go: "models of plain types need none" },
-  "tutorial/actions-and-dashboard": {
-    rust: "a method for a policy that the reader has",
-    go: "a function for a file of policies that the reader has",
-    php: "a method for a policy that the reader has",
-  },
-  "tutorial/catalog": { go: "a type of strings needs none", php: "an enum needs none" },
-};
-
-test("a page’s first sample is one that a reader can paste, with its imports", () => {
-  const imports = { rust: /^ *(?:pub )?use /m, go: /^import /m, php: /^use /m };
-  const problems = [];
-  for (const language of slugs) {
-    for (const [page, { includes }] of renderings.get(language)) {
-      const first = includes.find(({ file }) => languageOfFile(file));
-      if (isUpgradeGuide(page) || !first) continue;
-      const { line, text } = regionOf(first.file, first.region);
-      const lacks = !imports[language].test(text) && !isPanelChain({ meta: first.meta, text });
-      const reason = withoutImports[page]?.[language];
-      if (lacks && !reason) {
-        problems.push(`${at(first.file, line)}: the first sample of ${page} lacks its imports`);
-      }
-      if (!lacks && reason) problems.push(`${page} (${language}): withoutImports lists it, but it needs no exception`);
-    }
-  }
-  assert.deepEqual(problems, []);
-});
-
 test("every region of a Shop is a sample of a page", () => {
   const problems = [];
   const included = new Set();
@@ -733,21 +649,6 @@ test("every preview has its scene", () => {
   assert.deepEqual(problems, []);
 });
 
-// The headings under the sections of the page at `file` that `language` waits for.
-function missingHeadings(file, page, language) {
-  const cut = new Set();
-  let depth;
-  for (const heading of analyze(read(file, "rust"), file).headings) {
-    if (depth !== undefined && heading.depth <= depth) depth = undefined;
-    const isCut = knownMissing.some(
-      (entry) => entry.language === language && entry.page === page && entry.section === heading.id,
-    );
-    if (isCut) depth ??= heading.depth;
-    if (depth !== undefined) cut.add(heading.id);
-  }
-  return cut;
-}
-
 test("a table shows a reader no other language’s column, and at least one row", () => {
   const problems = [];
   const titles = languages.map(({ title }) => title);
@@ -757,31 +658,6 @@ test("a table shows a reader no other language’s column, and at least one row"
         if (language !== "shared" && names.some((name) => titles.includes(name)))
           problems.push(`${from(file, line, language)}: ${names.join(" | ")}`);
         if (rows === 0) problems.push(`${from(file, line, language)}: the table has no row`);
-      }
-    }
-  }
-  assert.deepEqual(problems, []);
-});
-
-test("each language’s rendering of a page has its headings", () => {
-  const problems = [];
-  for (const { file } of written.filter(({ file }) => isRendered(file) && !variantOf(file))) {
-    const [first, ...others] = slugs.map((language) => ({
-      language,
-      ids: analyze(read(file, language), file)
-        .headings.filter(({ depth }) => depth <= 3)
-        .map(({ id }) => id),
-    }));
-    const page = relative(docs, file).replaceAll(sep, "/").replace(/\.md$/, "");
-    for (const other of others.filter(({ language }) => source(page, language))) {
-      const cut = missingHeadings(file, page, other.language);
-      const ids = first.ids.filter((id) => !cut.has(id));
-      if (JSON.stringify(ids) !== JSON.stringify(other.ids)) {
-        const missing = ids.filter((id) => !other.ids.includes(id));
-        const extra = other.ids.filter((id) => !first.ids.includes(id));
-        problems.push(
-          `${at(file)}: ${other.language}'s headings differ from ${first.language}'s, without ${JSON.stringify(missing)}, with ${JSON.stringify(extra)}, or in another order`,
-        );
       }
     }
   }

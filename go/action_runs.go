@@ -250,11 +250,7 @@ func actionBadges(items []bind.ActionItem, states map[string]schema.RecordAction
 	return inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 		badges := map[string]schema.NavigationBadge{}
 		for _, action := range actions {
-			badge, err := action.CountBadge(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if badge != nil {
+			if badge := shownBadge(ctx, action.CountBadge); badge != nil {
 				badges[action.Schema.Name] = *badge
 			}
 		}
@@ -475,7 +471,7 @@ func pendDownload(r *web.Request, run actionRun) *web.Response {
 	}
 	token := str.Random(40)
 	sealed, err := crypt.Encrypt(r, pendingDownload{
-		Owner: auth.ID(r), Path: at, Action: r.PathValue("action"), Input: run.values, Version: run.version, Keys: run.on.keys, Versions: run.versions,
+		Owner: auth.ID(r), Path: at, Action: r.PathValue("action"), Input: keptValues(run.action.Inputs, run.values), Version: run.version, Keys: run.on.keys, Versions: run.versions,
 	})
 	if err == nil {
 		err = cache.Put(r, downloadKey(token), sealed, downloadLifetime)
@@ -512,7 +508,7 @@ func claimDownload(r *web.Request) (pendingDownload, error) {
 // download runs the action that pending waits to run.
 func (pg *resourcePages) download(r *web.Request, action *bind.Action, pending pendingDownload, on func(run actionRun) actionRun) (runAnswer, error) {
 	run, err := pg.prepare(r, on(actionRun{
-		action: action, values: pending.Input, version: pending.Version, versions: pending.Versions, session: upload.SessionOf(r), batch: str.ULID(),
+		action: action, values: pending.Input, version: pending.Version, versions: pending.Versions, session: upload.SessionOf(r), batch: str.ULID(), confirmed: true,
 	}))
 	if err != nil {
 		return runAnswer{}, err
@@ -883,9 +879,9 @@ func (pg *resourcePages) throttle(r *web.Request, limit *bind.RateLimit, scope s
 			}
 			return err
 		}
-		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
+		seconds := strconv.FormatInt(wholeSeconds(tooMany.RetryAfter), 10)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
-			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
+			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
 			Status(schema.StatusDanger).
 			send(r)
 	}

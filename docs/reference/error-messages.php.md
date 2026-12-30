@@ -1,12 +1,6 @@
 ---
 title: Error Messages
 description: Find what a message means when your panel doesn't start or its test fails.
-type: reference
-related:
-  - getting-started/how-it-works
-  - testing/index
-  - production/health-checks
-  - reference/configuration
 ---
 
 ## Introduction
@@ -135,10 +129,9 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | `has no public handle()` | Add the method that the message shows. |
 | `has a handle()` … `doesn't take` | Change the type of the parameter to the one that the message names. |
 | `has a handle() that requires` | Remove the parameter, or give it a default. |
-| `returns something else than an ActionResult` | Return an `ActionResult`, or nothing. |
+| `returns something else than ActionResult` | Return an `ActionResult`, or nothing. |
 | `two actions are` | Give one of them another `name`. |
 | `binds` … `Give it another key` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself, and `j` and `k` on the pages of a record. |
-| `has a key binding, which runs nothing on a selection` | Remove the shortcut. An action on selected records can't have one. |
 | `acts as the user of a row` | Turn on `impersonation` on the panel, and use the action on the resource of your users. |
 | `takes one` | A policy method that decides about a page takes only the user. Remove its record. |
 | `names a column of` … `A modal's field fills the action's input` | Take the column from the first argument of the function, not from the model. |
@@ -173,6 +166,8 @@ A field or a table that shows records of another model needs a resource for that
 | `the panel has no resource of` | Add a resource for this model to the panel. |
 | `declares no relation` | Give the relation's method its return type, as in `category(): BelongsTo`. |
 | `would tell what` … `hides` | The related model hides this column from its JSON. Show another column, or take it off `$hidden`. |
+| `opens a form or a table of its options` | Remove `createOptionForm`, `editOptionForm` and `tableSelect`. A page and a filter can't open them. |
+| `opens a table of its options` | Remove `tableSelect`. An item and a modal can't open the table. |
 | `opens an option form of` … `nested under a parent` | Remove the form. A nested record needs a parent, which this form doesn't know. |
 | `edits the related record, and a field writes` | Keep the fields of the related record, or the field that chooses it. Don't use both. |
 | `two relation managers are of` | Show each relation once. |
@@ -192,6 +187,9 @@ A field or a table that shows records of another model needs a resource for that
 
 | Message | What to do |
 |---|---|
+| `has no public mount()` or `submit()` | Add the method that the message shows. |
+| `has a submit()` … `doesn't take` | Change the type of the parameter to the one that the message names. The same goes for `mount`, `heading` and `redirectUrl`. |
+| `returns something else than Notification` | Return a `Notification`, or nothing. |
 | `component() names` | Give the name of your own component. It can't start with `Halogen/`. |
 | `and the page saves nothing. Extend FormPage` | Let the page extend `FormPage`, or remove the field's hook. |
 | `takes a value that its field has no default for` | Give the filter a default, or let the property be `null`. |

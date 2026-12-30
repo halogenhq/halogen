@@ -1,5 +1,6 @@
 import type { TextInput, Width } from './contract.gen';
 
+/** @internal */
 export const MAX_WIDTHS: Record<Width, string> = {
     sm: 'max-w-sm',
     md: 'max-w-md',
@@ -30,6 +31,7 @@ const FORM_PAGE_WIDTHS: Record<Width, string> = {
 };
 
 // A page's content, within the width that the host sets and, where a form is all that it shows, the form's.
+/** @internal */
 export function pageWidth(set: Width | null | undefined, form: Width | undefined): string {
     const widths = Object.keys(MAX_WIDTHS);
     if (form && widths.indexOf(form) < widths.indexOf(set ?? '7xl')) return FORM_PAGE_WIDTHS[form];
@@ -51,6 +53,7 @@ const MODAL_WIDTHS: Record<Width, string> = {
     full: 'sm:max-w-[calc(100%-2rem)]!',
 };
 
+/** @internal */
 export function modalWidth(width: Width | null | undefined, fallback: Width): string {
     return MODAL_WIDTHS[width ?? fallback];
 }
@@ -63,6 +66,7 @@ const SHORT_PLACEHOLDER = 10;
 
 // The class that narrows a text input to what it holds, as a number, an amount of money
 // or a short code. Any other text spans its column, and a narrower column narrows these too.
+/** @internal */
 export function fieldWidth(
     input: Pick<TextInput, 'currency' | 'mask' | 'type' | 'maxLength' | 'prefix' | 'suffix' | 'placeholder'>,
 ): string | undefined {
@@ -74,3 +78,13 @@ export function fieldWidth(
     const plain = !input.type && !input.mask && !input.prefix && !input.suffix;
     return short && plain ? 'max-w-32' : undefined;
 }
+
+// An alert dialog on a phone, as a sheet from the bottom.
+/** @internal */
+export const PHONE_SHEET = [
+    'max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[88dvh] max-sm:max-w-none! max-sm:translate-none!',
+    'max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:rounded-b-none',
+    'max-sm:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]',
+    'max-sm:data-closed:slide-out-to-bottom max-sm:data-closed:zoom-out-100',
+    'max-sm:data-open:slide-in-from-bottom max-sm:data-open:zoom-in-100',
+];

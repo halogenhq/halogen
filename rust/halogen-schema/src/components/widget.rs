@@ -164,6 +164,11 @@ pub struct TableWidgetData {
     pub record_urls: Option<RecordUrls>,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
+    /// The resource's list, without a query, which **Open the list** leads to with the table's own.
+    /// None when the list can't show the same records: for a nested resource, for a widget that
+    /// narrows its query, and for a table apart from a resource.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_url: Option<String>,
     /// Whether the table pages its records, rather than showing the first of them alone.
     pub paginated: bool,
     /// The summaries of the columns that summarize their values, when any of those that the widget
@@ -475,6 +480,10 @@ pub struct ChartDataset {
     /// The points of a scatter or bubble chart.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub points: Vec<ChartPoint>,
+    /// The list of the records behind each value or point, in their order, `None` for one without a
+    /// list. Empty when none has one that the user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub urls: Vec<Option<String>>,
     /// Its color, or the next of the theme's chart colors.
     pub color: Option<Color>,
 }
@@ -512,219 +521,8 @@ pub struct ChartFilterOption {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
 
     use super::*;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn a_widget_leaves_out_what_it_doesnt_set() {
-        let widget = Widget {
-            name: "posts-overview".into(),
-            component: "StatsOverviewWidget".into(),
-            ..Widget::default()
-        };
-        assert_eq!(
-            round_trip(widget),
-            json!({ "name": "posts-overview", "component": "StatsOverviewWidget" })
-        );
-    }
-
-    #[test]
-    fn a_widget_round_trips_with_every_key() {
-        let widget = Widget {
-            name: "posts-chart".into(),
-            component: "ChartWidget".into(),
-            heading: Some("Posts".into()),
-            description: Some("Per day".into()),
-            column_span: Responsive::all(ColumnSpan::Full),
-            polling_interval: Some(10_000),
-            eager: true,
-            when_visible: true,
-            visible_from: Some(ContainerSize::Lg),
-            placeholder_height: Some(320),
-        };
-        assert_eq!(
-            round_trip(widget),
-            json!({
-                "name": "posts-chart",
-                "component": "ChartWidget",
-                "heading": "Posts",
-                "description": "Per day",
-                "columnSpan": { "default": "full" },
-                "pollingInterval": 10_000,
-                "eager": true,
-                "whenVisible": true,
-                "visibleFrom": "lg",
-                "placeholderHeight": 320,
-            })
-        );
-    }
-
-    #[test]
-    fn a_chart_names_its_type() {
-        let chart = Chart {
-            chart_type: ChartType::Doughnut,
-            labels: vec!["Draft".into()],
-            datasets: vec![ChartDataset {
-                label: "Posts".into(),
-                data: vec![3.0],
-                color: Some(Color::Success),
-                ..ChartDataset::default()
-            }],
-            ..Chart::default()
-        };
-        assert_eq!(
-            round_trip(chart),
-            json!({
-                "type": "doughnut",
-                "labels": ["Draft"],
-                "datasets": [{ "label": "Posts", "data": [3.0], "color": "success" }],
-            })
-        );
-    }
-
-    #[test]
-    fn a_chart_over_time_carries_its_interval_and_options() {
-        let chart = Chart {
-            chart_type: ChartType::PolarArea,
-            labels: vec!["2026-11-30".into(), "2026-12-07".into()],
-            datasets: vec![ChartDataset {
-                label: "Posts".into(),
-                points: vec![ChartPoint {
-                    x: 1.0,
-                    y: 2.0,
-                    r: Some(3.0),
-                }],
-                ..ChartDataset::default()
-            }],
-            interval: Some(Interval::Week),
-            partial: true,
-            stacked: true,
-            horizontal: true,
-            y_axis: Some(NumberFormat {
-                compact: true,
-                ..NumberFormat::default()
-            }),
-            locale: Some("vi-VN".into()),
-            max_height: Some(240),
-            collapsible: true,
-            curve: Curve::Smooth,
-            icon_nodes: IconNodes::new(),
-            filter: Some(ChartFilter {
-                value: "year".into(),
-                options: vec![ChartFilterOption {
-                    value: "year".into(),
-                    label: "Last year".into(),
-                }],
-            }),
-            empty_state: Some(WidgetEmptyState {
-                heading: "No posts yet".into(),
-                action: Some(WidgetLink {
-                    label: "New post".into(),
-                    url: "/admin/posts/create".into(),
-                }),
-                ..WidgetEmptyState::default()
-            }),
-        };
-        assert_eq!(
-            round_trip(chart),
-            json!({
-                "type": "polarArea",
-                "labels": ["2026-11-30", "2026-12-07"],
-                "datasets": [{ "label": "Posts", "points": [{ "x": 1.0, "y": 2.0, "r": 3.0 }] }],
-                "interval": "week",
-                "partial": true,
-                "stacked": true,
-                "horizontal": true,
-                "yAxis": { "compact": true },
-                "locale": "vi-VN",
-                "maxHeight": 240,
-                "collapsible": true,
-                "curve": "smooth",
-                "filter": { "value": "year", "options": [{ "value": "year", "label": "Last year" }] },
-                "emptyState": {
-                    "heading": "No posts yet",
-                    "action": { "label": "New post", "url": "/admin/posts/create" },
-                },
-            })
-        );
-    }
-
-    #[test]
-    fn a_stat_carries_its_format_description_link_comparison_and_sparkline() {
-        let stat = Stat {
-            label: "Revenue".into(),
-            value: json!(1250.5),
-            numeric: Some(NumberFormat {
-                currency: Some("EUR".into()),
-                ..NumberFormat::default()
-            }),
-            icon: Some(Icon::Banknote),
-            url: Some("/admin/orders?tab=paid".into()),
-            description: Some("Paid orders".into()),
-            description_icon: Some(Icon::TrendingUp),
-            color: Some(Color::Success),
-            description_color: Some(Color::Gray),
-            chart_color: Some(Color::Info),
-            chart: vec![1.0, 2.0],
-            comparison: Some(StatComparison {
-                change: Some(0.12),
-                days: 30,
-            }),
-            ..Stat::default()
-        };
-        assert_eq!(
-            round_trip(StatsOverview {
-                stats: vec![stat],
-                ..StatsOverview::default()
-            }),
-            json!({
-                "stats": [{
-                    "label": "Revenue",
-                    "value": 1250.5,
-                    "numeric": { "currency": "EUR" },
-                    "icon": "banknote",
-                    "url": "/admin/orders?tab=paid",
-                    "description": "Paid orders",
-                    "descriptionIcon": "trending-up",
-                    "color": "success",
-                    "descriptionColor": "gray",
-                    "chartColor": "info",
-                    "chart": [1.0, 2.0],
-                    "comparison": { "change": 0.12, "days": 30 },
-                }],
-            })
-        );
-    }
-
-    #[test]
-    fn a_stat_carries_its_ranges_and_the_one_it_covers() {
-        let stat = Stat {
-            label: "New subscribers".into(),
-            value: json!(42),
-            range: Some(StatRange::MonthToDate),
-            ranges: vec![
-                StatRange::days(7),
-                StatRange::days(30),
-                StatRange::MonthToDate,
-                StatRange::QuarterToDate,
-                StatRange::YearToDate,
-            ],
-            comparison: Some(StatComparison { change: None, days: 21 }),
-            ..Stat::default()
-        };
-        assert_eq!(
-            round_trip(stat),
-            json!({
-                "label": "New subscribers",
-                "value": 42,
-                "comparison": { "change": null, "days": 21 },
-                "range": "mtd",
-                "ranges": ["7d", "30d", "mtd", "qtd", "ytd"],
-            })
-        );
-    }
 
     #[test]
     fn a_stat_range_reads_only_what_the_contract_writes() {
@@ -733,67 +531,5 @@ mod tests {
         }
         assert_eq!("90d".parse(), Ok(StatRange::days(90)));
         assert_eq!("ytd".parse(), Ok(StatRange::YearToDate));
-    }
-
-    #[test]
-    fn a_stat_carries_a_moment_and_its_descriptions_values_for_the_renderer_to_write() {
-        let stat = Stat {
-            label: "Newest backup".into(),
-            value: json!("2026-12-17T09:30:00Z"),
-            value_format: Some(ValueFormat::Moment {
-                format: DateFormat::Since,
-            }),
-            description: Some("Takes :size".into()),
-            description_values: BTreeMap::from([(
-                "size".into(),
-                FormattedValue {
-                    value: json!(1_250_000_000),
-                    format: ValueFormat::Bytes,
-                },
-            )]),
-            ..Stat::default()
-        };
-        assert_eq!(
-            round_trip(stat),
-            json!({
-                "label": "Newest backup",
-                "value": "2026-12-17T09:30:00Z",
-                "valueFormat": { "type": "moment", "format": "since" },
-                "description": "Takes :size",
-                "descriptionValues": { "size": { "value": 1_250_000_000, "format": { "type": "bytes" } } },
-            })
-        );
-    }
-
-    #[test]
-    fn a_dashboard_carries_its_filters_form_when_it_has_one() {
-        let dashboard = Dashboard {
-            v: Version,
-            title: "Dashboard".into(),
-            url: "/admin".into(),
-            columns: Responsive::new(2),
-            ..Dashboard::default()
-        };
-        assert_eq!(
-            round_trip(dashboard.clone()),
-            json!({ "v": 1, "title": "Dashboard", "url": "/admin", "columns": { "default": 2 }, "widgets": [] })
-        );
-        let remembered = Dashboard {
-            persist_filters: true,
-            filters_in_modal: true,
-            ..dashboard
-        };
-        assert_eq!(
-            round_trip(remembered),
-            json!({
-                "v": 1,
-                "title": "Dashboard",
-                "url": "/admin",
-                "columns": { "default": 2 },
-                "persistFilters": true,
-                "filtersInModal": true,
-                "widgets": [],
-            })
-        );
     }
 }

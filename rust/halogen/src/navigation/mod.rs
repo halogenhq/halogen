@@ -10,7 +10,7 @@ mod user_menu;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-pub(crate) use self::badges::{badges_prop, has_badges};
+pub(crate) use self::badges::{badges_prop, has_badges, shown as shown_badge};
 use self::build::{creatable_resources, navigation};
 pub(crate) use self::build::{has_place, problems};
 pub(crate) use self::items::BoxUrl;

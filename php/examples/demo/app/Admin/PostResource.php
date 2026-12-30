@@ -410,7 +410,7 @@ class PostResource extends Resource
                         IconEntry::boolean($post->published)->size(IconSize::Sm),
                         TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),
                         TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
-                        TextEntry::make($post->fee)->money('VND')->placeholder(__('No fee'))->visibleFor('viewFee'),
+                        TextEntry::make($post->fee)->money('VND')->locale('vi-VN')->placeholder(__('No fee'))->visibleFor('viewFee'),
                     ]),
                     Section::make(__('Details'))->columns(['default' => 2])->schema([
                         TextEntry::relationship($post->user->name)->label(__('Author'))->avatar()->suffixAction(ChangeAuthor::class)->columnSpanFull(),

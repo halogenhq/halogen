@@ -10,10 +10,7 @@ homepage.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-include = ["/src", "/resources", "/README.md", "/LICENSE.md"]
-
-[lints]
-workspace = true
+include = ["/src", "/resources", "/docs", "/README.md", "/LICENSE.md"]
 
 [features]
 default = ["xlsx", "generators", "passkeys", "phone"]
@@ -35,7 +32,7 @@ search = ["laravel-rust/search"]
 testing = ["dep:p256", "dep:serde_cbor_2"]
 
 [dependencies]
-halogen-macros = { path = "../halogen-macros", version = "=0.9.0-dev.0" }
+halogen-macros = { path = "../halogen-macros", version = "=0.10.0-dev.0" }
 halogen-schema.workspace = true
 # `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
 # feature completes it, so Halogen names no driver.

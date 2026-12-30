@@ -486,7 +486,7 @@ func (r *request) build(root string, last *contract.Page, renderer string, captu
 	case len(r.Files) > 0:
 		form := multipart.NewWriter(&body)
 		for _, key := range slices.Sorted(maps.Keys(r.Form)) {
-			if err := form.WriteField(key, text(r.Form[key])); err != nil {
+			if err := form.WriteField(key, filled(text(r.Form[key]), captured)); err != nil {
 				return nil, err
 			}
 		}
@@ -511,7 +511,7 @@ func (r *request) build(root string, last *contract.Page, renderer string, captu
 	case r.Form != nil:
 		values := url.Values{}
 		for key, value := range r.Form {
-			values.Set(key, text(value))
+			values.Set(key, filled(text(value), captured))
 		}
 		body.WriteString(values.Encode())
 		contentType = "application/x-www-form-urlencoded"
@@ -565,7 +565,7 @@ func (r *request) build(root string, last *contract.Page, renderer string, captu
 type expected struct {
 	Status    int            `json:"status"`
 	Headers   map[string]any `json:"headers,omitzero"`
-	Redirect  *string        `json:"redirect,omitzero"`
+	Redirect  any            `json:"redirect,omitzero"`
 	Component *string        `json:"component,omitzero"`
 	Props     jsontext.Value `json:"props,omitzero"`
 	Flash     jsontext.Value `json:"flash,omitzero"`
@@ -625,6 +625,18 @@ func checkDrawings(answer any, what string, problems *[]string) {
 	}
 }
 
+func readRedirect(location string) map[string]any {
+	address, query, _ := strings.Cut(location, "?")
+	parameters := map[string]any{}
+	if parsed, err := url.ParseQuery(query); err == nil {
+		for name := range parsed {
+			parameters[name] = parsed.Get(name)
+		}
+	}
+
+	return map[string]any{"url": address, "query": parameters}
+}
+
 func (e expected) check(r *request, response *webtest.Response, captured map[string]any) ([]string, *contract.Page) {
 	var problems []string
 	if response.Status != e.Status {
@@ -651,15 +663,20 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 			capture(want, response.Header.Get(name), captured)
 		}
 	}
-	if e.Redirect != nil {
+	switch want := e.Redirect.(type) {
+	case string:
 		location := response.Header.Get("Location")
 		relative := location
 		if parsed, err := url.Parse(location); err == nil && parsed.IsAbs() {
 			relative = parsed.RequestURI()
 		}
-		if relative != *e.Redirect && location != *e.Redirect {
-			problems = append(problems, fmt.Sprintf("the redirect is to %q, not %q", location, *e.Redirect))
+		if relative != want && location != want {
+			problems = append(problems, fmt.Sprintf("the redirect is to %q, not %q", location, want))
 		}
+	case map[string]any:
+		location := readRedirect(response.Header.Get("Location"))
+		match(want, location, "redirect", &problems)
+		capture(want, location, captured)
 	}
 	if e.JSON != nil {
 		want, _ := contract.Decode(e.JSON)

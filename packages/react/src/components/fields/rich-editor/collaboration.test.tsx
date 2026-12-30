@@ -2,6 +2,7 @@
 import type { Component, Resource, RichEditor } from '@halogenhq/core';
 import { COLLABORATION_UPDATED } from '@halogenhq/core';
 import { fromBase64, toBase64 } from '@halogenhq/core/collaboration';
+import type { LiveFields } from '@halogenhq/core/realtime';
 import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { generateJSON, getSchema } from '@tiptap/core';
@@ -11,7 +12,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { RichEditorField as BareRichEditorField } from '@/components/fields/rich-editor';
-import { LiveFieldsContext, type LiveFields } from '@/components/presence-avatars';
+import { LiveFieldsContext } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
 import { realtime } from '@/lib/realtime';
 import { english } from '@/test/catalog';

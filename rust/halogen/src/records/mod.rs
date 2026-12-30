@@ -451,6 +451,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         } else {
             Map::new()
         };
+        let names_itself = self.resource().identity().has_own_title();
         let records = index
             .records
             .get("data")
@@ -463,11 +464,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     .get(&declared.record_route_key_name)
                     .and_then(text)
                     .unwrap_or_default();
-                let computed = row.remove(RECORD_TITLE).filter(|_| kept_out.is_empty());
-                let title = computed.or_else(|| {
-                    let attribute = declared.record_title_attribute.as_deref()?;
-                    row.get(attribute).filter(|_| !kept_out.holds(attribute)).cloned()
-                });
+                let attribute = declared
+                    .record_title_attribute
+                    .as_deref()
+                    .filter(|attribute| !kept_out.holds(attribute));
+                let computed = row
+                    .remove(RECORD_TITLE)
+                    .filter(|_| kept_out.is_empty() || (!names_itself && attribute.is_some()));
+                let title = computed.or_else(|| row.get(attribute?).cloned());
                 ListedRecord {
                     version: index.record_versions.get(&key).cloned(),
                     key,
@@ -1647,12 +1651,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     }
 
     fn input(&self, values: Map<String, Value>, schema: &Value) -> laravel::Result<Map<String, Value>> {
-        if let Some(values) = self.exposure().form_values(values.clone()) {
-            return values;
-        }
+        // A host's own input may take any member, which its schema then leaves open.
+        let is_open =
+            self.exposure().input_schema().is_some() && schema.get("additionalProperties") != Some(&false.into());
         let properties = schema.get("properties").and_then(Value::as_object);
         let mut invalid = InvalidInput::new();
-        for name in values.keys() {
+        for name in values.keys().filter(|_| !is_open) {
             if !properties.is_some_and(|properties| properties.contains_key(name)) {
                 let fields = offered::names("fields", properties.into_iter().flat_map(Map::keys));
                 invalid.add(
@@ -1661,11 +1665,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 );
             }
         }
-        if invalid.is_empty() {
-            Ok(values)
-        } else {
-            Err(invalid.into())
+        if !invalid.is_empty() {
+            return Err(invalid.into());
         }
+        self.exposure().form_values(values.clone()).unwrap_or(Ok(values))
     }
 }
 

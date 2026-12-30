@@ -64,7 +64,7 @@ final class Infolist
     /** @internal */
     public function toSchema(ShownForm $shown): Schema
     {
-        $isTranslatable = array_any($this->entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable && $entry->isSeen($shown));
+        $isTranslatable = array_any($this->entries, fn (Entry $entry): bool => ($entry instanceof TextEntry && $entry->isTranslatable || Translations::current()->translatesRelated($entry->column)) && $entry->isSeen($shown));
 
         return new Schema(
             columns: $this->columns ?? new Map(['default' => 1, 'md' => 2]),

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formPage, type Field } from './form-page';
 import { click, find, focus, get, labelled, press, said, settle, type } from './harness';
 import type { Mount } from './scene';
@@ -14,13 +14,9 @@ const recovery = {
     children: [text('recovery_code', 'Recovery code'), text('hint', 'Hint')],
 };
 const tabs: Field = { component: 'Tabs', children: [profile, recovery] };
-const wizard: Field = {
-    component: 'Wizard',
-    children: [
-        { component: 'Step', key: 'post', label: 'Post', children: [text('post_id', 'Post')] },
-        { component: 'Step', key: 'comment', label: 'Comment', children: [text('body', 'Body')] },
-    ],
-};
+const postStep = { component: 'Step', key: 'post', label: 'Post', children: [text('post_id', 'Post')] };
+const commentStep = { component: 'Step', key: 'comment', label: 'Comment', children: [text('body', 'Body')] };
+const wizard: Field = { component: 'Wizard', children: [postStep, commentStep] };
 
 const isSelected = (tab: HTMLElement) => tab.getAttribute('aria-selected') === 'true';
 
@@ -29,8 +25,8 @@ export type LayoutsOptions = {
     mount: Mount;
 };
 
-// Registers a Vitest test for each part of a form that holds its fields apart: its tabs, its wizard's steps and its
-// table of contents. The suite fails as `runCorpus` does, on a console error or an axe violation.
+// Registers a Vitest test for each part of a form that holds its fields apart: its tabs, its wizard's steps, its
+// sections, its fused groups and its table of contents. The suite fails as `runCorpus` does, on a console error or an axe violation.
 export function runLayouts({ mount }: LayoutsOptions): void {
     describe('a form in parts', { timeout: 20_000 }, () => {
         const form = formPage(mount);
@@ -178,6 +174,29 @@ export function runLayouts({ mount }: LayoutsOptions): void {
                 expect(await form.saved()).toMatchObject({ post_id: '7', body: 'First!' });
             });
 
+            it("takes the values that the server's check of a step sets, before it opens the next one", async () => {
+                await form.show([wizard]);
+                await type(await get('textbox', 'Post'), '7');
+                const patch = encodeURIComponent(JSON.stringify({ state: { body: 'Re: Async traits' } }));
+                vi.mocked(globalThis.fetch).mockImplementationOnce(async () => {
+                    const valid = { Precognition: 'true', 'Precognition-Success': 'true' };
+                    return new Response(null, { status: 204, headers: { ...valid, 'Halogen-Form-State': patch } });
+                });
+                await next();
+                expect((await get<HTMLInputElement>('textbox', 'Body')).value).toBe('Re: Async traits');
+            });
+
+            it('moves freely between the steps of a locked record, which it neither validates nor saves', async () => {
+                await form.show([wizard], {
+                    record: { post_id: '7', body: 'First!' },
+                    resource: { form: { columns: {}, components: [], locked: true } },
+                });
+                await next();
+                await get('textbox', 'Body');
+                expect(form.validations).toEqual([]);
+                expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+            });
+
             it('gives the focus to the step that opens as its button leaves, in either direction', async () => {
                 await form.show([wizard]);
                 await focus(await get('button', 'Next'));
@@ -206,6 +225,35 @@ export function runLayouts({ mount }: LayoutsOptions): void {
                 await get('textbox', 'Post');
             });
 
+            it('leaves the focus alone as the server refuses a field on its own, with no Next pressed', async () => {
+                const live = { ...postStep, children: [{ ...text('post_id', 'Post'), liveValidation: true }] };
+                await form.show([{ ...wizard, children: [live, commentStep] }]);
+                const post = await get('textbox', 'Post');
+                await focus(post);
+                await type(post, '7');
+                answer(422, { message: 'Gone.', errors: { post_id: ['The post is gone.'] } });
+                const button = await get('button', 'Next');
+                button.focus();
+                await find({ text: 'The post is gone.' });
+                await settle();
+                expect(document.activeElement).toBe(button);
+            });
+
+            it.each([390, 1280])('puts its main button before Back in a window of %i px', async (width) => {
+                const window = vi.spyOn(globalThis, 'innerWidth', 'get').mockReturnValue(width);
+                try {
+                    await form.show([{ ...wizard, startStep: 'comment' }]);
+                    const back = await get('button', 'Back');
+                    const create = await get('button', 'Create');
+                    expect(create.compareDocumentPosition(back)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+                    expect(create.closest('[data-sticky-action-bar]') !== null, "a phone's bar holds it").toBe(
+                        width < 768,
+                    );
+                } finally {
+                    window.mockRestore();
+                }
+            });
+
             it('opens the first step with errors as a save fails on other steps only', async () => {
                 await form.show([wizard], { props: { page: { url: '/admin/posts/create?step=comment' } } });
                 await get('textbox', 'Body');
@@ -229,6 +277,42 @@ export function runLayouts({ mount }: LayoutsOptions): void {
                 expect(screen.queryByRole('textbox', { name: 'Body' })).toBeNull();
                 await press(comment, 'Home');
                 expect(document.activeElement).toBe(post);
+                await press(post, 'ArrowLeft');
+                expect(document.activeElement).toBe(post);
+            });
+
+            it('swaps the arrows of its steps right to left', async () => {
+                document.documentElement.dir = 'rtl';
+                try {
+                    await form.show([wizard]);
+                    const [post, comment] = (await steps()).getAllByRole('button');
+                    await focus(post);
+                    await press(post, 'ArrowLeft');
+                    expect(document.activeElement).toBe(comment);
+                    await press(comment, 'ArrowRight');
+                    expect(document.activeElement).toBe(post);
+                } finally {
+                    document.documentElement.removeAttribute('dir');
+                }
+            });
+
+            it('names each step by its place or that it is completed, its label, its description and its errors', async () => {
+                const children = [{ ...postStep, description: 'What it answers' }, commentStep];
+                await form.show([{ ...wizard, children }]);
+                const row = await steps();
+                expect(within(row.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+                row.getByRole('button', { name: /^1\s*Post\s*What it answers$/, current: 'step' });
+                row.getByRole('button', { name: /^2\s*Comment$/, current: false });
+                await type(await get('textbox', 'Post'), '7');
+                await next();
+                await get('textbox', 'Body');
+                row.getByRole('button', { name: /^Completed\s*Post\s*What it answers$/, current: false });
+                const open = row.getByRole('button', { name: /^2\s*Comment$/, current: 'step' });
+                expect(open.hasAttribute('aria-disabled')).toBe(false);
+                await form.refused({ post_id: 'Required.' });
+                await get('textbox', 'Post');
+                row.getByRole('button', { name: /^1\s*Post\s*What it answers\s*1 error$/, current: 'step' });
+                await form.audit();
             });
 
             it('starts on its start step, names its submit button, and opens any step where it is skippable', async () => {
@@ -249,9 +333,57 @@ export function runLayouts({ mount }: LayoutsOptions): void {
             });
         });
 
+        describe('has sections, which', () => {
+            it('sit a level down inside another, and hide what they hold from a toggle, which a save still sends', async () => {
+                const embargo = {
+                    component: 'Section',
+                    heading: 'Embargo',
+                    collapsible: true,
+                    children: [text('until', 'Until')],
+                };
+                const publishing = { component: 'Section', heading: 'Publishing', children: [embargo] };
+                await form.show([publishing], { record: { until: '2027' } });
+                const outer = within(await get('group', 'Publishing'));
+                outer.getByRole('heading', { name: 'Publishing', level: 2 });
+                outer.getByRole('heading', { name: 'Embargo', level: 3 });
+                const toggle = await get('button', 'Embargo');
+                expect(toggle.getAttribute('aria-expanded')).toBe('true');
+                await type(await get('textbox', 'Until'), '2028');
+                await click(toggle);
+                expect(toggle.getAttribute('aria-expanded')).toBe('false');
+                await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Until' })).toBeNull());
+                await form.audit();
+                expect(await form.saved()).toEqual({ until: '2028' });
+            });
+        });
+
+        describe('has a fused group, which', () => {
+            const place: Field = {
+                component: 'FusedGroup',
+                label: 'Postal code and city',
+                columns: { default: 1, md: 2 },
+                children: [text('postal_code', 'Postal code'), text('city', 'City')],
+            };
+
+            it('names its fields under its legend, and shows one dash on the View page once all are empty', async () => {
+                await form.show([place]);
+                const group = within(await get('group', 'Postal code and city'));
+                await group.findByRole('textbox', { name: 'City' });
+                await group.findByRole('textbox', { name: 'Postal code' });
+                await form.audit();
+                const viewed = async (record: Record<string, unknown>) => {
+                    await form.clear();
+                    await form.show([place], { page: 'view', record });
+                    return said(await get('group', 'Postal code and city'));
+                };
+                expect(await viewed({ postal_code: null, city: '' })).toMatch(/^Postal code and city ?— ?Empty$/);
+                expect(await viewed({ postal_code: null, city: 'Hanoi' })).toContain('Hanoi');
+            });
+        });
+
         describe('has a table of contents, which', () => {
-            it('marks the section in view as the page scrolls', async () => {
-                const sections = ['Story', 'Billing\naddress'].map((heading, index) => ({
+            const contents = async (...headings: string[]) => {
+                const sections = headings.map((heading, index) => ({
                     component: 'Section',
                     heading,
                     children: [text(`note_${index}`, `Note ${index}`)],
@@ -259,24 +391,68 @@ export function runLayouts({ mount }: LayoutsOptions): void {
                 const columns = { default: 1 };
                 await form.show(sections, { resource: { form: { columns, components: [], tableOfContents: true } } });
                 const links = within(await get('navigation', 'Contents')).getAllByRole('link');
-                // Each section's top on screen, which the page's scroll moves.
-                const scroll = async (...tops: number[]) => {
-                    for (const [index, link] of links.entries()) {
-                        const section = document.getElementById(
-                            decodeURIComponent(link.getAttribute('href')!.slice(1)),
-                        )!;
-                        section.getBoundingClientRect = () => ({ top: tops[index] }) as DOMRect;
-                    }
-                    fireEvent.scroll(window);
-                    await new Promise(requestAnimationFrame);
-                    await settle();
+                return {
+                    links,
+                    // Each section's top on screen, which the page's scroll moves; the bars end 100 px down.
+                    async scroll(...tops: number[]) {
+                        for (const [index, link] of links.entries()) {
+                            const id = decodeURIComponent(link.getAttribute('href')!.slice(1));
+                            document.getElementById(id)!.getBoundingClientRect = () =>
+                                ({ top: tops[index] }) as DOMRect;
+                        }
+                        fireEvent.scroll(window);
+                        await new Promise(requestAnimationFrame);
+                        await settle();
+                    },
+                    current: () => links.filter((link) => link.getAttribute('aria-current') === 'location').map(said),
                 };
-                const current = () =>
-                    links.filter((link) => link.getAttribute('aria-current') === 'location').map(said);
-                await scroll(150, 950);
+            };
+            // How far down the page is, and whether that is its foot.
+            const at = (scrollY: number, foot = false) => {
+                Object.defineProperty(window, 'scrollY', { configurable: true, value: scrollY });
+                const scrollHeight = foot ? scrollY + window.innerHeight : 5000;
+                Object.defineProperty(document.documentElement, 'scrollHeight', {
+                    configurable: true,
+                    value: scrollHeight,
+                });
+            };
+            beforeEach(() => {
+                document.documentElement.style.scrollPaddingTop = '100px';
+                at(0);
+            });
+            afterEach(() => {
+                document.documentElement.style.scrollPaddingTop = '';
+                Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+                Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+            });
+
+            it('gives sections of one heading one link', async () => {
+                const { links } = await contents('Content', 'Billing\naddress', 'Content');
+                expect(links.map(said)).toEqual(['Content', 'Billing address']);
+            });
+
+            it('marks the last section that reached the bars, and the last of all at the foot of the page', async () => {
+                const { scroll, current } = await contents('Story', 'Billing\naddress', 'Search');
+                await scroll(150, 950, 1500);
                 expect(current()).toEqual(['Story']);
-                await scroll(-800, 0);
+                at(900);
+                // The end of the first still shows under the bars, and the next starts right under them.
+                await scroll(-800, 100, 700);
                 expect(current()).toEqual(['Billing address']);
+                at(2156, true);
+                await scroll(-1700, -10, 670);
+                expect(current()).toEqual(['Search']);
+            });
+
+            it('marks the one whose link the user followed, until they scroll on their own', async () => {
+                const { links, scroll, current } = await contents('Story', 'Publishing', 'Search');
+                at(2156, true);
+                fireEvent.click(links[1]);
+                await scroll(-1100, 320, 850);
+                expect(current(), 'though the foot keeps it from the bars').toEqual(['Publishing']);
+                fireEvent.wheel(window);
+                await scroll(-1100, 320, 850);
+                expect(current()).toEqual(['Search']);
             });
         });
     });

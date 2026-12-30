@@ -1,17 +1,14 @@
 import {
     formDraftKey,
     failed,
-    isBuiltin,
     listOf,
     recordKey,
     recordUrl,
     rememberDraft,
     resourceCacheTag,
     restoreDraft,
-    shownFields,
     withList,
     type ActionsEndpoint,
-    type Component,
     type FileDetailsByPath,
     type FileUrls,
     type FormEndpoint,
@@ -22,9 +19,12 @@ import {
     type Resource,
     type ResourceRecord,
     type SaveButton,
+    hasWizard,
 } from '@halogenhq/core';
 import { fieldOf, focusError } from '@halogenhq/core/form-control';
-import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
+import { collaborativeFields } from '@halogenhq/core/form-session';
+import { cardsWidth, isOneCard, formWidth } from '@halogenhq/core/page-cards';
+import type { LiveFields } from '@halogenhq/core/realtime';
 import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
@@ -33,8 +33,8 @@ import { SaveButtons } from '@/components/form/save-buttons';
 import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
 import { FormCard } from '@/components/patterns/form-card';
-import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
-import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
+import { WizardActions } from '@/components/layouts/wizard-actions';
+import { LiveFieldsContext, RecordPresence } from '@/components/presence-avatars';
 import { RecordChangedBanner } from '@/components/record-changed-banner';
 import { SuggestionsBanner, useFormOffer } from '@/components/form/suggestions';
 import { RenderHook } from '@/components/render-hook';
@@ -49,7 +49,6 @@ import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -417,11 +416,5 @@ function DraftedForm({
                 )}
             </Suspense>
         </form>
-    );
-}
-
-function collaborativeFields(components: Component[]): string[] {
-    return shownFields(components, 'edit').flatMap((field) =>
-        isBuiltin(field) && field.component === 'RichEditor' && field.collaborative ? [field.name] : [],
     );
 }

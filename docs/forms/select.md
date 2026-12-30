@@ -1,16 +1,6 @@
 ---
 title: Select
 description: Let your team choose one or more options from a list.
-type: reference
-related:
-  - forms/relationship-select
-  - forms/checkbox-list
-  - forms/conditional-fields
-  - forms/validation
-filament: Select
-api:
-  rust: halogen::form::Select
-  go: halogenhq.dev/halogen/form.Select
 ---
 
 ## Introduction
@@ -183,6 +173,30 @@ To depend on several fields, pass their columns after the function. It receives 
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/dependent-fields]{meta='title="app/Admin/OrderResource.php"'}
 
+### Depending on the form around an item
+
+A select in an item of a [repeater](repeater.md) or a [builder](builder.md) may depend on a field of the form around it. :rust[Pass the column to `outer_field`]:go[Pass the pointer from the function of that form]:php[Pass the column to the `outerField` function]. Here each address offers the cities of the customer's country:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/dependent-outer-field]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/select/admin/regions.go#forms/select/dependent-outer-field]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/select.php#forms/select/dependent-outer-field]{meta='title="app/Admin/CustomerResource.php"'}
+
+When the user changes the country, every address loads its cities again and clears a city that isn't among them. When the form is saved, the server checks each city against the country that is saved with it.
+
+:::rust
+You may put `outer_field` in a tuple beside the item's own columns.
+:::
+
+:::go
+You may pass pointers of the item and of the form around it together.
+:::
+
+:::php
+You may pass columns of the item and `outerField` together.
+:::
+
 ## Selecting multiple options
 
 If your column stores a list, your team may choose several options. Use the :rust[`multiple`]:go[`Multiple`]:php[`multiple`] method:
@@ -302,7 +316,7 @@ You may show an icon beside each option. If your [enum has icons](../resources/e
 :::
 
 :::php
-You may show an icon beside each option by passing the icons by value to the `icons` method. An [enum with icons](../resources/enums.md#choosing-the-icons) shows them without this call:
+You may show an icon beside each option by passing the icons by value to the `icons` method. An [enum with icons](../resources/enums.md#choosing-the-icons) shows them without this call, and `withoutIcons` leaves them out:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs" preview="An open Status select with an icon before each status."'}
@@ -390,7 +404,7 @@ A select also has the [methods that all fields share](fields.md).
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Change the 500-value processing limit. |
 | Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | `distinctSiblingOptions` | Disable choices taken by siblings and reject duplicates. |
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | `searchable`, `searchDebounce` | Filter labels or set the delay before a search. |
-| Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | `descriptions`, `icons` | Explain or illustrate choices. |
+| Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | `descriptions`, `icons`, `withoutIcons` | Explain or illustrate choices. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | `disabledOptionsUsing`, `disabledOptions` | Show options the user can't select or save. |
 | Empty message | `empty_message` | `EmptyMessage` | `emptyMessage` | Set the text shown when there is nothing to choose. |
 | Clearing | `without_selectable_placeholder` | `WithoutSelectablePlaceholder` | `withoutSelectablePlaceholder` | Remove the empty choice and clear button. |

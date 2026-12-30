@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 
 	"halogenhq.dev/halogen/internal/accountflows"
@@ -25,6 +26,8 @@ type tableView struct {
 	table *bind.Table
 	// What a program's access keeps out, or nil.
 	without *bind.KeptOut
+	// Whether several tenants may reach a record of the list.
+	spansTenants bool
 }
 
 // A userTable is a table as its viewer sees it, which every read of its records shares.
@@ -45,7 +48,7 @@ var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*use
 	if err != nil {
 		return nil, err
 	}
-	list = searchedWithoutTrash(ctx, list)
+	list = list.Showing(ctx, func(column bind.RelatedColumn) *db.Query { return shownRows(ctx, column, view.spansTenants) })
 	seen := &userTable{list: list, hidden: hidden, withheld: list.Withheld(hidden)}
 	seen.settings = seen.withheld.Table(view.table.Schema)
 	if expansion := view.table.Expansion; expansion != nil {
@@ -94,17 +97,11 @@ type declaration struct {
 	saveButtons                   []bind.SaveButton
 	export                        *bind.Exporter
 	imports                       *bind.Importer
-	// What shows in the request's content locale, or names its content locales: the table's translatable columns,
-	// which an export writes for each locale too, the infolist's translatable entries, the filters whose options are
-	// the content locales, and the import's translatable columns.
-	translatedColumns                    []string
-	translatedInfolist, translatedImport bool
-	localeFilters                        []string
-}
-
-// Whether a part of the schema names the panel's content locales.
-func (d declaration) namesLocales() bool {
-	return len(d.translatedColumns) > 0 || d.translatedInfolist || d.translatedImport || len(d.localeFilters) > 0
+	// What names the request's content locales: the table's translatable columns, which an export writes for each
+	// locale, the filters whose options are the content locales, and the import's translatable columns.
+	translatedColumns []string
+	translatedImport  bool
+	localeFilters     []string
 }
 
 // The content locales of the request that locales names, if any.
@@ -117,14 +114,15 @@ func available(locales *schema.FormLocales) []schema.ContentLocale {
 }
 
 // The parts of the schema that name the content locales name those of the request.
-func (d declaration) inLocales(declared schema.Resource, locales *schema.FormLocales) (schema.Resource, error) {
+func (d declaration) inLocales(declared schema.Resource, answer *schemaAnswer) (schema.Resource, error) {
+	locales := answer.Locales
 	if locales == nil {
 		return declared, nil
 	}
-	if len(d.translatedColumns) > 0 {
+	if answer.TranslatedTable {
 		declared.Table.Locales = locales
 	}
-	if d.translatedInfolist && declared.Infolist != nil {
+	if answer.TranslatedInfolist && declared.Infolist != nil {
 		infolist := *declared.Infolist
 		infolist.Locales = locales
 		declared.Infolist = &infolist
@@ -240,6 +238,9 @@ type schemaAnswer struct {
 	Form          formAnswer    `json:"form"`
 	// The panel's content locales as the request labels them, for a table, an infolist or a filter that names them.
 	Locales *schema.FormLocales `json:"locales,omitzero"`
+	// Whether the table and the infolist show a text in the request's content locale.
+	TranslatedTable    bool `json:"translatedTable,omitzero"`
+	TranslatedInfolist bool `json:"translatedInfolist,omitzero"`
 
 	declaration declaration
 	revision    string
@@ -316,8 +317,10 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 		if answer.Infolist, err = bind.ResolveInfolistAccess(ctx, infolist); err != nil {
 			return nil, err
 		}
+		answer.TranslatedInfolist = infolist.ShowsTranslations(ctx, answer.Infolist.Hidden)
 	}
-	if locales, ok := bind.ContentLocalesOf(ctx); ok && d.namesLocales() {
+	answer.TranslatedTable = table.list.ShowsTranslations(ctx)
+	if locales, ok := bind.ContentLocalesOf(ctx); ok && (answer.TranslatedTable || answer.TranslatedInfolist || d.translatedImport || len(d.localeFilters) > 0) {
 		answer.Locales = &locales
 	}
 	panel, _ := ctx.Value(panelKey{}).(*panel)
@@ -334,10 +337,10 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 		answer.Added.RecordActions, answer.Added.ToolbarActions = nil, nil
 		return answer, nil
 	}
-	if answer.RecordActions, err = answerActions(ctx, d.recordActions); err != nil {
+	if answer.RecordActions, err = answerActions(grantingModals(ctx), d.recordActions); err != nil {
 		return nil, err
 	}
-	if answer.ToolbarActions, err = answerActions(ctx, d.toolbarActions); err != nil {
+	if answer.ToolbarActions, err = answerActions(grantingModals(ctx), d.toolbarActions); err != nil {
 		return nil, err
 	}
 	if answer.Unordered, err = view.resource.isUnordered(ctx); err != nil {
@@ -447,7 +450,7 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	if declared.Infolist, err = d.infolistFor(answer.Infolist); err != nil {
 		return schema.Resource{}, err
 	}
-	if declared, err = d.inLocales(declared, answer.Locales); err != nil {
+	if declared, err = d.inLocales(declared, answer); err != nil {
 		return schema.Resource{}, err
 	}
 	if answer.Guest {
@@ -501,8 +504,6 @@ type formAnswer struct {
 	Adjusted bind.Adjusted             `json:"adjusted"`
 	Access   bind.Access               `json:"access"`
 	Defaults map[string]jsontext.Value `json:"defaults,omitempty"`
-	// The modals of the relationship selects, on their components.
-	Grants bind.Adjusted `json:"grants,omitzero"`
 	// The panel's content locales as the request labels them, for a form with a translatable field.
 	Locales *schema.FormLocales `json:"locales,omitzero"`
 	// The save buttons that the user's abilities allow, before Access.
@@ -516,7 +517,7 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	if answer.Access, err = resource.fieldAccess(ctx); err != nil {
 		return formAnswer{}, err
 	}
-	if answer.Adjusted, err = bind.ResolveAdjustments(ctx, d.adjustments); err != nil {
+	if answer.Adjusted, err = bind.ResolveAdjustments(grantingModals(ctx), d.adjustments); err != nil {
 		return formAnswer{}, err
 	}
 	if answer.Defaults, err = bind.ResolveDefaults(ctx, d.inputs); err != nil {
@@ -528,33 +529,13 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(bind.Translatable(d.inputs)) > 0 {
 		answer.Locales = &locales
 	}
-	var grants []bind.Adjustment
-	for _, adjustment := range d.adjustments {
-		if adjustment.Select == nil {
-			continue
-		}
-		modals, err := resource.selectModals(ctx, answer.Access, *adjustment.Select)
-		if err != nil {
-			return formAnswer{}, err
-		}
-		granted := make(map[string]bind.SelectModals, len(modals))
-		for kind, of := range modals {
-			granted[kind] = of.grant
-		}
-		grants = append(grants, bind.Adjustment{Path: adjustment.Path, Props: func(context.Context) (map[string]any, error) { return bind.ModalProps(granted), nil }})
-	}
-	answer.Grants, err = bind.ResolveAdjustments(ctx, grants)
 
-	return answer, err
+	return answer, nil
 }
 
 func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
-	// The components that an adjustment drops would move the others from their places.
-	form, err := a.Grants.Form(declared)
+	form, err := a.Adjusted.Form(declared)
 	if err != nil {
-		return schema.Form{}, err
-	}
-	if form, err = a.Adjusted.Form(form); err != nil {
 		return schema.Form{}, err
 	}
 	form = bind.Fill(a.Access.Form(form), a.Defaults)
@@ -564,7 +545,7 @@ func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
 }
 
 func (a formAnswer) locked(inputs []bind.Input) formAnswer {
-	a.Access, a.Grants, a.SaveButtons = a.Access.LockAll(inputs), bind.Adjusted{}, nil
+	a.Access, a.SaveButtons = a.Access.LockAll(inputs), nil
 
 	return a
 }
@@ -680,8 +661,7 @@ func (r *resource) declaration() declaration {
 		tableAdjustments: r.resolved.list.Adjustments, unshownSearch: r.resolved.list.UnshownSearch, adjustments: r.resolved.adjustments, inputs: r.resolved.inputs, saveButtons: r.resolved.saveButtons,
 		export: r.resolved.export, imports: r.resolved.imports,
 		translatedColumns: r.resolved.list.Translatable, localeFilters: r.resolved.list.LocaleFilters(),
-		translatedInfolist: r.resolved.entries.infolist != nil && len(r.resolved.entries.infolist.Translatable()) > 0,
-		translatedImport:   r.resolved.imports != nil && slices.ContainsFunc(r.resolved.imports.Columns, func(column bind.ImportColumn) bool { return column.Translatable }),
+		translatedImport: r.resolved.imports != nil && slices.ContainsFunc(r.resolved.imports.Columns, func(column bind.ImportColumn) bool { return column.Translatable }),
 	}
 }
 
@@ -690,7 +670,7 @@ func (r *resource) schemaRevision() string {
 }
 
 func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf(ctx, r.users), r.listIn(ctx), r.keptOut(ctx)})
+	return userTables(ctx, tableView{viewerOf(ctx, r.users), r.listIn(ctx), r.keptOut(ctx), r.spansTenants()})
 }
 
 func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {

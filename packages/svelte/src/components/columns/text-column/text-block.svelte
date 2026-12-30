@@ -2,6 +2,7 @@
     import { cellState, inCurrency, type ResourceRecord, type TextColumn } from '@halogenhq/core';
     import { fallbackLocale } from '@halogenhq/core/content-locales';
     import { formatDate } from '@halogenhq/core/formatted-date';
+    import type { TextFormat } from '@halogenhq/core/value-look';
     import CellLink, { type CellLinkSnippet } from '@/components/columns/cell-link.svelte';
     import ValueTip from '@/components/columns/value-tip.svelte';
     import { Button } from '@/components/patterns/button';
@@ -10,7 +11,7 @@
     import { cn } from '@/lib/cn';
     import { useFormattingLocale, useTimeZone } from '@/lib/format';
     import { useTranslator } from '@/lib/i18n';
-    import { CELL_DESCRIPTION, CELL_ITEMS, useRecords, type TextFormat } from './text';
+    import { CELL_DESCRIPTION, CELL_ITEMS, useRecords } from './text';
     import TextContent from './text-content.svelte';
 
     // A text cell's value with its link, its tooltip and its card, over its description and its list's button.

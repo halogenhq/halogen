@@ -1,17 +1,6 @@
 ---
 title: Custom Components
 description: Draw your own field, column, entry, filter or layout, and let Halogen validate and save its value.
-type: how-to
-api:
-  rust: halogen::custom
-  go: halogenhq.dev/halogen/form.CustomField
-  php: Halogen\Form\CustomField
-related:
-  - customization/panel-controls
-  - customization/custom-elements
-  - customization/render-hooks
-  - forms/fields
-  - plugins/build-a-plugin
 ---
 
 ## Introduction
@@ -618,6 +607,14 @@ If your type has settings that may be wrong, return a message for each problem f
 ## Testing the component
 
 You may test that the props match the JSON Schema, so that both halves of your component stay the same. Use :rust[`assert_custom_props`, as shown in [Testing plugins](../testing/plugins-and-apis.md).]:go[`halogentest.AssertCustomProps`, as shown in [Testing plugins](../testing/plugins-and-apis.md).]:php[`assertCustomProps` on a page that shows the component, with the component's name and the path of its schema.]
+
+:::php
+Install the package that reads the schema:
+
+```sh
+composer require opis/json-schema --dev
+```
+:::
 
 ## Available methods
 

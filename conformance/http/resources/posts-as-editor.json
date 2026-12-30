@@ -388,6 +388,7 @@
                                                         {
                                                             "name": "user_id",
                                                             "component": "Select",
+                                                            "createOptionForm": "$absent",
                                                             "$etc": true
                                                         }
                                                     ],

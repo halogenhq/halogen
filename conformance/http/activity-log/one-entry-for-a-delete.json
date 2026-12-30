@@ -148,7 +148,7 @@
                         "data": [
                             {
                                 "event": "delete",
-                                "label": "Deleted on 2 records",
+                                "label": "Deleted with 1 other record",
                                 "entry": {
                                     "kind": "bulkAction",
                                     "event": "delete",
@@ -198,7 +198,7 @@
                         "data": [
                             {
                                 "event": "restore",
-                                "label": "Restored on 2 records",
+                                "label": "Restored with 1 other record",
                                 "entry": {
                                     "kind": "bulkAction",
                                     "event": "restore",
@@ -208,7 +208,7 @@
                             },
                             {
                                 "event": "delete",
-                                "label": "Deleted on 2 records",
+                                "label": "Deleted with 1 other record",
                                 "entry": {
                                     "kind": "bulkAction",
                                     "event": "delete",

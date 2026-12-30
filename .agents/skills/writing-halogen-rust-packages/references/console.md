@@ -47,6 +47,7 @@ A generator does all of the work that has one right answer:
 
 - It writes its files through `Project::render`, formats Rust with the application's own rustfmt settings, and refuses to overwrite a file without `--force`.
 - It declares and exports the module, and adds the call to the panel, the resource or the dashboard.
+- It writes a panel's tests as the modules of one program, `tests/<panel>/main.rs` (`Project::test_file` and `declare_test`), since Cargo links each file directly in `tests/` on its own.
 - It prints what is left, as a `Note`: `Done`, `Warn` or `Snippet`, the code that it couldn't place.
 
 `console/edit.rs` edits the host's Rust:

@@ -1,12 +1,14 @@
 let printing = false;
 
 // Whether the page is on its way to the paper, which is light.
+/** @internal */
 export function isPrinting(): boolean {
     return printing;
 }
 
 // Prepares the page for the paper and brings it back after. A browser prints what it finds: a transition where it stands
 // and a chart that a script drew in the size that it has on the screen.
+/** @internal */
 export function watchPrint(applyAppearance: () => void): void {
     let charts: SVGElement[] = [];
     window.addEventListener('beforeprint', () => {

@@ -3,19 +3,11 @@
 </script>
 
 <script lang="ts">
-    import {
-        DATE_RANGES,
-        dateRange,
-        joinEnd,
-        namedRange,
-        splitEnd,
-        toDateRange,
-        todayIn,
-    } from '@halogenhq/core/date-filter';
+    import { DATE_RANGES, dateRange, joinEnd, namedRange, splitEnd, toDateRange } from '@halogenhq/core/date-filter';
     import type { FilterOf } from '@halogenhq/core/filters';
     import CalendarIcon from '@lucide/svelte/icons/calendar';
     import CheckIcon from '@lucide/svelte/icons/check';
-    import { firstDayOfWeek } from '@ui-sdk/core/date';
+    import { firstDayOfWeek, todayDate } from '@ui-sdk/core/date';
     import {
         createDatePickerController,
         DatePicker,
@@ -43,7 +35,7 @@
     const controller = createDatePickerController();
     let row = $state<HTMLElement | null>(null);
     const id = $props.id();
-    const today = $derived(todayIn(timeZone.current));
+    const today = $derived(todayDate(timeZone.current));
     const range = $derived.by(() => {
         const [from, until] = dateRange(value, today, firstDayOfWeek(locale.current)).map(splitEnd);
         return { from, until };

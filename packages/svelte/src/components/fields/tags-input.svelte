@@ -1,5 +1,5 @@
 <script module lang="ts">
-    import { announce } from '@ui-sdk/core';
+    import { announce, isComposing } from '@ui-sdk/core';
     import type { ComboboxQueryChangeReason, ListAnnouncement } from '@ui-sdk/svelte/combobox';
 
     // The list closes as the person moves on from the input, which keeps the text they typed.
@@ -7,15 +7,7 @@
 </script>
 
 <script lang="ts">
-    import {
-        colorClass,
-        fieldUrl,
-        isBlankText,
-        isComposing,
-        type FieldProps,
-        type SplitKey,
-        type TagsInput,
-    } from '@halogenhq/core';
+    import { colorClass, fieldUrl, isBlankText, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
     import { suggestedTags, typedTags } from '@halogenhq/core/tags';
     import { useRelatedSearch } from '@/components/fields/select-relationship';
     import { ComboboxEmpty } from '@/components/patterns/combobox-empty';

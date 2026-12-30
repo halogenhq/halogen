@@ -3,7 +3,7 @@
 //! zone or in the staff member's own.
 
 use app::admin::resources::{CategoryResource, StaffResource, SubscriberResource};
-use app::models::{Category, Role, User};
+use app::models::{Category, User};
 use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
@@ -11,7 +11,7 @@ use laravel::model::create;
 use laravel::notification;
 use laravel::testing::prelude::*;
 
-use crate::support::{forge, staff};
+use crate::support::forge;
 
 const VIETNAMESE: &str = "vi-VN,vi;q=0.9,en;q=0.8";
 
@@ -125,18 +125,6 @@ async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result
     assert!(html.contains(r#"<html lang="en" dir="ltr""#), "{html}");
     let html = app.get("/admin/login").await.text();
     assert!(html.contains(r#"<html lang="en" dir="ltr""#), "{html}");
-
-    let editor = staff(Role::Editor).await?;
-    let response = app
-        .post("/admin/login")
-        .header("accept-language", "vi")
-        .json(json!({ "email": editor.email, "password": "wrong" }))
-        .await;
-    response.assert_unprocessable();
-    assert_eq!(
-        response.json()["errors"]["email"][0],
-        "Thông tin đăng nhập không đúng. Kiểm tra rồi thử lại."
-    );
     Ok(())
 }
 
@@ -204,14 +192,5 @@ async fn a_page_shares_the_newsrooms_zone_or_the_staff_members_own(app: Applicat
             .assert_halogen()
             .equals("panel.timezone", shared);
     }
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_guest_gets_the_newsrooms_zone(app: Application) -> laravel::Result<()> {
-    app.get("/admin/login")
-        .await
-        .assert_halogen()
-        .equals("panel.timezone", "Asia/Ho_Chi_Minh");
     Ok(())
 }

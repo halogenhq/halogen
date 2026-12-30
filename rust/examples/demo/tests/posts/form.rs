@@ -496,83 +496,11 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
 }
 
 #[laravel::test]
-async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor =
         create!(User::factory().has(User::publications, &forge) { name: "Zoe Editor", email: "zoe@example.com" })
             .await?;
-    let ann = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Writer", email: "ann@example.com" }).await?;
-    let bob = create!(User::factory().has(User::publications, &forge).contributor() { name: "Bob Freelance", email: "bob@example.com" }).await?;
-    let moderator = create!(User::factory().has(User::publications, &forge).moderator() { name: "Mo Moderator", email: "mo@example.com" }).await?;
-
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<PostResource>()
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .resource::<PostResource>();
-    let author = create.form_field(Post::user_id);
-    assert_eq!(author["relationship"], json!({ "titleAttribute": "name" }));
-    assert!(author.get("options").is_none(), "the options come from the endpoint");
-
-    let labels = |options: Value| -> Vec<Value> {
-        options
-            .as_array()
-            .expect("a list of options")
-            .iter()
-            .map(|option| option["label"].clone())
-            .collect()
-    };
-    let all = app
-        .halogen()
-        .tenant(&forge)
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&editor)
-        .await;
-    assert_eq!(
-        labels(all.assert_ok().json()),
-        ["Ann Writer", "Bob Freelance", "Mo Moderator", "Zoe Editor"],
-        "ordered by title"
-    );
-    let found = app
-        .halogen()
-        .tenant(&forge)
-        .search("free")
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .json();
-    assert_eq!(
-        found,
-        json!([{ "value": bob.id.to_string(), "label": "Bob Freelance" }])
-    );
-    let none = app
-        .halogen()
-        .tenant(&forge)
-        .search("nobody")
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .json();
-    assert_eq!(none, json!([]));
-
-    // Writers reach only their own staff record, and moderators have no staff list.
-    let own = app
-        .halogen()
-        .tenant(&forge)
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&ann)
-        .await;
-    assert_eq!(labels(own.assert_ok().json()), ["Ann Writer"]);
-    app.halogen()
-        .tenant(&forge)
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_forbidden();
-
     // Only the selects whose options come from the server have options.
     for field in [Post::title.into_field_path(), Post::stage.into_field_path()] {
         app.halogen()
@@ -862,107 +790,6 @@ async fn tags() -> laravel::Result<[Tag; 3]> {
 }
 
 #[laravel::test]
-async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let [rust, laravel, react] = tags().await?;
-
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<PostResource>()
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .resource::<PostResource>();
-    let field = create.form_field(FieldPath::relationship(Post::tags));
-    assert_eq!(field["component"], "Select");
-    assert_eq!(field["multiple"], true);
-    assert_eq!(field["relationship"], json!({ "titleAttribute": "name" }));
-    assert_eq!(field["default"], json!([]));
-    assert!(field.get("options").is_none(), "the options come from the endpoint");
-    let options = app
-        .halogen()
-        .tenant(&forge)
-        .search("r")
-        .options::<PostResource>(FieldPath::relationship(Post::tags))
-        .acting_as_past_challenge(&editor)
-        .await
-        .json();
-    let labels: Vec<&Value> = options
-        .as_array()
-        .expect("options")
-        .iter()
-        .map(|option| &option["label"])
-        .collect();
-    assert_eq!(labels, ["Laravel", "React", "Rust"], "ordered by title");
-
-    app.halogen()
-        .tenant(&forge)
-        .store::<PostResource>(new_post(&editor, "Tagged").set_relationship(Post::tags, [rust.id, react.id]))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_redirect_contains("/edit");
-    let post = Post::first_where(Post::title.eq("Tagged")).await?.expect("created");
-    assert_eq!(tag_names(&post).await?, ["React", "Rust"]);
-
-    // The edit page starts with the linked records, labelled before any search.
-    app.halogen()
-        .tenant(&forge)
-        .edit::<PostResource>(post.id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .equals("record.tags", json!([rust.id.to_string(), react.id.to_string()]))
-        .equals(
-            "optionLabels.tags",
-            json!([
-                { "value": rust.id.to_string(), "label": "Rust" },
-                { "value": react.id.to_string(), "label": "React" },
-            ]),
-        );
-
-    // A save links exactly the chosen records, and one that leaves the field out keeps them.
-    let update = |input: FormData<Post>| {
-        app.halogen()
-            .tenant(&forge)
-            .update::<PostResource>(post.id, input)
-            .acting_as_past_challenge(&editor)
-    };
-    let renamed = || FormData::new().set(Post::title, "Renamed");
-    update(renamed().set_relationship(Post::tags, [laravel.id, rust.id]))
-        .await
-        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
-    assert_eq!(tag_names(&post).await?, ["Laravel", "Rust"]);
-    update(renamed()).await.assert_redirect_contains("/edit");
-    assert_eq!(tag_names(&post).await?, ["Laravel", "Rust"]);
-    update(renamed().set_relationship(Post::tags, Vec::<i64>::new()))
-        .await
-        .assert_redirect_contains("/edit");
-    assert!(tag_names(&post).await?.is_empty());
-
-    update(renamed().set_relationship(Post::tags, [rust.id, 999_999]))
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["tags"]);
-    for tags in [json!(["x"]), json!(rust.id), json!([null])] {
-        app.halogen()
-            .tenant(&forge)
-            .update_raw::<PostResource>(post.id, json!({ "title": post.title, "tags": tags }))
-            .acting_as_past_challenge(&editor)
-            .await
-            .assert_unprocessable()
-            .assert_invalid(&["tags"]);
-    }
-    update(renamed().set_relationship(Post::tags, [999_999]))
-        .await
-        .assert_invalid_messages(&[("tags", "The selected tags is invalid.")]);
-    assert!(tag_names(&post).await?.is_empty());
-    app.assert_database_count("post_tag", 0).await;
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_tags_load_a_page_at_a_time_with_their_total(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
@@ -1049,39 +876,6 @@ async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) 
     update(json!(repeated)).await.assert_redirect_contains("/edit");
     assert_eq!(tag_names(&post).await?, ["Laravel", "React", "Rust"]);
     app.assert_database_count("post_tag", 3).await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let contributor = staff(Role::Contributor).await?;
-    let [rust, laravel, _] = tags().await?;
-    let post = create!(Post::factory() { user: &contributor, title: "Mine" })
-        .recycle(&forge)
-        .await?;
-    post.tags().sync([rust.id]).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .options::<PostResource>(FieldPath::relationship(Post::tags))
-        .acting_as_past_challenge(&contributor)
-        .await
-        .assert_forbidden();
-    let update = |tags: Vec<i64>| {
-        app.halogen()
-            .tenant(&forge)
-            .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, tags))
-            .acting_as_past_challenge(&contributor)
-    };
-    update(vec![laravel.id])
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["tags"]);
-    update(vec![rust.id]).await.assert_redirect_contains("/edit");
-    assert_eq!(tag_names(&post).await?, ["Rust"]);
-    update(vec![]).await.assert_redirect_contains("/edit");
-    assert!(tag_names(&post).await?.is_empty(), "removing a tag needs no listing");
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 // Package conformance runs Halogen's own suites against the Go implementation: the HTTP cases, the
-// development server's and builder parity, each checking what it reads against the contract that
-// go/schema embeds. An application tests its panel with package halogentest.
+// development server's, builder parity and how a renderer's bundle is served, each checking what it
+// reads against the contract that go/schema embeds. An application tests its panel with package halogentest.
 //
 // # The HTTP cases
 //
@@ -25,6 +25,11 @@
 //
 // [AssertDevMCPCases] runs the cases of conformance/dev-mcp, calls of the tools of halogen:mcp
 // which every language answers the same.
+//
+// # The renderers' bundles
+//
+// [AssertBundleServed] checks the caching, the compression and the preloads of a renderer that Halogen
+// ships. halogentest.AssertRendererConforms checks what any renderer's bundle holds.
 //
 // # Builder parity
 //

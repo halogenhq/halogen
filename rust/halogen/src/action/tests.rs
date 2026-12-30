@@ -154,13 +154,14 @@ fn actions_are_the_table_record_actions() {
 }
 
 #[test]
-#[should_panic(expected = "the action `assign`'s modal opens no other")]
-fn an_actions_modal_opens_no_option_form() {
+#[should_panic(expected = "the action `assign`'s modal opens no option form")]
+fn an_action_outside_a_resource_opens_no_option_form() {
     use crate::form::{Form, Select};
     use crate::model_column::fixtures::{Post, User};
 
     let form = Form::<Post>::new().components((Select::relationship(Post::ID, User::NAME).create_option_form(),));
     super::run::check_modal("assign", Some(&form.spec));
+    super::run::assert_no_option_forms("assign", Some(&form.spec));
 }
 
 #[test]
@@ -509,7 +510,7 @@ fn a_resource_actions_badge_is_read_for_the_user_apart_from_its_state() {
     assert_eq!(schema[0]["countBadge"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
     assert_eq!(states["recount"].badge, None);
-    let badges = ready(actions.badges(&(), &states).read()).unwrap();
+    let badges = ready(actions.badges(&(), &states).read());
     assert_eq!(
         serde_json::to_value(&badges).unwrap(),
         json!({ "recount": { "label": "3", "color": "warning" } })
@@ -545,7 +546,7 @@ fn a_resource_url_action_opens_its_url_with_the_users_count_and_has_no_endpoint(
     assert_eq!(schema[0]["countBadge"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
     assert_eq!(states["waiting"].url.as_deref(), Some("/notes?tab=waiting"));
-    let badges = ready(actions.badges(&(), &states).read()).unwrap();
+    let badges = ready(actions.badges(&(), &states).read());
     assert_eq!(
         serde_json::to_value(&badges["waiting"]).unwrap(),
         json!({ "label": "2" })
@@ -898,6 +899,56 @@ fn a_queued_atomic_run_is_one_job_over_the_whole_selection() {
         1,
         "an atomic run writes them all in one transaction"
     );
+}
+
+#[derive(Serialize, Deserialize)]
+struct SealInput {
+    password: String,
+    note: String,
+}
+
+impl Input for SealInput {}
+
+struct SealSelected;
+
+impl ActionName for SealSelected {
+    const NAME: &'static str = "seal-selected";
+}
+
+impl BulkAction for SealSelected {
+    type Model = Note;
+    type User = ();
+    type Input = SealInput;
+
+    fn definition(definition: ActionDefinition<Note, SealInput>) -> ActionDefinition<Note, SealInput> {
+        definition.queued().schema((
+            TextInput::new(InputField::<SealInput, String>::new("password"))
+                .password()
+                .current_password()
+                .required(),
+            TextInput::new(InputField::<SealInput, String>::new("note")),
+        ))
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: &SealInput) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_queued_run_keeps_no_current_password() {
+    let actions: BulkActionsSpec<()> = BulkActions::<Notes>::new().add::<SealSelected>().into();
+    let run: QueuedRun = serde_json::from_value(json!({
+        "id": "run", "resource": "notes", "action": "seal-selected", "label": "Seal", "owner": "1", "kind": "Bulk",
+        "keys": ["1"], "versions": {}, "input": { "password": "secret", "note": "Soon" }, "chunk": 1,
+    }))
+    .unwrap();
+    let planned = serde_json::to_value(actions.find("seal-selected").unwrap().plan(run)).unwrap();
+    assert_eq!(planned["input"], json!({ "password": "", "note": "Soon" }));
 }
 
 fn bulk_actions() -> BulkActionsSpec<()> {

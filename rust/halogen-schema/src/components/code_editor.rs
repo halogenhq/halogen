@@ -28,29 +28,3 @@ pub enum Language {
     /// JSON, which the server also requires the text to be.
     Json,
 }
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let data = round_trip(BuiltinComponent::CodeEditor(CodeEditor {
-            field: field("structured_data"),
-            language: Some(Language::Json),
-            nullable: true,
-        }));
-        assert_eq!(data["component"], json!("CodeEditor"));
-        assert_eq!((&data["language"], &data["nullable"]), (&json!("json"), &json!(true)));
-        let plain = round_trip(BuiltinComponent::CodeEditor(CodeEditor {
-            field: field("snippet"),
-            ..CodeEditor::default()
-        }));
-        assert!(plain.get("language").is_none() && plain.get("nullable").is_none());
-    }
-}

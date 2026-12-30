@@ -390,7 +390,7 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 			b.field = reflect.SliceOf(column.Type)
 		}
 		b.entry.Name = relation.Name + "__" + e.column
-		b.entry.State = related(relation.Name, e.column)
+		b.entry.State, b.entry.RelatedColumn = related(relation, e.column), e.column
 	case sourceAggregate:
 		relation, err := probe.Relation(e.ptr)
 		if err != nil {
@@ -602,11 +602,14 @@ func attribute(column string) func(context.Context, any, schema.ResourceRecord) 
 	}
 }
 
-func related(relation, column string) func(context.Context, any, schema.ResourceRecord) (any, error) {
-	return func(_ context.Context, _ any, attributes schema.ResourceRecord) (any, error) {
-		value, ok := attributes[relation]
+func related(relation bind.Relation, column string) func(context.Context, any, schema.ResourceRecord) (any, error) {
+	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		value, ok := attributes[relation.Name]
 		if !ok {
 			return nil, nil
+		}
+		if shown, ok, err := bind.RelatedTranslation(ctx, record, relation, column); ok || err != nil {
+			return shown, err
 		}
 		var records any
 		if err := json.Unmarshal(value, &records); err != nil {

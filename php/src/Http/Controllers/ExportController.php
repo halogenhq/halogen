@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Action\BoundAction;
+use Halogen\Action\ExportAction;
 use Halogen\Events\ExportDownloaded;
 use Halogen\Export\Exporter;
 use Halogen\Export\ExportQueue;
@@ -17,6 +18,7 @@ use Halogen\Http\Catalog;
 use Halogen\Http\Failure;
 use Halogen\Http\PanelValidator;
 use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -64,6 +66,7 @@ final readonly class ExportController
         private PanelDefinition $panel,
         private CurrentTenant $tenant,
         private ResourceAccess $access,
+        private ResourceActions $actions,
         private Exports $exports,
         private Sheets $sheets,
         private Repository $cache,
@@ -149,7 +152,10 @@ final readonly class ExportController
 
     private function exporter(): Exporter
     {
-        return $this->access->exporter($this->resource) ?? abort(404);
+        $exporter = $this->access->exporter($this->resource) ?? abort(404);
+        abort_unless($this->actions->offers($this->resource, ExportAction::class), 403);
+
+        return $exporter;
     }
 
     private function asked(Request $request, TransferOptions $options, PanelValidator $validator, ?BoundAction $dialog): Selection

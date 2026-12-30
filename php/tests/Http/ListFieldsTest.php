@@ -27,8 +27,11 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 
+use function Halogen\Form\field;
+use function Halogen\Form\outerField;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
@@ -170,6 +173,46 @@ describe('items in a column', function () {
         postJson('/festival/festivals', $speaks('iron'))->assertRedirect();
         patchJson("/festival/festivals/{$festival->id}", $speaks('iron'))->assertJsonValidationErrors('speakers.0.topic');
         patchJson("/festival/festivals/{$festival->id}", $speaks('steel'))->assertRedirect();
+    });
+
+    it('reads the form around an item in its options and its conditions', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    TextInput::make($festival->minutes)->integer()->disabledWhen(field($festival->title)->eq('Closed')),
+                    Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [
+                        TextInput::make($speaker->name)->afterStateUpdated(fn (FormState $state): FormState => $state->set($speaker->email, $state->get($speaker->topic))),
+                        Select::make($speaker->topic)->nullable()->optionsUsing(fn (string $title, string $name): array => ["{$title} {$name}" => 'Talk'], outerField($festival->title), $speaker->name),
+                        TextInput::make($speaker->email)->nullable()->requiredWhen(outerField($festival->minutes)->gt(60)),
+                    ]),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [
+                            TextInput::make($cue->name)->requiredWhen(outerField($festival->title)->outer()->eq('Midsummer')->and(outerField($slot->title)->eq('Finale'))),
+                        ]),
+                    ]),
+                ]);
+            }
+        });
+        $festival = festival(['speakers' => [['name' => 'Ada', 'topic' => 'gone']]]);
+        $speaks = fn (string $topic, mixed ...$beside): array => ['title' => 'Midsummer', 'speakers' => [['name' => 'Ada', 'topic' => $topic]], ...$beside];
+
+        postJson('/festival/festivals', $speaks('Midwinter Ada'))->assertJsonValidationErrors('speakers.0.topic');
+        postJson('/festival/festivals', $speaks('Midsummer Ada', minutes: 90))->assertJsonValidationErrors('speakers.0.email');
+        postJson('/festival/festivals', $speaks('Closed Ada', title: 'Closed', minutes: 90))->assertRedirect();
+        postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.0.name', 'state' => $speaks('Midsummer Ada')])
+            ->assertExactJson(['state' => ['speakers.0.email' => 'Midsummer Ada']]);
+
+        patchJson("/festival/festivals/{$festival->id}", $speaks('gone'))->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", $speaks('gone', title: 'Midwinter'))->assertJsonValidationErrors('speakers.0.topic');
+        patchJson("/festival/festivals/{$festival->id}", ['title' => 'Midwinter'])->assertJsonValidationErrors('speakers.0.topic');
+        patchJson("/festival/festivals/{$festival->id}", ['title' => 'Midsummer', 'minutes' => 30])->assertRedirect();
+
+        $slots = [['title' => 'Doors', 'cues' => [['name' => '']]], ['title' => 'Finale', 'cues' => [['name' => '']]]];
+        expect(postJson('/festival/festivals', ['title' => 'Midsummer', 'slots' => $slots])->json('errors'))->toHaveKeys(['slots.1.cues.0.name'])->toHaveCount(1);
     });
 
     it('offers and takes the records that the user lists alone', function () {
@@ -682,4 +725,18 @@ it("writes the items of a relation manager's form, and answers its editor on the
     $band->forceFill(['secret' => true])->save();
     getJson("{$relation}/fields/programme/mentions")->assertNotFound();
     postJson("{$relation}/fields/programme/blocks/band-card", ['name' => 'Ada'])->assertNotFound();
+});
+
+it('creates and edits an option of a block', function () {
+    $form = data_get(wire(propsOf(get('/festival/festivals/create'), 'ResourcesCreateProps')), 'resource.form');
+    expect((string) json_encode($form))->toContain('"createOptionForm":true,"editOptionForm":true');
+    $url = '/festival/festivals/fields/sections.story.band_id/option-form';
+
+    getJson($url)->assertOk()->assertJsonPath('heading', 'Create band');
+    postJson($url, ['name' => 'Muse'])->assertStatus(302);
+    $band = Band::query()->sole();
+    expect(Session::get('inertia.flash_data.option'))->toBe(['label' => 'Muse', 'value' => (string) $band->id]);
+    patchJson("{$url}/{$band->id}", ['name' => 'Blur'])->assertStatus(302);
+    expect($band->refresh()->name)->toBe('Blur');
+    getJson('/festival/festivals/fields/sections.heading.band_id/option-form')->assertNotFound();
 });

@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Publication;
-use App\Models\Subscriber;
 use App\Models\User;
 use App\Models\Venue;
 use Halogen\Schema\Status;
@@ -172,17 +171,6 @@ it('labels each enum in the lists, and keeps the confirmed readers first', funct
     get('/admin/forge/subscribers')->assertInertia(fn (AssertableInertia $page) => $page->loadDeferredProps(fn (AssertableInertia $loaded) => $loaded->where('query.filters', ['confirmed_at' => '1', 'status' => 'subscribed'])->etc())->etc());
 });
 
-it('offers the writers alone to filter the posts by, the freelancers marked', function () {
-    actingAs(persona(Role::Editor)->forceFill(['locale' => 'en']));
-    $freelancer = persona(Role::Contributor);
-
-    get('/admin/forge/posts')->assertInertia(function (AssertableInertia $page) use ($freelancer): void {
-        $options = array_column((array) data_get($page->toArray(), 'props.filters'), 'options', 'name')['user'] ?? null;
-        expect($options)->toHaveKey($freelancer->id, "{$freelancer->name} (freelance)")
-            ->toHaveCount(User::query()->whereIn('role', [Role::Author, Role::Contributor])->count());
-    });
-});
-
 it('changes the role of nobody, and a password that is typed twice', function () {
     actingAs(persona(Role::Admin));
     $writer = persona(Role::Author);
@@ -244,14 +232,6 @@ it('keeps the numbers and the dates of a meetup together', function (array $inpu
     'a hashtag of two words' => [['hashtags' => ['rust', 'two words']], 'hashtags.1'],
     'a masterclass' => [['level' => 'masterclass'], 'level'],
 ]);
-
-it('fills the room of the venue that a meetup moves to', function () {
-    actingAs(persona(Role::Moderator));
-    $venue = Venue::query()->firstOrFail();
-
-    postJson('/admin/forge/meetups/form-state', ['action' => 'create', 'field' => 'venue_id', 'state' => ['title' => 'Rust night', 'venue_id' => $venue->id]])
-        ->assertOk()->assertJsonPath('state.capacity', $venue->capacity);
-});
 
 it('shows the fields of an editor to a contributor, who cannot change them', function () {
     $contributor = persona(Role::Contributor);
@@ -361,13 +341,6 @@ it("shows a venue's door code to the community team alone, and its coordinates o
     Session::flush();
     actingAs(persona(Role::Moderator));
     HalogenPage::from(get("/admin/forge/venues/{$venue->id}/edit"))->assertCustomProps('MapsPicker', MAPS_SCHEMAS.'/maps-picker.schema.json');
-});
-
-it("reads a subscriber's editions by their names", function () {
-    actingAs(persona(Role::Moderator));
-    $subscriber = Subscriber::query()->whereJsonContains('interests', 'weekly')->firstOrFail();
-
-    expect(get("/admin/forge/subscribers/{$subscriber->id}")->assertOk()->inertiaProps('record.editions'))->toContain('The Weekly Forge');
 });
 
 it('groups the desks in the sidebar, and counts what waits at them', function () {

@@ -9,7 +9,14 @@ import {
     type RepeaterColumn,
 } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-import { itemHeading, itemLabel, listAbilities, type ListAbilities } from '@halogenhq/core/list-fields';
+import {
+    itemHeading,
+    itemLabel,
+    listAbilities,
+    type ListAbilities,
+    CELL_ALIGNMENTS,
+    type ListEdits,
+} from '@halogenhq/core/list-fields';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -21,7 +28,6 @@ import {
     ItemActions,
     ItemList,
     itemsOf,
-    type ListEdits,
     type ListFieldProps,
     ListItem,
     useItem,
@@ -38,6 +44,7 @@ import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemContext } from '@/hooks/use-item-context';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { useLocale } from '@/lib/panel-context';
 
 // An item's fields evaluate their conditions over the item, and show the server's errors under their path, such as
 // `members.1.name`. A collapsed item keeps its fields mounted, and expands when one of them has an error or fails the
@@ -144,9 +151,10 @@ type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'>
 };
 
 function useRow({ component, context, id, index, can, edit, clone, itemKey, instructions }: RowProps) {
-    const t = useTranslator();
+    const locale = useLocale();
+    const { t } = locale;
     const { item, error, invalid } = useItem(context.store, component.name, index);
-    const label = useFormSelector(item, (form) => itemLabel(form.values, component));
+    const label = useFormSelector(item, (form) => itemLabel(form.values, component, locale));
     const heading = itemHeading(component, index, label, t);
     return {
         context: useItemContext(context, item, `${id}.`, `${context.fieldPath ?? ''}${component.name}.`),
@@ -308,13 +316,6 @@ function RepeaterTable({ component, can, children }: { component: Repeater; can:
 }
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
-
-// A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.
-const CELL_ALIGNMENTS: Record<Alignment, string> = {
-    start: '',
-    center: '@xl/rows:text-center @xl/rows:[&_input]:text-center @xl/rows:[&_[data-orientation=horizontal]]:justify-center @xl/rows:[&_[data-slot=field-content]]:flex-none',
-    end: '@xl/rows:text-end @xl/rows:[&_input]:text-end @xl/rows:[&_[data-orientation=horizontal]]:justify-end @xl/rows:[&_[data-slot=field-content]]:flex-none',
-};
 
 const CONTROL_ROW = 'flex h-8 items-center';
 

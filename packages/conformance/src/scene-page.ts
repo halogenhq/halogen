@@ -3,6 +3,7 @@ import {
     registerCatalog,
     type ActionItem,
     type BulkActionNames,
+    type PageComponent,
     type RecordAbilities,
     type RecordActionState,
     type RecordActionStates,
@@ -16,11 +17,23 @@ import { isScene, sceneKind } from './scene-kind';
 
 const catalogUrl = '/admin/lang/en.js';
 
-// The page that a binding gives its components, which read it through Inertia's `usePage`.
-export type ScenePage = { url: string; props: Record<string, unknown> };
+const RESOURCE_PAGES: Record<ResourcePageScene['resourcePage'], PageComponent> = {
+    index: 'Halogen/Resources/Index',
+    create: 'Halogen/Resources/Create',
+    edit: 'Halogen/Resources/Edit',
+    view: 'Halogen/Resources/View',
+};
 
-// The panel at `/admin`, in `en`, with what `scene` adds to its props. An action's modal, a resource's whole page and a
-// dashboard's page show without the panel's navigation and top bar, which the scene doesn't hold.
+// The page that a binding gives its components, which read it through Inertia's `usePage`.
+export type ScenePage = {
+    component: string;
+    url: string;
+    props: Record<string, unknown>;
+    flash: Record<string, unknown>;
+};
+
+// The panel at `/admin`, in `en`, with what `scene` adds to its props. An action's modal and a whole page show without the
+// panel's navigation and top bar, which the scene doesn't hold.
 export function scenePage(scene: Scene): ScenePage {
     registerCatalog(catalogUrl, messages);
     const panel = {
@@ -34,8 +47,13 @@ export function scenePage(scene: Scene): ScenePage {
         navigation: [],
         sidebar: {},
     };
-    const page: ScenePage = { url: '/admin', props: { errors: {}, panel, auth: { user: null } } };
-    if (['action', 'resourcePage', 'dashboard'].includes(sceneKind(scene))) {
+    const page: ScenePage = {
+        component: 'Halogen/Dashboard',
+        url: '/admin',
+        props: { errors: {}, panel, auth: { user: null } },
+        flash: {},
+    };
+    if (['action', 'resourcePage', 'dashboard', 'page'].includes(sceneKind(scene))) {
         page.props.panel = {
             ...panel,
             withoutNavigation: true,
@@ -45,6 +63,7 @@ export function scenePage(scene: Scene): ScenePage {
     }
     if (isScene(scene, 'form') && scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
     if (isScene(scene, 'resourcePage')) {
+        page.component = RESOURCE_PAGES[scene.resourcePage];
         page.url = `/admin/${scene.resource.slug}`;
         Object.assign(page.props, resourcePageProps(scene));
     }
@@ -67,10 +86,19 @@ export function scenePage(scene: Scene): ScenePage {
     if (isScene(scene, 'menu')) Object.assign(page.props, menuProps(scene, panel));
     const renderHooks = isScene(scene, 'renderHook') ? scene.renderHooks : 'props' in scene && scene.props?.renderHooks;
     if (renderHooks) page.props.panel = { ...(page.props.panel as typeof panel), renderHooks };
-    if (isScene(scene, 'customPage')) page.url = scene.page.url;
+    if (isScene(scene, 'customPage')) Object.assign(page, { component: scene.page.component, url: scene.page.url });
+    if (isScene(scene, 'page')) {
+        page.component = scene.component;
+        page.url = scene.address ?? page.url;
+    }
     if ('props' in scene && scene.props?.page) {
-        const { panel: over, url, ...props } = scene.props.page;
-        if (typeof url === 'string') page.url = url;
+        const { panel: over, flash, ...props } = scene.props.page;
+        Object.assign(page.flash, flash);
+        // The address of any other scene's page, which has no prop of that name.
+        if (!isScene(scene, 'page') && typeof props.url === 'string') {
+            page.url = props.url;
+            delete props.url;
+        }
         Object.assign(page.props, props, { panel: { ...(page.props.panel as object), ...(over as object) } });
     }
     return page;
@@ -121,7 +149,7 @@ export function listProps({ resource, records, props }: ListScene) {
         ...props?.paginator,
         data: records,
     };
-    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, query };
+    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, bulkActions, query };
     return { can, recordActions, bulkActions, toolbarStates, query, paginator, manager };
 }
 

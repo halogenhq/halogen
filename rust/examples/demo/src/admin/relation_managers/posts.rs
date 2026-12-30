@@ -43,7 +43,8 @@ impl halogen::RelationManagerHooks for PostsRelationManager {
             TextInput::new(Post::title).required().max_length(255),
             Select::new(Post::stage).enum_options().default(Stage::Pitch),
             Select::relationship(Post::category_id, Category::name).label("Category"),
-            Select::belongs_to_many(Post::tags, Tag::name),
+            // An editor who files a writer's pitch tags it with a topic the magazine hasn't covered yet.
+            Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
         ))
     }
 

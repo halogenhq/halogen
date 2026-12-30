@@ -1,17 +1,6 @@
 ---
 title: Resource Methods
 description: Look up every option of a resource and the page that explains it.
-type: reference
-related:
-  - resources/index
-  - reference/panel-methods
-  - reference/method-names
-  - resources/custom-data-sources
-filament: Resource
-api:
-  rust: halogen::ResourceHooks
-  go: halogenhq.dev/halogen.Resource
-  php: Halogen\Resource
 ---
 
 ## Introduction
@@ -266,5 +255,5 @@ To ask what a user may do, call your policy's functions. To read or change recor
 :::
 
 :::php
-To ask what a user may do, use Laravel's gate. To read the records of a resource, start from [its `scopedQuery`](panel-methods.md#reading-a-panel-in-your-code).
+To ask what a user may do, use Laravel's gate. To read or change records as one user, use the [`UserRecords`](panel-methods.md#reading-a-panel-in-your-code) class.
 :::

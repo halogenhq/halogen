@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::entries::PeekSpec;
 use crate::form::FileStorage;
+use crate::form::translatable::title_locale;
 use crate::i18n::Label;
 use crate::model_column::{RelationKey, RelationSource, RelationValue};
 use crate::resource::BoxAbility;
@@ -49,6 +50,8 @@ pub struct Column {
     peek: Option<PeekSpec>,
     translatable: bool,
     searches_locale_map: bool,
+    // The related model's column that a relationship column shows.
+    related: Option<(TypeId, &'static str)>,
 }
 
 /// Where a sort puts the records without a value (D41).
@@ -145,6 +148,7 @@ impl Column {
             peek: None,
             translatable: false,
             searches_locale_map: false,
+            related: None,
         }
     }
 
@@ -228,7 +232,20 @@ impl Column {
 
     // A searchable column of a JSON map of locales that isn't translatable, which the boot refuses.
     pub(crate) fn searches_locale_map(&self) -> bool {
-        self.searches_locale_map && !self.translatable
+        self.searches_locale_map && !self.translatable && self.related.is_none()
+    }
+
+    // The JSON map of locales of related records that the column searches, which the panel's driver has to translate.
+    pub(crate) fn searched_related_map(&self) -> Option<(TypeId, &'static str)> {
+        self.related.filter(|_| self.searches_locale_map)
+    }
+
+    // Whether the column shows a related record's column that the panel's driver translates.
+    pub(super) async fn shows_related_translation(&self) -> bool {
+        match self.related {
+            Some((model, column)) => title_locale(model, column).await.is_some(),
+            None => false,
+        }
     }
 
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
@@ -472,6 +489,10 @@ impl Column {
 
     pub(crate) fn set_translatable(&mut self) {
         self.translatable = true;
+    }
+
+    pub(crate) fn set_related(&mut self, model: TypeId, column: &'static str) {
+        self.related = Some((model, column));
     }
 
     pub(crate) fn set_searches_locale_map(&mut self) {

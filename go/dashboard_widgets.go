@@ -161,7 +161,7 @@ func (pg *resourcePages) scopeWidgetQuery(ctx context.Context, query rows.Rows) 
 // A widget whose data fails is left out of the page, which says so, rather than failing it.
 func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
-	run.Path = r.URL.Path
+	run.Path, run.CanList = r.URL.Path, p.canLists
 	if run.Scope == nil {
 		run.Scope = p.scopeWidgetQuery
 	}
@@ -176,7 +176,7 @@ func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.Widg
 		run := run
 		run.Query = scopedQuery(r.URL.RawQuery, widget.Name)
 		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
-			return p.tableData(namespaced(r.WithContext(ctx), widget.Name), model, defaults)
+			return p.widgetTable(namespaced(r.WithContext(ctx), widget.Name), model, defaults)
 		}
 		listeners, err := p.widgetListeners(r, widget)
 		if err != nil {
@@ -320,8 +320,7 @@ func scopedQuery(rawQuery, name string) url.Values {
 // WithoutPanelWidgets leaves out the widgets named names that the panel
 // adds after the home dashboard's own with its Widgets, such as a plugin's
 // that the host doesn't want there. Only the home dashboard shows the
-// panel's widgets, so the panel fails to boot when another dashboard leaves
-// one out, or when the panel adds no widget of a name.
+// panel's widgets. The panel fails to boot when it adds no widget of a name.
 func (d *Dashboard[U, F]) WithoutPanelWidgets(names ...string) *Dashboard[U, F] {
 	d.engine.without = append(d.engine.without, names...)
 
@@ -332,10 +331,7 @@ func (p *panel) leftOutProblems() []error {
 	var problems []error
 	for _, dashboard := range p.dashboards {
 		for _, name := range dashboard.without {
-			switch {
-			case !dashboard.isHome():
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's dashboard at %q leaves out the panel's widget %s, which only the home dashboard shows: drop its WithoutPanelWidgets", p.id, dashboard.path(), name))
-			case !slices.ContainsFunc(p.boundWidgets, func(widget bind.Widget) bool { return widget.Name == name }):
+			if dashboard.isHome() && !slices.ContainsFunc(p.boundWidgets, func(widget bind.Widget) bool { return widget.Name == name }) {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's home dashboard leaves out the widget %s, which the panel's Widgets don't add", p.id, name))
 			}
 		}

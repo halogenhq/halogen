@@ -35,32 +35,41 @@ type selectModals struct {
 
 func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 	var problems []error
-	for _, r := range p.resources {
-		if !booted[r] {
+	p.createForms = map[*bind.Form]*resource{}
+	for _, part := range p.partsOf(booted) {
+		problems = append(problems, p.createFormsOf(booted, part.owner+": its", part.inputs)...)
+		problems = append(problems, p.modalCreateForms(booted, part.owner, bind.Actions(part.actions))...)
+	}
+
+	return problems
+}
+
+func (p *panel) modalCreateForms(booted map[*resource]bool, owner string, actions []*bind.Action) []error {
+	var problems []error
+	for _, action := range actions {
+		problems = append(problems, p.createFormsOf(booted, fmt.Sprintf("%s: the %s action's", owner, action.Schema.Name), action.Inputs)...)
+		problems = append(problems, p.modalCreateForms(booted, owner, action.Footers)...)
+	}
+
+	return problems
+}
+
+func (p *panel) createFormsOf(booted map[*resource]bool, owner string, inputs []bind.Input) []error {
+	var problems []error
+	for path, input := range bind.FieldsOf(inputs, "") {
+		if input.CreateForm == nil {
 			continue
 		}
-		for _, input := range r.resolved.inputs {
-			if input.CreateForm == nil {
-				continue
-			}
-			related, ok := p.resourceOf(input.Related)
-			if !ok || !booted[related] {
-				continue
-			}
-			creates, unsaved := related.creatingWith(*input.CreateForm)
-			for _, problem := range unsaved {
-				problems = append(problems, callsite.Within(fmt.Sprintf("halogen: the %s panel's %s resource: its %s select creates a record through a form that the %s resource can't save", p.id, r.Labels().Slug, input.Field.Column, related.Labels().Slug), problem))
-			}
-			if creates == nil {
-				continue
-			}
-			if r.resolved.createForms == nil {
-				r.resolved.createForms = map[*bind.Form]*resource{}
-			}
-			r.resolved.createForms[input.CreateForm] = creates
+		related, ok := p.resourceOf(input.Related)
+		if !ok || !booted[related] {
+			continue
 		}
-		for _, list := range r.resolved.lensLists {
-			list.resolved.createForms = r.resolved.createForms
+		creates, unsaved := related.creatingWith(*input.CreateForm)
+		for _, problem := range unsaved {
+			problems = append(problems, callsite.Within(fmt.Sprintf("halogen: %s %s select creates a record through a form that the %s resource can't save", owner, path, related.Labels().Slug), problem))
+		}
+		if creates != nil {
+			p.createForms[input.CreateForm] = creates
 		}
 	}
 
@@ -111,41 +120,40 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 	return &creates, nil
 }
 
-// selectAsked returns the relationship select that q names, on the page that it names.
-func (r *resource) selectAsked(q *web.Request) (bind.Input, bool) {
+// selectAsked returns the relationship select among inputs that r names, on the page that it names, which the user of
+// access may change. An option form and a table are the select's own to offer, so any other field is a 403.
+func selectAsked(r *web.Request, inputs []bind.Input, access bind.Access) (bind.Input, error) {
 	chooses := func(input bind.Input) bool { return input.Related != nil || input.Morph != nil }
+	offers := func(input bind.Input) bool { return chooses(input) || input.Items != nil }
+	path := r.PathValue("field")
+	_, input, ok := bind.Find(inputs, path, offers, bind.ShownOn(operationOf(r)))
+	if _, locked := access.At(path); !ok || locked || !chooses(input) {
+		return bind.Input{}, web.Errorf(http.StatusForbidden, "Forbidden")
+	}
 
-	return bind.InputAt(r.resolved.inputs, q.PathValue("field"), chooses, bind.ShownOn(operationOf(q)))
+	return input, nil
 }
 
-// selectModalsAsked returns the modals of the select that q names, on the page that it names.
-func (r *resource) selectModalsAsked(q *web.Request) (selectModals, error) {
-	input, ok := r.selectAsked(q)
-	if !ok {
-		return selectModals{}, nil
-	}
-	access, err := r.fieldAccess(q)
+// selectModalsOf returns the modals of the select among inputs that r names.
+func (p *panel) selectModalsOf(r *web.Request, inputs []bind.Input, access bind.Access) (selectModals, bind.Input, error) {
+	input, err := selectAsked(r, inputs, access)
 	if err != nil {
-		return selectModals{}, err
+		return selectModals{}, input, err
 	}
-	offered, err := r.selectModals(q, access, input)
+	offered, err := p.selectModals(r, input)
 
-	return offered[strings.TrimSpace(q.URL.Query().Get("parent"))], err
+	return offered[strings.TrimSpace(r.URL.Query().Get("parent"))], input, err
 }
 
 // selectModals returns the modals that field, a relationship select, opens for the user on ctx as its related resource
 // allows them: its own under "", and those of a polymorphic relationship's record select under each type's name.
-func (r *resource) selectModals(ctx context.Context, access bind.Access, field bind.Input) (map[string]selectModals, error) {
+func (p *panel) selectModals(ctx context.Context, field bind.Input) (map[string]selectModals, error) {
 	modals := map[string]selectModals{}
-	panel, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok || access.IsLocked(field.Field.Column) {
-		return modals, nil
-	}
 	for i, input := range field.Selects() {
 		if !input.Modals.Any() || input.Related == nil {
 			continue
 		}
-		related, ok := panel.resourceOf(input.Related)
+		related, ok := p.resourceOf(input.Related)
 		if !ok {
 			continue
 		}
@@ -169,10 +177,32 @@ func (r *resource) selectModals(ctx context.Context, access bind.Access, field b
 		if field.Morph != nil {
 			kind = field.Morph.Types[i].Name
 		}
-		modals[kind] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[input.CreateForm], related), records: input.Records}
+		modals[kind] = selectModals{grant: grant, related: related, creates: cmp.Or(p.createForms[input.CreateForm], related), records: input.Records}
 	}
 
 	return modals, nil
+}
+
+// grantingModals returns ctx for a page of a resource, whose selects open the modals that its user is allowed.
+func grantingModals(ctx context.Context) context.Context {
+	panel, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok || ctx.Value(declaredKey{}) != nil {
+		return ctx
+	}
+
+	return bind.GrantingModals(ctx, func(ctx context.Context, field bind.Input) (map[string]bind.SelectModals, error) {
+		modals, err := panel.selectModals(ctx, field)
+		granted := make(map[string]bind.SelectModals, len(modals))
+		for kind, of := range modals {
+			if err := panel.refusesReached(ctx, of.related); web.StatusOf(err) == http.StatusPaymentRequired {
+				continue
+			} else if err != nil {
+				return nil, err
+			}
+			granted[kind] = of.grant
+		}
+		return granted, err
+	})
 }
 
 func (r *resource) findKey(ctx context.Context, key string) (any, error) {
@@ -184,38 +214,94 @@ func (r *resource) findKey(ctx context.Context, key string) (any, error) {
 	return record, r.loadRelated(ctx, record)
 }
 
-func (r *resource) optionOf(record any) (key, title string, err error) {
+func (r *resource) optionOf(ctx context.Context, record any) (key, title string, err error) {
 	value, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil || r.resolved.titleColumn == "" {
 		return fmt.Sprint(value), "", err
+	}
+	if driver, locale := r.titleTranslations(ctx); driver != nil {
+		title, err = r.translatedTitle(ctx, driver, record, locale)
+		return fmt.Sprint(value), title, err
 	}
 	named, err := model.RouteKey(record, r.resolved.titleColumn)
 
 	return fmt.Sprint(value), fmt.Sprint(named), err
 }
 
-func (pg *resourcePages) optionFormOf(r *web.Request, creating bool) (*resourcePages, error) {
-	form, err := pg.resource.selectModalsAsked(r)
-	if err != nil {
-		return nil, err
-	}
-	related, granted := form.related, form.grant.EditOptionForm
-	if creating {
-		related, granted = form.creates, form.grant.CreateOptionForm
-	}
-	if !granted {
-		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
-	}
-
-	// The related resource is the panel's, of its users.
-	return &resourcePages{panel: pg.panel, resource: related}, nil
+// An optionForm is the option form of a select that the user may open: chosen is the select, and resource the related
+// one, whose create or edit it shows and saves.
+type optionForm struct {
+	*resourcePages
+	chosen bind.Input
 }
 
-func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, true)
+// formOptionForm answers for a select of the resource's own form, or of a relation manager's.
+func (pg *resourcePages) formOptionForm(r *web.Request) *web.Response {
+	access, err := pg.resource.fieldAccess(r)
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	return pg.optionForm(r, pg.resource.resolved.inputs, access)
+}
+
+func (pg *resourcePages) relationOptionForm(r *web.Request) *web.Response {
+	mp, err := pg.bindForms(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return mp.formOptionForm(r)
+}
+
+// modalOptionForm answers for a select of an action's modal.
+func (pg *resourcePages) modalOptionForm(r *web.Request, inputs []bind.Input) *web.Response {
+	access, err := bind.ResolveAccess(r, inputs)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return pg.optionForm(r, inputs, access)
+}
+
+// optionForm shows or saves the option form of the select among inputs that r names: the record's that its key names,
+// or a create's without one.
+func (pg *resourcePages) optionForm(r *web.Request, inputs []bind.Input, access bind.Access) *web.Response {
+	// A refused save goes back with its toast, as every form's does.
+	refused := web.Fail
+	if r.Method != http.MethodGet {
+		refused = func(err error) *web.Response { return pg.failed(r, err) }
+	}
+	modals, chosen, err := pg.panel.selectModalsOf(r, inputs, access)
+	if err != nil {
+		return refused(err)
+	}
+	creating := r.PathValue("key") == ""
+	related, granted := modals.related, modals.grant.EditOptionForm
+	if creating {
+		related, granted = modals.creates, modals.grant.CreateOptionForm
+	}
+	if !granted {
+		return refused(web.Errorf(http.StatusForbidden, "Forbidden"))
+	}
+	if err := pg.panel.refusesReached(r, related); err != nil {
+		return refused(err)
+	}
+	// The related resource is the panel's, of its users.
+	form := optionForm{&resourcePages{panel: pg.panel, resource: related}, chosen}
+	switch {
+	case creating && r.Method == http.MethodPost:
+		return form.store(r)
+	case creating:
+		return form.create(r)
+	case r.Method == http.MethodPatch:
+		return form.update(r)
+	}
+
+	return form.edit(r)
+}
+
+func (related optionForm) create(r *web.Request) *web.Response {
 	declared, err := related.resource.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)
@@ -230,9 +316,9 @@ func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
 	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
-		Heading:      str.UpperFirst(pg.panel.trans(r, "resources.pages.create.title", map[string]string{"label": labels.ModelLabel})),
+		Heading:      str.UpperFirst(related.panel.trans(r, "resources.pages.create.title", map[string]string{"label": labels.ModelLabel})),
 		Resource:     labels.Slug,
-		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
+		ResourceURL:  related.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
 		IconNodes:    icons.Of(declared.Form),
 		OptionLabels: optionLabels,
@@ -241,11 +327,7 @@ func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
 	})
 }
 
-func (pg *resourcePages) optionFormStore(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, true)
-	if err != nil {
-		return web.Fail(err)
-	}
+func (related optionForm) store(r *web.Request) *web.Response {
 	writes, err := related.writes(r, nil, "")
 	if err != nil {
 		return related.failed(r, err)
@@ -263,14 +345,10 @@ func (pg *resourcePages) optionFormStore(r *web.Request) *web.Response {
 		return related.failed(r, err)
 	}
 
-	return pg.chooseOption(r, related, record)
+	return related.choose(r, record)
 }
 
-func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, false)
-	if err != nil {
-		return web.Fail(err)
-	}
+func (related optionForm) edit(r *web.Request) *web.Response {
 	record, err := related.resource.findKey(r, r.PathValue("key"))
 	if err != nil {
 		return web.Fail(err)
@@ -322,9 +400,9 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
-		Heading:      str.UpperFirst(pg.panel.trans(r, "resources.pages.edit.title", map[string]string{"title": labels.ModelLabel})),
+		Heading:      str.UpperFirst(related.panel.trans(r, "resources.pages.edit.title", map[string]string{"title": labels.ModelLabel})),
 		Resource:     labels.Slug,
-		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
+		ResourceURL:  related.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
 		IconNodes:    icons.Of(declared.Form),
 		Record:       schema.NewNullable(map[string]jsontext.Value(attributes)),
@@ -337,14 +415,10 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 }
 
 // The modal holds no version, so a save that another save overtook is a 409.
-func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, false)
-	if err != nil {
-		return web.Fail(err)
-	}
+func (related optionForm) update(r *web.Request) *web.Response {
 	record, err := related.resource.findKey(r, r.PathValue("key"))
 	if err != nil {
-		return web.Fail(err)
+		return related.failed(r, err)
 	}
 	writes, err := related.writes(r, record, schema.RecordAbilityUpdate)
 	if err != nil {
@@ -362,23 +436,21 @@ func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
 		return related.failed(r, err)
 	}
 
-	return pg.chooseOption(r, related, record)
+	return related.choose(r, record)
 }
 
-func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, record any) *web.Response {
-	key, title, err := related.resource.optionOf(record)
+func (related optionForm) choose(r *web.Request, record any) *web.Response {
+	key, title, err := related.resource.optionOf(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
 	option := schema.SelectOption{Value: key, Label: cmp.Or(title, key)}
-	if input, ok := pg.resource.selectAsked(r); ok {
-		found, err := optionsOf(r, input.OfMorph(r.URL.Query().Get("parent")), []string{key})
-		if err != nil {
-			return web.Fail(err)
-		}
-		if len(found) > 0 {
-			option = found[0]
-		}
+	found, err := optionsOf(r, related.chosen.OfMorph(r.URL.Query().Get("parent")), []string{key})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(found) > 0 {
+		option = found[0]
 	}
 	inertia.Flash(r, "option", option)
 

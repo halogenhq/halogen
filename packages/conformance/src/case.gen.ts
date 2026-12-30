@@ -14,6 +14,7 @@ import type {
     Notification,
     Operation,
     OptionLabels,
+    PageComponent,
     Paginator,
     RecordActionState,
     RecordGroup,
@@ -58,13 +59,13 @@ export type CorpusCase = {
  */
 export type CorpusScene = FormScene | InfolistScene | ListScene | WidgetsScene | DashboardScene;
 /**
- * A scene outside the corpus, which the element suite and the docs' previews render: a render hook's components, a custom page, an action's modal, the user and tenant menus, a resource's whole page and a notification's toasts.
+ * A scene outside the corpus, which the element suite and the docs' previews render: a render hook's components, a custom page, an action's modal, the user and tenant menus, a resource's whole page, any other page and a notification's toasts.
  *
  * This interface was referenced by `HalogenConformanceCases`'s JSON-Schema
  * via the `definition` "PreviewScene".
  */
 export type PreviewScene =
-    RenderHookScene | CustomPageScene | ActionScene | MenuScene | ResourcePageScene | NotificationScene;
+    RenderHookScene | CustomPageScene | ActionScene | MenuScene | ResourcePageScene | PageScene | NotificationScene;
 /**
  * What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not, a control by its label, or a text, its own or the panel's; or an element that carries one of the renderer contract's `data-halogen-*` hooks, with `text` as its whole text, where the hook itself is what the case checks.
  *
@@ -377,6 +378,20 @@ export interface MenuScene {
  */
 export interface NotificationScene {
     toasts: Notification[];
+}
+/**
+ * Any page that Halogen renders, by its Inertia component, in its own layout: a member's error page in the panel's, and anyone else's in none. The props that the server sends it are its `props.page`, `url` among them where the page has one. It has no navigation or top bar unless its `panel` gives them.
+ *
+ * This interface was referenced by `HalogenConformanceCases`'s JSON-Schema
+ * via the `definition` "PageScene".
+ */
+export interface PageScene {
+    component: PageComponent;
+    /**
+     * The page's address, `/admin` unless it says.
+     */
+    address?: string;
+    props: SceneProps;
 }
 /**
  * The panel's components of the render hook `hook`, as its shared `panel.renderHooks` lists them.

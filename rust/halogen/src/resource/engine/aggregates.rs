@@ -276,7 +276,7 @@ async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) ->
             let (mut groups, other) = arranged(aggregate.function, rows, &named);
             if let Some(aggregate) = other {
                 let label = viewer.trans(OTHER, &[]).await?;
-                groups.push(PartitionValue { label, aggregate });
+                groups.push(PartitionValue::new(label, aggregate));
             }
             Aggregated::Groups(groups)
         }

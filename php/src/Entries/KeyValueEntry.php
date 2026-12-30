@@ -44,6 +44,7 @@ final class KeyValueEntry extends Entry
         return [ValueKind::Json];
     }
 
+    /** @internal */
     protected function draw(EntryBase $base, ShownForm $form): Schema
     {
         return new Schema($base, keyLabel: $this->keyLabel ?? Absent::Property, valueLabel: $this->valueLabel ?? Absent::Property);

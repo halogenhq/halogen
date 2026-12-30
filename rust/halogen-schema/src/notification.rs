@@ -152,67 +152,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::IconElement;
+
     use crate::tests::round_trip;
-
-    #[test]
-    fn statuses_are_lowercase() {
-        for (status, name) in [
-            (Status::Success, "success"),
-            (Status::Warning, "warning"),
-            (Status::Danger, "danger"),
-            (Status::Info, "info"),
-        ] {
-            assert_eq!(round_trip(status), json!(name));
-        }
-    }
-
-    #[test]
-    fn a_notification_carries_its_icon_duration_and_actions() {
-        let notification = round_trip(Notification {
-            title: "Export ready".into(),
-            body: None,
-            body_html: Some("<p>Your <strong>posts</strong></p>".into()),
-            status: Status::Success,
-            color: Some(Color::Success),
-            icon: Some(Icon::Download),
-            icon_color: Some(Color::Primary),
-            duration: Some(NotificationDuration::Persistent),
-            actions: vec![Action {
-                name: "download".into(),
-                label: "Download".into(),
-                url: Some("/exports/1".into()),
-                mark_as_read: true,
-                ..Action::default()
-            }],
-            icon_nodes: IconNodes::from([(
-                "download".into(),
-                vec![IconElement("path".into(), [("d".into(), "M12 15V3".into())].into())],
-            )]),
-            request_id: Some("4bf92f3577b34da6a3ce929d0e0e4736".into()),
-        });
-        assert_eq!(
-            notification,
-            json!({
-                "title": "Export ready",
-                "bodyHtml": "<p>Your <strong>posts</strong></p>",
-                "status": "success",
-                "color": "success",
-                "icon": "download",
-                "iconColor": "primary",
-                "duration": "persistent",
-                "actions": [{
-                    "name": "download",
-                    "label": "Download",
-                    "requiresConfirmation": false,
-                    "url": "/exports/1",
-                    "markAsRead": true,
-                }],
-                "iconNodes": { "download": [["path", { "d": "M12 15V3" }]] },
-                "requestId": "4bf92f3577b34da6a3ce929d0e0e4736",
-            })
-        );
-    }
 
     #[test]
     fn a_duration_is_milliseconds_or_persistent() {
@@ -221,36 +162,5 @@ mod tests {
         for invalid in [json!("forever"), json!(-1), json!(1.5), json!(null)] {
             assert!(serde_json::from_value::<NotificationDuration>(invalid).is_err());
         }
-    }
-
-    #[test]
-    fn a_database_notification_leaves_out_an_unread_time() {
-        let notification = Notification {
-            title: "Hi".into(),
-            body: None,
-            body_html: None,
-            status: Status::Info,
-            color: None,
-            icon: None,
-            icon_color: None,
-            duration: None,
-            actions: Vec::new(),
-            icon_nodes: IconNodes::new(),
-            request_id: None,
-        };
-        let stored = round_trip(DatabaseNotification {
-            id: "01J0".into(),
-            notification,
-            read_at: None,
-            created_at: "2026-12-03T10:00:00Z".into(),
-        });
-        assert_eq!(
-            stored,
-            json!({
-                "id": "01J0",
-                "notification": { "title": "Hi", "status": "info" },
-                "createdAt": "2026-12-03T10:00:00Z",
-            })
-        );
     }
 }

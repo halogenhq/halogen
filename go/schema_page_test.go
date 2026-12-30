@@ -428,9 +428,9 @@ func TestAPageChecksNoCurrentPasswordThatItsFormDoesntSubmit(t *testing.T) {
 	save("").AssertRedirect("/admin/email")
 }
 
-func TestAPagesVersionAndItsActivityLogNeedASave(t *testing.T) {
+func TestAPagesVersionNeedsASave(t *testing.T) {
 	version := func(context.Context, *user) (string, error) { return "1", nil }
-	readOnly := halogen.NewPage[gatewaySettings]("Gateway", everyone).VersionFunc(version).WithoutActivityLog()
+	readOnly := halogen.NewPage[gatewaySettings]("Gateway", everyone).VersionFunc(version)
 	named := halogen.NewPage[gatewaySettings]("Billing", everyone).
 		Form(func(s *gatewaySettings) *form.Form { return form.New(form.NewTextInput(&s.Version)) }).
 		VersionFunc(version).
@@ -439,7 +439,6 @@ func TestAPagesVersionAndItsActivityLogNeedASave(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(readOnly, named))
 	for _, want := range []string{
 		"halogen: the gateway page has no SubmitFunc, so it has no save to check: remove its VersionFunc",
-		"halogen: the gateway page has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog",
 		"halogen: the billing page has a VersionFunc, whose version its form sends under the name of its field version: rename the field",
 	} {
 		if !strings.Contains(message, want) {

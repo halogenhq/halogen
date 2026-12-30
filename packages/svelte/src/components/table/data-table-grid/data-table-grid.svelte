@@ -21,6 +21,7 @@
         HEAD_SURFACE,
         SELECT,
         type RowRules,
+        type RecordNesting,
     } from '@halogenhq/core/table';
     import { getContext, type Snippet } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
@@ -29,13 +30,12 @@
     import { ReorderHead, reorderChunk, treeReorderChunk } from '@/components/table/reorder-controls';
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
     import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table.svelte';
-    import type { RecordNesting } from '@/components/table/use-record-tree.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { usePinnedOffsets, useScrollEdges, useStickyHeader, useTableFit } from '@/lib/use-table-scrolling.svelte';
-    import { cellStyles, type CellLayout } from './cell-styles';
+    import { cellStyles, sameLayout, type CellLayout } from './cell-styles';
     import HeadCell from './head-cell.svelte';
     import RecordBody from './record-body.svelte';
     import RowCells from './row-cells.svelte';
@@ -172,14 +172,21 @@
         return pinned.length < columns.length ? pinned.at(-1)?.id : undefined;
     });
     const endEdge = $derived(table.getEndVisibleLeafColumns()[0]?.id);
-    const cellLayout = $derived<CellLayout>({
-        schemaColumns,
-        recordTitleColumn,
-        columns,
-        columnPinning: pinning,
-        columnSizing: layout.columnSizing,
-        startEdge,
-        endEdge,
+    // The props come in one object, which changes as a visit starts and ends, and the table's adapter builds the columns
+    // anew with each of its options. A new layout draws every cell again, so the same one is held.
+    let heldLayout: CellLayout | undefined;
+    const cellLayout = $derived.by(() => {
+        const next: CellLayout = {
+            schemaColumns,
+            recordTitleColumn,
+            columns,
+            columnPinning: pinning,
+            columnSizing: layout.columnSizing,
+            startEdge,
+            endEdge,
+        };
+        heldLayout = heldLayout && sameLayout(heldLayout, next) ? heldLayout : next;
+        return heldLayout;
     });
 
     // A row of summaries keeps each column's alignment and pinned place, on the footer's surface, in the order of the rows'

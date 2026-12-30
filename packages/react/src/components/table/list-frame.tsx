@@ -44,7 +44,8 @@ type Props = {
     isFlush?: boolean;
     narrow: boolean;
     headingLevel?: HeadingLevel;
-    range?: string;
+    // At the end of the heading's line in an embedded card.
+    headingEnd?: ReactNode;
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
@@ -69,7 +70,7 @@ export function ListFrame({
     isFlush,
     narrow,
     headingLevel: Heading = 'h2',
-    range,
+    headingEnd,
     savedViews,
     url,
     onLayout,
@@ -172,12 +173,24 @@ export function ListFrame({
                                 )}
                             >
                                 {headsCard && (heading || described) && (
-                                    <div className="flex shrink-0 flex-col gap-0.5 pt-4 @max-2xl/list:basis-full @2xl/list:py-3.5">
+                                    <div
+                                        className={cn(
+                                            'flex shrink-0 flex-col gap-0.5 pt-4 @2xl/list:py-3.5',
+                                            headingEnd ? '@max-2xl/list:flex-1' : '@max-2xl/list:basis-full',
+                                        )}
+                                    >
                                         {heading && <Heading className="text-sm font-medium">{heading}</Heading>}
                                         {described}
                                     </div>
                                 )}
-                                <div className="min-w-0 flex-1 self-end">
+                                <div
+                                    className={cn(
+                                        'min-w-0 flex-1 self-end',
+                                        headingEnd &&
+                                            (heading || described) &&
+                                            '@max-2xl/list:order-1 @max-2xl/list:mt-1 @max-2xl/list:basis-full',
+                                    )}
+                                >
                                     <Suspense
                                         fallback={
                                             <div className="flex h-12 items-center">
@@ -188,6 +201,11 @@ export function ListFrame({
                                         <CountedTabs {...counted} active={tab} withoutCounts={!!place} />
                                     </Suspense>
                                 </div>
+                                {headsCard && headingEnd && (
+                                    <div className="shrink-0 @max-2xl/list:self-start @max-2xl/list:pt-4">
+                                        {headingEnd}
+                                    </div>
+                                )}
                                 {viewsMenu}
                             </div>
                         )}
@@ -199,15 +217,13 @@ export function ListFrame({
                 ) : (
                     <>
                         {/* The toolbar follows at once where it shows, and the rows otherwise. */}
-                        {headsCard && (heading || described) && (
+                        {headsCard && (heading || described || headingEnd) && (
                             <div className="flex items-baseline gap-4 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
                                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                                     {heading && <Heading className="text-sm font-medium">{heading}</Heading>}
                                     {described}
                                 </div>
-                                {range && (
-                                    <p className="shrink-0 text-sm text-muted-foreground tabular-nums">{range}</p>
-                                )}
+                                {headingEnd}
                             </div>
                         )}
                         {!embedded && <RenderHook hook="listRecordsTabsEnd" />}

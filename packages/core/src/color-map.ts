@@ -15,8 +15,10 @@ const ROLES = {
     tint: 'bg-(--tone)/10',
     // The tint as an image, over an opaque surface of the element's own.
     tintOver: 'bg-linear-to-r from-(--tone)/10 to-(--tone)/10',
-    // A tinted surface with its boundary and text: a banner, a callout or a toast.
+    // A tinted surface with its boundary and text: a banner or a callout.
     surface: 'border-(--tone)/30 bg-(--tone)/10 text-(--tone-text)',
+    // The same over the page, such as a toast, where the element's own opaque surface hides what is behind it.
+    floating: 'border-(--tone)/30 bg-linear-to-r from-(--tone)/10 to-(--tone)/10 text-(--tone-text)',
     // A record on a calendar, under text in the page's colour, as the tint is a strong one.
     event: 'border-s-(--tone) bg-(--tone)/30 dark:bg-(--tone)/20',
     // A small mark that stands alone, such as a day's dot, which holds 3:1 in the colour's text.
@@ -48,6 +50,7 @@ const OVERRIDES: Partial<Record<BuiltinColor, Partial<typeof ROLES>>> = {
         tint: 'bg-muted',
         tintOver: 'bg-linear-to-r from-muted to-muted',
         surface: 'border-border bg-muted text-foreground',
+        floating: 'border-border bg-muted text-foreground',
         unchecked: 'data-unchecked:bg-input',
     },
 };

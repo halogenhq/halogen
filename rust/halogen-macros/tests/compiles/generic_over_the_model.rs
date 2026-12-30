@@ -11,7 +11,7 @@ mod labels {
 
     use halogen::action::{Actions, DeleteAction};
     use halogen::form::{Form, FormData, TextInput};
-    use halogen::table::{SortDirection, Table, TextColumn};
+    use halogen::table::{Table, TextColumn};
     use halogen::{Action, ActionDefinition, ActionResult, Input, Panel, PanelId, Plugin};
     use laravel::auth::{Access, Authenticatable};
     use laravel::db::Builder;
@@ -112,7 +112,6 @@ mod labels {
                     TextColumn::new(L::NAME).searchable(),
                     TextColumn::computed("shown", |label: &L| L::NAME.get(label).to_uppercase()),
                 ))
-                .default_sort(L::POSITION, SortDirection::Asc)
                 .reorderable(L::POSITION)
         }
 

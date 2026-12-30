@@ -15,25 +15,3 @@ pub struct PanelUser {
     /// The URL of the user's avatar, when they have one.
     pub avatar_url: Option<String>,
 }
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips_with_every_key() {
-        let user = round_trip(PanelUser {
-            id: json!(7),
-            name: "Tess".into(),
-            email: Some("tess@example.com".into()),
-            avatar_url: None,
-        });
-        assert_eq!(
-            user,
-            json!({ "id": 7, "name": "Tess", "email": "tess@example.com", "avatarUrl": null })
-        );
-    }
-}

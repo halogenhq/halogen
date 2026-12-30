@@ -30,6 +30,7 @@ const types = await compile(schema, 'case.schema', {
     Notification,
     Operation,
     OptionLabels,
+    PageComponent,
     Paginator,
     RecordActionState,
     RecordGroup,

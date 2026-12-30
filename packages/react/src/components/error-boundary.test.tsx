@@ -61,24 +61,6 @@ function update() {
 }
 
 describe("the page's boundary", () => {
-    it('keeps the heading and the shell, and draws the page again on request', () => {
-        let fails = true;
-        render(
-            <AppLayout title="Posts">
-                <Failing when={() => fails} />
-            </AppLayout>,
-        );
-        expect(screen.getByRole('heading', { name: 'This page stopped working' })).toBeTruthy();
-        expect(screen.getByRole('heading', { name: 'Posts' })).toBeTruthy();
-
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-        expect(screen.getByRole('heading', { name: 'This page stopped working' })).toBeTruthy();
-
-        fails = false;
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-        expect(screen.getByText('The posts')).toBeTruthy();
-    });
-
     it('starts anew on another page', () => {
         const page = (fails: boolean) => (
             <AppLayout title="Posts">

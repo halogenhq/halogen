@@ -225,7 +225,13 @@ const pages: [string, Page][] = [
         ),
     ],
     ['the home without a dashboard', page('Halogen/Dashboard', list, { dashboard: null })],
-    ['the activity log', page('Halogen/Activity/Index', list, { recordUrls: {} })],
+    [
+        'the activity log',
+        page('Halogen/Activity/Index', list, {
+            recordUrls: {},
+            records: { ...(index.records as object), data: [{ ...post, entry: { changes: [] } }] },
+        }),
+    ],
     [
         'a schema page',
         page('Halogen/Pages/Show', list, {

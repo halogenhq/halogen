@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A list or an infolist whose translated columns all belong to related records has the language switcher, an export writes those columns in the language of the list, and a list of related texts leaves out the records without one. In Rust, the boot refuses a cursor-paginated table that sorts by a translated column, and a search of a related JSON column that the driver doesn''t translate.'
+time: 2026-12-30T18:05:00+07:00

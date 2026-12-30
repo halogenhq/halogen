@@ -64,7 +64,7 @@ final class ListTable
 
     public function isTranslatable(): bool
     {
-        return array_any($this->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable);
+        return array_any($this->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable || Translations::current()->translatesRelated($column->column));
     }
 
     /**
@@ -74,10 +74,11 @@ final class ListTable
      */
     public function sortOf(string $name, ?string $locale = null): array
     {
-        return array_map(
-            fn (ModelColumn|RelatedColumn|Aggregate|Closure $column) => $locale !== null && $column instanceof ModelColumn && $this->translates($column) ? self::in($column, $locale) : $column,
-            $this->sorted($name),
-        );
+        return array_map(fn (ModelColumn|RelatedColumn|Aggregate|Closure $column) => match (true) {
+            $column instanceof RelatedColumn => self::inLanguage($column, $locale),
+            $locale !== null && $column instanceof ModelColumn && $this->translates($column) => $column->inLocale($locale),
+            default => $column,
+        }, $this->sorted($name));
     }
 
     /**
@@ -94,19 +95,42 @@ final class ListTable
      * The columns that a search from no list looks in, a translated one in the languages of the page.
      *
      * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
-     * @param  \Halogen\Resource<Model>  $resource
      * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
      */
-    public static function inLanguages(array $columns, Resource $resource): array
+    public static function inLanguages(array $columns): array
+    {
+        return self::searchedAs($columns, null, fn (ModelColumn $column): bool => Translations::current()->translates($column->holder(), $column->name()));
+    }
+
+    /**
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @param  Closure(ModelColumn<Model, mixed>): bool  $isTranslated
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    private static function searchedAs(array $columns, ?string $locale, Closure $isTranslated): array
     {
         $translations = Translations::current();
-        $shown = $translations->shown();
-        $locales = $shown === null ? [] : $translations->searched($shown);
-        $model = new ($resource->model());
+        $locale ??= $translations->shown();
+        $locales = $locale === null ? [] : $translations->searched($locale);
 
-        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $translations->translates($model, $column->name())
-            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
+        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => ($column instanceof RelatedColumn ? $translations->translates($column->holder(), $column->name()) : $isTranslated($column))
+            ? array_map(fn (string $locale): ModelColumn|RelatedColumn => $column->inLocale($locale), $locales)
             : [$column], $columns));
+    }
+
+    /**
+     * What an order by a related column, or by the one that titles the records, reads: a translated one's value in the
+     * language, by default that of the page.
+     *
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $title
+     * @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>
+     */
+    public static function inLanguage(ModelColumn|RelatedColumn $title, ?string $locale = null): ModelColumn|RelatedColumn
+    {
+        $translations = Translations::current();
+        $locale ??= $translations->shown();
+
+        return $locale !== null && $translations->translates($title->holder(), $title->name()) ? $title->inLocale($locale) : $title;
     }
 
     /**
@@ -115,14 +139,7 @@ final class ListTable
      */
     private function read(array $columns, ?string $locale): array
     {
-        if ($locale === null) {
-            return $columns;
-        }
-        $locales = Translations::current()->searched($locale);
-
-        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
-            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
-            : [$column], $columns));
+        return self::searchedAs($columns, $locale, fn (ModelColumn $column): bool => $locale !== null && $this->translates($column));
     }
 
     /** @param ModelColumn<Model, mixed> $column */
@@ -131,21 +148,10 @@ final class ListTable
         return array_any($this->columns, fn (Column $one): bool => $one instanceof TextColumn && $one->isTranslatable && $one->name() === $column->name());
     }
 
-    /**
-     * The JSON path of the language, which Laravel's grammars read.
-     *
-     * @param  ModelColumn<Model, mixed>  $column
-     * @return ModelColumn<Model, mixed>
-     */
-    private static function in(ModelColumn $column, string $locale): ModelColumn
-    {
-        return new ModelColumn($column->model(), "{$column->name()}->{$locale}", isExact: $column->isExact);
-    }
-
-    /** How the list orders by the column of a name, where the user may sort by it. */
+    /** How the list orders by the column of a name. */
     public function orderingOf(string $name): Ordering
     {
-        return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->ordering() ?? new Ordering;
+        return array_find($this->columns, fn (Column $column): bool => $column->name() === $name)?->ordering() ?? new Ordering;
     }
 
     /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> */
@@ -215,6 +221,15 @@ final class ListTable
     public function columnNames(): array
     {
         return array_map(fn (Column $column): string => $column->name(), $this->columns);
+    }
+
+    /** With a page size of its widget among those that it offers. */
+    public function offering(int $size): self
+    {
+        $table = clone $this;
+        $table->declared = $this->declared->offering($size);
+
+        return $table;
     }
 
     /** @param list<Column> $columns The same columns, with what only the schema knows. */

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\PageActionRan;
 use Halogen\Events\PageSaved;
@@ -99,10 +98,7 @@ function settingsOf(?SettingsData $mounted, Closure $taglines): void
             return $this->mounted;
         }
 
-        public function submit(Input $data): ?Notification
-        {
-            return null;
-        }
+        public function submit(SettingsData $data): void {}
     });
 }
 

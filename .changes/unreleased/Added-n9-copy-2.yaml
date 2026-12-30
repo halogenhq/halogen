@@ -1,3 +1,0 @@
-kind: Added
-body: '**Actions:** A copy of a record can take the items of its repeaters: name them in `copied_items` in Rust, `CopiedItems` in Go or `copiedItems` in PHP. If the user may not create them, the message after the copy says what stayed behind.'
-time: 2026-12-27T15:32:00.000000+07:00

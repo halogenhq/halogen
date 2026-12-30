@@ -6,12 +6,11 @@ package savedviews
 import (
 	"context"
 	"slices"
-	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
 
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -145,7 +144,7 @@ func (v *Views) Create(ctx context.Context, user, scope, resource string, view V
 			return "", err
 		}
 	}
-	id, now := str.ULID(), v.now(ctx)
+	id, now := str.ULID(), dialect.Now(ctx)
 	err := db.Table(v.table).Insert(ctx, db.Values{
 		"id":         id,
 		"user_id":    user,
@@ -174,7 +173,7 @@ func (v *Views) Update(ctx context.Context, user, scope, resource, id string, ch
 			return false, err
 		}
 	}
-	values := db.Values{"updated_at": v.now(ctx)}
+	values := db.Values{"updated_at": dialect.Now(ctx)}
 	if changes.Name != nil {
 		values["name"] = *changes.Name
 	}
@@ -204,11 +203,6 @@ func (v *Views) clearDefault(ctx context.Context, user, scope, resource string) 
 	_, err := v.mine(user, scope, resource).WhereEq("is_default", true).Update(ctx, db.Values{"is_default": false})
 
 	return err
-}
-
-// To the connection's precision.
-func (v *Views) now(ctx context.Context) time.Time {
-	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 }
 
 func (r row) view(user string) schema.SavedView {

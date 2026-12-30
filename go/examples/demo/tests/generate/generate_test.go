@@ -34,6 +34,7 @@ func assertHolds(t *testing.T, source string, wants ...string) {
 	}
 }
 
+// In a package of its own, as a server database seeds once a package.
 func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 	base := t.TempDir()
 	if err := os.WriteFile(filepath.Join(base, "go.mod"), []byte("module demo\n\ngo 1.27\n"), 0o644); err != nil {

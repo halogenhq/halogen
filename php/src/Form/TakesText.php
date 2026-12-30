@@ -62,21 +62,25 @@ trait TakesText
         return $field;
     }
 
+    /** @internal */
     public function isTranslatable(): bool
     {
         return $this->isTranslatable;
     }
 
+    /** @internal */
     public function neededLocales(): array
     {
         return $this->neededLocales;
     }
 
+    /** @internal */
     public function fill(mixed $value, Model $record): mixed
     {
         return $this->isTranslatable && is_array($value) ? array_map(fn (mixed $one): mixed => parent::fill($one, $record), $value) : parent::fill($value, $record);
     }
 
+    /** @internal */
     public function receive(mixed $value): mixed
     {
         return $this->isTranslatable && is_array($value)
@@ -84,6 +88,7 @@ trait TakesText
             : parent::receive($value);
     }
 
+    /** @internal */
     public function storeOrBlank(mixed $value): mixed
     {
         return $this->isTranslatable && is_array($value)
@@ -91,6 +96,7 @@ trait TakesText
             : parent::storeOrBlank($value);
     }
 
+    /** @internal */
     public function encode(mixed $value): mixed
     {
         return $this->isTranslatable && ! is_string($value) ? (object) (is_array($value) ? $value : []) : parent::encode($value);
@@ -249,6 +255,7 @@ trait TakesText
         return $this;
     }
 
+    /** @internal */
     public function clean(mixed $value): mixed
     {
         if (! is_string($value) || $this->isWriteOnly()) {

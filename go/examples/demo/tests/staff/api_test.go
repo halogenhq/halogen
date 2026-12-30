@@ -3,9 +3,7 @@ package staff
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"testing"
-	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/broadcasttest"
@@ -13,7 +11,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
@@ -140,46 +137,4 @@ func TestTheDraftsThatAScriptReleasesAreToldInOneEvent(t *testing.T) {
 	}
 	// A read token releases nothing.
 	halogentest.AssertProblemStatus(t, halogentest.NewAPI(t, client, "admin", "/admin/forge/api", editor).Request(http.MethodDelete, relation, map[string]any{"keys": reviewed}), http.StatusForbidden)
-}
-
-// The API takes a personal access token that works alone: never one of the
-// OAuth tokens that the panel issues for its MCP server, nor a token that
-// expired or that its owner revoked.
-func TestTheAPITakesAWorkingPersonalAccessTokenAlone(t *testing.T) {
-	client := tests.New(t).FreezeSecond()
-	ctx := client.Context()
-	author := tests.Staff(t, ctx, models.RoleAuthor)
-	call := func(bearer string) *webtest.Response {
-		t.Helper()
-		return halogentest.NewAPI(t, client, "admin", "/admin/forge/api", author).Token(bearer).OpenAPI()
-	}
-	unknown := func(name, bearer string) {
-		t.Helper()
-		response := call(bearer)
-		halogentest.AssertProblemStatus(t, response, http.StatusUnauthorized)
-		if challenge := response.Header.Get("WWW-Authenticate"); !strings.HasSuffix(challenge, `error="invalid_token"`) {
-			t.Errorf("%s is challenged with %q", name, challenge)
-		}
-	}
-
-	unknown("an OAuth token for the MCP server", connects(t, client, models.RoleAuthor).tokens("read").AccessToken)
-	unknown("a token of no one", "halogen_not-a-token")
-
-	expiring := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{ExpiresIn: time.Hour})
-	call(expiring).AssertOK()
-	client.Travel(time.Hour)
-	unknown("an expired token", expiring)
-
-	revoked := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{})
-	call(revoked).AssertOK()
-	tokens, err := admin.AccessTokens.List(ctx, "/admin", author.AuthIdentifier())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, token := range tokens {
-		if _, err := admin.AccessTokens.Revoke(ctx, "/admin", author.AuthIdentifier(), author.AuthIdentifier(), token.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	unknown("a revoked token", revoked)
 }

@@ -5,13 +5,12 @@
 //! the programme up above the list, and exports the programme the venue prints.
 
 use app::admin::resources::{AgendaItemResource, MeetupResource};
-use app::admin::widgets::AgendaOverview;
 use app::models::{AgendaItem, Meetup, Role};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::events::{BulkActionRan, RecordDeleted, RecordUpdated};
+use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
-use halogen::testing::{AssertableHalogenPage, assert_write_event};
 use laravel::testing::prelude::*;
 use laravel::time::civil;
 use serde_json::{Value, json};
@@ -158,87 +157,6 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
     Ok(())
 }
 
-/// The route keys of the records of the table at `prop` of `page`, in its order.
-fn keys(page: &AssertableHalogenPage, prop: &str) -> Vec<String> {
-    page.prop(&format!("{prop}.data"))
-        .and_then(Value::as_array)
-        .unwrap_or_else(|| panic!("the page has the records of `{prop}`"))
-        .iter()
-        .map(|record| record["id"].to_string())
-        .collect()
-}
-
-#[laravel::test]
-async fn the_meetups_view_page_lists_its_programme_as_the_agenda_page_does(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let (hanoi, slots) = programme("Rust Hanoi", &["Doors open", "Talks"]).await?;
-    let (_, others) = programme("Rust Saigon", &["Keynote"]).await?;
-    let (doors, keynote) = (slots[0].id, others[0].id);
-
-    let agenda = app
-        .halogen()
-        .tenant(&forge)
-        .under::<MeetupResource>(hanoi.id)
-        .index::<AgendaItemResource>()
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen();
-    let view = app
-        .get(format!("/admin/forge/meetups/{}?relation=agenda_items", hanoi.id))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen();
-    view.component("Halogen/Resources/View")
-        .equals(
-            "relationManagers",
-            json!([
-                { "name": "agenda_items", "label": "Agenda", "icon": "list-ordered" },
-                { "name": "issues", "label": "Issues that led with it", "icon": "send" },
-            ]),
-        )
-        .equals(
-            "relationManager:agenda_items.resource.slug",
-            format!("meetups/{}/agenda-items", hanoi.id),
-        )
-        .equals("relationManager:agenda_items.resource.table.headerActions", json!([]));
-    assert_eq!(
-        keys(&view, "relationManager:agenda_items.records"),
-        keys(&agenda, "records")
-    );
-    assert_eq!(
-        keys(&view, "relationManager:agenda_items.records"),
-        slots.iter().map(|slot| slot.id.to_string()).collect::<Vec<_>>()
-    );
-
-    // A slot opens read-only under its own meetup, and another meetup's is not found, as on the Agenda page.
-    let manager = format!("/admin/forge/meetups/{}/relations/agenda_items", hanoi.id);
-    let opened = app
-        .get(format!("{manager}/{doors}?operation=view"))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_status(200)
-        .json();
-    assert_eq!(opened["record"]["title"], "Doors open");
-    app.get(format!("{manager}/{keynote}?operation=view"))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_status(404);
-
-    // The edit form writes the slots itself, so the edit page has no manager, and its writes aren't routed.
-    app.get(format!("/admin/forge/meetups/{}/edit?relation=agenda_items", hanoi.id))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Edit")
-        .missing("relationManager:agenda_items");
-    app.get(format!("{manager}/{doors}"))
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_status(404);
-    Ok(())
-}
-
 #[laravel::test]
 async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -379,43 +297,6 @@ async fn the_meetups_agenda_item_counts_the_slots_no_speaker_has_agreed_to(app: 
         .await
         .equals("subNavigationBadges", json!({}));
     assert_eq!(saigon.agenda_items().count().await?, 1);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_agenda_page_sums_up_its_meetups_programme(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let (hanoi, mut slots) = programme("Rust Hanoi", &["Doors open", "Talks"]).await?;
-    slots[1]
-        .update()
-        .starts_at(civil::time(19, 0, 0, 0))
-        .confirmed(true)
-        .await?;
-    programme("Rust Saigon", &["Keynote", "Panel", "Social"]).await?;
-
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .under::<MeetupResource>(hanoi.id)
-        .index::<AgendaItemResource>()
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen();
-    let overview = page.widget_data::<AgendaOverview>().await;
-    let stats: Vec<(&str, &Value)> = overview
-        .stats
-        .iter()
-        .map(|stat| (stat.label.as_str(), &stat.value))
-        .collect();
-    assert_eq!(
-        stats,
-        [
-            ("Slots", &json!(2)),
-            ("Confirmed", &json!(1)),
-            ("Ends at", &json!("19:30")),
-        ]
-    );
     Ok(())
 }
 

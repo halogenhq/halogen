@@ -327,17 +327,19 @@ func searchOf(list *bind.Table) searchDescription {
 	return searchDescription{Searchable: len(columns) > 0 || list.SearchQuery != nil, Columns: columns}
 }
 
-// describedFields are the form's fields that the user sees. A field names the resource that it relates only to a caller
-// who may ask for it.
+// describedFields are the form's fields that the user sees, each once: the last declaration of one that the form has for
+// each page. A field names the resource that it relates only to a caller who may ask for it.
 func (b *toolbox) describedFields(r *web.Request, e exposed, access bind.Access, props map[string]map[string]jsontext.Value) ([]describedField, error) {
 	relations, err := e.relations(r)
 	if err != nil {
 		return nil, err
 	}
 	var fields []describedField
-	for _, input := range e.resource.resolved.inputs {
+	inputs := e.resource.resolved.inputs
+	for i, input := range inputs {
 		column := input.Field.Column
-		if access.IsHidden(column) || input.CurrentPassword || e.exposure().KeptOut.Holds(column) {
+		repeated := slices.ContainsFunc(inputs[i+1:], func(later bind.Input) bool { return later.Field.Column == column })
+		if repeated || access.IsHidden(column) || input.CurrentPassword || e.exposure().KeptOut.Holds(column) {
 			continue
 		}
 		described := fieldSchema(input, props[column], access)

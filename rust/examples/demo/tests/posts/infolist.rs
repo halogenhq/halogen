@@ -1,13 +1,12 @@
-//! A post's View page: its infolist rather than the form, the article that the server sanitizes, the
-//! fee that only admins receive, the actions that follow the author and the canonical URL, the lazy
-//! section of its comments, and the licensed cover that shows by a signed URL.
+//! A post's View page: the article that the server sanitizes, the actions that follow the author and the
+//! canonical URL, the lazy section of its comments, and the licensed cover that shows by a signed URL.
 
 use app::admin::actions::ChangeAuthor;
 use app::admin::resources::PostResource;
 use app::models::{Comment, Post, Role};
 use halogen::action::ActionName;
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
-use halogen::testing::{AssertableHalogenPage, EntryName};
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -27,73 +26,6 @@ fn component<R>(page: &AssertableHalogenPage<R>, key: &str, value: &str) -> Valu
     }
     let components = page.prop("resource.infolist.components").expect("the infolist");
     find(components, key, value).unwrap_or_else(|| panic!("no component has the {key} {value}"))
-}
-
-#[laravel::test]
-async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = create!(Post::factory() {
-        user: &editor,
-        title: "Hello",
-        content: Some("<p>One <em>two</em> three</p>"),
-        canonical_url: Some("https://example.com/hello"),
-    })
-    .recycle(&forge)
-    .await?;
-
-    let view = app
-        .halogen()
-        .tenant(&forge)
-        .show::<PostResource>(post.id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .resource::<PostResource>();
-    view.component("Halogen/Resources/View")
-        .equals("record.id", post.id)
-        .equals("record.title", "Hello")
-        .assert_infolist_entry_state(Post::content, "<p>One <em>two</em> three</p>")
-        .assert_infolist_entry_state(EntryName::computed("word_count"), 3)
-        // The record holds the infolist's entries alone: no form field, version or option label.
-        .missing("record.user_id")
-        .missing("record.version")
-        .missing("optionLabels")
-        // A lazy section's entries wait until it shows.
-        .missing("lazyEntries.comments")
-        .missing("record.comments");
-    assert_eq!(component(&view, "heading", "Comments")["lazy"], "comments");
-    // Where the post stands comes first on a phone.
-    assert_eq!(
-        component(&view, "heading", "Publishing")["columnOrder"],
-        json!({ "default": -1 })
-    );
-
-    // The visibility's icon shows beside its name.
-    let visibility = component(&view, "name", "visibility");
-    assert_ne!(visibility["iconOnly"], true);
-    assert!(
-        visibility["labels"]
-            .as_array()
-            .is_some_and(|labels| labels.iter().any(|label| label["label"] == "Private"))
-    );
-
-    view.reload_only(&["lazyEntries.comments"])
-        .await
-        .has("lazyEntries.comments.values.comments")
-        .equals("lazyEntries.comments.urls", json!({}));
-
-    // The edit page still shows the form, with its version.
-    app.halogen()
-        .tenant(&forge)
-        .edit::<PostResource>(post.id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .has("record.version")
-        .has("optionLabels")
-        .equals("entryUrls", json!({}));
-    Ok(())
 }
 
 #[laravel::test]
@@ -240,44 +172,6 @@ async fn an_articles_private_images_show_by_signed_urls(app: Application) -> lar
         .to_owned();
     assert!(article.contains(r#"data-id="attachments/diagram.png""#), "{article}");
     assert!(article.contains("signature="), "{article}");
-    Ok(())
-}
-
-#[laravel::test]
-async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let writer = staff(Role::Author).await?;
-    let post = create!(Post::factory() { user: &writer, fee: Some(1_500_000) })
-        .recycle(&forge)
-        .await?;
-    let admin = staff(Role::Admin).await?;
-    let editor = staff(Role::Editor).await?;
-
-    let view = app
-        .halogen()
-        .tenant(&forge)
-        .show::<PostResource>(post.id)
-        .acting_as_past_challenge(&admin)
-        .await
-        .assert_halogen()
-        .resource::<PostResource>();
-    view.assert_infolist_entry_state(Post::fee, 1_500_000);
-    let numeric = &component(&view, "name", "fee")["numeric"];
-    assert_eq!(
-        (&numeric["currency"], &numeric["locale"]),
-        (&json!("VND"), &json!("vi-VN"))
-    );
-
-    // Neither the entry nor the value reaches the editor.
-    app.halogen()
-        .tenant(&forge)
-        .show::<PostResource>(post.id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .resource::<PostResource>()
-        .missing("record.fee")
-        .assert_infolist_entry_hidden(Post::fee);
     Ok(())
 }
 

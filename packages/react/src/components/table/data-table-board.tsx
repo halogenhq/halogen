@@ -22,14 +22,14 @@ import {
     type BoardLane,
     type BoardMove,
 } from '@halogenhq/core/board';
-import { cappedCount, isSelecting, type ListParams } from '@halogenhq/core/table';
+import { cappedCount, isSelecting, type ListParams, type RowState } from '@halogenhq/core/table';
 import { createParts, usePart, usePrimitive } from '@ui-sdk/react/primitive';
 import { GripVerticalIcon } from 'lucide-react';
 import { use, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { BoardCard } from '@/components/table/data-table-board-card';
 import { CardMenu, CardMenuTrigger, createCardMenu } from '@/components/table/data-table-board-menu';
-import { RowsContext, type RowState } from '@/components/table/data-table-cells';
+import { RowsContext } from '@/components/table/data-table-cells';
 import { Button } from '@/components/patterns/button';
 import { NameTip } from '@/components/patterns/tip';
 import { WithSnapshot } from '@/hooks/use-snapshot';

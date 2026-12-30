@@ -177,8 +177,9 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// Lets the user create a record of the related model in a modal, through the form of its
     /// resource in the panel, and chooses it. The select offers it to a user whom that resource's
     /// policy allows to `create`; the record is saved through the resource's write path, with its
-    /// validation, hooks and events, and labelled as the select labels its options. Only a resource's
-    /// form opens it: anywhere else, a relation manager's form included, it fails the boot.
+    /// validation, hooks and events, and labelled as the select labels its options. A resource's form,
+    /// a relation manager's and the modals of both's actions open it, from the items of a list too:
+    /// anywhere else, as on a page, it fails the boot.
     pub fn create_option_form(mut self) -> Self {
         self.spec.options_mut().set_create_option_form();
         self
@@ -197,9 +198,8 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     }
 
     /// Lets the user edit the chosen record of the related model in a modal, through the form of its
-    /// resource in the panel, under that resource's policy's `update`, and relabels it. Only a
-    /// resource's form opens it, as with [`create_option_form`](Self::create_option_form). A select
-    /// of several records, as [`belongs_to_many`](Select::belongs_to_many) gives, has no one record
+    /// resource in the panel, under that resource's policy's `update`, and relabels it. The forms that
+    /// open [`create_option_form`](Self::create_option_form) open it. A select of several records, as [`belongs_to_many`](Select::belongs_to_many) gives, has no one record
     /// to edit, so it doesn't compile there.
     pub fn edit_option_form(mut self) -> Self
     where

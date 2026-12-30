@@ -456,6 +456,9 @@ type Point struct {
 	Start     time.Time
 	Aggregate float64
 	Partial   bool
+	// Filter is what a date filter takes to keep the bucket's rows: its first
+	// and last day, or for a minute or an hour, its first and last minute.
+	Filter string
 }
 
 type bucketRow struct {
@@ -614,6 +617,7 @@ func (s Span) fill(a Aggregate, rows []bucket, ofDays bool) []Point {
 	}
 	var points []Point
 	for start := s.from; start.Before(s.to); start = s.calendar.next(start) {
+		next := s.calendar.next(start)
 		var own []bucket
 		for i, row := range rows {
 			if starts[i].Equal(start) {
@@ -623,11 +627,25 @@ func (s Span) fill(a Aggregate, rows []bucket, ofDays bool) []Point {
 		points = append(points, Point{
 			Start:     localize.At(start, s.clock).In(s.zone),
 			Aggregate: combine(a, own),
-			Partial:   !s.now.Before(start) && s.now.Before(s.calendar.next(start)),
+			Partial:   !s.now.Before(start) && s.now.Before(next),
+			Filter:    s.filter(start, next),
 		})
 	}
 
 	return points
+}
+
+func (s Span) filter(start, next time.Time) string {
+	until := next
+	if until.After(s.to) {
+		until = s.to
+	}
+	if s.clock == s.zone {
+		return start.Format(time.DateOnly) + ".." + until.AddDate(0, 0, -1).Format(time.DateOnly)
+	}
+	shown := func(at time.Time) string { return localize.At(at, s.clock).In(s.zone).Format("2006-01-02T15:04") }
+
+	return shown(start) + ".." + shown(until.Add(-time.Minute))
 }
 
 // An exact average divides its parts' sums by their counts, rather than averaging their averages.

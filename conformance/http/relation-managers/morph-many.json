@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A meetup's issues are those whose lead points at the meetup by its type and its key. An editor finds the scheduled issue on the WebAssembly meetup's tab, whose Associate offers the issues that aren't sent and lead with something else. A moderator, who organises the meetup but doesn't compose the newsletter, links nothing. The editor associates the year in review, which the tab then lists, and dissociates it again, and the post whose key the meetup of issue 2 shares lists no issue.",
+    "description": "A meetup's issues are those whose lead points at the meetup by its type and its key. An editor finds the scheduled issue on the WebAssembly meetup's tab, whose Associate offers the issues that aren't sent and lead with something else. A moderator, who organises the meetup but doesn't compose the newsletter, creates and links nothing, and an issue that is sent is no choice. The editor associates the year in review, which the tab then lists, and dissociates it again, and the post whose key the meetup of issue 2 shares lists no issue. A sent issue keeps the meetup that it led with: the tab offers no Dissociate on it, and a run of the action changes nothing.",
     "persona": "editor",
     "steps": [
         {
@@ -47,15 +47,36 @@
             "response": { "status": 302, "redirect": "/admin/forge/meetups/6/edit?relation=issues" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit", "query": { "relation": "issues" } },
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/edit",
+                "persona": "moderator",
+                "query": { "relation": "issues" }
+            },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
-                    "relationManager:issues": { "records": { "data": [{ "number": 5, "$etc": true }], "$etc": true }, "$etc": true },
+                    "relationManager:issues": {
+                        "resource": {
+                            "table": { "headerActions": [{ "name": "associate", "$etc": true }], "$etc": true },
+                            "$etc": true
+                        },
+                        "recordActions": { "5": { "dissociate": "$absent", "$etc": true } },
+                        "records": { "data": [{ "number": 5, "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/relations/issues/actions/associate",
+                "json": { "records": ["1"] }
+            },
+            "response": { "status": 422, "json": { "errors": { "records": "$any" }, "$etc": true } }
         },
         {
             "request": {
@@ -112,6 +133,56 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": { "relationManager:issues": { "records": { "data": [], "$etc": true }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/2/edit",
+                "query": { "relation": "issues" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": {
+                        "recordActions": { "2": { "edit": { "$etc": true }, "dissociate": "$absent", "$etc": true } },
+                        "records": { "data": [{ "number": 2, "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/2/relations/issues/2/actions/dissociate",
+                "from": "/admin/forge/meetups/2/edit?relation=issues",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/2/edit?relation=issues" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/2/edit",
+                "query": { "relation": "issues" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:issues": {
+                        "records": { "data": [{ "number": 2, "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [{ "status": "danger", "title": "Không có quyền truy cập", "$etc": true }],
+                    "$etc": true
+                }
             }
         }
     ]

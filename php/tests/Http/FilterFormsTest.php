@@ -184,7 +184,7 @@ it("searches the select that a filter's form shows, of two on one column", funct
 it('refuses a select that opens a modal in the form of a filter', function () {
     booked(fn (Select $select): Select => $select->createOptionForm());
 
-    expect(startProblems([new RepairResource, new MechanicResource]))->toContain(RepairResource::class.'::table(): FormFilter [booked]: Select [mechanic_id] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().');
+    expect(startProblems([new RepairResource, new MechanicResource]))->toContain(RepairResource::class.'::table(): FormFilter [booked]: Select [mechanic_id] opens a form or a table of its options, which a filter can\'t. Drop createOptionForm(), editOptionForm() and tableSelect().');
 });
 
 it('gives a component of the host the input that the query string writes', function () {

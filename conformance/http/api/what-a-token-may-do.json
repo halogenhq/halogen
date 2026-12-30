@@ -1,0 +1,154 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "New token offers what its user may do and the resources that open to programs, for a week, a month or a quarter. A viewer gets Read alone, a moderator every scope over the comments, and nobody the subscribers, whose addresses stay out of a program's reach. A forged request for more is refused by its field, as are The Anvil and a title that doesn't exist to a writer of The Forge alone.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile", "persona": "viewer" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "aiAccess": {
+                        "newToken": {
+                            "scopes": ["read"],
+                            "expiresInDays": [7, 30, 90],
+                            "defaultExpiresInDays": 30,
+                            "resources": { "$contains": [{ "value": "posts", "$etc": true }] },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "persona": "viewer", "json": { "password": "password" } },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": { "name": "Script", "scopes": ["read", "write"], "expiresInDays": 30 }
+            },
+            "response": { "status": 422, "json": { "errors": { "scopes": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": { "name": "Script", "scopes": ["read"], "expiresInDays": 365 }
+            },
+            "response": { "status": 422, "json": { "errors": { "expiresInDays": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": { "name": "Script", "scopes": ["read"], "expiresInDays": 30, "resources": ["settings"] }
+            },
+            "response": { "status": 422, "json": { "errors": { "resources": "$any" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile", "persona": "viewer" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "aiAccess": { "tokens": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile", "persona": "moderator" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "aiAccess": {
+                        "newToken": {
+                            "scopes": ["read", "write", "delete", "actions"],
+                            "resources": {
+                                "$contains": [
+                                    {
+                                        "value": "comments",
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "tenants": [
+                                { "value": "2", "label": "The Anvil" },
+                                { "value": "1", "label": "The Forge" }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "persona": "moderator", "json": { "password": "password" } },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": { "name": "Script", "scopes": ["read"], "expiresInDays": 30, "resources": ["subscribers"] }
+            },
+            "response": { "status": 422, "json": { "errors": { "resources": "$any" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile", "persona": "moderator" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "aiAccess": { "tokens": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "persona": "author", "json": { "password": "password" } },
+            "response": { "status": 201 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "author",
+                "json": { "name": "Script", "scopes": ["read"], "expiresInDays": 30, "tenants": ["2"] }
+            },
+            "response": { "status": 422, "json": { "errors": { "tenants": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "author",
+                "json": { "name": "Script", "scopes": ["read"], "expiresInDays": 30, "tenants": ["1", "2"] }
+            },
+            "response": { "status": 422, "json": { "errors": { "tenants": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "author",
+                "json": { "name": "Script", "scopes": ["read"], "expiresInDays": 30, "tenants": ["nope"] }
+            },
+            "response": { "status": 422, "json": { "errors": { "tenants": "$any" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile", "persona": "author" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "aiAccess": { "tokens": [], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

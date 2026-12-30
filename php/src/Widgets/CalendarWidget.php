@@ -32,11 +32,13 @@ abstract class CalendarWidget extends ResourceWidget
         return $calendar;
     }
 
+    /** @internal */
     final public function component(): string
     {
         return 'CalendarWidget';
     }
 
+    /** @internal */
     final public function isLoadedWhenVisible(): bool
     {
         return true;

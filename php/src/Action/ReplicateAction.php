@@ -65,6 +65,7 @@ final class ReplicateAction extends BuiltinAction
         return $this;
     }
 
+    /** @internal */
     public function builtin(): string
     {
         return 'replicate';

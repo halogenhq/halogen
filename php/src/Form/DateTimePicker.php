@@ -182,6 +182,7 @@ final class DateTimePicker extends Field
         return [ValueKind::Date];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -203,6 +204,7 @@ final class DateTimePicker extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return [
@@ -222,12 +224,14 @@ final class DateTimePicker extends Field
         ];
     }
 
+    /** @internal */
     public function messages(): array
     {
         // The format is the browser's, which says nothing to the user.
         return ["{$this->name()}.date_format" => Catalog::current()->message('validation.date'), ...parent::messages()];
     }
 
+    /** @internal */
     public function rulesBeside(SubmittedForm $form): array
     {
         $rules = parent::rulesBeside($form);
@@ -246,15 +250,19 @@ final class DateTimePicker extends Field
         ];
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         return match (true) {
             $value instanceof DateTimeInterface => $this->isDay() ? $value->format('Y-m-d') : $this->onWire(Date::instance($value)),
             is_string($value) && ! $this->isDay() => $this->onWire(Date::parse($value)),
+            // An input's value comes as JSON writes a moment.
+            is_string($value) && $value !== '' => Date::parse($value)->setTimezone(config()->string('app.timezone'))->format('Y-m-d'),
             default => $value,
         };
     }
 
+    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
         if (! is_string($value) || $this->isDay()) {
@@ -281,6 +289,7 @@ final class DateTimePicker extends Field
         return [$from, $to];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return array_keys(array_filter([

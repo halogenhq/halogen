@@ -1,4 +1,5 @@
 <script module lang="ts">
+    import type { TextFormat } from '@halogenhq/core/value-look';
     import { lazyPart } from '@/lib/lazy';
 
     const PhoneNumber = lazyPart(() => import('@/components/phone-number.svelte'), 'PhoneNumber');
@@ -13,7 +14,7 @@
     import { useFormattingLocale, useTimeZone } from '@/lib/format';
     import { useLanguage, useTranslator } from '@/lib/i18n';
     import Cut from './cut.svelte';
-    import { useRecords, type TextFormat } from './text';
+    import { useRecords } from './text';
 
     // A value in its column's or its entry's format, without its color, its prefix and its suffix.
     let { format, item }: { format: TextFormat; item: unknown } = $props();

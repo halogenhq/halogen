@@ -1,6 +1,7 @@
 import { type FormField, isCustomField, shownFields } from './components';
 import type { ActivityChange, Component, OptionLabel, SelectOption } from './contract.gen';
-import type { Translator } from './i18n';
+import { valueText } from './field-text';
+import type { Locale } from './i18n';
 import { isObject } from './json';
 import { itemHeading } from './list-fields';
 import { isBlankText } from './whitespace';
@@ -23,7 +24,7 @@ type Options = { options?: SelectOption[]; optionGroups?: { options: SelectOptio
 
 // The items or the choices that a write added, removed and changed. Undefined for a change that reads as its old value
 // and its new one.
-export function changeParts(change: ActivityChange, t: Translator): ChangeParts | undefined {
+export function changeParts(change: ActivityChange, locale: Locale): ChangeParts | undefined {
     const field = change.component as FormField | undefined;
     const [old, current] = [change.old ?? [], change.new ?? []];
     if (!Array.isArray(old) || !Array.isArray(current) || (!change.old && !change.new)) return;
@@ -36,7 +37,10 @@ export function changeParts(change: ActivityChange, t: Translator): ChangeParts 
     switch (field.component) {
         case 'Repeater':
         case 'Builder':
-            return { kind: 'items', ...itemChanges(field, change, old.filter(isObject), current.filter(isObject), t) };
+            return {
+                kind: 'items',
+                ...itemChanges(field, change, old.filter(isObject), current.filter(isObject), locale),
+            };
         case 'Select':
         case 'CheckboxList':
         case 'ToggleButtons':
@@ -48,8 +52,8 @@ export function changeParts(change: ActivityChange, t: Translator): ChangeParts 
 }
 
 // The items that one side of a change holds, each with its values.
-export function heldItems(change: ActivityChange, value: unknown, t: Translator): ItemChange[] | undefined {
-    const parts = changeParts({ ...change, old: null, new: value }, t);
+export function heldItems(change: ActivityChange, value: unknown, locale: Locale): ItemChange[] | undefined {
+    const parts = changeParts({ ...change, old: null, new: value }, locale);
     return parts?.kind === 'items' ? parts.items : undefined;
 }
 
@@ -84,21 +88,22 @@ function choiceName({ options = [], optionGroups = [] }: Options, change: Activi
     return offered.find((option) => option.value === String(value))?.label ?? String(value);
 }
 
-function itemChanges(list: ListField, change: ActivityChange, old: Item[], current: Item[], t: Translator) {
+function itemChanges(list: ListField, change: ActivityChange, old: Item[], current: Item[], locale: Locale) {
     const key = change.itemKeys?.[change.field];
     const pairs = paired(list, key, old, current);
     const items = pairs.flatMap((pair): ItemChange[] => {
         const kind = pair.old && pair.new ? 'changed' : pair.new ? 'added' : 'removed';
         const form = formOf(list, change.field, (pair.new ?? pair.old) as Item);
         const [was, is] = [pair.old, pair.new].map((side) => side && formOf(list, change.field, side).values);
-        const changes = fieldChanges(form.fields, { path: form.path, heading: '' }, change, was, is, t);
+        const changes = fieldChanges(form.fields, { path: form.path, heading: '' }, change, was, is, locale);
         if (kind === 'changed' && changes.length === 0) return [];
-        const label = labelOf(form, list.component === 'Repeater' ? (list.itemLabel ?? key) : undefined, change);
+        const labelled = list.component === 'Repeater' ? (list.itemLabel ?? key) : undefined;
+        const label = labelOf(form, labelled, change, locale);
         const at = kind === 'removed' ? pair.oldAt : pair.newAt;
         const name =
             list.component === 'Repeater'
-                ? itemHeading(list, at, label?.text, t)
-                : t('forms.fields.repeater.numbered', { position: at + 1, label: form.block });
+                ? itemHeading(list, at, label?.text, locale.t)
+                : locale.t('forms.fields.repeater.numbered', { position: at + 1, label: form.block });
         // The name says the value of the field that it is of.
         return [
             {
@@ -145,7 +150,7 @@ function fieldChanges(
     { itemKeys, optionLabels }: Carried,
     old: Item | undefined,
     current: Item | undefined,
-    t: Translator,
+    locale: Locale,
 ): ActivityChange[] {
     return fields.flatMap((field): ActivityChange[] => {
         const [was, is] = [old?.[field.name] ?? null, current?.[field.name] ?? null];
@@ -155,7 +160,7 @@ function fieldChanges(
         if (!isCustomField(field) && field.component === 'RelatedRecord') {
             const inside = { path: `${place}.`, heading: `${label}: ` };
             const [one, other] = [was, is].map((value) => (isObject(value) ? value : undefined));
-            return fieldChanges(fieldsOf(field.children), inside, { itemKeys, optionLabels }, one, other, t);
+            return fieldChanges(fieldsOf(field.children), inside, { itemKeys, optionLabels }, one, other, locale);
         }
         const change: ActivityChange = {
             field: place,
@@ -169,7 +174,7 @@ function fieldChanges(
                 [current, is],
             ]),
         };
-        const parts = changeParts(change, t);
+        const parts = changeParts(change, locale);
         return parts?.kind === 'items' && parts.items.length === 0 && !parts.reordered ? [] : [change];
     });
 }
@@ -214,14 +219,19 @@ function blockOf(list: ListField, { type }: Item): string {
 }
 
 // What the value of the field of this name reads as.
-function labelOf({ fields, values, path }: ReturnType<typeof formOf>, name: string | undefined, carried: Carried) {
+function labelOf(
+    { fields, values, path }: ReturnType<typeof formOf>,
+    name: string | undefined,
+    carried: Carried,
+    locale: Locale,
+) {
     const field = fields.find((one) => one.name === name);
     const value = field && values[field.name];
     if (!field || (typeof value !== 'string' && typeof value !== 'number') || isBlankText(String(value))) return;
     const place = `${path}${field.name}`;
     const titles = titlesOf(field, place, carried.optionLabels, [[values, value]]);
     const change = { field: place, label: '', old: null, new: value, optionLabels: titles };
-    return { field: place, text: choiceName(field as Options, change, value) };
+    return { field: place, text: valueText(field, value, locale) ?? choiceName(field as Options, change, value) };
 }
 
 function isEmpty(value: unknown): boolean {

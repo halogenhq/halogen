@@ -1,12 +1,6 @@
 ---
 title: Conditional Fields
 description: Show, require or change a field as your team fills in another one.
-type: how-to
-related:
-  - forms/fields
-  - forms/validation
-  - forms/select
-  - reference/method-names
 ---
 
 ## Introduction
@@ -102,6 +96,32 @@ Use :rust[`or`]:go[`Or`]:php[`or`] when one of them is enough, and :rust[`not`]:
 :::rust
 You may also write `!` before a condition instead of calling `not`.
 :::
+
+### Reading the form around an item
+
+In the items of a [repeater](repeater.md) or a [builder](builder.md), a condition reads the fields of the same item. To read a field of the form around the item, :rust[start the condition with `outer_field` instead of `field`]:go[pass `form.Field` a pointer from the function of that form]:php[start the condition with `outerField` instead of `field`]. In this example, a customer in the United States needs a postal code in each address:
+
+::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/outer-field]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/forms/expressions/admin/customers.go#forms/expressions/outer-field]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/outer-field]{meta='title="app/Admin/CustomerResource.php"'}
+
+When someone changes the country, every address follows. A field of a [related record](sections.md#edit-one-related-record) may read the form around it in the same way.
+
+:::rust
+If the item is inside another item, `outer_field` reads the form of the outer item. Call `outer` on it for each form further out, as in `outer_field(Customer::country).outer()`.
+:::
+
+:::go
+If the item is inside another item, use the pointer of any form around it. Halogen finds the form that the pointer belongs to.
+:::
+
+:::php
+Import the function with `use function Halogen\Form\outerField`. If the item is inside another item, `outerField` reads the form of the outer item. Call `outer` on it for each form further out, as in `outerField($customer->country)->outer()`.
+:::
+
+The form around must have the field, or the panel doesn't start. The same happens if the condition reads the list that holds the item.
 
 ## Showing or hiding a field
 
@@ -202,6 +222,8 @@ A select may load its options from the value of another field, using :rust[`opti
 ::include[../../php/examples/shop/docs/app/Subcategories.php#forms/expressions/dependent-options-2]{meta='title="app/Admin/CategoryResource.php"'}
 
 When the other field changes, Halogen loads the options again and clears a choice that isn't among them. While the other field is empty, your function isn't called and there are no options. When the form is saved, the server checks the choice again.
+
+In an item of a repeater, the options may depend on a field of the [form around it](select.md#depending-on-the-form-around-an-item).
 
 You may depend on several fields. :rust[Pass a tuple of up to four columns, and your function receives a tuple of their values.]:go[Pass them after the function, which receives their values as strings in the same order.]:php[Pass their columns after the function, which receives their values as strings in the same order.]
 
@@ -413,6 +435,7 @@ These methods build a condition:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Field | `field` | `form.Field` | `field` | Start a condition with a field. |
+| Form around an item | `outer_field`, `outer` | `form.Field` | `outerField`, `outer` | Start a condition in an item with a field of the form around it. |
 | Value | `eq`, `is_in`, `is_true` | `Eq`, `IsIn`, `IsTrue` | `eq`, `isIn`, `isTrue` | Match a value, one of a list or a switch that is on. |
 | Presence | `filled`, `blank` | `Filled`, `Blank` | `filled`, `blank` | Check that there is a value, or none. |
 | Comparison | `gt`, `gte`, `lt`, `lte` | `GT`, `GTE`, `LT`, `LTE` | `gt`, `gte`, `lt`, `lte` | Compare with a value. |

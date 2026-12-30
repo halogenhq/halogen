@@ -24,13 +24,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func invalidAt(field, message string) error {
-	var invalid validation.Errors
-	invalid.Add(field, message)
-
-	return &web.InputError{Fields: invalid}
-}
-
 // under moves the fields of an invalid input under member, as a program's body nests them.
 func under(member string, err error) error {
 	invalid, ok := errors.AsType[*web.InputError](err)
@@ -95,7 +88,7 @@ func selectionOf(value jsontext.Value) (programSelection, error) {
 	}
 	var members map[string]jsontext.Value
 	if value.Kind() != '{' || json.Unmarshal(value, &members) != nil {
-		return selected, invalidAt("selection", "The selection must be an object.")
+		return selected, refusedInput("selection", "The selection must be an object.")
 	}
 	var invalid validation.Errors
 	for _, name := range slices.Sorted(maps.Keys(members)) {
@@ -173,10 +166,10 @@ func runOn(bulk bool, selected programSelection) (programRun, error) {
 		if selected.all && len(selected.keys) == 0 || !selected.all && !narrows {
 			return programRun{target: runsOnRecords, selection: selected}, nil
 		}
-		return programRun{}, invalidAt("selection", "A selection is `keys`, or `all` with an optional `tab` or `lens`, `search`, `filters` and `except`.")
+		return programRun{}, refusedInput("selection", "A selection is `keys`, or `all` with an optional `tab` or `lens`, `search`, `filters` and `except`.")
 	}
 	if selected.all || len(selected.keys) > 1 {
-		return programRun{}, invalidAt("selection.keys", "This action runs on one record: name its key alone.")
+		return programRun{}, refusedInput("selection.keys", "This action runs on one record: name its key alone.")
 	}
 	if len(selected.keys) == 1 {
 		return programRun{target: runsOnRecord, key: selected.keys[0]}, nil
@@ -628,7 +621,7 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 	if isQueued(action) {
 		most = maxQueuedRecords
 	}
-	tooMany := invalidAt("selection", fmt.Sprintf("The selection holds more than %d records.", most))
+	tooMany := refusedInput("selection", fmt.Sprintf("The selection holds more than %d records.", most))
 	if !selected.all {
 		keys, seen := []string{}, map[string]bool{}
 		for _, key := range selected.keys {
@@ -642,7 +635,7 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 		return keys, nil
 	}
 	if e.requiresVersions(action) {
-		return nil, invalidAt("selection", "This action runs on the records whose versions it sends: select them by their keys.")
+		return nil, refusedInput("selection", "This action runs on the records whose versions it sends: select them by their keys.")
 	}
 	// A store's records are selected one at a time, never by a query.
 	if e.resource.isStored() {

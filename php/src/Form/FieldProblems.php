@@ -62,8 +62,9 @@ final readonly class FieldProblems
         $names = array_map(fn (Field $field): string => $field->name(), array_filter($items, fn (Field|Column|Filter $item): bool => $item instanceof Field && $item->column->model() === $resource->model() && DeclarationCheck::isNamed($item)));
         foreach ($items as $item) {
             $this->item($resource, $at.': '.DeclarationCheck::kindOf($item), $item);
-            if ($item instanceof Select && array_diff($item->parentsOfOptions(), $names) !== []) {
-                $this->check->problems[] = "{$at}: Select [{$item->name()}] finds its options from [".implode('], [', array_diff($item->parentsOfOptions(), $names)).'], which the form has no field of.';
+            $missing = $item instanceof Select ? self::missing($item, $names) : [];
+            if ($missing !== []) {
+                $this->check->problems[] = "{$at}: Select [{$item->name()}] finds its options from [".implode('], [', $missing).'], which the form has no field of.';
             }
         }
 
@@ -155,7 +156,7 @@ final readonly class FieldProblems
             // A hook may take a value away before the save, which no table shows.
             $served = $this->check->served;
             $this->check->served = $served !== null && $item instanceof Field && self::hooksWrites($served) ? null : $served;
-            $this->check->columns->column($at, $holder, $name, $item->accepts());
+            $column instanceof RelatedColumn ? $this->check->columns->relatedColumn($at, $holder, $name, $item->accepts()) : $this->check->columns->column($at, $holder, $name, $item->accepts());
             $this->check->served = $served;
         }
         if ($item instanceof Field && $this->check->tenants !== null) {
@@ -317,10 +318,21 @@ final readonly class FieldProblems
     /** @param list<Field> $form */
     public function parents(string $at, array $form, Field $field): void
     {
-        $missing = $field instanceof Select ? array_diff($field->parentsOfOptions(), array_map(fn (Field $one): string => $one->name(), array_filter($form, DeclarationCheck::isNamed(...)))) : [];
+        $missing = $field instanceof Select ? self::missing($field, array_map(fn (Field $one): string => $one->name(), array_filter($form, DeclarationCheck::isNamed(...)))) : [];
         if ($missing !== []) {
             $this->check->problems[] = "{$at} finds its options from [".implode('], [', $missing).'], which the form has no field of.';
         }
+    }
+
+    /**
+     * The fields beside a select that its options need and the form lacks. `FormProblems` checks those of a form around.
+     *
+     * @param  array<string>  $names
+     * @return array<string>
+     */
+    private static function missing(Select $select, array $names): array
+    {
+        return array_filter(array_diff($select->parentsOfOptions(), $names), fn (string $name): bool => ! str_starts_with($name, FieldValue::OUTER));
     }
 
     /**
@@ -355,7 +367,7 @@ final readonly class FieldProblems
         }
         $model = new ($offered->model);
         $settings = $offered->settings;
-        $this->check->columns->column("{$at}, by [{$offered->title}]", $model, $offered->title, [ValueKind::Text]);
+        $this->check->columns->relatedColumn("{$at}, by [{$offered->title}]", $model, $offered->title, [ValueKind::Text]);
         if ($offered->parent !== null) {
             $this->check->columns->column("{$at}, nested by [{$offered->parent}]", $model, $offered->parent, [ValueKind::Text, ValueKind::Number]);
         }

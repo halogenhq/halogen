@@ -1,9 +1,6 @@
 // Package routes holds the route of a private file for "HTTP API".
 package routes
 
-import "shop/docs/integrations/http-api/policies"
-
-//#region integrations/http-api/files
 import (
 	"net/http"
 
@@ -17,8 +14,11 @@ import (
 	"halogenhq.dev/halogen/ai"
 
 	"shop/admin"
+	"shop/docs/integrations/http-api/policies"
 	"shop/models"
 )
+
+//#region integrations/http-api/files
 
 // API lets a script download a product's manual with its access token.
 func API(route *routing.Router, _ *config.Config) {

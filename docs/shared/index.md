@@ -1,13 +1,6 @@
 ---
 title: Building a Renderer
 description: Learn what a renderer does, how the server describes a panel to it, and how to build one of your own.
-type: explanation
-related:
-  - shared/schema
-  - shared/page-props
-  - shared/renderer-contract
-  - shared/javascript-packages
-  - customization/index
 ---
 
 ## Introduction
@@ -77,6 +70,12 @@ These pages describe the code that runs in the browser:
 ## Building a renderer
 
 You need an Inertia adapter for your framework. Everything that doesn't depend on a framework is in `@halogenhq/core`, such as validation, conditions, selections and drafts. Your renderer draws the result.
+
+Most of these functions are [marked `@internal`](javascript-packages.md#internal), because only a renderer needs them. They may change in any release. Require one exact version of the package, as Halogen's own renderers do, and release your renderer again for the next one:
+
+```sh
+npm install --save-exact @halogenhq/core
+```
 
 Read the entry file of one of Halogen's own renderers beside these steps, such as the one for [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/app.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/app.ts) or [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/app.ts).
 
@@ -238,7 +237,7 @@ A placeholder has two braces and a space on each side, as in `{{ name }}`.
 
 `@halogenhq/conformance` has the tests that every renderer must pass. They draw real pages with your components and check what a user would see. They run in Vitest with jsdom.
 
-First write a `mount` function. It receives a scene and an HTML element. Draw the scene in the element with your own components, and return a function that removes it. Both may be asynchronous. `scenePage`, from `@halogenhq/conformance/scene`, gives the URL and the props of the page that a scene stands on. Then pass `mount` to each suite:
+First write a `mount` function. It receives a scene and an HTML element. Draw the scene in the element with your own components, and return a function that removes it. Both may be asynchronous. `scenePage`, from `@halogenhq/conformance/scene`, gives the component, the URL and the props of the page that a scene stands on. Then pass `mount` to each suite:
 
 ```ts {title="src/corpus.test.ts"}
 // @vitest-environment jsdom
@@ -268,18 +267,28 @@ Each suite covers a part of the panel:
 | `runCorpus` | Every built-in component draws in each of its states, with the right icons and CSS hooks. Layouts follow the width of their container. |
 | `runElements` | Custom elements receive their properties, fields keep their labels, filters send their changes, layouts place their children and pages change the header. |
 | `runFields`, `runSelects`, `runDates`, `runUploads`, `runItems` | Each kind of field shows its value, takes what the user types or picks, and sends it in the right form. |
+| `runEditors` | The editors of Markdown, code and rich text write what the user types and what the toolbar changes. Images upload, and mentions, merge tags and custom blocks go in where the user is. |
 | `runForms`, `runLayouts` | Fields hide and change as others do, errors get the focus, and tabs and wizard steps open in order. |
-| `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. Selected rows are kept, including the ones that a user leaves out of all rows. |
+| `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. The browser remembers the last query, and a list without records says why. Selected rows are kept, including the ones that a user leaves out of all rows. |
 | `runTable`, `runFilters`, `runColumns` | Rows, groups, pages, summaries, the board and the phone's cards work, filters are filled and cleared, and cells can be edited. |
-| `runEntries` | Each entry shows its value on a View page. |
+| `runEntries` | Each entry shows its value on a View page, and a lazy section shows a placeholder until its entries load. |
+| `runManagers` | Each relation manager loads its table as its tab opens. A related record opens in a form, which asks before it drops a change, and is saved under its owner. |
+| `runActivity` | A record's activity shows each field from its old value to its new one, hides a secret value, and restores the earlier values that the user picks. |
 | `runActions` | A confirmed action runs once. Cancel gives the focus back. A modal reads its record again each time, and a link to an action opens the modal without running it. An action that requires a confirmation asks over its modal, and then runs once with what the user typed. |
 | `runNetwork` | A dialog that the network dropped opens again from its button. |
 | `runWidgets` | Figures, charts and the widgets over a list show their data and reload alone. |
-| `runShell` | The sidebar, the top bar, the menus and the notifications work with the mouse and the keyboard. |
+| `runShell` | The sidebar, the top bar, the menus, the side panel and the notifications work with the mouse and the keyboard. The panel says when the browser is offline and when a visit fails. |
+| `runPalette` | The command palette offers the pages, the actions and the user's last records, finds records on the server and opens what the user picks. |
+| `runPages` | A record's page has its title, its tabs and links to the records beside it. A dashboard applies and resets its filters. The home without a dashboard and an error page lead the user on. A page that fails to draw keeps the panel around it. |
+| `runAccounts` | The user logs in with a password, a passkey or another login, resets a password, confirms who they are, lets a client in, edits the profile, its AI access and its devices, and deletes the account. An idle login asks before it ends. A page with a form asks which value to keep when someone else saved first. |
+| `runAssistant` | The assistant opens beside the page, shares what the user turns on, shows an answer as it comes and reads it out once. It asks before it writes, offers an undo and keeps the user's conversations. A screen that it builds draws its parts, on a page of its own and in the conversation. |
+| `runDiscussions` | A record's discussion shows its messages and replies, posts what the user writes, finds the users to mention and keeps a message that the server refuses. A question to the assistant says who sees the answer before it posts. |
 
 Replace navigation and network requests with stubs, and restore them after each test. The [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/test/mount-scene.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/test/mount-scene.ts) and [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/test/mount-scene.ts) renderers have a complete `mount` function.
 
 `runNetwork` also takes `network`, an object with an `isDown` flag. Mock the imports of your dialogs so that they fail while it is `true`. The three renderers show how in `src/conformance/network.test.ts`.
+
+A mention menu opens only for what a person types, and a test's events don't count as that. Mock your menu's text field so that they do, as `src/conformance/discussions.test.ts` shows.
 
 The suites can't tell you how the panel feels. When they pass, open a real panel and try a few things by hand: partial visits, a save that fails, the keyboard, a theme in light and dark mode, and the [accessibility checks](renderer-contract.md#accessibility).
 

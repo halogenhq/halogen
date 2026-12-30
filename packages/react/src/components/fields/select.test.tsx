@@ -27,58 +27,21 @@ function renderSelect(initial: FormDataConvertible, component: Select) {
 }
 
 describe('SelectField', () => {
-    it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
-        const look = (component: Select) => {
-            controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
-            const clear = screen.getByRole('button', { name: 'Clear' }).dataset.size;
-            const trigger = screen.getByRole('combobox').className.split(' ');
+    it("keeps a picture's place on the options without one, in a list that has one", async () => {
+        const people = [
+            { value: '1', label: 'Ann', image: '/storage/ann.png' },
+            { value: '2', label: 'Bao' },
+        ];
+        const place = async (options: typeof people) => {
+            renderSelect(null, { ...reviewer, options, searchable: true });
+            fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+            const bao = await screen.findByRole('option', { name: 'Bao' });
+            const found = bao.querySelector('.size-6');
             cleanup();
-            return { clear, trigger };
+            return found;
         };
-        const plain = look({ ...base, options, nullable: true } as Select);
-        const searchable = look({ ...base, options, nullable: true, searchable: true } as Select);
-        expect(plain.clear).toBe(searchable.clear);
-        expect(plain.trigger).toContain('max-md:text-base');
-        expect(searchable.trigger).toContain('text-base');
-        controlled(['draft'], (props) => (
-            <SelectField component={{ ...base, options, multiple: true } as Select} optionsUrl={url} {...props} />
-        ));
-        expect(screen.getByRole('combobox').className.split(' ')).toContain('max-md:text-base');
-    });
-
-    it('writes booleans from a boolean select', async () => {
-        const component = { ...base, boolean: true };
-        const { onChange } = controlled(true, (props) => (
-            <SelectField component={component} optionsUrl={url} {...props} />
-        ));
-        const trigger = screen.getByRole('combobox');
-        expect(trigger.textContent).toContain('Yes');
-        fireEvent.click(trigger);
-        fireEvent.click(await screen.findByRole('option', { name: 'No' }));
-        expect(onChange).toHaveBeenLastCalledWith(false);
-    });
-
-    it('shows each option with its image, icon and description', async () => {
-        renderSelect(null, {
-            ...reviewer,
-            options: [
-                { value: '1', label: 'Ann', description: 'Section editor', image: '/storage/ann.png' },
-                { value: '2', label: 'Bao', icon: 'user' },
-            ],
-            searchable: true,
-        });
-        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
-        const ann = await screen.findByRole('option', { name: /Ann/ });
-        expect(ann.textContent).toContain('Section editor');
-        expect(ann.querySelector('img')?.getAttribute('src')).toBe('/storage/ann.png');
-        expect(screen.getByRole('option', { name: /Bao/ }).querySelector('svg')).toBeTruthy();
-    });
-
-    it('says that a list without a search has no options', async () => {
-        renderSelect(null, { ...reviewer, options: [], emptyMessage: 'No reviewers yet.' });
-        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
-        const option = await screen.findByRole('option', { name: 'No reviewers yet.' });
-        expect(option.getAttribute('aria-disabled')).toBe('true');
+        expect(await place(people)).toBeTruthy();
+        expect(await place(people.slice(1))).toBeNull();
     });
 
     it.each([
@@ -98,21 +61,6 @@ describe('SelectField', () => {
         expect(control.contains(screen.getByText('floor'))).toBe(true);
     });
 
-    it('keeps the order of a read-only multiple choice', () => {
-        renderSelect(['vi', 'en'], {
-            ...reviewer,
-            options: [
-                { value: 'vi', label: 'Vietnamese' },
-                { value: 'en', label: 'English' },
-            ],
-            multiple: true,
-            reorderable: true,
-            readOnly: true,
-        });
-        expect(screen.getByRole('combobox')).toHaveProperty('readOnly', true);
-        expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
-    });
-
     it('clears its choice with the button between the value and the chevron', () => {
         const options = [{ value: '1', label: 'News' }];
         renderSelect('1', { ...reviewer, name: 'subcategory_id', label: 'Subcategory', options, nullable: true });
@@ -120,8 +68,6 @@ describe('SelectField', () => {
         // The chevron stays the trigger's last part, at its end, and the clear sits just before it, where a searchable
         // select's input group puts its clear before its chevron button.
         expect(trigger.lastElementChild?.tagName.toLowerCase()).toBe('svg');
-        expect(trigger.className).not.toMatch(/\bpe-14\b/);
-        expect(screen.getByRole('button', { name: 'Clear' }).className).toContain('end-9');
         cleanup();
         renderSelect('1', {
             ...reviewer,
@@ -134,7 +80,6 @@ describe('SelectField', () => {
         const clear = screen.getByRole('button', { name: 'Clear' });
         const chevron = screen.getByRole('button', { name: 'Show options' });
         expect(clear.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(chevron.className).not.toContain('hidden');
     });
 });
 

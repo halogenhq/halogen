@@ -1,7 +1,7 @@
 <script lang="ts">
+    import type { RowState } from '@halogenhq/core/table';
     import MoreHorizontalIcon from '@lucide/svelte/icons/more-horizontal';
     import { Button } from '@/components/patterns/button';
-    import type { RowState } from '@/components/table/data-table-cells';
     import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';

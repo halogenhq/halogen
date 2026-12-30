@@ -350,7 +350,6 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	}
 	offered := choices{options: fixed}
 	problems = append(problems, offered.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words), "icon": keysOf(c.icons)})...)
-	problems = append(problems, cardsProblem(column.Column, c.cards, c.icons))
 	var own []validation.Rule
 	own = append(own, itemsCap{max: c.processing})
 	own = append(own, rule.List)
@@ -388,7 +387,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		Columns:       c.columns,
 		Descriptions:  c.descriptions.words,
 		GridDirection: c.gridDirection,
-		Icons:         c.icons,
+		Icons:         iconsOfCards(c.cards, c.icons),
 		OptionGroups:  c.groups,
 		Options:       c.options,
 	}

@@ -38,8 +38,6 @@ export type EmbeddedTable = {
     // Its place is narrow whatever the window, so a record is a line of its title and its badge.
     isNarrow?: boolean;
     withoutPagination?: boolean;
-    // Which records these are, beside the heading of a table that has no pager to say it.
-    range?: string;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;
     // What a click on a row opens. None for a table that chooses a record.
@@ -55,6 +53,8 @@ export type EmbeddedTable = {
     choosing?: ChoosingTable;
     // The first line of its card, such as a relation manager's heading with its actions.
     header?: ReactNode;
+    // At the end of its own heading's line in its card.
+    headingEnd?: ReactNode;
     // Its heading's level under the embedding page's own headings.
     headingLevel?: HeadingLevel;
 };
@@ -104,6 +104,8 @@ export type DataTableProps = {
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
     // Draws a row's expansion from the row's own data, as the Activity page does, rather than the table's infolist.
     renderExpansion?: (record: ResourceRecord) => ReactNode;
+    // Which of its rows have something to expand to. All, unless it says.
+    canExpand?: (record: ResourceRecord) => boolean;
 };
 
 export const NO_RECORD_URLS: RecordUrls = {};

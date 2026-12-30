@@ -14,11 +14,13 @@ import { render } from '@/test/render';
 vi.mock('@inertiajs/svelte', async (original) => {
     const { page } = await import('@/test/page.svelte');
     const { default: Deferred } = await import('@/test/deferred.svelte');
+    const { default: InfiniteScroll } = await import('@/test/infinite-scroll.svelte');
     const { default: WhenVisible } = await import('@/test/when-visible.svelte');
     return {
         ...(await original<typeof import('@inertiajs/svelte')>()),
         usePage: () => page,
         Deferred,
+        InfiniteScroll,
         WhenVisible,
     };
 });
@@ -36,8 +38,7 @@ afterEach(() => void vi.restoreAllMocks());
 // notification's scene has its own toaster, which the app's would double.
 export async function mount(scene: Scene, container: HTMLElement) {
     const View = await sceneView(scene);
-    const { url, props } = scenePage(scene);
-    Object.assign(page, { url, props });
+    Object.assign(page, scenePage(scene));
     const drawn = { scene, View };
     if (isScene(scene, 'notification')) render(SceneView, drawn, container);
     else render(PanelApp, { App: SceneView, props: drawn }, container);

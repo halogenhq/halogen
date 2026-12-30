@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/chart-layout`: where the marks, the ticks and the labels of a drawing go. Only a drawing whose library
 // doesn't place them imports it.
 import type { ChartFormats } from './chart';
@@ -24,8 +26,6 @@ export {
     anchorBeside,
     AXIS,
     extentOf,
-    fitted,
-    isWithin,
     LINE,
     niceTicks,
     onCircle,
@@ -36,7 +36,6 @@ export {
     type Plot,
     type Point,
     type Size,
-    type Tick,
 } from './chart-scale';
 
 // Where a series starts and ends over a row, which is the ends of its part of a stack. None where it has no figure.
@@ -163,7 +162,7 @@ export function cartesianLayout({ chart, shape, size, rtl, measure, format, with
     };
 }
 
-export type BarPlaces = { width: number; step: number };
+type BarPlaces = { width: number; step: number };
 
 // A tenth of the band stays free on each side of its bars, which are 4 px apart. A bar no wider than `widest` stays in
 // the middle of its share, so that few of them across a wide card stay bars rather than blocks.

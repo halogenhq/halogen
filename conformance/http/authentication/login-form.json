@@ -1,0 +1,56 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The login form asks for an email address and a password, which its reader may reveal, each with what a password manager fills in. A guest's page takes the newsroom's time zone, and a refused login answers in the browser's language.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/login"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": {
+                    "form": {
+                        "components": [
+                            {
+                                "name": "email",
+                                "label": "Email address",
+                                "autocomplete": "username",
+                                "revealable": "$absent",
+                                "$etc": true
+                            },
+                            {
+                                "name": "password",
+                                "label": "Password",
+                                "autocomplete": "current-password",
+                                "revealable": true,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "panel": { "locale": "en", "timezone": "Asia/Ho_Chi_Minh", "$etc": true },
+                    "$etc": true,
+                    "url": "http://localhost/admin/login",
+                    "requestPasswordResetUrl": "http://localhost/admin/forgot-password"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "headers": { "Accept": "application/json", "Accept-Language": "vi" },
+                "json": { "email": "editor@example.com", "password": "wrong" }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": { "email": ["Thông tin đăng nhập không đúng. Kiểm tra rồi thử lại."] },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

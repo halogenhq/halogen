@@ -1,0 +1,142 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "One action features a post on the home page or takes it off: its label, icon and color read the post, and a draft has nothing to feature. An editor runs it either way. A writer sees it on their published post, with who may run it, and their run is refused.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "per_page": "100" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordActions": {
+                        "1": { "feature": { "label": "Bỏ nổi bật", "icon": "pin-off", "color": "gray" }, "$etc": true },
+                        "3": {
+                            "feature": { "label": "Đưa lên nổi bật", "icon": "pin", "color": "primary" },
+                            "$etc": true
+                        },
+                        "2": { "feature": "$absent", "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/3/actions/feature",
+                "json": {},
+                "inertia": true,
+                "from": "/admin/forge/posts"
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "per_page": "100" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordActions": {
+                        "3": { "feature": { "label": "Bỏ nổi bật", "icon": "pin-off", "color": "gray" }, "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [{ "status": "success", "title": "Đã đưa lên trang chủ", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/1/actions/feature",
+                "json": {},
+                "inertia": true,
+                "from": "/admin/forge/posts"
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "per_page": "100" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordActions": {
+                        "1": {
+                            "feature": { "label": "Đưa lên nổi bật", "icon": "pin", "color": "primary" },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [{ "status": "success", "title": "Đã gỡ khỏi trang chủ", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "author",
+                "query": { "per_page": "100" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordActions": {
+                        "9": {
+                            "feature": {
+                                "authorizationNotification": "An editor features posts on the home page",
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/9/actions/feature",
+                "persona": "author",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/9/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "featured": false, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

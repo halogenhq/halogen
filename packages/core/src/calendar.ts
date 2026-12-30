@@ -1,3 +1,5 @@
+/** @module @internal */
+
 // `@halogenhq/core/calendar`: a list's records on the days that they take.
 export { focusableHours, refocusEvent, watchMonthRoom, WIDE_MONTH } from './calendar-grid';
 export { calendarOptions } from './calendar-look';

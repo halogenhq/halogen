@@ -12,6 +12,8 @@ trait TakesCards
 {
     private bool $isCards = false;
 
+    private bool $isWithoutEnumIcons = false;
+
     /** @var array<Icon|CustomIcon> */
     private array $icons = [];
 
@@ -31,15 +33,17 @@ trait TakesCards
         return $this;
     }
 
+    /** Leaves out the icons that the enum gives its cases. */
+    public function withoutIcons(): static
+    {
+        $this->isWithoutEnumIcons = true;
+
+        return $this;
+    }
+
     /** @return array<Icon|CustomIcon> */
     private function cardIcons(): array
     {
-        return $this->isCards ? array_replace($this->enumIcons(), $this->icons) : [];
-    }
-
-    /** @return list<string> */
-    private function cardProblems(): array
-    {
-        return ! $this->isCards && $this->icons !== [] ? ['has `icons()`, which only cards show: call `cards()`.'] : [];
+        return $this->isCards ? array_replace($this->isWithoutEnumIcons ? [] : $this->enumIcons(), $this->icons) : [];
     }
 }

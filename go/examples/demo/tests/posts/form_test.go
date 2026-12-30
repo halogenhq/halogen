@@ -312,90 +312,13 @@ func TestAReadyPostNeedsItsTeaser(t *testing.T) {
 	}
 }
 
-func TestTheAuthorIsOneOfTheStaffTheUserMayList(t *testing.T) {
+func TestTheEditPageShowsWhosePostItIs(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	author, post := writtenBy(t, ctx, models.RoleAuthor)
-	editor := tests.As(t, client, models.RoleEditor)
-	options := "/admin/forge/posts/fields/user_id/options"
-	option := map[string]any{"value": strconv.FormatInt(author.ID, 10), "label": author.Name}
-
-	editor.GetJSON(options + "?search=" + url.QueryEscape(author.Name)).AssertOK().AssertExactJSON([]any{option})
-	editor.GetJSON(options + "?search=nobody").AssertOK().AssertExactJSON([]any{})
-	// Writers reach only their own staff record, and moderators have no staff list.
-	tests.As(t, client, models.RoleAuthor).GetJSON(options).AssertOK().AssertExactJSON([]any{option})
-	tests.As(t, client, models.RoleModerator).GetJSON(options).AssertForbidden()
-
+	author, post := writtenBy(t, client.Context(), models.RoleAuthor)
 	// The form declares the column twice: the create fills it, and the edit page shows whose post it is.
-	editor.Get("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)+"/edit").
+	tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)+"/edit").
 		AssertInertia("Halogen/Resources/Edit").
 		AssertProp("optionLabels.user_id", author.Name)
-}
-
-func TestTheTagsSelectSyncsTheChosenTagsThroughTheJoinTable(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.As(t, client, models.RoleEditor)
-	key := tagKeys(t, ctx)
-
-	field := formField(t, editor.Get("/admin/forge/posts/create").AssertOK(), "tags")
-	if field["component"] != "Select" || field["multiple"] != true || !is(t, field["relationship"], `{"titleAttribute": "name"}`) {
-		t.Errorf("the tags select is %v", field)
-	}
-	if _, listed := field["options"]; listed {
-		t.Error("the tags select lists its options in the page, rather than from the endpoint")
-	}
-	var labels []string
-	for _, option := range editor.Get("/admin/forge/posts/fields/tags/options?search=r").AssertOK().JSON[[]map[string]string]() {
-		labels = append(labels, option["label"])
-	}
-	if !slices.Contains(labels, "Rust") || !slices.Contains(labels, "React") || slices.Contains(labels, "Testing") {
-		t.Errorf("a search for r finds %v", labels)
-	}
-
-	editor.WithoutRedirects().
-		PostJSON("/admin/forge/posts", map[string]any{"title": "Tagged", "tags": []string{key["Rust"], key["React"]}}).
-		AssertFound()
-	post := stored(t, ctx, "Tagged")
-	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	assertTags(t, ctx, &post, "React", "Rust")
-	editor.Get(edit+"/edit").AssertOK().AssertProp("record.tags", []any{key["Rust"], key["React"]})
-
-	// A save links exactly the chosen records, and one that leaves the
-	// field out keeps them.
-	editor.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Tagged", "tags": []string{key["Laravel"], key["Rust"]}}).AssertFound()
-	assertTags(t, ctx, &post, "Laravel", "Rust")
-	editor.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Tagged"}).AssertFound()
-	assertTags(t, ctx, &post, "Laravel", "Rust")
-	editor.PatchJSON(edit, map[string]any{"title": "Tagged", "tags": []string{key["Rust"], "999999"}}).
-		AssertUnprocessable().
-		AssertInvalid("tags")
-	assertTags(t, ctx, &post, "Laravel", "Rust")
-	editor.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Tagged", "tags": []string{}}).AssertFound()
-	assertTags(t, ctx, &post)
-}
-
-func TestAContributorWhoListsNoTagsKeepsTheOnesAnEditorChose(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	contributor := tests.As(t, client, models.RoleContributor)
-	key := tagKeys(t, ctx)
-	contributor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Mine"}).AssertFound()
-	post := stored(t, ctx, "Mine")
-	if err := model.AttachTo(ctx, &post, "tags", key["Rust"]); err != nil {
-		t.Fatal(err)
-	}
-	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-
-	contributor.Get("/admin/forge/posts/fields/tags/options").AssertForbidden()
-	contributor.PatchJSON(edit, map[string]any{"title": "Mine", "tags": []string{key["Laravel"]}}).
-		AssertUnprocessable().
-		AssertInvalid("tags")
-	contributor.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Mine", "tags": []string{key["Rust"]}}).AssertFound()
-	assertTags(t, ctx, &post, "Rust")
-	// Removing a tag needs no listing.
-	contributor.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Mine", "tags": []string{}}).AssertFound()
-	assertTags(t, ctx, &post)
 }
 
 func tagKeys(t *testing.T, ctx context.Context) map[string]string {

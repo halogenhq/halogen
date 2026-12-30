@@ -21,24 +21,30 @@ export function recordKey(resource: Resource, record: ResourceRecord) {
 
 // What a list asks for goes under its own address, which a lens's page has another of, while its records stay under
 // the resource's.
+/** @internal */
 export function listUrl(panelPath: string, resource: Resource) {
     const url = `${panelPath}/${resource.slug}`;
     return resource.lens ? `${url}/lenses/${resource.lens}` : url;
 }
 
 // The route key is one path segment however it reads.
+/** @internal */
 export function recordUrl(base: string, resource: Resource, record: ResourceRecord) {
     return `${base}/${encodeURIComponent(recordKey(resource, record))}`;
 }
 
 // A crumb links only where the user may open its page.
+/** @internal */
 export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | undefined): BreadcrumbItem[] {
     return (breadcrumbs ?? []).map(({ title, url }) => ({ title, href: url ?? undefined }));
 }
 
-// The record's own `$title`, or else its `recordTitleAttribute`, or the route key when the resource names none.
+// The record's own `$title`, or else its `recordTitleAttribute`, or the route key when the resource names none or the
+// record comes without it, as a form that keeps the title's field from its user sends it.
 export function recordTitle(resource: Resource, record: ResourceRecord) {
-    return record.$title ?? String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
+    const attribute = resource.recordTitleAttribute;
+    const isNamed = attribute != null && record[attribute] !== undefined;
+    return record.$title ?? String(record[isNamed ? attribute : resource.recordRouteKeyName] ?? '');
 }
 
 // What the columns' closures, such as a tooltip's, give the row's cell of the column `name`.
@@ -48,6 +54,7 @@ export function cellState(record: ResourceRecord, name: string): CellState | und
 
 // The ISO 4217 code of the currency of the record's own amount, which an infolist's entry states carry for the entry
 // `name`.
+/** @internal */
 export function ownCurrency(values: Readonly<Record<string, unknown>> | undefined, name: string): string | undefined {
     const currencies = values?.$currencies;
     const currency = isObject(currencies) ? currencies[name] : undefined;
@@ -55,11 +62,13 @@ export function ownCurrency(values: Readonly<Record<string, unknown>> | undefine
 }
 
 // A text column or entry whose amount shows in `currency`, or as declared where the record names none.
+/** @internal */
 export function inCurrency<T extends { numeric?: NumberFormat }>(format: T, currency: string | undefined): T {
     return currency ? { ...format, numeric: { ...format.numeric, currency } } : format;
 }
 
 // The URL that answers the peek of the entry `name`, which an infolist's entry states carry.
+/** @internal */
 export function peekUrl(values: Readonly<Record<string, unknown>>, name: string): string | undefined {
     const peeks = values.$peeks;
     const url = isObject(peeks) ? peeks[name] : undefined;

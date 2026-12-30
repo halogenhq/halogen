@@ -26,7 +26,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.9.0-dev.0"
+version = "0.10.0-dev.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -36,7 +36,7 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
-halogen-schema = { path = "halogen-schema", version = "=0.9.0-dev.0" }
+halogen-schema = { path = "halogen-schema", version = "=0.10.0-dev.0" }
 laravel-rust = "0.7.0"
 base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, `halogen::testing` and the assistant's screens.
@@ -57,9 +57,11 @@ tracing-subscriber = "0.3.23"
 trybuild = "1"
 yrs = "0.28.2"
 
-[workspace.lints.clippy]
-match_bool = "warn"
-self_named_module_files = "warn"
+# What docs/prologue/support-policy.md lets a release add: a field, and an enum's case wherever it stands.
+[workspace.metadata.cargo-semver-checks.lints]
+constructible_struct_adds_field = "allow"
+enum_no_repr_variant_discriminant_changed = "allow"
+enum_variant_added = "allow"
 
 # CI's builds: the dev profile without debug info, which keeps the workspace's test binaries within a hosted runner's
 # memory and disk.

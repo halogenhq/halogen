@@ -29,7 +29,7 @@ import (
 func (e exposed) listPage(r *web.Request, query url.Values, cursor *string, summaries bool) (*RecordList, []any, error) {
 	if cursor != nil {
 		if len(query) > 0 {
-			return nil, nil, invalidAt("cursor", "A cursor reads on the list it came from: send it alone.")
+			return nil, nil, refusedInput("cursor", "A cursor reads on the list it came from: send it alone.")
 		}
 		var err error
 		if query, err = e.readCursor(r, *cursor); err != nil {
@@ -209,6 +209,9 @@ func (e exposed) rowTitle(row schema.ResourceRecord) *string {
 		if column == "" || kept.Holds(column) {
 			return nil
 		}
+		if ok && e.resource.titleFunc == nil {
+			return &title
+		}
 		if title, ok = textIn(row[column]); !ok {
 			return nil
 		}
@@ -229,7 +232,7 @@ func (e exposed) title(ctx context.Context, record any) (string, error) {
 	if kept == nil {
 		title, err = e.resource.recordTitle(ctx, record)
 	} else if !kept.Holds(e.resource.resolved.titleColumn) {
-		title, err = e.resource.columnTitle(record)
+		title, err = e.resource.columnTitle(ctx, record)
 	}
 	if err != nil || title != "" {
 		return title, err

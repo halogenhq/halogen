@@ -20,7 +20,7 @@ import type {
 import type { EmbeddedRows, HeldSelection, ListParams } from '@halogenhq/core/table';
 import type { Snippet } from 'svelte';
 import type { RunnerState } from '@/components/actions/action-runner';
-import type { FooterSummaries } from '@/components/table/data-table-summary';
+import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
 import type { HeadingLevel } from '@/components/table/list-frame';
 
 // A table that another page embeds keeps its state in the page's query string under `namespace`, as `posts[page]`,
@@ -38,8 +38,6 @@ export type EmbeddedTable = {
     // Its place is narrow whatever the window, so a record is a line of its title and its badge.
     isNarrow?: boolean;
     withoutPagination?: boolean;
-    // Which records these are, beside the heading of a table that has no pager to say it.
-    range?: string;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;
     // What a click on a row opens. None for a table that chooses a record.
@@ -92,6 +90,8 @@ export type ListProps = {
     // The page's other props that read the list's query, such as its widgets', which each change of it reloads.
     queryProps?: string[];
     embedded?: EmbeddedTable;
+    // Which of the rows that the `expansion` snippet draws have something to show. All, unless it says.
+    canExpand?: (record: ResourceRecord) => boolean;
     // A simple resource's rows open the list's modal through a partial reload of `only`, not the edit page.
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
 };
@@ -108,6 +108,8 @@ export type DataTableSlots = {
     actions?: Snippet;
     // The first line of an embedded table's card, such as a relation manager's heading with its actions.
     header?: Snippet;
+    // At the end of an embedded table's own heading's line in its card.
+    headingEnd?: Snippet;
     // Draws a row's expansion from the row's own data, as the Activity page does, rather than the table's infolist.
     expansion?: Snippet<[ResourceRecord]>;
 };

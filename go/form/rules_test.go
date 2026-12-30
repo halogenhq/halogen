@@ -2,9 +2,11 @@ package form_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,6 +14,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -31,13 +34,13 @@ func (f fieldRules) FieldSpec() (any, []validation.Rule, string, string) {
 	return f.field, f.rules, f.label, ""
 }
 
-func errorsOf(t *testing.T, build func(s *story) *form.Form, body string) map[string][]string {
+func errorsOf[M any](t *testing.T, build func(m *M) *form.Form, body string) map[string][]string {
 	t.Helper()
 	bound, err := bindForm(t, build)
 	if err != nil {
 		t.Fatal(err)
 	}
-	scratch := reflect.ValueOf(new(story))
+	scratch := reflect.ValueOf(new(M))
 	var rules []validation.FieldRules
 	for _, input := range bound.Inputs {
 		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: validate.WithMessages(input.RulesOn(schema.OperationCreate, false), input.MessagesIn(t.Context())), label: input.Attribute})
@@ -86,6 +89,82 @@ func TestLaravelsRulesOverAnotherFieldNameItByItsAttribute(t *testing.T) {
 	}, `{"title":"Rust","status":"Go"}`)
 	if !slices.Equal(same["title"], []string{"The headline field must match status."}) {
 		t.Errorf("a title unlike the status answers %v", same)
+	}
+}
+
+type comparison struct {
+	Text         *string          `json:"text"`
+	Number       *float64         `json:"number"`
+	Decimal      *numeric.Decimal `json:"decimal"`
+	OtherText    *string          `json:"other_text"`
+	OtherNumber  *float64         `json:"other_number"`
+	OtherDecimal *numeric.Decimal `json:"other_decimal"`
+}
+
+func comparing[V, O form.Scalar](ruleName string, field *V, other *O) *form.Form {
+	input := form.NewTextInput(field)
+	if ruleName == "same" {
+		input.Same(other)
+	} else {
+		input.Different(other)
+	}
+
+	return form.New(input, form.NewTextInput(other))
+}
+
+func comparingWith[V form.Scalar](ruleName string, field *V, otherKind string, m *comparison) *form.Form {
+	switch otherKind {
+	case "number":
+		return comparing(ruleName, field, &m.OtherNumber)
+	case "decimal":
+		return comparing(ruleName, field, &m.OtherDecimal)
+	}
+
+	return comparing(ruleName, field, &m.OtherText)
+}
+
+func TestARuleOverAnotherFieldAnswersTheSharedCases(t *testing.T) {
+	type compared struct {
+		Kind  string         `json:"kind"`
+		Value jsontext.Value `json:"value"`
+	}
+	var vectors struct {
+		Cases []struct {
+			Name   string   `json:"name"`
+			Rule   string   `json:"rule"`
+			Field  compared `json:"field"`
+			Other  compared `json:"other"`
+			Passes bool     `json:"passes"`
+		} `json:"cases"`
+	}
+	file, err := os.ReadFile("../../conformance/vectors/rule-cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range vectors.Cases {
+		sent := map[string]jsontext.Value{c.Field.Kind: c.Field.Value}
+		if c.Other.Value != nil {
+			sent["other_"+c.Other.Kind] = c.Other.Value
+		}
+		body, err := json.Marshal(sent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := errorsOf(t, func(m *comparison) *form.Form {
+			switch c.Field.Kind {
+			case "number":
+				return comparingWith(c.Rule, &m.Number, c.Other.Kind, m)
+			case "decimal":
+				return comparingWith(c.Rule, &m.Decimal, c.Other.Kind, m)
+			}
+			return comparingWith(c.Rule, &m.Text, c.Other.Kind, m)
+		}, string(body))
+		if (len(got) == 0) != c.Passes {
+			t.Errorf("%s: %s: %s answers %v", c.Rule, c.Name, body, got)
+		}
 	}
 }
 

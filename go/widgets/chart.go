@@ -22,8 +22,10 @@ type Chart struct {
 	filterLabels []i18n.Label
 	// datasetLabels are the label of each of chart.Datasets.
 	datasetLabels []i18n.Label
-	emptyState    *EmptyState
-	problems      []error
+	// datasetLinks are the lists behind the values of each of chart.Datasets.
+	datasetLinks [][]listLink
+	emptyState   *EmptyState
+	problems     []error
 }
 
 // NewChart returns an empty chart of type chartType.
@@ -69,6 +71,7 @@ func (c *Chart) Labels(labels ...string) *Chart {
 func (c *Chart) Dataset(dataset *Dataset) *Chart {
 	c.chart.Datasets = append(c.chart.Datasets, dataset.dataset)
 	c.datasetLabels = append(c.datasetLabels, dataset.label)
+	c.datasetLinks = append(c.datasetLinks, dataset.links)
 
 	return c
 }
@@ -78,15 +81,16 @@ func (c *Chart) Dataset(dataset *Dataset) *Chart {
 func (c *Chart) Trend[T i18n.Words](label T, trend []TrendValue) *Chart {
 	labels := make([]string, len(trend))
 	data := make([]float64, len(trend))
+	links := make([]listLink, len(trend))
 	for i, value := range trend {
-		labels[i], data[i] = value.Label(), value.Aggregate
+		labels[i], data[i], links[i] = value.Label(), value.Aggregate, value.link
 	}
 	if len(trend) > 0 {
 		c.chart.Interval = trend[0].Interval
 		c.chart.Partial = optional.Of(trend[len(trend)-1].Partial)
 	}
 
-	return c.Labels(labels...).Dataset(NewDataset(label, data...))
+	return c.Labels(labels...).Dataset(NewDataset(label, data...).linked(links))
 }
 
 // Partition adds partition's values as the dataset labelled label, over its
@@ -94,11 +98,12 @@ func (c *Chart) Trend[T i18n.Words](label T, trend []TrendValue) *Chart {
 func (c *Chart) Partition[T i18n.Words](label T, partition []PartitionValue) *Chart {
 	labels := make([]string, len(partition))
 	data := make([]float64, len(partition))
+	links := make([]listLink, len(partition))
 	for i, value := range partition {
-		labels[i], data[i] = value.Label, value.Aggregate
+		labels[i], data[i], links[i] = value.Label, value.Aggregate, value.link
 	}
 
-	return c.Labels(labels...).Dataset(NewDataset(label, data...))
+	return c.Labels(labels...).Dataset(NewDataset(label, data...).linked(links))
 }
 
 // Stacked stacks a bar or area chart's datasets.
@@ -211,21 +216,61 @@ func (*Chart) component() string   { return "ChartWidget" }
 func (*Chart) whenVisible() bool   { return true }
 func (*Chart) model() reflect.Type { return nil }
 
-func (c *Chart) data(ctx context.Context, _ bind.WidgetRun) (any, error) {
+func (c *Chart) data(ctx context.Context, run bind.WidgetRun) (any, error) {
 	if err := errors.Join(c.problems...); err != nil {
 		return nil, err
 	}
 
 	chart := c.Schema(ctx)
 	chart.IconNodes = icons.Of(chart.EmptyState)
+	if err := c.link(ctx, run, &chart); err != nil {
+		return nil, err
+	}
 
 	return chart, nil
+}
+
+func (c *Chart) link(ctx context.Context, run bind.WidgetRun, chart *schema.Chart) error {
+	var resources []any
+	for _, links := range c.datasetLinks {
+		for _, link := range links {
+			if link != nil {
+				resources = append(resources, link.lists())
+			}
+		}
+	}
+	if len(resources) == 0 {
+		return nil
+	}
+	can, err := run.CanList(ctx, resources)
+	if err != nil {
+		return err
+	}
+	for i, links := range c.datasetLinks {
+		urls := make([]*string, len(links))
+		for j, link := range links {
+			if link == nil {
+				continue
+			}
+			if can[0] {
+				url, err := link.URL(ctx)
+				if err != nil {
+					return err
+				}
+				urls[j], chart.Datasets[i].URLs = &url, urls
+			}
+			can = can[1:]
+		}
+	}
+
+	return nil
 }
 
 // Dataset is a series of a chart's values.
 type Dataset struct {
 	dataset schema.ChartDataset
 	label   i18n.Label
+	links   []listLink
 }
 
 // NewDataset returns the dataset labelled label, of data, a value for each of
@@ -259,6 +304,25 @@ func NewBubblesDataset[T i18n.Words](label T, bubbles ...[3]float64) *Dataset {
 // Color sets the dataset's color.
 func (d *Dataset) Color(color schema.Color) *Dataset {
 	d.dataset.Color = color
+
+	return d
+}
+
+// URLs are the lists of the records behind each value or point, in their
+// order, nil for one without a list. The table of values links to those that
+// the user may see, for numbers that no Trend or Partition reads, whose
+// URLFunc links them.
+func (d *Dataset) URLs[M any](urls ...*ListURL[M]) *Dataset {
+	links := make([]listLink, len(urls))
+	for i, url := range urls {
+		links[i] = linkOf(url)
+	}
+
+	return d.linked(links)
+}
+
+func (d *Dataset) linked(links []listLink) *Dataset {
+	d.links = links
 
 	return d
 }

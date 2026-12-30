@@ -15,7 +15,6 @@ const ListLayoutSwitch = lazyPart(() => import('@/components/table/list-layout-s
 import { PauseIcon } from '@lucide/vue';
 import { Button } from '@/components/patterns/button';
 import {
-    isComposing,
     userStorageKey,
     type BulkActionNames,
     type Column,
@@ -27,7 +26,7 @@ import {
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
-import { filtersInlineFrom, promotedFilters } from '@halogenhq/core/filters';
+import { filtersInlineFrom, PROMOTED_BESIDE_SEARCH, promotedFilters } from '@halogenhq/core/filters';
 import {
     LIST_PROPS,
     LIST_SEARCH,
@@ -38,6 +37,7 @@ import {
     showsCards,
     type Selection,
 } from '@halogenhq/core/table';
+import { isComposing } from '@ui-sdk/core';
 import { computed, inject, shallowRef, useTemplateRef, watch } from 'vue';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { FiltersTrigger } from '@/components/filters/filters-button';
@@ -185,6 +185,7 @@ const displaysMore = computed(
 );
 const sorts = computed(() => !inCalendar.value && shownColumns.some((column) => column.sortable));
 const promoted = computed(() => promotedFilters(resource.table));
+const promotedBelow = computed(() => promoted.value.length > PROMOTED_BESIDE_SEARCH);
 const inlineFrom = computed(() => filtersInlineFrom(resource.table, beside));
 const columnSearches = computed(() => shownColumns.filter((column) => column.searchableIndividually));
 const controls = computed(
@@ -258,7 +259,10 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                 @update:model-value="(value) => type(LIST_SEARCH, value)"
                 @clear="clearSearch"
             />
-            <div v-if="filters && promoted.length > 0" class="hidden min-w-0 items-center gap-2 @3xl/list:flex">
+            <div
+                v-if="filters && promoted.length > 0 && !promotedBelow"
+                class="hidden min-w-0 items-center gap-2 @3xl/list:flex"
+            >
                 <PartSuspense>
                     <PromotedFilters v-bind="filters" :filters="promoted" />
                     <template #fallback><Skeleton aria-hidden="true" class="h-8 w-24" /></template>
@@ -358,6 +362,13 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
             </DisplayPopover>
             <RenderHook hook="tableToolbarEnd" />
         </div>
+    </div>
+
+    <div v-if="filters && promotedBelow" class="hidden flex-wrap items-center gap-2 @3xl/list:flex">
+        <PartSuspense>
+            <PromotedFilters v-bind="filters" :filters="promoted" />
+            <template #fallback><Skeleton aria-hidden="true" class="h-8 w-24" /></template>
+        </PartSuspense>
     </div>
 
     <div v-if="columnSearches.length > 0" class="flex flex-wrap items-center gap-2">

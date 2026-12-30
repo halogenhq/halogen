@@ -141,6 +141,7 @@ final class TextInputColumn extends EditableColumn
         return [ValueKind::Text, ValueKind::Number];
     }
 
+    /** @internal */
     public function problems(): array
     {
         return [...parent::problems(), ...array_keys(array_filter([
@@ -149,6 +150,7 @@ final class TextInputColumn extends EditableColumn
         ]))];
     }
 
+    /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
         // A decimal travels as text, whose digits a number would round.

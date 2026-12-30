@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::inertia::{self, Props, ProvidesScrollMetadata, ScrollMetadata};
+use laravel::str::Str;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -245,7 +246,7 @@ async fn restored_from<U>(
 }
 
 pub(crate) struct Narrowing<'a> {
-    model_label: String,
+    pub(super) model_label: String,
     // The fields that the form and the record's pages declare, whoever sees them.
     declared: Vec<&'a Field>,
     fields: Vec<Shown>,
@@ -765,7 +766,6 @@ pub(crate) fn entry<U: PanelUser>(
         label,
         actor,
         origin: origin(stored.origin),
-        resource_label: narrowing.map(|narrowing| narrowing.model_label.clone()),
         resource: stored.resource,
         record_key: stored.record_key,
         record_url,
@@ -833,12 +833,7 @@ fn details<U: PanelUser>(panel: &AnyPanel<U>, changes: &[FieldChange]) -> Vec<sc
 }
 
 fn headline(name: &str) -> String {
-    let words = name.replace(['_', '-'], " ");
-    let mut chars = words.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
+    name.replace(['_', '-'], " ").upper_first()
 }
 
 #[cfg(test)]

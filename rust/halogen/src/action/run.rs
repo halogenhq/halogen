@@ -11,21 +11,21 @@ use serde_json::{Map, Value};
 
 use super::definition::RateLimit;
 use super::input::Input;
-use super::result::ActionResult;
+use super::result::{ActionResult, is_downloading};
 use super::{ActionOf, own_ability};
 use crate::accounts::confirmation;
 use crate::entries::InfolistAccess;
 use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, ResourceActionRan};
-use crate::form::input::{check_relationships, stop_precognition_after_step};
-use crate::form::options::{form_option_labels, related_models, related_resources};
+use crate::form::input::{check_current_passwords, check_relationships, stop_precognition_after_step};
+use crate::form::options::{form_option_labels, grant_select_modals, related_models, related_resources, selects};
 use crate::form::{
-    Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, save_buttons_problem,
-    store_files,
+    FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads,
+    save_buttons_problem, store_files,
 };
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
 use crate::panel::{self, AnyPanel};
-use crate::resource::{BoxFuture, ErasedRecord, RecordOptions};
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, props::OptionLabels};
 use crate::{PanelUser, PolicyAbility};
 
@@ -174,12 +174,25 @@ pub(crate) fn check_modal(name: &str, form: Option<&FormSpec>) {
             field.name(),
         );
     }
-    let opens_modals = |field: &&Field| field.record_options().any(RecordOptions::opens_modals);
-    if let Some(field) = form.fields().find(opens_modals) {
+    if let Some((select, _)) = selects(form.fields()).find(|(_, options)| options.has_table_select()) {
         panic!(
-            "the action `{name}`'s modal opens no other: drop `create_option_form`, `edit_option_form` and \
-             `table_select` from its `{}` select, which the resource's form can have",
-            field.name(),
+            "the action `{name}`'s modal opens no table to choose from: drop `table_select` from its `{select}` select, \
+             which the resource's form can have",
+        );
+    }
+}
+
+/// Refuses the option forms of an action that runs outside a resource, whose modal has no route for them.
+#[track_caller]
+pub(crate) fn assert_no_option_forms(name: &str, form: Option<&FormSpec>) {
+    if let Some((select, _)) = form
+        .into_iter()
+        .flat_map(|form| selects(form.fields()))
+        .find(|(_, options)| options.opens_option_form())
+    {
+        panic!(
+            "the action `{name}`'s modal opens no option form: drop `create_option_form` and `edit_option_form` from \
+             its `{select}` select, which only the actions of a resource and of a relation manager can have",
         );
     }
 }
@@ -214,7 +227,11 @@ pub(crate) async fn modal_access<U: Send + Sync + 'static>(
     user: &U,
 ) -> laravel::Result<FieldAccess> {
     match form {
-        Some(form) => form.access(user).await,
+        Some(form) => {
+            let mut access = form.access(user).await?;
+            grant_select_modals(form, user, &mut access).await?;
+            Ok(access)
+        }
         None => Ok(FieldAccess::default()),
     }
 }
@@ -253,25 +270,72 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     user: &U,
     input: RunInput,
 ) -> laravel::Result<Map<String, Value>> {
+    // The request that queued the run or made the download's link took the password.
+    if super::queued::is_running() || is_downloading() {
+        return without_password(form, user, input).await;
+    }
+    let Some(form) = form else {
+        input.stop_check()?;
+        return Ok(Map::new());
+    };
+    let access = form.access(user).await?;
+    let (values, states) = modal_values(form, user, input, &access).await?;
+    let shown = form.fields().filter(|field| {
+        field.is_current_password() && !field.is_hidden_on(Operation::Create) && !states.is_excluded(field.name())
+    });
+    check_current_passwords(shown.collect(), user, &values).await?;
+    Ok(values)
+}
+
+// What `validated` answers for a run whose current password another request takes, with a blank one.
+pub(super) async fn without_password<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
+    user: &U,
+    input: RunInput,
+) -> laravel::Result<Map<String, Value>> {
+    let Some(form) = form else {
+        input.stop_check()?;
+        return Ok(Map::new());
+    };
+    let mut access = form.access(user).await?;
+    for field in form.fields().filter(|field| field.is_current_password()) {
+        access.hide(field.name());
+    }
+    let (values, _) = modal_values(form, user, input, &access).await?;
+    Ok(blank_passwords(Some(form), values))
+}
+
+// `values` with a blank current password, for what outlives the request that took it. A typed input's `String` decodes
+// from no missing value.
+pub(super) fn blank_passwords(form: Option<&FormSpec>, mut values: Map<String, Value>) -> Map<String, Value> {
+    for field in form.iter().flat_map(|form| form.fields()) {
+        if field.is_current_password() {
+            values.insert(field.name().to_owned(), Value::String(String::new()));
+        }
+    }
+    values
+}
+
+async fn modal_values<U: Send + Sync + 'static>(
+    form: &FormSpec,
+    user: &U,
+    input: RunInput,
+    access: &FieldAccess,
+) -> laravel::Result<(Map<String, Value>, FieldStates)> {
     let RunInput {
         values: input, check, ..
     } = input;
     let check = check.as_ref();
-    let Some(form) = form else {
-        Precognition::stop(check)?;
-        return Ok(Map::new());
-    };
-    let access = form.access(user).await?;
     let wording = crate::form::Wording::current().await;
     let confirms =
-        check.is_none() && form.requires_confirmation(Operation::Create, &input, None, &access, &HashSet::new());
-    let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[], &wording)?;
+        check.is_none() && form.requires_confirmation(Operation::Create, &input, None, access, &HashSet::new());
+    let (states, mut values) = form.resolve(Operation::Create, input, None, access, &[], &wording)?;
     let rules = laravel::validation::Rules::new();
     // The input is no record, so a `unique_in` check ignores none.
     let unique = crate::page::unique_in(form, None);
     Precognition::asked(
         check,
-        form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
+        form.validate_resolved(Operation::Create, &states, &mut values, access, rules, unique)
             .await,
     )?;
     // The input is no record, so no choice passes for being one that the record holds already.
@@ -284,7 +348,7 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     Precognition::asked(check, form.check_search_results(Operation::Create, &values, None).await)?;
     Precognition::asked(
         check,
-        form.check_new_tags(Operation::Create, &values, None, &access).await,
+        form.check_new_tags(Operation::Create, &values, None, access).await,
     )?;
     if let Some(panel) = relating_panel::<U>(form).await? {
         check_relationships(
@@ -303,7 +367,7 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     if confirms {
         confirmation::require_recent::<U>().await?;
     }
-    Ok(values)
+    Ok((values, states))
 }
 
 // The panel whose resources bound the records that the modal's relationship selects choose, when it has some.

@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Readiness route:** It answers every probe. A server checks at most every ten seconds, and answers `503` when the database is down.'
-time: 2026-12-28T05:20:00+07:00

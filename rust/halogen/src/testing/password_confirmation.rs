@@ -3,6 +3,7 @@ use laravel::testing::TestRequest;
 use serde_json::Map;
 
 use crate::accounts::confirmation::{CONFIRMED, Confirmed};
+use crate::accounts::marks;
 
 /// Sends a request whose session confirmed it's `user` just now, as the panel's confirm page leaves
 /// it, so that an action that
@@ -22,6 +23,6 @@ impl ConfirmsPasswords for TestRequest {
         let confirmed = Confirmed::now(user)
             .and_then(|confirmed| Ok(serde_json::to_value(confirmed)?))
             .expect("the confirmation serializes");
-        self.with_session(Map::from_iter([(CONFIRMED.to_owned(), confirmed)]))
+        self.with_session(Map::from_iter([(marks::key::<U>(CONFIRMED), confirmed)]))
     }
 }

@@ -16,10 +16,10 @@ type nesting struct {
 }
 
 // Tree shows each record under the one that parent, a belongs-to relationship
-// of the model to itself, names, in the table's default sort and on one page.
+// of the model to itself, names, in the table's default sort, on one page.
 // A search, a filter and another sort list the records flat:
 //
-//	table.New(...).WithoutPagination().DefaultSort(&c.Position, table.SortDirectionAsc).Tree(&c.Parent)
+//	table.New(...).Tree(&c.Parent).Reorderable(&c.Position)
 //
 // With [Table.Reorderable], the user also drags a record under another one,
 // which writes the parent through the form's [form.TreeSelect] of the column
@@ -54,9 +54,6 @@ func (t *Table) MaxDepth(levels int) *Table {
 
 func (o nesting) bind(probe *bind.Probe, table *bind.Table) error {
 	if o.bound == nil {
-		if o.maxDepth != nil {
-			return errors.New("its MaxDepth counts the levels of a tree: add Tree to the table")
-		}
 		return nil
 	}
 	bound, err := o.bound(probe)
@@ -75,7 +72,7 @@ func (o nesting) bind(probe *bind.Probe, table *bind.Table) error {
 		has bool
 		why string
 	}{
-		{table.Schema.WithoutPagination == nil, "its Tree needs every record on one page: add WithoutPagination or ClientSide"},
+		{table.Schema.WithoutPagination == nil, "its Tree shows every record on one page: remove CursorPaginate, InfiniteScroll or Tree"},
 		{len(table.Tabs) > 0, "its Tree shows every record under its parent, and a tab shows some of them: remove Tabs or Tree"},
 		{len(table.Groups) > 0, "its Tree puts each record under its parent, and a group under its own heading: remove Groups or Tree"},
 		{table.Schema.ContentGrid != nil || table.Schema.ColumnsLayout != nil, "its Tree nests rows, and a card has none: remove the cards' layout or Tree"},

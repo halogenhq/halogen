@@ -129,6 +129,7 @@ final class KeyValue extends Field
         return [ValueKind::Json];
     }
 
+    /** @internal */
     public function toSchema(): Schema
     {
         return new Schema(
@@ -146,6 +147,7 @@ final class KeyValue extends Field
         );
     }
 
+    /** @internal */
     public function validationRules(): array
     {
         return ['array', function (string $attribute, mixed $value, Closure $fail): void {
@@ -157,17 +159,23 @@ final class KeyValue extends Field
         }];
     }
 
+    /** @internal */
     public function defaults(): array
     {
         return parent::defaults() + [$this->name() => []];
     }
 
+    /** @internal */
     public function blank(): mixed
     {
         return $this->dehydrate([]);
     }
 
-    /** Laravel's middleware turns an empty text into null, in an array too. */
+    /**
+     * Laravel's middleware turns an empty text into null, in an array too.
+     *
+     * @internal
+     */
     public function clean(mixed $value): mixed
     {
         $text = fn (mixed $one): mixed => $one ?? '';
@@ -177,22 +185,29 @@ final class KeyValue extends Field
             : $value;
     }
 
+    /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {
         return is_object($value) ? get_object_vars($value) : $value ?? [];
     }
 
+    /** @internal */
     public function encode(mixed $value): mixed
     {
         return is_array($value) && ! $this->isReorderable ? new Map($value) : $value;
     }
 
-    /** An object, since JSON would write the keys `0` and `1` as a list. */
+    /**
+     * An object, since JSON would write the keys `0` and `1` as a list.
+     *
+     * @internal
+     */
     public function dehydrate(mixed $value): mixed
     {
         return is_array($value) && ! $this->isReorderable ? (object) $value : $value;
     }
 
+    /** @internal */
     public function problems(): array
     {
         return ModelCast::isJson($this->cast()) ? [] : ["needs an array from the model: cast it to 'array'."];

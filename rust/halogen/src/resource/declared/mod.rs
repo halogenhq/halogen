@@ -20,7 +20,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::iter;
 use std::ops::Deref;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+use serde_json::Value;
 
 pub use parts::{NavigationFacts, RecordPages, ResourceFacts, ResourceParts};
 pub use policy::{Missing, OptionalMethod, OptionalMethods, Policy, RecordMethod, UserMethod};
@@ -40,7 +42,7 @@ use super::engine::writes::EditForm;
 use super::{AiOpening, ErasedRecord, Exposure, LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
 use crate::action::RecordAction;
-use crate::form::Operation;
+use crate::form::{Operation, TranslationDriver, translatable};
 use crate::macro_support::untrashed_condition;
 use crate::schema::{Breadcrumb, BuiltinActionName};
 use crate::table::TableSpec;
@@ -55,6 +57,9 @@ pub struct DeclaredResource<'a, U> {
     added: Option<Arc<Additions<U>>>,
     // What the panel opens to AI in place of the parts' own access.
     ai: Option<Arc<Exposure>>,
+    // The panel's, which its boot gives to the resource and so to its lenses and nested copies. A relation manager reads
+    // its related resource's.
+    translations: Arc<OnceLock<Arc<dyn TranslationDriver>>>,
 }
 
 // The list's table and its lenses' with the filters that the panel adds, in place of the parts', each with the
@@ -93,6 +98,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             filtered: None,
             added: None,
             ai: None,
+            translations: Arc::default(),
         }
     }
 
@@ -109,6 +115,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             filtered: None,
             added: None,
             ai: None,
+            translations: Arc::default(),
         }
     }
 
@@ -168,7 +175,54 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
 
     /// The title of `record` as its write events carry it.
     pub fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        if !self.typed.has_own_title()
+            && let Some(column) = self.typed.reported_column()
+            && let Some(title) = self.translated(record, column)?
+        {
+            return Ok(Some(title).filter(|title| !title.is_empty()));
+        }
         self.typed.reported_title(record)
+    }
+
+    /// `record`'s value of `column` in the content locale that the request shows, as text, with the panel's driver's
+    /// fallback, or an empty text without one. None for a column that the driver doesn't translate.
+    pub fn translated(&self, record: &ErasedRecord<'_>, column: &str) -> laravel::Result<Option<String>> {
+        match self.translation_driver() {
+            Some(driver) => {
+                translatable::text_of(&*driver, record, column, || self.parts.record.attribute(record, column))
+            }
+            None => Ok(None),
+        }
+    }
+
+    // The title of `record`, of which a page shows `values`, when those hold a value of the title column for each content
+    // locale. `mutate_before_fill` may have changed them, and then the title is the changed value.
+    fn title_in(&self, values: &Value, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        let Some(column) = self.parts.facts.title_attribute.filter(|_| !self.typed.has_own_title()) else {
+            return Ok(None);
+        };
+        let (Some(driver), Some(shown @ Value::Object(locales))) = (self.translation_driver(), values.get(column))
+        else {
+            return Ok(None);
+        };
+        if !driver.is_translatable(record.model(), column) {
+            return Ok(None);
+        }
+        if *shown == self.parts.record.attribute(record, column)? {
+            return self.translated(record, column);
+        }
+        Ok(Some(translatable::text_in(
+            &*driver,
+            &translatable::shown_or_own(),
+            locales,
+        )))
+    }
+
+    fn translation_driver(&self) -> Option<Arc<dyn TranslationDriver>> {
+        match &self.place {
+            Place::Related(related) => related.identity().translation_driver(),
+            _ => self.translations.get().cloned(),
+        }
     }
 
     /// The resource nested under `parent`, whose records are those of the parent record.
@@ -191,6 +245,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             },
             added: self.added.clone(),
             ai: self.ai.clone(),
+            translations: Arc::clone(&self.translations),
         }))
     }
 
@@ -261,6 +316,7 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             filtered: self.filtered.clone(),
             added: self.added.clone(),
             ai: self.ai.clone(),
+            translations: Arc::clone(&self.translations),
         }))
     }
 
@@ -309,6 +365,7 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             filtered,
             added,
             ai,
+            translations: Arc::clone(&self.translations),
         })
     }
 }

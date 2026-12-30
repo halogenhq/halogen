@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Newsroom;
 
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
@@ -31,7 +30,7 @@ abstract class EditorChoice extends FormPage
         return new PublicationData;
     }
 
-    public function submit(Input $data): ?Notification
+    public function submit(PublicationData $data): ?Notification
     {
         return Notification::make("Led by {$data->slug}");
     }

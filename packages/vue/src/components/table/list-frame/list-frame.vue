@@ -36,7 +36,6 @@ const { resource, embedded, isCard, headingLevel } = defineProps<{
     // A phone's window, where the tabs that the page counts stand with their counts alone.
     narrow: boolean;
     headingLevel?: HeadingLevel;
-    range?: string;
     savedViews: SavedViews | null | undefined;
     url: string;
     // The query's tab, or the table's default, or its first, and from a click on another, that one.
@@ -47,6 +46,8 @@ const { resource, embedded, isCard, headingLevel } = defineProps<{
 const emit = defineEmits<{ layout: [layout: TableLayout]; tab: [name: string] }>();
 defineSlots<{
     default?: () => unknown;
+    // At the end of the heading's line in an embedded card.
+    headingEnd?: () => unknown;
     // The saved views' menu, at the end of the tabs' row.
     viewsMenu?: () => unknown;
     sidebar?: () => unknown;
@@ -107,11 +108,19 @@ const headsCard = computed(() => embedded && isCard);
                 >
                     <div
                         v-if="headsCard && isHeaded"
-                        class="flex shrink-0 flex-col gap-0.5 pt-4 @max-2xl/list:basis-full @2xl/list:py-3.5"
+                        class="flex shrink-0 flex-col gap-0.5 pt-4 @2xl/list:py-3.5"
+                        :class="$slots.headingEnd ? '@max-2xl/list:flex-1' : '@max-2xl/list:basis-full'"
                     >
                         <ListHeading v-bind="heading" in-card />
                     </div>
-                    <div class="min-w-0 flex-1 self-end">
+                    <div
+                        class="min-w-0 flex-1 self-end"
+                        :class="
+                            $slots.headingEnd &&
+                            isHeaded &&
+                            '@max-2xl/list:order-1 @max-2xl/list:mt-1 @max-2xl/list:basis-full'
+                        "
+                    >
                         <PartSuspense>
                             <CountedTabs v-bind="counted" :active="tab" :without-counts="!!place" />
                             <template #fallback>
@@ -120,6 +129,12 @@ const headsCard = computed(() => embedded && isCard);
                                 </div>
                             </template>
                         </PartSuspense>
+                    </div>
+                    <div
+                        v-if="headsCard && $slots.headingEnd"
+                        class="shrink-0 @max-2xl/list:self-start @max-2xl/list:pt-4"
+                    >
+                        <slot name="headingEnd" />
                     </div>
                     <slot name="viewsMenu" />
                 </div>
@@ -133,11 +148,11 @@ const headsCard = computed(() => embedded && isCard);
             </Tabs>
             <template v-else>
                 <div
-                    v-if="headsCard && isHeaded"
+                    v-if="headsCard && (isHeaded || $slots.headingEnd)"
                     class="flex items-baseline gap-4 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0"
                 >
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5"><ListHeading v-bind="heading" in-card /></div>
-                    <p v-if="range" class="shrink-0 text-sm text-muted-foreground tabular-nums">{{ range }}</p>
+                    <slot name="headingEnd" />
                 </div>
                 <RenderHook v-if="!embedded" hook="listRecordsTabsEnd" />
                 <ListBody :is-card="isCard" :side="side">

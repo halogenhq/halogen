@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt;
 use std::marker::PhantomData;
@@ -22,14 +23,35 @@ use crate::schema::{Expr, Operand};
 /// [`is_true`](FieldRef::is_true) on a `bool`.
 pub fn field<M, C: ModelColumn<M>>(column: C) -> FieldRef<M, C::Value> {
     FieldRef {
-        name: column.name(),
+        name: column.name().into(),
         types: PhantomData,
     }
 }
 
-/// A form field of the model `M` whose column holds a `T`, from [`field`].
+/// The live value of a field of the form around a list's item, as [`field`] is of the item's own, to
+/// build an [`Expression`] on or to load a select's options for, as in
+/// `TextInput::new(Speaker::city).visible_when(outer_field(Meetup::online).is_true().not())`.
+///
+/// `O` is the model of the form that holds the repeater, the builder or the related record's layout.
+/// In a list inside another's items, [`outer`](FieldRef::outer) reads one form further out. A
+/// field that the form around doesn't submit, because it is hidden or disabled, reads as `null` in
+/// an expression.
+///
+/// The panel fails to boot when no form is around the item, when that form has no such field, or when
+/// the field is the list that holds the item.
+pub fn outer_field<M, O, C: ModelColumn<O>>(column: C) -> FieldRef<M, C::Value> {
+    FieldRef {
+        name: format!("{OUTER}{}", column.name()).into(),
+        types: PhantomData,
+    }
+}
+
+/// What a name starts with when it is a field's of the form around the item, once for each form out.
+pub(crate) const OUTER: &str = "../";
+
+/// A form field of the model `M` whose column holds a `T`, from [`field`] or [`outer_field`].
 pub struct FieldRef<M, T> {
-    name: &'static str,
+    name: Cow<'static, str>,
     types: PhantomData<fn() -> (M, T)>,
 }
 
@@ -43,10 +65,23 @@ impl<M, T> std::fmt::Debug for FieldRef<M, T> {
 }
 
 impl<M, T> FieldRef<M, T> {
+    /// The field of the form one further out, as in `outer_field(Tour::kind).outer()` in the items of a list that
+    /// another list's items hold.
+    pub fn outer(self) -> Self {
+        Self {
+            name: format!("{OUTER}{}", self.name).into(),
+            types: PhantomData,
+        }
+    }
+
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
     /// The value equals `value`, as in `field(Post::status).eq("draft")`.
     pub fn eq(self, value: impl Into<Value>) -> Expression<M> {
         Expression::from_expr(Expr::Eq {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             value: value.into(),
         })
     }
@@ -54,7 +89,7 @@ impl<M, T> FieldRef<M, T> {
     /// The value equals one of `values`. A multiple select's list holds when one of its items does.
     pub fn is_in<V: Into<Value>>(self, values: impl IntoIterator<Item = V>) -> Expression<M> {
         Expression::from_expr(Expr::IsIn {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             values: values.into_iter().map(Into::into).collect(),
         })
     }
@@ -62,7 +97,7 @@ impl<M, T> FieldRef<M, T> {
     /// The value isn't `null`, blank text, an empty list or an empty object. `false` and `0` are filled.
     pub fn filled(self) -> Expression<M> {
         Expression::from_expr(Expr::Filled {
-            field: self.name.into(),
+            field: self.name.into_owned(),
         })
     }
 
@@ -82,7 +117,7 @@ impl<M, T> FieldRef<M, T> {
         T: Ordered,
     {
         Expression::from_expr(Expr::Gt {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             than: than.into_operand(),
         })
     }
@@ -93,7 +128,7 @@ impl<M, T> FieldRef<M, T> {
         T: Ordered,
     {
         Expression::from_expr(Expr::Gte {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             than: than.into_operand(),
         })
     }
@@ -104,7 +139,7 @@ impl<M, T> FieldRef<M, T> {
         T: Ordered,
     {
         Expression::from_expr(Expr::Lt {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             than: than.into_operand(),
         })
     }
@@ -115,7 +150,7 @@ impl<M, T> FieldRef<M, T> {
         T: Ordered,
     {
         Expression::from_expr(Expr::Lte {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             than: than.into_operand(),
         })
     }
@@ -126,7 +161,7 @@ impl<M, T> FieldRef<M, T> {
         T: TextOperand,
     {
         Expression::from_expr(Expr::Contains {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             value: text.into(),
         })
     }
@@ -138,7 +173,7 @@ impl<M, T> FieldRef<M, T> {
         T: TextOperand,
     {
         Expression::from_expr(Expr::StartsWith {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             value: text.into(),
         })
     }
@@ -150,7 +185,7 @@ impl<M, T> FieldRef<M, T> {
         T: List,
     {
         Expression::from_expr(Expr::CountGt {
-            field: self.name.into(),
+            field: self.name.into_owned(),
             count,
         })
     }
@@ -160,7 +195,7 @@ impl<M, T: Boolean> FieldRef<M, T> {
     /// The switch is on.
     pub fn is_true(self) -> Expression<M> {
         Expression::from_expr(Expr::IsTrue {
-            field: self.name.into(),
+            field: self.name.into_owned(),
         })
     }
 }
@@ -232,7 +267,7 @@ pub trait IntoOperand<M, O> {
 
 impl<M, O, U: Ordered<Order = O>> IntoOperand<M, O> for FieldRef<M, U> {
     fn into_operand(self) -> Operand {
-        Operand::Field(self.name.into())
+        Operand::Field(self.name.into_owned())
     }
 }
 
@@ -363,6 +398,8 @@ pub(crate) struct FieldState {
 pub(crate) struct FieldStates {
     excluded: HashSet<&'static str>,
     required: HashSet<&'static str>,
+    // What the items of the form's lists read of it, by the name that they read it with.
+    pub(crate) around: Map<String, Value>,
 }
 
 impl FieldStates {
@@ -390,16 +427,20 @@ impl FieldStates {
             .collect();
         let mut states = Self {
             excluded: locked.clone(),
-            required: HashSet::new(),
+            ..Self::default()
         };
         if !fields.iter().any(|field| field.has_expressions()) {
             return Ok(states);
         }
         let values_without = |excluded: &HashSet<&str>| -> Map<String, Value> {
-            let values = fields
+            let around = values.iter().filter(|(name, _)| name.starts_with(OUTER));
+            let own = fields
                 .iter()
                 .filter(|field| !excluded.contains(field.name()))
-                .filter_map(|field| Some((field.name().to_owned(), values.get(field.name())?.clone())))
+                .filter_map(|field| values.get_key_value(field.name()));
+            let values = own
+                .chain(around)
+                .map(|(name, value)| (name.clone(), value.clone()))
                 .collect();
             super::translatable::expression_values(fields.iter().copied(), &values).unwrap_or(values)
         };

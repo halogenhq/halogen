@@ -7,9 +7,13 @@ use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Entry;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\TextEntry;
+use Halogen\Form\Radio;
+use Halogen\Form\Select;
 use Halogen\Form\ShownForm;
+use Halogen\Form\ToggleButtons;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Icon;
+use Halogen\Table\Board;
 use Halogen\Table\Count;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Sum;
@@ -64,6 +68,29 @@ it('takes the labels, the colors and the icons of an enum', function (TextColumn
     'text entry' => fn () => TextEntry::enum((new Columns(Meetup::class))->format)->labels(['online' => 'By video']),
     'icon column' => fn () => IconColumn::enum((new Columns(Meetup::class))->format)->labels(['online' => 'By video']),
     'icon entry' => fn () => IconEntry::enum((new Columns(Meetup::class))->format)->labels(['online' => 'By video']),
+]);
+
+it('leaves out the icons of an enum, and keeps its own', function (TextColumn|TextEntry|Board|Select|ToggleButtons|Radio $shown) {
+    $icons = function (TextColumn|TextEntry|Board|Select|ToggleButtons|Radio $shown): int {
+        $schema = match (true) {
+            $shown instanceof Board => $shown->toSchema(),
+            $shown instanceof TextColumn => $shown->toSchema(Absent::Property),
+            default => $shown->toSchema(new ShownForm([], fn (): bool => true)),
+        };
+
+        return (int) preg_match_all('/"(map-pin|video)"/', (string) json_encode($schema));
+    };
+
+    expect($icons(clone $shown))->toBe(2)
+        ->and($icons((clone $shown)->withoutIcons()))->toBe(0)
+        ->and($icons((clone $shown)->withoutIcons()->icons(['online' => Icon::Video])))->toBe(1);
+})->with([
+    'text column' => fn () => TextColumn::enum((new Columns(Meetup::class))->format)->badge(),
+    'text entry' => fn () => TextEntry::enum((new Columns(Meetup::class))->format)->badge(),
+    'board' => fn () => Board::enum((new Columns(Meetup::class))->format),
+    'select' => fn () => Select::enum((new Columns(Meetup::class))->format),
+    'toggle buttons' => fn () => ToggleButtons::enum((new Columns(Meetup::class))->format),
+    'radio cards' => fn () => Radio::enum((new Columns(Meetup::class))->format)->cards(),
 ]);
 
 it('takes the labels of the enum that a list holds, by its cases\' names', function () {

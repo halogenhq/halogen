@@ -1,5 +1,5 @@
 {
-    "description": "Resolve the conditions of `fields` in form order against the submitted `values`. Hidden and disabled fields submit nothing and read as null. When the conditions settle, `excluded` lists those fields and `required` lists the fields whose `requiredWhen` holds. Otherwise `unsettled` lists the fields that changed in the last round.",
+    "description": "Resolve the conditions of `fields` in form order against the submitted `values`. Hidden and disabled fields submit nothing and read as null. When the conditions settle, `excluded` lists those fields and `required` lists the fields whose `requiredWhen` holds. Otherwise `unsettled` lists the fields that changed in the last round. A value under `../` is one that the form around an item submits.",
     "cases": [
         {
             "name": "a field without conditions stays as it is",
@@ -86,6 +86,17 @@
             ],
             "values": { "title": "a", "body": "b", "secret": "c" },
             "unsettled": ["body", "secret"]
+        },
+        {
+            "name": "the fields of an item read the form around it",
+            "fields": [
+                { "name": "room", "hiddenWhen": { "op": "isTrue", "field": "../online" } },
+                { "name": "seats", "visibleWhen": { "op": "filled", "field": "room" } },
+                { "name": "link", "requiredWhen": { "op": "isTrue", "field": "../online" } }
+            ],
+            "values": { "../online": true, "room": "Main", "seats": 10, "link": "" },
+            "excluded": ["room", "seats"],
+            "required": ["link"]
         }
     ]
 }
