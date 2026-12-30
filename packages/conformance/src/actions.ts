@@ -410,10 +410,14 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it('keeps the cell of a column with HTML until the server answers an optimistic run', async () => {
-                const body: Column = { component: 'TextColumn', name: 'body', label: 'Body', html: true };
+                const unset = { searchable: false, sortable: false, toggleable: false };
+                const body: Column = { component: 'TextColumn', name: 'body', label: 'Body', html: true, ...unset };
                 const optimistic = { status: 'approved', body: 'As approved' };
                 const columns = [...posts.table.columns, body];
-                await index({ columns, recordActions: [{ ...archive, optimistic }] }, { recordActions: { '1': { archive: {} } } });
+                await index(
+                    { columns, recordActions: [{ ...archive, optimistic }] },
+                    { recordActions: { '1': { archive: {} } } },
+                );
                 await click(await trigger('Rust in production', 'Archive'));
                 const row = { id: 1, status: 'pending', body: '<b>Hello</b>' };
                 expect(patched({ records: { data: [row] } })).toEqual({
