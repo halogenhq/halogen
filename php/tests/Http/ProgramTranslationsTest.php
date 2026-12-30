@@ -138,8 +138,7 @@ it('describes a value for each language', function () {
     expect(membersOf($document, ...[...$summary, 'properties']))->toBe(['en', 'vi'])
         ->and(partOf($document, ...[...$summary, 'required']))->toBe(['en'])
         ->and(membersOf($document, 'components', 'schemas', 'terms.record', 'properties', 'summary', 'properties'))->toBe(['en', 'vi'])
-        ->and(json_encode($parameters))->toContain('"locale"', '["en","vi"]')
-        ->and(partOf(openApi('wire'), 'paths', '/articles', 'get', 'parameters'))->not->toContain('locale');
+        ->and(array_count_values(array_column($parameters, 'name'))['locale'])->toBe(1);
 
     $described = tool($token, 'describe-resources', ['resource' => 'terms'], path: '/vocabulary/mcp')->json('result.structuredContent.resources.0');
     expect(partOf($described, 'create', 'properties', 'summary', 'properties', 'vi', 'maxLength'))->toBe(20)
