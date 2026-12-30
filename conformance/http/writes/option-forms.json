@@ -156,6 +156,15 @@
         },
         {
             "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/1",
+                "persona": "viewer",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
                 "method": "POST",
                 "path": "/admin/forge/meetups/fields/venue_id/option-form",
                 "persona": "viewer",
@@ -165,18 +174,59 @@
                     "address": "3 Lê Lợi",
                     "city": "Huế",
                     "country_code": "VN"
-                }
+                },
+                "from": "/admin/forge/meetups",
+                "inertia": true
             },
-            "response": { "status": 403 }
+            "response": { "status": 302, "redirect": "/admin/forge/meetups" }
         },
         {
             "request": {
                 "method": "GET",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "danger", "title": "No access", "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
                 "path": "/admin/forge/meetups/fields/venue_id/option-form/1",
                 "persona": "viewer",
-                "headers": { "Accept": "application/json" }
+                "json": {
+                    "name": "Elsewhere",
+                    "capacity": 80,
+                    "address": "3 Lê Lợi",
+                    "city": "Huế",
+                    "country_code": "VN"
+                },
+                "from": "/admin/forge/meetups",
+                "inertia": true
             },
-            "response": { "status": 403 }
+            "response": { "status": 303, "redirect": "/admin/forge/meetups" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "inertia": true,
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": {
+                    "toasts": [{ "status": "danger", "title": "The community team books venues", "$etc": true }],
+                    "$etc": true
+                }
+            }
         }
     ]
 }

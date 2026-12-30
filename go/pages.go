@@ -466,7 +466,7 @@ func (pg *resourcePages) relationModal(r *web.Request) *web.Response {
 
 func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal, error) {
 	action, ok := pg.recordAction(r.URL.Query().Get("action"))
-	if !ok {
+	if !ok || action.Kind == bind.ActionURL {
 		return schema.ActionModal{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	record, err := pg.resource.find(r, key)

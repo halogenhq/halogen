@@ -92,7 +92,7 @@ async fn the_marketplace_reads_the_feed_and_updates_only_the_price(
     )
     .header("if-match", etag)
     .await
-    .assert_problem_status(400);
+    .assert_problem(422, "/name");
     api.patch::<ProductResource>(&product.slug, json!({ "price": "19.99" }))
         .header("if-match", etag)
         .await

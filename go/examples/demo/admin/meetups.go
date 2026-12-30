@@ -166,6 +166,7 @@ func Meetups() *Resource[models.Meetup] {
 							// unlimited meetup lacks.
 							form.NewTextInput(&m.ReservedSeats).
 								MinValue(0).
+								Default(0).
 								LTE(&m.Capacity).
 								VisibleWhen(form.Field(&m.Capacity).Filled()).
 								ColumnSpanFull(),

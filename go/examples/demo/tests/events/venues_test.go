@@ -82,8 +82,17 @@ func TestAViewerBooksNoVenueFromTheMeetup(t *testing.T) {
 	client := tests.New(t)
 	loft := venueNamed(t, client, "The Forge Loft")
 	viewer := tests.As(t, client, models.RoleViewer)
-	viewer.PostJSON("/admin/forge/meetups/fields/venue_id/option-form", venue("Elsewhere", "Huế", nil)).AssertForbidden()
 	viewer.Get("/admin/forge/meetups/fields/venue_id/option-form/" + itoa(loft.ID)).AssertForbidden()
+	viewer.WithoutRedirects().From("/admin/forge/meetups").
+		PostJSON("/admin/forge/meetups/fields/venue_id/option-form", venue("Elsewhere", "Huế", nil)).
+		AssertRedirect("/admin/forge/meetups")
+	booked, err := model.Query[models.Venue]().WhereEq("name", "Elsewhere").Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if booked != 0 {
+		t.Error("the viewer booked a venue")
+	}
 	viewer.WithoutRedirects().From("/admin/forge/meetups").
 		PatchJSON("/admin/forge/meetups/fields/venue_id/option-form/"+itoa(loft.ID), venue("Elsewhere", "Huế", nil)).
 		AssertRedirect("/admin/forge/meetups")

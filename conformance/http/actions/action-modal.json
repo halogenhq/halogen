@@ -53,6 +53,15 @@
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/8/action-modal",
+                "query": { "action": "open-original" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
         }
     ]
 }

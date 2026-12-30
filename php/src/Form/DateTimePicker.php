@@ -256,6 +256,8 @@ final class DateTimePicker extends Field
         return match (true) {
             $value instanceof DateTimeInterface => $this->isDay() ? $value->format('Y-m-d') : $this->onWire(Date::instance($value)),
             is_string($value) && ! $this->isDay() => $this->onWire(Date::parse($value)),
+            // An input's value comes as JSON writes a moment.
+            is_string($value) && $value !== '' => Date::parse($value)->setTimezone(config()->string('app.timezone'))->format('Y-m-d'),
             default => $value,
         };
     }

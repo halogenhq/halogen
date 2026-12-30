@@ -121,6 +121,71 @@
                 "path": "/admin/forge/mcp",
                 "headers": {
                     "authorization": "Bearer {agent}",
+                    "accept": "application/json",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/list"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "go": {
+                    "replace": { "/status": 400 },
+                    "note": "Go's SDK takes a client only if it accepts an event stream too, as MCP asks of one."
+                },
+                "rust": {
+                    "replace": { "/status": 406 },
+                    "note": "Rust's SDK takes a client only if it accepts an event stream too, as MCP asks of one."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "nope"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        },
+                        "name": "nope",
+                        "arguments": {}
+                    }
+                }
+            },
+            "response": {
+                "status": 400,
+                "json": { "error": { "code": -32602, "$etc": true }, "$etc": true },
+                "rust": { "replace": { "/status": 200 }, "note": "Rust's SDK answers an unknown tool inside a 200." }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
                     "accept": "application/json, text/event-stream",
                     "mcp-protocol-version": "2026-07-28",
                     "mcp-method": "tools/call"

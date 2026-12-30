@@ -496,83 +496,11 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
 }
 
 #[laravel::test]
-async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor =
         create!(User::factory().has(User::publications, &forge) { name: "Zoe Editor", email: "zoe@example.com" })
             .await?;
-    let ann = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Writer", email: "ann@example.com" }).await?;
-    let bob = create!(User::factory().has(User::publications, &forge).contributor() { name: "Bob Freelance", email: "bob@example.com" }).await?;
-    let moderator = create!(User::factory().has(User::publications, &forge).moderator() { name: "Mo Moderator", email: "mo@example.com" }).await?;
-
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<PostResource>()
-        .acting_as_past_challenge(&editor)
-        .await
-        .assert_halogen()
-        .resource::<PostResource>();
-    let author = create.form_field(Post::user_id);
-    assert_eq!(author["relationship"], json!({ "titleAttribute": "name" }));
-    assert!(author.get("options").is_none(), "the options come from the endpoint");
-
-    let labels = |options: Value| -> Vec<Value> {
-        options
-            .as_array()
-            .expect("a list of options")
-            .iter()
-            .map(|option| option["label"].clone())
-            .collect()
-    };
-    let all = app
-        .halogen()
-        .tenant(&forge)
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&editor)
-        .await;
-    assert_eq!(
-        labels(all.assert_ok().json()),
-        ["Ann Writer", "Bob Freelance", "Mo Moderator", "Zoe Editor"],
-        "ordered by title"
-    );
-    let found = app
-        .halogen()
-        .tenant(&forge)
-        .search("free")
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .json();
-    assert_eq!(
-        found,
-        json!([{ "value": bob.id.to_string(), "label": "Bob Freelance" }])
-    );
-    let none = app
-        .halogen()
-        .tenant(&forge)
-        .search("nobody")
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&editor)
-        .await
-        .json();
-    assert_eq!(none, json!([]));
-
-    // Writers reach only their own staff record, and moderators have no staff list.
-    let own = app
-        .halogen()
-        .tenant(&forge)
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&ann)
-        .await;
-    assert_eq!(labels(own.assert_ok().json()), ["Ann Writer"]);
-    app.halogen()
-        .tenant(&forge)
-        .options::<PostResource>(Post::user_id)
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_forbidden();
-
     // Only the selects whose options come from the server have options.
     for field in [Post::title.into_field_path(), Post::stage.into_field_path()] {
         app.halogen()

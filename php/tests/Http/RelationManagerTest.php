@@ -236,7 +236,8 @@ it('writes to the related records alone', function () {
 
     getJson("/newsroom/forge/issues/{$issue->id}/relations/series/{$other->id}")->assertNotFound();
     relate("issues/{$issue->id}/relations/series/{$other->id}", ['title' => 'Taken'], 'patch')->assertNotFound();
-    relate("issues/{$issue->id}/relations/series/{$other->id}/actions/dissociate")->assertNotFound();
+    relate("issues/{$issue->id}/relations/series/{$other->id}/actions/dissociate")->assertRedirect('/newsroom/forge/issues');
+    expect(toasted()['title'])->toBe('The record no longer exists, so nothing was saved');
     relate("issues/{$issue->id}/relations/series/bulk-actions/dissociate", ['keys' => [(string) $other->id]]);
     expect($other->refresh()->only('title', 'issue_id'))->toBe(['title' => 'Of another issue', 'issue_id' => $other->issue_id])->and($other->issue_id)->not->toBeNull();
 });
@@ -306,7 +307,8 @@ it('attaches and detaches through the join table', function () {
         ->and(data_get($table, 'resource.table.headerActions.1.schema.*.name'))->toBe(['records', 'source']);
 
     getJson("/newsroom/forge/series/{$series->id}/relations/tags/{$their->id}")->assertNotFound();
-    relate("series/{$series->id}/relations/tags/{$their->id}/actions/detach")->assertNotFound();
+    relate("series/{$series->id}/relations/tags/{$their->id}/actions/detach")->assertRedirect('/newsroom/forge/issues');
+    expect(toasted()['title'])->toBe('The record no longer exists, so nothing was saved');
     relate("series/{$series->id}/relations/tags/{$rust->id}/actions/detach")->assertRedirect('/newsroom/forge/issues');
     expect(toasted()['title'])->toBe('Removed')->and(array_column($rows(), 'tag_id'))->toBe([$go->id])->and($rust->refresh()->exists)->toBeTrue();
     relate("series/{$series->id}/relations/tags/bulk-actions/detach", ['keys' => [(string) $go->id, (string) $their->id]]);
@@ -407,7 +409,8 @@ it('asks the owner and the record again on the rows that it locks', function () 
         }
     });
 
-    relate("issues/{$issue->id}/relations/series/{$series->id}/actions/dissociate")->assertNotFound();
+    relate("issues/{$issue->id}/relations/series/{$series->id}/actions/dissociate")->assertRedirect('/newsroom/forge/issues');
+    expect(toasted()['title'])->toBe('The record no longer exists, so nothing was saved');
     expect($isFirst)->toBeFalse()->and($series->refresh()->issue_id)->not->toBeNull();
 });
 

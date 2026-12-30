@@ -176,48 +176,6 @@
                         "$etc": true
                     },
                     "$etc": true
-                },
-                "php": {
-                    "replace": {
-                        "/props/resource": {
-                            "infolist": {
-                                "components": [
-                                    {
-                                        "component": "Flex",
-                                        "children": [
-                                            "$any",
-                                            {
-                                                "children": {
-                                                    "$contains": [
-                                                        {
-                                                            "component": "Section",
-                                                            "heading": "Publishing",
-                                                            "children": {
-                                                                "$contains": [
-                                                                    {
-                                                                        "component": "TextEntry",
-                                                                        "name": "fee",
-                                                                        "numeric": { "currency": "VND" },
-                                                                        "$etc": true
-                                                                    }
-                                                                ]
-                                                            },
-                                                            "$etc": true
-                                                        }
-                                                    ]
-                                                },
-                                                "$etc": true
-                                            }
-                                        ],
-                                        "$etc": true
-                                    }
-                                ],
-                                "$etc": true
-                            },
-                            "$etc": true
-                        }
-                    },
-                    "note": "PHP writes the fee in the panel's locale."
                 }
             }
         },

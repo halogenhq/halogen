@@ -33,15 +33,6 @@ func unreported(t *testing.T, ctx context.Context) models.Issue {
 	return issue
 }
 
-func TestAReportWithAMemberThatADeliveryLacksIsRefused(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	provider := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleEditor)).Scopes(ai.ScopeWrite)
-	report := map[string]any{"issue_id": unreported(t, ctx).ID, "delivered": 480, "opened": 0, "bounced": 5, "desk": "news"}
-
-	halogentest.AssertProblem(t, provider.Post("deliveries", report), http.StatusUnprocessableEntity, "/desk")
-}
-
 func TestAnIssueOfTheOtherTitleTakesNoReportThroughThisOne(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

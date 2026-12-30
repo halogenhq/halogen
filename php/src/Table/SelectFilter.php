@@ -383,6 +383,11 @@ final class SelectFilter extends ValueFilter
             $value === self::EMPTY && $this->hasEmptyOption => $query->whereNull($column),
             default => $query->where($column, $value),
         };
+        $offered = $value === self::EMPTY && $this->hasEmptyOption ? null : $this->offeredRecords();
+        if ($offered?->settings->query !== null) {
+            $records = Conditions::narrowed($offered->model::query(), $offered->settings->query);
+            $query->whereIn($column, $records->select($records->qualifyColumn($offered->key)));
+        }
     }
 
     /** @internal */

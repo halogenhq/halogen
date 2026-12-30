@@ -263,9 +263,14 @@ func (pg *resourcePages) modalOptionForm(r *web.Request, inputs []bind.Input) *w
 // optionForm shows or saves the option form of the select among inputs that r names: the record's that its key names,
 // or a create's without one.
 func (pg *resourcePages) optionForm(r *web.Request, inputs []bind.Input, access bind.Access) *web.Response {
+	// A refused save goes back with its toast, as every form's does.
+	refused := web.Fail
+	if r.Method != http.MethodGet {
+		refused = func(err error) *web.Response { return pg.failed(r, err) }
+	}
 	modals, chosen, err := pg.panel.selectModalsOf(r, inputs, access)
 	if err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	creating := r.PathValue("key") == ""
 	related, granted := modals.related, modals.grant.EditOptionForm
@@ -273,10 +278,10 @@ func (pg *resourcePages) optionForm(r *web.Request, inputs []bind.Input, access 
 		related, granted = modals.creates, modals.grant.CreateOptionForm
 	}
 	if !granted {
-		return web.Abort(http.StatusForbidden)
+		return refused(web.Errorf(http.StatusForbidden, "Forbidden"))
 	}
 	if err := pg.panel.refusesReached(r, related); err != nil {
-		return web.Fail(err)
+		return refused(err)
 	}
 	// The related resource is the panel's, of its users.
 	form := optionForm{&resourcePages{panel: pg.panel, resource: related}, chosen}
@@ -409,7 +414,7 @@ func (related optionForm) edit(r *web.Request) *web.Response {
 func (related optionForm) update(r *web.Request) *web.Response {
 	record, err := related.resource.findKey(r, r.PathValue("key"))
 	if err != nil {
-		return web.Fail(err)
+		return related.failed(r, err)
 	}
 	writes, err := related.writes(r, record, schema.RecordAbilityUpdate)
 	if err != nil {

@@ -100,6 +100,15 @@ func offered(ctx context.Context, of bind.MorphType, key string) (bool, error) {
 	return len(labels) > 0, err
 }
 
+func unoffered(ctx context.Context, field bind.Input) string {
+	message := messages.Message(ctx, "validation.exists")
+	if custom, ok := field.MessagesIn(ctx)["exists"]; ok {
+		message = custom
+	}
+
+	return messages.Attribute(message, field.AttributeIn(ctx))
+}
+
 // The type and the key make one choice, so a write that changes either checks both. An item keeps its choice from
 // any of the record's items.
 func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
@@ -119,11 +128,7 @@ func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stor
 			}
 		}
 		if !allowed {
-			message := messages.Message(ctx, "validation.exists")
-			if custom, ok := field.MessagesIn(ctx)["exists"]; ok {
-				message = custom
-			}
-			invalid.Add(at, messages.Attribute(message, field.AttributeIn(ctx)))
+			invalid.Add(at, unoffered(ctx, field))
 		}
 		return nil
 	}

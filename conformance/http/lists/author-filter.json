@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The posts' author filter offers the writers alone, since only they sign posts, and marks the freelancers among them in the reader's language. An editor's key is none of the filter's and keeps no post.",
+    "description": "The posts' author filter offers the writers alone, since only they sign posts, and marks the freelancers among them in the reader's language. An author, who may list no other staff, is offered themself. An editor's key is none of the filter's and keeps no post.",
     "persona": "editor",
     "steps": [
         {
@@ -26,6 +26,15 @@
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 200, "json": [{ "value": "4", "label": "Bao Le (cộng tác viên)" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/user/options",
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "3", "label": "An Pham" }] }
         },
         {
             "request": {
@@ -70,11 +79,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "records": { "total": 0, "data": [], "$etc": true }, "$etc": true },
-                "php": {
-                    "replace": { "/props/records": { "total": 15, "$etc": true } },
-                    "note": "PHP applies a key that the filter doesn't offer."
-                }
+                "props": { "records": { "total": 0, "data": [], "$etc": true }, "$etc": true }
             }
         }
     ]

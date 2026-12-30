@@ -61,10 +61,8 @@
                                         { "name": "category__name", "label": "Section" }
                                     ],
                                     "fields": [
-                                        { "name": "user_id", "$etc": true },
                                         { "name": "title", "$etc": true },
                                         { "name": "excerpt", "$etc": true },
-                                        { "name": "content", "$etc": true },
                                         { "name": "content", "$etc": true },
                                         { "name": "cover", "$etc": true },
                                         { "name": "cover_licensed", "$etc": true },
@@ -91,33 +89,6 @@
                         },
                         "$etc": true
                     }
-                },
-                "php": {
-                    "replace": {
-                        "/json/result/structuredContent/resources/0/fields": [
-                            { "name": "title", "$etc": true },
-                            { "name": "excerpt", "$etc": true },
-                            { "name": "content", "$etc": true },
-                            { "name": "cover", "$etc": true },
-                            { "name": "cover_licensed", "$etc": true },
-                            { "name": "user_id", "$etc": true },
-                            { "name": "tags", "$etc": true },
-                            { "name": "category_id", "$etc": true },
-                            { "name": "subcategory_id", "$etc": true },
-                            { "name": "reviewer_id", "$etc": true },
-                            { "name": "reading_time", "$etc": true },
-                            { "name": "stage", "$etc": true },
-                            { "name": "published", "$etc": true },
-                            { "name": "published_at", "$etc": true },
-                            { "name": "expires_on", "$etc": true },
-                            { "name": "visibility", "$etc": true },
-                            { "name": "comments_enabled", "$etc": true },
-                            { "name": "featured", "$etc": true },
-                            { "name": "seo_title", "$etc": true },
-                            { "name": "canonical_url", "$etc": true }
-                        ]
-                    },
-                    "note": "PHP names once a field that the form declares for each page."
                 }
             }
         },

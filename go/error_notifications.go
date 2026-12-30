@@ -94,6 +94,8 @@ func (p *panel) failure(r *web.Request, err error) *web.Response {
 			toast.Body(err.Error())
 		}
 		toast.toast.RequestID = new(r.ID())
+	case status == http.StatusForbidden && isUnexplained(web.PublicMessage(r, err)):
+		toast = p.errorNotifications.toast(r, status, p.trans(r, "errors.forbidden", nil))
 	default:
 		toast = NewNotification(web.PublicMessage(r, err))
 	}
@@ -109,4 +111,9 @@ func (n errorNotifications) toast(ctx context.Context, status int, title string)
 	}
 
 	return NewNotification(worded.title.Message(ctx)).Body(worded.body.Message(ctx))
+}
+
+// isUnexplained reports whether a 403 says no more than a policy's plain no or a 403 without a message does.
+func isUnexplained(message string) bool {
+	return message == "This action is unauthorized." || message == http.StatusText(http.StatusForbidden)
 }

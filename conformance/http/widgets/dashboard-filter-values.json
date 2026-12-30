@@ -1,0 +1,26 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A dashboard names the filters that its query sets, a date as its day, and none without a query.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": { "status": 200, "component": "Halogen/Dashboard", "props": { "filters": {}, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "query": { "filters[from]": "2026-10-01", "filters[to]": "2026-10-07" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "filters": { "from": "2026-10-01", "to": "2026-10-07" }, "$etc": true }
+            }
+        }
+    ]
+}

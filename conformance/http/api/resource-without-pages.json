@@ -107,6 +107,24 @@
         },
         {
             "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/deliveries",
+                "json": { "issue_id": 5, "delivered": 480, "opened": 0, "bounced": 5, "desk": "news" },
+                "headers": { "authorization": "Bearer {provider}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/desk" }]
+                }
+            }
+        },
+        {
+            "request": {
                 "method": "GET",
                 "path": "/admin/forge/api/openapi.json",
                 "headers": { "authorization": "Bearer {provider}" }

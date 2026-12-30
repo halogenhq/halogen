@@ -1403,6 +1403,9 @@ pub(super) fn respond_with<U: PanelUser, T>(
                 None => toast,
             })
             .map(|toast| toast.request_id(request_id::current())),
+        StatusCode::FORBIDDEN if is_unexplained(&laravel::errors::public_message(&error)) => {
+            notifications.toast(status, || panel.trans("errors.forbidden", &[]))
+        }
         _ => notifications.message(laravel::errors::public_message(&error)),
     };
     let Some(toast) = toast else {
@@ -1416,6 +1419,11 @@ pub(super) fn respond_with<U: PanelUser, T>(
     }
     toast.send()?;
     Ok(Redirect::back().into_response())
+}
+
+// What a policy's plain no and a 403 without a message say.
+fn is_unexplained(message: &str) -> bool {
+    message == "This action is unauthorized." || message == "Forbidden"
 }
 
 #[cfg(test)]

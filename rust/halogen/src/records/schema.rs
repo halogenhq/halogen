@@ -207,17 +207,18 @@ pub async fn exposed_schema<U: Clone + Send + Sync + 'static>(
 ) -> laravel::Result<ExposedSchema> {
     let excluded = exposure.excluded_fields();
     let table = table.without(excluded);
-    let fields = form
-        .fields()
-        .filter(|field| {
-            !access.is_hidden(field.name()) && !excluded.contains(&field.name()) && !field.is_current_password()
-        })
-        .map(|field| ExposedField {
+    // A form may declare a field for each page, and the last one stands for it.
+    let mut fields: Vec<ExposedField> = Vec::new();
+    for field in form.fields().filter(|field| {
+        !access.is_hidden(field.name()) && !excluded.contains(&field.name()) && !field.is_current_password()
+    }) {
+        fields.retain(|earlier| earlier.name != field.name());
+        fields.push(ExposedField {
             name: field.name(),
             label: field.label(),
             schema: field.json_schema_for(Operation::Edit, access).to_value(),
-        })
-        .collect();
+        });
+    }
     let mut create_requires = form.required_uploads(Operation::Create, access);
     // An input of the interface's own, or of a resource without pages, is the whole of what a write takes.
     let (create, update) = match exposure.input_schema() {

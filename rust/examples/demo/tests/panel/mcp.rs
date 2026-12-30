@@ -178,34 +178,6 @@ async fn each_call_opens_a_span_of_its_tool_and_resource_without_its_arguments(
     Ok(())
 }
 
-#[laravel::test]
-async fn a_call_to_a_tool_that_the_server_doesn_t_have_is_an_invalid_request(app: Application) -> laravel::Result<()> {
-    let editor = staff(Role::Editor).await?;
-
-    app.halogen()
-        .tenant(&forge().await?)
-        .mcp(&editor)
-        .call("tools/call", json!({ "name": "drop-database", "arguments": {} }))
-        .await
-        .assert_error_code(-32602)
-        .assert_status(200);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_client_must_take_an_event_stream(app: Application) -> laravel::Result<()> {
-    let editor = staff(Role::Editor).await?;
-    app.halogen()
-        .tenant(&forge().await?)
-        .mcp(&editor)
-        .request("tools/list", json!({}))
-        .await?
-        .header("accept", "application/json")
-        .await
-        .assert_status(406);
-    Ok(())
-}
-
 /// A resource whose MCP and API access open what it doesn't have: an action that none of its places
 /// shows, a bulk action that its toolbar doesn't, and a relation manager that it doesn't list.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "overexposed-posts")]

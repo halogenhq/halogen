@@ -64,10 +64,9 @@ describe('errorDescription', () => {
 
     it("says a policy's reason, and the catalog's words for a denial that gives none", () => {
         expect(errorDescription(t, { status: 403, message: 'Only admins add staff.' })).toBe('Only admins add staff.');
-        expect(errorDescription(t, { status: 403, message: 'This action is unauthorized.' })).toBe(
-            "You don't have access to this page.",
-        );
-        expect(errorDescription(t, { status: 403, message: '' })).toBe("You don't have access to this page.");
+        for (const message of ['This action is unauthorized.', 'Forbidden', '']) {
+            expect(errorDescription(t, { status: 403, message })).toBe("You don't have access to this page.");
+        }
     });
 });
 

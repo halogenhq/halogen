@@ -45,6 +45,85 @@
                     "$etc": true
                 }
             }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/reviewed_posts/5/actions/dissociate",
+                "persona": "author",
+                "json": {},
+                "from": "/admin/forge/staff/3/edit?relation=reviewed_posts",
+                "inertia": true
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/3/edit?relation=reviewed_posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit",
+                "inertia": true,
+                "persona": "author",
+                "query": { "relation": "reviewed_posts" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "danger", "title": "No access", "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/reviewed_posts/actions/associate",
+                "persona": "author",
+                "json": { "records": ["5"] },
+                "from": "/admin/forge/staff/3/edit?relation=reviewed_posts",
+                "inertia": true
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/3/edit?relation=reviewed_posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit",
+                "query": { "relation": "reviewed_posts" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:reviewed_posts": {
+                        "records": { "data": [{ "title": "TypeScript 6 in practice", "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/reviewed_posts/4/actions/dissociate",
+                "json": {},
+                "from": "/admin/forge/staff/3/edit?relation=reviewed_posts",
+                "inertia": true
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/3/edit?relation=reviewed_posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit",
+                "inertia": true,
+                "query": { "relation": "reviewed_posts" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "danger", "title": "$any", "$etc": true }], "$etc": true }
+            }
         }
     ]
 }

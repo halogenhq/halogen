@@ -38,6 +38,23 @@
         },
         {
             "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/user_id/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/user_id/options",
+                "persona": "author",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/2/actions/change-author",
                 "inertia": true,

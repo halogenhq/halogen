@@ -102,16 +102,24 @@ func items(ctx context.Context, inputs []bind.Input, validated []int, wire refle
 // The page shows a field's errors under its path, and a list's items' under
 // theirs, so the failures of a member of a value that isn't a list, such as
 // a point's location.lng, are the field's. A field whose value fails as one,
-// such as a key-value field's pairs, fails once, as invalid.
+// such as a key-value field's pairs, fails once, as invalid, and one that
+// chooses several records fails once for those that are no key.
 func onFields(ctx context.Context, inputs []bind.Input, failed validation.Errors) validation.Errors {
 	var invalid validation.Errors
 	for _, failure := range failed {
 		column, under, nested := strings.Cut(failure.Field, ".")
 		member, _, _ := strings.Cut(under, ".")
 		whole := slices.IndexFunc(inputs, func(input bind.Input) bool { return input.Field.Column == column && input.Whole })
-		if nested && whole >= 0 {
+		choice := slices.IndexFunc(inputs, func(input bind.Input) bool {
+			return input.Field.Column == column && input.Related != nil && input.Items == nil
+		})
+		if nested && (whole >= 0 || choice >= 0) {
 			if !slices.ContainsFunc(invalid, func(failure validation.FieldError) bool { return failure.Field == column }) {
-				invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.invalid"), inputs[whole].AttributeIn(ctx)))
+				if whole >= 0 {
+					invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.invalid"), inputs[whole].AttributeIn(ctx)))
+				} else {
+					invalid.Add(column, unoffered(ctx, inputs[choice]))
+				}
 			}
 			continue
 		}

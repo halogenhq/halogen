@@ -1647,12 +1647,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     }
 
     fn input(&self, values: Map<String, Value>, schema: &Value) -> laravel::Result<Map<String, Value>> {
-        if let Some(values) = self.exposure().form_values(values.clone()) {
-            return values;
-        }
+        // A host's own input may take any member, which its schema then leaves open.
+        let is_open =
+            self.exposure().input_schema().is_some() && schema.get("additionalProperties") != Some(&false.into());
         let properties = schema.get("properties").and_then(Value::as_object);
         let mut invalid = InvalidInput::new();
-        for name in values.keys() {
+        for name in values.keys().filter(|_| !is_open) {
             if !properties.is_some_and(|properties| properties.contains_key(name)) {
                 let fields = offered::names("fields", properties.into_iter().flat_map(Map::keys));
                 invalid.add(
@@ -1661,11 +1661,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 );
             }
         }
-        if invalid.is_empty() {
-            Ok(values)
-        } else {
-            Err(invalid.into())
+        if !invalid.is_empty() {
+            return Err(invalid.into());
         }
+        self.exposure().form_values(values.clone()).unwrap_or(Ok(values))
     }
 }
 

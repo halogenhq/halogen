@@ -80,7 +80,7 @@ final readonly class Failure
         }
         // Laravel's page of an error, with its trace.
         $isDebugged = $status >= 500 && config()->boolean('app.debug');
-        $goesBack = $request->attributes->get(self::class) === false && in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_CONFLICT], true) && ! $request->isAttemptingPrecognition();
+        $goesBack = $request->attributes->get(self::class) === false && ! $request->isMethodSafe() && in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND, Response::HTTP_CONFLICT], true) && ! $request->isAttemptingPrecognition();
         if ($status === Response::HTTP_UNPROCESSABLE_ENTITY || ($request->expectsJson() && ! $goesBack) || $isDebugged) {
             return $response;
         }
@@ -137,13 +137,14 @@ final readonly class Failure
         $catalog = Catalog::current();
         [$ownTitle, $ownBody] = $this->panel->serving->errors[$status] ?? [null, null];
         $written = $this->written($status, $exception);
-        if ($ownTitle !== null && $written === 'This action is unauthorized.') {
+        if (in_array($written, ['This action is unauthorized.', Response::$statusTexts[Response::HTTP_FORBIDDEN]], true)) {
             // Laravel's, where the policy says nothing.
             $written = '';
         }
         $title = match (true) {
             $written !== '' => $written,
             $ownTitle !== null => Words::text($ownTitle),
+            $status === Response::HTTP_FORBIDDEN => $catalog->message('errors.forbidden'),
             $status === Response::HTTP_NOT_FOUND => $catalog->message('resources.missing'),
             $status === Response::HTTP_TOO_MANY_REQUESTS => $catalog->message('actions.throttled.title'),
             $status >= 500 => $catalog->message('resources.failed'),
