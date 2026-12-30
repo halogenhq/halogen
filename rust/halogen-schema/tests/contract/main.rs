@@ -3,6 +3,8 @@
 //! into its Rust type and writes back as the same JSON, so that the types and the contract describe
 //! one wire.
 
+mod samples;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

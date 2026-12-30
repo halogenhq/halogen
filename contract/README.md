@@ -380,7 +380,7 @@ One suite for each language reads the same corpus and presence cases, with no ne
 | Suite | Checks |
 |---|---|
 | Ajv 2020 | The definitions compile in strict mode, and each built-in union reserves exactly its names |
-| Rust's `jsonschema` | Each value validates and survives a round trip through serde |
+| Rust's `jsonschema` | Each value validates and survives a round trip through serde, and so do values written from each definition |
 | Go's `santhosh-tekuri/jsonschema` | Each value validates and survives a round trip through `encoding/json/v2` |
 | PHP's `opis/json-schema` | Each value validates and survives a round trip through the classes of `Halogen\Schema`, which have the properties of their definitions |
 

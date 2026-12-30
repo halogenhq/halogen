@@ -37,7 +37,7 @@ pub struct ResourcesIndexProps {
     /// infinitely, a partial reload whose query string's `row` names a record's route key holds that
     /// record's row alone, which the browser matches to the row it holds by the route key, as a cell's
     /// write asks for it.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Value::is_null")]
     pub records: Value,
     /// What the user may do to each record of the page, absent where `records` is.
     #[serde(default)]

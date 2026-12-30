@@ -541,6 +541,9 @@
                         "$ref": "./icons.schema.json#/$defs/Icon"
                     },
                     "description": "The icons that replace the panel's own, by the place they show in.",
+                    "propertyNames": {
+                        "$ref": "./icons.schema.json#/$defs/IconAlias"
+                    },
                     "type": "object"
                 },
                 "idleTimeout": {

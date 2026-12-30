@@ -30,31 +30,3 @@ pub struct EmptyState {
 }
 
 builtin!(EmptyState);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        let empty = round_trip(BuiltinComponent::EmptyState(EmptyState {
-            heading: "No sponsors yet".into(),
-            description: Some("Add a sponsor block to the issue.".into()),
-            icon: Some(Icon::Megaphone),
-            ..EmptyState::default()
-        }));
-        assert_eq!(
-            empty,
-            json!({
-                "component": "EmptyState",
-                "heading": "No sponsors yet",
-                "description": "Add a sponsor block to the issue.",
-                "icon": "megaphone",
-            })
-        );
-    }
-}

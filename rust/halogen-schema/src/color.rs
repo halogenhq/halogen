@@ -93,12 +93,6 @@ mod tests {
     use crate::tests::round_trip;
 
     #[test]
-    fn colors_are_lowercase() {
-        assert_eq!(round_trip(Color::Primary), json!("primary"));
-        assert_eq!(round_trip(Color::Danger), json!("danger"));
-    }
-
-    #[test]
     fn a_registered_color_serializes_under_its_prefix() {
         const TEAL: Color = Color::custom("teal");
         assert_eq!(round_trip(TEAL), json!("custom:teal"));

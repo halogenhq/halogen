@@ -23,20 +23,3 @@ pub struct AiAccess {
 }
 
 builtin!(AiAccess);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips() {
-        assert_eq!(
-            round_trip(BuiltinComponent::AiAccess(AiAccess::default())),
-            json!({ "component": "AiAccess" })
-        );
-    }
-}

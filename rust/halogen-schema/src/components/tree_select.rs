@@ -21,33 +21,3 @@ pub struct TreeSelect {
 }
 
 builtin!(TreeSelect);
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::BuiltinComponent;
-    use crate::components::field::field;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn round_trips_with_its_relationship() {
-        let parent = round_trip(BuiltinComponent::TreeSelect(TreeSelect {
-            field: field("parent_id"),
-            nullable: true,
-            relationship: Relationship {
-                title_attribute: "name".into(),
-                ignore_record: true,
-                ..Relationship::default()
-            },
-            expanded: false,
-        }));
-        assert_eq!(parent["component"], "TreeSelect");
-        assert_eq!(
-            parent["relationship"],
-            json!({ "titleAttribute": "name", "ignoreRecord": true })
-        );
-        assert!(parent.get("expanded").is_none());
-    }
-}

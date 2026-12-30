@@ -125,19 +125,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn a_scope_is_its_lowercase_name() {
-        for (scope, name) in [
-            (AiScope::Read, "read"),
-            (AiScope::Write, "write"),
-            (AiScope::Delete, "delete"),
-            (AiScope::Actions, "actions"),
-        ] {
-            assert_eq!(round_trip(scope), json!(name));
-        }
-    }
 
     #[test]
     fn the_consent_page_s_props_are_camel_case() {

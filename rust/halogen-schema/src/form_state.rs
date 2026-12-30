@@ -9,6 +9,7 @@ use crate::{IconNodes, Notification, SelectOption};
 /// form, which the form merges into what the user sees: the values it set, and what it changed in
 /// how the page shows each field.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FormStatePatch {
     /// The values set, by field, or by the path of an item's field, as the fields submit them.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
@@ -49,44 +50,4 @@ pub struct FormActionResult {
     pub notification: Option<Notification>,
     /// The page to go to, which the form leaves as an unsaved form is left.
     pub redirect: Option<String>,
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::tests::round_trip;
-
-    #[test]
-    fn a_patch_carries_only_what_changed() {
-        assert_eq!(round_trip(FormStatePatch::default()), json!({}));
-        let patch = FormStatePatch {
-            state: Map::from_iter([("capacity".to_owned(), json!(120))]),
-            fields: BTreeMap::from([(
-                "reserved_seats".to_owned(),
-                FieldPatch {
-                    hidden: Some(false),
-                    ..FieldPatch::default()
-                },
-            )]),
-            ..FormStatePatch::default()
-        };
-        assert_eq!(
-            round_trip(patch),
-            json!({ "state": { "capacity": 120 }, "fields": { "reserved_seats": { "hidden": false } } })
-        );
-    }
-
-    #[test]
-    fn a_form_actions_result_is_its_patch_with_its_toast() {
-        let result = FormActionResult {
-            patch: FormStatePatch {
-                state: Map::from_iter([("api_token".to_owned(), json!("tok_new"))]),
-                ..FormStatePatch::default()
-            },
-            ..FormActionResult::default()
-        };
-        assert_eq!(round_trip(result), json!({ "state": { "api_token": "tok_new" } }));
-    }
 }
