@@ -48,7 +48,7 @@ pub enum FileVisibility {
 }
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct FileStorage {
+pub struct FileStorage {
     disk: Option<String>,
     visibility: Option<FileVisibility>,
 }

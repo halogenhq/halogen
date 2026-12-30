@@ -61,9 +61,10 @@
                 },
                 "php": {
                     "replace": {
+                        "/headers/cache-control": "no-cache, private",
                         "/headers/content-disposition": "attachment; filename*=UTF-8''hanoi-meetup-room.jpg"
                     },
-                    "note": "PHP writes a file's name in RFC 8187's form alone, as its panel's links do."
+                    "note": "PHP writes a file's name in RFC 8187's form alone, as its panel's links do. Symfony sorts the directives of Cache-Control."
                 }
             }
         },
@@ -104,9 +105,10 @@
                 },
                 "php": {
                     "replace": {
+                        "/headers/cache-control": "no-cache, private",
                         "/headers/content-disposition": "attachment; filename*=UTF-8''postgres-tuning.jpg"
                     },
-                    "note": "PHP writes a file's name in RFC 8187's form alone, as its panel's links do."
+                    "note": "PHP writes a file's name in RFC 8187's form alone, as its panel's links do. Symfony sorts the directives of Cache-Control."
                 }
             }
         },
