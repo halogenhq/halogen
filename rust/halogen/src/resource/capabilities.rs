@@ -52,6 +52,7 @@ use crate::relation_manager::RelationManager;
 use crate::resource::Write;
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
 use crate::schema::{self, Icon, Operation};
+use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
@@ -438,6 +439,11 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
         let _ = name;
         None
+    }
+
+    /// The columns of the list that show images from a disk. None by default.
+    fn images(&self) -> Vec<ListedImages<'_>> {
+        Vec::new()
     }
 
     /// Whether the form shows the record's value under `name` as a hook of its field makes it, rather

@@ -401,8 +401,7 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         let parent = panel
             .parent_of(&**resource)
             .filter(|_| slug == FILES && resource.schema().api_access().is_open());
-        if let Some(parent) =
-            parent.filter(|parent| !file_places(parent.schema(), parent.schema().api_access()).is_empty())
+        if let Some(parent) = parent.filter(|parent| !file_places(&***parent, parent.schema().api_access()).is_empty())
         {
             problems.push(format!(
                 "the `{slug}` resource opens to the API under `{}`, whose records serve their files at `/{FILES}`: give \

@@ -10,6 +10,7 @@ mod agenda_pages;
 mod calendar;
 mod deleted_files;
 mod description;
+mod file_links;
 mod file_viewer;
 mod fill;
 mod form;

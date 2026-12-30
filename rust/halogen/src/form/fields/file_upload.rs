@@ -1874,7 +1874,8 @@ impl ViewableFiles {
         }
     }
 
-    fn holds(&self, related: Option<&RelatedKey>) -> bool {
+    /// Whether the user may view the record of `related`, or with none the page's own.
+    pub(crate) fn holds(&self, related: Option<&RelatedKey>) -> bool {
         match (&self.related, related) {
             (Some(viewable), Some(record)) => viewable.get(record).copied().unwrap_or_default(),
             _ => self.record,

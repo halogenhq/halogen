@@ -101,8 +101,8 @@ pub trait EntrySpec: Send + Sync + 'static {
         Box::pin(async { Ok(()) })
     }
 
-    /// The disk of the files that the entry shows, with the column that keeps their names, if any.
-    fn files(&self) -> Option<(&FileStorage, Option<&'static str>)> {
+    /// The files that the entry shows from a disk, if any.
+    fn files(&self) -> Option<ShownFiles<'_>> {
         None
     }
 
@@ -124,7 +124,7 @@ pub trait EntrySpec: Send + Sync + 'static {
 
     /// Whether the entry shows files by signed URLs.
     fn has_private_files(&self) -> bool {
-        self.files().is_some_and(|(storage, _)| !storage.is_public())
+        self.files().is_some_and(|files| !files.storage.is_public())
     }
 
     /// Whether the entry shows, under `name`, a state that a closure computes from the record rather
@@ -167,6 +167,18 @@ pub trait EntrySpec: Send + Sync + 'static {
     fn peek(&self) -> Option<&EntryPeek> {
         None
     }
+}
+
+/// The files of a field or an entry, as its value names them by their paths.
+#[derive(Debug, Clone, Copy)]
+pub struct ShownFiles<'a> {
+    pub(crate) storage: &'a FileStorage,
+    /// The column that keeps the files' names, if any.
+    pub(crate) names: Option<&'static str>,
+    /// Whether the value lists each file with its name, size and type.
+    pub(crate) lists_details: bool,
+    /// Whether a file that the disk lacks is left out.
+    pub(crate) checks_existence: bool,
 }
 
 /// The peek of a relationship entry, with the related record that the page loaded.

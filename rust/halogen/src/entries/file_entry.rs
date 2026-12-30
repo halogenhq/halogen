@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde_json::{Map, Value, json};
 
-use super::{EntryBase, EntrySpec, PrivateFiles, entry, entry_component};
+use super::{EntryBase, EntrySpec, PrivateFiles, ShownFiles, entry, entry_component};
 use crate::file_details::all_file_details;
 use crate::form::{FileStorage, FileVisibility, FormValue};
 use crate::model_column::{FileNames, FilePath, Marker, ModelColumn};
@@ -186,8 +186,13 @@ impl EntrySpec for FileEntrySpec {
         })
     }
 
-    fn files(&self) -> Option<(&FileStorage, Option<&'static str>)> {
-        Some((self.storage.as_ref()?, self.names))
+    fn files(&self) -> Option<ShownFiles<'_>> {
+        Some(ShownFiles {
+            storage: self.storage.as_ref()?,
+            names: self.names,
+            lists_details: true,
+            checks_existence: false,
+        })
     }
 }
 

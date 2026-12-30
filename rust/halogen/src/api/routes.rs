@@ -96,7 +96,7 @@ fn served<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(Place, Opens)> {
             };
             let opens = Opens {
                 actions: access.has_actions(),
-                files: !file_places(resource.schema(), access).is_empty(),
+                files: !file_places(&**resource, access).is_empty(),
                 relationships: !access.relation_managers().is_empty(),
             };
             Some((place, opens))

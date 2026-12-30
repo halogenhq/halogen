@@ -259,7 +259,7 @@ impl Described<'_> {
                 item.post = Some(gated(self.action(name, is_bulk), is_gated));
             });
         }
-        let files = file_places(resource.schema(), access);
+        let files = file_places(resource, access);
         if !files.is_empty() {
             insert(paths, format!("{record}/{FILES}/{{file}}"), |item| {
                 item.get = Some(gated(self.file(&files), is_gated));
