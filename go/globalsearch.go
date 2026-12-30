@@ -269,6 +269,7 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 	searched.SearchRelated = slices.DeleteFunc(list.Shown(s.related), func(c bind.RelatedColumn) bool {
 		return slices.Contains(hidden, c.Name()) || r.keptOut(ctx).Holds(c.Name())
 	})
+	searched.Translatable = bind.TranslatedColumns(ctx, r.model.New(), searched.Searchable)
 	if len(searched.Searchable)+len(searched.SearchRelated) == 0 {
 		return nil, "", nil
 	}

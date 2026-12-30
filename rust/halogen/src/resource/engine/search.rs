@@ -10,6 +10,7 @@ use super::order::ShownRelated;
 use super::query::ModelQuery;
 use super::viewer::ErasedUser;
 use crate::resource::TableQuery;
+use crate::table::search::Place;
 use crate::table::{Constraint, MAX_ENGINE_RESULTS, SearchMode, TableSpec, Trashed};
 
 // The records of the viewer's scope that a table's search and filters match, and whether its search engine found more
@@ -143,7 +144,7 @@ async fn term_conditions(
         if table.is_translatable(name) {
             let locales = crate::form::translatable::searched_locales().await;
             if !locales.is_empty() {
-                conditions.push(model.translation_matches(name, &locales, term, folded)?);
+                conditions.push(model.translation_matches(name, &locales, term, folded, Place::Within)?);
             }
             continue;
         }

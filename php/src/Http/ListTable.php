@@ -75,7 +75,7 @@ final class ListTable
     public function sortOf(string $name, ?string $locale = null): array
     {
         return array_map(
-            fn (ModelColumn|RelatedColumn|Aggregate|Closure $column) => $locale !== null && $column instanceof ModelColumn && $this->translates($column) ? self::in($column, $locale) : $column,
+            fn (ModelColumn|RelatedColumn|Aggregate|Closure $column) => $locale !== null && $column instanceof ModelColumn && $this->translates($column) ? $column->inLocale($locale) : $column,
             $this->sorted($name),
         );
     }
@@ -105,8 +105,23 @@ final class ListTable
         $model = new ($resource->model());
 
         return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $translations->translates($model, $column->name())
-            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
+            ? array_map(fn (string $locale): ModelColumn => $column->inLocale($locale), $locales)
             : [$column], $columns));
+    }
+
+    /**
+     * What an order by the column that titles the records reads: a translated one's value in the language of the page.
+     *
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $title
+     * @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>
+     */
+    public static function inLanguage(ModelColumn|RelatedColumn $title): ModelColumn|RelatedColumn
+    {
+        $translations = Translations::current();
+        $shown = $translations->shown();
+        $model = $title instanceof RelatedColumn ? $title->holder() : new ($title->model());
+
+        return $shown !== null && $translations->translates($model, $title->name()) ? $title->inLocale($shown) : $title;
     }
 
     /**
@@ -121,7 +136,7 @@ final class ListTable
         $locales = Translations::current()->searched($locale);
 
         return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
-            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
+            ? array_map(fn (string $locale): ModelColumn => $column->inLocale($locale), $locales)
             : [$column], $columns));
     }
 
@@ -129,17 +144,6 @@ final class ListTable
     private function translates(ModelColumn $column): bool
     {
         return array_any($this->columns, fn (Column $one): bool => $one instanceof TextColumn && $one->isTranslatable && $one->name() === $column->name());
-    }
-
-    /**
-     * The JSON path of the language, which Laravel's grammars read.
-     *
-     * @param  ModelColumn<Model, mixed>  $column
-     * @return ModelColumn<Model, mixed>
-     */
-    private static function in(ModelColumn $column, string $locale): ModelColumn
-    {
-        return new ModelColumn($column->model(), "{$column->name()}->{$locale}", isExact: $column->isExact);
     }
 
     /** How the list orders by the column of a name. */

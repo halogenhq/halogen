@@ -143,16 +143,23 @@ var migrations = []db.Migration{
 			table.String("city")
 		})
 	}},
+	{Name: "2026_12_30_000000_create_talks_table", Run: createTalks},
 }
 
-// newApp returns an application of the panel on SQLite, or on the database
-// that DATABASE_URL names, with the meetups' table.
 func newApp(t *testing.T) *laraveltest.Client {
+	t.Helper()
+
+	return newAppOf(t, meetups())
+}
+
+// newAppOf returns an application of a panel of resources on SQLite, or on
+// the database that DATABASE_URL names, with their tables.
+func newAppOf(t *testing.T, resources ...halogen.PanelResource[organizer]) *laraveltest.Client {
 	t.Helper()
 
 	return laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages:   []laravel.Package{panel(meetups())},
+		Packages:   []laravel.Package{panel(resources...)},
 		Migrations: migrations,
 	},
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),

@@ -187,6 +187,13 @@ pub(crate) async fn shown_in() -> Option<(Arc<dyn TranslationDriver>, String)> {
     Some((driver().await?, shown()?))
 }
 
+/// The content locale whose value names a record of the model `model` by its `column`, when the panel's driver translates
+/// the column.
+pub(crate) async fn title_locale(model: TypeId, column: &str) -> Option<String> {
+    let (driver, locale) = shown_in().await?;
+    driver.is_translatable(model, column).then_some(locale)
+}
+
 /// The locales whose values a search of a translatable column looks in: the shown one, then the
 /// driver's fallback.
 pub(crate) async fn searched_locales() -> Vec<String> {

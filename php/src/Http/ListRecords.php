@@ -414,7 +414,7 @@ final class ListRecords
         $relation = Trash::relation($query, $relation);
         $related = self::rows($resource, $query, $relation);
 
-        return $related->select($related->qualifyColumn($column))->toBase()->reorder()->limit(1);
+        return $related->select(new Sql(Dialect::comparable($related, $column)))->toBase()->reorder()->limit(1);
     }
 
     /**
@@ -444,7 +444,7 @@ final class ListRecords
     private static function orderByGroup(Resource $resource, Builder $query, Group $group, SortDirection $direction, Ordering $ordering): void
     {
         if ($group->column instanceof RelatedColumn) {
-            self::orderBy($resource, $query, $group->column, $direction, $ordering);
+            self::orderBy($resource, $query, ListTable::inLanguage($group->column), $direction, $ordering);
             self::orderByRelated($resource, $query, $group->column->relation(), $group->column->belongsTo()->getOwnerKeyName(), $direction);
 
             return;

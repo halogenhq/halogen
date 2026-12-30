@@ -2,18 +2,21 @@ package translatable_test
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
+	"fmt"
+	"net/url"
+	"slices"
 	"strconv"
 	"testing"
 
 	spatie "github.com/spatie/laravel-translatable-go"
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
@@ -55,6 +58,16 @@ type talk struct {
 	Track *track `json:"track,omitzero" model:"belongs_to"`
 }
 
+type topic struct {
+	model.Model
+	title
+
+	ID       int64  `json:"id"`
+	ParentID *int64 `json:"parent_id"`
+
+	Parent *topic `json:"parent,omitzero" model:"belongs_to"`
+}
+
 var _ spatie.Model = (*talk)(nil)
 
 func open[M any]() halogen.Policy[M, organizer] {
@@ -94,26 +107,35 @@ func talks() *halogen.Resource[talk, organizer] {
 
 func titledApp(t *testing.T, resources ...halogen.PanelResource[organizer]) *laraveltest.Client {
 	t.Helper()
-	client := laraveltest.New(t, laravel.Options{
-		Drivers:  []db.Driver{sqlite.Driver},
-		Packages: []laravel.Package{panel(resources...)},
-		Migrations: []db.Migration{{Name: "2026_12_30_000000_create_talks_table", Run: func(ctx context.Context) error {
-			return errors.Join(
-				schema.Create(ctx, "tracks", func(table *schema.Blueprint) {
-					table.ID()
-					table.JSON("title")
-				}),
-				schema.Create(ctx, "talks", func(table *schema.Blueprint) {
-					table.ID()
-					table.BigInteger("track_id")
-					table.JSON("title")
-					table.String("room")
-				}),
-			)
-		}}},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"}), laraveltest.RefreshDatabase)
 
-	return client.ActingAs(&ada)
+	return newAppOf(t, resources...).ActingAs(&ada)
+}
+
+func createTalks(ctx context.Context) error {
+	// The search folds accents with it.
+	if db.From(ctx).Dialect() == db.Postgres {
+		if _, err := db.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS unaccent"); err != nil {
+			return err
+		}
+	}
+
+	return errors.Join(
+		schema.Create(ctx, "tracks", func(table *schema.Blueprint) {
+			table.ID()
+			table.JSON("title")
+		}),
+		schema.Create(ctx, "talks", func(table *schema.Blueprint) {
+			table.ID()
+			table.BigInteger("track_id")
+			table.JSON("title")
+			table.String("room")
+		}),
+		schema.Create(ctx, "topics", func(table *schema.Blueprint) {
+			table.ID()
+			table.JSON("title")
+			table.BigInteger("parent_id").Nullable()
+		}),
+	)
 }
 
 func newTalk(t *testing.T, client *laraveltest.Client, named map[string]any) (trackID, talkID string) {
@@ -198,4 +220,68 @@ func TestAnEntryOfTheTitleNamesTheViewPage(t *testing.T) {
 
 	client.Get("/admin/talks/"+talkID+"?locale=vi").AssertOK().
 		AssertProp("record.title", "Hàng đợi").AssertPropMissing("record.$title")
+}
+
+func topics() *halogen.Resource[topic, organizer] {
+	return panels.NewResource[topic]().
+		Policy(open[topic]()).
+		RecordTitleAttribute(func(t *topic) *db.JSON[any] { return &t.Title }).
+		GloballySearchableAttributes(func(t *topic) []any { return []any{&t.Title} }).
+		Form(func(t *topic) *form.Form {
+			return form.New(
+				form.NewTextInput(&t.Title).Translatable(),
+				form.NewTreeSelect(&t.ParentID, &t.Parent, &t.Parent.Title, &t.Parent.ParentID),
+			)
+		}).
+		Table(func(t *topic) *table.Table { return table.New(table.NewTextColumn(&t.ID)) })
+}
+
+func TestATranslatedTitleSortsAndSearchesAsATranslatedColumnOfTheList(t *testing.T) {
+	client := titledApp(t, tracks(), talks().Table(func(t *talk) *table.Table {
+		return table.New(table.NewTextColumn(&t.Room)).
+			Groups(table.NewGroup(&t.Track.Title)).
+			Filters(table.NewRelationshipSelectFilter(&t.Track, &t.Track.Title))
+	}), topics())
+	for _, named := range []map[string]any{
+		{"en": "Alpha", "vi": "Zebra"},
+		{"en": "Zulu", "vi": "bộ", "fr": "Trait"},
+		{"en": "Beta"},
+	} {
+		of := track{title: title{Title: db.NewJSON[any](named)}}
+		if err := errors.Join(model.Create(client.Context(), &of), model.Create(client.Context(), &topic{title: of.title})); err != nil {
+			t.Fatal(err)
+		}
+		if err := model.Create(client.Context(), &talk{title: of.title, TrackID: of.ID, Room: "Lotus"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, options := range []string{"/admin/talks/fields/track_id/options?locale=vi", "/admin/topics/fields/parent_id/options?locale=vi"} {
+		assertLabels(t, client.GetJSON(options), "bộ", "Zebra", "Beta")
+	}
+	for search, want := range map[string][]string{"ZEB": {"Zebra"}, "bộ": {"bộ"}, "beta": {"Beta"}, "trait": {}} {
+		assertLabels(t, client.GetJSON("/admin/talks/fields/track_id/options?locale=vi&search="+url.QueryEscape(search)), want...)
+	}
+	assertLabels(t, client.GetJSON("/admin/global-search?locale=vi&search=trait"))
+	client.GetJSON("/admin/global-search?locale=vi&search=beta").AssertOK().AssertJSONPath("0.results.0.title", "Beta")
+
+	grouped := client.Get("/admin/talks?group=track__title&locale=vi").AssertOK()
+	for i, want := range []string{"bộ", "Zebra", "Beta"} {
+		grouped.AssertProp("groups."+strconv.Itoa(i)+".title", want)
+	}
+}
+
+func assertLabels(t *testing.T, response *webtest.Response, want ...string) {
+	t.Helper()
+	var items []map[string]any
+	if err := json.Unmarshal([]byte(response.AssertOK().Body), &items); err != nil {
+		t.Fatal(err)
+	}
+	labels := make([]string, len(items))
+	for i, item := range items {
+		labels[i] = fmt.Sprint(item["label"])
+	}
+	if !slices.Equal(labels, want) {
+		t.Errorf("the labels are %q, not %q", labels, want)
+	}
 }

@@ -77,6 +77,17 @@ func SearchedLocales(ctx context.Context) []string {
 	return locales
 }
 
+// TranslatedColumns returns those of columns that the panel's driver on ctx
+// translates, of model, a pointer to a zero record.
+func TranslatedColumns(ctx context.Context, model any, columns []string) []string {
+	translations, ok := TranslationsOf(ctx)
+	if !ok {
+		return nil
+	}
+
+	return slices.DeleteFunc(slices.Clone(columns), func(column string) bool { return !translations.IsTranslatable(model, column) })
+}
+
 // TranslateRecord puts in values, a list's row or a page's entry states of
 // record, the value of each of names in the request's shown content locale,
 // as the panel's driver reads it from record with its fallback, and under

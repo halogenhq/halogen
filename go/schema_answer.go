@@ -48,7 +48,7 @@ var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*use
 	if err != nil {
 		return nil, err
 	}
-	list = list.Showing(func(column bind.RelatedColumn) *db.Query { return shownRows(ctx, column, view.spansTenants) })
+	list = list.Showing(ctx, func(column bind.RelatedColumn) *db.Query { return shownRows(ctx, column, view.spansTenants) })
 	seen := &userTable{list: list, hidden: hidden, withheld: list.Withheld(hidden)}
 	seen.settings = seen.withheld.Table(view.table.Schema)
 	if expansion := view.table.Expansion; expansion != nil {

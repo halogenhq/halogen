@@ -82,7 +82,7 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, totals 
 	descending := false
 	if group, ok := t.OpenGroup(query); ok {
 		descending = query.Group.Descending
-		terms = t.groupTerms(d, group, descending)
+		terms = t.groupTerms(d, group, query.Locale, descending)
 	}
 	levels := query.Sort
 	if t.OrdersByRelevance(query) {

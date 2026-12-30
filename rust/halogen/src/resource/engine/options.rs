@@ -12,6 +12,7 @@ use super::search::trashed_scope;
 use super::viewer::ErasedUser;
 use crate::PanelUser;
 use crate::form::OPTIONS_LIMIT;
+use crate::form::translatable::searched_locales;
 use crate::macro_support::table_for;
 use crate::resource::{BoxFuture, Choices, ErasedRecord, RecordOptions, Resource};
 use crate::schema::{self, SelectOption};
@@ -26,8 +27,10 @@ pub fn record_options<'a>(
     Box::pin(async move {
         let model = engine.query()?.model();
         // The key after the title keeps the pages apart when two records share a title.
-        let (records, page) = searched(&*engine, offered(&*engine, options)?, options)?
-            .order_by(model.column(options.title()).order(Direction::Asc))
+        let records = searched(&*engine, offered(&*engine, options)?, options).await?;
+        let (records, page) = model
+            .order_by_title(records, options.title())
+            .await?
             .order_by(model.key_column().order(Direction::Asc))
             .page(options.limit(), options.page())
             .await?;
@@ -178,8 +181,10 @@ pub fn link_options<'a>(
 ) -> BoxFuture<'a, Vec<SelectOption>> {
     Box::pin(async move {
         let model = engine.query()?.model();
-        let records = searched(&*engine, records, options)?
-            .order_by(model.column(options.title()).order(Direction::Asc))
+        let records = searched(&*engine, records, options).await?;
+        let records = model
+            .order_by_title(records, options.title())
+            .await?
             .limit(options.limit())
             .get()
             .await?;
@@ -254,24 +259,24 @@ fn narrowed(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOp
     options.modify_query(records, engine.viewer().user())
 }
 
-fn searched(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
+async fn searched(
+    engine: &dyn ResourceEngine,
+    records: ModelQuery,
+    options: &RecordOptions,
+) -> laravel::Result<ModelQuery> {
     let Some(term) = options.search() else {
         return Ok(records);
     };
     let (model, table) = (engine.query()?.model(), engine.table());
-    let conditions = options
-        .search_columns()
-        .iter()
-        .map(|name| {
-            model.text_matches(
-                model.column(name),
-                term,
-                true,
-                table.column_search_mode(name),
-                Place::Within,
-            )
-        })
-        .collect::<laravel::Result<Vec<_>>>()?;
+    let mut conditions = Vec::new();
+    for name in options.search_columns() {
+        conditions.push(if model.is_translated(name).await {
+            model.translation_matches(name, &searched_locales().await, term, true, Place::Within)?
+        } else {
+            let mode = table.column_search_mode(name);
+            model.text_matches(model.column(name), term, true, mode, Place::Within)?
+        });
+    }
     Ok(records.filter(db::any(conditions)))
 }
 
