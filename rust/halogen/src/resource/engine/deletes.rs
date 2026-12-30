@@ -1,3 +1,4 @@
+use laravel::db::is_foreign_key_violation;
 use serde_json::Value;
 
 use super::ResourceEngine;
@@ -13,7 +14,6 @@ use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
 use crate::form::passwords::Passwords;
 use crate::form::word;
 use crate::macro_support::dispatch_write;
-use crate::model_database::is_referenced;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::BuiltinActionName;
 use crate::trace::Trace;
@@ -177,7 +177,7 @@ pub(super) async fn delete_in(
 /// A `409` that says so for a delete that a foreign key refused, and `deleted` as it is otherwise.
 pub(crate) async fn in_use(deleted: laravel::Result<()>) -> laravel::Result<()> {
     match deleted {
-        Err(error) if is_referenced(&error) => Err(laravel::abort_with(409, word("resources.in_use").await)),
+        Err(error) if is_foreign_key_violation(&error) => Err(laravel::abort_with(409, word("resources.in_use").await)),
         deleted => deleted,
     }
 }

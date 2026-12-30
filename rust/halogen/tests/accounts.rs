@@ -7,6 +7,7 @@
 
 use std::borrow::Cow;
 use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use halogen::accounts::social::Provider;
 use halogen::accounts::{HasSocialLogin, NewAccount, Registration};
@@ -498,6 +499,37 @@ async fn a_logins_other_spellings_share_its_limit(app: Application) {
     login(&app, "eve", "wrong")
         .await
         .assert_invalid_messages(&[("username", "Your login details are wrong. Check them and try again.")]);
+}
+
+#[laravel::test(app = create)]
+async fn wrong_passwords_count_against_their_networks_limit(app: Application) {
+    let events = event::fake();
+    for attempt in 1..=5 {
+        let failed = login(&app, &format!("nobody-{attempt}"), "wrong").await;
+        failed.assert_invalid(&["username"]);
+        assert!(!is_throttled(&failed, "username"), "attempt {attempt}");
+    }
+    events.assert_dispatched_times::<LoginFailed>(5);
+
+    let sixth = login(&app, "ada", "password").await;
+    assert!(is_throttled(&sixth, "username"), "{}", sixth.text());
+    events.assert_dispatched_times::<LoginFailed>(5);
+    events.assert_dispatched_times::<Lockout>(1);
+}
+
+const LONG_TIMEBOX: Duration = Duration::from_millis(700);
+
+fn with_a_long_timebox() -> Application {
+    configure(admin().timebox(LONG_TIMEBOX)).create()
+}
+
+#[laravel::test(app = with_a_long_timebox)]
+async fn a_failed_login_answers_once_the_timebox_has_passed(app: Application) {
+    for username in ["ada", "nobody"] {
+        let started = Instant::now();
+        login(&app, username, "wrong").await.assert_invalid(&["username"]);
+        assert!(started.elapsed() >= LONG_TIMEBOX, "{username}");
+    }
 }
 
 #[laravel::test(app = create)]

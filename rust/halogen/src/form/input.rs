@@ -1027,6 +1027,23 @@ impl FormInput {
         input
     }
 
+    /// Leaves out the value of `field` if `held`, the JSON of the record being edited, has it. Laravel writes each
+    /// value it's given and moves `updated_at`, and that would make a save that changes nothing a conflict for everyone
+    /// who has the record open.
+    pub fn leave_out_held<T: FormValue>(&mut self, field: &str, held: &Value) {
+        let (Some(value), Some(held)) = (self.values.get(field), held.get(field)) else {
+            return;
+        };
+        let is_held = match value {
+            // An item may leave a secret out of its JSON, so only what the form sent tells that it's the same.
+            Value::Array(_) | Value::Object(_) => value == held,
+            value => T::decode(value.clone()).is_some_and(|input| to_wire(T::encode(input)) == *held),
+        };
+        if is_held {
+            self.values.remove(field);
+        }
+    }
+
     /// Decodes the validated values of the resource's extra inputs into its input `I`, which the
     /// generated write path hands to its hooks. An extra input that the form didn't submit, such as
     /// one that an expression hid, is missing, which `#[serde(default)]` on its field fills in.
@@ -1342,6 +1359,27 @@ mod tests {
     fn input(value: Value, writable: &[&str]) -> FormInput {
         let Value::Object(values) = value else { unreachable!() };
         FormInput::new(values, writable, &[])
+    }
+
+    #[test]
+    fn a_save_leaves_out_what_the_record_holds() {
+        let held = json!({ "views": 5, "starts_at": "2027-03-04T11:00:00Z", "items": [{ "url": "/a" }], "note": null });
+        let sent = json!({
+            "views": "5",
+            "starts_at": "2027-03-04T18:00:00+07:00",
+            "items": [{ "url": "/a", "token": "changed" }],
+            "note": "",
+            "password": "secret",
+        });
+        let mut form = input(sent, &["views", "starts_at", "items", "note", "password"]);
+        form.leave_out_held::<i32>("views", &held);
+        form.leave_out_held::<Timestamp>("starts_at", &held);
+        form.leave_out_held::<Json<Value>>("items", &held);
+        form.leave_out_held::<Option<String>>("note", &held);
+        form.leave_out_held::<String>("password", &held);
+        let mut written: Vec<_> = form.values.keys().map(String::as_str).collect();
+        written.sort_unstable();
+        assert_eq!(written, ["items", "note", "password"]);
     }
 
     struct Editor;
