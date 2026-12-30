@@ -7,7 +7,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | Bug | Who meets it | Size | Phase |
 |---|---|---|---|
 | The sidebar's top fade stays once its list no longer scrolls | Someone who scrolls the open sidebar in Chrome and then closes groups until the list fits reads its first item greyed until the page reloads. Chromium keeps a finished scroll animation when its scroller has nothing left to scroll | S | |
-| In Safari, a page opened while the dashboard still loads may take the dashboard's address | Someone who opens a page before the widgets have loaded, and then reloads or copies the address. The browser suite saw it once in WebKit, on The Forge's posts, and [#1433](https://github.com/halogenhq/halogen/pull/1433) makes the scenario wait. The cause isn't known: reproduce it first, then fix it in the renderers or ask Inertia | S | |
 
 ## Features
 

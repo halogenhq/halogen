@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPanelUrl, isSafeUrl, pathOf } from './url';
 
 describe('isSafeUrl', () => {
@@ -57,5 +57,31 @@ describe('pathOf', () => {
     it('keeps the path and the query alone', () => {
         expect(pathOf('https://example.com/admin/posts/1/edit?tab=seo#title')).toBe('/admin/posts/1/edit?tab=seo');
         expect(pathOf('/admin')).toBe('/admin');
+    });
+});
+
+describe('restoreAddress', () => {
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    const boot = async () => {
+        vi.resetModules();
+        return (await import('./url')).restoreAddress;
+    };
+
+    it("puts the first page's address on a document that has another's, and leaves a later page to its visit", async () => {
+        const restore = await boot();
+        window.history.replaceState({ page: 1 }, '', '/admin');
+        const entries = window.history.length;
+        restore('/admin/posts?page=2');
+        expect([window.location.pathname, window.location.search]).toEqual(['/admin/posts', '?page=2']);
+        expect([window.history.length, window.history.state]).toEqual([entries, { page: 1 }]);
+        restore('/admin/tags');
+        expect(window.location.pathname).toBe('/admin/posts');
+    });
+
+    it('leaves the address that is right, with its fragment', async () => {
+        window.history.replaceState(null, '', '/admin/posts#latest');
+        (await boot())('/admin/posts');
+        expect(window.location.hash).toBe('#latest');
     });
 });

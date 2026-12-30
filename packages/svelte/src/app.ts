@@ -13,6 +13,7 @@ import {
     keepPageIconNodes,
     loadCatalog,
     refusalToast,
+    restoreAddress,
     trackVisits,
     translator,
     type SharedProps,
@@ -96,6 +97,7 @@ void createInertiaApp({
     ...appOptions,
     resolve: async (name, page) => {
         if (page) {
+            restoreAddress(page.url);
             startChunks(page);
             keepPageIconNodes(page.props);
         }
