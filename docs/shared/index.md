@@ -279,10 +279,13 @@ Each suite covers a part of the panel:
 | `runPages` | A record's page has its title, its tabs and links to the records beside it. A dashboard applies and resets its filters. A page that fails to draw keeps the panel around it. |
 | `runAccounts` | The user logs in with a password, a passkey or another login, resets a password, confirms who they are, lets a client in, edits the profile and deletes the account. A page with a form asks which value to keep when someone else saved first. |
 | `runAssistant` | The assistant opens beside the page, shares what the user turns on, shows an answer as it comes and reads it out once. It asks before it writes, offers an undo and keeps the user's conversations. A screen that it builds draws its parts, on a page of its own and in the conversation. |
+| `runDiscussions` | A record's discussion shows its messages and replies, posts what the user writes, finds the users to mention and keeps a message that the server refuses. A question to the assistant says who sees the answer before it posts. |
 
 Replace navigation and network requests with stubs, and restore them after each test. The [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/test/mount-scene.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/test/mount-scene.ts) and [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/test/mount-scene.ts) renderers have a complete `mount` function.
 
 `runNetwork` also takes `network`, an object with an `isDown` flag. Mock the imports of your dialogs so that they fail while it is `true`. The three renderers show how in `src/conformance/network.test.ts`.
+
+A mention menu opens only for what a person types, and a test's events don't count as that. Mock your menu's text field so that they do, as `src/conformance/discussions.test.ts` shows.
 
 The suites can't tell you how the panel feels. When they pass, open a real panel and try a few things by hand: partial visits, a save that fails, the keyboard, a theme in light and dark mode, and the [accessibility checks](renderer-contract.md#accessibility).
 

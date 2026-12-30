@@ -7,6 +7,7 @@ export { runAssistant, type AssistantOptions } from './assistant';
 export { runColumns, type ColumnsOptions } from './columns';
 export { runCorpus, type CorpusOptions } from './corpus';
 export { runDates, type DatesOptions } from './dates';
+export { runDiscussions, type DiscussionsOptions } from './discussions';
 export { runElements, type ElementsOptions } from './elements';
 export { runEntries, type EntriesOptions } from './entries';
 export { runFields, type FieldsOptions } from './fields';
