@@ -138,7 +138,7 @@ it('describes a value for each language', function () {
     expect(membersOf($document, ...[...$summary, 'properties']))->toBe(['en', 'vi'])
         ->and(partOf($document, ...[...$summary, 'required']))->toBe(['en'])
         ->and(membersOf($document, 'components', 'schemas', 'terms.record', 'properties', 'summary', 'properties'))->toBe(['en', 'vi'])
-        ->and(array_count_values(array_column($parameters, 'name'))['locale'])->toBe(1);
+        ->and(substr_count((string) json_encode($parameters), '"name":"locale"'))->toBe(1);
 
     $described = tool($token, 'describe-resources', ['resource' => 'terms'], path: '/vocabulary/mcp')->json('result.structuredContent.resources.0');
     expect(partOf($described, 'create', 'properties', 'summary', 'properties', 'vi', 'maxLength'))->toBe(20)
