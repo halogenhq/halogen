@@ -125,6 +125,7 @@ export function runActions({ mount }: ActionsOptions): void {
             fireEvent.click(await trigger('Rust in production', 'Publish'));
             const [dialog] = await find({ role: 'alertdialog', name: 'Publish the post?' });
             expect(visits, 'nothing runs before the user confirms').toEqual([]);
+            expect(reads, 'the modal shows nothing of its record').toEqual([]);
             fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }));
             await waitFor(() => expect(visits).toHaveLength(1));
             expect([visits[0].method, visits[0].path]).toEqual(['post', '/admin/posts/1/actions/publish']);

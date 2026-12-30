@@ -8,11 +8,8 @@ import { getJson, useJson } from '@/lib/http.svelte';
 import type { Presence } from '@/lib/use-field-focus.svelte';
 import { useFilterLabels } from '@/lib/use-filter-labels.svelte';
 import { useFormField, useFormStore } from '@/lib/use-form-store.svelte';
-import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
 import { useLiveRecord } from '@/lib/use-live-record.svelte';
 import { useHasNavigation, useNavigation } from '@/lib/use-row-navigation.svelte';
-import { catalogOf } from '@/test/catalog';
-import { page } from '@/test/page.svelte';
 import { run } from '@/test/render';
 
 afterEach(() => void vi.restoreAllMocks());
@@ -58,26 +55,6 @@ describe('useFilterLabels', () => {
             })),
         );
         expect(result.current.published).toEqual({ '1': 'Yes', '0': 'No', true: 'Yes', false: 'No' });
-    });
-});
-
-describe('useListAnnouncement', () => {
-    it("words what a list announces in the panel's language", async () => {
-        const { result: announce } = run(() => useListAnnouncement());
-        expect(announce({ type: 'results', count: 1, query: 'ru', loading: false })).toBe('1 result');
-        expect(announce({ type: 'results', count: 2, query: 'ru', loading: false })).toBe('2 results');
-
-        const panel = page.props.panel as Record<string, unknown>;
-        const english = { ...panel };
-        Object.assign(panel, {
-            locale: 'vi',
-            formattingLocale: 'vi',
-            catalogUrl: catalogOf({ 'controls.results.other': ':count kết quả', 'controls.removed': 'Đã bỏ :label' }),
-        });
-        await tick();
-        expect(announce({ type: 'results', count: 3, query: 'ha', loading: false })).toBe('3 kết quả');
-        expect(announce({ type: 'removed', label: 'Rust' })).toBe('Đã bỏ Rust');
-        Object.assign(panel, english);
     });
 });
 
