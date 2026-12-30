@@ -24,6 +24,7 @@ Look for the scenario in the suites first. Add to it before you write another.
 | `runList` | What a list asks the server for, what the browser remembers of it, and its empty state |
 | `runTable`, `runFilters`, `runColumns` | The table on screen, its filters and its cells |
 | `runEntries` | A View page |
+| `runManagers`, `runActivity` | The records related to a record, and its activity |
 | `runActions` | Actions and their modals |
 | `runNetwork` | A dialog whose code the network dropped |
 | `runWidgets` | A dashboard's widgets |

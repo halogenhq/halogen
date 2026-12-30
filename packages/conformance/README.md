@@ -36,7 +36,7 @@ runTable({ mount });
 | `runSelects`     | Selects: their options, the records of a relationship and a table to choose from     |
 | `runDates`       | Dates, times and ranges, in their time zones                                         |
 | `runUploads`     | Files: what a field takes, its order and the image editor                            |
-| `runEditors`  | Markdown, code and rich text: the toolbar, images, mentions and custom blocks    |
+| `runEditors`     | Markdown, code and rich text: the toolbar, images, mentions and custom blocks        |
 | `runItems`       | The items of a repeater and the blocks of a builder                                  |
 | `runForms`       | Conditions, live fields, errors and the actions beside a field                       |
 | `runLayouts`     | Tabs, wizards and the table of contents                                              |
@@ -45,6 +45,8 @@ runTable({ mount });
 | `runFilters`     | How each kind of filter is filled and cleared                                        |
 | `runColumns`     | What each column shows, and how a cell is edited                                     |
 | `runEntries`     | What each entry shows on a View page                                                 |
+| `runManagers`    | The tabs of a record's relation managers, and the form of a related record           |
+| `runActivity`    | What each change of a record shows, and how its earlier values are restored          |
 | `runActions`     | How an action runs from a button, a dialog, a link and a selection                   |
 | `runNetwork`     | A dialog whose code the network dropped opens again from its button                  |
 | `runWidgets`     | Figures and charts, and the widgets over a list                                      |

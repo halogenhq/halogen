@@ -2,7 +2,7 @@ import { isScene, type Scene } from '@halogenhq/conformance';
 import { scenePage, type ScenePage } from '@halogenhq/conformance/scene';
 import { router } from '@inertiajs/react';
 import { act, render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { SceneView } from '../../preview/scene';
 import { toaster } from '@/components/toaster';
@@ -18,6 +18,9 @@ vi.mock('@inertiajs/react', async (original) => ({
     WhenVisible: ({ fallback }: { fallback: ReactNode }) => fallback,
     // The document's title is the app's, which a scene renders none of.
     Head: () => null,
+    // Its next page comes from the server.
+    InfiniteScroll: ({ as = 'div', children }: { as?: string; children: ReactNode }) =>
+        createElement(as, null, children),
     // A deferred prop shows once the page has it, which a scene gives it from the start.
     Deferred: ({ data, children, fallback }: { data: string; children: ReactNode; fallback: ReactNode }) =>
         page.props[data] === undefined ? fallback : children,

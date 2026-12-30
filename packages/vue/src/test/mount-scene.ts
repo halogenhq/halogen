@@ -16,6 +16,10 @@ vi.mock('@inertiajs/vue3', async (original) => {
     const { page } = await import('@/test/page');
     // `<WhenVisible>` loads its prop once it scrolls into view, which a page without a server never does.
     const WhenVisible: FunctionalComponent = (_, { slots }) => slots.fallback?.();
+    // Its next page comes from the server.
+    const InfiniteScroll: FunctionalComponent<{ as?: string }> = ({ as = 'div' }, { slots }) =>
+        h(as, slots.default?.({}));
+    InfiniteScroll.props = ['as'];
     // A deferred prop shows once the page has it, which a scene gives it from the start.
     const Deferred: FunctionalComponent<{ data: string }> = ({ data }, { slots }) =>
         (page.props as Record<string, unknown>)[data] === undefined ? slots.fallback?.() : slots.default?.({});
@@ -24,6 +28,7 @@ vi.mock('@inertiajs/vue3', async (original) => {
         ...(await original<typeof import('@inertiajs/vue3')>()),
         usePage: () => page,
         WhenVisible,
+        InfiniteScroll,
         Head: () => null,
         Deferred,
     };

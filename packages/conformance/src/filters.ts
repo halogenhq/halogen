@@ -1,6 +1,6 @@
 import type { Action, FilterValue, Resource } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SceneProps } from './case.gen';
 import {
     announced,
@@ -132,6 +132,14 @@ export function runFilters({ mount }: FiltersOptions): void {
                 await get('button', 'Stage Published');
                 expect(applied()).toEqual(['filter[stage]=published']);
             });
+
+            it('marks the options that it takes several of', async () => {
+                await show([{ ...stages, multiple: true }], { stage: ['draft'] });
+                // The panel's own, beside the chip that opens it too.
+                await click((await screen.findAllByRole('combobox', { name: /^Stage/ })).at(-1)!);
+                const chosen = async (name: string) => (await get('option', name)).getAttribute('aria-selected');
+                expect([await chosen('Draft'), await chosen('Published')]).toEqual(['true', 'false']);
+            });
         });
 
         describe('of a form', () => {
@@ -148,19 +156,22 @@ export function runFilters({ mount }: FiltersOptions): void {
                     component: 'QueryFilter',
                     name: 'review',
                     label: 'Review',
-                    form: { components: [reviewer] },
+                    form: { components: [reviewer, { component: 'TextInput', name: 'days', label: 'Days' }] },
                 };
-                const forms = { review: { values: { reviewer_id: 7 }, optionLabels: { reviewer_id: 'Minh' } } };
-                await show([review], { review: { reviewer_id: '7' } }, { filterForms: forms });
+                const forms = {
+                    review: { values: { reviewer_id: 7, days: 5 }, optionLabels: { reviewer_id: 'Minh' } },
+                };
+                await show([review], { review: { reviewer_id: '7', days: '05' } }, { filterForms: forms });
                 const select = await get<HTMLInputElement>('combobox', 'Reviewer');
                 await waitFor(() => expect(select.value).toBe('Minh'));
+                expect(await get('textbox', 'Days')).toHaveProperty('value', '5');
                 expect(visits).toEqual([]);
                 await click(select);
                 await click(await get('option', 'Lan'));
                 expect(requests.map(({ url }) => url)).toEqual([
                     '/admin/posts/filters/review/fields/reviewer_id/options',
                 ]);
-                await waitFor(() => expect(applied()).toEqual(['filter[review][reviewer_id]=8']));
+                await waitFor(() => expect(applied()).toContain('filter[review][reviewer_id]=8'));
             });
         });
 
@@ -212,6 +223,7 @@ export function runFilters({ mount }: FiltersOptions): void {
             it('sends a rule once it says enough to filter', async () => {
                 await show([segment]);
                 await find({ text: 'No rules yet' });
+                expect((await get('button', 'Add rule')).querySelector('svg'), 'its label says it alone').toBeNull();
                 await push('Add rule');
                 const email = within(await rule('Email'));
                 expect(said(email.getByRole('combobox', { name: 'Condition' }))).toBe('contains');
@@ -314,6 +326,38 @@ export function runFilters({ mount }: FiltersOptions): void {
             const mine = { component: 'QueryFilter', name: 'mine', label: 'My posts', toggle: true };
             const promoted = [stages, mine].map((filter) => ({ ...filter, promoted: true }));
             const dropdown = { filtersLayout: 'dropdown' };
+
+            it('counts with those that apply, after the label of their button', async () => {
+                await show([stages, mine], { stage: 'draft', mine: '1' }, undefined, dropdown);
+                expect(said(await get('button', /^Filters/))).toMatch(/^Filters ?2$/);
+                await scene.clear();
+                await show([stages, mine], {}, undefined, dropdown);
+                expect(said(await get('button', /^Filters/))).toBe('Filters');
+            });
+
+            it('opens on a phone in a sheet, whose heading holds Reset and the one Close', async () => {
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                await show([stages], { stage: 'draft' }, undefined, dropdown);
+                await click(await get('button', /^Filters/));
+                const sheet = within(await get('dialog', 'Filters'));
+                const heading = sheet.getByRole('button', { name: 'Close' }).parentElement!;
+                within(heading).getByRole('heading', { name: 'Filters' });
+                within(heading).getByRole('button', { name: 'Reset' });
+                await scene.audit();
+            });
+
+            it('says whether its panel above the list, and its section there, are open', async () => {
+                const section = { kind: 'section', heading: 'Segment', collapsible: true, filters: ['stage'] };
+                const above = { filtersLayout: 'aboveContentCollapsible', filtersFormSchema: [section] };
+                await show([stages], {}, undefined, above);
+                expect((await get('button', 'Hide filters')).getAttribute('aria-expanded')).toBe('true');
+                const folds = await get('button', 'Segment');
+                expect(folds.getAttribute('aria-expanded')).toBe('true');
+                await click(folds);
+                expect(folds.getAttribute('aria-expanded')).toBe('false');
+                await push('Hide filters');
+                expect((await get('button', 'Show filters')).getAttribute('aria-expanded')).toBe('false');
+            });
 
             it('applies a choice at once beside the others, and gives the focus back as it is cleared', async () => {
                 await show(promoted, { cover: '1' }, undefined, dropdown);

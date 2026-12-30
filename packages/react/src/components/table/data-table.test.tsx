@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import type { Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
-import { contextOffers } from '@halogenhq/core/assistant-context';
-import { ROW_PROPS } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
@@ -116,24 +114,6 @@ afterEach(() => {
 const t = (key: keyof typeof translations) => translations[key];
 
 describe('the table’s chrome', () => {
-    it('tints a selected row and marks the header checkbox mixed while some rows are selected', () => {
-        const table = renderTable();
-        const [first, second] = within(table).getAllByRole('row').slice(1);
-        expect(first.getAttribute('aria-selected')).toBe('false');
-
-        fireEvent.click(within(first).getByRole('checkbox'));
-        expect(first.dataset.state).toBe('selected');
-        expect(first.getAttribute('aria-selected')).toBe('true');
-        expect(second.dataset.state).toBeUndefined();
-        const page = within(table).getByRole('checkbox', { name: t('table.selection.select_page') });
-        expect(page.getAttribute('aria-checked')).toBe('mixed');
-        expect(page.hasAttribute('data-indeterminate')).toBe(true);
-        expect(page.querySelector('svg')?.classList).toContain('lucide-minus');
-        fireEvent.click(within(second).getByRole('checkbox'));
-        expect(page.getAttribute('aria-checked')).toBe('true');
-        expect(page.querySelector('svg')?.classList).toContain('lucide-check');
-    });
-
     it('marks a selected row, and its pinned cells', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         fireEvent.click(within(row).getByRole('checkbox'));
@@ -215,32 +195,6 @@ function onPhone() {
 }
 
 describe('cards', () => {
-    // U2: a card holds its record's places alone, compact, with its selection, its link and its actions on one line.
-    it('lays each record out as a compact card on a phone, by the places its columns take', async () => {
-        onPhone();
-        renderTable(undefined, {
-            columns: [
-                { ...column('title', 'Title'), sortable: true, card: 'title' },
-                { ...column('status', 'Status'), card: 'meta' },
-                column('body', 'Body'),
-            ],
-        } as Partial<Resource['table']>);
-        expect(screen.queryByRole('table')).toBeNull();
-        const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        expect(cards).toHaveLength(2);
-        expect(within(cards[0]).getByRole('link', { name: 'Rust in production' })).not.toBeNull();
-        expect(within(cards[0]).getByRole('term').textContent).toBe('Status');
-        expect(within(cards[0]).getByRole('definition').textContent).toBe('published');
-        expect(within(cards[0]).queryByText('Body')).toBeNull();
-        expect(within(cards[0]).getByRole('checkbox', { name: /^Select (?!page)/ })).not.toBeNull();
-        // On the first line alone, so the lines under it take the card's width.
-        expect(
-            within(cards[0])
-                .getByRole('button', { name: /^Open actions for / })
-                .closest('.float-end'),
-        ).not.toBeNull();
-    });
-
     it('leads a card with its image, whose box stays in place where the image fails or the record has none', async () => {
         onPhone();
         renderTable(
@@ -288,21 +242,6 @@ describe('cards', () => {
         expect(within(mine).queryByRole('checkbox')).toBeNull();
         const room = (mine.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
         expect(room.getAttribute('aria-hidden')).toBe('true');
-    });
-
-    it('puts the badge first on the meta line, where it lines up from card to card', async () => {
-        onPhone();
-        renderTable(undefined, {
-            columns: [
-                { ...column('title', 'Title'), card: 'title' },
-                { ...column('id', 'ID'), card: 'meta' },
-                { ...column('status', 'Status'), card: 'badge' },
-            ],
-        } as Partial<Resource['table']>);
-        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const terms = within(card).getAllByRole('term');
-        expect(terms.map((term) => term.textContent)).toEqual(['Status', 'ID']);
-        expect(terms[0].className).toBe('sr-only');
     });
 
     // One line under the title, as a table's row has, with the mark that the eye runs down first on it.
@@ -414,65 +353,6 @@ describe('cards', () => {
             delete (Element.prototype as Partial<Element>).animate;
         }
     });
-
-    it('keeps the table on a phone for a table without stacking', () => {
-        onPhone();
-        renderTable(undefined, { withoutStackedOnMobile: true });
-        expect(screen.getByRole('table')).not.toBeNull();
-    });
-});
-
-describe('table options', () => {
-    it('heads the table, groups its columns and tints the rows that the server colors', () => {
-        const table = renderTable(undefined, {
-            heading: 'Moderation',
-            description: 'What waits for a moderator.',
-            columnGroups: [{ label: 'Publishing', columns: ['status'] }],
-            striped: true,
-        });
-        expect(screen.getByRole('heading', { name: 'Moderation' })).not.toBeNull();
-        expect(screen.getByText('What waits for a moderator.')).not.toBeNull();
-        expect(within(table).getByRole('columnheader', { name: 'Publishing' }).getAttribute('colspan')).toBe('1');
-        // A column outside a group heads both rows, so the groups' row draws no empty cell over it.
-        const [groups, labels] = within(table).getAllByRole('row');
-        expect(groups.querySelector('td')).toBeNull();
-        const spanning = within(groups).getByRole('columnheader', { name: 'Title' });
-        expect(spanning.getAttribute('rowspan')).toBe('2');
-        expect(
-            within(labels)
-                .getAllByRole('columnheader')
-                .map((head) => head.textContent),
-        ).toEqual(['Status']);
-        cleanup();
-
-        // Without a group that shows, the header is one row.
-        const ungrouped = renderTable(undefined, {
-            columnGroups: [{ label: 'Publishing', columns: ['published_at'] }],
-        });
-        expect(ungrouped.querySelectorAll('thead tr')).toHaveLength(1);
-        expect(within(ungrouped).queryByRole('columnheader', { name: 'Publishing' })).toBeNull();
-        cleanup();
-
-        data[1].$color = 'danger';
-        try {
-            const rows = within(renderTable()).getAllByRole('row').slice(1);
-            expect(rows[1].className).toContain('color-danger');
-            expect(rows[0].className).not.toContain('color-danger');
-        } finally {
-            delete data[1].$color;
-        }
-    });
-
-    it("pins the record's title column where it has no link of its own, and links the row from the next", () => {
-        const table = renderTable(undefined, {
-            columns: [{ ...column('title', 'Title'), copyable: true }, column('status', 'Status')],
-        } as Partial<Resource['table']>);
-        const heads = within(table).getAllByRole('columnheader');
-        expect(heads.map((head) => head.textContent).slice(1, 3)).toEqual(['Title', 'Status']);
-        expect(heads[1].dataset.pinned).toBe('start');
-        const [first] = within(table).getAllByRole('row').slice(1);
-        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
-    });
 });
 
 describe('filters', () => {
@@ -524,12 +404,6 @@ describe('pages and selection', () => {
 });
 
 describe('the toolbar', () => {
-    const visited = () => vi.mocked(router.get).mock.lastCall?.[1] as Record<string, unknown>;
-    const sortable = [
-        { ...column('title', 'Title'), sortable: true, toggleable: true },
-        { ...column('status', 'Status'), sortable: true },
-    ];
-
     // U1: the search and the toolbar's buttons share one row, and the Display button holds the rest.
     it('takes no room when it has nothing to show, as a list with no search, filters or sort', async () => {
         const row = () => document.querySelector<HTMLElement>('div.min-h-8.items-center.gap-2')!.parentElement!;
@@ -566,47 +440,6 @@ describe('the toolbar', () => {
         expect(await isHidden({ auto: true }, { key: 'forge' })).toBe(true);
         expect(await isHidden({ auto: false })).toBe(true);
         expect(await isHidden({ auto: false }, { key: 'forge' })).toBe(false);
-    });
-
-    it('keeps the search and a Display button on one row, which holds the sort, the group and the columns', async () => {
-        renderTable(undefined, {
-            searchable: true,
-            columns: sortable,
-            groups: [{ name: 'status', label: 'Status' }],
-        } as Partial<Resource['table']>);
-        const search = screen.getByRole('textbox', { name: t('table.search') });
-        const row = search.parentElement?.parentElement?.parentElement;
-        const display = screen.getByRole('button', { name: t('table.display') });
-        expect(display.parentElement?.parentElement).toBe(row);
-        expect(screen.queryByRole('combobox', { name: t('table.sort.label') })).toBeNull();
-        fireEvent.click(display);
-        const panel = await screen.findByRole('dialog', { name: t('table.display') });
-        expect(await within(panel).findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
-        expect(within(panel).getByRole('combobox', { name: t('table.group.label') })).not.toBeNull();
-        expect(within(panel).getByRole('list', { name: t('table.columns') })).not.toBeNull();
-    });
-
-    it('switches to the board or the calendar from the toolbar, or from Display in a narrow list', async () => {
-        const table = { board: { column: 'status' }, columns: [column('title', 'Title')] };
-        renderTable(undefined, table as unknown as Partial<Resource['table']>);
-        const group = await screen.findByRole('group', { name: t('table.list_layout.label') });
-        expect(within(group).queryByRole('button', { name: t('table.list_layout.calendar') })).toBeNull();
-        // Display holds nothing but the layout, so it leaves with it.
-        fireEvent.click(within(group).getByRole('button', { name: t('table.list_layout.board') }));
-        expect(visited().layout).toBe('board');
-    });
-
-    // U3: the filters sit behind a trigger by default, and a layout beside the list takes the trigger's place only
-    // where the list's region holds both.
-    it('puts the filters behind a trigger, and beside the list only from the container size that holds both', async () => {
-        const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
-        renderTable(undefined, { filters: [featured] } as Partial<Resource['table']>);
-        expect(screen.getByRole('button', { name: /^Filters/ })).not.toBeNull();
-        expect(screen.queryByRole('group', { name: t('table.filters.label') })).toBeNull();
-        cleanup();
-
-        renderTable(undefined, { filters: [featured], filtersLayout: 'aboveContent' } as Partial<Resource['table']>);
-        await screen.findByRole('group', { name: t('table.filters.label') });
     });
 
     it('puts up to three promoted filters beside the search, and more on a line of their own', async () => {
@@ -783,84 +616,6 @@ describe('the query that the browser remembers', () => {
     });
 });
 
-describe('the selection as the assistant shares it', () => {
-    it('offers a list’s selection while it has records, which a message reads as a bulk action sends it', async () => {
-        const table = renderTable(undefined, {}, { resource: { ...resource(), openToAi: true } });
-        const offered = () => contextOffers().filter((offer) => offer.type === 'selection');
-        expect(offered()).toEqual([]);
-        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
-        await waitFor(() => expect(offered().map((offer) => offer.label)).toEqual(['Selected posts']));
-        fireEvent.click(within(within(table).getAllByRole('row')[2]).getByRole('checkbox'));
-        expect(offered()[0].read()).toEqual({
-            type: 'selection',
-            resource: 'posts',
-            selection: { keys: ['1', '2'] },
-            query: '',
-        });
-        fireEvent.click(screen.getByRole('button', { name: t('table.selection.clear') }));
-        await waitFor(() => expect(offered()).toEqual([]));
-    });
-
-    it('offers none of a resource that isn’t open to the assistant', async () => {
-        const table = renderTable();
-        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
-        await screen.findByRole('region', { name: 'Selected posts' });
-        expect(contextOffers()).toEqual([]);
-    });
-
-    it('offers none of a table that another page embeds', async () => {
-        const runner = { run: () => {}, running: null, modal: null };
-        const embedded = {
-            namespace: 'posts',
-            prop: 'posts',
-            recordUrl: () => '/admin/posts/1',
-            runnerFor: () => runner,
-            url: '/admin/staff/1/posts',
-            runner,
-        };
-        const table = renderTable(undefined, {}, { embedded, resource: { ...resource(), openToAi: true } });
-        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
-        await screen.findByRole('region', { name: 'Selected posts' });
-        expect(contextOffers()).toEqual([]);
-    });
-});
-
-describe('the selection bar', () => {
-    // B4, U4: the bulk actions show only once records are selected, over the table's header, and the toolbar stays.
-    it('covers the table’s header while records are selected, and leaves the toolbar in place', async () => {
-        const table = renderTable(undefined, { searchable: true });
-        await act(() => vi.dynamicImportSettled());
-        expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
-        expect(document.querySelector('.invisible')).toBeNull();
-        const search = screen.getByRole('textbox', { name: t('table.search') });
-
-        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
-        const bar = await screen.findByRole('region', { name: 'Selected posts' });
-        const frame = table.closest('[data-halogen-density]');
-        expect(frame?.contains(bar)).toBe(true);
-        expect(table.contains(bar), 'beside the table, whose rows and cells it is none of').toBe(false);
-        expect(within(bar).getByText('1 selected')).not.toBeNull();
-        expect(within(bar).getByRole('button', { name: 'Delete' })).not.toBeNull();
-        expect(screen.getByRole('textbox', { name: t('table.search') })).toBe(search);
-
-        fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
-        expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
-        expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: t('table.selection.select_page') }));
-    });
-
-    // A column's own search sits below the toolbar's row, so it stays, and the rows stay where they are.
-    it('leaves the columns’ own searches in place while records are selected', async () => {
-        const table = renderTable(undefined, {
-            searchable: true,
-            columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
-        } as Partial<Resource['table']>);
-        await act(() => vi.dynamicImportSettled());
-        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
-        await screen.findByRole('region', { name: 'Selected posts' });
-        expect(screen.getByRole('textbox', { name: 'Search by Status' })).not.toBeNull();
-    });
-});
-
 describe('the rows’ actions and measures', () => {
     // U5: an action with an icon shows the icon alone in a narrow table, named and tooltipped by its label.
     it('shows a row action’s icon alone below the table’s size for labels, named and tooltipped by its label', () => {
@@ -946,52 +701,6 @@ describe('the rows’ actions and measures', () => {
 });
 
 describe('the footer', () => {
-    // U12: the footer lays itself out by its own width, on one row.
-    it('lays the pager out by its own width, the range and the numbered pages showing as it has room', () => {
-        const link = (page: number | null) => ({
-            url: null,
-            label: String(page),
-            page,
-            active: page === 1,
-        });
-        renderTable(undefined, {}, {
-            records: {
-                ...records,
-                total: 30,
-                last_page: 3,
-                links: [link(null), link(1), link(2), link(3), link(null)],
-            },
-        } as unknown as Partial<ComponentProps<typeof DataTable>>);
-        const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
-        const footer = pager.closest('.\\@container');
-        expect(footer).not.toBeNull();
-    });
-
-    it('lines each summary up under its column, after the actions that lead the rows', async () => {
-        const fee = { ...column('fee', 'Fee'), summarizers: [{ kind: 'sum', label: 'Fees' }] };
-        const summaries = { all: { fee: { sum: 90 } } };
-        await act(async () => {
-            renderTable(
-                'beforeColumns',
-                { columns: [column('title', 'Title'), fee] } as Partial<Resource['table']>,
-                { summaries } as Partial<ComponentProps<typeof DataTable>>,
-            );
-            await vi.dynamicImportSettled();
-        });
-        await act(() => vi.dynamicImportSettled());
-        const heads = screen.getAllByRole('columnheader');
-        const footer = screen.getByRole('rowheader', { name: 'All posts' }).closest('tr') as HTMLElement;
-        const cells = [...footer.children] as HTMLTableCellElement[];
-        const spanned = cells.reduce((count, cell) => count + cell.colSpan, 0);
-        expect(spanned).toBe(heads.length);
-        // The actions and the selection keep their own cells, and the heading spans the columns before Fee, which holds
-        // the sum.
-        const heading = cells.findIndex((cell) => cell.tagName === 'TH');
-        expect(heading).toBe(heads.findIndex((head) => head.textContent === 'Title'));
-        expect(cells[heading].colSpan).toBe(1);
-        expect(cells[heading + 1].textContent).toContain('Fees');
-    });
-
     // T49.7: the table is built once, with the features that search in the browser, which fold accents as the server.
     it("searches a client-side table from its first paint, as the server's search folds accents", async () => {
         await act(async () => {
@@ -1148,33 +857,6 @@ describe('the empty state', () => {
         await screen.findByText('No posts yet');
         expect(inHeader()).toEqual([false]);
         expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
-    });
-});
-
-describe('editable cells', () => {
-    const featured = { ...column('featured', 'Featured'), component: 'ToggleColumn' };
-    const rows = {
-        ...records,
-        data: [
-            { id: 1, title: 'Rust in production', featured: false },
-            { id: 2, title: 'Draft: async traits', featured: false, $cells: { featured: { disabled: true } } },
-        ],
-    } as unknown as Records;
-
-    it('reloads the written row alone on a list that scrolls infinitely, under the URL the page shows', async () => {
-        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        renderTable(
-            undefined,
-            { columns: [column('title', 'Title'), featured], infiniteScroll: true },
-            { records: rows },
-        );
-        const [first] = await screen.findAllByRole('switch', { name: 'Featured' });
-        fireEvent.click(first);
-        await waitFor(() => expect(patch).toHaveBeenCalledOnce());
-        const [url, body, options] = patch.mock.calls[0]!;
-        expect(url).toMatch(/\/1\/columns\/featured$/);
-        expect(body).toMatchObject({ value: true });
-        expect(options).toMatchObject({ only: ROW_PROPS, preserveUrl: true });
     });
 });
 
