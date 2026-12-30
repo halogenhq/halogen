@@ -180,6 +180,6 @@
     }
 
     & .collaboration-caret-label {
-        @apply absolute -top-5 -start-px rounded-sm rounded-es-none px-1 text-xs font-medium whitespace-nowrap text-white;
+        @apply absolute -top-5 -start-px rounded-sm rounded-es-none border bg-popover px-1 text-xs font-medium whitespace-nowrap text-popover-foreground;
     }
 }
