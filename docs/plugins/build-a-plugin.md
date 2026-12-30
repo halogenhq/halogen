@@ -697,7 +697,7 @@ If an action calls another service, :rust[use `without_database_transactions` on
 
 Data that you load in a function is only known during a request, so check it with :rust[`assert_render_hook_props`]:go[`halogentest.AssertRenderHookProps`]:php[`assertRenderHookProps`, which also returns the data]. Then test your own code, such as who may download the list:
 
-::include[../../rust/examples/shop/tests/stock_alerts_plugin.rs#extending/build-a-plugin/7]{meta='title="tests/stock_alerts_plugin.rs"'}
+::include[../../rust/examples/shop/tests/admin/stock_alerts_plugin.rs#extending/build-a-plugin/7]{meta='title="tests/admin/stock_alerts_plugin.rs"'}
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts_test.go#extending/build-a-plugin/7]{meta='title="admin/plugins/stock_alerts_test.go"'}
 

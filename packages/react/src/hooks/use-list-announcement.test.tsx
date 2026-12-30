@@ -35,11 +35,4 @@ describe('useListAnnouncement', () => {
         expect(announce({ type: 'results', count: 0, query: 'ha', loading: true })).toBe('Đang tải');
         expect(announce({ type: 'removed', label: 'Rust' })).toBe('Đã bỏ Rust');
     });
-
-    it("counts in English with the catalog's plural forms", () => {
-        const announce = renderHook(() => useListAnnouncement()).result.current;
-        expect(announce({ type: 'results', count: 1, query: 'ru', loading: false })).toBe('1 result');
-        expect(announce({ type: 'results', count: 2, query: 'ru', loading: false })).toBe('2 results');
-        expect(announce({ type: 'removed', label: 'Rust' })).toBe('Rust removed');
-    });
 });

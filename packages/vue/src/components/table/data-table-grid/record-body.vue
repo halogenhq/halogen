@@ -14,7 +14,7 @@ import { computed } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
 import { useRows } from '@/components/table/data-table-cells';
 import { RecordRows } from '@/components/table/data-table-row';
-import type { SummaryCell } from '@/components/table/data-table-summary';
+import type { SummaryCell } from '@/components/table/data-table-summary/summaries';
 import type { GroupProps } from '@/components/table/use-list-table';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { TableCell, TableRow } from '@/components/ui/table';

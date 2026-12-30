@@ -9,17 +9,7 @@
     import MenuContent from './menu-content.svelte';
     import MenuItems from './menu-items.svelte';
 
-    let {
-        group,
-        states,
-        running,
-        bulk = false,
-        joined = false,
-        inline = false,
-        row,
-        title,
-        onRun,
-    }: ActionGroupMenuProps = $props();
+    let { group, states, running, joined = false, inline = false, row, title, onRun }: ActionGroupMenuProps = $props();
     const t = useTranslator();
     const menuOf = getContext<SharedMenuOf | undefined>(SHARED_MENUS);
     const container = getContext<PopupContainer | undefined>(POPUP_CONTAINER);
@@ -32,10 +22,9 @@
         return () => (trigger.current = null);
     }
 
-    const view = $derived(group.view ?? (bulk ? 'button' : 'iconButton'));
+    const view = $derived(group.view ?? 'iconButton');
     const label = $derived.by(() => {
         if (group.label) return group.label;
-        if (bulk) return t('table.actions.open_bulk');
         return title ? t('table.actions.open_for', { title }) : t('table.actions.open');
     });
     // An icon button shows the group's own label or tooltip as its tooltip; the default "Open actions" needs none.
@@ -67,13 +56,7 @@
     <DropdownMenu>
         {@render drawnTrigger()}
         <MenuContent {group} container={container?.()}>
-            <MenuItems
-                items={group.group}
-                {states}
-                {running}
-                {bulk}
-                onRun={(action) => onRun(action, trigger.current)}
-            />
+            <MenuItems items={group.group} {states} {running} onRun={(action) => onRun(action, trigger.current)} />
         </MenuContent>
     </DropdownMenu>
 {/if}

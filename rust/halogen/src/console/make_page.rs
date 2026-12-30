@@ -155,10 +155,8 @@ pub(crate) fn make(
     force: bool,
 ) -> Result<Vec<Note>, String> {
     let custom = kind == Kind::Custom;
-    let PanelModule {
-        id: panel,
-        name: directory,
-    } = PanelModule::of(panel);
+    let panel = PanelModule::of(panel);
+    let directory = &panel.name;
     let studly = name.studly();
     let base_name = studly
         .strip_suffix("Page")
@@ -173,7 +171,7 @@ pub(crate) fn make(
         Kind::Form => Some("page.form.test.rs.stub"),
         Kind::Custom | Kind::Profile | Kind::Registration | Kind::TenantRegistration | Kind::TenantProfile => None,
     };
-    let test = test_stub.map(|_| format!("tests/{snake}_page.rs"));
+    let test = test_stub.map(|_| project.test_file(&panel, &format!("{snake}_page")));
     let schema = format!("resources/js/halogen/{kebab}.schema.json");
     for file in [
         Some(&file),
@@ -207,14 +205,15 @@ pub(crate) fn make(
     if kind == Kind::Form {
         imports.add(&format!("app::{directory}::pages"), base_name);
     }
-    if let Some(panel) = &panel {
-        imports.add(&format!("app::{directory}"), panel);
+    if let Some(id) = &panel.id {
+        imports.add(&format!("app::{directory}"), id);
     }
     let in_panel = panel
-        .as_deref()
-        .map(|panel| format!("\n        .panel::<{panel}>()"))
+        .id
+        .as_ref()
+        .map(|id| format!("\n        .panel::<{id}>()"))
         .unwrap_or_default();
-    let panel_slug = panel.as_deref().map_or_else(|| "admin".to_owned(), Str::kebab);
+    let panel_slug = panel.id.as_deref().map_or_else(|| "admin".to_owned(), Str::kebab);
     let values = [
         ("tenant", tenant),
         ("tenant_headline", &tenant_headline),
@@ -247,6 +246,7 @@ pub(crate) fn make(
     if let (Some(test), Some(stub)) = (&test, test_stub) {
         project.write(test, &project.render(stub, &values))?;
         notes.push(Note::Done(format!("Created {test}.")));
+        project.declare_test(test, &mut notes)?;
     }
 
     project.export(&format!("src/{directory}/pages/mod.rs"), &snake, exported, &mut notes)?;
@@ -516,7 +516,7 @@ mod tests {
                 .contains(".page::<pages::SettingsPage>()")
         );
         assert!(!project.exists(EXTENSIONS));
-        let test = project.read("tests/settings_page.rs");
+        let test = project.read("tests/admin/settings_page.rs");
         assert!(test.contains("use app::admin::pages::SettingsPage;\n"), "{test}");
         assert!(test.contains("async fn the_settings_page_opens("), "{test}");
         assert!(test.contains(".page::<SettingsPage>()"), "{test}");
@@ -575,7 +575,7 @@ mod tests {
             "{panel}"
         );
         assert!(!project.read("src/admin/mod.rs").contains("Guidelines"));
-        let test = project.read("tests/guidelines_page.rs");
+        let test = project.read("tests/write/guidelines_page.rs");
         assert!(
             test.contains(
                 "use app::models::User;\nuse app::write::Write;\nuse app::write::pages::{Guidelines, GuidelinesPage};\n"
@@ -638,7 +638,7 @@ mod tests {
             project.read("src/admin/pages/mod.rs"),
             "mod newsletter;\n\npub use newsletter::{Newsletter, NewsletterPage};\n"
         );
-        let test = project.read("tests/newsletter_page.rs");
+        let test = project.read("tests/admin/newsletter_page.rs");
         assert!(
             test.contains("use app::admin::pages::{Newsletter, NewsletterPage};\n"),
             "{test}"
@@ -653,7 +653,7 @@ mod tests {
             "{test}"
         );
         assert!(!test.contains("{{"), "{test}");
-        assert!(notes.contains(&Note::Done("Created tests/newsletter_page.rs.".into())));
+        assert!(notes.contains(&Note::Done("Created tests/admin/newsletter_page.rs.".into())));
         assert!(!project.exists(EXTENSIONS));
         assert_eq!(
             make(
@@ -690,7 +690,7 @@ mod tests {
         assert!(page.contains("TextEntry::new(Usage::title)"), "{page}");
         assert!(page.contains("async fn mount(_user: &User) -> laravel::Result<Option<Usage>> {"));
         assert!(!page.contains("submit"), "{page}");
-        let test = project.read("tests/usage_page.rs");
+        let test = project.read("tests/admin/usage_page.rs");
         assert!(test.contains("async fn the_usage_page_opens("), "{test}");
         assert!(!test.contains(".submit::<"), "{test}");
     }
@@ -753,7 +753,7 @@ mod tests {
         assert!(page.contains("pub struct RegisterPage;"), "{page}");
         assert!(page.contains("impl Registration for RegisterPage {"), "{page}");
         assert!(page.contains("Rule::unique(User::email)"), "{page}");
-        assert!(!project.exists("tests/register_page.rs"));
+        assert!(!project.exists("tests/admin/register_page.rs"));
         let admin = project.read("src/admin/mod.rs");
         assert!(
             admin.contains(

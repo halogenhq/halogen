@@ -37,6 +37,8 @@ export function runDates({ mount }: DatesOptions): void {
                 expect(await form.written()).toBe('2026-12-04T03:30:15.000Z');
                 await type(await input(), '');
                 expect(await form.written()).toBeNull();
+                await form.set({ title: '2027-01-05T01:00:30Z' });
+                await waitFor(async () => expect((await input()).value).toBe('2027-01-05T08:00:30'));
                 await form.audit();
             });
 
@@ -110,6 +112,18 @@ export function runDates({ mount }: DatesOptions): void {
                 await commit('Title', '2026-12-02');
                 expect(await form.written()).toBe('2026-12-01T17:00:00.000Z');
                 await form.audit();
+            });
+
+            it('marks the date and each part of the time as the server refuses them', async () => {
+                await form.field(picker);
+                await form.refused({ title: 'Pick a start.' });
+                const time = await get('group', 'Time of Title');
+                const parts = within(time).getAllByRole('spinbutton');
+                expect(parts).not.toHaveLength(0);
+                for (const part of [await input(), time, ...parts]) {
+                    expect(part.getAttribute('aria-invalid')).toBe('true');
+                }
+                expect(described(await input())).toContain('Pick a start.');
             });
 
             it('disables the date and each part of the time', async () => {

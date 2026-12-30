@@ -2,7 +2,7 @@
 import { CHART_LABELS_HOOK, formatNumber, type Chart } from '@halogenhq/core';
 import { formatBucket, isPartialBucket } from '@halogenhq/core/chart';
 import { usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChartDrawing } from '@/components/widgets/chart-drawing';
 import { catalogOf, english } from '@/test/catalog';
@@ -142,32 +142,6 @@ describe('ChartDrawing', () => {
             for (const value of marks(chart, 'text')) {
                 expect(Number(value.getAttribute('y')), type).toBeGreaterThanOrEqual(8);
             }
-        }
-    });
-
-    it('steps through its categories by the keyboard, with each value once in its format', () => {
-        const container = draw({ ...weekly, type: 'line', datasets: two, yAxis: { currency: 'USD' } });
-        const chart = screen.getByRole('application', { name: 'Posts' });
-        const tooltip = () => container.querySelector('.recharts-tooltip-wrapper')?.textContent;
-        fireEvent.focus(chart);
-        expect(tooltip()).toBe('Nov 16, 2026News$1.00Guides$2.00');
-        fireEvent.keyDown(chart, { key: 'ArrowRight' });
-        expect(tooltip()).toBe('Nov 23, 2026News$2.00Guides$1.00');
-        fireEvent.keyDown(chart, { key: 'ArrowRight' });
-        expect(tooltip()).toBe('Nov 30, 2026 (so far)News$4.00Guides$3.00');
-    });
-
-    it('is a picture named after the chart where it has no categories to step through', () => {
-        const points = [{ x: 1, y: 2, r: 3 }];
-        const kinds: Chart[] = [
-            { type: 'polarArea', labels: ['News'], datasets: [{ label: 'Posts', data: [3] }] },
-            { type: 'bubble', labels: [], datasets: [{ label: 'Posts', points }] },
-            { type: 'scatter', labels: [], datasets: [{ label: 'Posts', points }] },
-        ];
-        for (const data of kinds) {
-            draw(data);
-            expect(screen.getByRole('img', { name: 'Posts' }).getAttribute('tabindex')).toBeNull();
-            cleanup();
         }
     });
 

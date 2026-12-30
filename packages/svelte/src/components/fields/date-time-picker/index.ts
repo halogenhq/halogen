@@ -1,5 +1,4 @@
 export { default as DateInput } from './date-input.svelte';
-export { default as DateTimePickerField } from './date-time-picker.svelte';
 export { default as ZoneNote } from './zone-note.svelte';
 export {
     calendarProps,

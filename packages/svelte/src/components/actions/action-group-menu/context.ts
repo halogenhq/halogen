@@ -5,7 +5,6 @@ export type ActionGroupMenuProps = {
     group: ActionGroup;
     states: Record<string, RecordActionState>;
     running?: string;
-    bulk?: boolean;
     joined?: boolean;
     // A place that is a line of text, as a record's card, keeps the triggers that high.
     inline?: boolean;

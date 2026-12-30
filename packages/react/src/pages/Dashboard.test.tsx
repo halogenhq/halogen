@@ -2,7 +2,7 @@
 import type { DashboardProps, SharedProps } from '@halogenhq/core';
 import { customizeDashboard } from '@halogenhq/core/dashboard-layout';
 import { usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '@/pages/Dashboard';
@@ -47,80 +47,6 @@ describe("a dashboard's filters", () => {
         await act(() => vi.dynamicImportSettled());
         return result;
     }
-
-    it("sits under the page header's title as a row of fields with Apply and Reset, and leaves the page's body to the widgets", async () => {
-        mockPage();
-        const props = page({ filters });
-        expect(layoutOf(props).actions).toBeUndefined();
-        await draw(layoutOf(props).headerFilters);
-        const form = screen.getByRole('form', { name: 'Filters' });
-        expect((within(form).getByRole('textbox', { name: 'Query' }) as HTMLInputElement).value).toBe('rust');
-        expect(
-            within(form)
-                .getAllByRole('button')
-                .map((button) => button.textContent),
-        ).toEqual(['Apply', 'Reset']);
-        expect(form.closest('[data-halogen-section], [data-halogen-card]')).toBeNull();
-        // One line that wraps rather than the form's grid of whole rows.
-        cleanup();
-
-        const { container } = render(<Dashboard {...props} />);
-        expect(screen.queryByRole('form')).toBeNull();
-        expect(container.querySelector('[data-halogen-section]')).toBeNull();
-    });
-
-    it("puts each filter's label inside its control, tied to it", async () => {
-        mockPage();
-        const options = [{ value: 'news', label: 'News' }];
-        const day = { component: 'DateTimePicker', required: false, withoutTime: true };
-        const components = [
-            {
-                component: 'DateRangePicker',
-                label: 'Days',
-                children: [
-                    { ...day, name: 'from', label: 'From' },
-                    { ...day, name: 'to', label: 'To' },
-                ],
-            },
-            { component: 'Select', name: 'section', label: 'Section', required: false, searchable: true, options },
-            { component: 'Select', name: 'period', label: 'Period', required: false, options },
-            { component: 'TextInput', name: 'q', label: 'Query', required: false },
-            { component: 'TextInput', name: 'code', label: 'Code', required: false, hint: 'Four letters' },
-        ];
-        await draw(layoutOf(page({ filters: { columns: {}, components } })).headerFilters);
-        const form = screen.getByRole('form', { name: 'Filters' });
-        for (const name of ['From', 'To', 'Section', 'Query']) {
-            const control = await within(form).findByLabelText(name);
-            expect(control.tagName, name).toBe('INPUT');
-            expect(control.closest('[data-slot="input-group"]')?.querySelector('label')?.textContent, name).toBe(name);
-        }
-        const period = within(form).getByLabelText('Period');
-        expect(period.tagName).toBe('BUTTON');
-        expect(period.textContent).toContain('Period');
-        // A hint keeps the line that it shares with the label.
-        expect(within(form).getByLabelText('Code').closest('[data-slot="input-group"]')).toBeNull();
-        expect(within(form).getByText('Four letters')).toBeTruthy();
-    });
-
-    it('gives a phone the Filters button in place of the row, so that the widgets start on the first screen', async () => {
-        mockPage();
-        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-        await draw(layoutOf(page({ filters })).headerFilters);
-        expect(screen.queryByRole('form')).toBeNull();
-        // jsdom has no Web Animations, with which the sheet dims the page behind it as it rises.
-        const animation = { finished: Promise.resolve(), currentTime: 0 };
-        for (const method of ['cancel', 'pause', 'play', 'finish', 'addEventListener', 'removeEventListener'])
-            Object.assign(animation, { [method]: () => {} });
-        Element.prototype.animate = () => animation as unknown as Animation;
-        try {
-            fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
-            const sheet = await screen.findByRole('dialog', { name: 'Filters' });
-            expect(sheet.dataset.presentation).toBe('sheet');
-        } finally {
-            delete (Element.prototype as Partial<Element>).animate;
-        }
-        vi.restoreAllMocks();
-    });
 
     it('preserves the modal trigger for focus restoration when applied values change', async () => {
         mockPage();

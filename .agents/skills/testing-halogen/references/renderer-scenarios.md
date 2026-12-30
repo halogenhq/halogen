@@ -19,17 +19,21 @@ Look for the scenario in the suites first. Add to it before you write another.
 |---|---|
 | `runCorpus`, `runElements` | Every built-in in its states, and custom elements |
 | `runFields`, `runSelects`, `runDates`, `runUploads`, `runItems` | One field, by kind |
+| `runEditors` | An editor of Markdown, code or rich text |
 | `runForms`, `runLayouts` | A form around its fields, and its tabs, wizard and table of contents |
 | `runList` | What a list asks the server for, what the browser remembers of it, and its empty state |
 | `runTable`, `runFilters`, `runColumns` | The table on screen, its filters and its cells |
 | `runEntries` | A View page |
+| `runManagers`, `runActivity` | The records related to a record, and its activity |
 | `runActions` | Actions and their modals |
 | `runNetwork` | A dialog whose code the network dropped |
 | `runWidgets` | A dashboard's widgets |
-| `runShell` | The panel around the page, its notifications and a lost connection |
+| `runShell` | The panel around the page, its side panel, its notifications and a lost connection |
 | `runPalette` | The command palette |
-| `runPages` | What a record's page and a dashboard have around their content, and a page that fails |
+| `runPages` | What a record's page and a dashboard have around their content, the home without a dashboard, an error page and a page that fails |
 | `runAccounts` | The pages on which a user logs in, confirms, consents and keeps their account, and a page with the host's form |
+| `runAssistant` | The assistant beside a page: messages, answers, proposals, conversations and screens |
+| `runDiscussions` | A record's discussion, its mentions and the assistant's answers in it. Its binding makes typed text count as the user's |
 
 Each renderer binds a suite in `src/conformance/<area>.test.ts`, which holds one call. `src/test/mount-scene` gives the `mount` that they all share: it draws a scene with the renderer's components on a page without a server. A suite that you add gets a binding in all three, an export in `src/index.ts` and a row in the package's README and in `docs/shared/index.md`.
 

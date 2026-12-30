@@ -9,7 +9,7 @@ A plugin, a script and an AI client each reach your panel in their own way. Halo
 
 For a plugin, start with one check. It tells you whether the plugin fits the panel:
 
-::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
+::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/1]{meta='title="tests/admin/stock_alerts_plugin.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/stock_alerts_test.go#test-and-deploy/test-extensions/1]{meta='title="tests/stock_alerts_test.go"'}
 

@@ -210,25 +210,6 @@ describe('ChartDrawing', () => {
         }
     });
 
-    it('steps through its categories by the keyboard, with each value once in its format', async () => {
-        const container = await draw({
-            ...weekly,
-            type: 'line',
-            datasets: two,
-            yAxis: { currency: 'USD' },
-        });
-        const chart = screen.getByRole('application', { name: 'Posts' });
-        const tooltip = () => container.querySelector('[data-slot="chart-tooltip"]')?.textContent;
-        await fireEvent.focus(chart);
-        expect(tooltip()).toBe('Nov 16, 2026News$1.00Guides$2.00');
-        await fireEvent.keyDown(chart, { key: 'ArrowRight' });
-        expect(tooltip()).toBe('Nov 23, 2026News$2.00Guides$1.00');
-        await fireEvent.keyDown(chart, { key: 'ArrowRight' });
-        expect(tooltip()).toBe('Nov 30, 2026 (so far)News$4.00Guides$3.00');
-        await fireEvent.blur(chart);
-        expect(tooltip()).toBeUndefined();
-    });
-
     it("shows a category's values under the pointer, and a slice's", async () => {
         const container = await draw({ ...weekly, datasets: two });
         const tooltip = () => container.querySelector('[data-slot="chart-tooltip"]')?.textContent;
@@ -243,20 +224,6 @@ describe('ChartDrawing', () => {
         });
         await fireEvent.mouseMove(screen.getByRole('img'), { clientX: 200, clientY: 110 });
         expect(pie.querySelector('[data-slot="chart-tooltip"]')?.textContent).toBe('News3');
-    });
-
-    it('is a picture named after the chart where it has no categories to step through', async () => {
-        const points = [{ x: 1, y: 2, r: 3 }];
-        const kinds: Chart[] = [
-            { type: 'polarArea', labels: ['News'], datasets: [{ label: 'Posts', data: [3] }] },
-            { type: 'bubble', labels: [], datasets: [{ label: 'Posts', points }] },
-            { type: 'scatter', labels: [], datasets: [{ label: 'Posts', points }] },
-        ];
-        for (const data of kinds) {
-            await draw(data);
-            expect(screen.getByRole('img', { name: 'Posts' }).getAttribute('tabindex')).toBeNull();
-            cleanup();
-        }
     });
 
     it('labels the spokes of a radar', async () => {

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { FieldBase } from '@halogenhq/core';
-import { fireEvent, screen } from '@testing-library/vue';
-import { act, cleanup } from '@/test/draw';
+import { screen } from '@testing-library/vue';
+import { cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Fragment, h } from 'vue';
+import { h } from 'vue';
 import BareTagsInputField from '@/components/fields/tags-input.vue';
 import { base, classes, controlled, field, framed } from '@/test/fields';
 import { checkCombobox } from '@/test/combobox';
@@ -22,45 +22,6 @@ describe('TagsInputField', () => {
         };
         expect(chip(base)).not.toMatch(/\bcolor-/);
         expect(chip({ ...base, color: 'primary' } as FieldBase).split(' ')).toContain('color-primary');
-    });
-
-    it.each<[string, (input: HTMLElement, save: HTMLElement) => Promise<void>]>([
-        [
-            'Tab',
-            async (input, save) => {
-                await fireEvent.keyDown(input, { key: 'Tab', code: 'Tab' });
-                await act(() => save.focus());
-            },
-        ],
-        [
-            'a click on Save',
-            async (_, save) => {
-                await fireEvent.pointerDown(save);
-                await fireEvent.mouseDown(save);
-                await act(() => save.focus());
-                await fireEvent.click(save);
-            },
-        ],
-    ])('keeps the text typed as a tag on %s, and drops it on Escape', async (_, leave) => {
-        const { onChange } = controlled(['rust'], (props) =>
-            h(Fragment, [
-                h(TagsInputField, { component: { ...base, suggestions: ['rust', 'laravel'] }, ...props }),
-                h('button', { type: 'button' }, 'Save'),
-            ]),
-        );
-        const input = screen.getByLabelText('Title');
-        const save = screen.getByRole('button', { name: 'Save' });
-        await act(() => input.focus());
-        await fireEvent.update(input, 'axum');
-        await leave(input, save);
-        expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
-        expect(await screen.findByText('axum added')).toBeTruthy();
-        expect(input).toHaveProperty('value', '');
-        await act(() => input.focus());
-        await fireEvent.update(input, 'tokio');
-        await fireEvent.keyDown(input, { key: 'Escape', code: 'Escape' });
-        await leave(input, save);
-        expect(onChange).toHaveBeenCalledTimes(1);
     });
 });
 

@@ -1,8 +1,16 @@
-import { router } from '@inertiajs/core';
+import {
+    followPage,
+    holdUnsavedForm,
+    type AiAccessState,
+    type DevicesState,
+    type MultiFactorAuthenticationState,
+} from '@halogenhq/core';
+import { HttpNetworkError, HttpResponseError, router } from '@inertiajs/core';
 import { screen, waitFor, within } from '@testing-library/dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { click, find, get, labelled, recordVisits, said, server, settle, stage, type } from './harness';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { click, find, focus, get, labelled, press, recordVisits, said, server, settle, stage, type } from './harness';
 import type { Mount, PageScene } from './scene';
+import { scenePage } from './scene-page';
 
 export type AccountsOptions = {
     // Renders each case's scene.
@@ -23,7 +31,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
     describe('the page', { timeout: 20_000 }, () => {
         const scene = stage(mount);
         const visits = recordVisits();
-        const { answers } = server();
+        const { answers, requests } = server();
         const show = async (component: PageScene['component'], page: object, address?: string) => {
             await scene.clear();
             visits.length = 0;
@@ -355,6 +363,17 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 await click(await get('button', 'Save changes'));
             };
 
+            it("holds its Save in its one card, or in a phone's bar", async () => {
+                const isInCard = async () => {
+                    await show('Halogen/Pages/Show', settings, '/admin/settings');
+                    return (await get('button', 'Save changes')).closest('[data-halogen-card]') !== null;
+                };
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+                expect(await isInCard()).toBe(true);
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                expect(await isInCard()).toBe(false);
+            });
+
             it('asks which value to keep once another save came first, and saves it on that version', async () => {
                 await write('The Anvil');
                 expect((await sent()).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
@@ -407,7 +426,8 @@ export function runAccounts({ mount }: AccountsOptions): void {
                     .getAllByRole('button', { name: 'Save changes' })
                     .map((button) => button.closest('form'));
                 expect(new Set(forms).size).toBe(2);
-                within(forms[0]!).getByRole('group', { name: 'About you' });
+                within(within(forms[0]!).getByRole('group', { name: 'About you' })).getByRole('heading');
+                expect(forms[0]!.querySelectorAll('[data-halogen-card]')).toHaveLength(1);
                 await scene.audit();
             });
 
@@ -456,6 +476,354 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 await find({ text: 'LT' });
             });
 
+            describe('and has a second factor, which', () => {
+                const app = {
+                    isEnabled: false,
+                    isRecoverable: true,
+                    canRegenerateRecoveryCodes: true,
+                    recoveryCodesRemaining: 8,
+                    codeLength: 6,
+                };
+                const confirmUrl = '/admin/confirm-password';
+                const factors = (state: Partial<MultiFactorAuthenticationState>) =>
+                    profile({ multiFactorAuthentication: { app, isRequired: false, confirmUrl, ...state } });
+                const section = async () => within(await get('group', 'Two-factor authentication'));
+                const url = '/admin/multi-factor-authentication';
+
+                it('says whether each is on, and offers what the panel lets the user do', async () => {
+                    await factors({
+                        app: { ...app, isEnabled: true, recoveryCodesRemaining: 1 },
+                        email: { isEnabled: false, codeLength: 6 },
+                        passkeys: [{ id: 'abc', name: 'Laptop', createdAt: '2026-03-04T09:30:00Z' }],
+                        isRequired: true,
+                    });
+                    const own = await section();
+                    own.getByText('Asks for a second step when you log in. Turn on at least one.');
+                    expect(own.getAllByText('On')).toHaveLength(2);
+                    expect(own.getAllByText('Off')).toHaveLength(1);
+                    expect(own.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
+                    own.getByText('Laptop');
+                    own.getByText('Added Mar 4, 2026');
+                    own.getByRole('button', { name: 'New recovery codes' });
+                    await scene.audit();
+                    await factors({ app: { ...app, isEnabled: true, canRegenerateRecoveryCodes: false } });
+                    const kept = await section();
+                    kept.getByRole('button', { name: 'Turn off' });
+                    expect(kept.queryByRole('button', { name: 'New recovery codes' })).toBeNull();
+                });
+
+                it('has no title of its own on the page that asks for one, which names it', async () => {
+                    const multiFactorAuthentication = { app, isRequired: true, confirmUrl };
+                    await show('Halogen/Auth/SetUpRequiredMultiFactorAuthentication', { multiFactorAuthentication });
+                    await get('button', 'Set up');
+                    expect(screen.getAllByRole('heading')).toHaveLength(1);
+                });
+
+                it('is set up in an app by a key, which its dialog asks for, as a QR code and as text', async () => {
+                    answers(() => ({ secret: 'JBSWY3DPEHPK3PXP', url: 'otpauth://totp/x' }));
+                    await factors({});
+                    await click((await section()).getByRole('button', { name: 'Set up' }));
+                    await get('img', 'QR code of the setup key');
+                    expect(requests.map(({ method, url }) => [method, url])).toEqual([['get', `${url}/app/create`]]);
+                    expect((await labelled('Setup key')).value).toBe('JBSWY3DPEHPK3PXP');
+                    await get('button', 'Turn on');
+                    await scene.audit();
+                });
+
+                it('asks who the user is before they enter anything', async () => {
+                    answers(() => {
+                        throw new HttpResponseError('Locked', { status: 423, data: '{}', headers: {} });
+                    });
+                    await factors({});
+                    await click((await section()).getByRole('button', { name: 'Set up' }));
+                    expect((await sent()).path).toBe(confirmUrl);
+                    expect(screen.queryByText('Set up again')).toBeNull();
+                });
+
+                it('gives recovery codes once, which stay until the user has saved them', async () => {
+                    const multiFactorAuthentication = { app, isRequired: false, confirmUrl };
+                    await profile({ multiFactorAuthentication, flash: { recoveryCodes: ['aaaa-bbbb', 'cccc-dddd'] } });
+                    const dialog = await get('dialog', 'Recovery codes');
+                    expect(dialog.textContent).toMatch(/aaaa-bbbb.*cccc-dddd/s);
+                    await scene.audit();
+                    await click(within(dialog).getByRole('button', { name: "I've saved them" }));
+                    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+                });
+
+                it('goes, or has other recovery codes, once the user confirms it, without a code', async () => {
+                    const confirm = async (index: number, name: string, title: string) => {
+                        await factors({
+                            app: { ...app, isEnabled: true },
+                            email: { isEnabled: true, codeLength: 6 },
+                        });
+                        await click((await section()).getAllByRole('button', { name })[index]);
+                        const dialog = within(await get('alertdialog', title));
+                        expect(dialog.queryByLabelText('Code')).toBeNull();
+                        expect(visits).toEqual([]);
+                        await click(dialog.getByRole('button', { name }));
+                        const { method, path } = await sent();
+                        return [method, path];
+                    };
+                    expect(await confirm(0, 'Turn off', 'Turn off the authenticator app?')).toEqual([
+                        'delete',
+                        `${url}/app`,
+                    ]);
+                    expect(await confirm(1, 'Turn off', 'Turn off email codes?')).toEqual(['delete', `${url}/email`]);
+                    expect(await confirm(0, 'New recovery codes', 'New recovery codes')).toEqual([
+                        'post',
+                        `${url}/app/recovery-codes`,
+                    ]);
+                });
+            });
+
+            describe('and lists their devices, which', () => {
+                const logoutUrl = '/admin/forge/devices';
+                const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+                const device = { isCurrent: false, lastActiveAt: ago(5), kind: 'mobile' } as const;
+                const items: DevicesState['items'] = [
+                    {
+                        isCurrent: true,
+                        lastActiveAt: ago(0),
+                        browser: 'Safari',
+                        system: 'macOS',
+                        kind: 'desktop',
+                        ipAddress: '192.0.2.30',
+                    },
+                    { ...device, browser: 'Chrome', system: 'Android', ipAddress: '192.0.2.20' },
+                    { ...device, system: 'Linux' },
+                    { isCurrent: false, lastActiveAt: ago(60) },
+                ];
+
+                it('names each by its browser, system, address and last use', async () => {
+                    await profile({ devices: { logoutUrl, items, more: 1 } });
+                    const devices = within(await get('group', 'Devices'));
+                    const rows = devices.getAllByRole('listitem').map((row) => row.textContent!.replaceAll(/\s+/g, ''));
+                    expect(rows).toEqual([
+                        'SafarionmacOSThisdevice192.0.2.30',
+                        'ChromeonAndroid192.0.2.20·Lastactive5minutesago',
+                        'UnknownbrowseronLinuxLastactive5minutesago',
+                        'UnknowndeviceLastactive1hourago',
+                    ]);
+                    devices.getByText('And 1 more device');
+                    await scene.audit();
+                });
+
+                it('log out by the password, where the server can', async () => {
+                    await profile({ devices: { logoutUrl } });
+                    await find({ text: 'Log out every device but this one.' });
+                    expect(within(await get('group', 'Devices')).queryByRole('list')).toBeNull();
+                    await click(await get('button', 'Log out other devices'));
+                    const dialog = await get('dialog', 'Log out your other devices?');
+                    await type(within(dialog).getByLabelText('Current password'), 'secret');
+                    await click(within(dialog).getByRole('button', { name: 'Log out other devices' }));
+                    expect(await sent()).toMatchObject({
+                        method: 'delete',
+                        path: logoutUrl,
+                        data: { password: 'secret' },
+                    });
+                    await profile({ devices: { items } });
+                    await get('group', 'Devices');
+                    expect(screen.queryByRole('button', { name: 'Log out other devices' })).toBeNull();
+                });
+            });
+
+            describe('and gives apps access', () => {
+                const confirmUrl = '/admin/confirm-password';
+                const newToken: AiAccessState['newToken'] = {
+                    scopes: ['read'],
+                    resources: [
+                        { value: 'posts', label: 'Posts' },
+                        { value: 'comments', label: 'Comments' },
+                    ],
+                    expiresInDays: [7, 30, 90],
+                    defaultExpiresInDays: 30,
+                    confirmUrl,
+                };
+                const mcpUrl = 'http://localhost/admin/mcp';
+                const token = {
+                    id: '01KC0Z3J1T6Q9M8V7X5N4B2A0R',
+                    name: 'Claude Code',
+                    grant: { scopes: ['read'], resources: ['Posts', 'Comments'] },
+                    createdAt: '2026-12-09T03:00:00Z',
+                    expiresAt: '2027-01-08T03:00:00Z',
+                    isExpired: false,
+                } satisfies AiAccessState['tokens'][number];
+                const plainText = 'halogen_01KC0Z3J1T6Q9M8V7X5N4B2A0Rsecret';
+                const access = (state: Partial<AiAccessState> = {}, address?: string) => {
+                    const aiAccess = {
+                        tokens: [],
+                        clients: [],
+                        tokensUrl: '/admin/access-tokens',
+                        clientsUrl: '/admin/ai-clients',
+                        isOwn: true,
+                        newToken,
+                        mcpUrl,
+                        ...state,
+                    };
+                    // In the page's own form, which its dialog leaves alone.
+                    const children = [siteName, { component: 'AiAccess', name: 'ai_access' }];
+                    return profile({ aiAccess }, [{ ...section('Apps'), children }], address);
+                };
+                const name = async (value: string) => {
+                    await click(await get('button', 'New token'));
+                    await type(await labelled('Name'), value);
+                };
+                const create = async () => click(await get('button', 'Create token'));
+                const refuses = (status: number, headers: Record<string, string> = {}) =>
+                    answers(() => {
+                        throw new HttpResponseError('Locked', { status, data: '{}', headers });
+                    });
+
+                it('by a token of what the user reaches, shown once, apart from the page that holds it', async () => {
+                    answers(() => ({ plainText, token, mcpUrl }));
+                    await access();
+                    await name('Claude Code');
+                    expect((await labelled('Name')).closest('div')!.textContent).toContain('*');
+                    const read = await get('checkbox', 'View records');
+                    expect(read.getAttribute('aria-checked')).toBe('true');
+                    expect(screen.queryByRole('checkbox', { name: 'Create and edit records' })).toBeNull();
+                    await click(await get('radio', 'Only these'));
+                    await click(await get('checkbox', 'Posts'));
+                    await click(await get('checkbox', 'Comments'));
+                    await scene.audit();
+                    await create();
+                    await get('heading', 'Token created');
+                    expect(requests.map(({ method, url, data }) => [method, url, data])).toEqual([
+                        [
+                            'post',
+                            '/admin/access-tokens',
+                            {
+                                name: 'Claude Code',
+                                scopes: ['read'],
+                                resources: ['posts', 'comments'],
+                                tenants: [],
+                                expiresInDays: 30,
+                            },
+                        ],
+                    ]);
+                    expect((await labelled('Token')).value).toBe(plainText);
+                    expect((await labelled('Address for AI apps')).value).toBe(mcpUrl);
+                    await scene.audit();
+                    expect(visits.map(({ options }) => options.only)).toEqual([['aiAccess']]);
+                });
+
+                it('by a token of a panel without an MCP server, which has no address for AI apps', async () => {
+                    answers(() => ({ plainText, token }));
+                    await access();
+                    await name('Nightly import');
+                    await create();
+                    expect((await labelled('Token')).value).toBe(plainText);
+                    expect(screen.queryByLabelText('Address for AI apps')).toBeNull();
+                });
+
+                it('in the tenants that the user picks, at least one', async () => {
+                    answers(() => ({ plainText, token, mcpUrl }));
+                    const tenants = [
+                        { value: '1', label: 'The Forge' },
+                        { value: '2', label: 'The Anvil' },
+                    ];
+                    const grant = { scopes: ['read' as const], tenants: ['The Anvil'] };
+                    await access({ tokens: [{ ...token, grant }], newToken: { ...newToken!, tenants } });
+                    await find({ text: 'View records · Everything you can open · The Anvil' });
+                    await name('Digest script');
+                    await click(await get('radio', 'Chosen tenants'));
+                    await create();
+                    await find({ text: 'Choose at least one tenant' });
+                    expect(requests).toEqual([]);
+                    await click(await get('checkbox', 'The Forge'));
+                    await create();
+                    await waitFor(() => expect(requests).toHaveLength(1));
+                    expect(requests[0].data).toMatchObject({ resources: [], tenants: ['1'] });
+                });
+
+                it('once they confirm who they are, and opens New token again as they come back', async () => {
+                    refuses(423);
+                    await access();
+                    await name('CI');
+                    await create();
+                    expect((await sent()).path).toBe(confirmUrl);
+                    await access({}, '/admin/profile?tab=security&new_token=1');
+                    await get('heading', 'New token');
+                    const address = expect.objectContaining({ url: '/admin/profile?tab=security' });
+                    await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith(address));
+                    await access();
+                    expect(screen.queryByRole('heading', { name: 'New token' })).toBeNull();
+                    expect(router.replace).toHaveBeenCalledOnce();
+                });
+
+                it('and keeps what the user typed when a busy session refuses the token', async () => {
+                    document.dispatchEvent(
+                        new CustomEvent('inertia:navigate', { detail: { page: scenePage({ toasts: [] }) } }),
+                    );
+                    refuses(423, { 'retry-after': '1' });
+                    await access();
+                    await name('CI');
+                    await create();
+                    await find({ text: "The token couldn't be created. Try again." });
+                    expect(requests).toHaveLength(1);
+                    expect(visits).toEqual([]);
+                    expect((await get<HTMLInputElement>('textbox', /^Name/)).value).toBe('CI');
+                });
+
+                it('or not, from Cancel, or Escape on a phone, which gives the focus back', async () => {
+                    await access();
+                    await click(await get('button', 'New token'));
+                    await click(await get('button', 'Cancel'));
+                    const isClosed = () =>
+                        waitFor(() => expect(screen.queryByRole('heading', { name: 'New token' })).toBeNull());
+                    await isClosed();
+                    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                    await access();
+                    const opener = await get('button', 'New token');
+                    await focus(opener);
+                    await click(opener);
+                    const field = await labelled('Name');
+                    await waitFor(() => expect(document.activeElement).toBe(field));
+                    await press(field, 'Escape');
+                    await isClosed();
+                    await waitFor(() => expect(document.activeElement).toBe(opener));
+                    expect(requests).toEqual([]);
+                });
+
+                it("and takes another user's token back, once the admin confirms it", async () => {
+                    const tokensUrl = '/admin/staff/4/access-tokens';
+                    const old = { ...token, name: 'Old laptop script', isExpired: true };
+                    await access({ tokens: [old], isOwn: false, newToken: undefined, tokensUrl });
+                    await find({ text: 'Expired' });
+                    expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
+                    await click(await get('button', 'Revoke Old laptop script'));
+                    expect(visits).toEqual([]);
+                    await click(await get('button', 'Revoke'));
+                    const { method, path } = await sent();
+                    expect([method, path]).toEqual(['delete', `${tokensUrl}/${token.id}`]);
+                });
+
+                it('and lists the connected clients alone in a panel that keeps no tokens', async () => {
+                    const claude: AiAccessState['clients'][number] = {
+                        id: '01KC0Z3J1T6Q9M8V7X5N4B2A0S',
+                        name: 'Claude',
+                        host: 'claude.ai',
+                        servers: [
+                            { label: 'MCP server', grant: { scopes: ['read'] }, issuer: 'https://idp.example.com' },
+                            { label: 'HTTP API', grant: { scopes: ['read', 'write'] } },
+                        ],
+                        connectedAt: '2026-12-09T03:00:00Z',
+                    };
+                    await access({ tokensUrl: undefined, newToken: undefined, clients: [claude] });
+                    const revoke = await get('button', 'Revoke Claude');
+                    const listed = said(await get('region', 'AI access'))!;
+                    expect(listed).toContain('MCP server · View records');
+                    expect(listed).toContain('HTTP API · View records, Create and edit records');
+                    expect(listed).toMatch(/Connected Dec 9, 2026/);
+                    expect(listed).not.toContain('Access tokens');
+                    expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
+                    await click(revoke);
+                    await click(await get('button', 'Revoke'));
+                    const { method, path } = await sent();
+                    expect([method, path]).toEqual(['delete', `/admin/ai-clients/${claude.id}`]);
+                });
+            });
+
             describe('and deletes the account', () => {
                 it('once the user confirms it, and not as they cancel', async () => {
                     await profile({ accountDeletion });
@@ -489,6 +857,113 @@ export function runAccounts({ mount }: AccountsOptions): void {
                     expect(router.replace).not.toHaveBeenCalled();
                 });
             });
+        });
+    });
+    describe('a login that nobody uses', { timeout: 20_000 }, () => {
+        const scene = stage(mount);
+        const visits = recordVisits();
+        const { answers, requests } = server();
+        const LIMIT = 900;
+        let secondsLeft: number;
+        let isOnline: boolean;
+        let isFollowed: boolean;
+        let stop: () => void;
+
+        beforeEach(() => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            // The other tabs, which hear nothing. The panel follows the time once it listens to them.
+            isFollowed = false;
+            const quiet = class extends EventTarget {
+                constructor() {
+                    super();
+                    isFollowed = true;
+                }
+                postMessage() {}
+                close() {}
+            };
+            vi.stubGlobal('BroadcastChannel', quiet);
+            [secondsLeft, isOnline] = [58, true];
+            answers(({ method }) => {
+                if (!isOnline) throw new HttpNetworkError('offline');
+                return method === 'get' ? { secondsLeft } : undefined;
+            });
+            stop = followPage();
+        });
+        afterEach(async () => {
+            await scene.clear();
+            stop();
+            vi.useRealTimers();
+            vi.unstubAllGlobals();
+        });
+
+        const show = async (limit: object = { idleTimeout: LIMIT, reportsActivity: true }) => {
+            const page = { panel: limit, form: { components: [] } };
+            const shown: PageScene = { component: 'Halogen/Auth/Login', props: { page } };
+            document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: scenePage(shown) } }));
+            await scene.show(shown);
+            await settle();
+            if ('idleTimeout' in limit) await waitFor(() => expect(isFollowed).toBe(true), { timeout: 5000 });
+        };
+        const pass = async (seconds: number) => {
+            await vi.advanceTimersByTimeAsync(seconds * 1000);
+            await settle();
+        };
+        const warning = () => screen.queryByRole('alertdialog', { name: 'Still there?' });
+        const warned = () => get('alertdialog', 'Still there?');
+
+        it('warns a minute before it ends, and goes on as the user says so', async () => {
+            await show();
+            await pass(LIMIT - 70);
+            expect(warning()).toBeNull();
+            await pass(12);
+            const dialog = await warned();
+            expect(said(dialog)).toMatch(/You'll be logged out in 5\d seconds\./);
+            expect(said(dialog)).not.toContain("Changes you haven't saved");
+            await scene.audit();
+            const stay = await get('button', 'Stay logged in');
+            await waitFor(() => expect(document.activeElement).toBe(stay));
+            await click(stay);
+            await waitFor(() => expect(warning()).toBeNull());
+            expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+                'get /admin/idle',
+                'post /admin/idle',
+            ]);
+        });
+
+        it('says what the end loses, reads the time out once more, and ends as the user says so', async () => {
+            const release = holdUnsavedForm();
+            await show();
+            await pass(LIMIT - 58);
+            const dialog = await warned();
+            expect(said(dialog)).toContain("Changes you haven't saved will be lost.");
+            const status = within(dialog).getByRole('status');
+            expect(said(status)).toBe('');
+            await pass(42);
+            expect(said(status)).toBe("You'll be logged out in 20 seconds.");
+            await pass(5);
+            expect(said(status)).toBe("You'll be logged out in 20 seconds.");
+            release();
+            await click(await get('button', 'Log out'));
+            expect(visits.map(({ method, path }) => [method, path])).toEqual([['post', '/admin/logout']]);
+        });
+
+        it('covers the page of a computer that slept until the server answers', async () => {
+            await show();
+            isOnline = false;
+            vi.setSystemTime(Date.now() + 600_000);
+            await pass(2);
+            await get('alertdialog', "Checking that you're still logged in");
+            isOnline = true;
+            secondsLeft = 300;
+            await pass(6);
+            await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+        });
+
+        it('asks the server for nothing in a panel without a limit', async () => {
+            await show({});
+            await pass(LIMIT);
+            expect(requests).toEqual([]);
+            expect(warning()).toBeNull();
         });
     });
 }
