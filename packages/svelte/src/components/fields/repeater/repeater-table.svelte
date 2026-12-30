@@ -6,7 +6,7 @@
 
 <script lang="ts">
     import type { Repeater } from '@halogenhq/core';
-    import type { ListAbilities } from '@halogenhq/core/list-fields';
+    import { columnSize, type ListAbilities } from '@halogenhq/core/list-fields';
     import type { Snippet } from 'svelte';
     import { RequiredMark } from '@/components/fields/field-label';
     import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -27,16 +27,14 @@
                         <span class="sr-only">{t('forms.fields.sortable.column')}</span>
                     </TableHead>
                 {/if}
-                <!-- The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than
-                squeeze a column's control. A column without one gives the row's menu of moves its place. -->
                 {#each component.table ?? [] as column, index (index)}
+                    {@const { width, minWidth } = columnSize(column, component, can)}
                     <TableHead
                         class={cn(
                             column.alignment && ALIGNMENTS[column.alignment],
                             column.wrapHeader && 'whitespace-normal',
-                            !column.width && (can.buttons ? 'min-w-40' : 'min-w-48'),
                         )}
-                        style={column.width ? styleOf({ width: column.width, 'min-width': column.width }) : undefined}
+                        style={styleOf({ ...(width && { width }), 'min-width': minWidth })}
                     >
                         <span class={cn(column.hiddenHeaderLabel && 'sr-only')}>
                             {column.label}
