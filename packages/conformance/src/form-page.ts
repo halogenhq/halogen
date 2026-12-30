@@ -1,4 +1,4 @@
-import type { Component, Resource, ResourceRecord } from '@halogenhq/core';
+import type { ActionItem, Component, Resource, ResourceRecord } from '@halogenhq/core';
 import { router, type ActiveVisit } from '@inertiajs/core';
 import { waitFor } from '@testing-library/dom';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
@@ -28,6 +28,7 @@ type FormPage = {
     record?: ResourceRecord;
     props?: SceneProps;
     resource?: Partial<Resource>;
+    headerActions?: ActionItem[];
 };
 
 const ELSEWHERE = 'Elsewhere';
@@ -49,6 +50,7 @@ export function formPage(mount: Mount) {
         validations.length = 0;
         // Inertia keeps a form's draft for the page that the user comes back to, which no test shares with the next.
         vi.spyOn(router, 'restore').mockReturnValue(undefined);
+        vi.spyOn(router, 'remember').mockImplementation(() => {});
         validation = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
             validations.push(new Request(new URL(input as string, location.href), init));
             const headers = { Precognition: 'true', 'Precognition-Success': 'true' };
@@ -57,10 +59,11 @@ export function formPage(mount: Mount) {
     });
     afterEach(() => {
         vi.mocked(router.restore).mockRestore();
+        vi.mocked(router.remember).mockRestore();
         validation.mockRestore();
     });
 
-    async function show(components: Field[], { page, record, props, resource }: FormPage = {}) {
+    async function show(components: Field[], { page, record, props, resource, headerActions = [] }: FormPage = {}) {
         await scene.show({
             resourcePage: page ?? (record ? 'edit' : 'create'),
             resource: {
@@ -71,7 +74,7 @@ export function formPage(mount: Mount) {
                 form: { columns: { default: 1 }, ...resource?.form, components: components as unknown as Component[] },
             },
             record: record && { id: 1, ...record },
-            headerActions: [],
+            headerActions,
             props,
         });
     }

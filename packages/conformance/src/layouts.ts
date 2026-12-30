@@ -174,6 +174,29 @@ export function runLayouts({ mount }: LayoutsOptions): void {
                 expect(await form.saved()).toMatchObject({ post_id: '7', body: 'First!' });
             });
 
+            it("takes the values that the server's check of a step sets, before it opens the next one", async () => {
+                await form.show([wizard]);
+                await type(await get('textbox', 'Post'), '7');
+                const patch = encodeURIComponent(JSON.stringify({ state: { body: 'Re: Async traits' } }));
+                vi.mocked(globalThis.fetch).mockImplementationOnce(async () => {
+                    const valid = { Precognition: 'true', 'Precognition-Success': 'true' };
+                    return new Response(null, { status: 204, headers: { ...valid, 'Halogen-Form-State': patch } });
+                });
+                await next();
+                expect((await get<HTMLInputElement>('textbox', 'Body')).value).toBe('Re: Async traits');
+            });
+
+            it('moves freely between the steps of a locked record, which it neither validates nor saves', async () => {
+                await form.show([wizard], {
+                    record: { post_id: '7', body: 'First!' },
+                    resource: { form: { columns: {}, components: [], locked: true } },
+                });
+                await next();
+                await get('textbox', 'Body');
+                expect(form.validations).toEqual([]);
+                expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+            });
+
             it('gives the focus to the step that opens as its button leaves, in either direction', async () => {
                 await form.show([wizard]);
                 await focus(await get('button', 'Next'));
