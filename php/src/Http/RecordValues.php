@@ -215,7 +215,7 @@ final readonly class RecordValues
         return is_scalar($title) && $title !== '' ? (string) $title : null;
     }
 
-    /** The attribute that names a record, in the language that the page shows where it is translated. */
+    /** An attribute, such as the one that names the record, in the language that the page shows where it is translated. */
     public function text(Model $record, string $name): mixed
     {
         $translations = Translations::current();
@@ -395,7 +395,7 @@ final readonly class RecordValues
     private function ofRelated(Model $record, RelatedColumn $column): mixed
     {
         $related = $record->getAttribute($column->relation());
-        $value = fn (Model $one): mixed => $this->attributes($one, [$column->name()])[$column->name()] ?? null;
+        $value = fn (Model $one): mixed => $this->text($one, $column->name());
 
         return match (true) {
             $related instanceof Model => $value($related),

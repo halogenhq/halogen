@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"reflect"
 	"slices"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -141,6 +143,61 @@ func translatedTitle(ctx context.Context, translations Translations, record any,
 	}
 
 	return fmt.Sprint(value)
+}
+
+func translatesColumn(ctx context.Context, model reflect.Type, column string) bool {
+	return len(TranslatedColumns(ctx, reflect.New(model).Interface(), []string{column})) > 0
+}
+
+// What c, a translated column, shows of record in the request's shown content locale: its related record's text, nil
+// without one, or a list of them when the relationship relates many.
+func (c RelatedColumn) translation(ctx context.Context, translations Translations, record any) (any, error) {
+	related, err := c.of(record)
+	if err != nil || related.IsZero() {
+		return nil, err
+	}
+	text := func(one any) any {
+		if title := translatedTitle(ctx, translations, one, c.Column); title != "" {
+			return title
+		}
+		return nil
+	}
+	if related.Kind() != reflect.Slice {
+		return text(related.Interface()), nil
+	}
+	texts := make([]any, related.Len())
+	for i := range texts {
+		texts[i] = text(related.Index(i).Addr().Interface())
+	}
+
+	return texts, nil
+}
+
+// RelatedTranslation returns what an entry shows of column of the records
+// that relation relates to record, in the request's shown content locale: a
+// text, nil without one, or a list of texts when it relates many. It returns
+// false when the panel's driver on ctx doesn't translate the column.
+func RelatedTranslation(ctx context.Context, record any, relation Relation, column string) (any, bool, error) {
+	translations, ok := TranslationsOf(ctx)
+	if !ok || !translatesColumn(ctx, relation.Related, column) {
+		return nil, false, nil
+	}
+	shown, err := RelatedColumn{Relation: relation.Name, Column: column}.translation(ctx, translations, record)
+	if texts, ok := shown.([]any); ok {
+		shown = slices.DeleteFunc(texts, func(text any) bool { return text == nil })
+	}
+
+	return shown, true, err
+}
+
+// IsLocaleMap reports whether a field of type t holds a JSON map of content
+// locales, as a translatable one does.
+func IsLocaleMap(t reflect.Type) bool {
+	if t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t == reflect.TypeFor[db.JSON[any]]()
 }
 
 // WithContentLocales returns ctx with the panel's content locales as the

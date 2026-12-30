@@ -1,3 +1,5 @@
+use std::any::TypeId;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::{iter, ptr};
 
@@ -292,6 +294,29 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         names.sort_unstable();
         names.dedup();
         names
+    }
+
+    fn related_cursor_sorts(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+        let Some(model) = self.parts.model else {
+            return Vec::new();
+        };
+        let tables = self.parts.tables().filter(|table| table.pagination_mode().is_cursor());
+        let names: BTreeSet<_> = tables
+            .flat_map(|table| {
+                let sorted = table.sortable_columns().into_iter();
+                let sorted = sorted.flat_map(|sort| table.sort_columns(sort).unwrap_or_default());
+                sorted.chain(table.group_columns().into_iter().map(|(column, _)| column))
+            })
+            .collect();
+        // The table's own checks refuse a column that may hold NULL.
+        names
+            .into_iter()
+            .filter(|name| !model.is_nullable(name))
+            .filter_map(|name| {
+                let (_, relation, column) = model.related_column(name)?;
+                Some((name, relation.related.into(), column.name()))
+            })
+            .collect()
     }
 
     fn expansion(&self) -> Option<&InfolistSpec> {

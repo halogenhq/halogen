@@ -74,10 +74,11 @@ final class ListTable
      */
     public function sortOf(string $name, ?string $locale = null): array
     {
-        return array_map(
-            fn (ModelColumn|RelatedColumn|Aggregate|Closure $column) => $locale !== null && $column instanceof ModelColumn && $this->translates($column) ? $column->inLocale($locale) : $column,
-            $this->sorted($name),
-        );
+        return array_map(fn (ModelColumn|RelatedColumn|Aggregate|Closure $column) => match (true) {
+            $column instanceof RelatedColumn => self::inLanguage($column, $locale),
+            $locale !== null && $column instanceof ModelColumn && $this->translates($column) => $column->inLocale($locale),
+            default => $column,
+        }, $this->sorted($name));
     }
 
     /**
@@ -94,34 +95,42 @@ final class ListTable
      * The columns that a search from no list looks in, a translated one in the languages of the page.
      *
      * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
-     * @param  \Halogen\Resource<Model>  $resource
      * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
      */
-    public static function inLanguages(array $columns, Resource $resource): array
+    public static function inLanguages(array $columns): array
+    {
+        return self::searchedAs($columns, null, fn (ModelColumn $column): bool => Translations::current()->translates($column->holder(), $column->name()));
+    }
+
+    /**
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @param  Closure(ModelColumn<Model, mixed>): bool  $isTranslated
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    private static function searchedAs(array $columns, ?string $locale, Closure $isTranslated): array
     {
         $translations = Translations::current();
-        $shown = $translations->shown();
-        $locales = $shown === null ? [] : $translations->searched($shown);
-        $model = new ($resource->model());
+        $locale ??= $translations->shown();
+        $locales = $locale === null ? [] : $translations->searched($locale);
 
-        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $translations->translates($model, $column->name())
-            ? array_map(fn (string $locale): ModelColumn => $column->inLocale($locale), $locales)
+        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => ($column instanceof RelatedColumn ? $translations->translates($column->holder(), $column->name()) : $isTranslated($column))
+            ? array_map(fn (string $locale): ModelColumn|RelatedColumn => $column->inLocale($locale), $locales)
             : [$column], $columns));
     }
 
     /**
-     * What an order by the column that titles the records reads: a translated one's value in the language of the page.
+     * What an order by a related column, or by the one that titles the records, reads: a translated one's value in the
+     * language, by default that of the page.
      *
      * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $title
      * @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>
      */
-    public static function inLanguage(ModelColumn|RelatedColumn $title): ModelColumn|RelatedColumn
+    public static function inLanguage(ModelColumn|RelatedColumn $title, ?string $locale = null): ModelColumn|RelatedColumn
     {
         $translations = Translations::current();
-        $shown = $translations->shown();
-        $model = $title instanceof RelatedColumn ? $title->holder() : new ($title->model());
+        $locale ??= $translations->shown();
 
-        return $shown !== null && $translations->translates($model, $title->name()) ? $title->inLocale($shown) : $title;
+        return $locale !== null && $translations->translates($title->holder(), $title->name()) ? $title->inLocale($locale) : $title;
     }
 
     /**
@@ -130,14 +139,7 @@ final class ListTable
      */
     private function read(array $columns, ?string $locale): array
     {
-        if ($locale === null) {
-            return $columns;
-        }
-        $locales = Translations::current()->searched($locale);
-
-        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
-            ? array_map(fn (string $locale): ModelColumn => $column->inLocale($locale), $locales)
-            : [$column], $columns));
+        return self::searchedAs($columns, $locale, fn (ModelColumn $column): bool => $locale !== null && $this->translates($column));
     }
 
     /** @param ModelColumn<Model, mixed> $column */

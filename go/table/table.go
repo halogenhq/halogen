@@ -959,7 +959,7 @@ func list(table *bind.Table, column bound) error {
 	}
 	switch {
 	case shown.related != nil:
-		if column.base.Sortable && table.Cursor && shown.related.Nullable {
+		if column.base.Sortable && table.Cursor && (shown.related.Nullable || bind.IsLocaleMap(shown.field.Type)) {
 			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, which may hold NULL: leave it unsortable, or page by number", name)
 		}
 		if table.Related == nil {

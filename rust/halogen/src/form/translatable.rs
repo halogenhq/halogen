@@ -268,6 +268,16 @@ pub(crate) fn text_in(driver: &dyn TranslationDriver, locales: &Map<String, Valu
         .unwrap_or_default()
 }
 
+/// What shows of `held`, the values by locale of a related record's translated column, or of each of a list of them:
+/// their [`text_in`], or `null` without one.
+pub(crate) fn related_text(driver: &dyn TranslationDriver, held: Value) -> Value {
+    match held {
+        Value::Object(locales) => Some(text_in(driver, &locales)).filter(|text| !text.is_empty()).into(),
+        Value::Array(several) => several.into_iter().map(|held| related_text(driver, held)).collect(),
+        held => held,
+    }
+}
+
 fn shown_or_own() -> String {
     shown().unwrap_or_else(i18n::locale)
 }

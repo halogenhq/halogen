@@ -777,36 +777,35 @@ func (t *Table) Searched() Searched {
 func (t *Table) Showing(ctx context.Context, rows func(column RelatedColumn) *db.Query) *Table {
 	shown := *t
 	shown.shownRows = rows
-	shown.SearchRelated = shown.Shown(t.SearchRelated)
+	shown.SearchRelated = shown.Shown(ctx, t.SearchRelated)
 	shown.Individual = maps.Clone(t.Individual)
 	for name, searched := range shown.Individual {
-		searched.Related = shown.Shown(searched.Related)
+		searched.Related = shown.Shown(ctx, searched.Related)
 		shown.Individual[name] = searched
 	}
 	shown.Related = maps.Clone(t.Related)
 	for name, column := range shown.Related {
-		column.Rows = rows(column)
-		shown.Related[name] = column
+		shown.Related[name] = shown.Shown(ctx, []RelatedColumn{column})[0]
 	}
 	shown.Groups = slices.Clone(t.Groups)
 	for i, group := range shown.Groups {
 		if group.Related != nil {
-			related := shown.Shown([]RelatedColumn{*group.Related})[0]
-			related.Translated = len(TranslatedColumns(ctx, reflect.New(related.Model).Interface(), []string{related.Column})) > 0
-			shown.Groups[i].Related = &related
+			shown.Groups[i].Related = &shown.Shown(ctx, []RelatedColumn{*group.Related})[0]
 		}
 	}
 
 	return &shown
 }
 
-// Shown returns columns kept to the related records that the list shows.
-func (t *Table) Shown(columns []RelatedColumn) []RelatedColumn {
+// Shown returns columns kept to the related records that the list shows,
+// each with whether the panel's driver on ctx translates it.
+func (t *Table) Shown(ctx context.Context, columns []RelatedColumn) []RelatedColumn {
 	columns = slices.Clone(columns)
-	if t.shownRows != nil {
-		for i, column := range columns {
+	for i, column := range columns {
+		if t.shownRows != nil {
 			columns[i].Rows = t.shownRows(column)
 		}
+		columns[i].Translated = translatesColumn(ctx, column.Model, column.Column)
 	}
 
 	return columns
@@ -818,8 +817,10 @@ func (t *Table) constraintsShown(constraints []Constraint) []Constraint {
 	for i, constraint := range constraints {
 		if constraint.Related != nil {
 			constraints[i].Related = nil
-			if related := t.Shown([]RelatedColumn{*constraint.Related})[0]; related.Rows != nil {
-				constraints[i].Related = &related
+			if related := *constraint.Related; t.shownRows != nil {
+				if related.Rows = t.shownRows(related); related.Rows != nil {
+					constraints[i].Related = &related
+				}
 			}
 		}
 		constraints[i].Groups = slices.Clone(constraint.Groups)

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"go.laravel.com/db"
-
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/richtext"
@@ -391,7 +389,7 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	}
 	if e.translatable {
 		b.entry.Translatable = true
-		if !isLocaleMap(b.field) {
+		if !bind.IsLocaleMap(b.field) {
 			formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry is Translatable, which shows a value of a JSON map of content locales: make its field a db.JSON[any], or drop Translatable", b.entry.Name))
 		}
 	}
@@ -443,13 +441,4 @@ func attached(ctx context.Context, storage files.Storage, content string) (strin
 	}
 
 	return richtext.ShowAttachments(content, func(path string) (string, error) { return storage.URL(ctx, path) })
-}
-
-// A translatable entry's field: a JSON map of content locales.
-func isLocaleMap(t reflect.Type) bool {
-	if t != nil && t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-
-	return t == reflect.TypeFor[db.JSON[any]]()
 }

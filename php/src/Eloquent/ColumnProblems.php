@@ -12,6 +12,7 @@ use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\I18n\Translations;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
@@ -138,6 +139,21 @@ final readonly class ColumnProblems
         if ($column !== null && ! $column['nullable'] && ! $field->isTranslatable() && $field->mayWriteNull()) {
             $this->check->problems[] = "{$at} may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.";
         }
+    }
+
+    /**
+     * As `column()`, for a column of a related record, which gives a translated one as text.
+     *
+     * @param  list<ValueKind>  $accepted
+     */
+    public function relatedColumn(string $at, Model $holder, string $name, array $accepted): void
+    {
+        $this->column($at, $holder, $name, in_array(ValueKind::Text, $accepted, true) && $this->isTranslated($holder, $name) ? [...$accepted, ValueKind::Json] : $accepted);
+    }
+
+    public function isTranslated(Model $model, string $column): bool
+    {
+        return Translations::of($this->check->panel)->translates($model, $column);
     }
 
     /** @param class-string|null $relation */

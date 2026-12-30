@@ -23,7 +23,7 @@ use super::record_files::Table;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
-use crate::form::translatable::title_locale;
+use crate::form::translatable::{searched_locales, title_locale};
 use crate::model_column::RelationValue;
 use crate::model_database::{connection_of, text_matches, translation};
 use crate::resource::attributes::attribute_of;
@@ -650,7 +650,7 @@ impl ModelFacts {
                 let value = if Self::hides(record, column, related) {
                     Value::Null
                 } else {
-                    column.read(record)?
+                    related.text(column.key(), column.read(record)?)
                 };
                 Ok((column.key().to_owned(), value))
             })
@@ -850,10 +850,11 @@ impl ModelFacts {
         Ok(term.order(driver, query))
     }
 
-    // The condition that the translatable column `name` holds text with `term` at `place` in one of `locales`.
+    // The condition that the translatable column `column`, as a query names it, holds text with `term` at `place` in one
+    // of `locales`.
     pub(crate) fn translation_matches(
         &self,
-        name: &str,
+        column: &str,
         locales: &[String],
         term: &str,
         folded: bool,
@@ -862,7 +863,7 @@ impl ModelFacts {
         let matches = locales
             .iter()
             .map(|locale| {
-                let text = translation(&self.qualified(name), locale);
+                let text = translation(column, locale);
                 self.text_matches(text, term, folded, SearchMode::Contains, place)
             })
             .collect::<laravel::Result<Vec<_>>>()?;
@@ -887,12 +888,15 @@ impl ModelFacts {
         related: &ShownRelated,
     ) -> laravel::Result<Option<Condition>> {
         if let Some((_, relation, column)) = self.related_column(name) {
-            if !column.is_text() {
-                return Ok(None);
-            }
             // Named alone, which the related model's query reads from its own table, even when the relation relates the
             // model's table to itself.
-            let mut matches = self.text_matches(col(column.name()), term, folded, mode, Place::Within)?;
+            let mut matches = if related.translates(name) {
+                self.translation_matches(column.name(), &searched_locales().await, term, folded, Place::Within)?
+            } else if column.is_text() {
+                self.text_matches(col(column.name()), term, folded, mode, Place::Within)?
+            } else {
+                return Ok(None);
+            };
             if let Some(shown) = related.shown(relation.name()) {
                 matches &= shown;
             }

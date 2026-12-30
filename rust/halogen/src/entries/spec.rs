@@ -258,24 +258,41 @@ pub(crate) fn entry_states<'a>(
     Ok(states)
 }
 
-// A translatable entry shows `record`'s value in the request's content locale.
+// A translatable entry shows `record`'s value in the request's content locale, and a relationship entry the related
+// records' values of a column that the panel's driver translates.
 pub(crate) async fn translate_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     record: &ErasedRecord<'_>,
     states: &mut schema::EntryStates,
 ) -> laravel::Result<()> {
-    let names: Vec<&str> = entries
+    let entries: Vec<&EntryBase> = entries
         .into_iter()
-        .filter(|entry| entry.base().is_translatable())
-        .map(|entry| entry.base().name())
+        .map(EntrySpec::base)
+        .filter(|entry| entry.translatable || entry.related.is_some())
         .collect();
-    if names.is_empty() {
+    if entries.is_empty() {
         return Ok(());
     }
-    match translatable::shown_in().await {
-        Some((driver, locale)) => translatable::translate(&mut states.values, record, &names, &*driver, &locale),
-        None => Ok(()),
+    let Some((driver, locale)) = translatable::shown_in().await else {
+        return Ok(());
+    };
+    for entry in &entries {
+        if let Some((model, column)) = entry.related
+            && driver.is_translatable(model, column)
+            && let Some(value) = states.values.get_mut(entry.name)
+        {
+            *value = translatable::related_text(&*driver, value.take());
+            if let Value::Array(texts) = value {
+                texts.retain(|text| !text.is_null());
+            }
+        }
     }
+    let names: Vec<&str> = entries
+        .iter()
+        .filter(|entry| entry.translatable)
+        .map(|entry| entry.name)
+        .collect();
+    translatable::translate(&mut states.values, record, &names, &*driver, &locale)
 }
 
 tokio::task_local! {
@@ -389,6 +406,8 @@ pub struct EntryBase {
     state: Option<RecordFn<Value>>,
     suffix: Option<ShownAction>,
     translatable: bool,
+    // The related model's column that a relationship entry shows.
+    related: Option<(TypeId, &'static str)>,
     // Whether an expression over a form's values shows or hides a layout that holds it.
     conditional: bool,
 }
@@ -426,12 +445,17 @@ impl EntryBase {
             state: None,
             suffix: None,
             translatable: false,
+            related: None,
             conditional: false,
         }
     }
 
     pub(crate) fn set_translatable(&mut self) {
         self.translatable = true;
+    }
+
+    pub(super) fn set_related(&mut self, model: TypeId, column: &'static str) {
+        self.related = Some((model, column));
     }
 
     pub(crate) fn is_translatable(&self) -> bool {

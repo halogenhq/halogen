@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A column or an entry that shows a translated column of a related record shows the language of the page or the fallback, in place of the stored JSON, and the list sorts and searches by that text. A partition by such a column in PHP names its groups the same way.'
+time: 2026-12-30T16:00:00+07:00

@@ -73,6 +73,7 @@ pub(super) type RelatedItems = Arc<dyn for<'a> Fn(&'a ErasedRecord<'_>) -> Box<d
 
 enum Kind {
     Column {
+        model: TypeId,
         column: &'static str,
         key: &'static str,
         related: RecordFn<Value>,
@@ -109,6 +110,7 @@ impl<M: 'static> EntryRelation<M> {
         C: ModelColumn<<M as HasRelation<R>>::Related>,
     {
         Self::of::<R>(Kind::Column {
+            model: TypeId::of::<<M as HasRelation<R>>::Related>(),
             column: column.name(),
             key,
             related: RecordFn::new(related),
@@ -153,6 +155,7 @@ impl<M: 'static> EntryRelation<M> {
 
 /// A column of a relation's records, as [`EntryRelation::column`] gives it.
 pub(super) struct RelatedColumn {
+    pub(super) model: TypeId,
     pub(super) key: &'static str,
     pub(super) related: RecordFn<Value>,
     pub(super) relates_one: bool,
@@ -161,11 +164,13 @@ pub(super) struct RelatedColumn {
 pub(super) fn related_column(relations: &[EntryRelationSpec], relation: TypeId, column: &str) -> Option<RelatedColumn> {
     relations.iter().find_map(|known| match &known.kind {
         Kind::Column {
+            model,
             column: name,
             key,
             related,
             relates_one,
         } if known.relation == relation && *name == column => Some(RelatedColumn {
+            model: *model,
             key,
             related: related.clone(),
             relates_one: *relates_one,

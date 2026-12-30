@@ -210,7 +210,7 @@ final readonly class Palette
             return [];
         }
         // That a search finds a record tells what the column holds.
-        $columns = ListTable::inLanguages($this->tables->open($resource, $declared->columns), $resource);
+        $columns = ListTable::inLanguages($this->tables->open($resource, $declared->columns));
         $terms = $this->terms($declared, $search);
         if ($columns === [] || $terms === []) {
             return [];

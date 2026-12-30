@@ -178,14 +178,11 @@ func (g Group) title(ctx context.Context, writer *wire.Writer, record any, value
 		return &key, nil
 	}
 	if translations, ok := TranslationsOf(ctx); ok && g.Related.Translated {
-		related, err := g.Related.of(record)
-		if err != nil {
-			return nil, err
-		}
-		if title := translatedTitle(ctx, translations, related.Interface(), g.Related.Column); title != "" {
+		shown, err := g.Related.translation(ctx, translations, record)
+		if title, ok := shown.(string); ok {
 			return &title, nil
 		}
-		return nil, nil
+		return nil, err
 	}
 	related, err := writer.Related(record, g.Related.Relation, g.Related.Column)
 	if err != nil {

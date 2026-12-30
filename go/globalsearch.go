@@ -105,7 +105,7 @@ func searchedRelation(probe *bind.Probe, ptr any) (bind.RelatedColumn, bool, err
 	if err != nil {
 		return bind.RelatedColumn{}, true, err
 	}
-	if bind.ValueType(field.Type).Kind() != reflect.String {
+	if bind.ValueType(field.Type).Kind() != reflect.String && !bind.IsLocaleMap(field.Type) {
 		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks in text, but the %s column of %s is a %s", name, relation.Name, field.Type)
 	}
 	column, err := probe.RelatedColumnOf(relation, name)
@@ -266,7 +266,7 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 	s := &r.search
 	searched := *list
 	searched.Searchable = slices.DeleteFunc(slices.Clone(s.columns), func(name string) bool { return slices.Contains(hidden, name) })
-	searched.SearchRelated = slices.DeleteFunc(list.Shown(s.related), func(c bind.RelatedColumn) bool {
+	searched.SearchRelated = slices.DeleteFunc(list.Shown(ctx, s.related), func(c bind.RelatedColumn) bool {
 		return slices.Contains(hidden, c.Name()) || r.keptOut(ctx).Holds(c.Name())
 	})
 	searched.Translatable = bind.TranslatedColumns(ctx, r.model.New(), searched.Searchable)

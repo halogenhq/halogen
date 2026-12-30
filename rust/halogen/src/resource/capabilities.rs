@@ -471,6 +471,13 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
+    /// The columns of related records that the resource's cursor-paginated tables sort by and that hold
+    /// no NULL, each by the name that the table gives it, with the related model and its column, which
+    /// the boot checks against the panel's translation driver.
+    fn related_cursor_sorts(&self) -> Vec<(&'static str, TypeId, &'static str)> {
+        Vec::new()
+    }
+
     /// What a row of the resource's list expands to, if anything.
     fn expansion(&self) -> Option<&InfolistSpec> {
         None

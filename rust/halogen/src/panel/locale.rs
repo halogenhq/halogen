@@ -410,6 +410,20 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
                     required_locales: &[],
                 }),
         );
+        if let Some(driver) = &panel.localization.translation_driver {
+            let sorts = resource.schema().related_cursor_sorts().into_iter();
+            problems.extend(
+                sorts
+                    .filter(|(_, model, column)| driver.is_translatable(*model, column))
+                    .map(|(name, ..)| {
+                        format!(
+                            "`{slug}` can't sort by `{name}`: a cursor-paginated table can't sort by a translated \
+                             column, which holds NULL in a locale without a value. Remove `sortable()`, or paginate by \
+                             number"
+                        )
+                    }),
+            );
+        }
     }
     problems.extend(translatable::problems(
         &panel.localization.content_locales,

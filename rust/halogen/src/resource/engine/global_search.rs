@@ -5,7 +5,7 @@ use super::model::ModelFacts;
 use super::order::ShownRelated;
 use super::query::ModelQuery;
 use super::search::{found_by_engine, trashed_scope};
-use crate::form::translatable::searched_locales;
+use crate::form::translatable::{searched_locales, title_locale};
 use crate::global_search::{GlobalSearch, GlobalSearchColumn};
 use crate::resource::BoxFuture;
 use crate::table::search::Place;
@@ -48,20 +48,19 @@ pub fn global_searched<'a>(
                 let folded = table.is_search_folded(name);
                 if model.is_translated(name).await {
                     let locales = searched_locales().await;
-                    conditions.push(model.translation_matches(name, &locales, term, folded, Place::Within)?);
+                    conditions.push(model.translation_matches(
+                        &model.qualified(name),
+                        &locales,
+                        term,
+                        folded,
+                        Place::Within,
+                    )?);
                     continue;
                 }
                 conditions.extend(model.search_condition(name, term, folded, term_mode, rows).await?);
             }
             for column in &related {
-                if let Some(name) = column.relation()
-                    && let Some(relation) = model.relation(name)
-                    && model.is_related_text(name, column.name())
-                {
-                    let folded = table.is_search_folded(&column.table_name());
-                    let matches = model.text_matches(db::col(column.name()), term, folded, term_mode, Place::Within)?;
-                    conditions.push(relation.relates(among(matches, rows, name)));
-                }
+                conditions.extend(held_by_related(model, table, column, term, Place::Within, rows).await?);
             }
             elsewhere.push(conditions);
         }
@@ -147,6 +146,30 @@ fn among(matches: Condition, rows: &ShownRelated, relation: &str) -> Condition {
     }
 }
 
+// The condition that a related record, of those that `rows` leaves, holds `phrase` at `place` in its column `column`, or
+// `None` when the column holds no text.
+async fn held_by_related(
+    model: &ModelFacts,
+    table: &TableSpec,
+    column: &GlobalSearchColumn,
+    phrase: &str,
+    place: Place,
+    rows: &ShownRelated,
+) -> laravel::Result<Option<Condition>> {
+    let (name, folded) = (column.name(), table.is_search_folded(&column.table_name()));
+    let Some(relation) = column.relation().and_then(|relation| model.relation(relation)) else {
+        return Ok(None);
+    };
+    let matches = if title_locale(relation.related.into(), name).await.is_some() {
+        model.translation_matches(name, &searched_locales().await, phrase, folded, place)?
+    } else if model.is_related_text(relation.name(), name) {
+        model.text_matches(db::col(name), phrase, folded, term_mode(table), place)?
+    } else {
+        return Ok(None);
+    };
+    Ok(Some(relation.relates(among(matches, rows, relation.name()))))
+}
+
 // The condition that one of `columns` holds `phrase` at `place`.
 async fn held(
     model: &ModelFacts,
@@ -162,19 +185,18 @@ async fn held(
         let name = column.name();
         let folded = table.is_search_folded(&column.table_name());
         match column.relation() {
-            Some(relation) => {
-                if let Some(fact) = model.relation(relation)
-                    && model.is_related_text(relation, name)
-                {
-                    let matches = model.text_matches(db::col(name), phrase, folded, mode, place)?;
-                    conditions.push(fact.relates(among(matches, rows, relation)));
-                }
-            }
+            Some(_) => conditions.extend(held_by_related(model, table, column, phrase, place, rows).await?),
             None if model.is_text_column(name) => {
                 conditions.push(model.text_matches(model.column(name), phrase, folded, mode, place)?);
             }
             None if model.is_translated(name).await => {
-                conditions.push(model.translation_matches(name, &searched_locales().await, phrase, folded, place)?);
+                conditions.push(model.translation_matches(
+                    &model.qualified(name),
+                    &searched_locales().await,
+                    phrase,
+                    folded,
+                    place,
+                )?);
             }
             None => {}
         }

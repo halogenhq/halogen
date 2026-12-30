@@ -25,6 +25,7 @@ use Halogen\Tests\Fixtures\Lexicon\SummarizedTermResource;
 use Halogen\Tests\Fixtures\Lexicon\Term;
 use Halogen\Tests\Fixtures\Lexicon\TermResource;
 use Halogen\Tests\Fixtures\Lexicon\TermTranslations;
+use Halogen\Widgets\Partition;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -548,4 +549,70 @@ it('groups the records by a related one in the order of its translated title', f
     }
 
     expect(data_get(wire(propsOf(get('/lexicon/terms?group=main__summary&locale=vi'), 'ResourcesIndexProps')), 'groups.*.title'))->toBe(['anh', 'Zebra', 'Beta', null]);
+});
+
+it('shows, sorts and searches a translated column of a related record', function () {
+    $resource = new class extends TermResource
+    {
+        public function slug(): string
+        {
+            return 'terms';
+        }
+
+        public function table(Columns $term): Table
+        {
+            return Table::make([
+                TextColumn::make($term->name),
+                TextColumn::relationship($term->main->summary)->sortable()->searchable()->searchableIndividually(), // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+                TextColumn::relationship($term->variants->summary)->searchable(), // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+            ]);
+        }
+
+        public function infolist(Columns $term): Infolist
+        {
+            return Infolist::make([
+                TextEntry::relationship($term->main->summary), // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+                TextEntry::relationship($term->variants->summary), // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+            ]);
+        }
+
+        public function globalSearch(Columns $term): GlobalSearch
+        {
+            return GlobalSearch::make([$term->main->summary]);
+        }
+    };
+    lexicon(resource: $resource::class);
+    $names = [];
+    foreach (['One' => ['en' => 'Alpha', 'vi' => 'Zebra'], 'Two' => ['en' => 'Zulu', 'vi' => 'bộ', 'fr' => 'Trait'], 'Three' => ['en' => 'Beta']] as $name => $summary) {
+        $names[$name] = Term::query()->create(['name' => $name, 'summary' => ['vi' => "Gạch {$name}"], 'main_id' => newTerm("Main {$name}", $summary)->id]);
+    }
+    $terms = fn (string $query): array => array_column((array) data_get(wire(propsOf(get("/lexicon/terms?locale=vi{$query}"), 'ResourcesIndexProps')), 'records.data'), null, 'name');
+    $column = 'main__summary';
+
+    expect(array_column($terms("&sort={$column}"), $column, 'name'))->toMatchArray(['Two' => 'bộ', 'One' => 'Zebra', 'Three' => 'Beta'])
+        ->and(array_slice(array_keys($terms("&sort={$column}")), 0, 2))->toBe(['Two', 'One'])
+        ->and(array_slice(array_keys($terms("&sort=-{$column}")), 0, 2))->toBe(['One', 'Two'])
+        ->and(array_keys($terms("&search_columns[{$column}]=ZEB")))->toBe(['One'])
+        ->and(array_keys($terms("&search_columns[{$column}]=beta")))->toBe(['Three'])
+        ->and(array_keys($terms("&search_columns[{$column}]=trait")))->toBe([])
+        ->and(array_keys($terms('&search=zebra')))->toBe(['One'])
+        ->and(array_keys($terms('&search=two')))->toBe(['Main Two'])
+        ->and($terms('')['Main Two']['variants__summary'] ?? null)->toBe(['Gạch Two'])
+        ->and(data_get(wire(propsOf(get("/lexicon/terms/{$names['Three']->id}?locale=vi"), 'ResourcesViewProps')), "record.{$column}"))->toBe('Beta')
+        ->and(getJson('/lexicon/global-search?search=beta&locale=vi')->assertOk()->json('0.results.*.title'))->toBe(['Three'])
+        ->and(lexiconFaults(null, 'checked', $resource::class))->not->toContain('holds JSON')
+        ->and(lexiconFaults(null, 'selects', SummarizedTermResource::class))->not->toContain('holds JSON');
+});
+
+it('labels the groups of a partition in the language of the page', function () {
+    lexicon(resource: SummarizedTermResource::class);
+    foreach ([['en' => 'Alpha', 'vi' => 'Zebra'], ['en' => 'Zulu', 'vi' => 'bộ'], ['en' => 'Beta'], ['fr' => 'Trait']] as $summary) {
+        Term::query()->create(['name' => 'Variant', 'main_id' => newTerm('Main', $summary)->id]);
+    }
+    request()->query->set('locale', 'vi');
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('lexicon'));
+
+    $values = Partition::by(Term::query(), (new Columns(Term::class))->main->summary)->count(); // @phpstan-ignore argument.type (the fixture casts the translations to an array)
+    expect(array_column($values, 'label'))->toBe(['bộ', 'Zebra', 'Beta', ''])
+        ->and(array_column($values, 'value'))->toEqual([1, 1, 1, 1]);
 });

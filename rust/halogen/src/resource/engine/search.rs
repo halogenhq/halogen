@@ -144,7 +144,13 @@ async fn term_conditions(
         if table.is_translatable(name) {
             let locales = crate::form::translatable::searched_locales().await;
             if !locales.is_empty() {
-                conditions.push(model.translation_matches(name, &locales, term, folded, Place::Within)?);
+                conditions.push(model.translation_matches(
+                    &model.qualified(name),
+                    &locales,
+                    term,
+                    folded,
+                    Place::Within,
+                )?);
             }
             continue;
         }

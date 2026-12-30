@@ -169,8 +169,11 @@ func columnTerms(d db.Dialect, column string, o ordering, descending bool) []ord
 // A record that relates none has no value, as one whose related record has none. The join is a left one even over a
 // foreign key that is never null: no model says whether a constraint holds the key to a record, and an inner join would
 // drop the records whose key points nowhere.
-func relatedTerms(d db.Dialect, column RelatedColumn, o ordering, descending bool) []orderTerm {
+func relatedTerms(d db.Dialect, column RelatedColumn, locale string, o ordering, descending bool) []orderTerm {
 	join := column.join()
+	if column.Translated {
+		return join.read(translationTerms(d, join.alias+"."+relatedValue, locale, o, descending))
+	}
 	sql := d.Quote(join.alias + "." + relatedValue)
 	if o.text {
 		sql = dialect.Collate(d, sql, o.binary)
@@ -228,11 +231,8 @@ func (t *Table) groupTerms(d db.Dialect, group Group, locale string, descending 
 	}
 	if group.Related != nil {
 		join, o := group.Related.join(), t.relatedOrdering(group.Name, *group.Related)
-		if group.Related.Translated {
-			terms = append(terms, join.read(translationTerms(d, join.alias+"."+relatedValue, locale, o, descending))...)
-		} else {
-			terms = append(terms, relatedTerms(d, *group.Related, o, descending)...)
-		}
+		terms = append(terms, relatedTerms(d, *group.Related, locale, o, descending)...)
+
 		return append(terms, join.read([]orderTerm{{column: join.alias + "." + relatedKey, descending: descending, nullable: true}})...)
 	}
 
@@ -261,7 +261,7 @@ func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, locale string, t
 			join := related.join()
 			return join.read([]orderTerm{{column: join.alias + "." + relatedValue, descending: level.Descending}})
 		}
-		return relatedTerms(d, related, t.relatedOrdering(level.Name, related), level.Descending)
+		return relatedTerms(d, related, locale, t.relatedOrdering(level.Name, related), level.Descending)
 	}
 	columns, ok := t.SortBy[level.Name]
 	if !ok {

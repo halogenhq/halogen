@@ -296,9 +296,9 @@ type RelatedColumn struct {
 	// Text is whether the column holds text, which a sort compares in a
 	// collation.
 	Text bool
-	// Translated is whether the column titles a group and the panel's driver
-	// translates it, so that its value in the request's content locale
-	// titles and orders the group.
+	// Translated is whether the panel's driver translates the column, so
+	// that the list shows, orders and searches its value in the request's
+	// content locale.
 	Translated bool
 	// Nullable is whether a record may have no value of it: its own column
 	// or the foreign key may hold NULL.
@@ -401,10 +401,24 @@ const relatedAlias = "halogen_related"
 // of the list's c.ForeignKey, which reached returns: the related rows' keys through a belongs-to, the column that holds the list's record's key
 // through a has-one, a has-many or their polymorphic forms, and the join table's or the intermediate table's through a
 // many-to-many or a through relationship.
-func (c RelatedColumn) holding(d db.Dialect, word string) (*db.Query, string) {
-	clause, value := dialect.Contains(d, relatedAlias+"."+c.Column, word, !c.Exact)
+func (c RelatedColumn) holding(d db.Dialect, locales []string, word string) (*db.Query, string) {
+	clause, args := c.matches(d, relatedAlias+"."+c.Column, locales, word, dialect.Within)
 
-	return c.reached(d, c.shown().WhereRaw(clause, value))
+	return c.reached(d, c.shown().WhereRaw(clause, args...))
+}
+
+// The condition that column, which holds c's values, holds word at place: a translated one in one of locales.
+func (c RelatedColumn) matches(d db.Dialect, column string, locales []string, word string, place dialect.Place) (string, []any) {
+	if !c.Translated {
+		clause, value := dialect.Matches(d, column, word, !c.Exact, place)
+		return clause, []any{value}
+	}
+	clauses, args := make([]string, len(locales)), make([]any, len(locales))
+	for i, locale := range locales {
+		clauses[i], args[i] = dialect.MatchesText(d, dialect.JSONText(d, column, locale), word, !c.Exact, place)
+	}
+
+	return "(" + strings.Join(clauses, " or ") + ")", args
 }
 
 func (c RelatedColumn) shown() *db.Query {
@@ -852,10 +866,10 @@ const maxRelatedMatches = 1000
 // would be run again for each. The relationship's own scope applies to its options, not to the text that the list
 // shows, so the related table is read as the column reads it.
 func relatedMatches(ctx context.Context, searched Searched, word string) ([]match, error) {
-	d := db.From(ctx).Dialect()
+	d, locales := db.From(ctx).Dialect(), SearchedLocales(ctx)
 	var matches []match
 	for _, column := range searched.Related {
-		related, owner := column.holding(d, word)
+		related, owner := column.holding(d, locales, word)
 		values, err := related.Limit(maxRelatedMatches + 1).Pluck[any](ctx, owner)
 		if err != nil {
 			return nil, err
@@ -980,8 +994,8 @@ func (s Searched) closest(ctx context.Context, search string) []orderTerm {
 	}
 	either := func(place dialect.Place) string {
 		var clauses []string
-		add := func(clause string, value any) {
-			clauses, args = append(clauses, clause), append(args, value)
+		add := func(clause string, values ...any) {
+			clauses, args = append(clauses, clause), append(args, values...)
 		}
 		for _, name := range s.Columns {
 			if !slices.Contains(s.Translatable, name) {
@@ -993,7 +1007,8 @@ func (s Searched) closest(ctx context.Context, search string) []orderTerm {
 			}
 		}
 		for i, column := range s.Related {
-			add(dialect.Matches(d, joins[i].alias+"."+relatedValue, term, !column.Exact, place))
+			clause, values := column.matches(d, joins[i].alias+"."+relatedValue, SearchedLocales(ctx), term, place)
+			add(clause, values...)
 		}
 
 		return strings.Join(clauses, " or ")
