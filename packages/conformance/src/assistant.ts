@@ -332,10 +332,10 @@ export function runAssistant({ mount }: AssistantOptions): void {
                     ['columns', 'title, stage'],
                     ['search', 'Empty'],
                 ]);
-                const json = thread.getByLabelText('Details');
+                const json = thread.getByRole('group', { name: 'Details' });
                 expect(terms[0].compareDocumentPosition(json) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
                 expect(JSON.parse(json.textContent!)).toEqual(input);
-                const sent = await thread.findByLabelText('Sent to the AI');
+                const sent = await thread.findByRole('group', { name: 'Sent to the AI' });
                 expect(JSON.parse(sent.textContent!)).toEqual({ total: 2 });
                 expect(requests.at(-1)!.url).toBe(`${conversationsUrl}/c1/calls/t1`);
                 await scene.audit();
