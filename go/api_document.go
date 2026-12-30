@@ -314,7 +314,7 @@ func (d describedResource) read() map[string]any {
 
 func (d describedResource) file(places []string) map[string]any {
 	description := "The field that holds the file: `" + strings.Join(places, "`, `") + "`. A position from 0 follows a field that lists its files, as in `{field}.0`, and stands in place of `*`."
-	operation := d.withParameters(d.operation("files.read", "Download a file of one of the "+d.slug), pathParameter("key", "The record's key."), pathParameter("file", description))
+	operation := d.withParameters(d.operation(apiFiles+".read", "Download a file of one of the "+d.slug), pathParameter("key", "The record's key."), pathParameter("file", description))
 	answer := plainResponse("The file's bytes, in the type that its disk gives it.")
 	answer["content"] = map[string]any{"*/*": map[string]any{}}
 	operation["responses"] = responses(map[int]any{200: answer}, 401, 403, 404, 429)

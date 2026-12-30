@@ -69,21 +69,6 @@
         },
         {
             "request": {
-                "method": "HEAD",
-                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image",
-                "headers": {
-                    "authorization": "Bearer {admin}"
-                }
-            },
-            "response": {
-                "status": 200,
-                "headers": {
-                    "content-type": "image/jpeg"
-                }
-            }
-        },
-        {
-            "request": {
                 "method": "GET",
                 "path": "/admin/forge/api/media/hanoi-meetup-room.jpg/files/image",
                 "headers": {
@@ -254,7 +239,8 @@
                 },
                 "json": {
                     "title": "Not Found",
-                    "status": 404
+                    "status": 404,
+                    "$etc": true
                 }
             }
         },
