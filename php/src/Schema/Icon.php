@@ -144,6 +144,7 @@ enum Icon: string
     case BadgeInfo = 'badge-info';
     case BadgeJapaneseYen = 'badge-japanese-yen';
     case BadgeMinus = 'badge-minus';
+    case BadgeOff = 'badge-off';
     case BadgePercent = 'badge-percent';
     case BadgePlus = 'badge-plus';
     case BadgePoundSterling = 'badge-pound-sterling';
@@ -203,6 +204,7 @@ enum Icon: string
     case BetweenVerticalEnd = 'between-vertical-end';
     case BetweenVerticalStart = 'between-vertical-start';
     case BicepsFlexed = 'biceps-flexed';
+    case BigWave = 'big-wave';
     case Binary = 'binary';
     case Binoculars = 'binoculars';
     case Biohazard = 'biohazard';
@@ -320,7 +322,10 @@ enum Icon: string
     case CalendarChevronsRight = 'calendar-chevrons-right';
     case CalendarClock = 'calendar-clock';
     case CalendarCog = 'calendar-cog';
+    case CalendarDayFirst = 'calendar-day-first';
+    case CalendarDayLast = 'calendar-day-last';
     case CalendarDays = 'calendar-days';
+    case CalendarDot = 'calendar-dot';
     case CalendarFold = 'calendar-fold';
     case CalendarHeart = 'calendar-heart';
     case CalendarMinus = 'calendar-minus';
@@ -352,7 +357,9 @@ enum Icon: string
     case Car = 'car';
     case CarBattery = 'car-battery';
     case CarFront = 'car-front';
+    case CarPlug = 'car-plug';
     case CarTaxiFront = 'car-taxi-front';
+    case CarZap = 'car-zap';
     case Caravan = 'caravan';
     case CardSim = 'card-sim';
     case CaretsFromAxisDashedHorizontal = 'carets-from-axis-dashed-horizontal';
@@ -468,6 +475,7 @@ enum Icon: string
     case CircleDashedCheck = 'circle-dashed-check';
     case CircleDivide = 'circle-divide';
     case CircleDollarSign = 'circle-dollar-sign';
+    case CircleDollarSignOff = 'circle-dollar-sign-off';
     case CircleDot = 'circle-dot';
     case CircleDotDashed = 'circle-dot-dashed';
     case CircleEllipsis = 'circle-ellipsis';
@@ -521,12 +529,14 @@ enum Icon: string
     case CircleSlash = 'circle-slash';
     case CircleSlash2 = 'circle-slash-2';
     case CircleSmall = 'circle-small';
+    case CircleSmallOff = 'circle-small-off';
     case CircleSpeedLines = 'circle-speed-lines';
     case CircleStar = 'circle-star';
     case CircleStop = 'circle-stop';
     case CircleUser = 'circle-user';
     case CircleUserRound = 'circle-user-round';
     case CircleX = 'circle-x';
+    case CirclesSmall = 'circles-small';
     case CircuitBoard = 'circuit-board';
     case Citrus = 'citrus';
     case Clapperboard = 'clapperboard';
@@ -566,6 +576,7 @@ enum Icon: string
     case ClockExclamationPoint = 'clock-exclamation-point';
     case ClockFading = 'clock-fading';
     case ClockPlus = 'clock-plus';
+    case ClockX = 'clock-x';
     case ClosedCaption = 'closed-caption';
     case Cloud = 'cloud';
     case CloudBackup = 'cloud-backup';
@@ -712,6 +723,7 @@ enum Icon: string
     case Droplets = 'droplets';
     case Drum = 'drum';
     case Drumstick = 'drumstick';
+    case Duck = 'duck';
     case Dumbbell = 'dumbbell';
     case Ear = 'ear';
     case EarOff = 'ear-off';
@@ -721,6 +733,7 @@ enum Icon: string
     case EarthLock = 'earth-lock';
     case Eclipse = 'eclipse';
     case Egg = 'egg';
+    case EggCrack = 'egg-crack';
     case EggFried = 'egg-fried';
     case EggOff = 'egg-off';
     case EighthNote = 'eighth-note';
@@ -844,6 +857,7 @@ enum Icon: string
     case Folder = 'folder';
     case FolderArchive = 'folder-archive';
     case FolderBookmark = 'folder-bookmark';
+    case FolderBox = 'folder-box';
     case FolderCheck = 'folder-check';
     case FolderClock = 'folder-clock';
     case FolderClosed = 'folder-closed';
@@ -966,6 +980,7 @@ enum Icon: string
     case Ham = 'ham';
     case Hamburger = 'hamburger';
     case Hammer = 'hammer';
+    case HammerBallPeen = 'hammer-ball-peen';
     case Hand = 'hand';
     case HandCoins = 'hand-coins';
     case HandFist = 'hand-fist';
@@ -1023,6 +1038,7 @@ enum Icon: string
     case HouseArrowLeft = 'house-arrow-left';
     case HouseArrowRight = 'house-arrow-right';
     case HouseCog = 'house-cog';
+    case HouseCrackGround = 'house-crack-ground';
     case HouseHeart = 'house-heart';
     case HousePlug = 'house-plug';
     case HousePlus = 'house-plus';
@@ -1080,6 +1096,8 @@ enum Icon: string
     case Laptop = 'laptop';
     case LaptopMinimal = 'laptop-minimal';
     case LaptopMinimalCheck = 'laptop-minimal-check';
+    case LaptopMinimalOff = 'laptop-minimal-off';
+    case LaptopMinimalX = 'laptop-minimal-x';
     case Laser = 'laser';
     case Lasso = 'lasso';
     case LassoSelect = 'lasso-select';
@@ -1104,6 +1122,8 @@ enum Icon: string
     case LayoutTemplate = 'layout-template';
     case Leaf = 'leaf';
     case LeafyGreen = 'leafy-green';
+    case Leather = 'leather';
+    case LeatherOff = 'leather-off';
     case Lectern = 'lectern';
     case Lens = 'lens';
     case LensConcave = 'lens-concave';
@@ -1423,6 +1443,7 @@ enum Icon: string
     case PanelsTopLeft = 'panels-top-left';
     case PaperBag = 'paper-bag';
     case Paperclip = 'paperclip';
+    case Parallelogram = 'parallelogram';
     case Parasol = 'parasol';
     case Parentheses = 'parentheses';
     case Park = 'park';
@@ -1639,6 +1660,7 @@ enum Icon: string
     case SearchCheck = 'search-check';
     case SearchCode = 'search-code';
     case SearchExclamationPoint = 'search-exclamation-point';
+    case SearchPlus = 'search-plus';
     case SearchSlash = 'search-slash';
     case SearchSparkles = 'search-sparkles';
     case SearchX = 'search-x';
@@ -1663,6 +1685,7 @@ enum Icon: string
     case Shell = 'shell';
     case ShelvingUnit = 'shelving-unit';
     case Shield = 'shield';
+    case ShieldArrowRightEnter = 'shield-arrow-right-enter';
     case ShieldBan = 'shield-ban';
     case ShieldCheck = 'shield-check';
     case ShieldCog = 'shield-cog';
@@ -1941,6 +1964,7 @@ enum Icon: string
     case TableCellsMerge = 'table-cells-merge';
     case TableCellsSplit = 'table-cells-split';
     case TableColumnsSplit = 'table-columns-split';
+    case TableDictionary = 'table-dictionary';
     case TableOfContents = 'table-of-contents';
     case TableProperties = 'table-properties';
     case TableRowsSplit = 'table-rows-split';
@@ -1949,6 +1973,7 @@ enum Icon: string
     case TabletSmartphone = 'tablet-smartphone';
     case Tablets = 'tablets';
     case Tag = 'tag';
+    case TagCog = 'tag-cog';
     case TagPlus = 'tag-plus';
     case TagX = 'tag-x';
     case Tags = 'tags';
@@ -2040,6 +2065,7 @@ enum Icon: string
     case TriangleExclamationPoint = 'triangle-exclamation-point';
     case TriangleRight = 'triangle-right';
     case Trophy = 'trophy';
+    case Trowel = 'trowel';
     case Truck = 'truck';
     case TruckElectric = 'truck-electric';
     case TubeLotion = 'tube-lotion';
@@ -2065,6 +2091,7 @@ enum Icon: string
     case UsbCPort = 'usb-c-port';
     case User = 'user';
     case UserCheck = 'user-check';
+    case UserClock = 'user-clock';
     case UserCog = 'user-cog';
     case UserExclamationPoint = 'user-exclamation-point';
     case UserGroup = 'user-group';
@@ -2073,6 +2100,7 @@ enum Icon: string
     case UserMinus = 'user-minus';
     case UserPen = 'user-pen';
     case UserPlus = 'user-plus';
+    case UserQuestionMark = 'user-question-mark';
     case UserRound = 'user-round';
     case UserRoundArrowLeft = 'user-round-arrow-left';
     case UserRoundCheck = 'user-round-check';
@@ -2084,6 +2112,7 @@ enum Icon: string
     case UserRoundMinus = 'user-round-minus';
     case UserRoundPen = 'user-round-pen';
     case UserRoundPlus = 'user-round-plus';
+    case UserRoundQuestionMark = 'user-round-question-mark';
     case UserRoundSearch = 'user-round-search';
     case UserRoundShield = 'user-round-shield';
     case UserRoundStar = 'user-round-star';
@@ -2118,6 +2147,7 @@ enum Icon: string
     case Virus = 'virus';
     case VirusOff = 'virus-off';
     case Voicemail = 'voicemail';
+    case Volcano = 'volcano';
     case Volleyball = 'volleyball';
     case Volume = 'volume';
     case Volume1 = 'volume-1';
@@ -2131,6 +2161,7 @@ enum Icon: string
     case Wallpaper = 'wallpaper';
     case Wand = 'wand';
     case WandSparkles = 'wand-sparkles';
+    case Wardrobe = 'wardrobe';
     case Warehouse = 'warehouse';
     case WarehouseWaves = 'warehouse-waves';
     case WashingMachine = 'washing-machine';

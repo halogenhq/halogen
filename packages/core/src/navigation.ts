@@ -13,7 +13,8 @@ export function navigationPlace(panel: Pick<Panel, 'topNavigation' | 'withoutNav
 }
 
 // A pattern without a query leaves the page's out, since a list's link carries the one that the user left it with. A
-// star that ends a path after a segment's name keeps to that segment: `/admin/media*` misses `/admin/media-library`.
+// star that ends a path after a segment's name keeps to that segment: `/admin/media*` misses `/admin/media-library`. A
+// slash that ends the page's path says nothing.
 /** @internal */
 export function matches(pattern: string, url: string): boolean {
     const end = pattern.includes('?') ? /#/ : /[?#]/;
@@ -23,7 +24,8 @@ export function matches(pattern: string, url: string): boolean {
         .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
         .join('.*');
 
-    return new RegExp(`^${source}${segment ? '(?:/.*)?' : ''}$`).test(url.split(end, 1)[0] ?? '');
+    const page = (url.split(end, 1)[0] ?? '').replace(/^([^?]+)\/(?=\?|$)/, '$1');
+    return new RegExp(`^${source}${segment ? '(?:/.*)?' : ''}$`).test(page);
 }
 
 /** @internal */

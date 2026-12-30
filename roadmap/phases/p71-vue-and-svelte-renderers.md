@@ -61,7 +61,7 @@ What each stands on, with the newest release that was a week old on 2026-12-24 (
 | Rich text | `@tiptap/react` 3.35 | `@tiptap/vue-3` 3.35.2 | `@tiptap/core` 3.35.2, as TipTap documents for Svelte |
 | Calendar | `@fullcalendar/react` 7 | `@fullcalendar/vue3` 7.2.0 | no package: `fullcalendar` 7.2.0, its plain JavaScript one |
 | Charts | `recharts` 3 | `@unovis/vue` 1.8.1 | `layerchart` 2.17.0 |
-| Icons, at the version of `lucide-static` | `lucide-react` 1.89.0 | `@lucide/vue` 1.89.0 | `@lucide/svelte` 1.89.0 |
+| Icons, at the version of `lucide-static` | `lucide-react` 1.96.0 | `@lucide/vue` 1.96.0 | `@lucide/svelte` 1.96.0 |
 | Type check | `tsc` | `vue-tsc` 3.4.3 | `svelte-check` 4.8.1 |
 | Component tests | `@testing-library/react` | `@testing-library/vue` 8.1.0 | `@testing-library/svelte` 5.4.2 |
 

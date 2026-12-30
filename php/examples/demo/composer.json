@@ -48,7 +48,7 @@
         "halogen/tags": "dev-main",
         "halogen/translatable": "dev-main",
         "laravel/ai": "^1.7",
-        "laravel/framework": "^13.47",
+        "laravel/framework": "^13.49",
         "laravel/mcp": "^1.4",
         "laravel/reverb": "^1.15",
         "laravel/sanctum": "^4.5",

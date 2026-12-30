@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
+import { withEntryTitles } from '@halogenhq/core/activity';
+import { computed } from 'vue';
 import { ActivityChanges } from '@/components/activity-timeline';
 import { DataTable } from '@/components/table/data-table';
 import AppLayout from '@/layouts/app-layout.vue';
@@ -19,13 +21,14 @@ defineOptions({
     ],
 });
 const { resource, records, can, recordUrls, query } = defineProps<Props>();
+const entries = computed(() => withEntryTitles(records));
 const changesOf = (record: ResourceRecord) => (record.entry as ActivityEntry).changes;
 </script>
 
 <template>
     <DataTable
         :resource="resource"
-        :records="records"
+        :records="entries"
         :can="can"
         :record-urls="recordUrls"
         :query="query"

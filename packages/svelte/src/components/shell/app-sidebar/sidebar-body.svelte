@@ -49,7 +49,7 @@
 <!-- What scrolls under the brand and the tenant menu fades, and the focus lands below the fade. The
      rail scrolls nothing, where Chromium would keep the fade of the list as it was. -->
 <SidebarContent
-    class="scroll-pt-10 supports-[animation-timeline:scroll()]:scroll-fade-t group-data-[collapsible=icon]:animate-none"
+    class="scroll-pt-10 scroll-pb-1 supports-[animation-timeline:scroll()]:scroll-fade-t group-data-[collapsible=icon]:animate-none"
 >
     <RenderHook hook="sidebarNavStart" />
     <NavMain />

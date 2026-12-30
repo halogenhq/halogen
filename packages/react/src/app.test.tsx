@@ -227,6 +227,7 @@ describe("a host's page that doesn't render", () => {
 
     // As a member visits it.
     async function missingPage(name: string, assetModules: AssetModule[]) {
+        window.history.replaceState(null, '', '/admin/calendar');
         const props = {
             panel: { path: '/admin', locale: 'en', catalogUrl: english, navigation, assetModules },
             auth: { user: { name: 'Ada' } },

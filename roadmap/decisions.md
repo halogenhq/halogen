@@ -614,7 +614,7 @@ Why: Halogen's features don't wait for a Laravel release that has no date.
 
 ### D98: Halogen 0.7.0 ships on Laravel 0.5 with PHP, Vue and Svelte
 
-- **A Halogen minor names one major of Laravel PHP,** with the oldest minor that it runs on. It is 13.47 or a later 13 release from 0.7.0 on.
+- **A Halogen minor names one major of Laravel PHP,** with the oldest minor that it runs on. It is 13.47 or a later 13 release from 0.7.0 on, and 13.49 from 0.10.0 on, which fixes two ways around the validation of a file.
 - **The next Laravel release goes to the next Halogen minor,** as soon as Laravel tags it.
 
 Why: a minor of Laravel PHP doesn't break a host. Finished work doesn't wait for a date that Halogen doesn't set.

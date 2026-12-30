@@ -189,6 +189,10 @@ If the items of a JSON list have a password, the answer leaves it out and gives 
 If the items of a JSON list have a password, the answer leaves it out and gives each item a `_key`. To keep the passwords, send the list back with the keys. To clear one, send the item without its key and with `null` as the password. A list that would lose a password by mistake answers with a `422`.
 :::
 
+:::php
+A private file within an item of a list reads as `null`. To keep the files of related records, send the items back with their keys. The items of a JSON list have no key, so a list that would lose a file by mistake answers with a `422`. To remove a file, send `[]` in its place.
+:::
+
 If your form requires something a script can't send, such as a file, a `POST` answers with a `422` that names the field. Your team can still create the record in the panel.
 
 You may also send the version in `If-None-Match` when you read. If nothing changed, the answer is an empty `304`.

@@ -10,6 +10,7 @@ import {
 } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import {
+    columnSize,
     itemHeading,
     itemLabel,
     listAbilities,
@@ -302,7 +303,7 @@ function RepeaterTable({ component, can, children }: { component: Repeater; can:
                             </TableHead>
                         )}
                         {component.table?.map((column, index) => (
-                            <ColumnHead key={index} column={column} moves={can.buttons} />
+                            <ColumnHead key={index} column={column} style={columnSize(column, component, can)} />
                         ))}
                         <TableHead className="w-0">
                             <span className="sr-only">{t('table.actions.label')}</span>
@@ -319,17 +320,11 @@ const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'te
 
 const CONTROL_ROW = 'flex h-8 items-center';
 
-// The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than squeeze a
-// column's control. A column without one gives the row's menu of moves its place.
-function ColumnHead({ column, moves }: { column: RepeaterColumn; moves: boolean }) {
+function ColumnHead({ column, style }: { column: RepeaterColumn; style: CSSProperties }) {
     return (
         <TableHead
-            className={cn(
-                column.alignment && ALIGNMENTS[column.alignment],
-                column.wrapHeader && 'whitespace-normal',
-                !column.width && (moves ? 'min-w-40' : 'min-w-48'),
-            )}
-            style={column.width ? { width: column.width, minWidth: column.width } : undefined}
+            className={cn(column.alignment && ALIGNMENTS[column.alignment], column.wrapHeader && 'whitespace-normal')}
+            style={style}
         >
             <span className={cn(column.hiddenHeaderLabel && 'sr-only')}>{column.label}</span>
             {column.required && <RequiredMark />}

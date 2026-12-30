@@ -16,7 +16,7 @@
         "axe-core": "^4.14.1",
         "jsdom": "^31.3.0",
         "lit": "^3.3.3",
-        "lucide-static": "1.89.0",
+        "lucide-static": "1.96.0",
         "stylelint": "^18.2.0",
         "tailwindcss": "^4.3.5",
         "vite": "^8.4.4",

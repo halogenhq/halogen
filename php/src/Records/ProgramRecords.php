@@ -69,6 +69,7 @@ final readonly class ProgramRecords
         private RecordFiles $files,
         private RecordForm $form,
         private RecordWriter $writer,
+        private ItemFiles $itemFiles,
     ) {}
 
     public function find(Exposed $at, string $key): Model
@@ -444,7 +445,7 @@ final readonly class ProgramRecords
         $fields = $this->writable($at, $record);
         self::refuseUnknown($sent, array_keys($fields), $input === null ? '' : null);
 
-        return $sent;
+        return $this->itemFiles->received($record, array_values($fields), $sent);
     }
 
     /**
