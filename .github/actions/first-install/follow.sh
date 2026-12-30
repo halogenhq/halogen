@@ -135,7 +135,8 @@ after() {
     'rust quickstart: laravel make:halogen-resource '*)
       # The page answers "Everyone who may open the panel" to the command, which nobody does here.
       sed -i 's/^        false$/        true/' src/policies/product.rs
-      sed -i '/^#\[ignore = /d' tests/products_resource.rs
+      # A release up to 0.9 writes the test directly in `tests/`.
+      grep -rl '^#\[ignore = ' tests | xargs sed -i '/^#\[ignore = /d'
       ;;
     'go installation: go get halogenhq.dev/halogen@'*)
       edit console.New \

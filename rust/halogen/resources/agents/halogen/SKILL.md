@@ -94,7 +94,7 @@ Don't derive a method from a PHP one by changing its case. Look the concept up i
 ## Check the change
 
 1. `cargo check`. The compiler rejects wrong columns, missing policy methods and unknown hooks.
-2. The panel's boot test, `tests/panel_boots.rs`, which calls `halogen::testing::assert_panel_boots`. It lists every invalid combination, each with its fix.
+2. The panel's boot test, `tests/admin/panel_boots.rs`, which calls `halogen::testing::assert_panel_boots`. It lists every invalid combination, each with its fix.
 3. `assert_resource_smoke` for each resource that you touched, with a user for each role that should be refused. With tenants, `assert_tenant_isolation` too.
 4. A test of the behaviour that you changed, through `halogen::testing`'s helpers.
 5. `laravel halogen:doctor`, or the `doctor` tool, when the database or the deployment's configuration changed.

@@ -7,7 +7,7 @@ use laravel::time::Timestamp;
 
 use super::make_component::{ModuleBuild, imported_packages, vite_config};
 use super::model::Crate;
-use super::project::{Flags, Note, PANEL, Project, report};
+use super::project::{Flags, Note, PANEL, PanelModule, Project, report};
 use super::stub::Uses;
 use super::unreleased::Unreleased;
 use crate::renderer::PanelRenderer;
@@ -85,7 +85,7 @@ impl CrateOptions<'_> {
 
 /// Writes the plugin under the project at `base`, for `renderer` or, with `element`, as custom
 /// elements: in `src/admin/plugins/<name>.rs`, with its asset module in the `dist` directory beside
-/// it and `tests/<name>_plugin.rs`, which checks that it conforms with `renderer`, or with `as_crate`,
+/// it and `tests/admin/<name>_plugin.rs`, which checks that it conforms with `renderer`, or with `as_crate`,
 /// as the repository `packages/halogen-<name>`.
 pub(crate) fn make(
     base: &Path,
@@ -260,7 +260,7 @@ fn make_in_application(
     let krate = Crate::read(project.base);
     let user_module = krate.user_module();
     let file = format!("src/admin/plugins/{snake}.rs");
-    let test = format!("tests/{snake}_plugin.rs");
+    let test = project.test_file(&PanelModule::of(None), &format!("{snake}_plugin"));
     // The directory that the plugin embeds, by the path that `laravel::embed!` takes, from the crate's root.
     let dist = format!("src/admin/plugins/{snake}/dist");
     // The notice's props schema sits beside the host's components, where its types import it from.
@@ -306,6 +306,7 @@ fn make_in_application(
     let values = [&plugin.values()[..], &[("uses", uses.as_str()), ("user", "User")]].concat();
     project.write(&test, &project.render("plugin.test.rs.stub", &values))?;
     notes.push(Note::Done(format!("Created {test}.")));
+    project.declare_test(&test, &mut notes)?;
 
     project.export("src/admin/plugins/mod.rs", snake, &[name], &mut notes)?;
     let call = format!(".plugin::<plugins::{name}>()");
@@ -783,7 +784,7 @@ mod tests {
             "{admin}"
         );
         assert_eq!(
-            project.read("tests/redirects_plugin.rs"),
+            project.read("tests/admin/redirects_plugin.rs"),
             "//! The Redirects plugin conforms to the panel's plugin contract, which the panel's boot checks.\n\nuse \
              app::admin::plugins::Redirects;\nuse app::models::User;\nuse \
              halogen::testing::assert_plugin_conforms;\nuse support::renderer::Fixture;\n\n#[test]\nfn \
@@ -1366,7 +1367,7 @@ mod tests {
         // It conforms on the panel's renderer, as on any.
         assert!(
             project
-                .read("tests/link_checker_plugin.rs")
+                .read("tests/admin/link_checker_plugin.rs")
                 .contains("assert_plugin_conforms::<User, Fixture>(LinkChecker);")
         );
         assert!(!notes.iter().any(|note| matches!(note, Note::Warn(_))), "{notes:?}");
