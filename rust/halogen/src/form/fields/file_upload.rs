@@ -15,7 +15,7 @@ use laravel::validation::{self, InputValue, InvalidInput, Message, Rule, RuleErr
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::repeater::{item_fields, located};
+use super::repeater::{RelatedKey, item_fields, located};
 use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
@@ -48,7 +48,7 @@ pub enum FileVisibility {
 }
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct FileStorage {
+pub struct FileStorage {
     disk: Option<String>,
     visibility: Option<FileVisibility>,
 }
@@ -1465,7 +1465,7 @@ pub(crate) async fn store_files(
     let held = match record.and_then(Value::as_object) {
         Some(record) => {
             keep_unwritten(lists.clone(), record, values, keys, "", &mut kept).await?;
-            held_item_files(lists.iter().copied(), record).await?
+            held_item_files(lists.iter().copied(), record, &ViewableFiles::all()).await?
         }
         None => BTreeMap::new(),
     };
@@ -1554,6 +1554,7 @@ impl<'a> HeldFiles<'a> {
 async fn held_item_files<'a>(
     lists: impl IntoIterator<Item = &'a Field>,
     record: &'a Map<String, Value>,
+    viewable: &ViewableFiles,
 ) -> laravel::Result<BTreeMap<String, HeldFiles<'a>>> {
     let mut held: BTreeMap<String, HeldFiles<'a>> = BTreeMap::new();
     for item in item_fields(lists, record) {
@@ -1561,6 +1562,9 @@ async fn held_item_files<'a>(
         let (Some(upload), Some(value)) = (item.field.upload(), item.values.get(item.field.name())) else {
             continue;
         };
+        if !upload.storage.is_public() && !viewable.holds(item.related.as_ref()) {
+            continue;
+        }
         let files = held.entry(item.path).or_insert_with(|| HeldFiles::new(upload));
         files.add(value, item.values).await?;
     }
@@ -1622,7 +1626,7 @@ fn keep_unwritten<'a>(
                     Value::Array(vec![unwritten])
                 };
                 let one = Map::from_iter([(list.name().to_owned(), held)]);
-                for (field_path, held) in held_item_files([list], &one).await? {
+                for (field_path, held) in held_item_files([list], &one, &ViewableFiles::all()).await? {
                     kept.entry(format!("{path}{field_path}"))
                         .or_default()
                         .extend(held.paths);
@@ -1744,7 +1748,7 @@ pub(crate) async fn delete_record_files(files: Vec<&RecordFile>) -> Vec<&RecordF
 /// the attachments of its content.
 pub(crate) async fn record_files(form: &FormSpec, record: &Value) -> laravel::Result<Vec<RecordFile>> {
     let mut files = Vec::new();
-    for (field, HeldFiles { upload, paths, .. }) in held_files(form.fields(), record, true).await? {
+    for (field, HeldFiles { upload, paths, .. }) in held_files(form.fields(), record, &ViewableFiles::all()).await? {
         for path in paths {
             if let Some(name) = upload.stored_name(&path).map(str::to_owned) {
                 files.push(record_file(upload, &field, path, name));
@@ -1825,33 +1829,79 @@ fn paths(value: &Value) -> BTreeSet<&str> {
 async fn held_files<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     record: &'a Value,
-    can_view: bool,
+    viewable: &ViewableFiles,
 ) -> laravel::Result<BTreeMap<String, HeldFiles<'a>>> {
     let Some(record) = record.as_object() else {
         return Ok(BTreeMap::new());
     };
     let fields: Vec<&Field> = fields.into_iter().collect();
-    let mut held = held_item_files(fields.iter().copied(), record).await?;
+    let mut held = held_item_files(fields.iter().copied(), record, viewable).await?;
     for field in fields {
         if let (Some(upload), Some(value)) = (field.upload(), record.get(field.name())) {
+            if !upload.storage.is_public() && !viewable.holds(None) {
+                continue;
+            }
             let mut files = HeldFiles::new(upload);
             files.add(value, record).await?;
             held.insert(field.name().to_owned(), files);
         }
     }
-    held.retain(|_, files| !files.paths.is_empty() && (can_view || files.upload.storage.is_public()));
+    held.retain(|_, files| !files.paths.is_empty());
     Ok(held)
 }
 
-/// The URLs that show the files that `record` holds, by field and path. A private file has one only when the user
-/// `can_view` the record.
+/// Whose private files a page's form shows: those of its record, and those of each related record that a repeater or a
+/// layout edits.
+#[derive(Debug, Clone)]
+pub(crate) struct ViewableFiles {
+    record: bool,
+    related: Option<BTreeMap<RelatedKey, bool>>,
+}
+
+impl ViewableFiles {
+    /// Those of every record.
+    pub(crate) fn all() -> Self {
+        Self {
+            record: true,
+            related: None,
+        }
+    }
+
+    pub(crate) fn new(record: bool, related: BTreeMap<RelatedKey, bool>) -> Self {
+        Self {
+            record,
+            related: Some(related),
+        }
+    }
+
+    /// Whether the user may view the record of `related`, or with none the page's own.
+    pub(crate) fn holds(&self, related: Option<&RelatedKey>) -> bool {
+        match (&self.related, related) {
+            (Some(viewable), Some(record)) => viewable.get(record).copied().unwrap_or_default(),
+            _ => self.record,
+        }
+    }
+}
+
+pub(crate) fn holds_private_files(field: &Field) -> bool {
+    field.upload().is_some_and(|upload| !upload.storage.is_public())
+        || field.items().is_some_and(|items| {
+            items
+                .kinds()
+                .iter()
+                .any(|kind| kind.form.fields().any(holds_private_files))
+        })
+}
+
+/// The URLs that show the files that `record` holds, by field and path. A private file has one only when `viewable`
+/// holds the files of its record.
 pub(crate) async fn file_urls<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     record: &'a Value,
-    can_view: bool,
+    viewable: &ViewableFiles,
 ) -> laravel::Result<FileUrls> {
     let mut urls = FileUrls::default();
-    for (field, files) in held_files(fields, record, can_view).await? {
+    for (field, files) in held_files(fields, record, viewable).await? {
         let by_path = urls.0.entry(field).or_default();
         for path in files.paths {
             let url = files.upload.storage.url(&path).await?;
@@ -1866,10 +1916,10 @@ pub(crate) async fn file_urls<'a>(
 pub(crate) async fn download_urls<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     record: &'a Value,
-    can_view: bool,
+    viewable: &ViewableFiles,
 ) -> laravel::Result<FileUrls> {
     let mut urls = FileUrls::default();
-    for (field, files) in held_files(fields, record, can_view).await? {
+    for (field, files) in held_files(fields, record, viewable).await? {
         if !files.upload.downloadable {
             continue;
         }
@@ -1895,14 +1945,14 @@ pub(crate) fn opens_files(field: &Field) -> bool {
 pub(crate) async fn file_details<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     record: &'a Value,
-    can_view: bool,
+    viewable: &ViewableFiles,
 ) -> laravel::Result<Option<FileDetailsByPath>> {
     let fields: Vec<&Field> = fields.into_iter().collect();
     if !fields.iter().copied().any(opens_files) {
         return Ok(None);
     }
     let mut details = FileDetailsByPath::default();
-    for (field, files) in held_files(fields, record, can_view).await? {
+    for (field, files) in held_files(fields, record, viewable).await? {
         if !files.upload.openable {
             continue;
         }

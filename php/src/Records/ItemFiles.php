@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The private files of a list's items in what a program sends. A read gives each as null, so a null that comes back never
+ * The private files of a list's items in what a program sends. A read may give one as null, so a null that comes back never
  * removes one, and an empty list does.
  *
  * @internal
@@ -29,18 +29,21 @@ final readonly class ItemFiles
     /**
      * @param  list<Field>  $fields
      * @param  array<string, mixed>  $sent
+     * @param  bool  $isAddressed  Whether the program reads a file by its address.
      * @return array<string, mixed> With the file that each related record holds in place of its null.
      *
      * @throws ValidationException
      */
-    public function received(?Model $record, array $fields, array $sent): array
+    public function received(?Model $record, array $fields, array $sent, bool $isAddressed = false): array
     {
         $refused = [];
         if ($record?->exists === true) {
             $sent = $this->kept($record, $fields, $sent, '', $refused);
         }
         if ($refused !== []) {
-            throw ValidationException::withMessages(array_fill_keys($refused, 'A read gives a private file as `null`, so this write can\'t tell whether the item keeps its file. Send `[]` for an item without one, or change the list in the panel.'));
+            throw ValidationException::withMessages(array_fill_keys($refused, $isAddressed
+                ? 'A `null` doesn\'t tell whether the item keeps its file. Send the address that a read gives of the file to keep it, or `[]` for an item without one.'
+                : 'A read gives a private file as `null`, so this write can\'t tell whether the item keeps its file. Send `[]` for an item without one, or change the list in the panel.'));
         }
 
         return FormTree::map($fields, $sent, fn (FieldAt $at): array => $at->field instanceof FileUpload && $at->value === [] ? [$at->field->name() => $at->field->blank()] : []);

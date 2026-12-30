@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{
-    EntryPeek, EntryRelation, EntryRelationSpec, EntrySpec, PrivateFiles, ShownAction, SuffixAction, entry_states,
+    EntryPeek, EntryRelation, EntryRelationSpec, EntrySpec, ItemReader, ShownAction, SuffixAction, entry_states,
     resolve_states, translate_states,
 };
 use crate::action::ActionsSpec;
@@ -20,7 +20,7 @@ use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::panel_user::PanelUser;
 use crate::resource::unseen::Unseen;
-use crate::resource::{BoxFuture, ErasedRecord, RecordFn, Related};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn, Related, Resource};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, a layout that holds entries, or content such as a
@@ -886,7 +886,8 @@ impl InfolistSpec {
     }
 
     /// `record` as [`with_trends`](Self::with_trends) gives it, with the URL of the peek of each entry
-    /// that shows a related record which `user` may view.
+    /// that shows a related record which `user` may view, and whether they may view each of those whose private files
+    /// a repeatable entry shows, which asks the policy of a related resource once for each.
     ///
     /// # Errors
     ///
@@ -901,7 +902,33 @@ impl InfolistSpec {
         let (mut records, _) = self.with_trends(vec![record], section, user, related).await?;
         let record = records.remove(0);
         let peeks = self.peeks_of(&record, section, user, related).await?;
-        Ok(record.with_peeks(peeks))
+        let item_files = self.item_files_of(&record, section, user, related).await?;
+        Ok(record.with_peeks(peeks).with_item_files(item_files))
+    }
+
+    // Those of an entry whose related records have no resource in the panel show as the record's own.
+    async fn item_files_of<U: PanelUser>(
+        &self,
+        record: &ErasedRecord<'_>,
+        section: Option<&str>,
+        user: Option<&U>,
+        related: Related<'_, U>,
+    ) -> laravel::Result<BTreeMap<&'static str, Vec<bool>>> {
+        let mut item_files = BTreeMap::new();
+        for shown in self.all_entries().filter(|shown| shown.lazy == section) {
+            let (entry, name) = (shown.entry, shown.entry.base().name());
+            if entry.relation().is_none() || !entry.has_private_files() {
+                continue;
+            }
+            if let Some((_, resource)) = related.iter().find(|(relation, _)| *relation == name) {
+                let reader = RelatedReader {
+                    resource: *resource,
+                    user,
+                };
+                item_files.insert(name, entry.viewable_items(record, &reader).await?);
+            }
+        }
+        Ok(item_files)
     }
 
     async fn peeks_of<U: PanelUser>(
@@ -1054,9 +1081,20 @@ impl InfolistSpec {
             .collect();
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
         translate_states(entries.iter().copied(), record, &mut states).await?;
-        resolve_states(entries, &mut states, PrivateFiles::of(record)).await?;
+        resolve_states(entries, &mut states, record).await?;
         states.icon_nodes = self.value_icons(&states.values);
         Ok(states)
+    }
+}
+
+struct RelatedReader<'a, U> {
+    resource: &'a dyn Resource<U>,
+    user: Option<&'a U>,
+}
+
+impl<U: PanelUser> ItemReader for RelatedReader<'_, U> {
+    fn can_view<'a>(&'a self, item: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool> {
+        self.resource.authorization().can_view(self.user, item)
     }
 }
 

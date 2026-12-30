@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 
 use super::columns::image_column::resolve_image_urls;
 use super::{FilterValue, LazyStates, SortDirection, Table, TableSpec};
+use crate::entries::PrivateFiles;
 use crate::model_column::ModelColumn;
 use crate::resource::attributes::attributes_of;
 use crate::resource::{Abilities, ErasedRecord, TableQuery, UserTable, index_attributes};
@@ -282,7 +283,7 @@ pub(crate) async fn records_of<R: Row>(
         rows.push(values);
     }
     let mut records = source_page(rows, page.total, asked.page, asked.per_page, page_name)?;
-    resolve_image_urls(table, &mut records, R::KEY, can, false).await?;
+    resolve_image_urls(table, &mut records, R::KEY, can, PrivateFiles::Links).await?;
     table.render_values(&mut records);
     Ok(records)
 }

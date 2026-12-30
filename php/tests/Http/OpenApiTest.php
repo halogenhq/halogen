@@ -20,7 +20,7 @@ it('describes what the panel opens, the same for every token', function () {
     expect($document)->toEqual(openApi('feed'))
         ->and(partOf($document, 'openapi'))->toBe('3.1.0')
         ->and(partOf($document, 'servers', 0, 'url'))->toBe('http://localhost/feed/api')
-        ->and(membersOf($document, 'paths'))->toEqualCanonicalizing(['/posts', '/posts/{key}', '/papers', '/papers/{key}', '/users', '/users/{key}', '/comments', '/comments/{key}', '/links-readers', '/links-readers/{key}'])
+        ->and(membersOf($document, 'paths'))->toEqualCanonicalizing(['/posts', '/posts/{key}', '/papers', '/papers/{key}', '/papers/{key}/files/{file}', '/binders', '/binders/{key}', '/binders/{key}/files/{file}', '/users', '/users/{key}', '/comments', '/comments/{key}', '/links-readers', '/links-readers/{key}'])
         ->and(membersOf($document, 'paths', '/posts/{key}'))->toEqualCanonicalizing(['get', 'patch'])
         ->and(membersOf($document, 'paths', '/posts/{key}', 'patch', 'responses'))->toContain('200', '204', '412', '428')
         ->and(membersOf($document, 'paths', '/comments/{key}', 'patch', 'responses'))->not->toContain('428');
@@ -35,10 +35,18 @@ it('describes no field that the API withholds', function () {
         ->and($record('users'))->toContain('email')
         ->and($record('users'))->not->toContain('password')
         ->and($record('papers'))->toContain('title')
-        ->and($record('papers'))->not->toContain('cover')
         ->and($record('comments'))->toBe(['post_id', 'said'])
         ->and(membersOf($document, 'paths', '/papers', 'post', 'requestBody', 'content', 'application/json', 'schema', 'properties'))->toContain('title')
         ->and(membersOf($document, 'paths', '/papers', 'post', 'requestBody', 'content', 'application/json', 'schema', 'properties'))->not->toContain('cover');
+});
+
+it('describes a file as an address', function () {
+    $schema = fn (string $of, string $field): mixed => partOf(openApi('feed'), 'components', 'schemas', $of, 'properties', $field);
+
+    foreach (['papers.row', 'papers.record'] as $of) {
+        expect($schema($of, 'cover'))->toBe(['type' => ['string', 'null'], 'format' => 'uri'])
+            ->and($schema($of, 'scans'))->toBe(['type' => ['array', 'null'], 'items' => ['type' => 'string', 'format' => 'uri']]);
+    }
 });
 
 it('refers only to what it holds and names each operation once', function (string $panel) {

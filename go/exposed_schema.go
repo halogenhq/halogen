@@ -388,7 +388,11 @@ func (r *resource) describedRecords(exposure bind.Exposure) (row, record map[str
 	// A lens's rows hold the attributes of its own columns.
 	for _, list := range append([]*resource{r}, r.resolved.lensLists...) {
 		for _, name := range list.resolved.indexColumns {
-			describe(row, name, list.columnSchema(name))
+			described := list.columnSchema(name)
+			if slices.ContainsFunc(list.resolved.list.Images, func(image bind.ImageColumn) bool { return image.Name == name }) {
+				described = addressSchema(described)
+			}
+			describe(row, name, described)
 		}
 	}
 	for _, name := range r.namingColumns() {
@@ -406,12 +410,21 @@ func (r *resource) describedRecords(exposure bind.Exposure) (row, record map[str
 			if input.Format != nil && input.Wire == nil {
 				described = map[string]any{}
 			}
+			if holdsFiles(input) {
+				described = addressSchema(described)
+			}
 			describe(record, input.Field.Column, described)
 		}
 	}
 	for _, entry := range entries {
 		if entry.Lazy == "" && !entry.IsHiddenOn(schema.OperationView) {
-			describe(record, entry.Name, entrySchema(entry))
+			described := entrySchema(entry)
+			if entry.Files != nil && described != nil {
+				if described = addressSchema(described); entry.ListsDetails {
+					described = map[string]any{"type": "array", "items": filesSchema()}
+				}
+			}
+			describe(record, entry.Name, described)
 		}
 	}
 	open := func(properties map[string]any) map[string]any {
@@ -419,6 +432,28 @@ func (r *resource) describedRecords(exposure bind.Exposure) (row, record map[str
 	}
 
 	return open(row), open(record)
+}
+
+// addressSchema is described, the schema of a file's path or of a list of them, for the addresses that a program reads.
+func addressSchema(described map[string]any) map[string]any {
+	address := map[string]any{"type": "string", "format": "uri"}
+	if kindOf(described) == "array" {
+		return map[string]any{"type": described["type"], "items": address}
+	}
+	address["type"] = []any{"string", "null"}
+
+	return address
+}
+
+// filesSchema is the schema of a file as an entry that lists files shows it.
+func filesSchema() map[string]any {
+	described := readSchema(reflect.TypeFor[schema.FileDetails]())
+	properties, _ := described["properties"].(map[string]any)
+	for _, name := range []string{"url", "downloadUrl"} {
+		properties[name] = map[string]any{"type": "string", "format": "uri"}
+	}
+
+	return described
 }
 
 // columnSchema is the JSON Schema of what a list's row holds under name, nil for a value that a function computes.

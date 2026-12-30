@@ -52,6 +52,7 @@ use crate::relation_manager::RelationManager;
 use crate::resource::Write;
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
 use crate::schema::{self, Icon, Operation};
+use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
@@ -438,6 +439,11 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
         let _ = name;
         None
+    }
+
+    /// The columns of the list that show images from a disk. None by default.
+    fn images(&self) -> Vec<ListedImages<'_>> {
+        Vec::new()
     }
 
     /// Whether the form shows the record's value under `name` as a hook of its field makes it, rather
@@ -1346,6 +1352,10 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// manager of the model checks its records. A record of another model is a `500`.
     fn access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, ability: RecordAbility)
     -> BoxFuture<'a, Access>;
+
+    /// Whether the policy lets `user`, or a guest when `user` is `None`, view `record`, a record of the resource's
+    /// model, as another resource's page that shows its private files asks.
+    fn can_view<'a>(&'a self, user: Option<&'a U>, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
 
     /// Those of `scopes` that `user` can use on the resource through `accesses`: the policy lets them
     /// update or delete one of their latest records, or `authorize` lets them run an opened action. A

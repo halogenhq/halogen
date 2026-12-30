@@ -22,7 +22,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Binder> */
-final class BinderResource extends Resource
+class BinderResource extends Resource
 {
     protected string $model = Binder::class;
 

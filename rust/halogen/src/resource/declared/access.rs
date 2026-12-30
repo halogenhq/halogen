@@ -316,6 +316,13 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         Box::pin(self.allows(Some(user), record, ability))
     }
 
+    fn can_view<'a>(&'a self, user: Option<&'a U>, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let record = record.of_resource(self.slug());
+            Ok(self.allows(user, &record, RecordAbility::View).await?.allowed())
+        })
+    }
+
     fn usable_scopes<'a>(
         &'a self,
         user: &'a U,

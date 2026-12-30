@@ -497,6 +497,9 @@ func (p *panel) aiProblems() []error {
 		problem(`its API accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}
 	for _, resource := range p.resources {
+		if parent := resource.parent(); parent != nil && resource.labels.Slug == apiFiles && resource.resolved.exposures[bind.InterfaceAPI].IsOpen() && len(parent.filePlaces()) > 0 {
+			problem("the %s resource opens to the API under %s, whose records serve their files at /%s: give it another Slug", resource.labels.Slug, parent.labels.Slug, apiFiles)
+		}
 		if resource.resolved.exposures[bind.InterfaceAPI].IsOpen() && slices.Contains(apiSegments, resource.labels.Slug) {
 			problem("the %s resource opens to the API, whose own /%s path would shadow it: give it another Slug", resource.labels.Slug, resource.labels.Slug)
 		}

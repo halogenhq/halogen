@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use super::{EntryBase, EntrySpec, PrivateFiles, entry, entry_component};
+use super::{EntryBase, EntrySpec, PrivateFiles, ShownFiles, entry, entry_component};
 use crate::file_details::openable_images;
 use crate::form::{FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::Label;
@@ -298,10 +298,11 @@ impl EntrySpec for ImageEntrySpec {
             let Some(storage) = &self.storage else {
                 return Ok(());
             };
-            if !storage.is_public() && private_files != PrivateFiles::Links {
-                if private_files == PrivateFiles::Hidden {
-                    *state = Value::Null;
-                }
+            if private_files.is_path(storage) {
+                return Ok(());
+            }
+            if !storage.is_public() && private_files == PrivateFiles::Hidden {
+                *state = Value::Null;
                 return Ok(());
             }
             if self.builtin.openable {
@@ -333,8 +334,13 @@ impl EntrySpec for ImageEntrySpec {
         })
     }
 
-    fn has_private_files(&self) -> bool {
-        self.storage.as_ref().is_some_and(|storage| !storage.is_public())
+    fn files(&self) -> Option<ShownFiles<'_>> {
+        Some(ShownFiles {
+            storage: self.storage.as_ref()?,
+            names: None,
+            lists_details: false,
+            checks_existence: self.checks_file_existence,
+        })
     }
 }
 

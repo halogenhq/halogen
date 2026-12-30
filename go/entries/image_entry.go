@@ -219,7 +219,7 @@ func (e *ImageEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 		return schema.Component{}, nil, err
 	}
 	opens := e.image.Openable != nil
-	b.entry.OpensFiles, b.entry.File = opens, true
+	b.entry.OpensFiles, b.entry.File, b.entry.Files, b.entry.ChecksFiles = opens, true, e.storage, e.checksFiles
 	if e.named != nil && b.entry.State != nil {
 		b.entry.State = e.named(b.entry.State)
 	}

@@ -29,6 +29,7 @@ use crate::resource::{
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::board::BoardSpec;
+use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
 use crate::{PanelUser, Resource};
@@ -268,6 +269,19 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             // A store's columns hold what its rows serialize, whose types it doesn't name.
             None => Some(json_schema::any()),
         }
+    }
+
+    fn images(&self) -> Vec<ListedImages<'_>> {
+        let columns = self.table().iter_columns();
+        let images = columns.filter_map(|column| {
+            let of_model = self.parts.model.is_none_or(|model| model.has_column(column.name()));
+            Some(ListedImages {
+                name: column.name(),
+                storage: column.storage()?,
+                is_own: of_model && !column.is_computed(),
+            })
+        });
+        images.collect()
     }
 
     fn formats_state(&self, name: &str) -> bool {

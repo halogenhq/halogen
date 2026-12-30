@@ -539,17 +539,16 @@ func (pg *resourcePages) recordModal(r *web.Request) *inertia.Prop {
 		if err != nil {
 			return blank, err
 		}
-		canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
-		if err != nil {
+		viewer := pg.resource.filesFor(r, record, func() (bool, error) {
+			return isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
+		})
+		if blank.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, viewer); err != nil {
 			return blank, err
 		}
-		if blank.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, canView); err != nil {
+		if blank.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, viewer); err != nil {
 			return blank, err
 		}
-		if blank.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, canView); err != nil {
-			return blank, err
-		}
-		blank.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, canView)
+		blank.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, viewer)
 
 		return blank, err
 	}
@@ -716,6 +715,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		}
 		return headerSchema(r, pg.placed(placeViewHeader), states)
 	})
+	viewer := pg.resource.filesFor(r, record, nil)
 	page := pages.ResourcesView{
 		Record:                   attributes,
 		CanView:                  true,
@@ -733,12 +733,12 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 			return pg.resource.optionLabels(r, schema.OperationView, record)
 		}),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, true)
+			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
 		DownloadURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, true)
+			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
-		FileDetails: pg.fileDetailsProp(attributes, func() (bool, error) { return true, nil }),
+		FileDetails: pg.fileDetailsProp(attributes, viewer),
 	}
 	if page.ActionBadges, err = recordPageBadges(pg.placed(placeViewHeader), actionStates); err != nil {
 		return web.Fail(err)
@@ -804,7 +804,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
 		return web.Fail(err)
 	}
-	mayRead := sync.OnceValues(func() (bool, error) {
+	viewer := pg.resource.filesFor(r, record, func() (bool, error) {
 		return isAllowed(pg.authorize(r, schema.RecordAbilityView, record))
 	})
 	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
@@ -840,20 +840,12 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 			return pg.resource.optionLabels(r, schema.OperationEdit, record)
 		}),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			viewer, err := mayRead()
-			if err != nil {
-				return nil, err
-			}
 			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
 		DownloadURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			viewer, err := mayRead()
-			if err != nil {
-				return nil, err
-			}
 			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
-		FileDetails: pg.fileDetailsProp(attributes, mayRead),
+		FileDetails: pg.fileDetailsProp(attributes, viewer),
 	}
 	if page.ActionBadges, err = recordPageBadges(pg.placed(placeEditHeader), actionStates); err != nil {
 		return web.Fail(err)

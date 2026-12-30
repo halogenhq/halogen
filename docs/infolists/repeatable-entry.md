@@ -63,7 +63,7 @@ You may show the records of a relationship using :rust[`RepeatableEntry::relatio
 
 ::include[../../php/examples/shop/docs/infolists/repeatable-entry.php#infolists/repeatable-entry/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-If the panel has a resource for the related records, Halogen only loads those the user may list.
+If the panel has a resource for the related records, Halogen only loads those the user may list. A record that its policy doesn't let the user view shows without its private files.
 
 The entries inside read the item itself. They can't show another relationship or sit in a section that loads later.
 

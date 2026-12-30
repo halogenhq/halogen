@@ -9,14 +9,14 @@ use halogen::ai::{Mcp, Scope};
 use halogen::api::{Api, ApiAccess};
 use halogen::assistant::Assistant;
 use halogen::events::{AuthorizationDenied, Origin};
-use halogen::form::{Form, Operation, Select, TextInput};
+use halogen::form::{FileUpload, Form, Operation, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_panel_boots, assert_security_event};
 use halogen::{Action, ActionResult, Input, Page, Panel, PanelPage, any_user};
 use jsonschema::{Draft, Registry};
 use laravel::auth::Access;
-use laravel::model::model;
+use laravel::model::{BelongsTo, model};
 use laravel::rate_limit::Limit;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,17 @@ pub struct Book {
     pub id: i64,
     pub isbn: String,
     pub title: String,
+    pub cover: Option<String>,
+}
+
+/// A publisher's leaflet of a book.
+#[model]
+pub struct Leaflet {
+    pub id: i64,
+    pub book_id: i64,
+    pub title: String,
+    #[belongs_to]
+    pub book: BelongsTo<Book>,
 }
 
 pub struct BookPolicy;
@@ -66,6 +77,7 @@ impl halogen::ResourceHooks for BookResource {
         form.components((
             TextInput::new(Book::isbn).required(),
             TextInput::new(Book::title).required().max_length(200),
+            FileUpload::new(Book::cover).disk("local"),
         ))
     }
 
@@ -87,6 +99,49 @@ impl halogen::ResourceHooks for SearchResource {
 
     fn table(table: Table<Book>) -> Table<Book> {
         table.columns((TextColumn::new(Book::title),))
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+    }
+}
+
+pub struct LeafletPolicy;
+
+impl LeafletPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _leaflet: &Leaflet) -> bool {
+        false
+    }
+
+    pub fn delete(_user: &User, _leaflet: &Leaflet) -> bool {
+        false
+    }
+}
+
+/// The leaflets, whose slug the files of a book take.
+#[halogen::resource(
+    model = Leaflet,
+    policy = LeafletPolicy,
+    user = User,
+    slug = "files",
+    parent = BookResource,
+    parent_relationship = Leaflet::book
+)]
+impl halogen::ResourceHooks for LeafletResource {
+    fn form(form: Form<Leaflet>) -> Form<Leaflet> {
+        form.components((TextInput::new(Leaflet::title),))
+    }
+
+    fn table(table: Table<Leaflet>) -> Table<Leaflet> {
+        table.columns((TextColumn::new(Leaflet::title),))
     }
 
     fn api() -> ApiAccess<Self> {
@@ -321,6 +376,17 @@ fn a_resource_that_the_api_s_own_path_shadows_fails_to_boot() {
 }
 
 #[test]
+fn a_nested_resource_that_the_files_of_its_parent_shadow_fails_to_boot() {
+    let report = boot_report(&api_only().resource::<LeafletResource>());
+    assert!(
+        report.contains(
+            "the `files` resource opens to the API under `books`, whose records serve their files at `/files`"
+        ),
+        "{report}"
+    );
+}
+
+#[test]
 fn an_action_of_no_page_fails_to_boot() {
     let panel = api_only().api(Api::new().action::<Reindex>());
     let report = boot_report(&panel);
@@ -526,6 +592,15 @@ async fn the_openapi_document_is_openapi_3_1_of_what_the_api_opens(app: Applicat
     assert!(
         document["paths"]["/books/{key}"]["delete"].is_null(),
         "the API opens no delete"
+    );
+    let file = &document["paths"]["/books/{key}/files/{file}"]["get"];
+    assert_eq!(file["operationId"], "books.files.read");
+    assert!(
+        file["parameters"][1]["description"]
+            .as_str()
+            .unwrap()
+            .contains("`cover`"),
+        "{file:#}"
     );
     let written = &books["post"]["requestBody"]["content"]["application/json"]["schema"];
     let form =

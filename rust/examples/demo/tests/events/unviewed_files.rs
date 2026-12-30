@@ -151,6 +151,7 @@ async fn a_private_file_shows_to_whom_the_policy_lets_view_the_record(app: Appli
     })
     .await?;
     let page = format!("/admin/forge/press-kits/{}", meetup.id);
+    let files = format!("http://localhost/admin/forge/api/press-kits/{}/files", meetup.id);
 
     for (role, views) in [(Role::Editor, true), (Role::Viewer, false)] {
         let user = staff(role).await?;
@@ -207,15 +208,15 @@ async fn a_private_file_shows_to_whom_the_policy_lets_view_the_record(app: Appli
             let row = row.expect("the meetup is on the page");
             let place = format!("{role:?}'s {client}: {row}");
             assert!(row["stream_url"].is_string(), "{place}");
-            let contract = if views {
-                json!("press/contract.png")
-            } else {
-                Value::Null
+            let contract = match (views, client) {
+                (false, _) => Value::Null,
+                (true, "script") => json!(format!("{files}/cancellation_reason")),
+                (true, _) => json!("press/contract.png"),
             };
             assert_eq!(row["cancellation_reason"], contract, "{place}");
         }
 
-        // A program reads the path of each private file, and no link.
+        // The script reads the address of each private file, the AI client its path, and neither a link that needs no token.
         let key = meetup.id.to_string();
         let script = panel.api(&user).get::<PressKitResource>(&key).await;
         let agent = panel
@@ -230,17 +231,26 @@ async fn a_private_file_shows_to_whom_the_policy_lets_view_the_record(app: Appli
         script.assert_ok();
         agent.assert_ok();
         let (script, agent): (Value, Value) = (script.json(), agent.structured()["attributes"].clone());
-        for (client, record) in [("script", script), ("AI client", agent)] {
+        let paths = [
+            r#""press/contract.png""#,
+            r#"["press/slide.png"]"#,
+            r#""press/lan.png""#,
+        ]
+        .map(str::to_owned);
+        let addresses = [
+            format!(r#""{files}/cancellation_reason""#),
+            format!(r#"["{files}/slides.0"]"#),
+            format!(r#""{files}/speakers.0.headshot""#),
+        ];
+        for (client, record, shown) in [("script", script, addresses), ("AI client", agent, paths)] {
             let read = record.to_string();
             let place = format!("{role:?}'s {client}: {read}");
-            assert!(!read.contains("signature="), "{place}");
-            for path in [
-                r#""press/contract.png""#,
-                r#"["press/slide.png"]"#,
-                r#""press/lan.png""#,
-                "press/stage.png",
-            ] {
-                assert!(read.contains(path), "{path} in {place}");
+            assert!(
+                !read.contains("signature=") && read.contains("press/stage.png"),
+                "{place}"
+            );
+            for file in shown {
+                assert!(read.contains(&file), "{file} in {place}");
             }
         }
     }

@@ -1055,7 +1055,7 @@ impl EntrySpec for TextEntrySpec {
                 match private_files {
                     PrivateFiles::Links => *html = with_attachments(html, storage).await?,
                     _ if storage.is_public() => *html = with_attachments(html, storage).await?,
-                    PrivateFiles::Paths => {}
+                    PrivateFiles::Paths | PrivateFiles::EveryPath => {}
                     PrivateFiles::Hidden => *html = without_attachments(html),
                 }
             }

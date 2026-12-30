@@ -6,6 +6,7 @@ use laravel::stream::{StreamExt, TryStreamExt, iter};
 use serde_json::Value;
 
 use super::{Loader, related_loader};
+use crate::entries::PrivateFiles;
 use crate::file_details::openable_images;
 use crate::form::{FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::Label;
@@ -315,19 +316,28 @@ impl<M: 'static> TableColumn<M> for ImageColumn<M, Vec<String>, Loaded> {
     }
 }
 
+/// A column of a list that shows images from a disk.
+#[derive(Debug)]
+pub struct ListedImages<'a> {
+    pub(crate) name: &'static str,
+    pub(crate) storage: &'a FileStorage,
+    /// Whether a column of the record holds their paths, rather than a related record or a function.
+    pub(crate) is_own: bool,
+}
+
 // An openable image costs a read of its disk, so a list reads a few rows at once.
 const CONCURRENT_ROWS: usize = 8;
 
 /// Puts the URLs of the images in place of their paths in `records`, the list's paginator, for each
 /// column of `table` that reads its images from a disk. A private image's URL is signed, and only
 /// for a record whose abilities in `can`, by the route key in its attribute `route_key`, hold `view`:
-/// any other record shows none. A list `of_client`, outside the panel's pages, keeps the path.
+/// any other record shows none. A program's list keeps the paths that `files` says.
 pub async fn resolve_image_urls(
     table: &TableSpec,
     records: &mut Value,
     route_key: &str,
     can: &BTreeMap<String, Abilities>,
-    of_client: bool,
+    files: PrivateFiles,
 ) -> laravel::Result<()> {
     let columns: Vec<_> = table
         .iter_columns()
@@ -342,7 +352,7 @@ pub async fn resolve_image_urls(
             let may_view = option_text(&row[route_key])
                 .and_then(|key| can.get(&key))
                 .is_some_and(|abilities| abilities.contains(&schema::props::RecordAbility::View));
-            resolve_row_images(&columns, row, may_view, of_client)
+            resolve_row_images(&columns, row, may_view, files)
         })
         .collect();
     iter(rows).buffered(CONCURRENT_ROWS).try_collect().await
@@ -352,14 +362,15 @@ async fn resolve_row_images(
     columns: &[(&str, &FileStorage, bool)],
     row: &mut Value,
     may_view: bool,
-    of_client: bool,
+    files: PrivateFiles,
 ) -> laravel::Result<()> {
     for (name, storage, opens) in columns {
         let Some(value) = row.get_mut(*name) else { continue };
-        if !storage.is_public() && (of_client || !may_view) {
-            if !may_view {
-                *value = Value::Null;
-            }
+        if !storage.is_public() && !may_view {
+            *value = Value::Null;
+            continue;
+        }
+        if files.is_path(storage) {
             continue;
         }
         if *opens {
