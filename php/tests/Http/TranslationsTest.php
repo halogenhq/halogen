@@ -403,7 +403,7 @@ it('names a record by the same title in the rest of the panel', function () {
 it('names a record by the values that its form sends', function (array $filled, string $title) {
     $resource = new class extends TermResource
     {
-        /** @var array<string, string> */
+        /** @var array<mixed> */
         public static array $filled = [];
 
         public function slug(): string
@@ -477,7 +477,7 @@ it('names a record by a title that its form has a field for only where the form 
 
     foreach (['ResourcesEditProps' => '/edit', 'ResourcesViewProps' => ''] as $props => $page) {
         $record = data_get(wire(propsOf(get("/lexicon/terms/{$term->id}{$page}"), $props)), 'record');
-        expect($record)->toHaveKey('id')->not->toHaveKey($column)->not->toHaveKey('$title');
+        expect(array_intersect(['id', $column, '$title'], array_keys((array) $record)))->toBe(['id']);
     }
     expect(data_get(wire(propsOf(get('/lexicon/terms'), 'ResourcesIndexProps')), 'records.data.0.$title'))->toBe('Dash');
 })->with(['name', 'summary']);
@@ -511,7 +511,7 @@ it('names a record by the title that its resource gives it, whatever the form sh
 
         public function recordTitleUsing(Model $record): string
         {
-            return "Term {$record->getKey()}";
+            return 'A term of the lexicon';
         }
 
         public function form(Columns $term): Form
@@ -522,5 +522,5 @@ it('names a record by the title that its resource gives it, whatever the form sh
     lexicon(resource: $resource::class);
     $term = newTerm('Dash', []);
 
-    expect(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit"), 'ResourcesEditProps')), 'record.$title'))->toBe("Term {$term->id}");
+    expect(data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit"), 'ResourcesEditProps')), 'record.$title'))->toBe('A term of the lexicon');
 });
