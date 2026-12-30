@@ -102,7 +102,11 @@ func TestTheTeamOpensTheOrders(t *testing.T) {
 
 Check the status of a response before you read its page. If your application has a `resources/js/pages` directory, Laravel's own `AssertInertia` fails on a page of the panel, because it looks for the page's file there.
 
-Run your tests with `go test ./...`. Every helper is in the [reference of `halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
+Every helper is in the [reference of `halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
+
+### Running the tests
+
+Run your tests with `go test ./...`. To run a single test, name it with `-run`, as in `go test ./tests -run TestOrders`.
 
 ## Testing as each role
 

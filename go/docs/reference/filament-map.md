@@ -297,7 +297,7 @@ These methods decide which records a table shows and in which order:
 | `poll('10s')` | `Poll(10 * time.Second)` |
 | `persistFiltersInSession` | On by default. Turn it off with `WithoutQueryPersistence`. |
 | `records` | `NewStoreResource`, `TableSource` |
-| `reorderable` | `Reorderable` |
+| `reorderable` | `Reorderable`, which shows the whole list on one page |
 
 ### Filters
 

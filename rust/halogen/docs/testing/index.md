@@ -119,7 +119,21 @@ async fn the_team_opens_the_orders(app: Application) -> laravel::Result<()> {
 
 The browser sometimes asks for one part of a page again. To test such a request, send Inertia's headers and read the answer with `assert_halogen_partial_reload`. Send the panel's `asset_version` in the `x-inertia-version` header, or the panel answers `409`.
 
-Run your tests with `cargo test`. Every helper is in the [reference of `halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/).
+Every helper is in the [reference of `halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/).
+
+### Running the tests
+
+Run all of your tests with `cargo test`. The commands of Halogen put the tests of the admin panel in `tests/admin/`, with a line for each file in its `main.rs`. Cargo builds the directory as one program with the name `admin`. To run a single file, name it after the program:
+
+```sh
+cargo test --test admin orders
+```
+
+The tests of another panel are in a directory of its own, such as `tests/wholesale/`. If you have a `tests/admin.rs` already, the directory is `tests/admin_panel/`, because Cargo needs a name of its own for each program.
+
+Your tests may be files directly in `tests/` too. Cargo builds each of those as a program of its own, which holds your application, Halogen and Laravel again. Many of them take more time to build and more space on your disk, so put a test of the panel in `tests/admin/` and add its line to `main.rs`, as in `mod orders;`.
+
+These programs are in `target/`, with everything else that Cargo builds and the debug information of your code. To empty the directory, run `cargo clean`. The next build then compiles every crate again. How much debug information you keep is a choice of the [profile](https://doc.rust-lang.org/cargo/reference/profiles.html#debug) in your `Cargo.toml`. Cargo's guide to [build performance](https://doc.rust-lang.org/cargo/guide/build-performance.html) compares the choices. An application from `laravel new` starts with the one that it recommends.
 
 ## Testing as each role
 
@@ -171,7 +185,7 @@ If your application has several panels, choose one with `panel`, as in `app.halo
 
 Halogen checks your panel when your application starts. It finds mistakes such as two resources with the same address, or a filter on a column that doesn't exist. The installer writes this test for you:
 
-```rs title="tests/panel_boots.rs"
+```rs title="tests/admin/panel_boots.rs"
 use laravel::testing::prelude::*;
 
 #[laravel::test]

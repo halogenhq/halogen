@@ -240,7 +240,7 @@ To uninstall Halogen, you remove the panel. Your models, their tables and your p
 
 Then delete what Halogen and you added for the panel:
 
-1. The panel in `src/admin`, its line in `src/app.rs`, its test, and the command that creates users. The compiler then finds what is left, such as `halogen::HasLabel` on an enum.
+1. The panel in `src/admin`, its line in `src/app.rs`, its tests in `tests/admin`, and the command that creates users. The compiler then finds what is left, such as `halogen::HasLabel` on an enum.
 2. The `halogen:prune` task in your schedule.
 3. The models of the [panel's tables](#dropping-the-tables), such as your `ActivityEntry`.
 4. The crates, with your plugins:

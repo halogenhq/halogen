@@ -163,7 +163,7 @@ The policy is also asked when a request arrives, so nobody can delete the produc
 
 ## Running the test
 
-The generated test opens the list and the form, and creates, edits and deletes a product. It also keeps a snapshot of the form and table, so a later change to them shows up in review:
+The generated test opens the list and the form, and creates, edits and deletes a product:
 
 ```go title="admin/products_test.go"
 import (
@@ -191,14 +191,6 @@ func TestProductsPassTheSmokeTest(t *testing.T) {
 	})
 }
 
-// TestProductsKeepTheirSchema keeps what a user sees of the products'
-// form and table in testdata/snapshots/products.user.json.
-func TestProductsKeepTheirSchema(t *testing.T) {
-	client := tests.New(t)
-	user := client.Create(factories.User)
-	halogentest.AssertSchemaSnapshot(t, client, "admin", admin.Products(), &user, "user")
-}
-
 ```
 
 Keep the import paths that the command wrote, because they name your own module.
@@ -209,7 +201,7 @@ Run it:
 go test ./admin -run TestProducts
 ```
 
-The first run writes the snapshot to `admin/testdata/snapshots/products.user.json` and fails, so that you look at it. Run the test again and it passes. Commit the snapshot with your code.
+[Testing](../testing/index.md) shows what else you may check.
 
 ## Next steps
 

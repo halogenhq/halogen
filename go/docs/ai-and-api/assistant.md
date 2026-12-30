@@ -122,9 +122,9 @@ Other users don't see the assistant, and its addresses answer them with a `404`.
 
 An empty conversation tells the user what they may ask. Write a line of text with the `Description` method and offer some questions with `Suggestions`, as the first example does.
 
-You may offer up to four questions. With more than four, the panel doesn't start.
+The conversation shows the first four questions, so put those that matter most at the top.
 
-If the questions depend on the user, pass a function to the `SuggestionsFunc` method instead. Only the first four it returns are shown:
+If the questions depend on the user, pass a function to the `SuggestionsFunc` method instead. The first four that it returns are shown:
 
 ```go title="admin/assistant.go"
 

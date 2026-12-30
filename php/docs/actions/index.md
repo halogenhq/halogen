@@ -578,7 +578,7 @@ UrlAction::make('Drafts')
     }),
 ```
 
-Return `null` to show the fixed badge, or none if there isn't one. Start the count with `scopedQuery` so it only includes products the user can reach.
+Return `null` to show the fixed badge, or none if there isn't one. Start the count with `scopedQuery` so it only includes products the user can reach. If the function fails, the button shows the same as without a count, and Laravel reports the error.
 
 ### Changing the button for each record
 
@@ -615,7 +615,7 @@ public function definition(Definition $action): Definition
 }
 ```
 
-The shortcut works in a page's header and on the focused row of a list. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
+The shortcut works in a page's header and on the focused row of a list, but not on selected records. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
 
 ## Hiding and disabling an action
 

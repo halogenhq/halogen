@@ -113,7 +113,7 @@ Some features add code that not every application needs. You turn these on by ad
 
 | Feature | Package |
 |---|---|
-| Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout`, 5.16.1 or later |
+| Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout`, 5.20.2 or later |
 | [Phone inputs](../forms/phone-input.md) | `giggsey/libphonenumber-for-php-lite` |
 | [Live updates](../panels/realtime.md) | `laravel/reverb` |
 | An application that [stays in memory](../production/performance.md#caching-the-panels-files) | `laravel/octane` |

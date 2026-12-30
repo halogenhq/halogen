@@ -142,7 +142,7 @@ $pageSizes = Table::make([
 ])->paginated([25, 50, 100])->defaultPaginationPageOption(50);
 ```
 
-The table starts with the first size. You may start with another from your list using `defaultPaginationPageOption`, as above. If a link asks for a size that you don't offer, the table uses the default.
+The table starts with the first size. You may start with another using `defaultPaginationPageOption`, as above. A size that isn't in your list joins it. If a link asks for a size that you don't offer, the table uses the default.
 
 Each size must be at least 1 and no more than the [selection limit](#limiting-bulk-selection).
 
@@ -206,7 +206,7 @@ $countedInPart = Table::make([
 ])->countLimit(10_000);
 ```
 
-The badges on your [tabs](tabs-and-saved-views.md) stop at the same limit. You can't combine a count limit with the options below, since they don't count.
+The badges on your [tabs](tabs-and-saved-views.md) stop at the same limit. The options below show no total, and the limit still counts for the badges.
 
 ### Skipping the count
 
@@ -297,7 +297,7 @@ $lazy = Table::make([
 ])->lazyLoaded();
 ```
 
-You can't combine this with infinite scroll or use it on a table that manages a relationship.
+A list with infinite scroll still loads its first records with the page. You can't use this on a table that manages a relationship.
 
 ## Available methods
 

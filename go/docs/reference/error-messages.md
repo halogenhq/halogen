@@ -197,7 +197,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `both bind` | Give one of the two actions another shortcut. |
 | `opens the command palette` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself. |
 | `also presses the focused button` | Add another key to Enter, as in `action.NewKeyBinding(action.KeyEnter).Primary()`. |
-| `key bindings, which no shortcut runs` | Remove the shortcut. An action on selected records can't have one. |
 
 ## Resources
 
@@ -293,7 +292,6 @@ These messages are about saving related records in the same form:
 | `but a dashboard shows each` | Remove `On`. It is only for the pages of a resource. |
 | `but a page shows each` | Remove `On` here too. |
 | `leaves out the widget` | Leave out only widgets that the panel adds. |
-| `only the home dashboard shows` | Remove `WithoutPanelWidgets` from this dashboard, which doesn't have those widgets. |
 | `filters can't have` … `unique` | Remove the rule. A filter saves nothing. |
 
 | Message | What to do |
@@ -391,7 +389,6 @@ A slider's `lowest value` … `isn't below its highest` means that it has no roo
 | `has no entry of` | Choose the entries of `PeekFunc` from the infolist of the related resource. |
 | `chooses no entry` | Choose an entry, or use `Peek` to show them all. |
 | `chooses entries of` | Choose the entries on the model that the column relates to. |
-| `counts no records` | Remove `CountLimit`. This table doesn't count its records. |
 
 | Message | What to do |
 |---|---|
@@ -413,9 +410,8 @@ A slider's `lowest value` … `isn't below its highest` means that it has no roo
 | `isn't one of its IndexHeaderActions` | Add the action to `IndexHeaderActions` as well. |
 | `shows no related record that URLToRelated can link to` | Point the column at the related record, as in `&o.Customer.Name`, or write the link with `URLFunc`. |
 | `two tabs named` | Give one of the tabs another name. |
-| `PollingToggle toggles nothing` | Call `Poll` as well. |
 | `without pagination cannot use CursorPaginate` | Keep one of the two. |
-| `InfiniteScroll needs cursor pages loaded with the list` | Remove `LazyLoaded` and `SimplePaginate`. |
+| `InfiniteScroll pages by cursor` | Remove `SimplePaginate`. |
 | `TrashedFilter needs SoftDeletes` | Turn on `SoftDeletes`, or remove the filter. |
 | `restore needs SoftDeletes` | Turn on `SoftDeletes`, or remove the action. |
 

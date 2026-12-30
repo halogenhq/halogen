@@ -30,7 +30,6 @@ impl halogen::ResourceHooks for CategoryResource {
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns([TextColumn::new(Category::name)])
-            .without_pagination()
             .default_sort(Category::position, SortDirection::Asc)
             .tree(Category::parent_id)
     }
@@ -43,9 +42,9 @@ If someone searches, filters or sorts in another way, the table lists the matchi
 
 ## Preparing the table
 
-A tree needs every record at once. When the panel starts, Halogen checks that the table:
+A tree shows every record at once, on [one page](sorting-and-pagination.md#showing-everything-on-one-page). When the panel starts, Halogen checks that the table:
 
-- shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page), as a [client-side table](custom-data.md#client-side) also does
+- has no [pages by cursor](sorting-and-pagination.md#keep-a-cursor-stable)
 - has no [tabs](tabs-and-saved-views.md), [groups](grouping.md), [cards](layout.md#showing-records-as-cards) or [rows that expand](layout.md#expanding-a-row)
 - is the resource's own table, and not the one of a [lens](../resources/lenses.md) or a [relation manager](../resources/managing-relationships.md)
 
@@ -53,14 +52,12 @@ A tree holds up to 1,000 records. A longer list shows plain rows on pages, and n
 
 ## Reordering the tree
 
-You may let your team move the records. Keep each record's position in an integer column and pass it to `reorderable`:
+You may let your team move the records. Keep each record's position in an integer column and pass it to `reorderable`, which also makes it the table's default sort:
 
 ```rs title="src/admin/resources/categories.rs" preview="The tree of categories with a handle beside each row, under a Finish reordering button."
 fn table(table: Table<Category>) -> Table<Category> {
     table
         .columns([TextColumn::new(Category::name)])
-        .without_pagination()
-        .default_sort(Category::position, SortDirection::Asc)
         .tree(Category::parent_id)
         .reorderable(Category::position)
 }
@@ -87,15 +84,13 @@ If a user may not see the parent's field, the table lists the records in plain r
 By default, a tree may have any number of levels. If your store's menu only has two, you may say so using the `max_depth` method:
 
 ```rs title="src/admin/resources/categories.rs"
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{Table, TextColumn};
 
 use crate::models::Category;
 
 fn table(table: Table<Category>) -> Table<Category> {
     table
         .columns([TextColumn::new(Category::name)])
-        .without_pagination()
-        .default_sort(Category::position, SortDirection::Asc)
         .tree(Category::parent_id)
         .max_depth(2)
         .reorderable(Category::position)

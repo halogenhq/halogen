@@ -55,7 +55,7 @@ You may make the column `searchable`, as in the first example. If each record be
 
 ### Showing several related values
 
-If a record has many related records, the column shows a value from each. You may shorten the list using `limit_list`:
+If a record has many related records, the column shows the value of each that has one. You may shorten the list using `limit_list`:
 
 ```rs title="src/admin/resources/customers.rs" preview="Two order numbers and the words and 2 more beside Ethan Carter, and one order number beside Poppy Turner."
 TextColumn::relationship(Customer::orders, Order::number)

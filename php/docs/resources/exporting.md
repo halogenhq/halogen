@@ -264,13 +264,13 @@ public function export(Columns $product): Exporter
 
 A workbook keeps numbers as numbers, so your team can add them up without converting them. It runs [in the background](#exporting-in-the-background) if the panel has database notifications.
 
-Workbooks need OpenSpout 5.16.1 or later, which you add to your application:
+Workbooks need OpenSpout 5.20.2 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout:^5.16.1
+composer require openspout/openspout:^5.20.2
 ```
 
-Halogen refuses an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
+Halogen refuses an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
 
 If your application also has a Filament 5 panel, it uses OpenSpout 4. Offer CSV alone until Filament accepts OpenSpout 5.
 

@@ -352,7 +352,7 @@ These groups come after those of the resources. A search has two seconds in tota
 
 ## Configuring the palette's search
 
-The palette waits half a second after the last key before it searches. You may change this using `globalSearchDebounce`, in milliseconds, up to five seconds. You may also choose the shortcuts that open the palette using `globalSearchKeyBindings`:
+The palette waits half a second after the last key before it searches. You may change this using `globalSearchDebounce`, in milliseconds. You may also choose the shortcuts that open the palette using `globalSearchKeyBindings`:
 
 ```php title="app/Providers/AdminPanelProvider.php"
 use Halogen\Action\Key;

@@ -293,6 +293,8 @@ By default, a record's title is its route key, the value that identifies it in t
 
 If one column isn't enough, return the title from the `recordTitleUsing` method, which receives the record. The list asks for it on each row, so load any relationship you read there in `query`.
 
+Choose a title that everyone who may open the list may read. Search results, messages and the selects of other forms show it, even if the form hides the column's field from a user.
+
 ### Changing page headings
 
 You may change the heading of the list and Create pages using `pageHeading`. For Edit and View, `recordHeading` also receives the record. This example says on the list when orders ship, and warns your team on the Edit page of a shipped order:

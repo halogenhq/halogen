@@ -793,7 +793,7 @@ public function content(Context $context, WidgetTable $table, Columns $order): W
 
 ### Limiting the rows
 
-You may set the number of rows on each page using the `perPage` method. Choose a size that the resource offers, because any other makes the widget fail when it loads:
+You may set the number of rows on each page using the `perPage` method. A size that the resource doesn't offer joins the others, but it can't be larger than the table's [selection limit](../tables/sorting-and-pagination.md#limiting-bulk-selection):
 
 ```php title="app/Admin/Widgets/Orders.php"
 public function content(Context $context, WidgetTable $table, Columns $order): WidgetTable

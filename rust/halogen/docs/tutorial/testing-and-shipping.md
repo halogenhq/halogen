@@ -10,11 +10,13 @@ In the [last chapter](actions-and-dashboard.md) you finished the features of Sho
 
 You write four tests: the panel starts, each resource works, only open orders ship, and each role sees what it should.
 
+All four go in `tests/admin/`, which Cargo builds as [one test program](../testing/index.md#running-the-tests). When you add a file there, name it in `tests/admin/main.rs` too, as in `mod smoke;`. Cargo leaves out a file that `main.rs` doesn't name.
+
 ### Checking that the panel starts
 
 The installer wrote this test for you. It fails if two parts of the panel don't fit together:
 
-```rs title="tests/panel_boots.rs"
+```rs title="tests/admin/panel_boots.rs"
 //! The panel's resources, pages and widgets fit together, as its boot checks with the
 //! application's configuration: their slugs, their labels, the resources of their
 //! relationships' models and what each resource's builders found wrong.
@@ -28,14 +30,14 @@ fn panel_boots(_app: Application) {
 ```
 
 ```sh
-cargo test --test panel_boots
+cargo test --test admin panel_boots
 ```
 
 ### Walking through every resource
 
 `assert_resource_smoke` opens the list, Create and Edit pages of a resource, and creates, edits and deletes a record as an admin. For the staff, it checks only that they are refused wherever the policy says no:
 
-```rs title="tests/smoke.rs"
+```rs title="tests/admin/smoke.rs"
 //! Each resource walked through its list, pages and writes by an admin, who holds
 //! every ability, and refused to the staff where its policy keeps them out: the
 //! catalog's writes and every delete.
@@ -115,7 +117,7 @@ async fn the_team_keeps_the_orders_lines(app: Application) -> laravel::Result<()
 ```
 
 ```sh
-cargo test --test smoke
+cargo test --test admin smoke
 ```
 
 Both roles may change the items of an order, so that line names no staff. The test doesn't open the View page or try what the staff are allowed to do. [Testing Resources](../testing/resources.md) shows how to test those.
@@ -124,7 +126,7 @@ Both roles may change the items of an order, so that line names no staff. The te
 
 You wrote the rule about shipping yourself, so test it too. This file ships a pending order, tries to ship a delivered one, and ships a selection that holds one of each. The address uses the order's number, and the test then finds the order by its ID:
 
-```rs title="tests/mark_as_shipped.rs"
+```rs title="tests/admin/mark_as_shipped.rs"
 use app::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
 use app::admin::resources::OrderResource;
 use app::models::{Order, OrderStatus, User};
@@ -198,14 +200,14 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
 ```
 
 ```sh
-cargo test --test mark_as_shipped
+cargo test --test admin mark_as_shipped
 ```
 
 ### Keeping an eye on what each role sees
 
 A snapshot is a file that holds the form, the table and the actions of a resource, as one role sees them. If a change shows a field to the wrong role, the file changes too, and you see it in review:
 
-```rs title="tests/schema_snapshots.rs"
+```rs title="tests/admin/schema_snapshots.rs"
 //! What each role sees of the orders, kept in `tests/snapshots/orders.<role>.json`: a
 //! change to the form, the table or the actions that reaches a role shows in that role's
 //! file.
@@ -229,22 +231,22 @@ async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
 ```
 
 ```sh
-cargo test --test schema_snapshots
+cargo test --test admin schema_snapshots
 ```
 
-The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/` and fails, so that you look at them. Run it again and it passes. Commit both files, and then run all your tests with `cargo test`.
+The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and then run all your tests with `cargo test`.
 
-When you change the resource on purpose, the test fails once more and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.
+When you change the resource on purpose, the test fails once and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.
 
 ## Checking the database
 
-The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database, and names the columns that need an index:
+The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database, and names the tables, columns and unique indexes that are missing:
 
 ```sh
 laravel halogen:doctor
 ```
 
-Counting a customer's orders gets slow without an index, and so does sorting products by price once the store has many. The doctor names the first kind right away, and the second when a table reaches 100,000 rows. Create a migration for both:
+Counting a customer's orders gets slow without an index once the store has many, and so does sorting products by price. The doctor names both kinds when a table reaches 100,000 rows. You already know that the store will grow, so create a migration for them:
 
 ```sh
 laravel make:migration index_the_lists_and_relations

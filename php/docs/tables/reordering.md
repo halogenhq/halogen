@@ -32,8 +32,6 @@ final class CategoryResource extends Resource
     public function table(Columns $category): Table
     {
         return Table::make([TextColumn::make($category->name)])
-            ->withoutPagination()
-            ->defaultSort($category->position)
             ->reorderable($category->position);
     }
 }
@@ -43,11 +41,9 @@ The table gets a **Reorder records** button. It adds a handle to each row, which
 
 ## Preparing the table
 
-Moving one category changes the position of others, so the user needs to see the whole list. When the panel starts, Halogen checks that:
+Moving one category changes the position of others, so the user needs to see the whole list. A reorderable table shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page) and sorts them by the position. You may make it a [client-side table](custom-data.md#client-side) too.
 
-- the table shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page), as a [client-side table](custom-data.md#client-side) also does
-- the position column is the only default sort
-- the table has no [groups](grouping.md)
+The panel doesn't start if the table has another default sort, [groups](grouping.md) or [pages by cursor](sorting-and-pagination.md#keep-a-cursor-stable).
 
 The button is disabled while the user searches, filters, opens a tab or sorts in another way.
 
@@ -87,7 +83,6 @@ use SortDirection;
 $category = new Columns(Category::class);
 
 $countingDown = Table::make([TextColumn::make($category->name)])
-    ->withoutPagination()
     ->defaultSort($category->position, SortDirection::Descending)
     ->reorderable($category->position);
 ```

@@ -47,7 +47,7 @@ You may change the renderer later. You then write again only the components and 
 Add the module:
 
 ```sh
-go get halogenhq.dev/halogen@v0.9.0
+go get halogenhq.dev/halogen@v0.10.0
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option takes `react`, `vue` or `svelte`, and the command asks if you leave it out:

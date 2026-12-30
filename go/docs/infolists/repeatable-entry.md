@@ -94,7 +94,7 @@ func OrdersInfolist(c *models.Customer) *entries.Infolist {
 
 ```
 
-If the panel has a resource for the related records, Halogen only loads those the user may list.
+If the panel has a resource for the related records, Halogen only loads those the user may list. A record that its policy doesn't let the user view shows without its private files.
 
 The entries inside read the item itself. They can't show another relationship or sit in a section that loads later.
 

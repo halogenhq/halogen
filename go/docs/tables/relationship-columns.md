@@ -70,7 +70,7 @@ You may make the column `Searchable`, as in the first example. If each record be
 
 ### Showing several related values
 
-If a record has many related records, the column shows a value from each. Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, and a function that returns the field to show. You may shorten the list using `LimitList`:
+If a record has many related records, the column shows the value of each that has one. Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, and a function that returns the field to show. You may shorten the list using `LimitList`:
 
 ```go title="admin/customers.go" preview="Two order numbers and the words and 2 more beside Ethan Carter, and one order number beside Poppy Turner."
 

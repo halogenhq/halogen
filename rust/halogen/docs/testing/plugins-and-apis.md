@@ -8,7 +8,7 @@ A plugin, a script and an AI client each reach your panel in their own way. Halo
 
 For a plugin, start with one check. It tells you whether the plugin fits the panel:
 
-```rs title="tests/stock_alerts_plugin.rs"
+```rs title="tests/admin/stock_alerts_plugin.rs"
 use app::admin::plugins::StockAlerts;
 use app::models::User;
 use halogen::testing::assert_plugin_conforms;

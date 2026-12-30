@@ -177,15 +177,14 @@ The policy is also asked when a request arrives, so nobody can delete the produc
 
 ## Running the test
 
-The generated test opens the list and the form, and creates, edits and deletes a product. It also keeps a snapshot of the form and table, so a later change to them shows up in review:
+The generated test opens the list and the form, and creates, edits and deletes a product:
 
-```rs title="tests/products_resource.rs"
-//! `ProductResource` lists, creates, edits and deletes products, and keeps what a
-//! user sees of its form and table in `tests/snapshots/products.user.json`.
+```rs title="tests/admin/products.rs"
+//! `ProductResource` lists, creates, edits and deletes products.
 
 use app::admin::resources::ProductResource;
 use app::models::{Product, User};
-use halogen::testing::{assert_resource_smoke, assert_schema_snapshot};
+use halogen::testing::assert_resource_smoke;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -197,21 +196,15 @@ async fn products_pass_the_smoke_test(app: Application) -> laravel::Result<()> {
     })
     .await
 }
-
-#[laravel::test]
-async fn products_keep_their_schema(_app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-    assert_schema_snapshot::<ProductResource>(&user, "user").await
-}
 ```
 
 Run it:
 
 ```sh
-cargo test --test products_resource
+cargo test --test admin products
 ```
 
-The first run writes the snapshot to `tests/snapshots/products.user.json` and fails, so that you look at it. Run the test again and it passes. Commit the snapshot with your code.
+[Testing](../testing/index.md) shows what else you may check.
 
 ## Next steps
 

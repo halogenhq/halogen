@@ -26,7 +26,7 @@ A report starts with `the panel at` and the panel's path, then `can't boot`. For
 
 The installer writes a test that starts the panel. It shows you the same report before you deploy:
 
-```rs title="tests/panel_boots.rs"
+```rs title="tests/admin/panel_boots.rs"
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -187,7 +187,6 @@ Use `TextInput::new(Product::name)` for the name, or give the switch a column th
 | `both bind` | Give one of the two actions another shortcut. |
 | `opens the command palette` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself. |
 | `also presses the focused button` | Add another key to Enter, as in `KeyBinding::primary(Key::Enter)`. |
-| `key bindings, which no shortcut runs` | Remove the shortcut. An action on selected records can't have one. |
 
 ## Resources
 
@@ -269,7 +268,6 @@ These messages are about saving related records in the same form:
 | `but a dashboard shows each` | Remove `on`. It is only for the pages of a resource. |
 | `but a page shows each` | Remove `on` here too. |
 | `leaves out the widget` | Leave out only widgets that the panel adds. |
-| `only the home dashboard shows` | Remove `without` from this dashboard, which doesn't have those widgets. |
 | `filters can't have` … `unique` | Remove the rule. A filter saves nothing. |
 
 | Message | What to do |
@@ -358,7 +356,6 @@ A slider's `set a min_value below its max_value` means that it has no room to mo
 | `has no entry of` | Choose the entries of `peek_with` from the infolist of the related resource. |
 | `chooses no entry` | Choose an entry, or use `peek` to show them all. |
 | `chooses entries of` | Choose the entries on the model that the column relates to. |
-| `counts no records` | Remove `count_limit`. This table doesn't count its records. |
 
 | Message | What to do |
 |---|---|
@@ -371,9 +368,7 @@ A slider's `set a min_value below its max_value` means that it has no room to mo
 | `column runs` … `on a click` | Add the action to `record_actions` as well. |
 | `share one URL` … `differs` | Give the Delete button of the row and of each page [the same function](../resources/lifecycle-hooks.md#changing-one-action). The Edit page has one by default. |
 | `offers` … `in its empty state` | Add the action to `index_header_actions` as well. |
-| `polling_toggle()` … `toggles nothing` | Call `poll` as well. |
 | `pages by no cursor` | Remove `without_pagination`. |
-| `can't load its records after its page and scroll infinitely` | Keep one of the two. |
 | `lists the trash` | Turn on `soft_deletes`, or remove the filter. |
 
 ### Searching and cursor pagination

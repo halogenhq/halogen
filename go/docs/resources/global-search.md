@@ -325,7 +325,7 @@ These groups come after those of the resources. A search has two seconds in tota
 
 ## Configuring the palette's search
 
-The palette waits half a second after the last key before it searches. You may change this using `GlobalSearchDebounce`, up to five seconds. You may also choose the shortcuts that open the palette using `GlobalSearchKeyBindings`:
+The palette waits half a second after the last key before it searches. You may change this using `GlobalSearchDebounce`. You may also choose the shortcuts that open the palette using `GlobalSearchKeyBindings`:
 
 ```go title="admin/panel.go"
 GlobalSearchDebounce(300*time.Millisecond).

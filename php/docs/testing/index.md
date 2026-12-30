@@ -64,13 +64,7 @@ The samples take their records from Shop's seeder. You may create yours with fac
 
 ### Adding the helpers
 
-The helpers check that each answer has the shape that the browser expects. Install the package that they use for this:
-
-```sh
-composer require opis/json-schema --dev
-```
-
-Then add the trait `Halogen\Testing\InteractsWithPanels` to your tests, which gives them `$this->panel()`. Call `resource` on the panel, then open a page and check it:
+Add the trait `Halogen\Testing\InteractsWithPanels` to your tests, which gives them `$this->panel()`. Call `resource` on the panel, then open a page and check it:
 
 ```php title="tests/Feature/OrdersPageTest.php"
 use App\Admin\OrderResource;
@@ -95,7 +89,9 @@ The `@var` line tells your editor and PHPStan the type of `$this`. Your tests ru
 
 If a page isn't part of a resource, open it by its path in the panel, as in `$this->panel()->get('settings')`. You may also read any response of Laravel's with `HalogenPage::from`.
 
-Run your tests with `php artisan test`.
+### Running the tests
+
+Run your tests with `php artisan test`. To run a single file, name it with `--filter`, as in `php artisan test --filter=PendingOrdersTest`.
 
 ## Testing as each role
 

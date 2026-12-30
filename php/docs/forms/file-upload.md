@@ -135,6 +135,8 @@ FileUpload::make($product->images)
 
 This only chooses the kind of URL. It doesn't change the permissions of the bucket.
 
+The form shows a private file only to a user who may view the record that holds it. For [related records](repeater.md#editing-related-records) that the form edits, the policy of each one decides.
+
 Until someone saves the form, an upload waits on your application's default disk. This disk must be private, or uploads fail. You may choose another one using the panel's `filesDisk` method.
 
 ## Limiting what your team may upload
@@ -278,7 +280,7 @@ FileUpload::make($product->manual)->openable()->downloadable(),
 
 Images, PDFs, audio and video open in the same [viewer as on a View page](../infolists/file-entry.md#opening-a-file), so nobody loses what they have typed. The server finds out the type from the content of the file. For any other type, a download button takes the place of the one that opens it.
 
-For a private file, the buttons only appear if the user may view the record.
+For a private file, the buttons only appear if the user may view the record that holds it.
 
 ## Limiting what the form offers
 
