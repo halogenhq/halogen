@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	go.laravel.com v0.7.0
-	halogenhq.dev/halogen v0.9.0
+	halogenhq.dev/halogen v0.9.1
 )
 
 require (
