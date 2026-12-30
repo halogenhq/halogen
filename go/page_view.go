@@ -202,7 +202,6 @@ func (r *resource) lazyEntries(ctx context.Context, record any, section string) 
 	return states, err
 }
 
-// The relationships and the aggregates that the entries show are loaded first.
 // formStates are what the entries of the form show of record on operation's page.
 func (r *resource) formStates(ctx context.Context, record any, operation schema.Operation) (schema.EntryStates, error) {
 	access, err := r.accessOn(ctx, pageReader, record)
@@ -224,6 +223,7 @@ func (r *resource) formStates(ctx context.Context, record any, operation schema.
 	return states, nil
 }
 
+// The relationships and the aggregates that the entries show are loaded first.
 func (r *resource) statesOf(ctx context.Context, record any, all []bind.Entry, hidden map[string]bool, operation schema.Operation, section string) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	var shown []bind.Entry
