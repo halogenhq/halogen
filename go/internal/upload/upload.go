@@ -88,7 +88,8 @@ type Viewer struct {
 	Related func(children *bind.Children, key string) (Viewer, error)
 }
 
-func (v Viewer) shows(upload *files.Upload) (bool, error) {
+// Shows reports whether the page shows the files of a field of the record.
+func (v Viewer) Shows(upload *files.Upload) (bool, error) {
 	if v.CanView == nil || upload.Storage.IsPublic() {
 		return true, nil
 	}
@@ -96,7 +97,8 @@ func (v Viewer) shows(upload *files.Upload) (bool, error) {
 	return v.CanView()
 }
 
-func (v Viewer) of(children *bind.Children, item map[string]any) (Viewer, error) {
+// Of is the Viewer of item, of the related records of children, or v itself for one that the record holds.
+func (v Viewer) Of(children *bind.Children, item map[string]any) (Viewer, error) {
 	if children == nil || v.Related == nil {
 		return v, nil
 	}
@@ -225,7 +227,7 @@ func recordFiles(ctx context.Context, inputs []bind.Input, attributes schema.Res
 			lists = append(lists, input)
 			continue
 		}
-		if shown, err := viewer.shows(input.Upload); err != nil {
+		if shown, err := viewer.Shows(input.Upload); err != nil {
 			return nil, err
 		} else if !shown {
 			continue
@@ -940,7 +942,7 @@ func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Inp
 			if !ok {
 				continue
 			}
-			ofItem, err := viewer.of(list.Children, item)
+			ofItem, err := viewer.Of(list.Children, item)
 			if err != nil {
 				return err
 			}
@@ -952,7 +954,7 @@ func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Inp
 				if input.Upload == nil {
 					continue
 				}
-				if shown, err := ofItem.shows(input.Upload); err != nil {
+				if shown, err := ofItem.Shows(input.Upload); err != nil {
 					return err
 				} else if !shown {
 					continue

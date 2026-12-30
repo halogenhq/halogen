@@ -99,7 +99,7 @@ func (e *FileEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	if !place.Infolist {
 		problems = append(problems, fmt.Errorf("the %s entry shows files on the View page: put it in the resource's Infolist", b.entry.Name))
 	}
-	b.entry.OpensFiles, b.entry.File = true, true
+	b.entry.OpensFiles, b.entry.File, b.entry.ListsDetails = true, true, true
 	b.entry.Files, b.entry.FileNames = e.storage, column
 	problems = append(problems, e.linkProblem(b.entry.Name))
 

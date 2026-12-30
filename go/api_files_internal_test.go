@@ -1,13 +1,44 @@
 package halogen
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"slices"
-	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 )
+
+// placed is the path that place names among the files that a walk visits, with whether an item holds it.
+func placed(t *testing.T, place string, walk func(visit fileVisitor) (bool, error)) (path string, nested bool) {
+	t.Helper()
+	if _, err := walk(func(file fileField) (jsontext.Value, error) {
+		if at, _ := file.pathAt(place); at != "" {
+			path, nested = at, file.nested
+		}
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	return path, nested
+}
+
+func encoded(t *testing.T, values map[string]any) map[string]jsontext.Value {
+	t.Helper()
+	members := map[string]jsontext.Value{}
+	for name, value := range values {
+		member, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		members[name] = member
+	}
+
+	return members
+}
 
 func TestAPlaceNamesAFileAmongTheEntriesOfAnAnswer(t *testing.T) {
 	disk := &files.Storage{}
@@ -23,6 +54,11 @@ func TestAPlaceNamesAFileAmongTheEntriesOfAnAnswer(t *testing.T) {
 		"cover":    "covers/a.png",
 		"slides":   []any{"slides/a.pdf", "slides/b.pdf"},
 		"speakers": []any{map[string]any{"values": map[string]any{"headshot": nil}}, map[string]any{"values": speaker}},
+	}
+	of := func(drawn bool) func(visit fileVisitor) (bool, error) {
+		return func(visit fileVisitor) (bool, error) {
+			return visit.entries(entries, encoded(t, values), filePlace{}, drawn)
+		}
 	}
 	for place, want := range map[string]string{
 		"cover":               "covers/a.png",
@@ -42,19 +78,19 @@ func TestAPlaceNamesAFileAmongTheEntriesOfAnAnswer(t *testing.T) {
 		"covers/a.png":        "",
 		"":                    "",
 	} {
-		if file, ok := fileOfEntries(entries, values, strings.Split(place, "."), true); file.path != want || ok != (want != "") {
-			t.Errorf("%q names %q, not %q", place, file.path, want)
+		if path, _ := placed(t, place, of(true)); path != want {
+			t.Errorf("%q names %q, not %q", place, path, want)
 		}
 	}
 	for place, nested := range map[string]bool{"cover": false, "slides.1": false, "speakers.1.headshot": true} {
-		if file, _ := fileOfEntries(entries, values, strings.Split(place, "."), true); file.nested != nested {
-			t.Errorf("%q is nested: %t", place, file.nested)
+		if _, item := placed(t, place, of(true)); item != nested {
+			t.Errorf("%q is nested: %t", place, item)
 		}
 	}
 	// A program that is kept from some fields reads the items as the column holds them.
 	values["speakers"] = []any{speaker}
-	if file, _ := fileOfEntries(entries, values, []string{"speakers", "0", "headshot"}, false); file.path != "headshots/lan.png" {
-		t.Errorf("a stored item gives %q", file.path)
+	if path, _ := placed(t, "speakers.0.headshot", of(false)); path != "headshots/lan.png" {
+		t.Errorf("a stored item gives %q", path)
 	}
 	if places := entryPlaces(entries, ""); !slices.Equal(places, []string{"cover", "slides", "speakers.*.headshot"}) {
 		t.Errorf("the places are %v", places)
@@ -80,6 +116,9 @@ func TestAPlaceNamesAFileAmongTheFieldsOfAForm(t *testing.T) {
 		"blocks":  []any{map[string]any{"type": "quote", "data": map[string]any{"logo": "logos/no.png"}}, map[string]any{"type": "sponsor", "data": map[string]any{"logo": "logos/a.png"}}},
 		"venue":   map[string]any{"map": "maps/a.png"},
 	}
+	fields := func(visit fileVisitor) (bool, error) {
+		return visit.inputs(inputs, encoded(t, values), filePlace{}, upload.Viewer{})
+	}
 	for place, want := range map[string]string{
 		"slides.0":           "slides/a.pdf",
 		"blocks.1.logo":      "logos/a.png",
@@ -91,14 +130,14 @@ func TestAPlaceNamesAFileAmongTheFieldsOfAForm(t *testing.T) {
 		"venue":              "",
 		"venue.0.map":        "",
 	} {
-		if found, ok := fileOfInputs(inputs, values, strings.Split(place, ".")); found.path != want || ok != (want != "") {
-			t.Errorf("%q names %q, not %q", place, found.path, want)
+		if path, _ := placed(t, place, fields); path != want {
+			t.Errorf("%q names %q, not %q", place, path, want)
 		}
 	}
 	// venue.map has the two segments of slides.0, and its names aren't the record's.
 	for place, nested := range map[string]bool{"slides.0": false, "blocks.1.logo": true, "venue.map": true} {
-		if found, _ := fileOfInputs(inputs, values, strings.Split(place, ".")); found.nested != nested {
-			t.Errorf("%q is nested: %t", place, found.nested)
+		if _, item := placed(t, place, fields); item != nested {
+			t.Errorf("%q is nested: %t", place, item)
 		}
 	}
 	if places := inputPlaces(inputs, ""); !slices.Equal(places, []string{"slides", "blocks.*.logo", "venue.map"}) {

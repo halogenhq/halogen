@@ -71,6 +71,10 @@ type Entry struct {
 	// OpensFiles is whether the entry opens files over the page, which only
 	// the View page's infolist has.
 	OpensFiles bool
+	// ListsDetails is whether the entry shows the name, the size and the type
+	// of each of its files, and ChecksFiles whether it leaves out one that
+	// its disk lacks.
+	ListsDetails, ChecksFiles bool
 	// Peek, when set, is the related record that its value opens a card of.
 	Peek *RelatedPeek
 	// Maximum, when set, is what fills a progress entry's bar on record.

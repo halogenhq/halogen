@@ -1,17 +1,22 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -29,6 +34,13 @@ func (r *resource) filePlaces() []string {
 		places = entryPlaces(infolist.Entries, "")
 	} else {
 		places = inputPlaces(r.resolved.inputs, "")
+	}
+	for _, list := range r.everyList() {
+		for _, image := range list.resolved.list.Images {
+			if _, own := ownImage(list, list.resolved.list.Images, image.Name); own {
+				places = append(places, image.Name)
+			}
+		}
 	}
 	places = slices.DeleteFunc(places, func(place string) bool {
 		field, _, _ := strings.Cut(place, ".")
@@ -79,14 +91,235 @@ func holdsFiles(input bind.Input) bool {
 	return input.Upload != nil && input.Content == nil
 }
 
-// A heldFile is a file that a record holds, among the values beside it.
-type heldFile struct {
-	storage files.Storage
-	path    string
-	names   string
-	beside  map[string]any
+// A fileField is a field or an entry that holds files, among the values of a record or of an item.
+type fileField struct {
+	// at is where the field is in the record, as in speakers.0.headshot, and field whatever the item.
+	at, field string
+	storage   files.Storage
+	// The path that it holds, or the list of them.
+	value  any
+	names  string
+	beside map[string]jsontext.Value
 	// Whether an item or a related record holds it, rather than the record itself.
 	nested bool
+	// Whether an item without a key of its own holds it, as a column's does.
+	keyless bool
+	// Whether the policy of the related record that holds it keeps it from the user.
+	hidden bool
+	// The entry that shows it, nil for a form's field, and whether its value is what the page shows.
+	entry *bind.Entry
+	drawn bool
+}
+
+// pathAt is the path that place names in the field, "" for none, and whether the place is the field's.
+func (f fileField) pathAt(place string) (path string, ok bool) {
+	rest, ok := strings.CutPrefix(place, f.at)
+	if !ok || rest != "" && (len(rest) == 1 || rest[0] != '.') {
+		return "", false
+	}
+	value := f.value
+	if _, isList := value.([]any); isList {
+		value = elementAt(value, strings.TrimPrefix(rest, "."))
+	} else if rest != "" {
+		return "", true
+	}
+	path, _ = value.(string)
+
+	return path, true
+}
+
+// A fileVisitor takes each field that holds files and answers what stands in its place, or nil to leave it.
+type fileVisitor func(file fileField) (jsontext.Value, error)
+
+// left has the member of an item go, as one that a write leaves out.
+var left = jsontext.Value{}
+
+type filePlace struct {
+	at, field       string
+	nested, keyless bool
+}
+
+func (p filePlace) of(name string) filePlace {
+	return filePlace{p.at + name, p.field + name, p.nested, p.keyless}
+}
+
+func (p filePlace) item(position int, block string, keyed bool) filePlace {
+	at, field := p.at+".", p.field+"."
+	if position >= 0 {
+		at += strconv.Itoa(position) + "."
+	}
+	if block != "" {
+		field += block + "."
+	}
+
+	return filePlace{at, field, true, !keyed}
+}
+
+func (visit fileVisitor) file(file fileField, place filePlace, name string, values map[string]jsontext.Value) (bool, error) {
+	value, ok := values[name]
+	if !ok {
+		return false, nil
+	}
+	if err := json.Unmarshal(value, &file.value); err != nil {
+		return false, err
+	}
+	file.at, file.field, file.nested, file.keyless, file.beside = place.at, place.field, place.nested, place.keyless, values
+	shown, err := visit(file)
+	if shown == nil || err != nil {
+		return false, err
+	}
+	if len(shown) == 0 {
+		delete(values, name)
+	} else {
+		values[name] = shown
+	}
+
+	return true, nil
+}
+
+// entries visits the files that values, what entries show, holds. Drawn items have their values in a member of their own.
+func (visit fileVisitor) entries(entries []bind.Entry, values map[string]jsontext.Value, under filePlace, drawn bool) (bool, error) {
+	changed := false
+	for _, entry := range entries {
+		place := under.of(entry.Name)
+		// What an entry shows of a relationship is always the page's own value.
+		drawn := drawn || len(entry.Relations) > 0
+		if entry.Files != nil {
+			replaced, err := visit.file(fileField{storage: *entry.Files, names: entry.FileNames, entry: &entry, drawn: drawn}, place, entry.Name, values)
+			if err != nil {
+				return false, err
+			}
+			changed = changed || replaced
+			continue
+		}
+		if len(entryPlaces(entry.Items, "")) == 0 {
+			continue
+		}
+		keyed := len(entry.Relations) > 0
+		replaced, err := visitItems(values, entry.Name, func(at int, item map[string]jsontext.Value) (bool, error) {
+			if !drawn {
+				return visit.entries(entry.Items, item, place.item(at, "", keyed), false)
+			}
+			return visitObject(item, "values", func(shown map[string]jsontext.Value) (bool, error) {
+				return visit.entries(entry.Items, shown, place.item(at, "", keyed), true)
+			})
+		})
+		if err != nil {
+			return false, err
+		}
+		changed = changed || replaced
+	}
+
+	return changed, nil
+}
+
+// inputs visits the files that values, those of a form's fields, holds.
+func (visit fileVisitor) inputs(inputs []bind.Input, values map[string]jsontext.Value, under filePlace, viewer upload.Viewer) (bool, error) {
+	changed := false
+	for _, input := range inputs {
+		place := under.of(input.Field.Column)
+		if holdsFiles(input) {
+			shown, err := viewer.Shows(input.Upload)
+			if err != nil {
+				return false, err
+			}
+			replaced, err := visit.file(fileField{storage: input.Upload.Storage, names: input.Upload.Names, hidden: !shown}, place, input.Field.Column, values)
+			if err != nil {
+				return false, err
+			}
+			changed = changed || replaced
+			continue
+		}
+		if input.Items == nil || len(inputPlaces([]bind.Input{input}, "")) == 0 {
+			continue
+		}
+		keyed := input.Children != nil
+		item := func(at int, item map[string]jsontext.Value) (bool, error) {
+			carried := map[string]any{}
+			if input.Children != nil && !input.Items.One {
+				var key any
+				if err := json.Unmarshal([]byte(cmp.Or(string(item[input.Children.Key.Column]), "null")), &key); err != nil {
+					return false, err
+				}
+				carried[input.Children.Key.Column] = key
+			}
+			ofItem, err := viewer.Of(input.Children, carried)
+			if err != nil {
+				return false, err
+			}
+			if !input.Items.Blocks {
+				kind, ok := input.Items.Kind("")
+				if !ok {
+					return false, nil
+				}
+				return visit.inputs(kind.Inputs, item, place.item(at, "", keyed), ofItem)
+			}
+			var block string
+			if json.Unmarshal(item["type"], &block) != nil {
+				return false, nil
+			}
+			kind, ok := input.Items.Kind(block)
+			if !ok {
+				return false, nil
+			}
+			return visitObject(item, "data", func(data map[string]jsontext.Value) (bool, error) {
+				return visit.inputs(kind.Inputs, data, place.item(at, block, keyed), ofItem)
+			})
+		}
+		var replaced bool
+		var err error
+		if input.Items.One {
+			replaced, err = visitObject(values, input.Field.Column, func(one map[string]jsontext.Value) (bool, error) { return item(-1, one) })
+		} else {
+			replaced, err = visitItems(values, input.Field.Column, item)
+		}
+		if err != nil {
+			return false, err
+		}
+		changed = changed || replaced
+	}
+
+	return changed, nil
+}
+
+// visitItems visits each object that the list at name holds. What isn't one stays for the write's own checks.
+func visitItems(values map[string]jsontext.Value, name string, visit func(at int, item map[string]jsontext.Value) (bool, error)) (bool, error) {
+	var items []jsontext.Value
+	if values[name].Kind() != '[' || json.Unmarshal(values[name], &items) != nil {
+		return false, nil
+	}
+	changed := false
+	for at := range items {
+		one := map[string]jsontext.Value{"": items[at]}
+		replaced, err := visitObject(one, "", func(item map[string]jsontext.Value) (bool, error) { return visit(at, item) })
+		if err != nil {
+			return false, err
+		}
+		items[at], changed = one[""], changed || replaced
+	}
+
+	return changed, encodeInto(values, name, items, changed)
+}
+
+func visitObject(values map[string]jsontext.Value, name string, visit func(object map[string]jsontext.Value) (bool, error)) (bool, error) {
+	var object map[string]jsontext.Value
+	if values[name].Kind() != '{' || json.Unmarshal(values[name], &object) != nil {
+		return false, nil
+	}
+	changed, err := visit(object)
+	if err != nil {
+		return false, err
+	}
+
+	return changed, encodeInto(values, name, object, changed)
+}
+
+func encodeInto(values map[string]jsontext.Value, name string, value any, changed bool) (err error) {
+	if changed {
+		values[name], err = json.Marshal(value, json.Deterministic(true))
+	}
+
+	return err
 }
 
 // apiFile downloads the file at place of the record of key, which the framework streams with its ranges, in a sandbox and
@@ -99,7 +332,7 @@ func (p *panel) apiFile(r *web.Request, place apiPlace, key, at string) *web.Res
 	if refused != nil {
 		return refused
 	}
-	file, name, err := call.file(r, key, at)
+	file, err := call.file(r, key, at)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -110,166 +343,353 @@ func (p *panel) apiFile(r *web.Request, place apiPlace, key, at string) *web.Res
 		return web.Fail(err)
 	}
 
-	return web.DiskDownload(disk, file.path, name).WithHeader("Cache-Control", apiCacheControl)
+	return web.DiskDownload(disk, file.path, file.name).WithHeader("Cache-Control", apiCacheControl)
 }
 
-// file is the file at place of the record of key, with the name that the record keeps of it or "", which the caller reads
-// there as read answers it. Any other place is the same 404, whether the field is unknown, hidden or empty.
-func (e exposed) file(r *web.Request, key, place string) (heldFile, string, error) {
+// A heldFile is a file that a record holds, with the name that the record keeps of it or "".
+type heldFile struct {
+	storage    files.Storage
+	path, name string
+}
+
+// file is the file at place of the record of key, which the caller reads there as read answers it, or in a column of the
+// list. Any other place is the same 404, whether the field is unknown, hidden or empty.
+func (e exposed) file(r *web.Request, key, place string) (heldFile, error) {
 	r = e.within(r)
 	record, err := e.resource.find(r, key)
 	if err != nil {
-		return heldFile{}, "", err
+		return heldFile{}, err
 	}
 	if err := e.authorizeView(r, record); err != nil {
-		return heldFile{}, "", err
+		return heldFile{}, err
 	}
-	view, err := e.pages().recordViewOf(r.WithContext(files.ReadingEveryPath(r.Context())), record)
+	values, err := e.viewed(r.WithContext(files.ReadingEveryPath(r.Context())), record)
 	if err != nil {
-		return heldFile{}, "", err
+		return heldFile{}, err
+	}
+	var found *heldFile
+	declared := false
+	_, err = e.visitFiles(r, record, values, func(file fileField) (jsontext.Value, error) {
+		path, ok := file.pathAt(place)
+		declared = declared || ok
+		if found != nil || file.hidden || path == "" {
+			return nil, nil
+		}
+		names, err := e.namesOf(r, record, file)
+		found = &heldFile{file.storage, path, names.of(path)}
+
+		return nil, err
+	})
+	if err == nil && !declared {
+		found, err = e.listedFile(r, record, place)
+	}
+	if err != nil {
+		return heldFile{}, err
+	}
+	if found == nil {
+		return heldFile{}, &web.Error{Status: http.StatusNotFound}
+	}
+
+	return *found, nil
+}
+
+// viewed is what a program reads of record, which the user may view, as the View page shows it.
+func (e exposed) viewed(r *web.Request, record any) (schema.ResourceRecord, error) {
+	view, err := e.pages().recordViewOf(r, record)
+	if err != nil {
+		return nil, err
 	}
 	attributes, err := e.uncomputed(r, record, view.Record)
 	if err != nil {
-		return heldFile{}, "", err
+		return nil, err
 	}
-	values, err := decodedRecord(e.shaped(attributes))
-	if err != nil {
-		return heldFile{}, "", err
-	}
-	segments := strings.Split(place, ".")
-	var file heldFile
-	var ok bool
+
+	return e.shaped(attributes), nil
+}
+
+func (e exposed) visitFiles(ctx context.Context, record any, values schema.ResourceRecord, visit fileVisitor) (bool, error) {
 	if infolist := e.resource.resolved.entries.infolist; infolist != nil {
 		// A program that is kept from some fields reads the items as the column holds them.
-		file, ok = fileOfEntries(infolist.Entries, values, segments, e.exposure().KeptOut == nil)
-	} else {
-		file, ok = fileOfInputs(e.resource.resolved.inputs, values, segments)
+		return visit.entries(infolist.Entries, values, filePlace{}, e.exposure().KeptOut == nil)
 	}
-	if !ok {
-		return heldFile{}, "", &web.Error{Status: http.StatusNotFound}
+
+	return visit.inputs(e.resource.resolved.inputs, values, filePlace{}, e.resource.filesFor(ctx, record, nil))
+}
+
+// fileNames are the names that a record keeps of its files: one, or each by its path.
+type fileNames struct{ value any }
+
+func (n fileNames) of(path string) string {
+	name, _ := n.value.(string)
+	if byPath, ok := n.value.(map[string]any); ok {
+		name, _ = byPath[path].(string)
 	}
-	names, kept := file.beside[file.names]
+
+	return strings.TrimSpace(name)
+}
+
+func (e exposed) namesOf(ctx context.Context, record any, file fileField) (fileNames, error) {
+	if file.names == "" {
+		return fileNames{}, nil
+	}
+	encoded, kept := file.beside[file.names]
 	// The record keeps the names of its own files whether or not a field shows them.
-	if !kept && file.names != "" && !file.nested {
-		if names, err = e.fileNames(r, record, file.names); err != nil {
-			return heldFile{}, "", err
+	if !kept && !file.nested {
+		whole, err := wire.Record(record)
+		if err != nil {
+			return fileNames{}, err
 		}
+		access, err := e.resource.accessOn(ctx, programReader, record)
+		if err != nil {
+			return fileNames{}, err
+		}
+		access.Hide(whole)
+		encoded = e.shaped(whole)[file.names]
 	}
-	name, _ := names.(string)
-	if byPath, ok := names.(map[string]any); ok {
-		name, _ = byPath[file.path].(string)
+	if len(encoded) == 0 {
+		return fileNames{}, nil
 	}
+	var names fileNames
+	err := json.Unmarshal(encoded, &names.value)
 
-	return file, strings.TrimSpace(name), nil
+	return names, err
 }
 
-func (e exposed) fileNames(ctx context.Context, record any, column string) (any, error) {
-	whole, err := wire.Record(record)
-	if err != nil {
-		return nil, err
-	}
-	access, err := e.resource.accessOn(ctx, programReader, record)
-	if err != nil {
-		return nil, err
-	}
-	access.Hide(whole)
-	values, err := decodedRecord(e.shaped(whole))
-
-	return values[column], err
-}
-
-func decodedRecord(record schema.ResourceRecord) (map[string]any, error) {
-	values := make(map[string]any, len(record))
-	for name, value := range record {
-		var decoded any
-		if err := json.Unmarshal(value, &decoded); err != nil {
+// listedFile is the file at place in an image column of one of the lists, which shows the record's own column.
+func (e exposed) listedFile(ctx context.Context, record any, place string) (*heldFile, error) {
+	name, _, _ := strings.Cut(place, ".")
+	for _, list := range e.resource.everyList() {
+		image, ok := ownImage(list, list.resolved.list.Images, name)
+		if !ok {
+			continue
+		}
+		seen, err := list.tableFor(ctx)
+		if err != nil {
 			return nil, err
 		}
-		values[name] = decoded
-	}
-
-	return values, nil
-}
-
-func fileOfEntries(entries []bind.Entry, values map[string]any, place []string, drawn bool) (heldFile, bool) {
-	name, rest := place[0], place[1:]
-	for _, entry := range entries {
-		if entry.Name != name {
+		if _, ok := ownImage(list, seen.list.Images, name); !ok || e.exposure().KeptOut.Holds(name) {
 			continue
 		}
-		if entry.Files != nil {
-			if path, ok := pathAt(values[name], rest); ok {
-				return heldFile{storage: *entry.Files, path: path, names: entry.FileNames, beside: values}, true
-			}
-			continue
+		whole, err := wire.Record(record)
+		if err != nil {
+			return nil, err
 		}
-		if len(rest) < 2 {
-			continue
+		column := fileField{at: name}
+		if err := json.Unmarshal(whole[name], &column.value); err != nil {
+			return nil, err
 		}
-		item, _ := elementAt(values[name], rest[0]).(map[string]any)
-		itemDrawn := drawn || len(entry.Relations) > 0
-		if itemDrawn {
-			item, _ = item["values"].(map[string]any)
-		}
-		if file, ok := fileOfEntries(entry.Items, item, rest[1:], itemDrawn); ok {
-			file.nested = true
-
-			return file, true
+		if path, _ := column.pathAt(place); path != "" {
+			return &heldFile{storage: image.Storage, path: path}, nil
 		}
 	}
 
-	return heldFile{}, false
+	return nil, nil
 }
 
-func fileOfInputs(inputs []bind.Input, values map[string]any, place []string) (heldFile, bool) {
-	name, rest := place[0], place[1:]
-	for _, input := range inputs {
-		if input.Field.Column != name {
-			continue
+// ownImage is the image column of that name whose paths a column of the record holds, rather than a related record or a
+// function.
+func ownImage(list *resource, images []bind.ImageColumn, name string) (bind.ImageColumn, bool) {
+	at := slices.IndexFunc(images, func(image bind.ImageColumn) bool { return image.Name == name })
+	if _, own := bind.ColumnField(list.modelType(), name); at < 0 || !own {
+		return bind.ImageColumn{}, false
+	}
+
+	return images[at], true
+}
+
+// linkFiles puts in place of each path that attributes holds the file's address: its public URL, or for a private one,
+// where the API serves it, under base.
+func (e exposed) linkFiles(r *web.Request, record any, attributes schema.ResourceRecord, base string) error {
+	_, err := e.visitFiles(r, record, attributes, func(file fileField) (jsontext.Value, error) {
+		if file.hidden {
+			return jsontext.Value("null"), nil
 		}
-		if holdsFiles(input) {
-			if path, ok := pathAt(values[name], rest); ok {
-				return heldFile{storage: input.Upload.Storage, path: path, names: input.Upload.Names, beside: values}, true
+		// The page's own value of a public file holds its URL.
+		if file.drawn && file.storage.IsPublic() {
+			return nil, nil
+		}
+		shown, err := e.linked(r, record, file, base)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(shown)
+	})
+
+	return err
+}
+
+// fileAddress is the address of the file at a position of paths, those that the field holds.
+func fileAddress(ctx context.Context, file fileField, paths []string, at int, base string) (string, error) {
+	if file.storage.IsPublic() {
+		return file.storage.URL(ctx, paths[at])
+	}
+	place := file.at
+	if _, isList := file.value.([]any); isList {
+		place += "." + strconv.Itoa(at)
+	}
+
+	return base + "/" + apiFiles + "/" + url.PathEscape(place), nil
+}
+
+func (e exposed) linked(r *web.Request, record any, file fileField, base string) (any, error) {
+	paths, one, ok := pathsIn(file.value)
+	if !ok {
+		return file.value, nil
+	}
+	shown := []any{}
+	if file.entry != nil && file.entry.ListsDetails {
+		names, err := e.namesOf(r, record, file)
+		if err != nil {
+			return nil, err
+		}
+		named := make([]files.Named, len(paths))
+		for i, path := range paths {
+			named[i] = files.Named{Path: path, Name: names.of(path)}
+		}
+		details, err := file.storage.AllDetails(r, named)
+		if err != nil {
+			return nil, err
+		}
+		for i, held := range details {
+			if held.DownloadURL != nil && !file.storage.IsPublic() {
+				link, err := fileAddress(r, file, paths, i, base)
+				if err != nil {
+					return nil, err
+				}
+				held.DownloadURL, held.ExpiresAt = &link, nil
+				if held.URL != nil {
+					held.URL = &link
+				}
 			}
+			shown = append(shown, held)
+		}
+		return shown, nil
+	}
+	for i, path := range paths {
+		if path == "" {
 			continue
 		}
-		if input.Items == nil {
-			continue
-		}
-		item, inner := values[name], rest
-		if !input.Items.One {
-			if len(rest) == 0 {
+		if file.entry != nil && file.entry.ChecksFiles {
+			if gone, err := file.storage.Use(r).Missing(r, path); err != nil {
+				return nil, err
+			} else if gone {
 				continue
 			}
-			item, inner = elementAt(item, rest[0]), rest[1:]
 		}
-		held, _ := item.(map[string]any)
-		block := ""
-		if input.Items.Blocks {
-			block, _ = held["type"].(string)
-			held, _ = held["data"].(map[string]any)
+		link, err := fileAddress(r, file, paths, i, base)
+		if err != nil {
+			return nil, err
 		}
-		kind, ok := input.Items.Kind(block)
-		if !ok || len(inner) == 0 {
-			continue
-		}
-		if file, ok := fileOfInputs(kind.Inputs, held, inner); ok {
-			file.nested = true
-
-			return file, true
-		}
+		shown = append(shown, link)
+	}
+	switch {
+	case !one:
+		return shown, nil
+	case len(shown) == 0:
+		return nil, nil
 	}
 
-	return heldFile{}, false
+	return shown[0], nil
 }
 
-func pathAt(value any, rest []string) (string, bool) {
-	if _, ok := value.([]any); ok && len(rest) == 1 {
-		value, rest = elementAt(value, rest[0]), nil
+// pathsIn are the paths of a field's value, and whether it holds one rather than a list.
+func pathsIn(value any) (paths []string, one, ok bool) {
+	switch value := value.(type) {
+	case string:
+		return []string{value}, true, true
+	case []any:
+		paths = make([]string, len(value))
+		for i, held := range value {
+			paths[i], _ = held.(string)
+		}
+		return paths, false, true
 	}
-	path, _ := value.(string)
 
-	return path, path != "" && len(rest) == 0
+	return nil, false, false
+}
+
+// takeLinks puts the path back in place of each address that linkFiles gave of the record of key, in the lists of
+// values, which a program sends. It compares whole texts within a field and reads no address, so any other text stays
+// for the write to refuse. A file that the user may not view is null in the answer, so its null leaves it as it is.
+func (e exposed) takeLinks(r *web.Request, key string, values map[string]jsontext.Value, base string) error {
+	inputs := e.resource.resolved.inputs
+	if !e.reads() || e.exposure().Represent != nil || !slices.ContainsFunc(inputs, func(input bind.Input) bool {
+		_, sent := values[input.Field.Column]
+		return sent && !holdsFiles(input) && len(inputPlaces([]bind.Input{input}, "")) > 0
+	}) {
+		return nil
+	}
+	// The write reads its own copy, and this one loads what the View page shows.
+	record, err := e.resource.find(r, key)
+	if err != nil {
+		return err
+	}
+	if allowed, err := isAllowed(e.authorizeView(r, record)); err != nil || !allowed {
+		return err
+	}
+	held, err := e.viewed(r.WithContext(files.ReadingEveryPath(r.Context())), record)
+	if err != nil {
+		return err
+	}
+	given, withheld := map[string]map[string]string{}, map[string]bool{}
+	if _, err := e.visitFiles(r, record, held, func(file fileField) (jsontext.Value, error) {
+		paths, _, _ := pathsIn(file.value)
+		for i, path := range paths {
+			if path == "" {
+				continue
+			}
+			if file.hidden {
+				withheld[file.field] = true
+				continue
+			}
+			link, err := fileAddress(r, file, paths, i, base)
+			if err != nil {
+				return nil, err
+			}
+			if given[file.field] == nil {
+				given[file.field] = map[string]string{}
+			}
+			given[file.field][link] = path
+		}
+		return nil, nil
+	}); err != nil {
+		return err
+	}
+	var invalid validation.Errors
+	if _, err := fileVisitor(func(file fileField) (jsontext.Value, error) {
+		if !file.nested {
+			return nil, nil
+		}
+		switch value := file.value.(type) {
+		case nil:
+			switch {
+			case !file.hidden:
+			case !file.keyless:
+				return left, nil
+			case withheld[file.field]:
+				invalid.Add(file.at, "A file that you may not view reads as `null`, so this write can't tell whether the item keeps its file. Leave the list out, or change it in the panel.")
+			}
+		case string:
+			if path, ok := given[file.field][value]; ok {
+				return json.Marshal(path)
+			}
+		case []any:
+			for i, sent := range value {
+				if link, ok := sent.(string); ok {
+					value[i] = cmp.Or(given[file.field][link], link)
+				}
+			}
+			return json.Marshal(value)
+		}
+		return nil, nil
+	}).inputs(inputs, values, filePlace{}, e.resource.filesFor(r, record, nil)); err != nil {
+		return err
+	}
+	if len(invalid) > 0 {
+		return &web.InputError{Fields: invalid}
+	}
+
+	return nil
 }
 
 func elementAt(value any, position string) any {
