@@ -11,7 +11,7 @@ use crate::accounts::current_password::takes_password;
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::{ComponentAbility, Decides};
-use crate::entries::{EntrySpec, InfolistAccess, entry_states};
+use crate::entries::{EntrySpec, InfolistAccess, entry_states, html_entry, resolving};
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord};
 use crate::schema::{self, Operation, Responsive, Visibility, Width};
@@ -158,11 +158,25 @@ impl FormSpec {
         operation: Operation,
         record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
-        access: &FieldAccess,
+        fields: &FieldAccess,
     ) -> laravel::Result<schema::EntryStates> {
-        let entries = self.components.iter().flat_map(|component| component.entries());
-        let access = InfolistAccess::hiding(access.entries.clone());
-        entry_states(entries, operation, record, attributes, &access)
+        let entries: Vec<_> = self.entries().collect();
+        let access = InfolistAccess::hiding(fields.entries.clone());
+        let mut states = entry_states(&entries, &entries, operation, record, attributes, &access)?;
+        for entry in resolving(&entries, &entries, operation) {
+            if let Some(state) = states.values.get_mut(entry.base().name()) {
+                entry.render(state);
+            }
+        }
+        // A field that shows keeps its own value, which an edit saves: the client shows the entry of its name as text.
+        for field in self.fields().filter(|_| operation != Operation::View) {
+            let name = field.name();
+            let shows = field.is_shown_on(operation) && !fields.is_hidden(name);
+            if shows && html_entry(&entries, name, operation).is_some() {
+                states.values.remove(name);
+            }
+        }
+        Ok(states)
     }
 
     pub(crate) fn entries(&self) -> impl Iterator<Item = &dyn EntrySpec> {

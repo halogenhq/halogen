@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::str::Str;
 use laravel::validation::InvalidInput;
@@ -229,12 +229,12 @@ impl<U: PanelUser> UserRecords<'_, U> {
                     .collect();
                 let peeked = spec.peeked(&access, Some(&names));
                 peeked.add_states(&mut states, drawn, urls);
-                for (name, value) in &mut states.values {
-                    if let Some(own) = read.get(name) {
-                        *value = own.clone();
-                    }
-                    shorten(value, shown.get(name).is_some_and(is_html));
-                }
+                let html: BTreeSet<&str> = spec
+                    .all_entries()
+                    .filter(|shown| shown.entry.renders_html() && !shown.entry.base().is_hidden_on(Operation::View))
+                    .map(|shown| shown.entry.base().name())
+                    .collect();
+                fit(&mut states.values, &read, &html);
                 states.icon_nodes = spec.value_icons(&states.values);
                 schema::Infolist {
                     locales: whole.locales,
@@ -435,10 +435,6 @@ fn component_of(component: &Value) -> Option<&str> {
     component.get("component")?.as_str()
 }
 
-fn is_html(component: &Value) -> bool {
-    component.get("html") == Some(&Value::Bool(true))
-}
-
 // Whether a card draws `entry`, and those of its items, which name columns of their own.
 fn tells(entry: &Value, is_whole: bool) -> bool {
     let is_drawn = component_of(entry).is_some_and(|component| ENTRIES.contains(&component));
@@ -521,6 +517,18 @@ fn entry_of(name: &str, field: &Value, value: &Value) -> Option<Component> {
     Some(shown.into())
 }
 
+// Cuts `states`, what the entries of `shown` show, to what a card shows, with the record's own values of `read`.
+// `html` names the columns that an entry renders as HTML, whatever others show.
+fn fit(states: &mut Map<String, Value>, read: &Map<String, Value>, html: &BTreeSet<&str>) {
+    for (name, value) in states {
+        let is_html = html.contains(name.as_str());
+        if let Some(own) = read.get(name).filter(|_| !is_html) {
+            *value = own.clone();
+        }
+        shorten(value, is_html);
+    }
+}
+
 // Cuts each text of `value` to what a card shows. HTML loads nothing there, and one too long to cut is its text.
 fn shorten(value: &mut Value, is_html: bool) {
     match value {
@@ -579,6 +587,18 @@ mod tests {
         shorten(&mut long, true);
         let long = long.as_str().unwrap();
         assert!(long.starts_with("a &lt; b word") && long.ends_with('…'), "{long}");
+    }
+
+    #[test]
+    fn a_card_shows_the_html_that_an_entry_renders() {
+        let read = json!({ "care": "<p class=\"lead\">Wash cold</p>", "title": "Linen" });
+        let mut states = json!({ "care": "<p>Wash cold</p>", "title": "LINEN" });
+        fit(
+            states.as_object_mut().unwrap(),
+            read.as_object().unwrap(),
+            &BTreeSet::from(["care"]),
+        );
+        assert_eq!(states, json!({ "care": "<p>Wash cold</p>", "title": "Linen" }));
     }
 
     #[test]

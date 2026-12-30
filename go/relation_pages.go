@@ -637,6 +637,10 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// The modal has no place for the entries' links.
+	if err := mp.formEntries(r, record, operation, attributes, map[string]string{}); err != nil {
+		return web.Fail(err)
+	}
 	labels, err := mp.resource.optionLabels(r, operation, record)
 	if err != nil {
 		return web.Fail(err)

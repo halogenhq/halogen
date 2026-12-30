@@ -434,8 +434,9 @@ final readonly class ResourceController
      */
     private function shown(Model $record, array $fields, Page $page): array
     {
-        $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $record, $page === Page::Edit ? Operation::Edit : Operation::View);
-        $values = $this->values->form($this->resource, $record, $fields, $states->values->entries);
+        $operation = $page === Page::Edit ? Operation::Edit : Operation::View;
+        $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $record, $operation);
+        $values = $this->values->form($this->resource, $record, $fields, $states->values->entries, $operation);
 
         return ['record' => $values, ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes), ...self::entries($states)];
     }

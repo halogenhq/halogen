@@ -6,7 +6,6 @@ package entries
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -634,18 +633,18 @@ func columnOf(record any, column string) any {
 	return nil
 }
 
+// textOf returns the text of state, of whatever type holds it.
 func textOf(state any) (string, bool) {
-	switch state := state.(type) {
-	case string:
-		return state, true
-	case jsontext.Value:
-		var text string
-		if json.Unmarshal(state, &text) == nil {
-			return text, true
-		}
+	encoded, err := json.Marshal(state)
+	if err != nil {
+		return "", false
+	}
+	var text *string
+	if json.Unmarshal(encoded, &text) != nil || text == nil {
+		return "", false
 	}
 
-	return "", false
+	return *text, true
 }
 
 func joinProps(props ...func(ctx context.Context) (map[string]any, error)) func(ctx context.Context) (map[string]any, error) {

@@ -54,7 +54,7 @@ export function bulkRun(
     };
     if (action.optimistic) {
         options.optimistic = optimisticRows(
-            resource.recordRouteKeyName,
+            resource,
             (key) => isInSelection(chosen, key) && (allowed[key]?.includes(action.name) ?? false),
             action.optimistic,
             tableProp,

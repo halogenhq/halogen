@@ -102,18 +102,14 @@ type recordActions func(ctx context.Context, what string, named reflect.Type, ur
 
 func (r *resource) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
-	all, inForm := r.resolved.entries.form, true
-	if operation == schema.OperationView && r.resolved.entries.infolist != nil {
-		all, inForm = r.resolved.entries.infolist.Entries, false
+	infolist := r.resolved.entries.infolist
+	if operation != schema.OperationView || infolist == nil {
+		states, err := r.formStates(ctx, record, operation)
+		shown.values, shown.urls = states.Values, states.URLs
+
+		return shown, err
 	}
-	var access bind.Access
-	if inForm {
-		var err error
-		if access, err = r.accessOn(ctx, pageReader, record); err != nil {
-			return shown, err
-		}
-		all = bind.WithoutMaximums(all, access.IsHidden)
-	}
+	all := infolist.Entries
 	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
 		return shown, err
@@ -123,11 +119,6 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 		return shown, err
 	}
 	shown.values, shown.urls = states.Values, states.URLs
-	if inForm {
-		access.HideEntries(states)
-		return shown, nil
-	}
-	infolist := r.resolved.entries.infolist
 	adjustments, err := recordAdjustments(ctx, infolist.Adjustments, record, suffix)
 	if err != nil {
 		return shown, err
@@ -209,6 +200,27 @@ func (r *resource) lazyEntries(ctx context.Context, record any, section string) 
 	states.IconNodes = icons.OfRecord(r.resolved.entries.infolist.Icons, states.Values)
 
 	return states, err
+}
+
+// formStates are what the entries of the form show of record on operation's page.
+func (r *resource) formStates(ctx context.Context, record any, operation schema.Operation) (schema.EntryStates, error) {
+	access, err := r.accessOn(ctx, pageReader, record)
+	if err != nil {
+		return schema.EntryStates{}, err
+	}
+	all := bind.WithoutMaximums(bind.Sharing(r.resolved.entries.form, operation), access.IsHidden)
+	hidden, err := r.refusedEntries(ctx, all, record)
+	if err != nil {
+		return schema.EntryStates{}, err
+	}
+	states, err := r.statesOf(ctx, record, all, hidden, operation, "")
+	if err != nil {
+		return states, err
+	}
+	access.HideEntries(states)
+	bind.KeepFields(states.Values, all, r.resolved.inputs, access, operation)
+
+	return states, nil
 }
 
 // The relationships and the aggregates that the entries show are loaded first.
@@ -692,12 +704,12 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 }
 
 func (pg *resourcePages) formEntries(r *web.Request, record any, operation schema.Operation, attributes schema.ResourceRecord, urls map[string]string) error {
-	shown, err := pg.resource.recordEntries(pg.forViewer(r, record), record, operation, nil)
+	shown, err := pg.resource.formStates(pg.forViewer(r, record), record, operation)
 	if err != nil {
 		return err
 	}
-	maps.Copy(attributes, shown.values)
-	maps.Copy(urls, shown.urls)
+	maps.Copy(attributes, shown.Values)
+	maps.Copy(urls, shown.URLs)
 
 	return nil
 }

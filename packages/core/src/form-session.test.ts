@@ -9,7 +9,7 @@ import {
 } from '@inertiajs/core';
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Component, FormAction, SaveButton } from './contract.gen';
+import type { Component, FormAction, Operation, SaveButton } from './contract.gen';
 import { optionParent } from './form-around';
 import { isHidden } from './form-layout';
 import { createFormSession, type FormSessionOptions } from './form-session';
@@ -368,6 +368,52 @@ describe('what an item reads of the forms around it', () => {
         const seat = session.item('rooms', 0).item('seats', 0);
         expect(optionParent(seat.getSnapshot(), '../../online')).toEqual({ value: false, label: 'Online' });
         expect(optionParent(seat.getSnapshot(), 'row')).toEqual({ value: '', label: 'row' });
+    });
+});
+
+describe('an entry with HTML', () => {
+    const entry = (props: object = {}) =>
+        ({ component: 'TextEntry', name: 'bio', label: 'Bio', ...props }) as Component;
+    const html = entry({ html: true });
+    const section = (children: Component[]) => ({ component: 'Section', heading: 'Bio', children }) as Component;
+    const repeated = (children: Component[]) =>
+        ({ component: 'RepeatableEntry', name: 'people', label: 'People', columns: {}, children }) as Component;
+    const record = { bio: '<b>Ada</b>', speakers: [{ bio: '<b>Ada</b>' }] };
+
+    it('keeps it over the entry states of the server alone', () => {
+        const components = [text('title'), section([html]), repeated([html])];
+        expect(open({ components, record, entryStatesOn: 'edit' }).form().components).toBe(components);
+        const shown = open({ components, record }).form().components;
+        expect(shown).toEqual([text('title'), section([entry()]), repeated([entry()])]);
+        expect(shown[0]).toBe(components[0]);
+    });
+
+    it('shows text beside a field of its name that shows on the page of its record', () => {
+        const drawn = (field: object, entryStatesOn: Operation, shown = html) =>
+            open({ components: [text('bio', field), shown], operation: 'view', record, entryStatesOn }).form()
+                .components[1];
+        expect(drawn({}, 'edit')).toEqual(entry());
+        expect(drawn({ hiddenOn: ['edit'] }, 'edit')).toBe(html);
+        expect(drawn({}, 'view')).toBe(html);
+        const hidden = { hiddenOn: ['edit'] };
+        expect(drawn(hidden, 'edit', entry({ html: true, ...hidden }))).toEqual(entry(hidden));
+    });
+
+    it('shows text in an item and in a related record, whatever the form holds', () => {
+        const holding = (children: Component[]) =>
+            [
+                { component: 'Repeater', name: 'speakers', label: 'Speakers', children },
+                {
+                    component: 'Builder',
+                    name: 'parts',
+                    label: 'Parts',
+                    blocks: [{ name: 'talk', label: 'Talk', children }],
+                },
+                { component: 'Group', relationship: { name: 'host', label: 'Host', key: 'id' }, children },
+            ] as Component[];
+        const { session, form } = open({ components: holding([html]), record, entryStatesOn: 'edit' });
+        expect(form().components).toEqual(holding([entry()]));
+        expect(session.item('speakers', 0).getSnapshot().components).toEqual([entry()]);
     });
 });
 

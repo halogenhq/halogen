@@ -1,4 +1,5 @@
 use std::any::{Any, TypeId};
+use std::collections::BTreeSet;
 use std::fmt;
 
 use serde_json::{Map, Value};
@@ -91,6 +92,16 @@ pub trait EntrySpec: Send + Sync + 'static {
     fn leave_out_rejected(&self, attributes: &Map<String, Value>, value: &mut Value) -> laravel::Result<()> {
         let _ = (attributes, value);
         Ok(())
+    }
+
+    /// Renders `state`, the text that the entry shows once it is loaded and translated, as Markdown or HTML.
+    fn render(&self, state: &mut Value) {
+        let _ = state;
+    }
+
+    /// Whether [`render`](Self::render) gives HTML.
+    fn renders_html(&self) -> bool {
+        false
     }
 
     /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
@@ -213,8 +224,10 @@ pub(crate) enum SuffixAction {
     Shown(Box<schema::EntryAction>),
 }
 
-pub(crate) fn entry_states<'a>(
-    entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+/// The states of `entries`, those of `all` that the page of `operation` asks for.
+pub(crate) fn entry_states(
+    entries: &[&dyn EntrySpec],
+    all: &[&dyn EntrySpec],
     operation: Operation,
     record: &ErasedRecord<'_>,
     attributes: &Map<String, Value>,
@@ -239,7 +252,8 @@ pub(crate) fn entry_states<'a>(
         if let Some(url) = record.peek(name) {
             peeks.insert(name.to_owned(), url.into());
         }
-        let state = entry.state_for(record, attributes, access.items(name))?;
+        let shown = html_entry(all, name, operation).unwrap_or(*entry);
+        let state = shown.state_for(record, attributes, access.items(name))?;
         states.values.insert(name.to_owned(), state);
     }
     if !max_values.is_empty() {
@@ -258,7 +272,8 @@ pub(crate) fn entry_states<'a>(
     Ok(states)
 }
 
-// A translatable entry shows `record`'s value in the request's content locale.
+// The entries are the whole infolist's, whose entries of one name share a state. A translatable one shows `record`'s value
+// in the request's content locale.
 pub(crate) async fn translate_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     record: &ErasedRecord<'_>,
@@ -309,17 +324,43 @@ pub(crate) async fn reading_paths<T>(read: impl Future<Output = T>) -> T {
     READS_PATHS.scope((), read).await
 }
 
-pub(crate) async fn resolve_states<'a>(
-    entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+pub(crate) async fn resolve_states(
+    entries: &[&dyn EntrySpec],
+    all: &[&dyn EntrySpec],
     states: &mut schema::EntryStates,
     private_files: PrivateFiles,
 ) -> laravel::Result<()> {
-    for entry in entries {
+    for entry in resolving(entries, all, Operation::View) {
         if let Some(state) = states.values.get_mut(entry.base().name()) {
             entry.resolve(state, private_files).await?;
         }
     }
     Ok(())
+}
+
+/// The entry of `all` that gives every entry named `name` its state on `operation`'s page: the last that renders HTML there.
+pub(crate) fn html_entry<'a>(all: &[&'a dyn EntrySpec], name: &str, operation: Operation) -> Option<&'a dyn EntrySpec> {
+    all.iter()
+        .rev()
+        .find(|entry| entry.renders_html() && entry.base().name() == name && !entry.base().is_hidden_on(operation))
+        .copied()
+}
+
+/// What resolves the states of `entries`, some of `all`: each of them, or once for a name that an entry of `all` renders
+/// as HTML, that entry.
+pub(crate) fn resolving<'a>(
+    entries: &[&'a dyn EntrySpec],
+    all: &[&'a dyn EntrySpec],
+    operation: Operation,
+) -> Vec<&'a dyn EntrySpec> {
+    let mut rendered = BTreeSet::new();
+    entries
+        .iter()
+        .filter_map(|entry| match html_entry(all, entry.base().name(), operation) {
+            Some(html) => rendered.insert(html.base().name()).then_some(html),
+            None => Some(*entry),
+        })
+        .collect()
 }
 
 /// An action that an infolist shows, of the resource or a URL.

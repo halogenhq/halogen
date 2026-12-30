@@ -532,6 +532,10 @@ func (pg *resourcePages) recordModal(r *web.Request) *inertia.Prop {
 		if err != nil {
 			return blank, err
 		}
+		// The modal has no place for the entries' links.
+		if err := pg.formEntries(r, record, schema.OperationEdit, attributes, map[string]string{}); err != nil {
+			return blank, err
+		}
 		blank.Record = &attributes
 		if blank.LockedForm, err = pg.resource.lockedForm(r, record); err != nil {
 			return blank, err

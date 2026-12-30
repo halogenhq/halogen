@@ -5,11 +5,16 @@ declare(strict_types=1);
 use Halogen\Action\Definition;
 use Halogen\Action\ResourceAction;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Form;
+use Halogen\Form\MarkdownEditor;
 use Halogen\Form\Select;
+use Halogen\Schema\Operation;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\MoveInput;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Series;
@@ -134,4 +139,29 @@ it("opens an option form from a relation manager's form", function () {
     getJson($url)->assertForbidden();
     postJson($url, ['name' => 'PHP'])->assertForbidden();
     expect(Tag::query()->count())->toBe(1);
+});
+
+it('keeps the stored Markdown of a field where it shows, and renders the entry of its column elsewhere', function () {
+    app()->bind(IssueResource::class, fn () => new class extends IssueResource
+    {
+        public function form(Columns $issue): Form
+        {
+            return Form::make([
+                MarkdownEditor::make($issue->title)->required(),
+                TextEntry::make($issue->title)->markdown(),
+                MarkdownEditor::make($issue->note)->nullable()->hiddenOn(Operation::Edit),
+                TextEntry::make($issue->note)->markdown(),
+            ]);
+        }
+    });
+    [, $issue, $article] = articleIn('editor');
+    $issue->update(['title' => 'Spring *fair*', 'note' => 'Print *twice*']);
+
+    $edited = get("/newsroom/forge/issues/{$issue->id}/edit")->assertOk()->inertiaProps('record');
+    $option = getJson("/newsroom/forge/articles/{$article->id}/actions/move/fields/issue_id/option-form/{$issue->id}")->assertOk()->json('record');
+    $viewed = getJson("/newsroom/forge/issues/{$issue->id}/record-view")->assertOk()->json('record');
+
+    expect($edited)->toMatchArray(['title' => 'Spring *fair*', 'note' => 'Print <em>twice</em>'])
+        ->and($option)->toMatchArray(['title' => 'Spring *fair*', 'note' => 'Print <em>twice</em>'])
+        ->and($viewed)->toMatchArray(['title' => 'Spring <em>fair</em>', 'note' => 'Print <em>twice</em>']);
 });

@@ -83,6 +83,7 @@ final class RepeatableEntry extends Entry
         foreach ($this->components as $component) {
             $component->hideWithin(new Shown);
         }
+        self::share($this->entries());
         foreach (Form::layoutsOf($this->components) as $layout) {
             $layout->shown->askRecord();
         }

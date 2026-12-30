@@ -11,6 +11,7 @@ use Halogen\Http\AskedSelect;
 use Halogen\Http\Catalog;
 use Halogen\Http\FormChoices;
 use Halogen\Http\OptionSave;
+use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
@@ -48,6 +49,7 @@ final readonly class OptionFormController
         private ActionSchema $actionSchema,
         private RecordForm $form,
         private RecordValues $values,
+        private RecordEntries $entries,
         private RecordWriter $writer,
         private RecordFiles $files,
     ) {}
@@ -83,7 +85,8 @@ final readonly class OptionFormController
         [$offered, $related] = $asked->opened('editOptionForm');
         $record = $this->choices->editable($offered, $related, $key);
         $fields = $this->form->fields($related, $record);
-        $values = $this->values->form($related, $record, $fields);
+        $entries = $this->entries->form($related, $related->resolveForm()->entries(), $record, Operation::Edit);
+        $values = $this->values->form($related, $record, $fields, $entries->values->entries);
 
         $schema = $related->resolveForm()->toSchema($this->actionSchema->editForm($related, $fields, $record), $this->choices->grant());
 

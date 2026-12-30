@@ -1033,14 +1033,15 @@ impl InfolistSpec {
         attributes: &Map<String, Value>,
         access: &InfolistAccess,
     ) -> laravel::Result<schema::EntryStates> {
+        let all: Vec<_> = self.all_entries().map(|shown| shown.entry).collect();
         let entries: Vec<_> = self
             .all_entries()
             .filter(|shown| shown.lazy == lazy)
             .map(|shown| shown.entry)
             .collect();
-        let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
-        translate_states(entries.iter().copied(), record, &mut states).await?;
-        resolve_states(entries, &mut states, PrivateFiles::of(record)).await?;
+        let mut states = entry_states(&entries, &all, Operation::View, record, attributes, access)?;
+        translate_states(all.iter().copied(), record, &mut states).await?;
+        resolve_states(&entries, &all, &mut states, PrivateFiles::of(record)).await?;
         states.icon_nodes = self.value_icons(&states.values);
         Ok(states)
     }

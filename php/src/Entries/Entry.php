@@ -47,6 +47,13 @@ abstract class Entry implements FormComponent
      */
     public private(set) UrlAction|string|null $suffixAction = null;
 
+    /**
+     * @internal
+     *
+     * @var list<TextEntry> Those of its name in the same form or infolist that render Markdown or HTML, itself among them.
+     */
+    public private(set) array $renderers = [];
+
     private ?string $label = null;
 
     private bool $hasHiddenLabel = false;
@@ -82,6 +89,31 @@ abstract class Entry implements FormComponent
     public function problems(): array
     {
         return $this->opensInNewTab && $this->url === null ? ['has openUrlInNewTab() without a URL: call urlUsing().'] : [];
+    }
+
+    /**
+     * The entries of one name share its value, so each knows those that render it.
+     *
+     * @internal
+     *
+     * @param  list<self>  $entries  All of a form or an infolist.
+     */
+    public static function share(array $entries): void
+    {
+        $renderers = array_values(array_filter($entries, fn (self $entry): bool => $entry instanceof TextEntry && $entry->rendersHtml()));
+        foreach ($entries as $entry) {
+            $entry->renderers = array_values(array_filter($renderers, fn (TextEntry $renderer): bool => $renderer->name() === $entry->name()));
+        }
+    }
+
+    /**
+     * What renders its value as HTML on the operation's page, or on any without one: the last of several, or null for a value that shows as it is.
+     *
+     * @internal
+     */
+    public function renderer(?Operation $operation): ?TextEntry
+    {
+        return array_last(array_filter($this->renderers, fn (TextEntry $renderer): bool => $operation === null || ! in_array($operation, $renderer->shown->hiddenOn, true)));
     }
 
     /** The key of its value in the record, where `author__name` is the author's name. */

@@ -53,7 +53,8 @@ const resource = {
     modelLabel: 'post',
     recordRouteKeyName: 'id',
     recordTitleAttribute: 'title',
-} as Resource;
+    table: { columns: [] },
+} as unknown as Resource;
 async function renderActions(
     items: ActionItem[],
     states: Record<string, RecordActionState>,
