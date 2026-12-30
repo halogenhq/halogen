@@ -774,7 +774,7 @@ func (t *Table) Searched() Searched {
 
 // Showing returns t with every relationship of the list kept to the rows of
 // its related table that rows returns, nil for all of them.
-func (t *Table) Showing(rows func(column RelatedColumn) *db.Query) *Table {
+func (t *Table) Showing(ctx context.Context, rows func(column RelatedColumn) *db.Query) *Table {
 	shown := *t
 	shown.shownRows = rows
 	shown.SearchRelated = shown.Shown(t.SearchRelated)
@@ -791,7 +791,9 @@ func (t *Table) Showing(rows func(column RelatedColumn) *db.Query) *Table {
 	shown.Groups = slices.Clone(t.Groups)
 	for i, group := range shown.Groups {
 		if group.Related != nil {
-			shown.Groups[i].Related = &shown.Shown([]RelatedColumn{*group.Related})[0]
+			related := shown.Shown([]RelatedColumn{*group.Related})[0]
+			related.Translated = len(TranslatedColumns(ctx, reflect.New(related.Model).Interface(), []string{related.Column})) > 0
+			shown.Groups[i].Related = &related
 		}
 	}
 

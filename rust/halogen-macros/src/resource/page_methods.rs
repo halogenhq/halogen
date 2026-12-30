@@ -21,7 +21,7 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
     let has_own_title = declaration.manager.is_none() && declaration.function("record_title").is_some();
     let narrows_query =
         declaration.manager.is_some() || declaration.args.parent.is_some() || declaration.function("query").is_some();
-    let attribute = match &declaration.args.record_title_attribute {
+    let reported_column = match &declaration.args.record_title_attribute {
         Some(column) => {
             let name = column_name(column);
             let is_masked = quote_spanned!(column.span()=> (&Mask(ResourceModel::#column)).is_masked());
@@ -29,7 +29,7 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
                 if #is_masked || passwords().holds(#name) {
                     ::core::option::Option::None
                 } else {
-                    ::halogen::macro_support::option_text(&::halogen::macro_support::attribute_of(record, #name)?)
+                    ::core::option::Option::Some(#name)
                 }
             }
         }
@@ -44,16 +44,24 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
             #own_title
         }
 
-        /// The title of `record` as its write events carry it, without the value of a secret column or of a password.
+        /// The column that titles the records in their write events, or none when it is a secret column or a password.
+        fn reported_column() -> ::core::option::Option<&'static str> {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::{Mask, PlainColumn as _, SecretColumn as _};
+            #reported_column
+        }
+
+        /// The title of `record` as its write events carry it.
         fn reported_title(
             record: &::halogen::ErasedRecord<'_>,
         ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
-            #[allow(unused_imports)]
-            use ::halogen::macro_support::{Mask, PlainColumn as _, SecretColumn as _};
             let record = record.downcast_ref::<ResourceModel>()?;
-            ::core::result::Result::Ok(match own_title(record) {
-                ::core::option::Option::Some(title) => ::core::option::Option::Some(title),
-                ::core::option::Option::None => #attribute,
+            ::core::result::Result::Ok(match (own_title(record), reported_column()) {
+                (::core::option::Option::Some(title), _) => ::core::option::Option::Some(title),
+                (::core::option::Option::None, ::core::option::Option::Some(name)) => {
+                    ::halogen::macro_support::option_text(&::halogen::macro_support::attribute_of(record, name)?)
+                }
+                (::core::option::Option::None, ::core::option::Option::None) => ::core::option::Option::None,
             })
         }
     })

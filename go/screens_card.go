@@ -142,7 +142,11 @@ func (a askedTable) still(r *web.Request, names []string, size int, reads func(m
 			return data, err
 		}
 	}
-	rows, err := cardRecords(recordRows(data.Records), res.resolved.routeKey, declared.Table.Columns, chosen, whole)
+	titled := res.resolved.titleColumn
+	if res.titleFunc != nil {
+		titled = ""
+	}
+	rows, err := cardRecords(recordRows(data.Records), res.resolved.routeKey, titled, declared.Table.Columns, chosen, whole)
 	if err != nil {
 		return data, err
 	}
@@ -212,7 +216,8 @@ func cardResource(declared schema.Resource, columns []schema.Column) schema.Reso
 
 // cardRecords are rows with the values of columns alone, and what a function of the host's gives them when whole. The
 // cells of the columns in chosen have the titles of the records that they choose without that too.
-func cardRecords(rows []schema.ResourceRecord, routeKey string, columns []schema.Column, chosen map[string]bool, whole bool) ([]schema.ResourceRecord, error) {
+// titled is the column that a row's $title comes from, or "" for a title of the resource's own.
+func cardRecords(rows []schema.ResourceRecord, routeKey, titled string, columns []schema.Column, chosen map[string]bool, whole bool) ([]schema.ResourceRecord, error) {
 	markup := map[string]bool{}
 	for _, column := range columns {
 		name, isHTML, err := namedProps(column.Props)
@@ -232,7 +237,7 @@ func cardRecords(rows []schema.ResourceRecord, routeKey string, columns []schema
 				cards[i][name] = value
 			case kept(name):
 				cards[i][name], err = shortOf(value, markup[name])
-			case name == schema.RecordTitle && whole:
+			case name == schema.RecordTitle && (whole || kept(titled)):
 				cards[i][name], err = shortOf(value, false)
 			case name == schema.RecordColor && whole:
 				cards[i][name] = value

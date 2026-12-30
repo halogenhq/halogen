@@ -17,6 +17,7 @@ use crate::entries::InfolistSpec;
 use crate::events::RecordDeleted;
 use crate::form::FormSpec;
 use crate::form::passwords::Passwords;
+use crate::form::translatable::event_title;
 use crate::i18n::Label;
 use crate::macro_support::{dispatch_write, written_by};
 use crate::navigation::NavigationParent;
@@ -633,13 +634,14 @@ pub(super) fn title_of<R: StoreResource>(record: &ErasedRecord<'_>) -> laravel::
     if let Some(title) = R::hooks().record_title {
         return Ok(Some(title(record.downcast_ref()?)));
     }
-    let Some(name) = R::title_attribute() else {
+    let Some(name) = reported_column::<R>() else {
         return Ok(None);
     };
-    if Passwords::of_form(&R::form()).holds(name) {
-        return Ok(None);
-    }
     Ok(option_text(&RecordFacts::row::<R::Model>().attribute(record, name)?))
+}
+
+pub(super) fn reported_column<R: StoreResource>() -> Option<&'static str> {
+    R::title_attribute().filter(|name| !Passwords::of_form(&R::form()).holds(name))
 }
 
 /// Deletes `record` of the store-backed resource `R` for `user`, through the replaced write when an action
@@ -661,7 +663,7 @@ pub async fn delete_record<R: StoreResource>(
     let erased = ErasedRecord::new(&slug, &record);
     let key = facts.key_of(&erased)?;
     let changes = field_changes(&facts, &R::form(), Some(&erased), None)?;
-    let title = title_of::<R>(&erased)?;
+    let title = event_title::<R::Model>(&erased, title_of::<R>(&erased)?, reported_column::<R>()).await?;
     match using {
         Some(using) => {
             in_use(trace.write(using.call(ErasedRecord::owned(&slug, record), user)).await).await?;

@@ -95,6 +95,12 @@ impl<R: Reader> Seen<R> {
 }
 
 impl Seen<PageReader> {
+    pub(crate) fn set_title(&mut self, title: String) {
+        if let Value::Object(values) = &mut self.values {
+            values.insert(schema::RECORD_TITLE.into(), Value::String(title));
+        }
+    }
+
     /// `record` as a page shows it, through its infolist or else through its form: its own, which it locks or whose
     /// related records a policy withholds, or else the resource's, which `access` gives. The values leave without the
     /// fields that the form hides.

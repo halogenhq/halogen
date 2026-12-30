@@ -576,14 +576,14 @@ func (pg *resourcePages) viewEntries(r *web.Request, record any, page *pages.Res
 	}
 	page.EntryURLs = shown.urls
 	if shown.infolist == nil {
-		maps.Copy(page.Record, shown.values)
+		pg.resource.showEntries(page.Record, shown.values)
 		return nil
 	}
 	page.Resource = schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 		return schemaChanges{Crumbs: pg.crumbs(r), Infolist: shown.infolist}, nil
 	})
 	kept := project(page.Record, append(pg.resource.namingColumns(), schema.RecordTitle))
-	maps.Copy(kept, shown.values)
+	pg.resource.showEntries(kept, shown.values)
 	page.Record, page.EntryIcons = kept, shown.icons
 	// Only the form reads its selects' labels and its file fields' URLs.
 	page.OptionLabels, page.FileURLs, page.DownloadURLs, page.FileDetails = nil, nil, nil, nil
@@ -635,7 +635,7 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 	if shown.infolist != nil {
 		return pg.infolistView(r, record, shown, view)
 	}
-	maps.Copy(view.Record, shown.values)
+	pg.resource.showEntries(view.Record, shown.values)
 	if pg.panel.accounts.IsGuestRead(r) {
 		if view.Resource, err = pg.resource.declaredFor(r); err != nil {
 			return view, err
@@ -675,7 +675,7 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 	declared.Infolist, declared.IconNodes = shown.infolist, shown.icons
 	declared.Breadcrumbs = slices.Concat(pg.crumbs(r), declared.Breadcrumbs)
 	kept := project(view.Record, append(pg.resource.namingColumns(), schema.RecordTitle))
-	maps.Copy(kept, shown.values)
+	pg.resource.showEntries(kept, shown.values)
 	view.Resource, view.Record = declared, kept
 	for _, section := range shown.lazy {
 		states, err := pg.resource.lazyEntries(r, record, section)
@@ -696,7 +696,7 @@ func (pg *resourcePages) formEntries(r *web.Request, record any, operation schem
 	if err != nil {
 		return err
 	}
-	maps.Copy(attributes, shown.values)
+	pg.resource.showEntries(attributes, shown.values)
 	maps.Copy(urls, shown.urls)
 
 	return nil

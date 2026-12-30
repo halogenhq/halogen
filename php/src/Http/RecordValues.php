@@ -210,13 +210,17 @@ final readonly class RecordValues
     public function title(Resource $resource, Model $record): ?string
     {
         $name = $resource->resolveRecordTitle()?->name();
-        $title = self::titleUsing($resource, $record) ?? match (true) {
-            $name === null || in_array($name, $resource->withheld(), true) => null,
-            Translations::current()->translates($record, $name) => Translations::current()->text($record, $name)?->value,
-            default => $this->attributes($record, [$name])[$name] ?? null,
-        };
+        $title = self::titleUsing($resource, $record) ?? ($name === null || in_array($name, $resource->withheld(), true) ? null : $this->text($record, $name));
 
         return is_scalar($title) && $title !== '' ? (string) $title : null;
+    }
+
+    /** The attribute that names a record, in the language that the page shows where it is translated. */
+    public function text(Model $record, string $name): mixed
+    {
+        $translations = Translations::current();
+
+        return $translations->translates($record, $name) ? $translations->text($record, $name)?->value : $this->attributes($record, [$name])[$name] ?? null;
     }
 
     /**
@@ -243,6 +247,9 @@ final readonly class RecordValues
         // The form of a translated title holds one for each language.
         $isShown = array_key_exists($name, $attributes) && ! is_object($attributes[$name]) && ! is_array($attributes[$name]);
         $title = self::titleUsing($resource, $record) ?? ($isShown ? null : $this->title($resource, $record));
+        if ($title === null && ! $isShown && array_key_exists($name, $attributes) && Translations::current()->translates($record, $name)) {
+            $title = '';
+        }
 
         /** @var array<string, mixed> $attributes */
         return new ResourceRecord(

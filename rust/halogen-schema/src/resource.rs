@@ -61,9 +61,9 @@ pub struct Resource {
     pub icon_nodes: IconNodes,
 }
 
-/// The key under which a record carries its title, as its resource's `record_title` writes it,
-/// beside its attributes, for a resource whose title isn't one attribute. No model column can be
-/// named so.
+/// The key under which a record carries its title beside its attributes, where its title attribute
+/// doesn't hold it: what its resource's `record_title` gives it, or the value of a translated
+/// attribute in the shown content locale. No model column can be named so.
 pub const RECORD_TITLE: &str = "$title";
 
 /// The key under which a record, a list's row or an infolist's entry states carry the content

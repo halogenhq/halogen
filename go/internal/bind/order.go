@@ -129,6 +129,24 @@ func OrderBy(ctx context.Context, q rows.Rows, column string, descending bool) r
 	return ordered(q, columnTerms(db.From(ctx).Dialect(), column, ordering{nullable: true, text: true}, descending))
 }
 
+// OrderByTitle orders q's records of model by column, which titles them, in
+// the direction of OrderBy: by its value in the request's content locale
+// where the panel's driver translates it, as a list sorts by it.
+func OrderByTitle(ctx context.Context, q rows.Rows, model any, column string) rows.Rows {
+	if len(TranslatedColumns(ctx, model, []string{column})) == 0 {
+		return OrderBy(ctx, q, column, false)
+	}
+
+	return ordered(q, translationTerms(db.From(ctx).Dialect(), column, ShownContentLocale(ctx), ordering{}, false))
+}
+
+// The terms of the text that the JSON column holds in locale, which a record may lack.
+func translationTerms(d db.Dialect, column, locale string, o ordering, descending bool) []orderTerm {
+	o.nullable, o.text = true, true
+
+	return sqlTerms(d, dialect.CollateJSONText(d, dialect.JSONText(d, column, locale), o.binary), o, descending)
+}
+
 // How a sort orders a column beyond its direction (D41).
 type ordering struct {
 	// Orders the records without a value apart from the others: first when nullsFirst, or else last.
@@ -195,7 +213,7 @@ func (c RelatedColumn) join() *orderJoin {
 }
 
 // One related record's rows stay together, since two related records may share a label, and so do the rows that show none.
-func (t *Table) groupTerms(d db.Dialect, group Group, descending bool) []orderTerm {
+func (t *Table) groupTerms(d db.Dialect, group Group, locale string, descending bool) []orderTerm {
 	column := TableOf(t.Model) + "." + group.Column
 	var terms []orderTerm
 	if len(group.Labels) > 0 {
@@ -209,8 +227,12 @@ func (t *Table) groupTerms(d db.Dialect, group Group, descending bool) []orderTe
 		terms = append(terms, orderTerm{column: column, values: values})
 	}
 	if group.Related != nil {
-		terms = append(terms, relatedTerms(d, *group.Related, t.relatedOrdering(group.Name, *group.Related), descending)...)
-		join := group.Related.join()
+		join, o := group.Related.join(), t.relatedOrdering(group.Name, *group.Related)
+		if group.Related.Translated {
+			terms = append(terms, join.read(translationTerms(d, join.alias+"."+relatedValue, locale, o, descending))...)
+		} else {
+			terms = append(terms, relatedTerms(d, *group.Related, o, descending)...)
+		}
 		return append(terms, join.read([]orderTerm{{column: join.alias + "." + relatedKey, descending: descending, nullable: true}})...)
 	}
 
@@ -223,11 +245,9 @@ func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, locale string, t
 		return []orderTerm{{named: named.Order, descending: level.Descending}}
 	}
 	if locale != "" && slices.Contains(t.Translatable, level.Name) {
-		binary := slices.Contains(t.Binary, level.Name)
-		text := dialect.CollateJSONText(d, dialect.JSONText(d, TableOf(t.Model)+"."+level.Name, locale), binary)
-		o := ordering{nullable: true, nullsFirst: slices.Contains(t.NullsFirst, level.Name), text: true, binary: binary}
+		o := ordering{nullsFirst: slices.Contains(t.NullsFirst, level.Name), binary: slices.Contains(t.Binary, level.Name)}
 
-		return sqlTerms(d, text, o, level.Descending)
+		return translationTerms(d, TableOf(t.Model)+"."+level.Name, locale, o, level.Descending)
 	}
 	if relation, ok := t.Counts[level.Name]; ok {
 		return []orderTerm{{sub: totals.Values[level.Name], count: relation, descending: level.Descending}}

@@ -1,0 +1,287 @@
+package translatable_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+	"strconv"
+	"testing"
+
+	spatie "github.com/spatie/laravel-translatable-go"
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/schema"
+	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+)
+
+type title struct {
+	Title db.JSON[any] `json:"title" db:",default"`
+}
+
+func (*title) TranslatableAttributes() []string { return []string{"title"} }
+
+func (t *title) TranslationAttribute(string) (any, error) { return t.Title.V, nil }
+
+func (t *title) SetTranslationAttribute(_ string, value any) error {
+	t.Title = db.NewJSON(value)
+
+	return nil
+}
+
+type track struct {
+	model.Model
+	title
+
+	ID int64 `json:"id"`
+
+	Talks []talk `json:"talks,omitzero" model:"has_many"`
+}
+
+type talk struct {
+	model.Model
+	title
+
+	ID      int64  `json:"id"`
+	TrackID int64  `json:"track_id" db:",default"`
+	Room    string `json:"room" db:",default"`
+
+	Track *track `json:"track,omitzero" model:"belongs_to"`
+}
+
+type topic struct {
+	model.Model
+	title
+
+	ID       int64  `json:"id"`
+	ParentID *int64 `json:"parent_id"`
+
+	Parent *topic `json:"parent,omitzero" model:"belongs_to"`
+}
+
+var _ spatie.Model = (*talk)(nil)
+
+func open[M any]() halogen.Policy[M, organizer] {
+	each := func(*M) auth.Ability[organizer] { return everyone() }
+
+	return halogen.Policy[M, organizer]{ViewAny: everyone, Create: everyone, View: each, Update: each, Delete: each}
+}
+
+func tracks() *halogen.Resource[track, organizer] {
+	return panels.NewResource[track]().
+		Policy(open[track]()).
+		RecordTitleAttribute(func(t *track) *db.JSON[any] { return &t.Title }).
+		Form(func(t *track) *form.Form { return form.New(form.NewTextInput(&t.Title).Translatable()) }).
+		Table(func(t *track) *table.Table { return table.New(table.NewTextColumn(&t.Title).Translatable()) }).
+		RelationManagers(panels.NewRelationManager(func(t *track) *[]talk { return &t.Talks }).
+			RecordTitleAttribute(func(t *talk) *db.JSON[any] { return &t.Title }).
+			Form(func(t *talk) *form.Form {
+				return form.New(form.NewTextInput(&t.Title).Translatable(), form.NewTextInput(&t.Room))
+			}).
+			Table(func(t *talk) *table.Table { return table.New(table.NewTextColumn(&t.Room)) }))
+}
+
+func talks() *halogen.Resource[talk, organizer] {
+	return panels.NewResource[talk]().
+		Policy(open[talk]()).
+		RecordTitleAttribute(func(t *talk) *db.JSON[any] { return &t.Title }).
+		GloballySearchableAttributes(func(t *talk) []any { return []any{&t.Room} }).
+		Form(func(t *talk) *form.Form {
+			return form.New(
+				form.NewTextInput(&t.Title).Translatable(),
+				form.NewTextInput(&t.Room),
+				form.NewSelect(&t.TrackID).Relationship(&t.Track, &t.Track.Title),
+			)
+		}).
+		Table(func(t *talk) *table.Table { return table.New(table.NewTextColumn(&t.Room)) })
+}
+
+func titledApp(t *testing.T, resources ...halogen.PanelResource[organizer]) *laraveltest.Client {
+	t.Helper()
+
+	return newAppOf(t, resources...).ActingAs(&ada)
+}
+
+func createTalks(ctx context.Context) error {
+	// The search folds accents with it.
+	if db.From(ctx).Dialect() == db.Postgres {
+		if _, err := db.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS unaccent"); err != nil {
+			return err
+		}
+	}
+
+	return errors.Join(
+		schema.Create(ctx, "tracks", func(table *schema.Blueprint) {
+			table.ID()
+			table.JSON("title")
+		}),
+		schema.Create(ctx, "talks", func(table *schema.Blueprint) {
+			table.ID()
+			table.BigInteger("track_id")
+			table.JSON("title")
+			table.String("room")
+		}),
+		schema.Create(ctx, "topics", func(table *schema.Blueprint) {
+			table.ID()
+			table.JSON("title")
+			table.BigInteger("parent_id").Nullable()
+		}),
+	)
+}
+
+func newTalk(t *testing.T, client *laraveltest.Client, named map[string]any) (trackID, talkID string) {
+	t.Helper()
+	of := track{title: title{Title: db.NewJSON[any](map[string]any{"en": "Backend", "vi": "Máy chủ"})}}
+	if err := model.Create(client.Context(), &of); err != nil {
+		t.Fatal(err)
+	}
+	held := talk{title: title{Title: db.NewJSON[any](named)}, TrackID: of.ID, Room: "Lotus"}
+	if err := model.Create(client.Context(), &held); err != nil {
+		t.Fatal(err)
+	}
+
+	return strconv.FormatInt(of.ID, 10), strconv.FormatInt(held.ID, 10)
+}
+
+func TestARecordIsNamedByItsTitleInTheShownLocale(t *testing.T) {
+	for name, test := range map[string]struct {
+		named map[string]any
+		want  string
+	}{
+		"the shown locale": {map[string]any{"en": "Queues", "vi": "Hàng đợi"}, "Hàng đợi"},
+		"the fallback":     {map[string]any{"en": "Queues"}, "Queues"},
+		"neither":          {map[string]any{"fr": "Files"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := titledApp(t, tracks(), talks())
+			trackID, talkID := newTalk(t, client, test.named)
+
+			client.Get("/admin/talks?locale=vi").AssertOK().AssertProp("records.data.0.$title", test.want)
+			for _, page := range []string{"/admin/talks/" + talkID, "/admin/talks/" + talkID + "/edit"} {
+				client.Get(page+"?locale=vi").AssertOK().AssertProp("record.$title", test.want)
+			}
+			client.GetJSON("/admin/tracks/"+trackID+"/relations/talks/"+talkID+"?locale=vi").AssertOK().
+				AssertJSONPath("record.$title", test.want)
+			client.Get("/admin/tracks/"+trackID+"/edit?locale=vi").AssertOK().
+				AssertProp("record.$title", "Máy chủ")
+		})
+	}
+}
+
+func TestTheRestOfThePanelNamesARecordByTheSameTitle(t *testing.T) {
+	client := titledApp(t, tracks(), talks())
+	trackID, talkID := newTalk(t, client, map[string]any{"en": "Queues", "vi": "Hàng đợi"})
+
+	client.GetJSON("/admin/global-search?search=Lotus&locale=vi").AssertOK().
+		AssertJSONPath("0.results.0.title", "Hàng đợi")
+	client.Get("/admin/talks/"+talkID+"/edit?locale=vi").AssertOK().
+		AssertProp("optionLabels.track_id", "Máy chủ")
+	client.GetJSON("/admin/talks/fields/track_id/options?locale=vi").AssertOK().
+		AssertJSON([]any{map[string]any{"value": trackID, "label": "Máy chủ"}})
+}
+
+func TestATitleThatTheUserMayNotSeeStaysOut(t *testing.T) {
+	nobody := func() auth.Ability[organizer] {
+		return func(context.Context, *organizer) error { return auth.Deny("") }
+	}
+	client := titledApp(t, tracks(), talks().Form(func(t *talk) *form.Form {
+		return form.New(form.NewTextInput(&t.Title).Translatable().VisibleFor(nobody), form.NewTextInput(&t.Room))
+	}))
+	_, talkID := newTalk(t, client, map[string]any{"en": "Queues"})
+
+	client.Get("/admin/talks/" + talkID + "/edit").AssertOK().AssertPropMissing("record.title").AssertPropMissing("record.$title")
+}
+
+func TestAHookThatChangesTheTitleNamesTheRecord(t *testing.T) {
+	client := titledApp(t, tracks(), talks().MutateBeforeFill(func(_ context.Context, data *form.FormData[talk], _ *talk) error {
+		data.Set(&data.Record().Title, db.NewJSON[any](map[string]any{"en": "Changed"}))
+
+		return nil
+	}))
+	_, talkID := newTalk(t, client, map[string]any{"en": "Queues", "vi": "Hàng đợi"})
+
+	client.Get("/admin/talks/"+talkID+"/edit?locale=vi").AssertOK().AssertProp("record.$title", "Changed")
+}
+
+func TestAnEntryOfTheTitleNamesTheViewPage(t *testing.T) {
+	client := titledApp(t, tracks(), talks().Infolist(func(t *talk) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&t.Title).Translatable())
+	}))
+	_, talkID := newTalk(t, client, map[string]any{"vi": "Hàng đợi"})
+
+	client.Get("/admin/talks/"+talkID+"?locale=vi").AssertOK().
+		AssertProp("record.title", "Hàng đợi").AssertPropMissing("record.$title")
+}
+
+func topics() *halogen.Resource[topic, organizer] {
+	return panels.NewResource[topic]().
+		Policy(open[topic]()).
+		RecordTitleAttribute(func(t *topic) *db.JSON[any] { return &t.Title }).
+		GloballySearchableAttributes(func(t *topic) []any { return []any{&t.Title} }).
+		Form(func(t *topic) *form.Form {
+			return form.New(
+				form.NewTextInput(&t.Title).Translatable(),
+				form.NewTreeSelect(&t.ParentID, &t.Parent, &t.Parent.Title, &t.Parent.ParentID),
+			)
+		}).
+		Table(func(t *topic) *table.Table { return table.New(table.NewTextColumn(&t.ID)) })
+}
+
+func TestATranslatedTitleSortsAndSearchesAsATranslatedColumnOfTheList(t *testing.T) {
+	client := titledApp(t, tracks(), talks().Table(func(t *talk) *table.Table {
+		return table.New(table.NewTextColumn(&t.Room)).
+			Groups(table.NewGroup(&t.Track.Title)).
+			Filters(table.NewRelationshipSelectFilter(&t.Track, &t.Track.Title))
+	}), topics())
+	for _, named := range []map[string]any{
+		{"en": "Alpha", "vi": "Zebra"},
+		{"en": "Zulu", "vi": "bộ", "fr": "Trait"},
+		{"en": "Beta"},
+	} {
+		of := track{title: title{Title: db.NewJSON[any](named)}}
+		if err := errors.Join(model.Create(client.Context(), &of), model.Create(client.Context(), &topic{title: of.title})); err != nil {
+			t.Fatal(err)
+		}
+		if err := model.Create(client.Context(), &talk{title: of.title, TrackID: of.ID, Room: "Lotus"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, options := range []string{"/admin/talks/fields/track_id/options?locale=vi", "/admin/topics/fields/parent_id/options?locale=vi"} {
+		assertLabels(t, client.GetJSON(options), "bộ", "Zebra", "Beta")
+	}
+	for search, want := range map[string][]string{"ZEB": {"Zebra"}, "bộ": {"bộ"}, "beta": {"Beta"}, "trait": {}} {
+		assertLabels(t, client.GetJSON("/admin/talks/fields/track_id/options?locale=vi&search="+url.QueryEscape(search)), want...)
+	}
+	assertLabels(t, client.GetJSON("/admin/global-search?locale=vi&search=trait"))
+	client.GetJSON("/admin/global-search?locale=vi&search=beta").AssertOK().AssertJSONPath("0.results.0.title", "Beta")
+
+	grouped := client.Get("/admin/talks?group=track__title&locale=vi").AssertOK()
+	for i, want := range []string{"bộ", "Zebra", "Beta"} {
+		grouped.AssertProp("groups."+strconv.Itoa(i)+".title", want)
+	}
+}
+
+func assertLabels(t *testing.T, response *webtest.Response, want ...string) {
+	t.Helper()
+	var items []map[string]any
+	if err := json.Unmarshal([]byte(response.AssertOK().Body), &items); err != nil {
+		t.Fatal(err)
+	}
+	labels := make([]string, len(items))
+	for i, item := range items {
+		labels[i] = fmt.Sprint(item["label"])
+	}
+	if !slices.Equal(labels, want) {
+		t.Errorf("the labels are %q, not %q", labels, want)
+	}
+}

@@ -171,6 +171,10 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 reported_title(record)
             }
 
+            fn reported_column(&self) -> ::core::option::Option<&'static str> {
+                reported_column()
+            }
+
             fn has_own_title(&self) -> bool {
                 HAS_OWN_TITLE
             }

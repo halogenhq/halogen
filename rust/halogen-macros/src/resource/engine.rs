@@ -180,7 +180,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
     } = after_save;
     let reported_title = match declaration.manager {
         Some(_) => quote!(related_title(self.scope, record)),
-        None => quote!(reported_title(record)),
+        None => quote!(self.resource.reported_title(record)),
     };
     let check_input = super::pageless::check_input(declaration);
     let take_input = match &declaration.args.input {
@@ -227,6 +227,14 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 record: &::halogen::ErasedRecord<'_>,
             ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
                 ::core::result::Result::Ok(own_title(record.downcast_ref()?))
+            }
+
+            fn translated(
+                &self,
+                record: &::halogen::ErasedRecord<'_>,
+                column: &str,
+            ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+                self.resource.translated(record, column)
             }
 
             fn reported_title(

@@ -36,6 +36,7 @@ pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::json_schema::of as member_json_schema;
 pub use crate::form::passwords::Passwords;
 pub use crate::form::spec::FormSpec;
+pub use crate::form::translatable::event_title;
 pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 #[cfg(feature = "passkeys")]

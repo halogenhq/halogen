@@ -788,16 +788,21 @@ func (r *resource) recordTitle(ctx context.Context, record any) (string, error) 
 		return r.titleFunc(ctx, record), nil
 	}
 
-	return r.columnTitle(record)
+	return r.columnTitle(ctx, record)
 }
 
-func (r *resource) columnTitle(record any) (string, error) {
+func (r *resource) columnTitle(ctx context.Context, record any) (string, error) {
 	if r.resolved.titleColumn == "" {
 		return "", nil
 	}
 	value, err := wire.NewWriter().Attribute(record, r.resolved.titleColumn)
 	if err != nil {
 		return "", err
+	}
+	if value.Kind() == '{' {
+		if driver, locale := r.titleTranslations(ctx); driver != nil {
+			return r.translatedTitle(ctx, driver, record, locale)
+		}
 	}
 	var title string
 	if json.Unmarshal(value, &title) == nil {
@@ -1678,6 +1683,9 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		if err := bind.TranslateRecord(req, items[i], row, list.Translatable); err != nil {
 			return recordList{}, err
 		}
+		if err := r.addTranslatedTitle(req, row, items[i]); err != nil {
+			return recordList{}, err
+		}
 	}
 
 	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Parents: parents, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
@@ -1864,6 +1872,9 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 		return nil, err
 	}
 	access.Hide(attributes)
+	if err := r.addTranslatedTitle(ctx, attributes, record); err != nil {
+		return nil, err
+	}
 	encoded, err := json.Marshal(version)
 	if err != nil {
 		return nil, err

@@ -189,7 +189,8 @@ pub(super) fn global_search(
                 &columns,
                 search,
                 &related,
-            )?;
+            )
+            .await?;
             let builder = records.downcast::<ResourceModel>().limit(#limit);
         }
     };

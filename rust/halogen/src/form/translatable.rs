@@ -3,14 +3,17 @@ use std::sync::{Arc, OnceLock};
 
 use laravel::context::Context;
 use laravel::validation::InvalidInput;
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{Field, FormInput, FormSpec};
 use crate::form::with_attribute;
 use crate::i18n::{self, Label};
+use crate::resource::attributes::attribute_of;
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{ContentLocale, FormLocales, RECORD_LOCALES};
+use crate::table::option_text;
 
 // Hidden, as the locale is, and the jobs that the request dispatches inherit them.
 const CONTENT_LOCALES: &str = "halogen.content_locales";
@@ -184,6 +187,13 @@ pub(crate) async fn shown_in() -> Option<(Arc<dyn TranslationDriver>, String)> {
     Some((driver().await?, shown()?))
 }
 
+/// The content locale whose value names a record of the model `model` by its `column`, when the panel's driver translates
+/// the column.
+pub(crate) async fn title_locale(model: TypeId, column: &str) -> Option<String> {
+    let (driver, locale) = shown_in().await?;
+    driver.is_translatable(model, column).then_some(locale)
+}
+
 /// The locales whose values a search of a translatable column looks in: the shown one, then the
 /// driver's fallback.
 pub(crate) async fn searched_locales() -> Vec<String> {
@@ -226,6 +236,60 @@ pub(crate) fn translate(
         values.insert(RECORD_LOCALES.into(), Value::Object(fallbacks));
     }
     Ok(())
+}
+
+/// `record`'s value of `column` in the locale that the request shows, as text, with `driver`'s fallback, or an empty text
+/// without one. `None` when `driver` doesn't translate the column, or when `held`, the record's attribute, has no values
+/// by locale, as one that its model keeps from the wire has none.
+pub(crate) fn text_of(
+    driver: &dyn TranslationDriver,
+    record: &ErasedRecord<'_>,
+    column: &str,
+    held: impl FnOnce() -> laravel::Result<Value>,
+) -> laravel::Result<Option<String>> {
+    if !driver.is_translatable(record.model(), column) || !held()?.is_object() {
+        return Ok(None);
+    }
+    let translation = driver.get_translation(record, column, &shown_or_own(), true)?;
+    Ok(Some(
+        translation
+            .and_then(|translation| option_text(&translation.value))
+            .unwrap_or_default(),
+    ))
+}
+
+/// The value of `locales` that [`text_of`] would give, for a map that no record holds.
+pub(crate) fn text_in(driver: &dyn TranslationDriver, locales: &Map<String, Value>) -> String {
+    let shown = shown_or_own();
+    [Some(shown.as_str()), driver.fallback_locale()]
+        .into_iter()
+        .flatten()
+        .find_map(|locale| option_text(locales.get(locale)?))
+        .unwrap_or_default()
+}
+
+fn shown_or_own() -> String {
+    shown().unwrap_or_else(i18n::locale)
+}
+
+/// The title that a write event carries of `record`: `title`, or else the value of `column`, which titles it, when the
+/// request's driver translates that column. For the writes that the application calls on a resource's type, which knows
+/// no panel.
+pub async fn event_title<M: Serialize + 'static>(
+    record: &ErasedRecord<'_>,
+    title: Option<String>,
+    column: Option<&'static str>,
+) -> laravel::Result<Option<String>> {
+    let (None, Some(column)) = (&title, column) else {
+        return Ok(title);
+    };
+    match driver().await {
+        Some(driver) => {
+            let held = || attribute_of(record.downcast_ref::<M>()?, column);
+            Ok(text_of(&*driver, record, column, held)?.filter(|title| !title.is_empty()))
+        }
+        None => Ok(None),
+    }
 }
 
 /// Puts in `attributes`, `record`'s, the map of each of `localized`'s columns with its value in the

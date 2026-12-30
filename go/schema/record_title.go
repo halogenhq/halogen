@@ -1,8 +1,9 @@
 package schema
 
-// RecordTitle is the key under which a record carries the title that its
-// resource's RecordTitleFunc gives it, beside its attributes, for a resource
-// whose title isn't one attribute. No model column can be named so.
+// RecordTitle is the key under which a record carries its title beside its
+// attributes, where its title attribute doesn't hold it: what its resource's
+// RecordTitleFunc gives it, or the value of a translated attribute in the
+// shown content locale. No model column can be named so.
 const RecordTitle = "$title"
 
 // RecordLocales is the key under which a record, a list's row or an

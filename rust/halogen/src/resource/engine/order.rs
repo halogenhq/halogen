@@ -8,6 +8,7 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::search::table_relevance;
 use super::viewer::Viewer;
+use crate::form::translatable::title_locale;
 use crate::model_database::translation;
 use crate::resource::TableQuery;
 use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
@@ -15,7 +16,11 @@ use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTa
 /// The conditions on the related records that a list shows and totals, by relation: those out of the trash of the
 /// related model's resource in the panel and, in a list that tenants share, the current tenant's.
 #[derive(Clone, Debug, Default)]
-pub struct ShownRelated(Vec<Related>);
+pub struct ShownRelated {
+    rows: Vec<Related>,
+    // The columns of related records that the panel's driver translates, by the names that the table gives them.
+    translated: Vec<&'static str>,
+}
 
 #[derive(Clone, Debug)]
 struct Related {
@@ -50,7 +55,20 @@ impl ShownRelated {
                 counted,
             });
         }
-        Ok(Self(rows))
+        let mut translated = Vec::new();
+        for shown in &model.relation_columns {
+            if let Some((_, relation, column)) = model.related_column(shown.key())
+                && title_locale(relation.related.into(), column.name()).await.is_some()
+            {
+                translated.push(shown.key());
+            }
+        }
+        Ok(Self { rows, translated })
+    }
+
+    // Whether the panel's driver translates the related records' column that the table names `name`.
+    pub(crate) fn translates(&self, name: &str) -> bool {
+        self.translated.contains(&name)
     }
 
     pub(crate) fn shown(&self, relation: &str) -> Option<Condition> {
@@ -68,7 +86,7 @@ impl ShownRelated {
     }
 
     fn find(&self, relation: &str) -> Option<&Related> {
-        self.0.iter().find(|related| related.relation == relation)
+        self.rows.iter().find(|related| related.relation == relation)
     }
 }
 
@@ -82,7 +100,8 @@ pub(crate) struct Sort<'m> {
     levels: Vec<Level>,
     pub(super) related: ShownRelated,
     driver: Driver,
-    // The translatable columns, which order by their value in the request's content locale.
+    // The translatable columns, and that which titles the group, which order by their value in the request's content
+    // locale.
     translated: Vec<&'static str>,
     locale: Option<String>,
     // The foreign key that a group by a related record orders by, with the group's column, whose joined table holds the
@@ -138,7 +157,7 @@ impl<'m> Sort<'m> {
             })
         };
         let mut levels = Vec::new();
-        let mut grouped = None;
+        let (mut grouped, mut group_title) = (None, None);
         if let Some(group) = table.group_order(query) {
             let direction = direction(group.descending);
             let level = |name: &str, ordering, by| Level {
@@ -151,6 +170,7 @@ impl<'m> Sort<'m> {
                 levels.push(level(group.column, None, By::Labels(group.labels)));
             }
             levels.push(level(group.column, ordering(group.column), By::Column));
+            group_title = Some(group.column).filter(|column| related.translates(column));
             // Two related records of one title are two groups.
             if let Some(foreign) = group.relation.and_then(|relation| model.foreign_key(relation)) {
                 levels.push(level(foreign.name, None, By::Column));
@@ -218,6 +238,7 @@ impl<'m> Sort<'m> {
             .iter_columns()
             .filter(|column| column.is_translatable())
             .map(Column::name)
+            .chain(group_title)
             .collect();
         Ok(Self {
             model,
@@ -395,7 +416,11 @@ impl<'m> Sort<'m> {
             return db::col(format!("{group}.{RELATED_KEY}"));
         }
         if let Some((shown, _, column)) = self.model.related_column(name) {
-            return self.collated(&format!("{}.{}", shown.key(), column.name()), name, ordering);
+            let held = format!("{}.{}", shown.key(), column.name());
+            return match self.translation(name) {
+                Some(locale) => self.translated(&held, locale, ordering),
+                None => self.collated(&held, name, ordering),
+            };
         }
         if let Some(shown) = self.model.table_column(name)
             && let Some(relation) = self.model.relation(shown.relation())
@@ -412,13 +437,17 @@ impl<'m> Sort<'m> {
             }
         }
         if let Some(locale) = self.translation(name) {
-            let text = translation(&self.model.qualified(name), locale);
-            return match ordering {
-                Some(ordering) => collated_translation(text, self.driver, ordering.collation),
-                None => text,
-            };
+            return self.translated(&self.model.qualified(name), locale, ordering);
         }
         self.collated(&self.model.qualified(name), name, ordering)
+    }
+
+    fn translated(&self, column: &str, locale: &str, ordering: Option<Ordering>) -> Expr {
+        let text = translation(column, locale);
+        match ordering {
+            Some(ordering) => collated_translation(text, self.driver, ordering.collation),
+            None => text,
+        }
     }
 
     // Text in the collation that `ordering` asks for (D41).
@@ -533,7 +562,7 @@ fn collated(text: Expr, driver: Driver, collation: Collation) -> Expr {
 // A translation's `text`, as `collated` orders a column's. MySQL's and MariaDB's JSON functions return their text in
 // `utf8mb4_bin`, which tells case apart, so alphabetical order names their accent- and case-insensitive collation where a
 // column would keep its own.
-fn collated_translation(text: Expr, driver: Driver, collation: Collation) -> Expr {
+pub(super) fn collated_translation(text: Expr, driver: Driver, collation: Collation) -> Expr {
     match (collation, driver) {
         (Collation::CaseInsensitive, Driver::MySql) => raw!("{text} collate utf8mb4_0900_ai_ci").into(),
         (Collation::CaseInsensitive, Driver::MariaDb) => raw!("{text} collate utf8mb4_uca1400_ai_ci").into(),

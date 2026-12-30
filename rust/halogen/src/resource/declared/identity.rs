@@ -1,5 +1,6 @@
 use std::any::TypeId;
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -8,6 +9,7 @@ use super::DeclaredResource;
 use super::ResourceDevelopment;
 use super::{ResourceIdentity, ResourceNavigation, ResourceTenancy};
 use crate::cluster::ClusterInfo;
+use crate::form::TranslationDriver;
 use crate::i18n::Label;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
@@ -68,8 +70,25 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
             return Ok(title);
         }
         let facts = &self.parts.record;
+        if let Some(attribute) = self.parts.facts.title_attribute
+            && let Some(title) = self.translated(record, attribute)?
+        {
+            return Ok(title);
+        }
         let title = facts.attribute(record, self.parts.facts.title_attribute.unwrap_or(facts.route_key))?;
         Ok(option_text(&title).unwrap_or_default())
+    }
+
+    fn translated(&self, record: &ErasedRecord<'_>, column: &str) -> laravel::Result<Option<String>> {
+        DeclaredResource::translated(self, record, column)
+    }
+
+    fn translation_driver(&self) -> Option<Arc<dyn TranslationDriver>> {
+        DeclaredResource::translation_driver(self)
+    }
+
+    fn translate_with(&self, driver: &Arc<dyn TranslationDriver>) {
+        let _ = self.translations.set(Arc::clone(driver));
     }
 
     fn has_own_title(&self) -> bool {

@@ -451,6 +451,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         } else {
             Map::new()
         };
+        let names_itself = self.resource().identity().has_own_title();
         let records = index
             .records
             .get("data")
@@ -463,11 +464,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     .get(&declared.record_route_key_name)
                     .and_then(text)
                     .unwrap_or_default();
-                let computed = row.remove(RECORD_TITLE).filter(|_| kept_out.is_empty());
-                let title = computed.or_else(|| {
-                    let attribute = declared.record_title_attribute.as_deref()?;
-                    row.get(attribute).filter(|_| !kept_out.holds(attribute)).cloned()
-                });
+                let attribute = declared
+                    .record_title_attribute
+                    .as_deref()
+                    .filter(|attribute| !kept_out.holds(attribute));
+                let computed = row
+                    .remove(RECORD_TITLE)
+                    .filter(|_| kept_out.is_empty() || (!names_itself && attribute.is_some()));
+                let title = computed.or_else(|| row.get(attribute?).cloned());
                 ListedRecord {
                     version: index.record_versions.get(&key).cloned(),
                     key,

@@ -198,6 +198,10 @@ impl<R: StoreResource> TypedResource<R::User> for StoreTyped<R> {
         super::declaration::title_of::<R>(record)
     }
 
+    fn reported_column(&self) -> Option<&'static str> {
+        super::declaration::reported_column::<R>()
+    }
+
     fn has_own_title(&self) -> bool {
         R::hooks().record_title.is_some()
     }

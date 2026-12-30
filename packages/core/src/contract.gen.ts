@@ -7579,7 +7579,7 @@ export interface ResourceRecord {
         [k: string]: string;
     };
     /**
-     * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
+     * The record's title, which its pages and toasts show in place of its title attribute: what the resource's `record_title` gives the record, or the value of a title attribute that the translation driver translates, in the content locale that the page shows or the driver's fallback, and empty where neither holds one.
      */
     $title?: string;
     [k: string]: unknown;

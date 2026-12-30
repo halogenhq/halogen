@@ -214,10 +214,14 @@ func (r *resource) findKey(ctx context.Context, key string) (any, error) {
 	return record, r.loadRelated(ctx, record)
 }
 
-func (r *resource) optionOf(record any) (key, title string, err error) {
+func (r *resource) optionOf(ctx context.Context, record any) (key, title string, err error) {
 	value, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil || r.resolved.titleColumn == "" {
 		return fmt.Sprint(value), "", err
+	}
+	if driver, locale := r.titleTranslations(ctx); driver != nil {
+		title, err = r.translatedTitle(ctx, driver, record, locale)
+		return fmt.Sprint(value), title, err
 	}
 	named, err := model.RouteKey(record, r.resolved.titleColumn)
 
@@ -436,7 +440,7 @@ func (related optionForm) update(r *web.Request) *web.Response {
 }
 
 func (related optionForm) choose(r *web.Request, record any) *web.Response {
-	key, title, err := related.resource.optionOf(record)
+	key, title, err := related.resource.optionOf(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
