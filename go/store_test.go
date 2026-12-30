@@ -709,12 +709,14 @@ func TestAFieldKeepsItsMarkdownWhereItShowsBesideAnEntryOfItsColumn(t *testing.T
 	fields := func(c *clipping, hidden ...schema.Operation) *form.Form {
 		return form.New(form.NewMarkdownEditor(&c.Note).HiddenOn(hidden...), infolist.NewTextEntry(&c.Note).Markdown())
 	}
-	serve := func(simple bool, hidden ...schema.Operation) *laraveltest.Client {
+	serve := func(simple bool, hidden ...schema.Operation) *webtest.Client {
 		store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: stored}}}, versions: map[string]string{}}
-		resource := clippingResource(store).WithoutCreatePage().EditHeaderActions().ViewHeaderActions().RecordActions(action.NewEditAction()).
+		resource := clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).
 			Form(func(c *clipping) *form.Form { return fields(c, hidden...) })
 		if simple {
 			resource.Simple()
+		} else {
+			resource.EditHeaderActions().ViewHeaderActions()
 		}
 		page := halogen.NewPage[clipping]("Note", staffersOnly).
 			Form(func(c *clipping) *form.Form { return fields(c, hidden...) }).
