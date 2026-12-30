@@ -44,6 +44,8 @@ runTable({ mount });
 | `runFilters`  | How each kind of filter is filled and cleared                                    |
 | `runColumns`  | What each column shows, and how a cell is edited                                 |
 | `runEntries`  | What each entry shows on a View page                                             |
+| `runManagers` | The tabs of a record's relation managers, and the form of a related record       |
+| `runActivity` | What each change of a record shows, and how its earlier values are restored      |
 | `runActions`  | How an action runs from a button, a dialog, a link and a selection               |
 | `runNetwork`  | A dialog whose code the network dropped opens again from its button              |
 | `runWidgets`  | Figures and charts, and the widgets over a list                                  |

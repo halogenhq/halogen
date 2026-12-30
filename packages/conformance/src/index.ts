@@ -3,6 +3,7 @@
 
 export { runAccounts, type AccountsOptions } from './accounts';
 export { runActions, type ActionsOptions } from './actions';
+export { runActivity, type ActivityOptions } from './activity';
 export { runColumns, type ColumnsOptions } from './columns';
 export { runCorpus, type CorpusOptions } from './corpus';
 export { runDates, type DatesOptions } from './dates';
@@ -14,6 +15,7 @@ export { runForms, type FormsOptions } from './forms';
 export { runItems, type ItemsOptions } from './items';
 export { runLayouts, type LayoutsOptions } from './layouts';
 export { runList, type ListOptions } from './list';
+export { runManagers, type ManagersOptions } from './managers';
 export { runNetwork, type NetworkOptions } from './network';
 export { runPages, type PagesOptions } from './pages';
 export { runPalette, type PaletteOptions } from './palette';

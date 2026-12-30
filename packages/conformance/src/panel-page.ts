@@ -32,7 +32,7 @@ type Shown = {
 export function panelPage(mount: Mount) {
     const scene = stage(mount);
     const visits = recordVisits();
-    const { requests, answers } = server();
+    const { requests, answers, holds } = server();
 
     afterEach(() => {
         localStorage.clear();
@@ -44,6 +44,8 @@ export function panelPage(mount: Mount) {
         visits,
         requests,
         answers,
+        holds,
+        draw: scene.show,
         // A resource's page in the panel that `panel` adds to, in place of the page before it.
         async show(panel: object = {}, { page = 'index', url, user = null, props, resource, ...shown }: Shown = {}) {
             await scene.clear();

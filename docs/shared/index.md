@@ -271,6 +271,8 @@ Each suite covers a part of the panel:
 | `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. The browser remembers the last query, and a list without records says why. Selected rows are kept, including the ones that a user leaves out of all rows. |
 | `runTable`, `runFilters`, `runColumns` | Rows, groups, pages, summaries, the board and the phone's cards work, filters are filled and cleared, and cells can be edited. |
 | `runEntries` | Each entry shows its value on a View page, and a lazy section shows a placeholder until its entries load. |
+| `runManagers` | Each relation manager loads its table as its tab opens. A related record opens in a form, which asks before it drops a change, and is saved under its owner. |
+| `runActivity` | A record's activity shows each field from its old value to its new one, hides a secret value, and restores the earlier values that the user picks. |
 | `runActions` | A confirmed action runs once. Cancel gives the focus back. A modal reads its record again each time, and a link to an action opens the modal without running it. An action that requires a confirmation asks over its modal, and then runs once with what the user typed. |
 | `runNetwork` | A dialog that the network dropped opens again from its button. |
 | `runWidgets` | Figures, charts and the widgets over a list show their data and reload alone. |
