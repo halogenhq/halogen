@@ -40,3 +40,16 @@ export function pathOf(url: string): string {
     const target = resolveUrl(url);
     return target.pathname + target.search;
 }
+
+let isBooted = false;
+
+// The document's own address, before the first page renders. In WebKit, a page that the browser leaves while its history
+// still saves can put its address on the next document. Inertia reloads whatever the address says, so the first request
+// that the page sends by itself would bring the page before back.
+/** @internal */
+export function restoreAddress(url: string): void {
+    if (isBooted) return;
+    isBooted = true;
+    const { href, hash } = window.location;
+    if (pathOf(url) !== pathOf(href)) window.history.replaceState(window.history.state, '', pathOf(url) + hash);
+}
