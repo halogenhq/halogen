@@ -163,7 +163,11 @@ export function runForms({ mount }: FormsOptions): void {
                     children: [text('name', 'Name'), { ...bio, name: 'about', label: 'About' }],
                 };
                 await form.show([text('title', 'Title'), { ...bio, name: 'title', label: 'As shown' }, bio, speakers], {
-                    record: { title: '<b>Hello</b>', bio: '<b>Ada</b>', speakers: [{ name: 'Grace', about: '<b>Grace</b>' }] },
+                    record: {
+                        title: '<b>Hello</b>',
+                        bio: '<b>Ada</b>',
+                        speakers: [{ name: 'Grace', about: '<b>Grace</b>' }],
+                    },
                 });
                 const rendered = await get('group', 'Bio');
                 await waitFor(() => expect(rendered.querySelector('b')?.textContent).toBe('Ada'));
