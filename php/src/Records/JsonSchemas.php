@@ -112,6 +112,10 @@ final class JsonSchemas
             $isRequired = $field->requiresOn($operation);
             $schema = self::ofWritten($field, $operation);
             $said = $field->valueDescription();
+            if ($field instanceof FileUpload && ! $field->storage()->isPublic()) {
+                $schema = ['type' => ['string', 'array'], 'maxItems' => 0];
+                $said = 'A read gives a private file as `null`, and `[]` removes it';
+            }
             $properties[$field->name()] = ['description' => $field->resolvedLabel().($said === null ? '' : ". {$said}"), ...($isRequired || $field->isTranslatable() ? $schema : self::nullable($schema))];
             if ($isRequired && $field->defaults() === []) {
                 $required[] = $field->name();
