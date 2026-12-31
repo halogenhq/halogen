@@ -106,6 +106,9 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err := r.fillOwners(ctx, record); err != nil {
 		return nil, err
 	}
+	if err := r.placeLast(ctx, record, written); err != nil {
+		return nil, err
+	}
 	// A replaced create may write before it fails.
 	stored.Hold(ctx)
 	keys, err := r.writePreceding(ctx, record, written)
@@ -374,6 +377,15 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		}
 		values[input.Field.Column] = value.value.Interface()
 	}
+	// The tree's own move says where the record goes.
+	if tree, order := r.resolved.list.Tree, r.resolved.list.Reorder; tree != nil && order != nil && w.kind != writeCell && !written.writes(order.Column) &&
+		written.writes(tree.Parent.Column) && tree.ParentOf(written.scratch.Interface()) != tree.ParentOf(record) {
+		place, err := r.lastPlace(ctx, tree.ParentOf(written.scratch.Interface()))
+		if err != nil {
+			return err
+		}
+		values[order.Column] = place.Interface()
+	}
 	if written.input != nil {
 		values = r.inputValues(record, written.input)
 	}
@@ -585,6 +597,10 @@ type written struct {
 	related []taken
 	// The pointer to the whole input of a resource without pages, which fills its record, or nil.
 	input any
+}
+
+func (w *written) writes(column string) bool {
+	return slices.ContainsFunc(w.inputs, func(input bind.Input) bool { return input.Field.Column == column })
 }
 
 func (w *written) of(field bind.Field) reflect.Value {

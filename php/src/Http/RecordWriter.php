@@ -94,6 +94,7 @@ final readonly class RecordWriter
             $columns = Translations::current()->write($record, [...$resource->resolveForm()->fields, ...$form->fields ?? []], $columns);
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
+            $this->seat($resource, $record, $columns);
             $resource->beforeCreate($record);
             $inputs = $this->inputs($resource, $attributes);
             $record = $write === null ? $resource->createRecord($record, $inputs) : $write($record, $inputs);
@@ -216,6 +217,11 @@ final readonly class RecordWriter
             $stored = $record->getRawOriginal();
             $record->forceFill([...Translations::current()->write($record, $resource->resolveForm()->fields, $columns), ...$keys]);
             $cell?->check($record, $seen);
+            $parent = $resource->resolveTable()->nesting()?->parent;
+            // The tree's own move says where the record goes.
+            if ($cell === null && $parent !== null && $record->isDirty($parent)) {
+                $this->seat($resource, $record, $columns);
+            }
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);
             try {
@@ -345,6 +351,44 @@ final readonly class RecordWriter
 
             throw new ConflictHttpException(Catalog::current()->message($message), $refused);
         }
+    }
+
+    /**
+     * Puts a record that joins the list whose order the user sets last, or last under its parent in a tree, unless the save
+     * says where.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $columns  What the save writes.
+     */
+    private function seat(Resource $resource, Model $record, array $columns): void
+    {
+        $table = $resource->resolveTable();
+        $position = $table->position?->name();
+        if ($position === null || isset($columns[$position])) {
+            return;
+        }
+        $query = $resource->scopedQuery();
+        $column = $query->qualifyColumn($position);
+        $parent = $table->nesting()?->parent;
+        if ($parent !== null) {
+            $query->where($query->qualifyColumn($parent), $record->getAttribute($parent));
+        }
+        if ($table->defaultSort[0]->direction !== SortDirection::Descending) {
+            $record->setAttribute($position, self::whole($query->max($column)) + 1);
+
+            return;
+        }
+        // The last of a list that counts down has the lowest number, and none goes below 1.
+        $lowest = self::whole($query->min($column) ?? 2);
+        if ($lowest < 2) {
+            $query->toBase()->increment($column, 2 - $lowest);
+        }
+        $record->setAttribute($position, max($lowest, 2) - 1);
+    }
+
+    private static function whole(mixed $position): int
+    {
+        return is_numeric($position) ? (int) $position : 0;
     }
 
     /**

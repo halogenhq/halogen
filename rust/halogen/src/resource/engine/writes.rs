@@ -1,5 +1,5 @@
 use laravel::crypt::Encrypted;
-use laravel::db;
+use laravel::db::{self, Direction};
 use laravel::hash::PasswordHash;
 use laravel::model::Column;
 use laravel::validation::{InvalidInput, Rule};
@@ -13,8 +13,9 @@ use super::finders::{find, find_locked};
 use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
+use super::query::ModelQuery;
 use super::related_values::{Copied, PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
-use super::source::RecordSource;
+use super::source::{ModelSource, RecordSource};
 use super::writer::Writer;
 use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
@@ -29,7 +30,7 @@ use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, is_too_long, lost_race, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
-use crate::table::{is_backwards, option_text};
+use crate::table::{ReorderColumn, is_backwards, option_text};
 use crate::trace::Trace;
 use crate::{Notification, RecordAbility, schema};
 
@@ -597,6 +598,14 @@ async fn store_or_preview(
         if let Some(mutate) = save.mutate_before_create(&mut form) {
             mutate.await?;
         }
+        if let Some(order) = order_of(engine).filter(|order| is_unset(&form, order.column)) {
+            let above = engine
+                .table()
+                .declared_tree()
+                .and_then(|parent| form.value(parent))
+                .cloned();
+            form.extend(last_place(engine, order, above.as_ref()).await?);
+        }
         if let Some(hook) = save.before_create().filter(|_| previewed.is_none()) {
             hook.await?;
         }
@@ -746,6 +755,8 @@ async fn update_or_preview(
         || transactions && !matches!(write.kind, WriteKind::Import) && engine.source().connection()?.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
+    // The tree's own move says where the record goes.
+    let takes_place = !matches!(write.kind, WriteKind::Cell(_));
     let again = write.clone();
     let updated = transaction(engine.source(), transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
@@ -827,6 +838,14 @@ async fn update_or_preview(
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;
+        }
+        if takes_place
+            && let Some(order) = order_of(engine).filter(|order| is_unset(&form, order.column))
+            && let Some(parent) = engine.table().declared_tree()
+            && let Some(above) = form.value(parent).cloned()
+            && option_text(&above) != option_text(&edit.record.attribute(&record, parent)?)
+        {
+            form.extend(last_place(engine, order, Some(&above)).await?);
         }
         if let Some(hook) = save.before_save(&record).filter(|_| previewed.is_none()) {
             hook.await?;
@@ -939,6 +958,70 @@ fn is_in_transaction(source: &dyn RecordSource) -> laravel::Result<bool> {
     Ok(source
         .connection()?
         .is_some_and(|connection| connection.in_transaction()))
+}
+
+// The column in which the user keeps the list's order, of a model's records.
+fn order_of(engine: &dyn ResourceEngine) -> Option<ReorderColumn> {
+    engine.edit_form().model.and(engine.table().reorder_column())
+}
+
+fn is_unset(form: &FormInput, column: &str) -> bool {
+    form.value(column).is_none_or(Value::is_null)
+}
+
+// The records of the list or, in a tree, those whose column `parent` holds the key `above`, or none at its root.
+pub(crate) fn beside(source: &ModelSource<'_>, parent: Option<&str>, above: &Value) -> ModelQuery {
+    let model = source.model();
+    let under = parent.map(|parent| {
+        let parent = model.column(parent);
+        match model.decode_key(above) {
+            Some(key) => parent.eq(key),
+            None => parent.is_null(),
+        }
+    });
+    source
+        .scoped()
+        .filter_some(model.deletion_time().map(|deleted_at| deleted_at.is_null()))
+        .filter_some(under)
+        .unordered()
+}
+
+// The position after every record of the list or, in a tree, after those under the parent whose key is `above`. The last
+// of a list that counts down has the lowest, and the others go up where that would be less than 1.
+async fn last_place(
+    engine: &dyn ResourceEngine,
+    order: ReorderColumn,
+    above: Option<&Value>,
+) -> laravel::Result<Map<String, Value>> {
+    let source = engine.query()?;
+    let model = source.model();
+    let beside = beside(source, engine.table().declared_tree(), above.unwrap_or(&Value::Null));
+    let (direction, next) = match order.direction.is_descending() {
+        true => (Direction::Asc, -1),
+        false => (Direction::Desc, 1),
+    };
+    let column = model.column(order.column);
+    let last = beside
+        .clone()
+        .filter(column.clone().is_not_null())
+        .order_by(column.order(direction))
+        .first(engine.slug())
+        .await?;
+    let place = match &last {
+        Some(last) => {
+            model
+                .record()
+                .attribute(last, order.column)?
+                .as_i64()
+                .unwrap_or_default()
+                + next
+        }
+        None => 1,
+    };
+    if place < 1 {
+        beside.move_up(order.column, 1 - place).await?;
+    }
+    Ok(Map::from_iter([(order.column.to_owned(), place.max(1).into())]))
 }
 
 // What ends a preview's transaction, which rolls back what it wrote.

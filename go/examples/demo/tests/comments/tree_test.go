@@ -117,6 +117,37 @@ func TestAMoveCountsThePlacesFromTheLastWhereTheListSortsThemDown(t *testing.T) 
 	}
 }
 
+func TestANewSectionComesLastWhereTheListSortsThemDown(t *testing.T) {
+	client := fixture(t, menu(func(c *models.Category, menu *table.Table) *table.Table {
+		return menu.DefaultSort(&c.Position, table.SortDirectionDesc).ReorderDirection(table.SortDirectionDesc)
+	}).
+		Form(func(c *models.Category) *form.Form {
+			return form.New(form.NewTextInput(&c.Name).Required(), form.NewTextInput(&c.Slug).Required())
+		}).
+		MutateBeforeCreate(func(_ context.Context, data *form.FormData[models.Category]) error {
+			section := data.Record()
+			data.Set(&section.PublicationID, 1)
+			if slug, _ := data.Get(&section.Slug); slug == "pinned" {
+				data.Set(&section.Position, 9)
+			}
+			return nil
+		}))
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+
+	for _, slug := range []string{"first", "second", "pinned"} {
+		editor.PostJSON(menuPath, map[string]any{"name": slug, "slug": slug}).AssertFound()
+	}
+	if got := under(t, client, ""); got != "second,first,news,tutorials,pinned" {
+		t.Errorf("the positions run %s", got)
+	}
+	if lowest := category(t, client, "second").Position; lowest != 1 {
+		t.Errorf("the last section has the position %d", lowest)
+	}
+	if pinned := category(t, client, "pinned").Position; pinned != 9 {
+		t.Errorf("the hook's section has the position %d", pinned)
+	}
+}
+
 func TestAMoveToAnotherParentAsksForUpdateAndForTheForm(t *testing.T) {
 	policy := open[models.Category]()
 	policy.Update = func(c *models.Category) auth.Ability[models.User] {

@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/db"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -136,12 +138,11 @@ func (r *resource) lockedPlace(ctx context.Context, key string) (any, error) {
 func (r *resource) siblings(ctx context.Context, trace trace, tree *bind.Tree, record, parent, next any) ([]any, int, error) {
 	ctx, span := trace.span(ctx, "query")
 	defer span.End()
-	query := r.scoped(ctx)
-	if parent == nil {
-		query = query.WhereNull(tree.Parent.Column)
-	} else {
-		query = query.Where(tree.Parent.Column, "=", tree.KeyOf(parent))
+	var above any
+	if parent != nil {
+		above = tree.KeyOf(parent)
 	}
+	query := r.beside(ctx, above)
 	order := r.resolved.list.Reorder
 	direction := db.Asc
 	if order.Descending {
@@ -163,6 +164,74 @@ func (r *resource) siblings(ctx context.Context, trace trace, tree *bind.Tree, r
 	before := tree.KeyOf(next)
 
 	return beside, slices.IndexFunc(beside, func(one any) bool { return tree.KeyOf(one) == before }), nil
+}
+
+// beside returns the records of the list or, in a tree, those under the parent of the key above, or of nil at its root.
+func (r *resource) beside(ctx context.Context, above any) rows.Rows {
+	query, tree := r.scoped(ctx), r.resolved.list.Tree
+	switch {
+	case tree == nil:
+		return query
+	case above == nil:
+		return query.WhereNull(tree.Parent.Column)
+	}
+
+	return query.Where(tree.Parent.Column, "=", above)
+}
+
+// placeLast gives a record to create the last place of the list whose order the user sets, unless the host sets another.
+func (r *resource) placeLast(ctx context.Context, record any, written written) error {
+	order := r.resolved.list.Reorder
+	if order == nil || written.writes(order.Column) {
+		return nil
+	}
+	position := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
+	if !position.IsZero() {
+		return nil
+	}
+	var above any
+	if tree := r.resolved.list.Tree; tree != nil {
+		above = tree.ParentOf(record)
+	}
+	place, err := r.lastPlace(ctx, above)
+	if err != nil {
+		return err
+	}
+	position.Set(place)
+
+	return nil
+}
+
+// lastPlace returns the position after every record beside. The last of a list that counts down has the lowest, and the
+// others go up where that would be less than 1.
+func (r *resource) lastPlace(ctx context.Context, above any) (reflect.Value, error) {
+	order := r.resolved.list.Reorder
+	direction, next := db.Desc, 1
+	if order.Descending {
+		direction, next = db.Asc, -1
+	}
+	place := 1
+	found, err := r.beside(ctx, above).WhereNotNull(order.Column).Reorder().OrderByDirection(order.Column, direction).Limit(1).Get(ctx)
+	if err != nil {
+		return reflect.Value{}, err
+	}
+	if len(found) > 0 {
+		last := reflect.Indirect(reflect.ValueOf(found[0]).Elem().FieldByIndex(order.Index))
+		place = int(last.Convert(reflect.TypeFor[int64]()).Int()) + next
+	}
+	if place < 1 {
+		up := db.Raw(fmt.Sprintf("%s + %d", db.From(ctx).Dialect().Quote(order.Column), 1-place))
+		if _, err := r.beside(ctx, above).Reorder().Update(ctx, db.Values{order.Column: up}); err != nil {
+			return reflect.Value{}, err
+		}
+		place = 1
+	}
+	position, fits := positionOf(reflect.TypeOf(r.model.New()).Elem().FieldByIndex(order.Index).Type, place)
+	if !fits {
+		return reflect.Value{}, web.Errorf(http.StatusConflict, "The position %d doesn't fit the `%s` column.", place, order.Column)
+	}
+
+	return position, nil
 }
 
 // moveUnder writes record's parent as a cell of the list writes, through the form's field and with the policy's Update, or

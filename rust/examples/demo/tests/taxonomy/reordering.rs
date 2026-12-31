@@ -177,6 +177,33 @@ impl halogen::ResourceHooks for SectionResource {
     }
 }
 
+#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, tenant = Publication,
+    tenant_ownership_relationship = Category::publication_id, slug = "countdown")]
+impl halogen::ResourceHooks for CountdownResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required(),
+            TextInput::new(Category::slug).required(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table
+            .columns((TextColumn::new(Category::name),))
+            .without_pagination()
+            .default_sort(Category::position, SortDirection::Desc)
+            .reorderable(Category::position)
+            .reorder_direction(SortDirection::Desc)
+    }
+
+    async fn mutate_before_create(data: &mut FormData<Category>, _input: &(), _user: &User) -> laravel::Result<()> {
+        if data.get(Category::slug).as_deref() == Some("pinned") {
+            data.set(Category::position, 9);
+        }
+        Ok(())
+    }
+}
+
 fn with_menu() -> Application {
     app::testing::configure()
         .with_services(|app| {
@@ -189,7 +216,8 @@ fn with_menu() -> Application {
                     .path("/menu")
                     .renderer::<React>()
                     .tenant::<Publication>()
-                    .resource::<SectionResource>(),
+                    .resource::<SectionResource>()
+                    .resource::<CountdownResource>(),
             );
         })
         .create()
@@ -285,5 +313,37 @@ async fn both_hooks_see_the_requested_order_and_a_refusal_rolls_it_back(app: App
         ]
     );
     assert_eq!(positions(&stored().await?), order);
+    Ok(())
+}
+
+#[laravel::test(app = with_menu)]
+async fn a_new_section_comes_last_where_the_list_counts_down(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    for (position, slug) in (1..).zip(["events", "news"]) {
+        create!(Category::factory() { name: slug, slug, position })
+            .recycle(&forge)
+            .await?;
+    }
+    for slug in ["opinion", "pinned"] {
+        app.halogen()
+            .panel::<Menu>()
+            .tenant(&forge)
+            .store::<CountdownResource>(FormData::new().set(Category::name, slug).set(Category::slug, slug))
+            .acting_as(&editor)
+            .await
+            .assert_redirect();
+    }
+
+    let stored = Category::query()
+        .filter(Category::publication_id.eq(forge.id))
+        .order_by(Category::position)
+        .get()
+        .await?;
+    let expected = [("opinion", 1), ("events", 2), ("news", 3), ("pinned", 9)];
+    assert_eq!(
+        positions(&stored),
+        expected.map(|(slug, position)| (slug.to_owned(), position))
+    );
     Ok(())
 }

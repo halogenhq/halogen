@@ -52,6 +52,11 @@ impl TableSpec {
         self.tree.is_some()
     }
 
+    /// The column that holds the key of the record above, whoever sees the table.
+    pub(crate) fn declared_tree(&self) -> Option<&'static str> {
+        self.tree
+    }
+
     // Whether the user may not see what each record stands under, so that the table is a list and keeps its order.
     pub(super) fn hides_tree(&self) -> bool {
         self.tree.is_some_and(|column| self.is_withheld(column))

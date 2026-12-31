@@ -10,7 +10,7 @@ use crate::macro_support::{Trace, Writing, table_for};
 use crate::model_database::transaction_on;
 use crate::resource::engine::ResourceEngine;
 use crate::resource::engine::finders::tree_takes;
-use crate::resource::engine::writes::update_record;
+use crate::resource::engine::writes::{beside, update_record};
 use crate::resource::{BoxFuture, ErasedRecord, Reordering, ResourceSchema as _, Update, Write, WriteKind};
 use crate::table::ReorderColumn;
 use crate::table::tree::Tree;
@@ -192,28 +192,19 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 Some(key) => Some(facts.key_of(&trace.query(placed(engine, key)).await?)?),
                 None => None,
             };
-            let column = model.column(tree.parent);
-            let under = match model.decode_key(&parent) {
-                Some(key) => column.eq(key),
-                None => column.is_null(),
-            };
             let direction = if order.direction.is_descending() {
                 Direction::Desc
             } else {
                 Direction::Asc
             };
             let most = self.table().selection_limit();
-            let siblings = source
-                .scoped()
-                .filter_some(model.deletion_time().map(|deleted_at| deleted_at.is_null()))
-                .filter(under)
-                .unordered()
+            let siblings = beside(source, Some(tree.parent), &parent)
                 .order_by(model.column(order.column).order(direction))
                 .order_by(model.key_column().order(direction))
                 .limit(most.saturating_add(1))
                 .lock_for_update();
             let moved = facts.key_of(&record)?;
-            let mut beside = Vec::new();
+            let mut others = Vec::new();
             let mut at = None;
             for sibling in trace.query(siblings.get()).await?.into_owned(self.slug()) {
                 let key = facts.key_of(&sibling)?;
@@ -221,16 +212,16 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                     continue;
                 }
                 if before.as_ref() == Some(&key) {
-                    at = Some(beside.len());
+                    at = Some(others.len());
                 }
-                beside.push(sibling);
+                others.push(sibling);
             }
             // More than the list shows as a tree.
-            if beside.len() as u64 >= most {
+            if others.len() as u64 >= most {
                 return Ok(Reordering::Changed);
             }
             let at = match (&before, at) {
-                (None, _) => beside.len(),
+                (None, _) => others.len(),
                 (Some(_), Some(at)) => at,
                 (Some(_), None) => return Ok(Reordering::Changed),
             };
@@ -250,8 +241,8 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                     Update::Conflict(_) => return Ok(Reordering::Stale),
                 };
             }
-            beside.insert(at, record);
-            self.typed.arrange(self, user, beside, order, Some(at)).await?;
+            others.insert(at, record);
+            self.typed.arrange(self, user, others, order, Some(at)).await?;
             Ok(Reordering::Reordered)
         })
     }
