@@ -3,7 +3,7 @@
 //! which no table of The Forge's has, so a guestbook panel of this test's own writes the comments.
 
 use app::models::{Comment, CommentPolicy, Role, User};
-use halogen::action::{Actions, DeleteAction, RestoreAction};
+use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, RestoreAction};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextInputColumn, TrashedFilter};
 use halogen::testing::prelude::*;
@@ -40,6 +40,10 @@ impl halogen::ResourceHooks for EntryResource {
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<DeleteAction>().add::<RestoreAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DeleteBulkAction>()
     }
 
     /// Another reader signs as Grace once this one's name has passed its rule.
@@ -125,15 +129,52 @@ async fn a_write_that_an_index_refuses_says_that_another_record_has_the_values(
     Ok(())
 }
 
+/// Lets a comment have the email of one in the trash. False on MySQL, which has no index over a part of the rows.
+async fn index_the_live() -> laravel::Result<bool> {
+    if matches!(db::default_connection()?.driver(), Driver::MySql | Driver::MariaDb) {
+        return Ok(false);
+    }
+    db::query!("create unique index live_authors on comments (author_email) where deleted_at is null").await?;
+    Ok(true)
+}
+
 #[laravel::test(app = with_guestbook)]
-async fn a_restore_that_an_index_refuses_leaves_the_record_in_the_trash(app: Application) -> laravel::Result<()> {
-    let connection = db::default_connection()?;
-    if matches!(connection.driver(), Driver::MySql | Driver::MariaDb) {
-        // It has no index over a part of the rows.
+async fn an_undo_goes_on_past_a_restore_that_an_index_refuses(app: Application) -> laravel::Result<()> {
+    let [ada, linus] = signed().await?;
+    if !index_the_live().await? {
         return Ok(());
     }
+    let admin = staff(Role::Admin).await?;
+    let panel = app.halogen().panel::<Guestbook>();
+    let undo = panel
+        .call_bulk_action::<EntryResource, DeleteBulkAction>([ada.id, linus.id], ())
+        .acting_as(&admin)
+        .from(LIST)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .undo_url();
+    create!(Comment::factory() { post_id: ada.post_id, author_name: "Grace", author_email: "ada@example.com" }).await?;
+
+    panel
+        .undo(&undo)
+        .acting_as(&admin)
+        .from(LIST)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "Undone");
+    assert!(Comment::find_or_fail(ada.id).await?.deleted_at.is_some());
+    assert!(Comment::find_or_fail(linus.id).await?.deleted_at.is_none());
+    Ok(())
+}
+
+#[laravel::test(app = with_guestbook)]
+async fn a_restore_that_an_index_refuses_leaves_the_record_in_the_trash(app: Application) -> laravel::Result<()> {
     let [_ada, linus] = signed().await?;
-    db::query!("create unique index live_authors on comments (author_email) where deleted_at is null").await?;
+    if !index_the_live().await? {
+        return Ok(());
+    }
     linus
         .update()
         .author_email("ada@example.com")

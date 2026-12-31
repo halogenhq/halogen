@@ -43,7 +43,8 @@ func indexed(t *testing.T, beforeCreate func(context.Context) error) (*laravelte
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(table.NewTextInputColumn(&c.AuthorEmail)).Filters(table.NewTrashedFilter())
 		}).
-		RecordActions(action.NewDeleteAction(), action.NewRestoreAction()))
+		RecordActions(action.NewDeleteAction(), action.NewRestoreAction()).
+		ToolbarActions(action.NewDeleteBulkAction()))
 	ctx := client.Context()
 	comments, err := model.Query[models.Comment]().OrderBy("id").Limit(2).Get(ctx)
 	if err != nil {
@@ -95,7 +96,9 @@ func TestAWriteThatAnIndexRefusesSaysThatAnotherRecordHasTheValues(t *testing.T)
 	})
 }
 
-func TestARestoreThatAnIndexRefusesLeavesTheRecordInTheTrash(t *testing.T) {
+// The index lets a comment have the email of one in the trash.
+func indexedLive(t *testing.T) (*laraveltest.Client, []models.Comment) {
+	t.Helper()
 	client, comments := indexed(t, func(context.Context) error { return nil })
 	ctx := client.Context()
 	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
@@ -107,6 +110,30 @@ func TestARestoreThatAnIndexRefusesLeavesTheRecordInTheTrash(t *testing.T) {
 	if _, err := db.Unprepared(ctx, "create unique index live_authors on comments (author_email) where deleted_at is null"); err != nil {
 		t.Fatal(err)
 	}
+
+	return client, comments
+}
+
+func TestAnUndoGoesOnPastARestoreThatAnIndexRefuses(t *testing.T) {
+	client, comments := indexedLive(t)
+	admin := tests.As(t, client, models.RoleAdmin)
+	list := "/fixture/comments"
+	halogentest.CallBulkAction(admin.From(list).WithoutRedirects(), list, "delete", []any{strconv.FormatInt(comments[0].ID, 10), strconv.FormatInt(comments[1].ID, 10)}, nil).AssertFound()
+	undo := halogentest.UndoURL(t, admin.Get(list).AssertOK())
+	if err := model.Create(client.Context(), &models.Comment{PostID: comments[0].PostID, AuthorName: "grace", AuthorEmail: "ada@example.com", Body: "First"}); err != nil {
+		t.Fatal(err)
+	}
+
+	admin.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
+	halogentest.AssertNotified(t, admin.Get(list).AssertOK(), schema.StatusWarning, "Undone")
+	if ada, linus := isDeleted(client, comments[0].ID), isDeleted(client, comments[1].ID); !ada || linus {
+		t.Errorf("the undo leaves ada's comment deleted: %v, and linus's: %v", ada, linus)
+	}
+}
+
+func TestARestoreThatAnIndexRefusesLeavesTheRecordInTheTrash(t *testing.T) {
+	client, comments := indexedLive(t)
+	ctx := client.Context()
 	if err := model.Update(ctx, &comments[1], db.Values{"author_email": "ada@example.com", "deleted_at": time.Now()}); err != nil {
 		t.Fatal(err)
 	}
