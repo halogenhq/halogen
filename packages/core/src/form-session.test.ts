@@ -765,8 +765,13 @@ describe("a session's save", () => {
         session.submit('post', '/admin/meetups');
         await asked[0].drop();
         expect(form().failure).toBe('offline');
+        // The failure ends as the save waits, so that the next one is told, and heard, as another.
         session.resume();
-        await asked[1].answer({ state: { capacity: 120 } });
+        expect(form().failure).toBeNull();
+        await asked[1].drop();
+        expect(form().failure).toBe('offline');
+        session.resume();
+        await asked[2].answer({ state: { capacity: 120 } });
         expect(visits[0].data).toMatchObject({ capacity: 120 });
     });
 

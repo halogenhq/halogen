@@ -701,7 +701,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
         if (flush() || changed.length > 0 || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
-            pump();
+            failedSave = null;
+            emit();
             return;
         }
         if (options.runs && !submission.confirmed) {
