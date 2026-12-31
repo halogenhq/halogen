@@ -128,7 +128,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 
 Start the query from the resource's own scope, so that users only count the records they may see.
 
-The count loads after the page, so a slow query doesn't delay it. When the sidebar is collapsed, a dot takes the place of the number.
+The count loads after the page, so a slow query doesn't delay it. If a query fails, the item shows no badge and Laravel reports the error. When the sidebar is collapsed, a dot takes the place of the number.
 
 A badge has a `Label`, a `Color` and a `Tooltip`, which appears when the user points at it.
 

@@ -43,7 +43,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 					ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 4)).
 					Schema(func(c *models.Comment) []form.Component {
 						return []form.Component{
-							entries.NewTextEntry(&c.Body).HiddenLabel().ColumnSpan(3),
+							entries.NewTextEntry(&c.Body).Markdown().HiddenLabel().ColumnSpan(3),
 							entries.NewTextEntry(&c.CreatedAt).
 								Label("Written").
 								HiddenLabel().
@@ -93,7 +93,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 				entries.NewMaxTextEntry(&p.Comments, func(c *models.Comment) *time.Time { return &c.CreatedAt }).
 					Label("Last comment").Since().Placeholder("No comments yet"),
 				entries.NewTextEntry(&p.CreatedAt).Label("Created").Since(),
-				entries.NewTextEntry(&p.UpdatedAt).Label("Updated").DateTime(),
+				entries.NewTextEntry(&p.UpdatedAt).Label("Updated").DateTime().ColumnSpanFull(),
 			),
 			form.NewSection("Search engines").Schema(
 				entries.NewTextEntry(&p.SEOTitle).Label("SEO title").Limit(60).Placeholder("The title").ColumnSpanFull(),

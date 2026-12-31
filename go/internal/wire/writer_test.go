@@ -8,8 +8,9 @@ import (
 )
 
 type carrier struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID    int64   `json:"id"`
+	Name  string  `json:"name"`
+	Phone *string `json:"phone"`
 }
 
 type parcel struct {
@@ -30,7 +31,7 @@ func sent() *parcel {
 		ID: 9007199254740993, Batch: new(int64(-9007199254740993)), Serial: 18446744073709551615,
 		Meta: map[string]any{"scan": int64(9007199254740993)}, Code: "P-1", Pin: "1234",
 		Carrier: &carrier{ID: 9007199254740992, Name: "Swift"},
-		Stops:   []carrier{{ID: 1, Name: "Hue"}, {ID: 2, Name: "Vinh"}}, Agents: []*carrier{{Name: "An"}, nil},
+		Stops:   []carrier{{ID: 1, Name: "Hue"}, {ID: 2, Name: "Vinh", Phone: new("0238")}}, Agents: []*carrier{{Name: "An"}, nil},
 	}
 }
 
@@ -81,7 +82,9 @@ func TestARelatedRecordGivesItsColumnAlone(t *testing.T) {
 		{sent(), "carrier", "id", `"9007199254740992"`},
 		{sent(), "carrier", "phone", `null`},
 		{sent(), "stops", "name", `["Hue","Vinh"]`},
+		{sent(), "stops", "phone", `["0238"]`},
 		{sent(), "agents", "name", `["An"]`},
+		{sent(), "agents", "phone", `[]`},
 		{sent(), "missing", "name", `null`},
 		{&parcel{}, "carrier", "name", `null`},
 		{&parcel{}, "stops", "name", `null`},
@@ -133,14 +136,14 @@ func TestTheColumnsOfOneRelationshipReadTogetherAndBesideTheWholeOfIt(t *testing
 			{"carrier", "name", `"Swift"`},
 			{"stops", "id", `[1,2]`},
 			{"stops", "name", `["Hue","Vinh"]`},
-			{"stops", "phone", `[]`},
+			{"stops", "phone", `["0238"]`},
 		} {
 			if got, err := writer.Related(sent(), read.relation, read.column); err != nil || string(got) != read.want {
 				t.Errorf("%s.%s is %s, %v, not %s", read.relation, read.column, got, err, read.want)
 			}
 		}
 		// The next round reads the columns of relationships that the writer also keeps whole.
-		if got, err := writer.Attribute(sent(), "stops"); err != nil || string(got) != `[{"id":1,"name":"Hue"},{"id":2,"name":"Vinh"}]` {
+		if got, err := writer.Attribute(sent(), "stops"); err != nil || string(got) != `[{"id":1,"name":"Hue","phone":null},{"id":2,"name":"Vinh","phone":"0238"}]` {
 			t.Errorf("the stops are %s, %v", got, err)
 		}
 	}

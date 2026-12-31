@@ -40,10 +40,17 @@ The command also reports a column that may be `null` when its field in your mode
 
 ### Indexes
 
-The command asks for an index in these cases:
+A [unique](../forms/validation.md) field needs a unique index, because two people may save the same value at once. Add one on its column alone. In a list that belongs to a tenant, a unique index on the tenant's column and the field's together is fine too.
 
-- A field must be [unique](../forms/validation.md). Add a unique index on its column alone. In a list that belongs to a tenant, a unique index on the tenant's column and the field's together is fine too.
-- A column holds the key of a related record. If that record can be of several types, index the type and the key together.
+### Large tables
+
+When a table reaches 100,000 rows, the command prints advice for its list under "As products grows", with the name of the list:
+
+- **The related records.** A column that holds the key of a related record needs an index. If that record can be of several types, index the type and the key together.
+- **The sorting.** Each column that your team can sort or reorder by needs an index. If the list belongs to a tenant or a parent record, put the owner's column first. A [translated](../forms/translatable-fields.md) column needs none, since none would help its order.
+- **The order.** The list's default order needs an index on all of its columns. The command prints the exact one, which ends with the record's key. It starts with the tenant's or the parent's column, if the list has one.
+- **The search.** A search for a part of a word reads every row. Choose a `search_mode` that reads an index.
+- **The count.** Each page counts the rows of the list. Limit the count with `count_limit`, or skip it with `simple_paginate` or `cursor_paginate`.
 
 You may add the indexes in a migration:
 
@@ -66,15 +73,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 }
 ```
 
-### Large tables
-
-When a table reaches 100,000 rows, the command prints advice for its list under "As products grows", with the name of the list:
-
-- **The sorting.** Each column that your team can sort or reorder by needs an index. If the list belongs to a tenant or a parent record, put the owner's column first. A [translated](../forms/translatable-fields.md) column needs none, since none would help its order.
-- **The order.** The list's default order needs an index on all of its columns. The command prints the exact one, which ends with the record's key. It starts with the tenant's or the parent's column, if the list has one.
-- **The search.** A search for a part of a word reads every row. Choose a `search_mode` that reads an index.
-- **The count.** Each page counts the rows of the list. Limit the count with `count_limit`, or skip it with `simple_paginate` or `cursor_paginate`.
-
 A table grows on any day, so this is advice only: `--strict` still succeeds. The page on [large tables](performance.md#large-tables) shows each fix.
 
 ### Settings
@@ -95,8 +93,6 @@ Some settings are fine while you develop but not in production. The command repo
 ### Tables of a feature
 
 Some features need tables of their own, such as [notifications](../panels/notifications.md), the [activity log](../resources/activity-log.md), [saved views](../tables/tabs-and-saved-views.md#saved-views), [dashboard layouts](../widgets/dashboards.md#layouts), [access tokens](../ai-and-api/access-tokens.md) and [imports](queues-and-files.md#preparing-for-imports). If you turned one on without its migration, the command names the missing table.
-
-It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.
 
 ### Texts without a translation
 

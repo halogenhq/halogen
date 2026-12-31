@@ -1,5 +1,6 @@
 pub(crate) mod action_runs;
 pub(crate) mod destroy;
+pub(crate) mod files;
 pub(crate) mod index;
 pub(crate) mod panel_actions;
 pub(crate) mod relationships;
@@ -62,6 +63,7 @@ pub(crate) struct RouteParams {
     pub(crate) key: Option<String>,
     pub(crate) action: Option<String>,
     pub(crate) relation: Option<String>,
+    pub(crate) file: Option<String>,
 }
 
 impl RouteParams {
@@ -109,6 +111,18 @@ pub(crate) async fn actions<U: PanelUser, I: PanelId>(
     }
 }
 
+pub(crate) async fn files<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    place: Place,
+    params: RouteParams,
+    request: Request,
+) -> laravel::Result<Response> {
+    match *request.method() {
+        Method::GET | Method::HEAD => files::show(&panel, &place, params, request).await,
+        _ => Err(not_allowed("GET, HEAD")),
+    }
+}
+
 pub(crate) async fn relationships<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     place: Place,
@@ -130,6 +144,8 @@ pub(crate) struct Call<'a, U> {
     pub(crate) panel: &'a AnyPanel<U>,
     pub(crate) caller: Arc<AiCaller<U>>,
     pub(crate) resource: Arc<dyn Resource<U>>,
+    /// The address of the resource's records.
+    url: String,
 }
 
 impl<'a, U: PanelUser> Call<'a, U> {
@@ -160,15 +176,22 @@ impl<'a, U: PanelUser> Call<'a, U> {
         let operation = operation(access);
         let decision = ai::can(panel, &caller.user, &caller.grant, &*resource, access, operation, None).await?;
         auth::authorize(panel, request, decision)?;
+        let path = match params.parent_key.as_deref() {
+            Some(parent) => place.path().replace("{parent_key}", &key_segment(parent)),
+            None => place.path(),
+        };
         Ok(Self {
             panel,
             caller,
             resource,
+            url: panel.url(&format!("/api{path}")),
         })
     }
 
+    // One that reads no record is given no file's address either, so its write takes none.
     pub(crate) fn records(&self) -> UserRecords<'_, U> {
-        UserRecords::through(self.panel, &self.caller.user, &*self.resource, Interface::Api)
+        let records = UserRecords::through(self.panel, &self.caller.user, &*self.resource, Interface::Api);
+        if self.reads() { records.at(&self.url) } else { records }
     }
 
     // Whether the credential reads the resource's records, which an answer to a write otherwise leaves out.
@@ -177,12 +200,8 @@ impl<'a, U: PanelUser> Call<'a, U> {
         ai::reads(&self.caller.grant, slug, self.resource.schema().api_access())
     }
 
-    pub(crate) fn record_url(&self, place: &Place, params: &RouteParams, key: &str) -> String {
-        let path = match params.parent_key.as_deref() {
-            Some(parent) => place.path().replace("{parent_key}", &key_segment(parent)),
-            None => place.path(),
-        };
-        self.panel.url(&format!("/api{path}/{}", key_segment(key)))
+    pub(crate) fn record_url(&self, key: &str) -> String {
+        format!("{}/{}", self.url, key_segment(key))
     }
 
     pub(crate) async fn precondition(&self, request: &Request, key: &str) -> laravel::Result<Option<Precondition>> {

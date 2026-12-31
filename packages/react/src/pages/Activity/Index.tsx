@@ -1,4 +1,6 @@
 import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
+import { withEntryTitles } from '@halogenhq/core/activity';
+import { useMemo } from 'react';
 import { ActivityChanges } from '@/components/activity/activity-changes';
 import { DataTable } from '@/components/table/data-table';
 import AppLayout from '@/layouts/app-layout';
@@ -9,10 +11,11 @@ type Props = ActivityIndexProps;
 // A row leads to its record's View page, or nowhere once the record is gone, and expands to the fields that its entry
 // changed, if any.
 export default function Index({ resource, records, can, recordUrls, query }: Props) {
+    const entries = useMemo(() => withEntryTitles(records), [records]);
     return (
         <DataTable
             resource={resource}
-            records={records}
+            records={entries}
             can={can}
             recordUrls={recordUrls}
             query={query}

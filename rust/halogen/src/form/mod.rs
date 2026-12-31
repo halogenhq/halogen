@@ -38,9 +38,9 @@ pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles};
 pub(crate) use fields::file_upload::{
     FileStorage, KeptUpload, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget,
-    WaitingUpload, delete_paths, delete_record_files, delete_uploads, detach_files, disk, download_urls, file_details,
-    file_urls, has_uploads, is_older_than, keep_upload, kept_upload, opens_files, pending_upload_bytes, record_files,
-    store_files, upload_rules, uploads,
+    ViewableFiles, WaitingUpload, delete_paths, delete_record_files, delete_uploads, detach_files, disk, download_urls,
+    file_details, file_urls, has_uploads, holds_private_files, is_older_than, keep_upload, kept_upload, opens_files,
+    pending_upload_bytes, record_files, store_files, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::icon_picker::IconPicker;
@@ -57,7 +57,7 @@ pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
 pub(crate) use fields::repeater::{
-    Items, format_items, item_fields, item_fields_of_page, item_form_fields, located, shown_item_fields,
+    Items, RelatedKey, format_items, item_fields, item_fields_of_page, item_form_fields, located, shown_item_fields,
 };
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
 pub(crate) use fields::repeater_relationship::{
@@ -107,9 +107,11 @@ pub(crate) use save_button::save_buttons_problem;
 pub use secret::Secret;
 pub(crate) use spec::{
     FormComponentSpec, FormSpec, Restriction, field_of_page, fields_json_schema, fields_of_page, format_states,
+    html_entry_problem,
 };
 pub use state::{ByColumn, ByRelation, FormState, ItemsIn, ItemsMut, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
+pub(crate) use text::Rendering;
 pub use text::{Slot, Text};
 pub use translatable::{Translation, TranslationDriver};
 

@@ -10,11 +10,18 @@ use Halogen\Ai\ProgramProblems;
 use Halogen\Api\Api;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
+use Halogen\Form\FileUpload;
+use Halogen\Form\Form;
 use Halogen\Http\ResourceActions;
 use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Halogen\Tests\Fixtures\Academy\Course;
+use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\SeriesTags;
@@ -98,6 +105,64 @@ it('reports what a resource opens and the API can\'t serve', function () {
         ->and($problems[1])->toContain('can\'t serve [runs]')
         ->and($problems[2])->toContain('hasCreatePage()')
         ->and($problems[3])->toContain('SeriesTags, which `relationManagers()` doesn\'t list.');
+});
+
+/** @extends resource<Course> */
+final class SyllabusResource extends Resource
+{
+    protected string $model = Course::class;
+
+    public function form(Columns $course): Form
+    {
+        return Form::make([FileUpload::make($course->cover)->disk('local')]);
+    }
+
+    public function table(Columns $course): Table
+    {
+        return Table::make([]);
+    }
+
+    public function api(Columns $course): ApiAccess
+    {
+        return ApiAccess::read();
+    }
+}
+
+/** @extends resource<Lesson> */
+final class FiledLessonResource extends Resource
+{
+    protected string $model = Lesson::class;
+
+    public function slug(): string
+    {
+        return 'files';
+    }
+
+    public function parentRelationship(Columns $lesson): Relation
+    {
+        return $lesson->course;
+    }
+
+    public function form(Columns $lesson): Form
+    {
+        return Form::make([]);
+    }
+
+    public function table(Columns $lesson): Table
+    {
+        return Table::make([]);
+    }
+
+    public function api(Columns $lesson): ApiAccess
+    {
+        return ApiAccess::read();
+    }
+}
+
+it('reports a nested resource that the files of its parent shadow', function () {
+    $problems = programProblems(Panel::make('one')->accessFor('open-admin')->withoutUi()->accessTokens()->api(Api::make())->resources([SyllabusResource::class, FiledLessonResource::class]));
+
+    expect($problems)->toHaveCount(1)->and($problems[0])->toContain("can't serve [files] under [courses], whose records serve their files there");
 });
 
 it('refuses what a panel without pages has no use for', function () {

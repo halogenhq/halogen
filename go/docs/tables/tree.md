@@ -37,7 +37,6 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 		}).
 		Table(func(c *models.Category) *table.Table {
 			return table.New(table.NewTextColumn(&c.Name)).
-				WithoutPagination().
 				DefaultSort(&c.Position, table.SortDirectionAsc).
 				Tree(&c.Parent)
 		})
@@ -51,9 +50,9 @@ If someone searches, filters or sorts in another way, the table lists the matchi
 
 ## Preparing the table
 
-A tree needs every record at once. When the panel starts, Halogen checks that the table:
+A tree shows every record at once, on [one page](sorting-and-pagination.md#showing-everything-on-one-page). When the panel starts, Halogen checks that the table:
 
-- shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page), as a [client-side table](custom-data.md#client-side) also does
+- has no [pages by cursor](sorting-and-pagination.md#keep-a-cursor-stable)
 - has no [tabs](tabs-and-saved-views.md), [groups](grouping.md), [cards](layout.md#showing-records-as-cards) or [rows that expand](layout.md#expanding-a-row)
 - is the resource's own table, and not the one of a [lens](../resources/lenses.md) or a [relation manager](../resources/managing-relationships.md)
 
@@ -61,7 +60,7 @@ A tree holds up to 1,000 records. A longer list shows plain rows on pages, and n
 
 ## Reordering the tree
 
-You may let your team move the records. Keep each record's position in an integer column and pass it to `Reorderable`:
+You may let your team move the records. Keep each record's position in an integer column and pass it to `Reorderable`, which also makes it the table's default sort:
 
 ```go title="admin/categories.go" preview="The tree of categories with a handle beside each row, under a Finish reordering button."
 
@@ -69,8 +68,6 @@ You may let your team move the records. Keep each record's position in an intege
 // menu, and from one parent to another.
 func MenuTable(c *models.Category) *table.Table {
 	return table.New(table.NewTextColumn(&c.Name)).
-		WithoutPagination().
-		DefaultSort(&c.Position, table.SortDirectionAsc).
 		Tree(&c.Parent).
 		Reorderable(&c.Position)
 }
@@ -102,8 +99,6 @@ By default, a tree may have any number of levels. If your store's menu only has 
 // TwoLevelsTable keeps the menu at two levels.
 func TwoLevelsTable(c *models.Category) *table.Table {
 	return table.New(table.NewTextColumn(&c.Name)).
-		WithoutPagination().
-		DefaultSort(&c.Position, table.SortDirectionAsc).
 		Tree(&c.Parent).
 		MaxDepth(2).
 		Reorderable(&c.Position)

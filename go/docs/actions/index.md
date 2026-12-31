@@ -691,7 +691,7 @@ func WithDrafts(products *halogen.Resource[models.Product, models.User]) *haloge
 
 ```
 
-Return `nil` to show the fixed badge, or none if there isn't one. Start the count with `ScopedQuery` so it only includes products the user can reach.
+Return `nil` to show the fixed badge, or none if there isn't one. Start the count with `ScopedQuery` so it only includes products the user can reach. If the function fails, the button shows the same as without a count, and Laravel reports the error.
 
 The function receives the user, so its user type must be the one your resource or page has. The panel won't start with another type. An action you [add to every resource from the panel](../resources/listing-records.md#extend-several-lists) can't count this way. Give it a fixed `CountBadge` instead.
 
@@ -748,7 +748,7 @@ func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *a
 
 ```
 
-The shortcut works in a page's header and on the focused row of a list. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
+The shortcut works in a page's header and on the focused row of a list, but not on selected records. See [the command palette](../panels/command-palette.md#key-bindings) for the keys you may use and the ones Halogen keeps.
 
 ## Hiding and disabling an action
 

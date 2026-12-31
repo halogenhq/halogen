@@ -182,7 +182,7 @@ CheckboxList::new(Customer::newsletters)
 
 A click anywhere on a card checks its option or clears it.
 
-The [enums page](../resources/enums.md#choosing-the-icons) shows how to give each variant an icon. If your options aren't an enum, pass pairs to the `icons` method instead. An icon needs `cards`, so the panel refuses to start if you leave it out.
+The [enums page](../resources/enums.md#choosing-the-icons) shows how to give each variant an icon. If your options aren't an enum, pass pairs to the `icons` method instead. Only cards show an icon.
 
 ## Arranging the options in columns
 

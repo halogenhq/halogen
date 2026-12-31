@@ -175,7 +175,39 @@ A request with both `tab` and `lens` answers with a `422`, and so does one with 
 
 To read one record, use its key in the address, as in `GET /orders/10263`. This works even if the resource has no View page. A field the user can't see is missing from the answer, while an empty one is `null`.
 
-An image or a file on a [private disk](../forms/file-upload.md#visibility) is missing from the answer.
+### Downloading files
+
+A file reads as an address. One on a public disk has its public URL. One on a [private disk](../forms/file-upload.md#visibility) has an address of the API:
+
+```json
+{
+  "name": "Linen shirt",
+  "manual": "https://shop.example.com/admin/api/products/linen-shirt/files/manual"
+}
+```
+
+To download the file, call the address with the token:
+
+```sh
+curl -H "Authorization: Bearer $SHOP_TOKEN" -o manual.pdf \
+  https://shop.example.com/admin/api/products/linen-shirt/files/manual
+```
+
+The token needs the `read` scope, and its user must be able to view the record and see the field. In a list, a record that the user can't view has `null` in place of a private image. The same goes for a private file of a related record that its own policy keeps from the user.
+
+You may also write the address yourself. Put `files` and the field's name after the record's address. If a field holds a list of files, add the position of the one you want, starting from 0. For a file in a list of items, add the item's position first:
+
+| Address | Downloads |
+|---|---|
+| `/products/linen-shirt/files/manual` | The product's manual |
+| `/products/linen-shirt/files/images.0` | The first of its images |
+| `/events/12/files/speakers.1.photo` | The photo of the second speaker |
+
+An address names a place in the record. It downloads the file that is there when you call it.
+
+If your resource has an [infolist](../infolists/index.md), a script can download the files of its file and image entries. Otherwise, it can download those of the form's file fields. It can also download the images of the list's columns. The [OpenAPI document](#export-the-api-description) lists the fields of each resource. A resource with a `representation` has no files to download.
+
+The answer is always a download, with the name that the file had when it was uploaded if [the record keeps it](../forms/file-upload.md#keeping-file-names). To read a part of a large file, send a `Range` header, which works on a local disk. If the field is empty, or the file is gone from the disk, the answer is a `404`.
 
 ### Writing records
 
@@ -198,6 +230,10 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
 ```
 
 If the version is out of date, the answer is a `412` with the current version, and with the current record if the token may read it. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
+
+To keep the files within a list of items, send the list back with the addresses that you read. An address works in the field that gave it, in any item. One of another field or record answers with a `422`. With `If-Match: *`, it stands for the file that is in its place when the write runs.
+
+To remove a file, send `[]` in its place. A `null` keeps the file of a related record. The items of a JSON list have no key, so if one of them has `null` and the list would lose a file, the answer is a `422`.
 
 If your form requires something a script can't send, such as a file, a `POST` answers with a `422` that names the field. Your team can still create the record in the panel.
 
@@ -246,7 +282,7 @@ An error has the type `application/problem+json` and one of these statuses:
 | `401` | The token is missing, expired or revoked. |
 | `402` | The tenant needs a [subscription](../users/tenant-domains-and-billing.md#billing). |
 | `403` | The token lacks a scope, or the policy refuses the user. |
-| `404` | The address is wrong, the operation is closed, or the user can't reach the record. |
+| `404` | The address is wrong, the operation is closed, the user can't reach the record, or the field holds no file. |
 | `409` | The application refuses the write or the action right now. `detail` says why, such as other records that still use the one you delete. |
 | `412`, `428` | The version is out of date or missing. |
 | `413` | The body is larger than 4 MiB. |

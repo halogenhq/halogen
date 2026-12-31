@@ -235,7 +235,7 @@ async fn badge(customer: &Customer) -> laravel::Result<Option<Badge>> {
 }
 ```
 
-Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count.
+Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count. If the query fails, the tab shows no badge and Laravel reports the error.
 
 ### Hiding a manager for some owners
 

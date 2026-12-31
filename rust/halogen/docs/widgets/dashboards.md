@@ -822,7 +822,7 @@ TableWidget::<OrderResource>::new()
 
 ### Limiting the rows
 
-You may set the number of rows on each page using the `per_page` method. Choose a size that the resource offers, because any other makes the widget fail when it loads:
+You may set the number of rows on each page using the `per_page` method. A size that the resource doesn't offer joins the others, but it can't be larger than the table's [selection limit](../tables/sorting-and-pagination.md#limiting-bulk-selection):
 
 ```rs title="src/admin/widgets/orders.rs"
 TableWidget::<OrderResource>::new().per_page(10)

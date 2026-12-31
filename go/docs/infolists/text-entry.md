@@ -551,7 +551,7 @@ entries.NewTextEntry(&p.Description).
 	FileAttachmentsVisibility(schema.FileVisibilityPublic),
 ```
 
-By default, images on the `public` disk have public URLs. On other disks, Halogen signs URLs that last 30 minutes.
+By default, images on the `public` disk have public URLs. On other disks, Halogen signs URLs that last 30 minutes. A private disk doesn't work with a column of a related record.
 
 In this example, anyone may read the bucket, so `FileAttachmentsVisibility` asks for public URLs. If you set the visibility without naming a disk, Halogen uses the default disk. Both methods need `HTML`, and the panel fails to start without it.
 

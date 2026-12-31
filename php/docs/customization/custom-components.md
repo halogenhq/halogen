@@ -1064,6 +1064,12 @@ public function problems(): array
 
 You may test that the props match the JSON Schema, so that both halves of your component stay the same. Use `assertCustomProps` on a page that shows the component, with the component's name and the path of its schema.
 
+Install the package that reads the schema:
+
+```sh
+composer require opis/json-schema --dev
+```
+
 ## Available methods
 
 A custom field, column or entry also has the methods of every [field](../forms/fields.md#available-methods), [column](../tables/columns.md#available-methods) or [entry](../infolists/entries.md#available-methods).

@@ -12,14 +12,13 @@ Upgrade one minor release at a time, and test your application after each one.
 
 | You have | Follow |
 |---|---|
-| 0.8 | [Upgrade to 0.9](0-9.md) |
+| 0.9 | [Upgrade to 0.10](0-10.md) |
+| 0.8 | [Upgrade to 0.9](0-9.md), and then each guide after it |
 | 0.7 | [Upgrade to 0.8](0-8.md), and then each guide after it |
 | 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |
-| 0.5 | [Upgrade to 0.6](0-6.md), and then each guide after it |
-| 0.4 | [Upgrade to 0.5](0-5.md), and then each guide after it |
-| 0.3 | [Upgrade to 0.4](0-4.md), and then each guide after it |
+| 0.3 to 0.5 | The [guides in the docs of 0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs/prologue/upgrade), up to 0.6, and then each guide here |
 
-If you use a commit between two releases, you only need the changes that came after it. For older versions, read the [guides of 0.5.0](https://github.com/halogenhq/halogen/tree/v0.5.0/docs/rust/upgrade) and the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
+If you use a commit between two releases, you only need the changes that came after it. For older versions, read the [guides of 0.5.0](https://github.com/halogenhq/halogen/tree/v0.5.0/docs/rust/upgrade).
 
 ## Preparing the upgrade
 

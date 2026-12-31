@@ -145,7 +145,7 @@ fn detach_nodes(node: &mut Value, depth: usize) {
     }
 }
 
-pub(super) static DEFAULT_RULES: LazyLock<Rules> = LazyLock::new(Rules::default);
+pub(crate) static DEFAULT_RULES: LazyLock<Rules> = LazyLock::new(Rules::default);
 static HTML: LazyLock<Builder<'static>> = LazyLock::new(|| html_builder(&DEFAULT_RULES));
 
 pub(crate) fn sanitize_html(html: &str) -> String {

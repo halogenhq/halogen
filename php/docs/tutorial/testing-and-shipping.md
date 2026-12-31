@@ -10,11 +10,7 @@ In the [last chapter](actions-and-dashboard.md) you finished the features of Sho
 
 You write four tests: the panel starts, each resource works, only open orders ship, and each role sees what it should.
 
-A new application runs its tests on SQLite in memory, so they leave your PostgreSQL database alone. Halogen's test helpers check each page against a JSON schema, and need a package for it:
-
-```sh
-composer require opis/json-schema --dev
-```
+A new application runs its tests on SQLite in memory, so they leave your PostgreSQL database alone.
 
 ### Checking that the panel starts
 
@@ -210,19 +206,19 @@ it('shows the staff the orders', function () {
 php artisan test --filter=OrderSnapshotTest
 ```
 
-The user decides what the snapshot holds, and the name that you pass only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/` and fails, so that you look at them. Run it again and it passes. Commit both files, and then run all your tests with `php artisan test`.
+The user decides what the snapshot holds, and the name that you pass only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and then run all your tests with `php artisan test`.
 
-When you change the resource on purpose, the test fails once more and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.
+When you change the resource on purpose, the test fails once and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.
 
 ## Checking the database
 
-The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database, and names the columns that need an index:
+The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database, and names the tables, columns and unique indexes that are missing:
 
 ```sh
 php artisan halogen:doctor
 ```
 
-Counting a customer's orders gets slow without an index, and so does sorting products by price once the store has many. The doctor names the first kind right away, and the second when a table reaches 100,000 rows. Create a migration for both:
+Counting a customer's orders gets slow without an index once the store has many, and so does sorting products by price. The doctor names both kinds when a table reaches 100,000 rows. You already know that the store will grow, so create a migration for them:
 
 ```sh
 php artisan make:migration index_the_lists_and_relations

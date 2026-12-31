@@ -14,7 +14,6 @@ use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
-use Halogen\Entries\TextEntry;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Field;
@@ -192,7 +191,7 @@ final readonly class CardParts
         $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), $shown));
         // Without a name, a peek shows every entry.
         $peek = $names === [] ? new RecordPeek(new InfolistSchema(new Map(self::COLUMNS), []), new EntryStates(new Map, new Map)) : $this->entries->peek($at->resource, $infolist, $record, $names);
-        $html = array_map(fn (Entry $entry): string => $entry->name(), array_filter($shown, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->rendersHtml()));
+        $html = array_map(fn (Entry $entry): string => $entry->name(), array_filter($shown, fn (Entry $entry): bool => $entry->renderer(Operation::View) !== null));
 
         return new RecordPeek(new InfolistSchema(new Map(self::COLUMNS), $peek->infolist->components, $peek->infolist->locales), new EntryStates($peek->states->urls, new Map(self::cut($peek->states->values->entries, $html)), $peek->states->iconNodes), $peek->iconNodes);
     }

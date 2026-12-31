@@ -289,6 +289,8 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 
 ```
 
+Choose a title that everyone who may open the list may read. Search results, messages and the selects of other forms show it, even if the form hides the column's field from a user.
+
 ### Changing page headings
 
 You may change the heading of the list and Create pages using `PageHeadingFunc`. For Edit and View, `RecordHeadingFunc` also receives the record. This example says on the list when orders ship, and warns your team on the Edit page of a shipped order:

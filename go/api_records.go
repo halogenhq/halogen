@@ -58,7 +58,10 @@ func (p *panel) apiCallOf(r *web.Request, place apiPlace, kind bind.OperationKin
 		return nil, web.Fail(decided.denial)
 	}
 
-	return &apiCall{panel: p, caller: caller, place: place, exposed: exposed{panel: p, resource: resource, at: bind.InterfaceAPI, caller: caller}}, nil
+	call := &apiCall{panel: p, caller: caller, place: place, exposed: exposed{panel: p, resource: resource, at: bind.InterfaceAPI, caller: caller}}
+	call.address = func(key string) string { return call.recordURL(r, key) }
+
+	return call, nil
 }
 
 // RFC 6750, section 3.1.

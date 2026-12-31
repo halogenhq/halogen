@@ -336,7 +336,7 @@ These groups come after those of the resources. A search has two seconds in tota
 
 ## Configuring the palette's search
 
-The palette waits half a second after the last key before it searches. You may change this using `global_search_debounce`, up to five seconds. You may also choose the shortcuts that open the palette using `global_search_key_bindings`:
+The palette waits half a second after the last key before it searches. You may change this using `global_search_debounce`. You may also choose the shortcuts that open the palette using `global_search_key_bindings`:
 
 ```rs title="src/admin/mod.rs"
 .global_search_debounce(Duration::from_millis(300))

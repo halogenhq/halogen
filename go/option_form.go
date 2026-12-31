@@ -360,23 +360,26 @@ func (related optionForm) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canView, err := isAllowed(related.resource.authorize(r, schema.RecordAbilityView, record))
-	if err != nil {
+	// The modal has no place for the entries' links.
+	if err := related.formEntries(r, record, schema.OperationEdit, attributes, map[string]string{}); err != nil {
 		return web.Fail(err)
 	}
+	viewer := related.resource.filesFor(r, record, func() (bool, error) {
+		return isAllowed(related.resource.authorize(r, schema.RecordAbilityView, record))
+	})
 	optionLabels, err := related.resource.optionLabels(r, schema.OperationEdit, record)
 	if err != nil {
 		return web.Fail(err)
 	}
-	fileURLs, err := upload.FileURLs(r, related.resource.formInputs(), attributes, canView)
+	fileURLs, err := upload.FileURLs(r, related.resource.formInputs(), attributes, viewer)
 	if err != nil {
 		return web.Fail(err)
 	}
-	downloadURLs, err := upload.DownloadURLs(r, related.resource.formInputs(), attributes, canView)
+	downloadURLs, err := upload.DownloadURLs(r, related.resource.formInputs(), attributes, viewer)
 	if err != nil {
 		return web.Fail(err)
 	}
-	fileDetails, err := upload.FileDetails(r, related.resource.formInputs(), attributes, canView)
+	fileDetails, err := upload.FileDetails(r, related.resource.formInputs(), attributes, viewer)
 	if err != nil {
 		return web.Fail(err)
 	}

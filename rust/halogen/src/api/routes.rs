@@ -10,6 +10,7 @@ use super::handlers::{self, Place, RouteParams, panel_actions, runs, search};
 use super::openapi;
 use crate::http::middleware::ReportMaintenance;
 use crate::panel::AnyPanel;
+use crate::records::file_places;
 use crate::{Panel, PanelId, PanelUser};
 
 // The limits per user narrow it once the credential is read (D49).
@@ -19,6 +20,9 @@ const MAX_BODY: usize = 4 << 20;
 
 // Their fixed paths beat `/{resource}`, so a resource that the API opens takes none of them as its slug.
 pub(crate) const SEGMENTS: [&str; 3] = ["actions", "runs", "search"];
+
+// Under a record's path, so a resource nested under one that serves files takes another slug.
+pub(crate) const FILES: &str = "files";
 
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let Some(api) = &panel.ai.api else {
@@ -71,6 +75,7 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
 #[derive(Debug, Clone, Copy)]
 struct Opens {
     actions: bool,
+    files: bool,
     relationships: bool,
 }
 
@@ -91,6 +96,7 @@ fn served<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(Place, Opens)> {
             };
             let opens = Opens {
                 actions: access.has_actions(),
+                files: !file_places(&**resource, access).is_empty(),
                 relationships: !access.relation_managers().is_empty(),
             };
             Some((place, opens))
@@ -123,6 +129,16 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, place: &Place, 
             move |panel: Inject<Panel<U, I>>, Params(params): Params<RouteParams>, request: Request| {
                 let place = at.clone();
                 async move { handlers::actions(panel, place, params, request).await }
+            },
+        );
+    }
+    if opens.files {
+        let at = place.clone();
+        route.any(
+            &format!("{base}/{{key}}/{FILES}/{{file}}"),
+            move |panel: Inject<Panel<U, I>>, Params(params): Params<RouteParams>, request: Request| {
+                let place = at.clone();
+                async move { handlers::files(panel, place, params, request).await }
             },
         );
     }

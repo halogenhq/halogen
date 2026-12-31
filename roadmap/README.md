@@ -18,8 +18,9 @@ The finished phases' specs, the research and the milestones up to 2026-12-22 are
 | 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-26 |
 | 2 | [Halogen 0.8.0](#2-halogen-080), on Laravel 0.7 | released 2026-12-27 |
 | 3 | [Halogen 0.9.0](#3-halogen-090), on Laravel 0.7 | released 2026-12-29 |
-| 4 | [Halogen 0.10.0](#4-halogen-0100), on Laravel 1.0 | on the day of Laravel's tag |
-| 5 | [Halogen 1.0](#5-halogen-10) | after a release candidate that others have used |
+| 4 | [Halogen 0.10.0](#4-halogen-0100), on Laravel 0.7 | released 2026-12-31 |
+| 5 | [Halogen 0.11.0](#5-halogen-0110), on Laravel 1.0 | on the day of Laravel's tag |
+| 6 | [Halogen 1.0](#6-halogen-10) | after a release candidate that others have used |
 
 Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). A tag of Laravel 1.0 interrupts the features, because a Rust application on it can't use a Halogen built for 0.7.
 
@@ -49,11 +50,15 @@ The night compares Rust, Go, PHP and the contract with the last release, and rep
 
 ### 4. Halogen 0.10.0
 
-0.10.0 is the port to Laravel Rust 1.0 and Laravel Go 1.0 ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.12). Laravel PHP stays at 13.
+0.10.0 runs on Laravel 0.7, as 0.8 and 0.9 do, and on Laravel PHP 13.49. A script downloads the private files of a record from the HTTP API, a list shows and sorts by the translated columns of related records, and the panel refuses less at its start. It waited for no Laravel release. It came out on 2026-12-31. Its patches go to `release/0.10`.
+
+### 5. Halogen 0.11.0
+
+0.11.0 is the port to Laravel Rust 1.0 and Laravel Go 1.0 ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.12). Laravel PHP stays at 13.
 
 Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. Seven of the Rust plugins wait for Spatie's crates.
 
-### 5. Halogen 1.0
+### 6. Halogen 1.0
 
 1.0 is a promise not to break your panel, so it follows use and not a date ([D91](decisions.md#d91-halogen-07-on-laravel-10-and-10-after-outside-use)).
 
@@ -97,8 +102,9 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-26 |
 | 0.8.0 | 0.7, PHP 13.47 | The breaking changes of a review of every language | 2026-12-27 |
 | 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | 2026-12-29 |
-| 0.10.0 | 1.0 | Step 4 | |
-| 1.0.0 | 1.x | Step 5 | |
+| 0.10.0 | 0.7, PHP 13.49 | Files over the HTTP API, and lists in the language of the page | 2026-12-31 |
+| 0.11.0 | 1.0 | Step 5 | |
+| 1.0.0 | 1.x | Step 6 | |
 
 The crates, the npm packages, the Go module, the Composer package and the official plugins share one version. Each Halogen minor supports one minor of Laravel Rust and Go, and one major of Laravel PHP ([D83](decisions.md), D98).
 

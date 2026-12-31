@@ -38,7 +38,7 @@ final readonly class RecordController
     {
         $record = $this->records->create($call->at, ApiCall::body($request));
         $response = $call->record($record, $this->records->readBack($call->at, $record), 201);
-        $response->headers->set('Location', $call->url($record));
+        $response->headers->set('Location', $call->at->addressOf($record));
 
         return $response;
     }

@@ -1,4 +1,5 @@
 use std::any::{Any, TypeId};
+use std::collections::BTreeSet;
 use std::fmt;
 
 use serde_json::{Map, Value};
@@ -7,7 +8,7 @@ use super::relation::RelatedColumn;
 use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec, PeekSpec};
 use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
-use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
+use crate::form::{Field, FileStorage, FormComponentSpec, OPERATIONS, hide_within, translatable};
 use crate::i18n::Label;
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
@@ -93,6 +94,16 @@ pub trait EntrySpec: Send + Sync + 'static {
         Ok(())
     }
 
+    /// Renders `state`, the text that the entry shows once it is loaded and translated, as Markdown or HTML.
+    fn render(&self, state: &mut Value) {
+        let _ = state;
+    }
+
+    /// Whether [`render`](Self::render) gives HTML.
+    fn renders_html(&self) -> bool {
+        false
+    }
+
     /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
     /// as the URLs of an image entry's files in place of their paths, and its private ones as
     /// `private_files` says.
@@ -101,9 +112,30 @@ pub trait EntrySpec: Send + Sync + 'static {
         Box::pin(async { Ok(()) })
     }
 
+    /// The files that the entry shows from a disk, if any.
+    fn files(&self) -> Option<ShownFiles<'_>> {
+        None
+    }
+
+    /// [`resolve`](Self::resolve) for the state of `record`.
+    fn resolve_for<'a>(&'a self, state: &'a mut Value, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        self.resolve(state, PrivateFiles::of(record))
+    }
+
+    /// Whether `reader` may view each of the related records of `record` that the entry repeats, when it shows
+    /// their private files.
+    fn viewable_items<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        reader: &'a dyn ItemReader,
+    ) -> BoxFuture<'a, Vec<bool>> {
+        let _ = (record, reader);
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// Whether the entry shows files by signed URLs.
     fn has_private_files(&self) -> bool {
-        false
+        self.files().is_some_and(|files| !files.storage.is_public())
     }
 
     /// Whether the entry shows, under `name`, a state that a closure computes from the record rather
@@ -146,6 +178,18 @@ pub trait EntrySpec: Send + Sync + 'static {
     fn peek(&self) -> Option<&EntryPeek> {
         None
     }
+}
+
+/// The files of a field or an entry, as its value names them by their paths.
+#[derive(Debug, Clone, Copy)]
+pub struct ShownFiles<'a> {
+    pub(crate) storage: &'a FileStorage,
+    /// The column that keeps the files' names, if any.
+    pub(crate) names: Option<&'static str>,
+    /// Whether the value lists each file with its name, size and type.
+    pub(crate) lists_details: bool,
+    /// Whether a file that the disk lacks is left out.
+    pub(crate) checks_existence: bool,
 }
 
 /// The peek of a relationship entry, with the related record that the page loaded.
@@ -213,8 +257,10 @@ pub(crate) enum SuffixAction {
     Shown(Box<schema::EntryAction>),
 }
 
-pub(crate) fn entry_states<'a>(
-    entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+/// The states of `entries`, those of `all` that the page of `operation` asks for.
+pub(crate) fn entry_states(
+    entries: &[&dyn EntrySpec],
+    all: &[&dyn EntrySpec],
     operation: Operation,
     record: &ErasedRecord<'_>,
     attributes: &Map<String, Value>,
@@ -239,7 +285,8 @@ pub(crate) fn entry_states<'a>(
         if let Some(url) = record.peek(name) {
             peeks.insert(name.to_owned(), url.into());
         }
-        let state = entry.state_for(record, attributes, access.items(name))?;
+        let shown = html_entry(all, name, operation).unwrap_or(*entry);
+        let state = shown.state_for(record, attributes, access.items(name))?;
         states.values.insert(name.to_owned(), state);
     }
     if !max_values.is_empty() {
@@ -258,8 +305,9 @@ pub(crate) fn entry_states<'a>(
     Ok(states)
 }
 
-// A translatable entry shows `record`'s value in the request's content locale, and a relationship entry the related
-// records' values of a column that the panel's driver translates.
+// The entries are the whole infolist's, whose entries of one name share a state. A translatable one shows `record`'s value
+// in the request's content locale, and a relationship entry the related records' values of a column that the panel's
+// driver translates.
 pub(crate) async fn translate_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     record: &ErasedRecord<'_>,
@@ -293,47 +341,92 @@ pub(crate) async fn translate_states<'a>(
 }
 
 tokio::task_local! {
-    static READS_PATHS: ();
+    static READS_PATHS: PrivateFiles;
 }
 
-/// How the entries show the files of a private disk.
+/// Who reads the related records that an entry repeats.
+pub trait ItemReader: Send + Sync {
+    /// Whether the policy of their resource lets the reader view `item`.
+    fn can_view<'a>(&'a self, item: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
+}
+
+/// How the entries show the files of a private disk, and those of any disk with [`EveryPath`](Self::EveryPath).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrivateFiles {
     Links,
     /// The path that the column holds, as a program reads it.
     Paths,
+    /// The path, of a public file too, as a program that downloads it asks for it.
+    EveryPath,
     /// Nothing, to a user who may not view the record.
     Hidden,
 }
 
 impl PrivateFiles {
     pub(crate) fn of(record: &ErasedRecord<'_>) -> Self {
-        if !record.shows_private_files() {
+        Self::shown(record.shows_private_files())
+    }
+
+    pub(crate) fn shown(is_shown: bool) -> Self {
+        if !is_shown {
             Self::Hidden
-        } else if READS_PATHS.try_with(|()| ()).is_ok() {
-            Self::Paths
         } else {
-            Self::Links
+            READS_PATHS.try_with(|files| *files).unwrap_or(Self::Links)
         }
+    }
+
+    pub(crate) fn is_path(self, storage: &FileStorage) -> bool {
+        self == Self::EveryPath || self == Self::Paths && !storage.is_public()
     }
 }
 
 /// Runs `read`, whose entries show the path of a private file in place of a link.
 pub(crate) async fn reading_paths<T>(read: impl Future<Output = T>) -> T {
-    READS_PATHS.scope((), read).await
+    READS_PATHS.scope(PrivateFiles::Paths, read).await
 }
 
-pub(crate) async fn resolve_states<'a>(
-    entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+/// Runs `read`, whose entries show the path of every file in place of a link.
+pub(crate) async fn reading_every_path<T>(read: impl Future<Output = T>) -> T {
+    READS_PATHS.scope(PrivateFiles::EveryPath, read).await
+}
+
+pub(crate) async fn resolve_states(
+    entries: &[&dyn EntrySpec],
+    all: &[&dyn EntrySpec],
     states: &mut schema::EntryStates,
-    private_files: PrivateFiles,
+    record: &ErasedRecord<'_>,
 ) -> laravel::Result<()> {
-    for entry in entries {
+    for entry in resolving(entries, all, Operation::View) {
         if let Some(state) = states.values.get_mut(entry.base().name()) {
-            entry.resolve(state, private_files).await?;
+            entry.resolve_for(state, record).await?;
         }
     }
     Ok(())
+}
+
+/// The entry of `all` that gives every entry named `name` its state on `operation`'s page: the last that renders HTML there.
+pub(crate) fn html_entry<'a>(all: &[&'a dyn EntrySpec], name: &str, operation: Operation) -> Option<&'a dyn EntrySpec> {
+    all.iter()
+        .rev()
+        .find(|entry| entry.renders_html() && entry.base().name() == name && !entry.base().is_hidden_on(operation))
+        .copied()
+}
+
+/// What resolves the states of `entries`, some of `all`: each of them, or once for a name that an entry of `all` renders
+/// as HTML, that entry.
+pub(crate) fn resolving<'a>(
+    entries: &[&'a dyn EntrySpec],
+    all: &[&'a dyn EntrySpec],
+    operation: Operation,
+) -> Vec<&'a dyn EntrySpec> {
+    let mut rendered = BTreeSet::new();
+    entries
+        .iter()
+        .filter_map(|entry| match html_entry(all, entry.base().name(), operation) {
+            Some(html) => rendered.insert(html.base().name()).then_some(html),
+            None => Some(*entry),
+        })
+        .collect()
 }
 
 /// An action that an infolist shows, of the resource or a URL.

@@ -8,6 +8,20 @@ This page lists the features of each minor release, with links to the pages that
 
 Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
 
+## Halogen 0.10
+
+Version 0.10.0 came out on December 31, 2026. It runs on Laravel 0.7 in Rust and Go, as 0.9 does, and on Laravel 13.49 or later in PHP:
+
+- **Files over the HTTP API.** A script may [download the files of a record](../ai-and-api/http-api.md#downloading-files) with its token. A private file reads as the link to it.
+- **Related records in the user's language.** A list and a select show the [translated title or column](../forms/translatable-fields.md) of a related record in the language of the page, and sort and search by it.
+- **Files of related records.** A private file of a [related record](../forms/file-upload.md#visibility) shows to a user whom that record's own policy lets view it.
+- **Fewer reasons not to start.** A table with [`reorderable`](../tables/reordering.md) or [`tree`](../tables/tree.md) needs no other setting, and an option that has nothing to act on keeps no panel from starting.
+- **A badge that fails stays alone.** If the query of a [badge](../panels/navigation.md) fails, the page still loads, and your error reporting gets the error.
+
+- **Smaller builds.** The commands write the tests of a panel [as one program](upgrade/0-10.md#tests-of-one-panel-in-one-program), which keeps `target/` smaller.
+
+Follow [Upgrade to 0.10](upgrade/0-10.md) to move from 0.9.
+
 ## Halogen 0.9
 
 Version 0.9.0 came out on December 29, 2026. It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP, as 0.8 does:
@@ -86,11 +100,9 @@ Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 
 Three patches came out on December 24, 2026:
 
-- **0.6.1** fixes security problems. Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).
-- **0.6.2** fixes two more. Read [Moving from 0.6.1 to 0.6.2](upgrade/0-6.md#from-0-6-1).
+- **0.6.1** fixes security problems.
+- **0.6.2** fixes two more.
 - **0.6.3** fixes small faults in the pages of the panel, and needs no change to your code.
-
-Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.
 
 ## Halogen 0.5
 
@@ -106,8 +118,6 @@ Version 0.5.0 came out on December 21, 2026, and runs on Laravel 0.4. It is the 
 - **Forms over several records.** A form may edit a related record, the values of a join table, or a polymorphic relationship. Read [Relationship select](../forms/relationship-select.md) and [Repeater](../forms/repeater.md).
 - **Security.** Many checks are stricter, for example for access tokens, tenants and two saves at once. The changelog describes each one.
 
-Follow [Upgrade to 0.5](upgrade/0-5.md) to move from 0.4.
-
 ## Halogen 0.4
 
 Version 0.4.0 came out on December 17, 2026, and moved to Laravel 0.4:
@@ -119,8 +129,6 @@ Version 0.4.0 came out on December 17, 2026, and moved to Laravel 0.4:
 - **Themes with a version.** A theme in a package names the version of the contract that it follows. Read [Themes](../customization/themes.md).
 
 Version 0.4.1 came out on the same day and fixed security problems. Fields and entries that a user can't see are left out of the HTTP API, MCP and exports.
-
-Follow [Upgrade to 0.4](upgrade/0-4.md) to move from 0.3.
 
 ## Halogen 0.3
 

@@ -2,6 +2,7 @@ use std::fmt;
 
 use super::engine::query::ModelQuery;
 use super::{Narrow, RecordOptions};
+use crate::entries::PrivateFiles;
 use crate::table::{LazyStates, TableSpec};
 
 /// What a table widget keeps of its resource's list: the records that its query narrows the list's
@@ -133,9 +134,14 @@ impl Narrowing {
         self.interface == Some(crate::records::Interface::Api)
     }
 
-    /// Whether a client outside the panel's pages reads the list.
-    pub(crate) fn is_of_client(&self) -> bool {
-        self.interface.is_some()
+    /// How the list shows its images: a program reads the path of a private one, and the HTTP API, whose answer gives
+    /// addresses in their place, that of every one.
+    pub(crate) fn files(&self) -> PrivateFiles {
+        match self.interface {
+            None => PrivateFiles::Links,
+            Some(crate::records::Interface::Api) => PrivateFiles::EveryPath,
+            Some(_) => PrivateFiles::Paths,
+        }
     }
 
     /// The size of the page that a request for `asked` records reads of `table`: one that it offers, or for a client,

@@ -12,8 +12,9 @@ use Halogen\Ai\ProgramAccess;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Entries\Entry;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Entries\RepeatableEntry;
-use Halogen\Entries\TextEntry;
 use Halogen\Files\RecordFiles;
 use Halogen\Form\Field;
 use Halogen\Form\FieldAt;
@@ -69,6 +70,8 @@ final readonly class ProgramRecords
         private RecordFiles $files,
         private RecordForm $form,
         private RecordWriter $writer,
+        private ItemFiles $itemFiles,
+        private ProgramFiles $programFiles,
     ) {}
 
     public function find(Exposed $at, string $key): Model
@@ -118,7 +121,8 @@ final readonly class ProgramRecords
         $shown = $represent === null ? $page->rows() : [];
         $rows = [];
         foreach ($records as $place => $record) {
-            $rows[] = [$record, $represent === null ? $shown[$place]->attributes : $this->represented($at, $record, $represent)];
+            $row = $represent === null ? $shown[$place]->attributes : $this->represented($at, $record, $represent);
+            $rows[] = [$record, $represent === null && $at->address !== null ? $this->programFiles->ofRow($at, $record, $table->columns, $row) : $row];
         }
         $isSummed = in_array($asked['summaries'] ?? null, [true, 'true', '1'], true);
         $groups = $page->groups($isSummed);
@@ -169,7 +173,7 @@ final readonly class ProgramRecords
         $lens = isset($asked['tab']) ? null : array_find($lenses, fn (Lens $lens): bool => $lens->name === ($asked['lens'] ?? null));
         if ($lens !== null) {
             unset($asked['lens']);
-            $at = new Exposed($at->resource->through($lens), $at->access, $at->program);
+            $at = $at->on($at->resource->through($lens));
         }
         $table = $this->tables->of($at->resource);
         $table = $table->asRows()->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, $at->tellsColumn(...)))));
@@ -444,7 +448,11 @@ final readonly class ProgramRecords
         $fields = $this->writable($at, $record);
         self::refuseUnknown($sent, array_keys($fields), $input === null ? '' : null);
 
-        return $sent;
+        if ($at->address !== null && $record !== null) {
+            $sent = $this->programFiles->received($at, $record, array_values($fields), $sent);
+        }
+
+        return $this->itemFiles->received($record, array_values($fields), $sent, $at->address !== null);
     }
 
     /**
@@ -503,7 +511,7 @@ final readonly class ProgramRecords
 
         return [
             ...$own,
-            ...($infolist === null ? $this->ofForm($at, $record) : $this->ofEntries($at, $record, $infolist->entries, $this->entries->whole($at->resource, $infolist, $record))),
+            ...($infolist === null ? $this->ofForm($at, $record) : $this->ofEntries($at, $record, $record, $infolist->entries, $this->entries->whole($at->resource, $infolist, $record))),
         ];
     }
 
@@ -526,9 +534,12 @@ final readonly class ProgramRecords
     /** @return array<string, mixed> */
     private function ofForm(Exposed $at, Model $record): array
     {
-        $fields = array_values(array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => ! $field instanceof FileUpload || $field->storage()->isPublic()));
+        $fields = array_values(array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => $at->address !== null || ! $field instanceof FileUpload || $field->storage()->isPublic()));
         if ($at->access->withheld === []) {
             $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, $at->isVersioned() ? ['version' => true] : []);
+            if ($at->address !== null) {
+                return $this->programFiles->ofForm($at, $record, $fields, $values);
+            }
 
             // An item's file that isn't public has no URL here, and its path is nobody's business.
             return FormTree::map($fields, $values, fn (FieldAt $file): array => $file->field instanceof FileUpload && ! $file->field->storage()->isPublic() ? [$file->field->name() => null] : []);
@@ -539,36 +550,50 @@ final readonly class ProgramRecords
         $translated = array_values(array_map(fn (Field $field): string => $field->name(), array_filter($own, fn (Field $field): bool => $field->isTranslatable())));
         $names = array_diff(array_map(fn (Field $field): string => $field->name(), $own), array_keys($links), $translated);
 
+        $attributes = $this->values->attributes($record, array_values($names));
+
         return [
             ...array_combine($translated, array_map(fn (string $name): object => (object) Translations::current()->all($record, $name), $translated)),
-            ...$this->values->attributes($record, array_values($names)),
+            ...($at->address === null ? $attributes : $this->programFiles->ofForm($at, $record, $fields, $attributes)),
             ...array_map(fn ($link): array => Links::keys($record, $link), $links),
             ...$this->values->related($record, $fields),
         ];
     }
 
     /**
+     * @param  Model|array<mixed>  $of  The record, or an item that it shows.
      * @param  list<Entry>  $entries
+     * @param  string  $path  Where the item is, as in `speakers.0.`, or empty for the record.
      * @return array<string, mixed>
      */
-    private function ofEntries(Exposed $at, ?Model $record, array $entries, EntryStates $states): array
+    private function ofEntries(Exposed $at, Model $record, Model|array $of, array $entries, EntryStates $states, string $path = ''): array
     {
         $values = [];
         foreach ($entries as $entry) {
             $name = $entry->name();
             if (! array_key_exists($name, $states->values->entries)
-                || $record !== null && $at->resource->withholds($name, $entry->column)
+                || $path === '' && $at->resource->withholds($name, $entry->column)
                 || ! $at->tellsEntry($entry)) {
                 continue;
             }
             $value = $states->values->entries[$name];
-            if ($entry instanceof TextEntry && $entry->rendersHtml() && $entry->storage()?->isPublic() === false) {
+            $renderer = $entry->renderer(Operation::View);
+            if ($renderer?->storage()?->isPublic() === false) {
                 // Without a record that lets them in, no image of the text has a URL.
-                $value = $record === null || ! $entry->column instanceof ModelColumn ? null : $this->files->text(null, null, $entry, $this->values->attributes($record, [$name])[$name] ?? null);
+                $value = $path !== '' || ! $renderer->column instanceof ModelColumn ? null : $this->files->text(null, null, $renderer, $this->values->attributes($record, [$name])[$name] ?? null);
             }
-            $values[$name] = $entry instanceof RepeatableEntry && is_array($value)
-                ? array_map(fn (mixed $item): object => (object) ($item instanceof EntryStates ? $this->ofEntries($at, null, $entry->entries(), $item) : []), $value)
-                : $value;
+            if ($at->address !== null && ($entry instanceof ImageEntry || $entry instanceof FileEntry)) {
+                $value = $this->programFiles->ofEntry($at, $record, $of, $entry, $value, $path.$name);
+            }
+            if ($entry instanceof RepeatableEntry && is_array($value)) {
+                $items = $at->address === null ? [] : $this->programFiles->itemsOf($of, $entry);
+                $value = array_map(
+                    fn (mixed $item, int $index): object => (object) ($item instanceof EntryStates ? $this->ofEntries($at, $record, $items[$index] ?? [], $entry->entries(), $item, "{$path}{$name}.{$index}.") : []),
+                    array_values($value),
+                    array_keys(array_values($value)),
+                );
+            }
+            $values[$name] = $value;
         }
 
         return $values;

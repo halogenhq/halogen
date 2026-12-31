@@ -76,6 +76,7 @@ impl<M> MarkdownEditor<M> {
         storage.set_disk("public".to_owned());
         storage.set_visibility(FileVisibility::Public);
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.rules_mut().text();
         field.set_json_schema(|| json_schema::schema(json!({ "type": "string", "contentMediaType": "text/markdown" })));
         if <C::Value as Text>::LOCALE_MAP {
             field.set_locale_map();

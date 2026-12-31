@@ -2,6 +2,98 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-31
+
+Upgrade to 0.10 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10), [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-10) and [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-10). It runs on Laravel 0.7 in Rust and Go, as 0.9 does, and on Laravel 13.49 or later in PHP.
+
+### Files from the HTTP API
+
+A script downloads a file that a record holds from the [HTTP API](https://halogenhq.dev/rust/docs/0.x/ai-and-api/http-api#downloading-files), as in `GET /products/linen-shirt/files/manual`, on a private disk too. The token, the policy and the fields that its user sees decide, as they do when it reads the record. The OpenAPI document names the fields of each resource.
+
+### Security
+
+- **Laravel PHP:** Excel files need OpenSpout 5.20.2 or later. Older versions run out of memory on a [crafted workbook](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g).
+- **Laravel Go:** Halogen requires version 1.48.0 of the OpenTelemetry trace exporters, which Laravel brings. It fixes [GHSA-49pp-h3pg-v763](https://github.com/advisories/GHSA-49pp-h3pg-v763), [GHSA-fjhj-hvgg-j937](https://github.com/advisories/GHSA-fjhj-hvgg-j937) and [GHSA-g3pw-h497-xqr9](https://github.com/advisories/GHSA-g3pw-h497-xqr9).
+
+### Added
+
+- 31 icons of Lucide 1.96.0, such as `duck`, `tag-cog` and `user-clock`.
+
+### Changed
+
+- The first run of a schema snapshot writes the file and passes. It fails where `CI` is set, so commit the file.
+- `make:halogen-resource` writes a smoke test and no snapshot test.
+- `halogen:doctor` asks for the index of a relationship's key once the table is large, as it does for a sort.
+- A table with `reorderable` or `tree` needs no `default_sort` and no `without_pagination`. It lists its records by the column of the order, on one page.
+- A default page size joins the sizes that a table offers, and so does the size of a table widget.
+- A table may promote any number of filters, and the panel takes the first four suggestions of the assistant.
+- An option that has nothing to act on, such as `polling_toggle` without `poll` or the icons of options without cards, keeps no panel from starting.
+- **Laravel PHP:** The test helpers open a page without `opis/json-schema`. Install it to check the props of your own components against their schemas.
+- **Laravel PHP:** `halogen:doctor` says what PHPStan lacks only in an application with a `phpstan.neon`, and `--strict` doesn't count it.
+- **Laravel Rust and Laravel PHP:** The panel's check at boot refuses a list that sorts or groups by a column of a related model of another database, and a global search in one. It names the column.
+- **Laravel Rust:** The API refuses a write with a field that the resource doesn't take, with `422` and the field's name.
+- **Laravel Go:** An item that isn't a key fails under the select's own name, as `tags`, instead of `tags.0`.
+- **Laravel Rust:** The commands write the tests of a panel as one program, `tests/admin/`, instead of a program for each file, which keeps `target/` smaller. [Existing tests](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10#tests-of-one-panel-in-one-program) work as they are.
+- In every language, a panel refuses to start when a table or the global search looks in a JSON column of a related record that its translation driver doesn't translate. Rust refused a searchable column alone, and PHP a column that the table shows.
+- **Laravel PHP:** Halogen runs on Laravel 13.49 or a later 13 release, which closes two ways around the validation of a file ([#62714](https://github.com/laravel/framework/pull/62714), [#63011](https://github.com/laravel/framework/pull/63011)).
+- A private file of a related record shows to a user whom that record's own policy lets view it, in an infolist, a repeater and a layout.
+- The HTTP API gives the address of a file in place of its path: the public URL, or for a private file an address of the API that takes the same token. In PHP, a private file was left out. An update takes the addresses back in a list of items. [Upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10#reading-files-by-their-address)
+- A panel refuses to start when a text entry shows a related record's HTML with a private disk for its images. Show a column of the record itself.
+- A panel refuses to start when an entry shows Markdown or HTML in a list's item, a related record's layout, an action's modal, a filter's form or a dashboard's filters. Move the entry out, or show its text.
+
+### Removed
+
+- The count of access tokens without a panel in `halogen:doctor`, and `AccessTokenStore::count_without_panel` in Rust. A panel still refuses such a token.
+- Public Rust functions that nothing used: `Export::is_always_queued`, `Field::rules_on`, `ErasedRecord::reborrow`, `TableQuery::parse_in` and `KeyBinding::is_single_key`.
+- **Laravel PHP:** `FakeAssistant::assertLimited`, which compared the most tokens that a step may write.
+
+### Fixed
+
+- A badge of the sidebar, of an action, of a relation manager or of a list's tabs whose query fails is left out and its error reported. The page and the other badges still load.
+- A proposal of the assistant shows an amount of money, a date and a time as the form does, instead of the stored value. So does the name of a repeater's item, in the form and in the history.
+- A toast of a refusal that gives no reason says "No access" in the user's language.
+- A relationship's filter with its own query keeps no record for a key that it doesn't offer.
+- A read-only list refuses an export, an import and a run of its actions with `403`.
+- The options of a select that no page lets the user change are refused with `403`.
+- **Laravel Rust and Laravel Go:** A refused save of the form that a select opens goes back to the page with a toast, instead of the error page.
+- **Laravel PHP:** Detach and Dissociate go back to the page with a toast when the record is gone.
+- **Laravel Go:** Associate and Dissociate go back to the page with a toast when the user may not change the field that links the records.
+- **Laravel Rust and Laravel Go:** `describe-resources` names a field once, even if the form declares it for each page.
+- **Laravel PHP:** A date filter of a dashboard and a date on a custom page hold their day, such as `2026-10-01`, instead of a moment in UTC.
+- **Laravel PHP:** A read-only list names no action for its empty state.
+- The assistant's **New conversation** button stays in the keyboard's reach while an answer comes.
+- The Undo of an action that the assistant ran always goes once its time has passed.
+- **Laravel Rust:** The options that a live field sets on a select show their icons.
+- In Svelte, a discussion that opens beside the page keeps the focus in its message box.
+- A record whose title is a translated column is named in the language that the page shows, or in the fallback. An edit form named it "[object Object]", and a select that picks it showed the stored JSON or its key. Selects, groups by a related record and the global search sort and search such a title as a list does with a translated column.
+- **Laravel PHP:** An edit form names its record by the values that it sends.
+- A record page whose form leaves out the title names the record by its key. Its heading was empty.
+- The name beside a colleague's cursor in the rich editor is readable in dark mode, whatever its color.
+- A column or an entry that shows a translated column of a related record shows the language of the page or the fallback, in place of the stored JSON, and the list sorts and searches by that text. A partition by such a column in PHP names its groups the same way.
+- A record's activity stays in place while the dialog that restores earlier values loads. In React, the first press on Restore hid the whole list for a moment.
+- A column over several related records leaves out those without a value, as an entry does, in place of a blank among the others.
+- In Rust, a text field that gets a number says that it must be a string, as in Go and PHP, rather than that it is invalid.
+- A list or an infolist whose translated columns all belong to related records has the language switcher, an export writes those columns in the language of the list, and a list of related texts leaves out the records without one. In Rust, the boot refuses a cursor-paginated table that sorts by a translated column, and a search of a related JSON column that the driver doesn't translate.
+- **Laravel PHP:** The API's document names a list's `locale` parameter once. A list with a translated column had it twice, which OpenAPI doesn't allow.
+- The focus ring shows whole on the last item of a scrolled sidebar and on a map's credit.
+- The sidebar marks the dashboard's item at an address that ends with a slash.
+- The searches of a checkbox list, of an icon picker and of the tenants' menu don't show the browser's own clear button.
+- A repeater's table with an extra item action fits its form on a desktop.
+- The account page stops asking for a second factor once one is on.
+- The button that shows an activity's changes is named by the record rather than its raw ID.
+- A screen reader hears what the JSON of an assistant's step is, in place of a label that ARIA doesn't allow.
+- A page that Safari opens while the dashboard still loads stays, in place of giving way to the dashboard.
+- The HTTP API and the MCP server read a record whose infolist shows a private file in a PHP panel `withoutUi()`.
+- **Laravel PHP:** An update that sent a list back as the HTTP API, MCP or the assistant read it deleted the private files within its items. Related records keep their files, a JSON list that would lose one answers with a `422`, and `[]` removes a file.
+- A record's card in an AI client shows the HTML of an entry as its page does, for a resource that keeps fields from AI too.
+- A text entry renders its Markdown or HTML after it loads and translates the text, and a text entry or column of several related records renders the text of each.
+- An infolist that shows a column twice shows it as the entry with Markdown or HTML renders it.
+- A cell with Markdown or HTML waits for the server when an action shows its change right away.
+- An entry with Markdown or HTML shows the text as it is in a list's item, an action's modal, a custom block's form and a filter's form, which hold their own values.
+- A field keeps its stored text on a form that also shows it as an entry with Markdown or HTML, and the entry shows the text.
+
+[0.10.0]: https://github.com/halogenhq/halogen/compare/v0.9.0...v0.10.0
+
 ## [0.9.0] - 2026-12-29
 
 Upgrade to 0.9 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-9), [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-9) and [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-9). It runs on Laravel 0.7 in Rust and Go, and on Laravel 13.47 or later in PHP, as 0.8 does.

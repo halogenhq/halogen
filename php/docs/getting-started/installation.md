@@ -13,7 +13,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 Halogen runs on macOS, Linux and Windows. Halogen 0.9 needs:
 
 - PHP 8.4 or later
-- Laravel 13.47 or a later 13 release
+- Laravel 13.49 or a later 13 release
 - PostgreSQL, MySQL, MariaDB or SQLite
 
 Set the `DB_` variables of your `.env` to match your database.
@@ -181,7 +181,7 @@ includes:
     - vendor/halogen/halogen/extension.neon
 
 parameters:
-    level: 7
+    level: 5
     parseModelCastsMethod: true
 ```
 

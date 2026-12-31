@@ -95,9 +95,8 @@ function optimisticRow(
     tableProp: string | undefined,
 ): RunOptions['optimistic'] {
     if (!patch) return undefined;
-    const keyName = resource.recordRouteKeyName;
-    const key = String(record[keyName]);
-    return optimisticRows(keyName, (each) => each === key, patch, tableProp);
+    const key = recordKey(resource, record);
+    return optimisticRows(resource, (each) => each === key, patch, tableProp);
 }
 
 function withLists(

@@ -142,6 +142,12 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 			},
 			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
 		},
+		"private images of a related record": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Author.Name).HTML().FileAttachmentsDisk("local"))
+			},
+			"the author__name entry shows images of a private disk, whose links go to those who may view the record that holds them: show a column of the record itself",
+		},
 		"a custom block of Markdown": {
 			func(p *post) *entries.Infolist {
 				return entries.New(entries.NewTextEntry(&p.Content).Markdown().CustomBlock(quote))
@@ -420,6 +426,50 @@ func TestMarkdownAndHTMLRenderSanitizedOnTheServer(t *testing.T) {
 		}
 		if shown := value.(string); strings.Contains(shown, "script") || strings.Contains(shown, "onclick") {
 			t.Errorf("the %s entry shows %s", entry.Name, shown)
+		}
+	}
+}
+
+type body string
+
+func TestHTMLRendersTheTextOfWhateverTypeHoldsIt(t *testing.T) {
+	stored := `<p class="lead">Hi</p>`
+	shown := bound(t, func(*post) *entries.Infolist {
+		return entries.New(
+			entries.NewComputedTextEntry("pointer", func(context.Context, *post) *string { return &stored }).HTML(),
+			entries.NewComputedTextEntry("named", func(context.Context, *post) body { return body(stored) }).HTML(),
+			entries.NewComputedTextEntry("empty", func(context.Context, *post) *string { return nil }).HTML(),
+		)
+	})
+
+	for i, want := range []any{"<p>Hi</p>", "<p>Hi</p>", nil} {
+		value, err := shown.Entries[i].State(t.Context(), &post{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if value != want {
+			t.Errorf("the %s entry shows %v, want %v", shown.Entries[i].Name, value, want)
+		}
+	}
+}
+
+func TestEntriesOfOneColumnShowItAsTheOneWithHTMLRendersIt(t *testing.T) {
+	attributes := schema.ResourceRecord{"content": []byte(`"<p class=\"lead\">Hi</p>"`)}
+	for name, build := range map[string]func(p *post) *entries.Infolist{
+		"HTML first": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewTextEntry(&p.Content).HTML(), entries.NewTextEntry(&p.Content).Limit(40))
+		},
+		"plain first": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewTextEntry(&p.Content).Limit(40), entries.NewTextEntry(&p.Content).HTML())
+		},
+		"a lazy section": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewTextEntry(&p.Content).HTML(), form.NewSection("Source").Lazy().Schema(entries.NewTextEntry(&p.Content)))
+		},
+	} {
+		for i, entry := range bound(t, build).Entries {
+			if value, err := entry.State(t.Context(), &post{}, attributes); err != nil || value != "<p>Hi</p>" {
+				t.Errorf("%s: entry %d shows %v (%v)", name, i, value, err)
+			}
 		}
 	}
 }

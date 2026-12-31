@@ -1128,7 +1128,7 @@ If an action calls another service, use `without_database_transactions` on its d
 
 Data that you load in a function is only known during a request, so check it with `assert_render_hook_props`. Then test your own code, such as who may download the list:
 
-```rs title="tests/stock_alerts_plugin.rs"
+```rs title="tests/admin/stock_alerts_plugin.rs"
 use app::admin::plugins::StockAlerts;
 use app::models::{Product, User};
 use halogen::testing::assert_plugin_conforms;
@@ -1193,7 +1193,7 @@ async fn the_notice_counts_the_products_that_run_low(
         .assert_halogen()
         .assert_render_hook_props(
             "StockAlertsNotice",
-            include_str!("../resources/js/halogen/stock-alerts-notice.schema.json"),
+            include_str!("../../resources/js/halogen/stock-alerts-notice.schema.json"),
         )
         .await;
     assert_eq!(props["count"], 1);

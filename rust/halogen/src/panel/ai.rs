@@ -13,11 +13,12 @@ use crate::action::{ActionResult, AnyPanelAction, PanelAction, QueuedRun};
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
+use crate::api::routes::{FILES, SEGMENTS};
 use crate::assistant::{Assistant, ConversationStore, Conversations};
 use crate::mcp::ScreenDocuments;
 use crate::page::AnyPage;
 use crate::panel_id::PanelId;
-use crate::records::ExposedAction;
+use crate::records::{ExposedAction, file_places};
 use crate::screens::{ScreenStore, Screens};
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
@@ -397,7 +398,18 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     }
     for resource in &panel.resources {
         let slug = resource.identity().slug();
-        if resource.schema().api_access().is_open() && crate::api::routes::SEGMENTS.contains(&slug) {
+        let parent = panel
+            .parent_of(&**resource)
+            .filter(|_| slug == FILES && resource.schema().api_access().is_open());
+        if let Some(parent) = parent.filter(|parent| !file_places(&***parent, parent.schema().api_access()).is_empty())
+        {
+            problems.push(format!(
+                "the `{slug}` resource opens to the API under `{}`, whose records serve their files at `/{FILES}`: give \
+                 it another slug",
+                parent.identity().slug()
+            ));
+        }
+        if resource.schema().api_access().is_open() && SEGMENTS.contains(&slug) {
             problems.push(format!(
                 "the `{slug}` resource opens to the API, whose own `/{slug}` path would shadow it: give it \
                  another slug"

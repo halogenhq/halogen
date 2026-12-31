@@ -196,65 +196,30 @@ The policy is also asked when a request arrives, so nobody can delete the produc
 
 ## Running the test
 
-A test keeps the panel working while you change it. This one uses [Pest](https://pestphp.com). If your application doesn't have it, add it with its Laravel plugin:
+The generated test opens the list and the form, and creates, edits and deletes a product:
 
-```sh
-composer require pestphp/pest pestphp/pest-plugin-laravel --dev --with-all-dependencies
-vendor/bin/pest --init
-```
-
-Halogen's test helpers check each page that they open against a JSON schema, and need a package for it:
-
-```sh
-composer require opis/json-schema --dev
-```
-
-Then create the test:
-
-```sh
-php artisan make:test ProductResourceTest --pest
-```
-
-This one adds a product, tries its SKU a second time, and deletes a product once it has sold out:
-
-```php title="tests/Feature/ProductResourceTest.php"
+```php title="tests/Feature/Admin/ProductResourceTest.php"
 use App\Admin\ProductResource;
 use App\Models\Product;
 use App\Models\User;
-use Halogen\Action\DeleteAction;
 use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function Pest\Laravel\actingAs;
-use function Pest\Laravel\assertModelMissing;
+class ProductResourceTest extends TestCase
+{
+    use InteractsWithPanels, RefreshDatabase;
 
-uses(InteractsWithPanels::class, RefreshDatabase::class);
+    public function test_the_pages_and_the_writes_of_the_products_work(): void
+    {
+        $user = User::factory()->create();
 
-beforeEach(fn () => actingAs(User::factory()->create()));
-
-it('adds a product with a SKU of its own', function () {
-    /** @var TestCase $this */
-    $products = $this->panel()->resource(ProductResource::class);
-    $input = ['name' => 'Desk Lamp', 'sku' => 'LAMP-01', 'price' => '25', 'stock' => 5];
-
-    $products->store($input)->assertSaved();
-    $products->index()->assertCanSeeTableRecords(Product::query()->firstOrFail());
-
-    $products->store($input)->assertInvalid('sku');
-});
-
-it('deletes a product only once it has sold out', function () {
-    /** @var TestCase $this */
-    $products = $this->panel()->resource(ProductResource::class);
-    $lamp = Product::factory()->create(['stock' => 5]);
-
-    $products->callAction(DeleteAction::class, $lamp)->assertForbidden();
-
-    $lamp->forceFill(['stock' => 0])->save();
-    $products->callAction(DeleteAction::class, $lamp)->assertSaved();
-    assertModelMissing($lamp);
-});
+        // After the factory, name the users whom the policy denies something, once it denies anyone.
+        $this->panel('admin')
+            ->resource(ProductResource::class)
+            ->assertWorks($user, fn () => Product::factory()->create());
+    }
+}
 ```
 
 Run it:

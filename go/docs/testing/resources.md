@@ -730,7 +730,7 @@ func TestOrdersByRole(t *testing.T) {
 
 ```
 
-The first run writes the file in `testdata/snapshots` and fails. After a change, the test writes the file again and fails once. Read the difference before you commit it.
+The first run writes the file in `testdata/snapshots` and passes. Commit it with the test, because a missing file fails wherever `CI` is set. After a change, the test writes the file again and fails once. Read the difference before you commit it.
 
 The file describes the form and the table, but holds no records. It leaves out the choices of a relationship filter. Dates, secrets and defaults that depend on the user are replaced with a placeholder. To test the values themselves, send a request.
 

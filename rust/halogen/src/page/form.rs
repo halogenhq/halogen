@@ -6,7 +6,9 @@ use serde_json::{Map, Value};
 
 use crate::action::Input;
 use crate::form::item_passwords::{ItemPasswords, leave_item_passwords_out};
-use crate::form::{FieldAccess, FormSpec, Operation, download_urls, file_details, file_urls, item_form_fields};
+use crate::form::{
+    FieldAccess, FormSpec, Operation, ViewableFiles, download_urls, file_details, file_urls, item_form_fields,
+};
 use crate::resource::{ErasedRecord, RecordOptions};
 use crate::schema::props::{FileDetailsByPath, FileUrls};
 
@@ -93,9 +95,9 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
     access.unseen().leave_out_of_urls(&mut entries.urls);
     let shown = Value::Object(record.clone());
     Ok(MountedRecord {
-        file_urls: file_urls(form.fields(), &shown, true).await?,
-        download_urls: download_urls(form.fields(), &shown, true).await?,
-        file_details: file_details(form.fields(), &shown, true).await?,
+        file_urls: file_urls(form.fields(), &shown, &ViewableFiles::all()).await?,
+        download_urls: download_urls(form.fields(), &shown, &ViewableFiles::all()).await?,
+        file_details: file_details(form.fields(), &shown, &ViewableFiles::all()).await?,
         record,
         entry_urls: entries.urls,
     })

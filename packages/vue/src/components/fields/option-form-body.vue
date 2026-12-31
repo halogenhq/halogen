@@ -39,6 +39,7 @@ const store = useFormStore(() => ({
     components: form.form.components,
     operation,
     record,
+    entryStatesOn: operation,
     draft: starting,
 }));
 const processing = useFormSelector(store, (state) => state.processing);

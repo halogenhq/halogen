@@ -527,7 +527,7 @@ $ordersByStatus = Table::make([TextColumn::make($order->number)])->filters([
 
 It works at once, and the button shows the chosen value. The filter also stays under **Filters** with the others, where your team finds it when the table is narrow. If you promote every filter, the **Filters** button only appears then.
 
-You may promote up to three filters, and only when the others are in a panel or a modal. Otherwise, the panel won't start.
+Keep it to the few filters that your team needs most, since more than three take a row of their own under the search. A layout that shows the filters on the page has no use for `promoted`, so nothing changes there.
 
 ### Waiting for the Apply button
 

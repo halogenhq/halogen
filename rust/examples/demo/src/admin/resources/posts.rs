@@ -508,7 +508,7 @@ impl halogen::ResourceHooks for PostResource {
                         .placeholder("No comments yet")
                         .columns(Responsive::new(1).from(ContainerSize::Md, 4))
                         .schema((
-                            TextEntry::new(Comment::body).hidden_label().column_span(3),
+                            TextEntry::new(Comment::body).markdown().hidden_label().column_span(3),
                             TextEntry::new(Comment::created_at)
                                 .label("Written")
                                 .hidden_label()
@@ -575,7 +575,10 @@ impl halogen::ResourceHooks for PostResource {
                         .since()
                         .placeholder("No comments yet"),
                     TextEntry::new(Post::created_at).label("Created").since(),
-                    TextEntry::new(Post::updated_at).label("Updated").date_time(),
+                    TextEntry::new(Post::updated_at)
+                        .label("Updated")
+                        .date_time()
+                        .column_span_full(),
                 )),
                 Section::new("Search engines").schema((
                     TextEntry::new(Post::seo_title)

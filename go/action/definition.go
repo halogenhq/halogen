@@ -395,6 +395,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 			problems = append(problems, callsite.Within("the "+name+" action's modal", problem))
 		}
 		problems = append(problems, bind.TableSelectProblems(bound.Inputs, fmt.Sprintf("the %s action's modal", name))...)
+		if problem := bind.MarkupProblem(bound.Entries, fmt.Sprintf("the %s action's modal", name)); problem != nil {
+			problems = append(problems, problem)
+		}
 		action.Schema.Schema, action.Adjustments, action.StepHooks, inputs = bound.Schema.Components, bound.Adjustments, bound.StepHooks, bound.Inputs
 	}
 	action.Inputs = inputs

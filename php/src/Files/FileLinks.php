@@ -121,6 +121,11 @@ final readonly class FileLinks
 
     private function signed(string $as, FileStorage $storage, string $path, string $name): string
     {
+        // A panel without pages has no route for it, and its programs get no link.
+        if ($this->panel->renderer === null) {
+            return '';
+        }
+
         return URL::temporarySignedRoute(
             "halogen.{$this->panel->id}.uploads.show",
             self::end(),

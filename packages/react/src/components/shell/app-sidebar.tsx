@@ -124,7 +124,7 @@ export const AppSidebar = memo(function AppSidebar() {
             </SidebarHeader>
             {/* What scrolls under the brand and the tenant menu fades, and the focus lands below the fade. The
                 rail scrolls nothing, where Chromium would keep the fade of the list as it was. */}
-            <SidebarContent className="scroll-pt-10 supports-[animation-timeline:scroll()]:scroll-fade-t group-data-[collapsible=icon]:animate-none">
+            <SidebarContent className="scroll-pt-10 scroll-pb-1 supports-[animation-timeline:scroll()]:scroll-fade-t group-data-[collapsible=icon]:animate-none">
                 <RenderHook hook="sidebarNavStart" />
                 <NavMain />
                 <RenderHook hook="sidebarNavEnd" />

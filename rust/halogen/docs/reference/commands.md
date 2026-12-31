@@ -91,6 +91,8 @@ The `make:halogen-*` commands write ordinary code for you to change. A few optio
 
 A command that needs no model, such as the one for a cluster, refuses the first two. Halogen registers most of what it writes for you, and prints any step that is left.
 
+The tests of the admin panel go in `tests/admin/`, and those of another panel in a directory of its own, such as `tests/wholesale/`. Each directory is [one test program](../testing/index.md#running-the-tests), and the command adds the file to its `main.rs`.
+
 ### make
 
 This command writes a [resource](../resources/index.md) for a model, with its policy and test:

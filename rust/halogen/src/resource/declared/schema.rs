@@ -29,6 +29,7 @@ use crate::resource::{
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::board::BoardSpec;
+use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
 use crate::{PanelUser, Resource};
@@ -270,6 +271,19 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         }
     }
 
+    fn images(&self) -> Vec<ListedImages<'_>> {
+        let columns = self.table().iter_columns();
+        let images = columns.filter_map(|column| {
+            let of_model = self.parts.model.is_none_or(|model| model.has_column(column.name()));
+            Some(ListedImages {
+                name: column.name(),
+                storage: column.storage()?,
+                is_own: of_model && !column.is_computed(),
+            })
+        });
+        images.collect()
+    }
+
     fn formats_state(&self, name: &str) -> bool {
         let mut fields = self.parts.form.fields();
         fields.any(|field| field.name() == name && field.formats_state())
@@ -319,8 +333,16 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             .collect()
     }
 
-    fn searched_related_maps(&self) -> Vec<(&'static str, TypeId, &'static str)> {
-        self.parts.tables().flat_map(TableSpec::searched_related_maps).collect()
+    fn searched_related_translations(&self) -> Vec<(String, TypeId, &'static str)> {
+        let Some(model) = self.parts.model else {
+            return Vec::new();
+        };
+        let names: Vec<&str> = self
+            .parts
+            .tables()
+            .flat_map(TableSpec::declared_search_columns)
+            .collect();
+        model.searched_translations(&names)
     }
 
     fn expansion(&self) -> Option<&InfolistSpec> {

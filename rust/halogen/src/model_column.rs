@@ -1221,6 +1221,10 @@ pub(crate) mod fixtures {
         pub fn tags(&self) -> Query<Tag> {
             Query(PhantomData)
         }
+
+        pub fn original(&self) -> Query<Post> {
+            Query(PhantomData)
+        }
     }
 
     impl User {

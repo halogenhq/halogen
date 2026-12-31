@@ -241,7 +241,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 	probe, i := bind.NewProbe[I]()
 	bound, err := bind.Declared(func() (bind.Form, error) { return f.build(i).BindForm(probe) })
 	if err == nil {
-		err = bind.FormActionsProblem(bound.Actions, "it")
+		err = cmp.Or(bind.FormActionsProblem(bound.Actions, "it"), bind.MarkupProblem(bound.Entries, "it"))
 	}
 	if err != nil {
 		problems = append(problems, callsite.Within("the "+f.name+" filter's form", err))

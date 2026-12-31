@@ -12,10 +12,13 @@ use Halogen\Ai\OAuth\Code;
 use Halogen\Ai\OAuth\Consent;
 use Halogen\Ai\OAuth\Identity;
 use Halogen\Ai\OAuth\Token;
+use Halogen\Api\ApiRoutes;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Records\Exposed;
+use Halogen\Records\ProgramFiles;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
@@ -103,6 +106,7 @@ final class ProgramProblems
         $at = $resource::class.($server === Server::Mcp ? '::ai()' : '::api()');
         $problems = array_map(fn (string $problem): string => "{$at} {$problem}", array_keys(array_filter([
             'can\'t serve ['.$resource->slug().'], which the API has of its own: give the resource another `slug()`.' => $server === Server::Api && in_array($resource->slug(), self::RESERVED, true),
+            'can\'t serve ['.ApiRoutes::FILES.'] under ['.$resource->parentResource()?->slug().'], whose records serve their files there: give the resource another `slug()`.' => $server === Server::Api && $resource->slug() === ApiRoutes::FILES && self::servesFiles($resource->parentResource()),
             'opens delete(), and neither the rows nor a page of a record has a DeleteAction.' => $access->opens(ProgramOperation::Delete) && $resource->hasPages() && ! $actions->has($resource, 'delete'),
             'opens create(), and the resource\'s `hasCreatePage()` says that nobody creates one.' => $access->opens(ProgramOperation::Create) && ! $resource->hasCreatePage(),
             'opens a write, and the resource has no `$input`.' => ($access->opens(ProgramOperation::Create) || $access->opens(ProgramOperation::Update)) && $resource instanceof ResourceWithoutPages && $resource->input() === null && $access->input === null,
@@ -127,6 +131,12 @@ final class ProgramProblems
         }
 
         return $problems;
+    }
+
+    /** @param \Halogen\Resource<Model>|null $parent */
+    private static function servesFiles(?Resource $parent): bool
+    {
+        return $parent !== null && ProgramFiles::places(new Exposed($parent, $parent->resolveApi(), address: '')) !== [];
     }
 
     /** Whether a program runs the action, and not only the panel's pages. */

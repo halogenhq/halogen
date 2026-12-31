@@ -164,6 +164,10 @@ TextEntry::new(Product::summary)
     .column_span_full(),
 ```
 
+A [record's title](../resources/labels-and-urls.md#name-individual-records) may be a translated column too. Its pages, its messages and the selects that offer it name the record in the chosen language, or in the fallback. The selects also sort and search by that name, as a list does with a translated column.
+
+A column or an entry that shows a translated column of a [related record](../tables/relationship-columns.md) needs no method. It shows the chosen language or the fallback, and the list sorts and searches by it.
+
 ### Finding missing translations
 
 To see which products still need a translation, add an `UntranslatedFilter` to the list:

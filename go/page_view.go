@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/itempasswords"
 	"halogenhq.dev/halogen/internal/pages"
@@ -102,18 +103,14 @@ type recordActions func(ctx context.Context, what string, named reflect.Type, ur
 
 func (r *resource) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
-	all, inForm := r.resolved.entries.form, true
-	if operation == schema.OperationView && r.resolved.entries.infolist != nil {
-		all, inForm = r.resolved.entries.infolist.Entries, false
+	infolist := r.resolved.entries.infolist
+	if operation != schema.OperationView || infolist == nil {
+		states, err := r.formStates(ctx, record, operation)
+		shown.values, shown.urls = states.Values, states.URLs
+
+		return shown, err
 	}
-	var access bind.Access
-	if inForm {
-		var err error
-		if access, err = r.accessOn(ctx, pageReader, record); err != nil {
-			return shown, err
-		}
-		all = bind.WithoutMaximums(all, access.IsHidden)
-	}
+	all := infolist.Entries
 	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
 		return shown, err
@@ -123,11 +120,6 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 		return shown, err
 	}
 	shown.values, shown.urls = states.Values, states.URLs
-	if inForm {
-		access.HideEntries(states)
-		return shown, nil
-	}
-	infolist := r.resolved.entries.infolist
 	adjustments, err := recordAdjustments(ctx, infolist.Adjustments, record, suffix)
 	if err != nil {
 		return shown, err
@@ -209,6 +201,27 @@ func (r *resource) lazyEntries(ctx context.Context, record any, section string) 
 	states.IconNodes = icons.OfRecord(r.resolved.entries.infolist.Icons, states.Values)
 
 	return states, err
+}
+
+// formStates are what the entries of the form show of record on operation's page.
+func (r *resource) formStates(ctx context.Context, record any, operation schema.Operation) (schema.EntryStates, error) {
+	access, err := r.accessOn(ctx, pageReader, record)
+	if err != nil {
+		return schema.EntryStates{}, err
+	}
+	all := bind.WithoutMaximums(bind.Sharing(r.resolved.entries.form, operation), access.IsHidden)
+	hidden, err := r.refusedEntries(ctx, all, record)
+	if err != nil {
+		return schema.EntryStates{}, err
+	}
+	states, err := r.statesOf(ctx, record, all, hidden, operation, "")
+	if err != nil {
+		return states, err
+	}
+	access.HideEntries(states)
+	bind.KeepFields(states.Values, all, r.resolved.inputs, access, operation)
+
+	return states, nil
 }
 
 // The relationships and the aggregates that the entries show are loaded first.
@@ -342,8 +355,31 @@ func listedResource(ctx context.Context, relation bind.Relation) (*resource, boo
 	return related, allowed, err
 }
 
+// askingRelated has a related record's own policy decide its private files, asked once for each and only where an entry
+// shows one.
+func askingRelated(ctx context.Context) context.Context {
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	if panel == nil {
+		return ctx
+	}
+
+	return files.AskingRelated(ctx, func(record any) func() (bool, error) {
+		element := reflect.ValueOf(record).Elem()
+		model := bind.RecordOf(element.Type())
+		related, ok := panel.resourceOf(model)
+		if !ok {
+			return nil
+		}
+		if model != element.Type() {
+			record = element.FieldByName(model.Name()).Addr().Interface()
+		}
+		return func() (bool, error) { return isAllowed(related.authorize(ctx, schema.RecordAbilityView, record)) }
+	})
+}
+
 func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
+	ctx = askingRelated(ctx)
 	attributes, err := wire.Record(record)
 	if err != nil {
 		return states, err
@@ -609,7 +645,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorizeViewPage(r, record) }); err != nil {
 		return web.Fail(err)
 	}
-	view, err := pg.recordViewOf(r, record)
+	view, err := pg.recordViewOf(r, record, pg.resource.filesFor(r, record, nil))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -619,7 +655,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 	return web.JSON(view).WithHeader("Cache-Control", "no-store")
 }
 
-func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
+func (pg *resourcePages) recordViewOf(r *web.Request, record any, viewer upload.Viewer) (schema.RecordView, error) {
 	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return schema.RecordView{}, err
@@ -656,13 +692,13 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 	if view.OptionLabels, err = pg.resource.optionLabels(r, schema.OperationView, record); err != nil {
 		return view, err
 	}
-	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
+	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, viewer); err != nil {
 		return view, err
 	}
-	if view.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
+	if view.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, viewer); err != nil {
 		return view, err
 	}
-	view.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, true)
+	view.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, viewer)
 
 	return view, err
 }
@@ -692,12 +728,12 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 }
 
 func (pg *resourcePages) formEntries(r *web.Request, record any, operation schema.Operation, attributes schema.ResourceRecord, urls map[string]string) error {
-	shown, err := pg.resource.recordEntries(pg.forViewer(r, record), record, operation, nil)
+	shown, err := pg.resource.formStates(pg.forViewer(r, record), record, operation)
 	if err != nil {
 		return err
 	}
-	pg.resource.showEntries(attributes, shown.values)
-	maps.Copy(urls, shown.urls)
+	pg.resource.showEntries(attributes, shown.Values)
+	maps.Copy(urls, shown.URLs)
 
 	return nil
 }

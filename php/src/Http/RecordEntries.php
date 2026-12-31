@@ -127,11 +127,11 @@ final readonly class RecordEntries
      *
      * @param  list<Entry>  $entries
      */
-    public function input(ShownForm $shown, array $entries, Input $input): EntryStates
+    public function input(ShownForm $shown, array $entries, Input $input, Operation $operation): EntryStates
     {
         $held = InputClass::values($input);
 
-        return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input, null, null);
+        return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input, null, null, operation: $operation);
     }
 
     /**
@@ -180,7 +180,7 @@ final readonly class RecordEntries
             && ! in_array($operation, $entry->shown->hiddenOn, true) && $entry->isSeen($shown)));
         $withheld = $this->load($record, $seen);
         $columns = self::columnsOf($seen, fn (string $name): bool => $this->isWithheld($resource, $shown, $entries, $record, $name));
-        $states = $this->read($shown, $seen, $this->values->attributes($record, $columns), fn (): Model => $record, $resource, $record, $withheld);
+        $states = $this->read($shown, $seen, $this->values->attributes($record, $columns), fn (): Model => $record, $resource, $record, $withheld, $operation);
         $peeks = array_filter(array_combine(
             array_map(fn (Entry $entry): string => $entry->name(), $seen),
             array_map(fn (Entry $entry): ?string => $entry instanceof TextEntry ? $this->peeks->url($entry, $record) : null, $seen),
@@ -232,24 +232,26 @@ final readonly class RecordEntries
      * @param  Model|null  $record  The record whose policy says who gets the URL of a file that isn't public.
      * @param  list<string>  $withheld  The entries whose records the user doesn't reach.
      */
-    private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
+    private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = [], ?Operation $operation = null): EntryStates
     {
         $values = $urls = $icons = $maximums = $currencies = [];
         $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), array_filter($entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable)));
         [$held, $locales] = $record === null ? [$held, []] : $this->values->translated($record, $names, $held);
         foreach ($entries as $entry) {
-            $source = $entry->column;
+            $renderer = $entry->renderer($operation);
+            $read = $renderer ?? $entry;
+            $source = $read->column;
             $value = match (true) {
                 in_array($entry->name(), $withheld, true) => null,
-                $entry instanceof RepeatableEntry => $this->items($shown, $entry, $held, $of, $resource, $record),
-                $entry instanceof FileEntry => $this->files->files($resource, $record, $entry, $held[$source->name()] ?? null, $of()),
+                $read instanceof RepeatableEntry => $this->items($shown, $read, $held, $of, $resource, $record),
+                $read instanceof FileEntry => $this->files->files($resource, $record, $read, $held[$source->name()] ?? null, $of()),
                 $source instanceof Computed => $this->values->computed(($source->state)($of())),
-                $entry instanceof ImageEntry => $this->files->images($resource, $record, $entry, $held[$source->name()] ?? null),
+                $read instanceof ImageEntry => $this->files->images($resource, $record, $read, $held[$source->name()] ?? null),
                 $source instanceof Column => $held[$source->name()] ?? null,
                 default => ! $source instanceof Relation && ($holder = $of()) instanceof Model ? $this->values->of($holder, $source) : null,
             };
-            if ($entry instanceof TextEntry && $entry->rendersHtml()) {
-                $value = $this->files->text($resource, $source instanceof Column ? $record : null, $entry, $value);
+            if ($renderer !== null) {
+                $value = $this->files->text($resource, $source instanceof Column ? $record : null, $renderer, $value);
             }
             $values[$entry->name()] = $value;
             if ($entry instanceof IconEntry && $entry->namesIcon()) {
@@ -290,18 +292,30 @@ final readonly class RecordEntries
      */
     private function items(ShownForm $shown, RepeatableEntry $repeated, array $held, Closure $of, ?Resource $resource, ?Model $record): array
     {
-        $source = $repeated->column;
-        if ($source instanceof Relation) {
-            $holder = $of();
-            $items = $holder instanceof Model ? $holder->getRelation($source->name()) : [];
-            $items = $items instanceof Collection ? $items->all() : array_filter([$items]);
-        } else {
-            $list = json_decode((string) json_encode($held[$source->name()] ?? [], JSON_THROW_ON_ERROR), true);
-            $items = is_array($list) ? array_filter($list, is_array(...)) : [];
-        }
+        $items = self::itemsOf($repeated, $repeated->column instanceof Relation ? $of() : $held);
         abort_if(count($items) > $repeated->maxItems, 413);
 
-        return array_values(array_map(fn (mixed $item): EntryStates => $this->item($shown->ofItems(), $repeated, $item, $resource, $record), $items));
+        return array_map(fn (mixed $item): EntryStates => $this->item($shown->ofItems(), $repeated, $item, $resource, $record), $items);
+    }
+
+    /**
+     * What the entry repeats: the related records, once they are loaded, or the objects of the list that a column holds.
+     *
+     * @param  Model|Input|array<mixed>  $of  What holds them, or its values.
+     * @return list<Model|array<mixed>>
+     */
+    public static function itemsOf(RepeatableEntry $repeated, Model|Input|array $of): array
+    {
+        $source = $repeated->column;
+        if ($source instanceof Relation) {
+            $items = $of instanceof Model ? $of->getRelation($source->name()) : [];
+
+            /** @var list<Model> */
+            return $items instanceof Collection ? array_values($items->all()) : array_filter([$items]);
+        }
+        $list = json_decode((string) json_encode(is_array($of) ? $of[$source->name()] ?? [] : [], JSON_THROW_ON_ERROR), true);
+
+        return is_array($list) ? array_values(array_filter($list, is_array(...))) : [];
     }
 
     /** @param \Halogen\Resource<Model>|null $resource */

@@ -47,8 +47,9 @@ export async function mount(scene: Scene, container: HTMLElement) {
     await act(async () => {
         ({ unmount } = render(shown, { container }));
     });
+    // React keeps its queue open while an `act` is awaited, and Testing Library its flag only for an async one.
     return () =>
-        act(() => {
+        act(async () => {
             toaster.dismiss();
             unmount();
         });

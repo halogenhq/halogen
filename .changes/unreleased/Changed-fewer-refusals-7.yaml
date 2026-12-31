@@ -1,3 +1,0 @@
-kind: Changed
-body: 'An option that has nothing to act on, such as `polling_toggle` without `poll` or the icons of options without cards, keeps no panel from starting.'
-time: 2026-12-28T22:07:00.000000+07:00

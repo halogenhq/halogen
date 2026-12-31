@@ -20,6 +20,7 @@ use crate::schema::InputMode;
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
+    text: bool,
     unique: bool,
     distinct: bool,
     // With the key of core's catalog that words the rule, for a rule of the framework.
@@ -114,6 +115,22 @@ impl FieldRules {
 
     pub(crate) fn set_minor_units(&mut self) {
         self.minor_units = true;
+    }
+
+    /// The value is a text, of a number too where the field asks for one.
+    pub(crate) fn text(&mut self) {
+        self.text = true;
+    }
+
+    /// Whether `value` is of another type than the text that the field takes.
+    pub(crate) fn is_mistyped(&self, value: Option<&Value>) -> bool {
+        self.text && value.is_some_and(is_no_text)
+    }
+
+    /// Whether `value` lists what is of another type than the text that each item is.
+    pub(crate) fn has_mistyped_item(&self, value: Option<&Value>) -> bool {
+        let items = value.and_then(Value::as_array);
+        !self.each.is_empty() && items.is_some_and(|items| items.iter().any(is_no_text))
     }
 
     pub(crate) fn is_unique(&self) -> bool {
@@ -524,6 +541,10 @@ impl FieldRules {
             }))
             .collect()
     }
+}
+
+fn is_no_text(value: &Value) -> bool {
+    !value.is_null() && !value.is_string()
 }
 
 /// What a rule reads of the form's other fields.

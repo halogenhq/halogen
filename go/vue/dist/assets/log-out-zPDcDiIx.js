@@ -1,0 +1,1 @@
+import{tc as e}from"./app-DsL2b-jV.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

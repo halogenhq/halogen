@@ -297,7 +297,7 @@ These methods decide which records a table shows and in which order:
 | `poll('10s')` | `poll(Duration::from_secs(10))` |
 | `persistFiltersInSession` | On by default. Turn it off with `without_query_persistence`. |
 | `records` | `TableSource`, `halogen::Row` |
-| `reorderable` | `reorderable` |
+| `reorderable` | `reorderable`, which shows the whole list on one page |
 
 ### Filters
 

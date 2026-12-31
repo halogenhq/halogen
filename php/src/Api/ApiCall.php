@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Routing\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -29,11 +30,14 @@ final readonly class ApiCall
 {
     public Exposed $at;
 
-    public function __construct(private Request $request, private ProgramRecords $records, PanelResources $resources, #[RouteParameter('resource')] string $resource)
+    public function __construct(Request $request, private ProgramRecords $records, PanelResources $resources, #[RouteParameter('resource')] string $resource)
     {
         /** @var \Halogen\Resource<Model> $found */
         $found = $resources->get($resource);
-        $this->at = new Exposed($found, $found->resolveApi(), ProgramEntry::of($request));
+        $parent = $found->parentResource();
+        $route = $request->route();
+        $under = $parent === null || ! $route instanceof Route ? '' : "/{$parent->slug()}/".rawurlencode((string) $route->originalParameter('parent'));
+        $this->at = new Exposed($found, $found->resolveApi(), ProgramEntry::of($request), url(ApiRoutes::root($request)."{$under}/{$found->slug()}"));
     }
 
     /** @return array<string, mixed> The object that the body holds, or nothing for an empty one. */
@@ -84,11 +88,6 @@ final readonly class ApiCall
         $version = $this->records->version($this->at, $record);
 
         return $version === null ? $response : $response->header('ETag', EntityTag::of(ProgramRecords::key($record), $version));
-    }
-
-    public function url(Model $record): string
-    {
-        return url($this->request->path().'/'.rawurlencode(ProgramRecords::key($record)));
     }
 
     /** @param Closure(): BaseResponse $write */

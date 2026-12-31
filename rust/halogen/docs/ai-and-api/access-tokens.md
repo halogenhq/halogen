@@ -205,6 +205,14 @@ A token works only in the panel where it was created, even if two panels share t
 If you move a panel to another path or domain, its tokens stop working. Update the `panel` column at the same time, or ask your users to create other tokens.
 :::
 
+A token from before 0.5 has no panel, and every panel refuses it. Fill in the panel that created it, only for the tokens that you are sure about:
+
+```sql
+UPDATE halogen_access_tokens SET panel = '/admin' WHERE id IN ('01jf8z7w2m3k4q5r6s7t8v9w0x', '01jf8z7w2m3k4q5r6s7t8v9w0y');
+```
+
+Revoke the others, and ask their owners to create new ones.
+
 ## Changing the lifetime and prefix
 
 By default, a token lasts 90 days at most. To change this limit, use the `max_token_lifetime` method. The first example on this page allows 30 days.

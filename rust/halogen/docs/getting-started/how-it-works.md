@@ -138,7 +138,7 @@ Some mistakes only show when the whole panel is put together, such as two resour
 
 If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](.md) lists them. A test runs the same check, so you find out before you deploy:
 
-```rs title="tests/panel_boots.rs"
+```rs title="tests/admin/panel_boots.rs"
 use laravel::testing::prelude::*;
 
 #[laravel::test]

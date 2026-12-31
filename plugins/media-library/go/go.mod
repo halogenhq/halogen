@@ -6,7 +6,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/spatie/laravel-medialibrary-go v0.1.4
 	go.laravel.com v0.7.1-0.20261229214450-b0087e49d875
-	halogenhq.dev/halogen v0.9.0
+	halogenhq.dev/halogen v0.10.0
 )
 
 require (

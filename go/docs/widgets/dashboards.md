@@ -830,7 +830,7 @@ return widgets.NewTableWidget[models.Order]().
 
 ### Limiting the rows
 
-You may set the number of rows on each page using the `PerPage` method. Choose a size that the resource offers, because any other makes the widget fail when it loads:
+You may set the number of rows on each page using the `PerPage` method. A size that the resource doesn't offer joins the others, but it can't be larger than the table's [selection limit](../tables/sorting-and-pagination.md#limiting-bulk-selection):
 
 ```go title="admin/widgets/tables.go"
 return widgets.NewTableWidget[models.Order]().PerPage(10)

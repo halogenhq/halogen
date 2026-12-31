@@ -24,13 +24,14 @@ func (pg *resourcePages) guestForm(r *web.Request, record any, page *pages.Resou
 	if err != nil {
 		return err
 	}
+	viewer := pg.resource.filesFor(r, record, nil)
 	page.FileURLs = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-		return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, true)
+		return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 	})
 	page.DownloadURLs = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-		return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, true)
+		return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 	})
-	page.FileDetails = pg.fileDetailsProp(attributes, func() (bool, error) { return true, nil })
+	page.FileDetails = pg.fileDetailsProp(attributes, viewer)
 	page.OptionLabels = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
 		return pg.resource.optionLabels(r, schema.OperationView, record)
 	})

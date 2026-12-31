@@ -82,4 +82,6 @@ Add the connection to `config/database.php`, as [Laravel's docs](https://laravel
 
 The panel's own tables, such as the [history](activity-log.md) and the [notifications](../panels/notifications.md), stay in the default database.
 
-Your team can choose a record of another database in a select, and see it in the list. Name the connection in both models, because a relationship to a model without one uses the connection of the record. But a database can't join a table of another one. Don't make a column of the related model searchable or sortable, and don't filter by it.
+Your team can choose a record of another database in a select, and see it in the list. Name the connection in both models, because a relationship to a model without one uses the connection of the record.
+
+A database can't join a table of another one. If the list sorts, groups or searches by a column of the related model, or the [global search](global-search.md) looks in one, the panel's test fails and names the column. A `SelectFilter::relationship` works, because the record holds the key that it compares.

@@ -450,7 +450,7 @@ TextEntry::make($product->description)
     ->fileAttachmentsVisibility(FileVisibility::Public),
 ```
 
-By default, images on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs. On other disks, Halogen signs URLs that last 30 minutes. A private disk only works with a column of the record itself.
+By default, images on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs. On other disks, Halogen signs URLs that last 30 minutes. A private disk doesn't work with a column of a related record, nor with a value that you calculate.
 
 In this example, anyone may read the bucket, so `fileAttachmentsVisibility` asks for public URLs. If you set the visibility without naming a disk, Halogen uses the default disk. Both methods need `html`, and the panel fails to start without it.
 

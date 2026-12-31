@@ -12,12 +12,10 @@ The docs of this version.
 ## Upgrade Guide
 
 - [Upgrade Guide](prologue/upgrade/index.md): Choose the guides you need, prepare your application and check each step before your users return.
+- [Upgrade to 0.10](prologue/upgrade/0-10.md): Move a panel from Halogen 0.9 to 0.10, with the code before and after each change.
 - [Upgrade to 0.9](prologue/upgrade/0-9.md): Move a panel from Halogen 0.8 to 0.9, with the code before and after each change.
 - [Upgrade to 0.8](prologue/upgrade/0-8.md): Move a panel from Halogen 0.7 to 0.8, with the code before and after each change.
 - [Upgrade to 0.7](prologue/upgrade/0-7.md): Move a panel from Halogen 0.6 to 0.7, with the code before and after each change.
-- [Upgrade to 0.6](prologue/upgrade/0-6.md): Move a panel from Halogen 0.5 to 0.6, with the code before and after each change.
-- [Upgrade to 0.5](prologue/upgrade/0-5.md): Move a panel from Halogen 0.4 to 0.5, with the database changes, the renamed code and what to test.
-- [Upgrade to 0.4](prologue/upgrade/0-4.md): Move a panel from Halogen 0.3 to 0.4, with the database changes, the renamed code and what to test.
 
 ## Getting Started
 
