@@ -1,0 +1,62 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A sheet that names a section by a name that two sections have files no article: The Forge has Releases under News, and the admin adds one at the top. The row fails and says so, and doesn't fall back to the News section, which a name that no section has does.",
+    "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "sync" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Releases", "slug": "release-guides", "parent_id": null, "color": null }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/imports",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "form": { "mapping[title]": "Title", "mapping[canonical_url]": "Original URL", "mapping[category_id]": "Category" },
+                "files": {
+                    "file": {
+                        "name": "feed.csv",
+                        "content": "Title,Original URL,Category\r\nTwo homes,https://partner.example/two-homes,Releases\r\nNo home,https://partner.example/no-home,Gardening\r\n"
+                    }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "queuedRuns": [
+                        { "notification": { "body": "1 row imported. 1 row failed.", "actions": [{ "url": { "$capture": "failures" }, "$etc": true }], "$etc": true }, "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{failures}" },
+            "response": {
+                "status": 200,
+                "body": "\ufeffTitle,Original URL,Category,Error\r\nTwo homes,https://partner.example/two-homes,Releases,\"Several records match \"\"Releases\"\" in the Category column\"\r\n",
+                "php": {
+                    "replace": { "/body": "\ufeffTitle,\"Original URL\",Category,Error\r\n\"Two homes\",https://partner.example/two-homes,Releases,\"Several records match \"\"Releases\"\" in the Category column\"\r\n" },
+                    "note": "`fputcsv` quotes a cell that holds a space."
+                }
+            }
+        }
+    ]
+}

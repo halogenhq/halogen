@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
+use Halogen\Imports\RowImport;
 use Halogen\Panel;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Depot\DepotIssue;
@@ -14,11 +15,16 @@ use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\MigratedTables;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -92,7 +98,8 @@ it('creates and updates records through the form, and tells of the rows that fai
 
     $rows = failed($editor);
     expect(array_column($rows, 0))->toBe(['order no.', 'F-2', 'F-9', 'F-4'])
-        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', '', 'No record matches "Nobody else" in the Packed by column'])
+        ->and($rows[0])->toBe(['order no.', 'Email', 'Total', 'Packed by', 'Sent on', 'Tags', 'Note', 'Error'])
+        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', 'No record matches "Nobody else" in the Packed by column'])
         ->and(end($rows[2]))->toBe('It left the depot.')
         ->and(end($rows[3]))->toContain('email');
     assertDatabaseCount('halogen_import_rows', 0);
@@ -107,6 +114,32 @@ it('creates and updates records through the form, and tells of the rows that fai
     switchTo($editor);
     Date::setTestNow(now()->addDays(3));
     get($url)->assertStatus(410);
+});
+
+it('writes no row that several records match', function () {
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    order($publication, 'F-1');
+    $namesake = editor($publication);
+    $namesake->forceFill(['name' => $editor->name])->save();
+    import("Reference,Email,Packed by\nF-1,new@example.com,\nF-2,b@example.com,Ada Lovelace\nF-3,c@example.com,");
+
+    expect(Order::query()->orderBy('id')->pluck('email', 'id')->values()->all())->toBe(['f-1@example.com', 'f-1@example.com', 'c@example.com'])
+        ->and(array_column(array_slice(failed($editor), 1), 3))->toBe(['Several records match this row', 'Several records match "Ada Lovelace" in the Packed by column']);
+});
+
+it('takes back its file of failed rows', function () {
+    [, $editor] = depot();
+    import("Reference,Email,Packed by,Note\nF-1,=1+1@example.com,Nobody else,'=2\nF-2,nope,,-");
+    $corrected = str_replace('Nobody else', 'Ada Lovelace', (string) get(fileOf($editor))->getContent());
+    $editor->notifications()->delete();
+    import($corrected);
+
+    expect(Order::query()->sole()->only('reference', 'email', 'note'))->toBe(['reference' => 'F-1', 'email' => '=1+1@example.com', 'note' => '=2'])
+        ->and(failed($editor))->toBe([
+            ['Reference', 'Email', 'Packed by', 'Note', 'Error'],
+            ['F-2', 'nope', '', "'-", 'The email field must be a valid email address.'],
+        ]);
 });
 
 it('keeps to the tenant and to what the user sees', function () {
@@ -205,6 +238,54 @@ it('writes no row twice where a job runs again', function () {
     assertDatabaseCount('halogen_import_rows', 0);
 });
 
+it('writes the rows around one that the database or the application refuses', function () {
+    [, $editor] = depot();
+    config(['queue.default' => 'database']);
+    Exceptions::fake();
+    Order::creating(function (Order $order): void {
+        match ($order->email) {
+            'b@example.com' => $order->setRawAttributes(['reference' => null] + $order->getAttributes()),
+            'c@example.com' => throw new RuntimeException('courier.pem: No such file or directory'),
+            default => null,
+        };
+    });
+    import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com\nF-4,d@example.com\nF-5,e@example.com");
+    work();
+
+    expect(Order::query()->orderBy('reference')->pluck('reference')->all())->toBe(['F-1', 'F-4', 'F-5'])
+        ->and(told($editor))->toMatchArray(['title' => 'Import finished', 'body' => '3 rows imported. 2 rows failed.'])
+        ->and(array_slice(failed($editor), 1))->toBe([
+            ['F-2', 'b@example.com', 'Something went wrong with this row'],
+            ['F-3', 'c@example.com', 'Something went wrong with this row'],
+        ]);
+    // The log has what the user mustn't see.
+    Exceptions::assertReported(QueryException::class);
+    Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'courier.pem: No such file or directory');
+});
+
+it('tries a row again where the cache that locks its record was away', function () {
+    [, $editor] = depot();
+    config(['queue.default' => 'database']);
+    $store = new class extends ArrayStore
+    {
+        public bool $isAway = true;
+
+        public function lock($name, $seconds = 0, $owner = null)
+        {
+            return $this->isAway ? throw new RuntimeException('read error on connection') : parent::lock($name, $seconds, $owner);
+        }
+    };
+    app()->when(RowImport::class)->needs(Cache::class)->give(fn (): Repository => new Repository($store));
+    import("Reference,Email\nF-1,a@example.com");
+    work();
+    expect(Order::query()->count())->toBe(0)->and($editor->notifications()->count())->toBe(0);
+    $store->isAway = false;
+    Date::setTestNow(now()->addMinutes(5));
+    work();
+
+    expect(Order::query()->sole()->reference)->toBe('F-1')->and(data_get(told($editor), 'body'))->toBe('1 row imported.');
+});
+
 it('stops where the panel or the server fails, and says so', function (Closure $break) {
     Event::fake([ImportEnded::class]);
     [, $editor] = depot();
@@ -222,7 +303,7 @@ it('stops where the panel or the server fails, and says so', function (Closure $
 })->with([
     'the policy' => [fn (Editor $editor) => $editor->forceFill(['role' => 'freelancer'])->save()],
     'the tenant' => [fn (Editor $editor) => $editor->publications()->detach()],
-    'a row' => [function (Editor $editor): void {
+    'a deadlock at each try' => [function (Editor $editor): void {
         OrderResource::$fails = 'c@example.com';
     }],
 ]);

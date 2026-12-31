@@ -642,6 +642,8 @@
     "imports.not_resumed.body": "Its file is no longer kept. Import the file again.",
     "imports.failures.error": "Error",
     "imports.row.no_match": "No record matches \":value\" in the :column column",
+    "imports.row.several_match": "Several records match \":value\" in the :column column",
+    "imports.row.several_records": "Several records match this row",
     "imports.row.forbidden": "You can't change this record",
     "imports.row.not_found": "The record no longer exists",
     "imports.row.no_record": "No record matches this row. New records can't be added here.",

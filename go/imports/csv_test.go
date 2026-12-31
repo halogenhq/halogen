@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/csvfile"
 )
 
 var unlimited = bind.ImportLimits{Rows: 100, Columns: 10, CellBytes: 64}
@@ -67,6 +68,34 @@ func TestAFileReadsAsEveryLanguageReadsIt(t *testing.T) {
 				t.Errorf("rows = %q, error = %v, want %q", got, err, c.Rows)
 			}
 		})
+	}
+}
+
+func TestACellThatAnExportWroteReadsAsItsText(t *testing.T) {
+	file, err := os.ReadFile("../../conformance/vectors/csv-cells.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cells struct {
+		Cases []struct {
+			Text    string `json:"text"`
+			Written string `json:"written"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &cells); err != nil {
+		t.Fatal(err)
+	}
+	if len(cells.Cases) == 0 {
+		t.Fatal("csv-cells.json has no cases")
+	}
+	for _, c := range cells.Cases {
+		if got := csvfile.Protect(c.Text); got != c.Written {
+			t.Errorf("Protect(%q) = %q, want %q", c.Text, got, c.Written)
+		}
+		data := "Cell,Note\r\n" + csvfile.Line([]string{c.Text, "note"}, []bool{true, true})
+		if got, err := readCSV([]byte(data), 0, unlimited); err != nil || !slices.Equal(got[1], []string{c.Text, "note"}) {
+			t.Errorf("%q reads as %q, %v, want %q", data, got, err, c.Text)
+		}
 	}
 }
 

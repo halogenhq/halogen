@@ -168,8 +168,8 @@ impl<M> ImportColumn<M> {
         self
     }
 
-    /// Keeps the column's cells out of the file of the rows that failed, which the import's user
-    /// downloads, as a password's.
+    /// Leaves the column out of the file of the rows that failed, which the import's user downloads,
+    /// as a password's.
     pub fn sensitive(mut self) -> Self {
         self.column.is_sensitive = true;
         self
