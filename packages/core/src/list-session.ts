@@ -72,6 +72,8 @@ export type ListSessionOptions = {
     embedded?: { namespace: string; prop: string };
     // In place of the page's visit, when what opened the table loads it, as a select's modal does.
     load?: (params: ListParams) => void;
+    // Whether it does.
+    loading?: boolean;
 };
 
 export type ListSession = {
@@ -177,6 +179,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         announcing = true;
         if (load) {
             asked = visit;
+            if (options.loading) show({ pending: visit.pending });
             load(next);
         } else if (embedded)
             router.get(
@@ -190,7 +193,8 @@ export function createListSession(initial: ListSessionOptions): ListSession {
     const open = (url: string) =>
         router.visit(url, visitOptions(new URLSearchParams(url.split('?')[1]).get('layout'), null));
 
-    const inBrowser = () => options.resource.table.clientSide === true && !options.embedded;
+    // The answer to a visit in flight would drop a change that the address alone holds, so that one goes with it.
+    const inBrowser = () => options.resource.table.clientSide === true && !options.embedded && !asked;
 
     const showQuery = (changes: ListParams, next: Partial<TableQuery>) => {
         const [url] = mergeDataIntoQueryString('get', options.base, params(changes) as RequestPayload);
@@ -242,8 +246,16 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         setOptions: (next) => {
             const previous = options;
             options = next;
+            if (asked && next.load) {
+                if (next.loading) {
+                    if (!previous.loading) show({ pending: asked.pending });
+                } else if (previous.loading || next.query !== previous.query) {
+                    // It answered, or failed to.
+                    asked = null;
+                    show({ pending: NOTHING_PENDING });
+                }
+            }
             if (next.query !== previous.query) {
-                if (next.load) asked = null;
                 const searches = querySearches(next.query);
                 if (!sameSearches(searches, committed)) {
                     committed = searches;

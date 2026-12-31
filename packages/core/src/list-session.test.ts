@@ -308,15 +308,34 @@ describe('createListSession', () => {
             expect(asked()[1]).toEqual({ per_page: 10 });
         });
 
-        it('in a table that something else loads, until it hands over the answer', () => {
+        it('in a table that something else loads, until its answer comes or fails to', () => {
             const load = vi.fn();
-            const { session, show } = list({ embedded: { namespace: 'select', prop: '' }, load });
-            session.search({ '': 'rust' });
+            const { session, show } = list({ embedded: { namespace: 'select', prop: '' }, load, loading: false });
+            const loads = (loading: boolean) => show({ loading });
+            session.changeFilter('author', '2');
+            expect(session.getSnapshot().pending, 'before it loads').toEqual({});
+            loads(true);
+            expect(session.getSnapshot().pending).toEqual({ filters: { author: '2' } });
             session.sort('title');
-            expect(load).toHaveBeenLastCalledWith({ search: 'rust', sort: 'title', per_page: 10 });
-            show({ query: { ...query } });
+            expect(session.getSnapshot().pending).toHaveProperty('sort');
+            expect(load).toHaveBeenLastCalledWith({ 'filter[author]': '2', sort: 'title', per_page: 10 });
+            loads(false);
+            expect(session.getSnapshot().pending, 'it failed').toEqual({});
+            session.search({ '': 'rust' });
+            expect(load).toHaveBeenLastCalledWith({ search: 'rust', per_page: 10 });
+            loads(true);
+            show({ query: { ...query }, loading: false });
             session.visit({ page: 2 });
             expect(load).toHaveBeenLastCalledWith({ page: 2, per_page: 10 });
+        });
+
+        it('in a table that sorts in the browser, which asks the server for both', () => {
+            const { session } = list({ resource: tableOf({ clientSide: true }) });
+            session.changeFilter('author', '2');
+            start();
+            session.sort('title');
+            expect(replace).not.toHaveBeenCalled();
+            expect(asked()[1]).toEqual({ 'filter[author]': '2', sort: 'title', per_page: 10 });
         });
     });
 
