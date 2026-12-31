@@ -279,8 +279,8 @@ final readonly class RowImport
 
             return;
         }
-        $lock = $store->lock('halogen-import:'.hash('sha256', serialize($record)), self::LOCK_SECONDS);
         try {
+            $lock = $store->lock('halogen-import:'.hash('sha256', serialize($record)), self::LOCK_SECONDS);
             $lock->block(self::LOCK_SECONDS);
         } catch (Throwable $failure) {
             // The row wrote nothing, also where the cache is away.
