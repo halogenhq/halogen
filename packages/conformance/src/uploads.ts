@@ -177,6 +177,7 @@ export function runUploads({ mount }: UploadsOptions): void {
                 required: false,
                 appendFiles: true,
                 maxSize: 1,
+                maxFiles: 3,
             };
             const body = { component: 'TextInput', name: 'body', label: 'Body', required: false };
             const steps = [
