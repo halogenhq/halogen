@@ -69,7 +69,8 @@
         </style>
         {% endif %}
         {{ preloads }}
-        <script type="module" src="{{ script }}" nonce="{{ csp_nonce() }}"></script>
+        {# Cloudflare's Rocket Loader leaves a script with `data-cfasync="false"` before its `src` alone. #}
+        <script type="module" data-cfasync="false" src="{{ script }}" nonce="{{ csp_nonce() }}"></script>
         {{ prefetches }}
         {{ reload }}
         {{ inertia_head }}

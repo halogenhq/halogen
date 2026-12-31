@@ -59,7 +59,7 @@ export { label };
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	body := client.Get("/admin/login").AssertOK().Body
 	for _, want := range []*regexp.Regexp{
-		regexp.MustCompile(`<script type="importmap" nonce="[^"]+">\{"imports":\{"@halogenhq/core":"[^"]*/vendor/halogen-fixture/runtime/halogen-core\.js\?id=[^"]+"`),
+		regexp.MustCompile(`<script type="importmap" data-cfasync="false" nonce="[^"]+">\{"imports":\{"@halogenhq/core":"[^"]*/vendor/halogen-fixture/runtime/halogen-core\.js\?id=[^"]+"`),
 		regexp.MustCompile(`"@halogenhq/fixture":"[^"]*/vendor/halogen-fixture/runtime/fixture\.js\?id=[^"]+"`),
 		regexp.MustCompile(`"[^"]*/vendor/reports/shared-B1x2\.js":"[^"]*/vendor/reports/shared-B1x2\.js\?id=[^"]+"`),
 		regexp.MustCompile(`"[^"]*/vendor/reports/reports-C3y4\.js":"[^"]*/vendor/reports/reports-C3y4\.js\?id=[^"]+"`),

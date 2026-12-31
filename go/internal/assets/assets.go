@@ -176,7 +176,7 @@ func (m *ImportMap) Head(ctx context.Context, preloads []string) template.HTML {
 		nonce = ` nonce="` + html.EscapeString(value) + `"`
 	}
 	// A < would end the script early, and JSON reads < as <.
-	head := `<script type="importmap"` + nonce + `>` + strings.ReplaceAll(encoded.String(), "<", `<`) + `</script>`
+	head := `<script type="importmap" data-cfasync="false"` + nonce + `>` + strings.ReplaceAll(encoded.String(), "<", `<`) + `</script>`
 	for _, url := range preloads {
 		head += `<link rel="modulepreload" href="` + html.EscapeString(url) + `"` + nonce + `>`
 	}
