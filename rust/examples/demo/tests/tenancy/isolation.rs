@@ -97,11 +97,7 @@ async fn an_index_over_every_title_tells_nothing_of_the_anvils_tag(app: Applicat
             table.unique("handle");
         })
         .await?;
-    let theirs = || {
-        FormData::new()
-            .set(Tag::name, "Boards")
-            .set(Tag::handle, "soldering")
-    };
+    let theirs = || FormData::new().set(Tag::name, "Boards").set(Tag::handle, "soldering");
     let panel = app.halogen().tenant(&forge);
 
     for save in [
@@ -113,10 +109,7 @@ async fn an_index_over_every_title_tells_nothing_of_the_anvils_tag(app: Applicat
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(
-                Status::Danger,
-                "Something went wrong, so nothing was saved. Try again.",
-            );
+            .assert_notified(Status::Danger, "Something went wrong, so nothing was saved. Try again.");
     }
     let handles = Tag::query().order_by(Tag::id).pluck(Tag::handle).await?;
     assert_eq!(handles, ["soldering", "lifetimes"]);
