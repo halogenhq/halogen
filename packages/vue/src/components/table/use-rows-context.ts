@@ -195,6 +195,7 @@ export function useRowsContext(
         list: carried.value,
         runner: { run: (...args) => runnerFor(record).run(...args), running },
         selected: given,
+        selection,
         tableProp: props.embedded?.prop,
     });
     // Those that any row shows.

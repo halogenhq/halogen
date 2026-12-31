@@ -62,6 +62,26 @@ describe('createSelection', () => {
         expect(listener).toHaveBeenCalledTimes(4);
     });
 
+    it('leaves out a record that is gone, selected or deselected', () => {
+        const { selection, keys, show } = list();
+        selection.toggle('1', true);
+        selection.toggle('2', true);
+        const before = selection.getSnapshot();
+        selection.drop('3');
+        expect(selection.getSnapshot(), 'the same object until something changes').toBe(before);
+        selection.drop('1');
+        expect(keys()).toEqual(['2']);
+        selection.selectAll();
+        selection.toggle('3', false);
+        expect(selectionCount(selection.getSnapshot(), 40)).toBe(39);
+        selection.drop('3');
+        expect(selection.getSnapshot().except, 'the list shows its trash, so the record is still there').toEqual(['3']);
+        show({ rows: ['1', '2'] });
+        selection.drop('3');
+        expect(selection.getSnapshot().except).toEqual([]);
+        expect(selectionCount(selection.getSnapshot(), 39), 'every record that is left').toBe(39);
+    });
+
     it('selects the rows between the one toggled last and a shift-click, either way', () => {
         const { selection, keys } = list({ rows: ['1', '2', '3', '4', '5'] });
         const order = ['1', '2', '3', '4', '5'];

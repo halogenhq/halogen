@@ -119,6 +119,24 @@ describe('createLiveRecord', () => {
         expect(reloads('/admin/posts', []), 'a visit away').toBe(true);
     });
 
+    it('merges the record as saved into the form of a page from before a write of this tab', () => {
+        write('start');
+        write('finish');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { page: {} } }));
+        leave();
+        leave = createLiveRecord(store).follow('posts', () => undefined);
+        expect(asked().only).toEqual(['record']);
+        asked().onStart?.({} as never);
+        asked().onSuccess?.({ props: { record: { id: 7 } } } as never);
+        expect(mergeRecord).toHaveBeenCalledExactlyOnceWith({ id: 7 }, {});
+        // The next page is one that the user goes on to.
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        leave();
+        reload.mockClear();
+        leave = createLiveRecord(store).follow('posts', () => undefined);
+        expect(reload).not.toHaveBeenCalled();
+    });
+
     it("leaves another resource's records and, once it stops, everything to Inertia", () => {
         expect(written({ resource: 'comments' })).toBe(true);
         leave();

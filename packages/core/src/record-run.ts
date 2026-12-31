@@ -5,10 +5,14 @@ import type { Translator } from './i18n';
 import { optimisticRows } from './optimistic-rows';
 import { recordKey, recordTitle } from './record';
 import { withList } from './record-navigation';
+import type { Selection } from './table-selection';
 import { pathOf } from './url';
 
 // Whether any record is selected, which the action's trigger shows, and the records' keys as the action runs.
 export type SelectedRecords = { isEmpty: boolean; keys: () => string[] };
+
+// The built-ins that take the record out of its list.
+const REMOVES = new Set<string | undefined>(['delete', 'force-delete', 'detach', 'dissociate']);
 
 const NONE_SELECTED: SelectedRecords = { isEmpty: true, keys: () => [] };
 
@@ -32,6 +36,8 @@ export type RecordRunOptions = {
     };
     // For an action that reads the table's selection.
     selected?: SelectedRecords;
+    // The list's, which a record that its own action removes leaves.
+    selection?: Pick<Selection, 'drop'>;
     // The page prop of a table that another page embeds, such as a relation manager's `relationManager:comments`, whose
     // row shows an optimistic action's outcome. A list's rows are the page's own `records`.
     tableProp?: string;
@@ -57,6 +63,7 @@ export function recordActionRun(
         resourceUrl,
         runner,
         selected = NONE_SELECTED,
+        selection,
         tableProp,
     }: RecordRunOptions,
     t: Translator,
@@ -79,6 +86,8 @@ export function recordActionRun(
                 states[action.name]?.optimistic ?? action.optimistic,
                 tableProp,
             ),
+            ...(selection &&
+                REMOVES.has(builtinName(action)) && { onSuccess: () => selection.drop(recordKey(resource, record)) }),
         };
         runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected.keys() } } : options);
     };

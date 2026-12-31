@@ -9,7 +9,7 @@ import {
     type ReloadOptions,
     type VisitOptions,
 } from '@inertiajs/core';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     afterVisits,
     afterWrites,
@@ -17,6 +17,7 @@ import {
     fieldErrors,
     isConfirmationRequired,
     isUnauthenticated,
+    isOutdated,
     isReturning,
     isVisiting,
     isWriting,
@@ -180,12 +181,105 @@ describe('yieldToWrites', () => {
     });
 });
 
+const popTo = (state: object | null) => window.dispatchEvent(new PopStateEvent('popstate', { state }));
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+const address = `${window.location.pathname}${window.location.search}`;
+
+function lands(url: string, page: object = {}) {
+    const detail = { type: 'history', page: { url, component: 'Halogen/Resources/Index', props: {}, ...page } };
+    document.dispatchEvent(new CustomEvent('inertia:navigate', { detail }));
+}
+
+describe('a page that the user comes back to', () => {
+    const reload = vi.spyOn(router, 'reload');
+    const back = async (page?: object) => {
+        popTo({ page: {} });
+        const wasOutdated = isOutdated();
+        lands(address, page);
+        await frame();
+        return wasOutdated;
+    };
+    const write = () => {
+        fire('start', 'patch');
+        fire('finish', 'patch');
+    };
+
+    beforeEach(() => {
+        trackVisits()();
+        trackVisits();
+        // A reset spy calls the router's own again.
+        reload.mockReset().mockImplementation(() => {});
+    });
+    afterAll(() => reload.mockRestore());
+
+    it('is as it was left until this tab writes, and then reads its props again', async () => {
+        fire('start', 'get');
+        fire('finish', 'get');
+        expect(await back({ props: { records: {} } })).toBe(false);
+        expect(reload).not.toHaveBeenCalled();
+        write();
+        expect(isOutdated(), 'the page that the write landed on is fresh').toBe(false);
+        const page = {
+            props: { records: { data: [{}], per_page: 1 }, tabCounts: null, lazyStates: {}, resource: {} },
+            onceProps: { 'resource:posts:1': { prop: 'resource' } },
+            scrollProps: { records: {} },
+        };
+        expect(await back(page)).toBe(true);
+        const shown = ['records', 'tabCounts'];
+        expect(reload).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ only: shown, reset: shown, preserveErrors: true, replace: true }),
+        );
+    });
+
+    it('keeps the rows of a list that scrolled past its first page', async () => {
+        write();
+        await back({
+            props: { records: { data: [{}, {}], per_page: 1 }, recordUrls: {}, tabCounts: {} },
+            scrollProps: { records: {} },
+        });
+        expect(reload.mock.lastCall![0]!.only).toEqual(['tabCounts']);
+    });
+
+    it('reads a timeline again until it has scrolled past its first page', async () => {
+        write();
+        const view = (previousPage: string | null) => ({
+            component: 'Halogen/Resources/View',
+            props: { record: {}, activity: { data: [{}] } },
+            scrollProps: { activity: { previousPage } },
+        });
+        await back(view(null));
+        expect(reload.mock.lastCall![0]!.only).toEqual(['record', 'activity']);
+        await back(view('newer'));
+        expect(reload.mock.lastCall![0]!.only).toEqual(['record']);
+    });
+
+    it("leaves an edit page's record to its form", async () => {
+        write();
+        await back({ component: 'Halogen/Resources/Edit', props: { record: {}, fileUrls: {} } });
+        expect(reload.mock.lastCall![0]!.only).toEqual(['fileUrls']);
+        await back({ component: 'Halogen/Resources/View', props: { record: {} } });
+        expect(reload.mock.lastCall![0]!.only).toEqual(['record']);
+    });
+
+    it('gives way to a visit of the user', async () => {
+        write();
+        await back();
+        const cancel = vi.fn();
+        reload.mock.lastCall![0]!.onCancelToken?.({ cancel });
+        fire('start', 'get', true);
+        expect(cancel).not.toHaveBeenCalled();
+        fire('start', 'get');
+        expect(cancel).toHaveBeenCalledOnce();
+        fire('finish', 'get');
+        fire('finish', 'get', true);
+    });
+});
+
 describe('isReturning', () => {
-    const popTo = (state: object | null) => window.dispatchEvent(new PopStateEvent('popstate', { state }));
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    const lands = (url: string) =>
-        document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'history', page: { url } } }));
-    const address = `${window.location.pathname}${window.location.search}`;
+    beforeEach(() => {
+        trackVisits()();
+        trackVisits();
+    });
 
     it('holds from the way back to a page until its scroll is restored', async () => {
         expect(isReturning()).toBe(false);

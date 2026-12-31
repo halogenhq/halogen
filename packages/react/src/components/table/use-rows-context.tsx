@@ -188,10 +188,11 @@ export function useRowsContext({
                 list: carried,
                 runner,
                 selected,
+                selection,
                 tableProp,
             };
         },
-        [rowItems, resource, carried, tableProp],
+        [rowItems, resource, carried, selection, tableProp],
     );
     // Those that any row shows.
     const keyed = tableActions.filter(
