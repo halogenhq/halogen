@@ -6606,7 +6606,7 @@
             ]
         },
         "KeyValue": {
-            "description": "An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a\nlist of `[key, value]` pairs in their order where the field is `reorderable`.",
+            "description": "An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a\nlist of `[key, value]` pairs in their order where the field is `reorderable`. A value of another kind\nis one that the record held already, which goes back as it came or as its text.",
             "type": "object",
             "allOf": [
                 {

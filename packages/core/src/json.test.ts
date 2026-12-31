@@ -1,5 +1,15 @@
 import { expect, it } from 'vitest';
-import { isObject, keepSame, keyValueOf, keyValuePairs, sameItems, sameJson, sameValues } from './json';
+import {
+    holdsNested,
+    isObject,
+    keepSame,
+    keyFaults,
+    keyValueOf,
+    keyValuePairs,
+    sameItems,
+    sameJson,
+    sameValues,
+} from './json';
 
 it('recognizes JSON objects, excluding arrays and null', () => {
     expect(isObject({})).toBe(true);
@@ -54,7 +64,27 @@ it("reads a key-value field's pairs from a list in its order, or from an object"
         ['door', '2468'],
         ['notes', ''],
     ]);
+    expect(keyValuePairs({ size: { w: 1 } }), 'a nested value as its JSON').toEqual([['size', '{"w":1}']]);
     expect(keyValuePairs(null)).toEqual([]);
+});
+
+it('tells pairs that hold a list or an object, which no text edits', () => {
+    expect(holdsNested({ weight: 250, notes: null })).toBe(false);
+    expect(holdsNested({ size: { w: 1 } })).toBe(true);
+    expect(holdsNested([['size', [1, 2]]])).toBe(true);
+    expect(holdsNested([['wifi', 'forge-guest']])).toBe(false);
+    expect(holdsNested(null)).toBe(false);
+});
+
+it('names what keeps a row of pairs from being saved', () => {
+    const faults = keyFaults([
+        ['wifi', 'old'],
+        ['', 'typed'],
+        ['', ''],
+        ['door', '2468'],
+        ['wifi', 'forge-guest'],
+    ]);
+    expect(faults).toEqual(['repeated', 'missing', null, null, 'repeated']);
 });
 
 it('writes the pairs that have a key, each key once, as a list in their order or as an object', () => {

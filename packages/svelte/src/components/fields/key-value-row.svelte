@@ -4,6 +4,7 @@
     import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
     import { SortableButtons, SortableHandle } from '@/components/fields/sortable';
     import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+    import { FieldError } from '@/components/ui/field';
     import { Input } from '@/components/ui/input';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
@@ -18,6 +19,9 @@
         component,
         id,
         keyLocked,
+        valueLocked,
+        fault,
+        faultId,
         deletable,
         buttons,
         handle,
@@ -38,6 +42,10 @@
         // The field's, which its first row's key takes.
         id?: string;
         keyLocked: boolean;
+        valueLocked: boolean;
+        // Why the row isn't saved as it is typed.
+        fault?: 'repeated' | 'missing' | null;
+        faultId: string;
         deletable: boolean;
         // Whether arrows move the row too.
         buttons: boolean;
@@ -60,15 +68,15 @@
     {disabled}
     readonly={keyLocked || undefined}
     aria-label={`${keyLabel} ${index + 1}`}
-    aria-invalid={invalid}
-    aria-describedby={ariaDescribedBy}
+    aria-invalid={invalid || !!fault}
+    aria-describedby={[ariaDescribedBy, fault && faultId].filter(Boolean).join(' ') || undefined}
     onblur={onBlur}
 />
 <Input
     bind:value={() => row.value, (text) => onEdit('value', text ?? '')}
     placeholder={component.valuePlaceholder ?? undefined}
     {disabled}
-    readonly={!!component.readOnly || !!component.withoutEditingValues || undefined}
+    readonly={valueLocked || undefined}
     aria-label={`${valueLabel} ${index + 1}`}
     aria-invalid={invalid}
     aria-describedby={ariaDescribedBy}
@@ -93,3 +101,6 @@
         </ItemButton>
     {/if}
 </div>
+{#if fault}
+    <FieldError id={faultId} class="col-span-full">{t(`forms.fields.key_value.${fault}`)}</FieldError>
+{/if}

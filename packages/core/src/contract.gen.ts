@@ -9210,7 +9210,8 @@ export type TagsInput = FieldBase & {
 };
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a
- * list of `[key, value]` pairs in their order where the field is `reorderable`.
+ * list of `[key, value]` pairs in their order where the field is `reorderable`. A value of another kind
+ * is one that the record held already, which goes back as it came or as its text.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "KeyValue".
