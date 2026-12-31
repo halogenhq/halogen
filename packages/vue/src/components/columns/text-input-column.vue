@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { colorClass, isBlankText, type Color, type ResourceRecord, type TextInputColumn } from '@halogenhq/core';
-import { readNumber } from '@halogenhq/core/number-input';
+import { numberInputText, readNumber, steppedText } from '@halogenhq/core/number-input';
 import type { CellWrite } from '@halogenhq/core/table';
 import { isComposing } from '@ui-sdk/core';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import Icon from '@/components/icon.vue';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+import { useFormattingLocale } from '@/lib/format';
 
+// A number input reads what is typed in the page's formatting locale and steps with the arrows, as a form's does.
 const { column, value, write } = defineProps<{
     column: TextInputColumn;
     value: unknown;
@@ -17,24 +19,31 @@ const { column, value, write } = defineProps<{
 
 const { error, save, disabled } = useCellWrite(() => write);
 
-const shown = () => (value === null || value === undefined ? '' : String(value));
+const locale = useFormattingLocale();
+const isNumber = () => column.type === 'number';
+const shown = () =>
+    isNumber() ? numberInputText(value, locale.value) : value === null || value === undefined ? '' : String(value);
 const draft = ref(shown());
 // A save that lands, or a rollback, restarts the draft.
 watch(shown, (text) => (draft.value = text));
 
-const isNumber = () => column.type === 'number';
+const number = computed(() => (isNumber() ? readNumber(draft.value, locale.value) : null));
 
 function commit() {
     if (draft.value === shown()) return;
     const blank = isBlankText(draft.value);
     if (blank && column.nullable === true) return save(null);
-    save(isNumber() && !blank ? readNumber(draft.value) : draft.value);
+    save(isNumber() && !blank ? number.value : draft.value);
 }
 
 function onKeydown(event: KeyboardEvent) {
     if (isComposing(event)) return;
     if (event.key === 'Enter') commit();
     if (event.key === 'Escape') draft.value = shown();
+    const stepped = isNumber() ? steppedText(draft.value, event, locale.value, column.step ?? 1) : null;
+    if (stepped === null) return;
+    event.preventDefault();
+    draft.value = stepped;
 }
 
 const iconClass = (color: Color | null | undefined) => color && colorClass(color, 'solidText');
@@ -45,9 +54,10 @@ const iconClass = (color: Color | null | undefined) => color && colorClass(color
         <InputGroup :aria-disabled="disabled || undefined" class="h-7 min-w-32">
             <InputGroupInput
                 v-model="draft"
-                :type="column.type ?? 'text'"
-                :inputmode="column.inputMode ?? undefined"
-                :step="isNumber() ? (column.step ?? 'any') : undefined"
+                :type="isNumber() ? 'text' : (column.type ?? 'text')"
+                :role="isNumber() ? 'spinbutton' : undefined"
+                :inputmode="column.inputMode ?? (isNumber() ? 'decimal' : undefined)"
+                :aria-valuenow="typeof number === 'number' ? number : undefined"
                 :placeholder="column.placeholder ?? undefined"
                 :disabled="disabled"
                 :aria-label="column.label"
