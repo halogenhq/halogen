@@ -227,7 +227,7 @@ describe('a page that the user comes back to', () => {
         expect(await back(page)).toBe(true);
         const shown = ['records', 'tabCounts'];
         expect(reload).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({ only: shown, reset: shown, preserveErrors: true }),
+            expect.objectContaining({ only: shown, reset: shown, preserveErrors: true, replace: true }),
         );
     });
 
@@ -238,6 +238,19 @@ describe('a page that the user comes back to', () => {
             scrollProps: { records: {} },
         });
         expect(reload.mock.lastCall![0]!.only).toEqual(['tabCounts']);
+    });
+
+    it('reads a timeline again until it has scrolled past its first page', async () => {
+        write();
+        const view = (previousPage: string | null) => ({
+            component: 'Halogen/Resources/View',
+            props: { record: {}, activity: { data: [{}] } },
+            scrollProps: { activity: { previousPage } },
+        });
+        await back(view(null));
+        expect(reload.mock.lastCall![0]!.only).toEqual(['record', 'activity']);
+        await back(view('newer'));
+        expect(reload.mock.lastCall![0]!.only).toEqual(['record']);
     });
 
     it("leaves an edit page's record to its form", async () => {

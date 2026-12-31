@@ -143,16 +143,21 @@ export function noteWrite(): void {
 // - The schemas, which the server sends once.
 // - An edit page's record, which its form merges (`createLiveRecord`).
 // - The values of lazy columns, which the list asks for by their records.
-// - The rows of a list that scrolled past its first page, as the reload brings one page and would lose the user's place.
+// - What scrolled past its first page, as the reload brings one page and would lose the user's place. A list tells by its
+//   rows, since the reload of a single row clears its cursors.
+//
+// A page that the server leads to instead, as from the login page once the user is in, takes this one's place in the
+// history, so that the next step back goes on.
 function refresh({ component, props, onceProps = {}, scrollProps = {} }: Page) {
     const kept = new Set(['lazyStates', ...Object.values(onceProps).map(({ prop }) => String(prop))]);
     if (component === 'Halogen/Resources/Edit') kept.add('record');
-    for (const prop of Object.keys(scrollProps)) {
-        const { data = [], per_page = 0 } = (props[prop] ?? {}) as { data?: unknown[]; per_page?: number };
-        if (data.length > per_page) for (const name of prop === 'records' ? RECORD_PROPS : [prop]) kept.add(name);
+    for (const [prop, { previousPage }] of Object.entries(scrollProps)) {
+        const { data = [], per_page } = (props[prop] ?? {}) as { data?: unknown[]; per_page?: number };
+        const hasScrolled = per_page === undefined ? previousPage !== null : data.length > per_page;
+        if (hasScrolled) for (const name of prop === 'records' ? RECORD_PROPS : [prop]) kept.add(name);
     }
     const shown = Object.keys(props).filter((prop) => !kept.has(prop));
-    router.reload(yieldTo(isVisiting, { only: shown, reset: shown, preserveErrors: true }));
+    router.reload(yieldTo(isVisiting, { only: shown, reset: shown, preserveErrors: true, replace: true }));
 }
 
 export function isWriting(): boolean {
