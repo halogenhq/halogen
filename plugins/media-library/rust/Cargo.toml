@@ -26,7 +26,7 @@ database-sqlite = ["laravel-rust/database-sqlite"]
 s3 = ["laravel-rust/s3", "spatie-laravel-medialibrary/s3"]
 
 [dependencies]
-halogen = { path = "../../../rust/halogen", version = "0.9.0", default-features = false }
+halogen = { path = "../../../rust/halogen", version = "0.9.1", default-features = false }
 laravel-rust = { version = "0.7.0", default-features = false }
 schemars = { workspace = true, features = ["derive"] }
 serde.workspace = true
@@ -38,7 +38,7 @@ tracing.workspace = true
 uuid = "1"
 
 [dev-dependencies]
-halogen-react = { path = "../../../rust/halogen-react", version = "0.9.0" }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.9.1" }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.7.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 spatie-laravel-package-tools = "0.1.10"
