@@ -9,8 +9,7 @@ use halogen::table::{Table, TextInputColumn, TrashedFilter};
 use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId, Status, any_user};
 use halogen_react::React;
-use laravel::config::database::Driver;
-use laravel::db;
+use laravel::db::{self, Driver};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -134,7 +133,9 @@ async fn index_the_live() -> laravel::Result<bool> {
     if matches!(db::default_connection()?.driver(), Driver::MySql | Driver::MariaDb) {
         return Ok(false);
     }
-    db::query!("create unique index live_authors on comments (author_email) where deleted_at is null").await?;
+    db::query!("create unique index live_authors on comments (author_email) where deleted_at is null")
+        .unprepared()
+        .await?;
     Ok(true)
 }
 
@@ -171,7 +172,7 @@ async fn an_undo_goes_on_past_a_restore_that_an_index_refuses(app: Application) 
 
 #[laravel::test(app = with_guestbook)]
 async fn a_restore_that_an_index_refuses_leaves_the_record_in_the_trash(app: Application) -> laravel::Result<()> {
-    let [_ada, linus] = signed().await?;
+    let [_ada, mut linus] = signed().await?;
     if !index_the_live().await? {
         return Ok(());
     }
