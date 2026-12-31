@@ -30,6 +30,7 @@ import {
     type FieldSuggestion,
     type FormSnapshot,
     type FormStore,
+    type HeldUpload,
     type SaveFailure,
 } from './form-store';
 import {
@@ -50,6 +51,7 @@ import { withParameter } from './record-navigation';
 import { rememberDraft, restoreDraft } from './remember';
 import { offeredButtons, withButtonValues } from './save-buttons';
 import { endSession } from './session-ended';
+import type { PendingUpload } from './upload';
 import {
     errorMessage,
     failed,
@@ -171,7 +173,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let pageErrors = options.errors;
     let patches: Record<string, FieldPatch> = {};
     let processing = false;
-    let uploads = 0;
+    // What rich text and a host's fields upload, whose own code writes the token.
+    let tracked = 0;
+    // A file field's, by path.
+    let uploads: Record<string, PendingUpload[]> = {};
+    let uploadKeys = 0;
     let validating = false;
     let runningAction: string | null = null;
     let conflicts: FieldConflict[] = [];
@@ -488,6 +494,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const idle = changed.length === 0 && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
         changeErrors((all) => movedPaths(all, list, from));
+        const before = Object.values(uploads).flat();
+        uploads = movedPaths(uploads, list, from);
+        const kept = new Set(Object.values(uploads).flat());
+        for (const upload of before) if (!kept.has(upload)) upload.controller.abort();
         emit();
     };
 
@@ -685,7 +695,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only, button } = submission;
-        if (uploads > 0) return;
+        if (isUploading()) return;
         for (const name of unanswered) queueChange(name);
         // A live change that waits or waits for its answer goes first, as the save sends the values it sets, and so do a
         // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
@@ -880,7 +890,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const isUnsaved = Object.keys(values).some(
             (name) => !autosave.except?.has(name) && !sameJson(values[name], defaults[name]),
         );
-        if (uploads > 0 || conflicts.length > 0 || !isUnsaved) return;
+        if (isUploading() || conflicts.length > 0 || !isUnsaved) return;
         send({
             method: 'patch',
             url: withParameter(endpoint.url, '_autosave=1'),
@@ -889,14 +899,53 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         });
     };
 
+    const isUploading = () => tracked > 0 || Object.values(uploads).some((files) => files.some(({ error }) => !error));
+
+    const placeOf = (key: number) =>
+        Object.keys(uploads).find((path) => uploads[path].some((file) => file.key === key));
+
+    const holdUpload = (path: string, { name, controller }: Pick<PendingUpload, 'name' | 'controller'>): HeldUpload => {
+        const key = ++uploadKeys;
+        uploads = { ...uploads, [path]: [...(uploads[path] ?? []), { key, name, progress: 0, controller }] };
+        emit();
+        return {
+            update: (change) => {
+                const at = placeOf(key);
+                if (at === undefined) return;
+                const files = uploads[at].map((file) => (file.key === key ? { ...file, ...change } : file));
+                uploads = { ...uploads, [at]: files };
+                emit();
+            },
+            finish: (change) => {
+                const at = placeOf(key);
+                if (at === undefined) return;
+                removeUpload(at, key);
+                changeFieldAt(store, at, change(valueAt(values, at)));
+                emit();
+            },
+        };
+    };
+
+    const removeUpload = (path: string, key: number) => {
+        uploads = { ...uploads, [path]: uploads[path].filter((file) => file.key !== key) };
+    };
+
+    const dropUpload = (key: number) => {
+        const at = placeOf(key);
+        if (at === undefined) return;
+        uploads[at].find((file) => file.key === key)?.controller.abort();
+        removeUpload(at, key);
+        emit();
+    };
+
     const trackUpload = () => {
-        uploads++;
+        tracked++;
         emit();
         let ended = false;
         return () => {
             if (ended) return;
             ended = true;
-            uploads--;
+            tracked--;
             emit();
         };
     };
@@ -1029,7 +1078,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             isDirty: !sameValues(values, defaults),
             isEditing: !!endpoint && operation === 'edit',
             processing,
-            uploading: uploads > 0,
+            uploads,
+            uploading: isUploading(),
             validating,
             autosave: autosaved,
             failure: failedSave,
@@ -1135,6 +1185,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         moveItems,
         validate,
         validateField,
+        holdUpload,
+        dropUpload,
         trackUpload,
         actionState,
         runAction,

@@ -99,7 +99,8 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 
 `uploadFile({ panelPath, target, field, file, signal, onProgress })` sends a file to `{panel}/uploads` and returns a token, which takes the file's place in the form until the save. `target` is the contract's `UploadTarget`: what the form belongs to, as a resource with its record or action, or a page. A nested field names its path, as `speakers.photo`. Without a target the field uploads nothing.
 
-- The store's `trackUpload` holds the save until the returned function ends the upload.
+- **A file field** uploads with `uploadToField` of core's `./image`. The form session holds each upload in `uploads`, by the field's path. The upload goes on while a tab or a step hides the field, follows its item as it moves, and stops when the item is deleted. As it ends, its token joins the value that the field holds then. The field only draws the uploads.
+- **An editor or a host's field** writes the token itself. The store's `trackUpload` holds the save until the returned function ends the upload.
 - `createUploadQueue` limits the uploads that run at once.
 - `prepareImage` turns, crops and scales an image in the browser before it is sent. The server checks the type and the dimensions again.
 - The field uses UI SDK's File Input for dropping, pasting and picking. The image editor loads when it opens.

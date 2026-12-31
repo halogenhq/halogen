@@ -1,10 +1,11 @@
 import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
-import { isCustomField, type FormField } from './components';
+import { isCustomField, isRelatedRecord, type FormField } from './components';
 import type { FieldState } from './expr';
 import { validatesOnBlur } from './field-text';
 import { inLocaleOf, isTranslatable, withLocaleValue } from './form-locales';
 import type { FieldConflict } from './form-merge';
 import { initialValue, isLocked, transformState, type FormValues } from './form-values';
+import type { PendingUpload } from './upload';
 import type {
     Component,
     EditSuggestion,
@@ -40,6 +41,8 @@ export type FormSnapshot = {
     states: ReadonlyMap<string, FieldState>;
     // What the live fields' hooks changed, by field, or by an item's field's path, as `sections.2.data.title`.
     patches: Record<string, FieldPatch>;
+    // The files on their way to the file fields, and those that failed, by field, or by an item's field's path.
+    uploads: Readonly<Record<string, readonly PendingUpload[]>>;
     // What the form would send, which the conditions of a layout or a callout read, with what an item's read of the forms
     // around it by those names, as `../title`.
     submitted: FormValues;
@@ -74,6 +77,13 @@ export type FormSnapshot = {
 
 // A value that the assistant suggests for a field, which the field shows until the user accepts or dismisses it.
 export type FieldSuggestion = { value: FormDataConvertible; label: string };
+
+// An upload that the form holds, whose field may be at another path by now, or gone with its item.
+export type HeldUpload = {
+    update: (change: Pick<PendingUpload, 'progress'> | Required<Pick<PendingUpload, 'error'>>) => void;
+    // Writes what `change` makes of the field's value, as the user would.
+    finish: (change: (value: unknown) => FormDataConvertible) => void;
+};
 
 export type FieldSnapshot = {
     value: FormDataConvertible | undefined;
@@ -131,6 +141,9 @@ export type FormStore = {
     // Runs `onValid` once the server finds no error in the fields, or at once in a form that saves nowhere.
     validate: (only: string[], onValid: () => void) => void;
     validateField: (name: string) => void;
+    // Holds a file that the file field uploads, which follows its item as it moves, and stops with it.
+    holdUpload: (name: string, file: Pick<PendingUpload, 'name' | 'controller'>) => HeldUpload;
+    dropUpload: (key: number) => void;
     // Counts an upload as pending until the returned function ends it.
     trackUpload: () => () => void;
     // `undefined` when the page doesn't show the action.
@@ -259,6 +272,10 @@ export function changeFieldAt(store: FormStore, path: string, value: FormDataCon
     // `title.vi` is a translatable field's value in one locale, which the field takes in its map whichever locale shows.
     if (isTranslatable(field)) {
         changeField(store, field, withLocaleValue(values[name], index, value));
+        return;
+    }
+    if (isRelatedRecord(field)) {
+        changeFieldAt(store.related(name), [index, ...rest].join('.'), value);
         return;
     }
     // A block's fields are under its `data`, which its item's form holds as its own.

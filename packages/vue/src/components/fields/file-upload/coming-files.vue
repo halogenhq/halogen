@@ -8,7 +8,7 @@ import type { Editing } from './files';
 import PendingItem from './pending-item.vue';
 
 // The images that wait for the editor, then the uploads.
-defineProps<{ editing: Editing[]; pending: PendingUpload[]; layout: string }>();
+defineProps<{ editing: Editing[]; pending: readonly PendingUpload[]; layout: string }>();
 const emit = defineEmits<{ dismiss: [file: PendingUpload] }>();
 const t = useTranslator();
 </script>
