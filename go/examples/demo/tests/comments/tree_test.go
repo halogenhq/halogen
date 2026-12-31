@@ -122,11 +122,15 @@ func TestANewSectionComesLastWhereTheListSortsThemDown(t *testing.T) {
 		return menu.DefaultSort(&c.Position, table.SortDirectionDesc).ReorderDirection(table.SortDirectionDesc)
 	}).
 		Form(func(c *models.Category) *form.Form {
-			return form.New(form.NewTextInput(&c.Name).Required(), form.NewTextInput(&c.Slug).Required())
+			return form.New(
+				form.NewTextInput(&c.Name).Required(),
+				form.NewTextInput(&c.Slug).Required(),
+				form.NewTextInput(&c.PublicationID),
+				form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID).IgnoreRecord(),
+			)
 		}).
 		MutateBeforeCreate(func(_ context.Context, data *form.FormData[models.Category]) error {
 			section := data.Record()
-			data.Set(&section.PublicationID, 1)
 			if slug, _ := data.Get(&section.Slug); slug == "pinned" {
 				data.Set(&section.Position, 9)
 			}
@@ -135,9 +139,9 @@ func TestANewSectionComesLastWhereTheListSortsThemDown(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	for _, slug := range []string{"first", "second", "pinned"} {
-		editor.PostJSON(menuPath, map[string]any{"name": slug, "slug": slug}).AssertFound()
+		editor.PostJSON(menuPath, map[string]any{"name": slug, "slug": slug, "publication_id": 1}).AssertFound()
 	}
-	if got := under(t, client, ""); got != "second,first,news,tutorials,pinned" {
+	if got := under(t, client, ""); got != "second,first,news,tutorials,opinion,pinned" {
 		t.Errorf("the positions run %s", got)
 	}
 	if lowest := category(t, client, "second").Position; lowest != 1 {

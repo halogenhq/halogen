@@ -582,6 +582,10 @@ func isReferenced(err error) bool {
 func (r *resource) formValues(written *written, operation schema.Operation) *bind.FormValues {
 	return &bind.FormValues{Written: written.inputs, Extra: written.extra, Filled: written.filled, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
+		if order := r.resolved.list.Reorder; !ok && order != nil && order.Column == column {
+			// A hook may place the record, whose form seldom has a field for that.
+			return bind.Input{Field: bind.Field{Column: column, Index: order.Index}}, true
+		}
 
 		return input, ok && relatedValueOf(input) == nil && !input.Field.Extra
 	}}
