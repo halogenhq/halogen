@@ -102,6 +102,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-26 |
 | 0.8.0 | 0.7, PHP 13.47 | The breaking changes of a review of every language | 2026-12-27 |
 | 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | 2026-12-29 |
+| 0.9.1 | 0.7, PHP 13.47 | Fixes of 0.10.0 for a panel that stays on 0.9 | 2026-12-31 |
 | 0.10.0 | 0.7, PHP 13.49 | Files over the HTTP API, and lists in the language of the page | 2026-12-31 |
 | 0.11.0 | 1.0 | Step 5 | |
 | 1.0.0 | 1.x | Step 6 | |
@@ -113,7 +114,7 @@ The crates, the npm packages, the Go module, the Composer package and the offici
 The [release workflow](../.github/workflows/release.yml) has two stages, `prepare` and `publish`, which the maintainer dispatches from `main`. Both take the base, the branch that the release is cut from and merges into: `main`, or a minor's line for its patches, such as `release/0.6` for 0.6.1.
 
 1. **Raise Lucide** for a minor, in a pull request of its own: `lucide-static` and each renderer's Lucide package, at the newest release that is a week old, with the contract's icon names and each language's constants.
-2. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release. A patch gathers its changelog on its line's branch. When those files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`.
+2. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release. For a minor, that pull request also raises the version that `docs/getting-started/installation.md` installs in Rust and in Go. A patch gathers its changelog on its line's branch. When those files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`.
 3. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
 4. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit and the links, holds nothing back.
 5. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
