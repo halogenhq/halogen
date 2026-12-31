@@ -20,6 +20,8 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `afterVisits` | Before a write. It gives one turn at a time. |
 | `afterWrites` | Before a reload of the page's props |
 | `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
+| `isOutdated` | Whether the page that draws comes from the history, from before a write of this tab |
+| `noteWrite` | After a write that no visit makes, such as the assistant's |
 | `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors`, `isUnauthenticated` and `isConfirmationRequired` to read its failure |
 | `visitConfirmation(url, data)` | A JSON write that the server refused until the user confirms who they are: asks for it again as a visit, which leads to the confirm page. A form with changes asks before it leaves |
 | `confirmFirst(action, run, { onWaiting, signal })`, of `./password-confirmation` | Before the run of an action that requires a confirmation. It asks the server, opens the renderer's dialog if the user has to answer, and runs once. Leaving the page or aborting `signal`, which a modal does as it closes, ends the question with its requests, and a late answer does nothing. `postRun` and the form session call it |
@@ -28,6 +30,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 
 `usePolling` is the one way to poll, in every renderer: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
 
+- **Back and Forward** draw the page that the history kept, with no request. Once the tab has written, `writes.ts` then reloads what the page shows: the props that it has loaded, but the schemas, the values of lazy columns and the rows of a list that scrolled past its first page. An edit page's record reloads through `createLiveRecord`, which merges it into the form and its draft. A visit of the user cancels the reload.
 - **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`postRun` in core's `action-run.ts`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
 - **Precognition** has its own client, which `form-session.ts` drives.

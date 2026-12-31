@@ -1,11 +1,11 @@
 // How the renderer visits the Posts list: the sidebar draws its icons with no request, a search keystroke reloads only
 // the table's props, and a save invalidates the list that a sidebar link prefetched. The browser keeps each user's last
 // search of a list, which their logout forgets, and none of the Subscribers list, searched by readers' email addresses.
-// Back returns to the row that led to a record, however slow the record's page is. A change of the list joins the one
-// whose records are still on their way. It creates a draft named for the run.
+// Back returns to the row that led to a record, however slow the record's page is, and shows what a save changed. A
+// change of the list joins the one whose records are still on their way. It creates two drafts named for the run.
 import type { Page, Request } from '@playwright/test';
 
-import { expect, hold, logInThroughForm, navigation, openDashboard, records, signIn, test, toast } from './support';
+import { expect, hold, logInThroughForm, navigation, openDashboard, records, saveForm, signIn, test, toast } from './support';
 
 /** The sidebar's link to `name`, in the navigation that `label` names in the user's language. */
 const sidebarLink = (page: Page, name: string, label?: string) =>
@@ -120,6 +120,25 @@ for (const isSlow of [false, true]) {
         await expect.poll(async () => Math.abs((await top()) - before), 'the row is where it was').toBeLessThan(5);
     });
 }
+
+test('Back shows the list with what a save changed', async ({ page, run }) => {
+    await signIn(page, 'admin');
+    const name = `Before the save ${run}`;
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit/);
+    await page.goto(`/admin/forge/posts?search=${run}`);
+    const rows = records(page.getByRole('table', { name: 'Posts', exact: true }));
+    await rows.getByRole('link', { name, exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit/);
+    await page.getByLabel('Title', { exact: true }).fill(`After the save ${run}`);
+    await saveForm(page);
+    await toast(page, 'Post saved').waitFor();
+    await page.goBack();
+    await page.waitForURL(/\/admin\/forge\/posts\?/);
+    await expect(rows.getByRole('link', { name: `After the save ${run}`, exact: true })).toBeVisible();
+});
 
 test('a search joins the sort whose records are still on their way', async ({ page }) => {
     await signIn(page, 'admin');

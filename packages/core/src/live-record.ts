@@ -3,7 +3,7 @@ import { RECORDS_CHANGED } from './broadcast-events';
 import type { PresenceMember, RecordsChanged, ResourceRecord } from './contract.gen';
 import type { FormStore } from './form-store';
 import type { FormValues } from './form-values';
-import { isWriting, subscribeToVisits, yieldToWrites } from './writes';
+import { isOutdated, isWriting, subscribeToVisits, yieldToWrites } from './writes';
 
 // The last write that another user made of the record.
 export type RecordChange = {
@@ -32,7 +32,8 @@ type LiveRecord = {
 export function createLiveRecord(form: FormStore): LiveRecord {
     const listeners = new Set<() => void>();
     let change: RecordChange | null = null;
-    let stale = false;
+    // The page comes from the history as it was before a write of this tab.
+    let stale = isOutdated();
 
     const merge = () => {
         if (!stale || isWriting() || form.getSnapshot().processing) return;
@@ -88,6 +89,7 @@ export function createLiveRecord(form: FormStore): LiveRecord {
                 subscribeToVisits(merge),
                 form.subscribe(merge),
             ];
+            merge();
             return () => stops.forEach((stop) => stop());
         },
     };
