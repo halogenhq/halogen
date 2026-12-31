@@ -13,6 +13,7 @@ use laravel::db::{self, Driver};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use serde_json::json;
 
 use crate::support::{draft, staff};
 
@@ -109,7 +110,6 @@ async fn a_write_that_an_index_refuses_says_that_another_record_has_the_values(
     let refused = [
         panel.store::<EntryResource>(entry(ada.post_id, "Katherine", "ada@example.com")),
         panel.update::<EntryResource>(linus.id, entry(ada.post_id, "Linus", "ada@example.com")),
-        panel.update_column::<EntryResource, _>(linus.id, Comment::author_email, "ada@example.com"),
     ];
     for write in refused {
         write
@@ -120,6 +120,12 @@ async fn a_write_that_an_index_refuses_says_that_another_record_has_the_values(
             .assert_halogen()
             .assert_notified(Status::Danger, TAKEN);
     }
+    panel
+        .update_column::<EntryResource, _>(linus.id, Comment::author_email, "ada@example.com")
+        .acting_as(&editor)
+        .await
+        .assert_status(409)
+        .assert_json(json!({ "message": TAKEN }));
     let emails = Comment::query()
         .order_by(Comment::id)
         .pluck(Comment::author_email)
