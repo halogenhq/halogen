@@ -2,7 +2,7 @@ import type { FormStore } from '@halogenhq/core';
 import { watchPostEffect } from 'vue';
 import { useFormSelector } from '@/lib/use-form-store';
 
-// What the form's status shows. A save that the network drops goes again once the browser is back online.
+// What the form's status shows. A save that the network drops may go again once the browser is back online.
 export function useFormStatus(store: FormStore) {
     const failure = useFormSelector(store, (form) => form.failure);
     const status = {
@@ -20,7 +20,7 @@ export function useFormStatus(store: FormStore) {
     const dropped = useFormSelector(store, (form) => form.failure === 'offline' || form.failure === 'unreachable');
     watchPostEffect((onCleanup) => {
         if (!dropped.value) return;
-        const again = () => store.retry();
+        const again = () => store.resume();
         window.addEventListener('online', again, { once: true });
         onCleanup(() => window.removeEventListener('online', again));
     });

@@ -186,6 +186,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // The live fields whose changes go once no write runs, and the one whose change waits for the user to stop typing
     // or to leave it.
     let changed: string[] = [];
+    // Those whose change failed, which the next save asks for again before it goes.
+    let unanswered: string[] = [];
     let waiting: { name: string; timer?: ReturnType<typeof setTimeout> } | null = null;
     // The live requests in flight, all of one field, and the latest, the only one whose answer applies. Another field's
     // change goes after them, with the state that they set.
@@ -431,7 +433,16 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (request === latest) applyPatch(patch, sent);
             })
             .catch((failure: unknown) => {
-                if (request === latest) tellFailure(failure);
+                if (request !== latest) return;
+                tellFailure(failure);
+                unanswered = [...unanswered, name];
+                if (!resubmit) return;
+                // The save that waited would send the values that the answer replaces.
+                last = resubmit;
+                resubmit = null;
+                autosaved = null;
+                failedSave = navigator.onLine ? 'refused' : 'offline';
+                publish();
             })
             .finally(() => {
                 asking--;
@@ -440,6 +451,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const queueChange = (name: string) => {
+        unanswered = unanswered.filter((field) => field !== name);
         changed = [...changed.filter((field) => field !== name), name];
     };
 
@@ -471,6 +483,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const moveItems = (list: string, from: number[]) => {
         patches = movedPaths(patches, list, from);
+        unanswered = Object.keys(movedPaths(Object.fromEntries(unanswered.map((path) => [path, true])), list, from));
         // With no request in flight, no answer reads the moves before this one.
         const idle = changed.length === 0 && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
@@ -673,10 +686,12 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only, button } = submission;
         if (uploads > 0) return;
+        for (const name of unanswered) queueChange(name);
         // A live change that waits or waits for its answer goes first, as the save sends the values it sets, and so do a
         // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
         if (flush() || changed.length > 0 || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
+            pump();
             return;
         }
         if (options.runs && !submission.confirmed) {
@@ -691,6 +706,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (!only) clearTimeout(autosaveTimer);
         last = submission;
         failedSave = null;
+        const leaves = navigator.onLine;
         autosaved = submission.isAutosave ? 'saving' : null;
         const mine = values;
         const sent = edits.count;
@@ -733,7 +749,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             },
             onNetworkError: (error) => {
                 autosaved = null;
-                failedSave = navigator.onLine ? 'unreachable' : 'offline';
+                failedSave = leaves ? 'unreachable' : 'offline';
                 return visit?.onNetworkError?.(error);
             },
             onFinish: (active) => {
@@ -837,6 +853,12 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const retry = () => {
         if (failedSave !== null && last) send(last);
+    };
+
+    // The server may have run a save whose answer was lost, and only an edit's version tells it from its repeat.
+    const resume = () => {
+        const isRepeatable = options.operation === 'edit' && (version ?? null) !== null;
+        if (failedSave === 'offline' || (failedSave === 'unreachable' && isRepeatable)) retry();
     };
 
     const saveAlone = (only: string[]) => {
@@ -1106,6 +1128,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         submit,
         saveWith,
         retry,
+        resume,
         saveAlone,
         updateState,
         flushState,
