@@ -724,7 +724,7 @@ export function runShell({ mount }: ShellOptions): void {
                 await settle();
                 return error.defaultPrevented;
             };
-            const UNSAVED = "The server couldn't be reached, so nothing was saved";
+            const UNSAVED = "The server didn't answer. Check whether it was saved before you try again.";
             const UNLOADED = "The page couldn't load. Check your connection and try again.";
 
             it('says that the browser is offline for as long as it is', async () => {

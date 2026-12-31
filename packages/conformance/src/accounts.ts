@@ -385,14 +385,14 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 expect((await sent(2)).data).toEqual({ site_name: 'The Kiln', version: 'v2' });
             });
 
-            it('says that a save the network dropped was not saved, and sends it again', async () => {
+            it('says that the server gave a save no answer, and sends it again as the user asks', async () => {
                 await write('The Anvil');
                 const { options } = await sent();
                 options.onStart?.({} as never);
                 await find({ text: 'Saving…' });
                 expect(options.onNetworkError?.(new Error('dropped') as never)).toBe(false);
                 options.onFinish?.({} as never);
-                await waitFor(() => expect(screen.getAllByRole('alert').map(said).join()).toContain('Not saved'));
+                await waitFor(() => expect(screen.getAllByRole('alert').map(said).join()).toContain("didn't answer"));
                 await scene.audit();
                 await click(await get('button', 'Try again'));
                 expect((await sent(2)).data).toEqual({ site_name: 'The Anvil', version: 'v1' });

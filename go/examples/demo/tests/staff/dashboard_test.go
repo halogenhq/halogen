@@ -160,7 +160,7 @@ func TestAWidgetTheUserMayNotSeeIsNeverComputed(t *testing.T) {
 	}
 	post := models.Post{
 		PublicationID: publication.ID, UserID: writer.ID, Title: "Fees, explained", Slug: "fees-explained",
-		Published: true, PublishedAt: new(date.Now(ctx).UTC().Add(-time.Minute)), Fee: new(int64(900_000_000)),
+		Published: true, PublishedAt: new(date.Now(ctx).UTC()), Fee: new(int64(900_000_000)),
 	}
 	if err := model.Create(ctx, &post); err != nil {
 		t.Fatal(err)

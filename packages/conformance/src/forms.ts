@@ -789,24 +789,33 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(document.activeElement).toBe(await labelled('Kicker'));
             });
 
+            const versioned = { ...record, version: 1 };
+
+            // Saves the form, whose answer never comes.
+            const lose = async () => {
+                const { options } = await form.save();
+                options.onStart?.({} as never);
+                options.onNetworkError?.(new Error('dropped') as never);
+                options.onFinish?.({} as never);
+                await settle();
+            };
+
+            const goBackOnline = async () => {
+                window.dispatchEvent(new Event('online'));
+                await settle();
+            };
+
             it.each([
-                ["you're offline", false],
-                ["the server couldn't be reached", true],
-            ])('that it failed as %s, and sends it again on demand or once back online', async (reason, onLine) => {
+                ["Not saved, you're offline", false],
+                ["The server didn't answer. Check whether it was saved", true],
+            ])('“%s”, and sends an edit again on demand or once back online', async (failure, onLine) => {
                 const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(onLine);
                 try {
-                    await form.show(fields, { record });
+                    await form.show(fields, { record: versioned });
                     await write('Title', 'Async traits');
-                    for (const again of [
-                        () => push('Try again'),
-                        async () => void window.dispatchEvent(new Event('online')),
-                    ]) {
-                        const { options } = await form.save();
-                        options.onStart?.({} as never);
-                        options.onNetworkError?.(new Error('dropped') as never);
-                        options.onFinish?.({} as never);
-                        await settle();
-                        expect((await alerts()).join()).toContain(`Not saved, ${reason}`);
+                    for (const again of [() => push('Try again'), goBackOnline]) {
+                        await lose();
+                        expect((await alerts()).join()).toContain(failure);
                         await form.audit();
                         const count = form.visits.length;
                         await again();
@@ -822,6 +831,35 @@ export function runForms({ mount }: FormsOptions): void {
                 } finally {
                     online.mockRestore();
                 }
+            });
+
+            it('that no answer came to a create, which goes again on demand alone', async () => {
+                await form.show(fields);
+                await write('Title', 'Async traits');
+                await lose();
+                expect((await alerts()).join()).toContain('Check whether it was saved before you try again');
+                await goBackOnline();
+                expect(form.visits).toHaveLength(1);
+                await push('Try again');
+                await waitFor(() => expect(form.visits).toHaveLength(2));
+            });
+
+            it('that a live answer failed, which it asks for again before it goes', async () => {
+                const held = form.holds();
+                await form.show([text('title', 'Title', { live: { onBlur: true } }), text('code', 'Code')], {
+                    record: { title: 'Async', code: 'A1' },
+                });
+                await write('Title', 'Async traits');
+                await push('Save changes');
+                await waitFor(() => expect(held).toHaveLength(1));
+                await held[0].fail(500, 'Failed');
+                expect((await alerts()).join()).toMatch(/Not saved ?Try again/);
+                expect(form.visits).toHaveLength(0);
+                await push('Try again');
+                await waitFor(() => expect(held).toHaveLength(2));
+                await held[1].answer({ state: { code: 'ASYNC' }, fields: {} });
+                await waitFor(() => expect(form.visits).toHaveLength(1));
+                expect(form.visits[0].data).toMatchObject({ title: 'Async traits', code: 'ASYNC' });
             });
 
             it('that it failed as the server broke', async () => {
