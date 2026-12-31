@@ -21,13 +21,13 @@ include = ["/src", "/database", "/build.rs", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { path = "../../../rust/halogen", version = "0.10.0-dev.0", default-features = false }
+halogen = { path = "../../../rust/halogen", version = "0.10.0", default-features = false }
 laravel-rust = { version = "0.7.0", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-halogen-react = { path = "../../../rust/halogen-react", version = "0.10.0-dev.0" }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.10.0" }
 # The JSON Schema of a plain serde struct in a group, which a test derives as an application does.
 schemars = { workspace = true, features = ["derive"] }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
