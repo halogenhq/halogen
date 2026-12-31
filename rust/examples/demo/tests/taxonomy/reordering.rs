@@ -198,7 +198,7 @@ impl halogen::ResourceHooks for CountdownResource {
 
     async fn mutate_before_create(data: &mut FormData<Category>, _input: &(), _user: &User) -> laravel::Result<()> {
         if data.get(Category::slug).as_deref() == Some("pinned") {
-            data.set(Category::position, 9);
+            data.insert(Category::position, 9);
         }
         Ok(())
     }
