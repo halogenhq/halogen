@@ -1,3 +1,0 @@
-kind: Fixed
-body: In Rust, a date range without times refuses an end before its start when only one of the two changes.
-time: 2026-12-31T22:55:00+07:00
