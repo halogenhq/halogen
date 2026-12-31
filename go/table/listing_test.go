@@ -624,6 +624,56 @@ func TestAnEnumsLabelsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
+func TestTheInverseOfAComparisonWithAValueKeepsTheRecordsWithoutOne(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(
+			table.NewQueryBuilder().Constraints(
+				table.NewTextConstraint(&s.Title),
+				table.NewNumberConstraint(&s.Fee),
+				table.NewDateConstraint(&s.EmbargoOn),
+				table.NewBooleanConstraint(&s.Featured),
+				table.NewSelectConstraint(&s.Status).Options(form.Option("draft", "Draft")),
+			),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range []struct {
+		column, operator, value string
+		op                      bind.ConstraintOp
+		keepsNull               bool
+	}{
+		{"title", "contains", "a", bind.ConstraintNotLike, true},
+		{"title", "starts_with", "a", bind.ConstraintNotLike, true},
+		{"title", "ends_with", "a", bind.ConstraintNotLike, true},
+		{"title", "equals", "a", bind.ConstraintNe, true},
+		{"fee", "equals", "2", bind.ConstraintNe, true},
+		{"status", "is", "draft", bind.ConstraintNotIn, true},
+		{"fee", "is_min", "2", bind.ConstraintLt, false},
+		{"embargo_on", "is_date", "2026-01-31", bind.ConstraintNotBetween, false},
+		{"featured", "is_true", "", bind.ConstraintEq, false},
+	} {
+		constraints, err := bound.Filters[0].Constrain(t.Context(), schema.FilterValue{Fields: map[string]schema.FilterValue{"0": {Fields: map[string]schema.FilterValue{
+			"constraint": {Value: rule.column}, "operator": {Value: rule.operator + ".inverse"}, "value": {Value: rule.value},
+		}}}})
+		if err != nil || len(constraints) != 1 {
+			t.Fatalf("%s %s keeps %+v (%v)", rule.column, rule.operator, constraints, err)
+		}
+		kept := constraints[0]
+		if rule.keepsNull {
+			if kept.Op != bind.ConstraintAny || len(kept.Groups) != 2 || !reflect.DeepEqual(kept.Groups[0], []bind.Constraint{{Column: rule.column, Op: bind.ConstraintNull}}) {
+				t.Errorf("%s %s leaves out the records without a value: %+v", rule.column, rule.operator, kept)
+				continue
+			}
+			kept = kept.Groups[1][0]
+		}
+		if kept.Column != rule.column || kept.Op != rule.op {
+			t.Errorf("%s %s keeps %+v", rule.column, rule.operator, kept)
+		}
+	}
+}
+
 func TestASelectConstraintsOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(

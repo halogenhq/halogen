@@ -237,6 +237,26 @@ You may compare with some of the records only, using :rust[`unique_where`]:go[`U
 
 ::include[../../php/examples/shop/docs/forms/validation.php#forms/validation/4]{meta='title="app/Admin/CategoryResource.php"'}
 
+### Values of deleted records [#values-in-the-trash]
+
+If your resource keeps a [trash](../resources/deleting-records.md), the records in it still count. A product in the trash keeps its SKU, so your team can restore it at any time. The error for a second product says that the SKU is taken. It doesn't mention the trash, since not everyone may see it.
+
+To let your team use the SKU of a deleted product again, leave the trash out using :rust[`unique_where`]:go[`UniqueWhere`]:php[`uniqueWhere`]:
+
+::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/unique-outside-trash]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/validation/admin/products.go#forms/validation/unique-outside-trash]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/forms/validation.php#forms/validation/unique-outside-trash]{meta='title="app/Admin/ProductResource.php"'}
+
+A unique index on the column counts the trash too, so it has to leave out the same records. On PostgreSQL and SQLite, replace it with a partial index:
+
+```sql
+create unique index products_sku_unique on products (sku) where deleted_at is null
+```
+
+MySQL and MariaDB have no partial indexes, so let deleted records keep their values there. Once another product has taken the SKU of a deleted one, the database refuses to restore the deleted one.
+
 ### Checking another table
 
 You may look for the value in another model using :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`]. In this example, a customer can't use the email address of a team member:

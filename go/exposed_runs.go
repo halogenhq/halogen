@@ -700,7 +700,7 @@ func holdsFilter(value jsontext.Value) bool {
 func isBlankText(value jsontext.Value) bool {
 	var text string
 
-	return value.Kind() == '"' && json.Unmarshal(value, &text) == nil && strings.TrimSpace(text) == ""
+	return value.Kind() == '"' && json.Unmarshal(value, &text) == nil && bind.AskedText(text) == ""
 }
 
 // A filter's JSON is its query string's: a list as key[], and an object as key[field].

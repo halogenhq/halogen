@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A program's selection of every match names, by its JSON Pointer, each filter whose value the list can't read, as it names a filter that the list lacks. A moderator's script filters the pending comments by a time that isn't one and by an empty list of posts, and approves nothing.",
+    "description": "A program's selection of every match names, by its JSON Pointer, each filter whose value the list can't read, as it names a filter that the list lacks. A moderator's script filters the pending comments by a time that isn't one and by an empty list of posts, then by a text that is a NUL alone, and approves nothing.",
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "pending" }, "persona": "moderator" },
@@ -91,6 +91,24 @@
                         { "detail": "$any", "pointer": "/selection/filters/created_at" },
                         { "detail": "$any", "pointer": "/selection/filters/trashed" }
                     ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "tab": "pending", "filters": { "created_at": "\u0000" } } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/selection/filters/created_at" }]
                 }
             }
         },

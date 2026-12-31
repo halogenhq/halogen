@@ -58,7 +58,7 @@ it("loads the host's modules on the panel's own copies of what they share", func
     $page = get('/studio/sketches')->assertOk();
     $html = (string) $page->getContent();
 
-    preg_match('~<script type="importmap" nonce="[^"]+">(.+?)</script>~', $html, $map);
+    preg_match('~<script type="importmap" data-cfasync="false" nonce="[^"]+">(.+?)</script>~', $html, $map);
     expect(json_decode($map[1] ?? '', true))->toBe(['imports' => [
         '@halogenhq/core' => $shared('halogen-core'),
         '@halogenhq/core/registry' => $shared('halogen-core-registry'),

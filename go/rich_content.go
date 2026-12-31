@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
-	"strings"
 
 	"go.laravel.com/web"
 
@@ -63,7 +62,7 @@ func (pg *resourcePages) editorMentions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	found, err := content.Mentions.Records.Options(r, boundQuery(r, optionsQuery{
-		Search:  strings.TrimSpace(r.URL.Query().Get("search")),
+		Search:  bind.AskedText(r.URL.Query().Get("search")),
 		Related: related,
 	}))
 	if err != nil {

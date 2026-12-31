@@ -223,7 +223,17 @@ You may refuse a login before Halogen looks at the password. Use :rust[the trait
 
 This check runs once the fields are valid. :rust[Its first argument holds the values of your own fields.]:go[Its second argument holds the values of your own fields.]:php[Read the values of your own fields from the request.] Each refusal counts as a failed login.
 
-If you need to change what the user typed, call :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] on the login field. Halogen looks for the account with the changed value.
+### Ignoring capitals in the address [#lowercase-login]
+
+Halogen looks for the address as the user typed it. On PostgreSQL and SQLite, `Ana@Example.com` doesn't find an account that you saved as `ana@example.com`. If you save every address in lowercase, turn what the user types into lowercase too, using :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] on the login field:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/lowercase]{meta='title="src/admin/login.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/login/customize-auth-pages/lowercase/login.go#users-and-access/login/lowercase]{meta='title="admin/login.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Login/Lowercase/TeamLogin.php#users-and-access/login/lowercase]{meta='title="app/Admin/Pages/TeamLogin.php"'}
+
+Halogen looks for the account with the changed value. Check your users table first, because an account that you saved with capitals can't log in through this form. If your panel [resets passwords](password-reset.md#changing-the-forms), change the address in the form that asks for a link in the same way.
 
 ## Logging in without a password
 

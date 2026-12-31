@@ -392,7 +392,7 @@ php artisan make:halogen-exporter Order
 :::php
 | Option | Does |
 |---|---|
-| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.20.2 or later](../resources/exporting.md). |
+| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.21.0 or later](../resources/exporting.md). |
 :::
 
 ### make:halogen-importer

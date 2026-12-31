@@ -10,6 +10,7 @@ import (
 
 	acknowledge "shop/docs/users-and-access/login/customize-auth-pages/acknowledge"
 	arrange "shop/docs/users-and-access/login/customize-auth-pages/arrange"
+	lowercase "shop/docs/users-and-access/login/customize-auth-pages/lowercase"
 	network "shop/docs/users-and-access/login/customize-auth-pages/network"
 	notice "shop/docs/users-and-access/login/customize-auth-pages/notice"
 	resetcheck "shop/docs/users-and-access/password-reset/check"
@@ -68,6 +69,13 @@ func TestALoginFromOutsideTheShopsNetworkIsRefused(t *testing.T) {
 
 	guest.WithIP("198.51.100.7").PostJSON("/admin/login", credentials()).AssertInvalid("email")
 	guest.WithIP("203.0.113.10").PostJSON("/admin/login", credentials()).AssertRedirect("/admin")
+}
+
+func TestALoginTakesTheAddressInAnyCase(t *testing.T) {
+	guest := client(t, adminPanel().Login(lowercase.TeamLogin())).Client.NewBrowser().WithoutRedirects()
+
+	guest.PostJSON("/admin/login", map[string]any{"email": "", "password": "password"}).AssertInvalid("email")
+	guest.PostJSON("/admin/login", map[string]any{"email": "Staff@Example.com", "password": "password"}).AssertRedirect("/admin")
 }
 
 func TestALoginNeedsItsAcknowledgement(t *testing.T) {

@@ -32,7 +32,7 @@ func (t *Table) Unread(ctx context.Context, rawQuery string) ([]string, error) {
 			key = escapedKey
 		}
 		value, invalid := url.QueryUnescape(escapedValue)
-		if value = strings.TrimSpace(value); invalid == nil && value == "" {
+		if value = AskedText(value); invalid == nil && value == "" {
 			continue
 		}
 		read, name := false, key

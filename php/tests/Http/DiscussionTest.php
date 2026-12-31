@@ -189,6 +189,7 @@ it('searches the columns that the panel names, and never sends an address', func
 
     getJson(threadOf($dispatch).'/mentions?search=grace')->assertExactJson([['id' => $grace->id, 'name' => 'Grace Hopper']]);
     getJson(threadOf($dispatch).'/mentions?search='.urlencode($grace->email))->assertExactJson([['id' => $grace->id, 'name' => 'Grace Hopper']]);
+    getJson(threadOf($dispatch).'/mentions?search=gr%00ace')->assertExactJson([['id' => $grace->id, 'name' => 'Grace Hopper']]);
     getJson(threadOf($dispatch).'/mentions?search=%25')->assertExactJson([]);
     getJson(threadOf($dispatch).'/mentions?search='.str_repeat('a', 101))->assertUnprocessable();
 });

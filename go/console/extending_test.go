@@ -170,7 +170,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		AssertErrorOutputContains("`go get github.com/acme/acme-halogen-link-checker/go`").
 		AssertErrorOutputContains("List it with `.Plugins(linkchecker.New[models.User]())` on the panel.")
 	root := "packages/acme-halogen-link-checker/"
-	assertHolds(t, read(t, base, root+"go/go.mod"), "module github.com/acme/acme-halogen-link-checker/go\n\ngo 1.27\n")
+	assertHolds(t, read(t, base, root+"go/go.mod"), "module github.com/acme/acme-halogen-link-checker/go\n\ngo 1.27.5\n")
 	assertHolds(t, read(t, base, root+"go/plugin.go"),
 		"package linkchecker",
 		`"github.com/acme/acme-halogen-link-checker/go/migrations"`,
