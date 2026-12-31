@@ -1,5 +1,6 @@
 import type { ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@halogenhq/core';
 import type { RowSlots, SelectedRecords } from '@halogenhq/core/action-items';
+import type { Selection } from '@halogenhq/core/table';
 import type { HTMLAttributes } from 'vue';
 import type { RunnerState } from '@/components/actions/action-runner';
 
@@ -19,6 +20,8 @@ export interface RecordRunProps {
     runner: RunnerState;
     // For an action that reads the table's selection.
     selected?: SelectedRecords;
+    // The list's, which a record that its own action removes leaves.
+    selection?: Pick<Selection, 'drop'>;
     // The page prop of a table that another page embeds, such as a relation manager's `relationManager:comments`, whose
     // row shows an optimistic action's outcome. A list's rows are the page's own `records`.
     tableProp?: string;

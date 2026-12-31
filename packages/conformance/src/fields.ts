@@ -886,6 +886,59 @@ export function runFields({ mount }: FieldsOptions): void {
                 await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key 3')));
             });
 
+            it('says on a row that its key is missing, or that another row has it', async () => {
+                const doors = [
+                    ['door', '2468#'],
+                    ['wifi', 'forge-guest'],
+                ];
+                await form.field({ ...pairs, reorderable: true }, doors);
+                const says = async (label: string) => {
+                    const input = await labelled(label);
+                    return [input.getAttribute('aria-invalid'), described(input)];
+                };
+                const repeated = 'Another row has the same key. Only the last of them is saved.';
+                await type(await labelled('Key 2'), 'door');
+                expect(await says('Key 1')).toEqual(['true', repeated]);
+                expect(await says('Key 2')).toEqual(['true', repeated]);
+                expect(await form.written()).toEqual([['door', 'forge-guest']]);
+                await type(await labelled('Key 2'), '');
+                expect((await says('Key 1'))[0]).not.toBe('true');
+                expect(await says('Key 2')).toEqual(['true', "A row without a key isn't saved."]);
+                await click(await get('button', 'Add row'));
+                expect((await says('Key 3'))[0], 'a row that nobody filled in').not.toBe('true');
+                await form.audit();
+            });
+
+            it('keeps the rows as one is added beside a number', async () => {
+                await form.field(pairs, { weight: 250 });
+                expect((await labelled('Value 1')).value).toBe('250');
+                await click(await get('button', 'Add row'));
+                await type(await labelled('Key 2'), 'color');
+                expect((await labelled('Value 1')).value).toBe('250');
+                expect(await form.written()).toEqual({ weight: '250', color: '' });
+            });
+
+            it.each([
+                [
+                    'a list',
+                    true,
+                    [
+                        ['size', { w: 1 }],
+                        ['weight', 250],
+                    ],
+                ],
+                ['an object', false, { size: { w: 1 }, weight: 250 }],
+            ])('locks the pairs of %s that hold an object, and sends them back', async (_, reorderable, held) => {
+                await form.field({ ...pairs, reorderable }, held);
+                const value = await labelled('Value 1');
+                expect([value.value, value.readOnly]).toEqual(['{"w":1}', true]);
+                expect((await labelled('Key 2')).readOnly).toBe(true);
+                for (const name of ['Add row', 'Delete row 1', 'Reorder size']) {
+                    expect(screen.queryByRole('button', { name })).toBeNull();
+                }
+                expect(await form.written()).toEqual(held);
+            });
+
             it("keeps the pairs of a list in their order, which a row's handle moves from the keyboard", async () => {
                 const doors = [
                     ['door', '2468#'],

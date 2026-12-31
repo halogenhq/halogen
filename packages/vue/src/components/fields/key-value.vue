@@ -14,7 +14,7 @@ function toRows(value: FormDataConvertible): Row[] {
 </script>
 
 <script setup lang="ts">
-import { isBlankText, sameJson, type KeyValue } from '@halogenhq/core';
+import { errorId, holdsNested, isBlankText, keyFaults, sameJson, type KeyValue } from '@halogenhq/core';
 import { PlusIcon } from '@lucide/vue';
 import { computed, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import KeyValueRow from '@/components/fields/key-value-row.vue';
@@ -27,7 +27,7 @@ import { useOfferBack } from '@/lib/use-offer-back';
 
 // The value holds the rows that have a key, a key once with its last row's value, as an object, or as a list in the
 // rows' order where the field is `reorderable`. A row being typed keeps its place while its key is empty or repeats
-// another.
+// another, which it says. Pairs that hold a list or an object can't change.
 const { component, value, id, ariaDescribedBy, error, disabled } = defineProps<ControlProps<KeyValue>>();
 const emit = defineEmits<ControlEmits>();
 const t = useTranslator();
@@ -35,7 +35,8 @@ const t = useTranslator();
 const keyLabel = computed(() => component.keyLabel ?? t('forms.fields.key_value.key'));
 const valueLabel = computed(() => component.valueLabel ?? t('forms.fields.key_value.value'));
 const ordered = computed(() => !!component.reorderable);
-const locked = computed(() => disabled || !!component.readOnly);
+const readOnly = computed(() => !!component.readOnly || holdsNested(value));
+const locked = computed(() => disabled || readOnly.value);
 const sortable = computed(() => ordered.value && !locked.value);
 const buttons = computed(() => sortable.value && !component.withoutReorderingButtons);
 const instructions = useId();
@@ -81,6 +82,8 @@ function remove(index: number) {
     offerBack(index, row, nameOf(row, index));
 }
 
+const faults = computed(() => (locked.value ? [] : keyFaults(rows.value.map((row) => [row.key, row.value]))));
+
 const nameOf = (row: Row, index: number) =>
     isBlankText(row.key) ? t('forms.fields.key_value.row', { position: index + 1 }) : row.key;
 
@@ -95,7 +98,10 @@ function rowProps(key: string) {
         valueLabel: valueLabel.value,
         component,
         id: index === 0 ? id : undefined,
-        keyLocked: !!component.readOnly || (!!component.withoutEditingKeys && !!row.stored),
+        keyLocked: readOnly.value || (!!component.withoutEditingKeys && !!row.stored),
+        valueLocked: readOnly.value || !!component.withoutEditingValues,
+        fault: faults.value[index],
+        faultId: errorId(`${id}-row-${row.id}`),
         deletable: !locked.value && !component.withoutDeleting,
         buttons: buttons.value,
         ariaDescribedBy,

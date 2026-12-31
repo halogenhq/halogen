@@ -12,6 +12,7 @@ use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
 use Halogen\Form\FileUpload;
 use Halogen\Form\FormValues;
+use Halogen\Form\KeyValue;
 use Halogen\Form\ListField;
 use Halogen\Form\Lookup;
 use Halogen\Form\MorphKey;
@@ -97,6 +98,11 @@ final readonly class FormRules
     private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key, ?SubmittedForm $around): array
     {
         $sent = array_intersect_key($sent, $fields);
+        foreach ($fields as $name => $field) {
+            if ($field instanceof KeyValue && isset($sent[$name])) {
+                $sent[$name] = $field->withHeld($sent[$name], $isStored ? [$stored] : $kept);
+            }
+        }
         $translations = Translations::current();
         $translatable = array_values(array_map(fn (Field $field): string => $field->name(), array_filter($fields, fn (Field $field): bool => $field->isTranslatable())));
         $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored, $translatable, $translations->first(), $around?->values));
@@ -199,7 +205,7 @@ final readonly class FormRules
                 if (! $field->isDistinct || ! isset($set->rules[$at.$name])) {
                     continue;
                 }
-                $held = self::held($values[$name] ?? null);
+                $held = self::held($field->comparable($values[$name] ?? null));
                 if (array_intersect($held, $earlier[$inner.$name] ?? []) !== []) {
                     $set->rules[$at.$name][] = $field->refuseRepeated(...);
                 }

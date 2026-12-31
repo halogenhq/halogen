@@ -19,3 +19,23 @@ func TestACardShowsTheHTMLThatAnEntryRenders(t *testing.T) {
 		t.Errorf("the card shows %s and %s", care, title)
 	}
 }
+
+func TestACardShowsTheDayOfADateAsItsPickerDoes(t *testing.T) {
+	for _, picker := range []*schema.DateTimePicker{{WithoutTime: new(true)}, {Timezone: new("Asia/Tokyo")}} {
+		field, err := schema.ComponentOf(schema.BuiltinComponent{DateTimePicker: picker})
+		if err != nil {
+			t.Fatal(err)
+		}
+		component, shown, err := entryOfField(field, jsontext.Value(`"2026-12-02T00:00:00Z"`))
+		if err != nil || !shown {
+			t.Fatal(shown, err)
+		}
+		want := `"Asia/Tokyo"`
+		if picker.WithoutTime != nil {
+			want = `"UTC"`
+		}
+		if zone := string(component.Props["timezone"]); zone != want {
+			t.Errorf("the card reads the date in %s, not %s", zone, want)
+		}
+	}
+}

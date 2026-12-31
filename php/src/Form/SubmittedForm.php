@@ -44,9 +44,11 @@ final readonly class SubmittedForm
         return array_key_exists($field, $this->sent);
     }
 
-    public function isNumber(string $field): bool
+    public function field(string $field): ?Field
     {
-        return isset($this->fields[$field]) && $this->fields[$field]->isNumber();
+        return $this->around !== null && str_starts_with($field, FieldValue::OUTER)
+            ? $this->around->field(substr($field, strlen(FieldValue::OUTER)))
+            : $this->fields[$field] ?? null;
     }
 
     public function label(string $field): string
