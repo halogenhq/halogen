@@ -531,6 +531,58 @@
             "reads": "2026-12-07T07:05:00Z"
         },
         {
+            "name": "a time that the clocks skip east of UTC, which is as much later",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "Europe/Paris",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-03-29 02:30",
+            "reads": "2026-03-29T01:30:00Z"
+        },
+        {
+            "name": "a time that the clocks skip west of UTC",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "America/New_York",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-03-08 02:30",
+            "reads": "2026-03-08T07:30:00Z"
+        },
+        {
+            "name": "the first of a time that the clocks repeat east of UTC",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "Europe/Paris",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-10-25 02:30",
+            "reads": "2026-10-25T00:30:00Z"
+        },
+        {
+            "name": "the first of a time that the clocks repeat west of UTC",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "America/New_York",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-11-01 01:30",
+            "reads": "2026-11-01T05:30:00Z"
+        },
+        {
             "name": "a day that no month has",
             "field": {
                 "component": "DateTimePicker",

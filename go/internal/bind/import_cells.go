@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/codes"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -106,7 +107,8 @@ func timeText(field schema.Component, text string, zone *time.Location) (string,
 	}
 	const wall = "2006-01-02T15:04:05"
 	written := parts[1] + "T" + clock + seconds
-	if _, err := time.Parse(wall, written); err != nil {
+	read, err := time.Parse(wall, written)
+	if err != nil {
 		return text, nil //nolint:nilerr // The field's rules refuse a day that no month has.
 	}
 	if picker.WithoutTimezone {
@@ -126,9 +128,8 @@ func timeText(field schema.Component, text string, zone *time.Location) (string,
 		}
 		zone = own
 	}
-	at, err := time.ParseInLocation(wall, written, zone)
 
-	return at.UTC().Format(time.RFC3339), err
+	return localize.At(read, zone).UTC().Format(time.RFC3339), nil
 }
 
 func optionText(field schema.Component, text string) (string, error) {

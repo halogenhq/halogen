@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Imports;
 
-use DateTimeImmutable;
+use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Halogen\Http\Catalog;
 use Halogen\Schema\CheckboxList;
@@ -16,6 +16,7 @@ use Halogen\Schema\SelectOption;
 use Halogen\Schema\TextInput;
 use Halogen\Schema\ToggleButtons;
 use Halogen\Support\Codes;
+use Halogen\Support\WallClock;
 
 /**
  * What a cell stands for in its form field, as text. `conformance/vectors/imports.json` has the cases.
@@ -54,18 +55,18 @@ final readonly class FieldCell
         $wall = $parts[1].'T'.($parts[2] ?? '00:00').(($parts[3] ?? '') === '' ? ':00' : $parts[3]);
         $offset = $parts[4] ?? '';
         // PHP takes a day that its month lacks for one of the next.
-        $read = DateTimeImmutable::createFromFormat('Y-m-d\TH:i:sP', "{$wall}Z");
-        if ($read === false || $read->format('Y-m-d\TH:i:s') !== $wall) {
+        $read = CarbonImmutable::createFromFormat('Y-m-d\TH:i:sP', "{$wall}Z");
+        if ($read === null || $read->format('Y-m-d\TH:i:s') !== $wall) {
             return $text;
         }
         if ($field->withoutTimezone === true) {
             return $offset === '' ? $wall : $text;
         }
         $at = $offset === ''
-            ? new DateTimeImmutable($wall, new DateTimeZone(is_string($field->timezone) ? $field->timezone : $this->timezone))
-            : DateTimeImmutable::createFromFormat('Y-m-d\TH:i:sP', $wall.$offset);
+            ? WallClock::at($read, new DateTimeZone(is_string($field->timezone) ? $field->timezone : $this->timezone))
+            : CarbonImmutable::createFromFormat('Y-m-d\TH:i:sP', $wall.$offset);
 
-        return $at === false ? $text : $at->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+        return $at === null ? $text : $at->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
     }
 
     private function option(string $text): string
