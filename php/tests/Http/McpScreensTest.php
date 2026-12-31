@@ -2,11 +2,17 @@
 
 declare(strict_types=1);
 
+use Halogen\Ai\AiAccess;
 use Halogen\Ai\Grant;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\DatePicker;
+use Halogen\Form\Form;
 use Halogen\Mcp\Mcp;
 use Halogen\Panels;
 use Halogen\Schema\AiScope;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Wire\Desk;
+use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
 
 uses(WireTestCase::class);
@@ -53,6 +59,26 @@ it('cuts a long text', function () {
     $answer = drawnScreen(WireTestCase::token($desk->ada), [['type' => 'table', 'resource' => 'articles', 'columns' => ['title']]]);
 
     expect(partOf($answer, '_meta', 'halogenhq.dev/screen', 'data', 0, 'table', 'records', 'data', 0, 'title'))->toBe(str_repeat('é', 500).'…');
+});
+
+it('shows a date without its time as its picker does, in every time zone', function () {
+    app()->instance(WiredArticleResource::class, new class extends ArticleResource
+    {
+        public function form(Columns $article): Form
+        {
+            return Form::make([DatePicker::make($article->printed_at)]);
+        }
+
+        public function ai(Columns $article): AiAccess
+        {
+            return AiAccess::read();
+        }
+    });
+    $desk = new Desk;
+    $answer = drawnScreen(WireTestCase::token($desk->ada), [['type' => 'record', 'resource' => 'articles', 'key' => (string) $desk->article->id]]);
+
+    expect(partOf($answer, '_meta', 'halogenhq.dev/screen', 'data', 0, 'record', 'resource', 'infolist', 'components', 0))
+        ->toMatchArray(['name' => 'printed_at', 'format' => 'date', 'timezone' => 'UTC']);
 });
 
 it('has no screens where the panel turns them off', function () {
