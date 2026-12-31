@@ -233,7 +233,8 @@ final readonly class FormRules
     }
 
     /**
-     * Adds the keys of the records that a save with these items deletes, those under them included.
+     * Adds the keys of the records that a save with these items deletes, those under them included. One that goes to the trash
+     * still has its values.
      *
      * @param  array<array-key, mixed>  $stored  The items that the record holds.
      * @param  array<array-key, mixed>  $items
@@ -251,7 +252,9 @@ final readonly class FormRules
             if (! is_array($item) || in_array(RelatedItems::text($item[$form->key] ?? null), $keys, true)) {
                 continue;
             }
-            $deleted[$form->class][] = $item[$form->key] ?? null;
+            if (is_a($form->class, Model::class, true) && ! $form->class::isSoftDeletable()) {
+                $deleted[$form->class][] = $item[$form->key] ?? null;
+            }
             foreach ($form->form->fields as $field) {
                 $deleted = $field instanceof ListField ? self::deleted($field, $field->itemsIn($item[$field->name()] ?? null), [], $deleted) : $deleted;
             }
