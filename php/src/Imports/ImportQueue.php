@@ -258,8 +258,14 @@ final readonly class ImportQueue
      */
     private function failures(ImportRun $run, TransferFiles $files, array $errors): string
     {
-        $sensitive = array_flip($run->sensitive);
-        $rows = [[...$run->header, Catalog::current()->message('imports.failures.error')]];
+        $reason = Catalog::current()->message('imports.failures.error');
+        // A file of failed rows that comes back has their old reasons.
+        $kept = array_filter(
+            $run->header,
+            fn (string $header, int $column): bool => ! in_array($column, $run->sensitive, true) && (trim($header) !== $reason || in_array($column, $run->positions, true)),
+            ARRAY_FILTER_USE_BOTH,
+        );
+        $rows = [[...array_values($kept), $reason]];
         $lines = [];
         $read = null;
         foreach ($errors as $line => $error) {
@@ -270,7 +276,7 @@ final readonly class ImportQueue
                 $read = $at;
             }
             $cells = $lines[$line % $run->chunkSize] ?? [];
-            $rows[] = [...array_map(fn (int $column): string => isset($sensitive[$column]) ? '' : $cells[$column] ?? '', array_keys($run->header)), $error];
+            $rows[] = [...array_map(fn (int $column): string => $cells[$column] ?? '', array_keys($kept)), $error];
         }
 
         return Csv::text($rows);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Imports;
 
 use Generator;
+use Halogen\Support\Csv;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -54,7 +55,7 @@ final readonly class CsvRows
                 }
                 $row[] = '';
             }
-            yield $row;
+            yield array_map(Csv::unprotect(...), $row);
             $row = [];
             $at += ($text[$at] ?? '') === "\r" ? 2 : 1;
         }

@@ -112,7 +112,7 @@ func sheetTags(before func(name string) error) laraveltest.Option {
 				return before(name)
 			}).
 			Import(func(t *models.Tag) *imports.Importer {
-				return imports.New(imports.NewColumn(&t.Name), imports.NewColumn(&t.Handle))
+				return imports.New(imports.NewColumn(&t.Name), imports.NewColumn(&t.Handle).Sensitive())
 			}))
 
 	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
@@ -130,7 +130,8 @@ func TestARowThatTheDatabaseOrTheApplicationRefusesFailsAlone(t *testing.T) {
 		return nil
 	}))
 	editor := tests.As(t, client, models.RoleEditor)
-	sheet := "Name,Handle\r\nWasm,wasm\r\nWasm,webassembly\r\nArchive,archive\r\nZig,zig\r\n"
+	// As a file of failed rows that comes back with its handles.
+	sheet := "Name,Handle,Error\r\nWasm,wasm,An old reason\r\nWasm,webassembly,\r\nArchive,archive,\r\nZig,zig,\r\n"
 	page := halogentest.Import(editor.From("/sheets/forge/tags"), "/sheets/forge/tags", "tags.csv", []byte(sheet), nil).
 		AssertRedirect("/sheets/forge/tags").
 		AssertProp("queuedRuns.0.notification.title", "Import finished")
@@ -139,7 +140,7 @@ func TestARowThatTheDatabaseOrTheApplicationRefusesFailsAlone(t *testing.T) {
 		t.Errorf("the sheet added %q", added)
 	}
 	rows := halogentest.ReadCSV(t, []byte(editor.Get(page.Prop[string]("queuedRuns.0.notification.actions.0.url")).AssertOK().Body))
-	if want := [][]string{{"Name", "Handle", "Error"}, {"Wasm", "webassembly", "Something went wrong with this row"}, {"Archive", "archive", "Something went wrong with this row"}}; !reflect.DeepEqual(rows, want) {
+	if want := [][]string{{"Name", "Error"}, {"Wasm", "Something went wrong with this row"}, {"Archive", "Something went wrong with this row"}}; !reflect.DeepEqual(rows, want) {
 		t.Errorf("the failed rows are %q, want %q", rows, want)
 	}
 	client.AssertReported(closed)

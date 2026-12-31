@@ -30,7 +30,6 @@ pub(crate) mod workflow;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
-use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -601,12 +600,16 @@ impl Importer {
         })
     }
 
-    fn sensitive_cells(&self, mapping: &[(String, usize)]) -> Vec<usize> {
+    // The columns that the file of the failed rows repeats: no sensitive one, nor the `error` of a file of failed rows
+    // that came back.
+    fn repeated_columns(&self, headers: &[String], mapping: &[(String, usize)], error: &str) -> Vec<usize> {
         let is_sensitive = |name: &str| self.column_of(name).is_some_and(|(column, _)| column.is_sensitive);
-        mapping
-            .iter()
-            .filter(|(name, _)| is_sensitive(name))
-            .map(|(_, index)| *index)
+        (0..headers.len())
+            .filter(|index| {
+                let mut readers = mapping.iter().filter(|(_, read)| read == index).peekable();
+                let is_read = readers.peek().is_some();
+                (is_read || headers[*index].trim() != error) && !readers.any(|(name, _)| is_sensitive(name))
+            })
             .collect()
     }
 
@@ -921,24 +924,16 @@ impl QueuedImport {
         export::owner_id(&self.owner)
     }
 
-    // Every cell is kept from running as a formula, and the `sensitive` columns' are blank.
     fn failures_csv<U: PanelUser>(&self, panel: &AnyPanel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
-        let hidden = importer.sensitive_cells(&self.mapping);
         let error = panel.trans("imports.failures.error", &[]);
-        let header = self.headers.iter().map(String::as_str).chain([error.as_str()]);
-        let mut file = format!(
-            "{}{}",
-            export::csv::BOM,
-            export::csv::line(header.map(|cell| (cell.into(), true)))
-        );
+        let columns = importer.repeated_columns(&self.headers, &self.mapping, &error);
+        let line = |row: &[String], error: &str| {
+            let cells = columns.iter().map(|index| row.get(*index).map_or("", String::as_str));
+            export::csv::line(cells.chain([error]).map(|cell| (cell.into(), true)))
+        };
+        let mut file = format!("{}{}", export::csv::BOM, line(&self.headers, &error));
         for failure in &failures {
-            let mut cells: Vec<Cow<'_, str>> = (0..)
-                .zip(&failure.row)
-                .map(|(index, cell)| if hidden.contains(&index) { "" } else { cell.as_str() }.into())
-                .collect();
-            cells.resize(self.headers.len(), Cow::Borrowed(""));
-            cells.push(failure.error.as_str().into());
-            file.push_str(&export::csv::line(cells.into_iter().map(|cell| (cell, true))));
+            file.push_str(&line(&failure.row, &failure.error));
         }
         file
     }
@@ -1366,13 +1361,16 @@ mod tests {
     }
 
     #[test]
-    fn a_sensitive_columns_cells_are_found_where_the_mapping_reads_them() {
+    fn the_file_of_failed_rows_leaves_out_a_sensitive_column_and_the_reasons_of_another() {
         let action = ImportAction::<Post>::new().columns([
             ImportColumn::new(Post::TITLE),
             ImportColumn::new(Post::VIEWS).sensitive(),
         ]);
-        let mapping = [("title".to_owned(), 0), ("views".to_owned(), 2)];
-        assert_eq!(action.importer().sensitive_cells(&mapping), [2]);
+        let headers = ["Title", "Notes", "Reads", " Error "].map(str::to_owned);
+        let mapping = |title| [("title".to_owned(), title), ("views".to_owned(), 2)];
+        let repeated = |title| action.importer().repeated_columns(&headers, &mapping(title), "Error");
+        assert_eq!(repeated(0), [0, 1]);
+        assert_eq!(repeated(3), [0, 1, 3], "the import reads the column");
     }
 
     #[test]

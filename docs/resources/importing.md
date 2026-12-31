@@ -224,11 +224,11 @@ Halogen still checks each row. The user needs permission to create the record, o
 
 ## Understanding failed rows
 
-A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it.
+A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it. A single quote before a value such as `=1+1` keeps the spreadsheet from running it as a formula, and the import takes the quote off again.
 
 If your database refuses a row or a hook fails on it, the file only says that something went wrong with it. The error goes to your log.
 
-That file repeats the cells of the row. If a column holds private data, blank its cells using :rust[`sensitive`]:go[`Sensitive`]:php[`sensitive`], as the first example does for the phone number. The header stays in the file.
+That file repeats the cells of the row. If a column holds private data, leave it out using :rust[`sensitive`]:go[`Sensitive`]:php[`sensitive`], as the first example does for the phone number. If the import requires that column, your team adds it to the file again.
 
 :::rust
 If the worker stops halfway, the notification offers **Try again**. A second attempt skips the rows that are already written, so none is written twice. If your team cancels an import, those rows stay.
@@ -291,6 +291,6 @@ These methods map a file to your records and control how it's written.
 | Plugin's field | `ImportColumn::related_value` | `NewColumn`, `form.RelatedImporter` | `ImportsValue`, `input` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | `FillOnCreate`, `FillOnCreateFunc` | `fillOnCreate`, `fillOnCreateUsing` | Set a field on created records. |
 | Questions | `options` | `Options` | `options` | Add fields to the dialog. |
-| Private column | `sensitive` | `Sensitive` | `sensitive` | Blank a column in the file of failed rows. |
+| Private column | `sensitive` | `Sensitive` | `sensitive` | Leave a column out of the file of failed rows. |
 | Limits | `max_bytes`, `max_rows`, `chunk_size` | `MaxBytes`, `MaxRows`, `ChunkSize` | `maxBytes`, `maxRows`, `chunkSize` | Limit the file and the size of each job. |
 | Disk | `file_disk` | `FileDisk` | `fileDisk` | Choose where files are stored. |

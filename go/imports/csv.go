@@ -15,6 +15,7 @@ import (
 	utf16 "golang.org/x/text/encoding/unicode"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/csvfile"
 )
 
 // The order breaks a tie.
@@ -49,6 +50,9 @@ func readCSV(data []byte, headerOffset int, limits bind.ImportLimits) ([][]strin
 			continue
 		case len(rows) >= limits.Rows:
 			return nil, &bind.ImportRefusal{Reason: "too_many_rows"}
+		}
+		for i, cell := range row {
+			row[i] = csvfile.Unprotect(cell)
 		}
 		rows = append(rows, row)
 	}
