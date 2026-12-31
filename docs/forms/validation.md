@@ -229,7 +229,7 @@ When your team edits a product, it may keep its own code.
 Also add a unique index to the column. Two people may save the same value at the same moment, and only the database can refuse the second one. The form then shows the error under the field, as if the first save had come earlier.
 :::
 
-An index may also cover something that no field checks, such as two columns together. A save that it refuses changes nothing, and the user reads that another record already has these values.
+An index may also cover something that no field checks, such as two columns together. If it refuses a save, or the restore of a deleted record, nothing changes and the user reads that another record already has these values. In a panel with [tenants](../users/tenancy.md#checking-unique-values), the message only says that nothing was saved, because the other record may belong to another tenant.
 
 You may compare with some of the records only, using :rust[`unique_where`]:go[`UniqueWhere`]:php[`uniqueWhere`]. Here a category can't take the name of a top-level one:
 

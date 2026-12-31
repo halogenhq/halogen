@@ -32,7 +32,7 @@ use crate::resource::writes::{SaveTransactions, takes_files};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
 use crate::table::{ReorderColumn, is_backwards, option_text};
 use crate::trace::Trace;
-use crate::{Notification, RecordAbility, schema};
+use crate::{Notification, RecordAbility, schema, tenancy};
 
 /// What the engine knows of a resource's writes, which `#[halogen::resource]` gathers once per
 /// resource.
@@ -670,7 +670,7 @@ async fn store_or_preview(
     related_files.settle_with(&mut files);
     files.settle(&created).await;
     match created {
-        Err(error) if refusal(&error).is_some() => {
+        Err(error) if asks_again(engine.source(), &error)? => {
             let files = RelatedFiles::of(engine.slug());
             let again = validate(engine, writer, declared, Operation::Create, None, again, &files);
             Err(refused(error, again).await)
@@ -916,7 +916,7 @@ async fn update_or_preview(
     related_files.settle_with(&mut files);
     files.settle(&updated).await;
     match updated {
-        Err(error) if refusal(&error).is_some() => {
+        Err(error) if asks_again(engine.source(), &error)? => {
             let stored = edit.stored_values(&record).await?;
             let (record, files) = (Some((&record, &stored)), RelatedFiles::of(engine.slug()));
             let again = validate(engine, writer, edit.form, Operation::Edit, record, again, &files);
@@ -928,11 +928,22 @@ async fn update_or_preview(
 
 // What the database refused of a write, in the catalog's words.
 fn refusal(error: &laravel::Error) -> Option<&'static str> {
-    if lost_race(error) {
-        Some("resources.taken")
+    if db::is_unique_violation(error) {
+        // The values may be of another tenant's record, which the user knows nothing of.
+        Some(match tenancy::current() {
+            Some(_) => "resources.failed",
+            None => "resources.taken",
+        })
     } else {
         is_too_long(error).then_some("resources.too_long")
     }
+}
+
+// Whether the form's rules may name the field of what the database refused. MariaDB's error 1020 may be of a value that
+// another save took, or of the record itself. It ends the caller's transaction too, where no rule can run and an import
+// tries the row again.
+fn asks_again(source: &dyn RecordSource, error: &laravel::Error) -> laravel::Result<bool> {
+    Ok(refusal(error).is_some() || lost_race(error) && !is_in_transaction(source)?)
 }
 
 // The answer to a write that the database refused, once it has rolled back. The form's rules run `again`, since they name

@@ -332,12 +332,12 @@ it('gives a test the buttons of a toast', function () {
     expect($course->refresh()->trashed())->toBeFalse();
 });
 
-it('says that another record has what a restored one held', function () {
+it('leaves a record in the trash where an index refuses its restore', function () {
     DB::statement('create unique index courses_live_title on courses (title) where deleted_at is null');
     $forge = academy('chief');
     $gone = trashed($forge);
     course($forge);
 
-    postJson("/academy/forge/courses/{$gone->id}/actions/restore")->assertConflict()->assertJsonPath('message', 'Another record already has these values');
+    postJson("/academy/forge/courses/{$gone->id}/actions/restore")->assertConflict()->assertJsonPath('message', 'Something went wrong, so nothing was saved. Try again.');
     expect($gone->refresh()->trashed())->toBeTrue();
 })->skip(fn (): bool => in_array(DB::getDriverName(), ['mysql', 'mariadb'], true), 'MySQL has no index over a part of the rows.');

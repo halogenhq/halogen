@@ -236,21 +236,26 @@ func (r *resource) update(ctx context.Context, record any, w write) error {
 // form's rules run again, since they name the field of a value that another record took after they ran.
 func (r *resource) rejected(ctx context.Context, operation schema.Operation, record any, w write, err error) error {
 	answer := rejection(ctx, err)
-	if answer == nil {
+	// MariaDB's 1020 may be of a value that another save took, or of the record itself. It ends the caller's transaction too,
+	// where no rule can run and an import tries the row again.
+	if answer == nil && (!lostRace(err) || db.InTransaction(ctx)) {
 		return err
 	}
 	if _, invalid := r.validate(ctx, operation, record, w); invalid != nil {
 		return invalid
 	}
 
-	return answer
+	return cmp.Or(answer, err)
 }
 
 // rejection is a 409 that says what the database refused of a write, or nil for another error.
 func rejection(ctx context.Context, err error) error {
-	message := ""
-	if failed, ok := errors.AsType[*db.QueryError](err); lostRace(err) {
-		message = "resources.taken"
+	message := "resources.taken"
+	if failed, ok := errors.AsType[*db.QueryError](err); db.IsUniqueViolation(err) {
+		if _, inTenant := tenantOf(ctx); inTenant {
+			// The values may be of another tenant's record, which the user knows nothing of.
+			message = "resources.failed"
+		}
 	} else if ok && slices.Contains([]string{"22001", "22003", "1406", "1264"}, failed.Code) {
 		// SQLSTATE's codes and MySQL's errors of a text past its column's length and a number past its range.
 		message = "resources.too_long"

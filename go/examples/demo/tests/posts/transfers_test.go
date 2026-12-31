@@ -177,7 +177,7 @@ func TestARowThatMeetsADeadlockIsWrittenOnAnotherTry(t *testing.T) {
 	waits := true
 	client := tests.New(t, sheetTags(func(name string) error {
 		if name == "Zig" && waits {
-			return &db.QueryError{SQL: "insert", Err: errors.New("deadlock detected"), Failure: db.Deadlock}
+			return &db.QueryError{SQL: "insert", Code: "1020", Err: errors.New("record has changed since last read"), Failure: db.Deadlock}
 		}
 
 		return nil

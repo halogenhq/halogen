@@ -49,10 +49,27 @@ it("names the field of a value that another save took after the form's rules ran
     postJson('/workshop/repairs', ['title' => 'Lamp', 'stage' => 'waiting', 'code' => 'K-1'])->assertUnprocessable()->assertJsonValidationErrorFor('code');
 });
 
+function refusal(string $state, int $error): QueryException
+{
+    $refused = new PDOException('refused');
+    $refused->errorInfo = [$state, $error, 'refused'];
+    (new ReflectionProperty(Exception::class, 'code'))->setValue($refused, $state);
+
+    return new QueryException('testing', 'insert', [], $refused);
+}
+
+it("reads MariaDB's changed record as a taken value only where a rule finds the value", function () {
+    actingAs(user('admin', 'admin@example.com'));
+    Repair::creating(fn () => throw refusal('HY000', 1020));
+    $create = fn () => postJson('/workshop/repairs', ['title' => 'Lamp', 'stage' => 'waiting', 'code' => 'K-1']);
+
+    $create()->assertServerError();
+    Event::listen(TransactionRolledBack::class, fn () => Repair::withoutEvents(fn () => repair(['code' => 'K-1'])));
+    $create()->assertUnprocessable()->assertJsonValidationErrorFor('code');
+});
+
 it('says that a value is past what its column holds', function () {
-    $refused = new PDOException('value too long');
-    (new ReflectionProperty(Exception::class, 'code'))->setValue($refused, '22001');
-    Repair::creating(fn () => throw new QueryException('testing', 'insert', [], $refused));
+    Repair::creating(fn () => throw refusal('22001', 0));
 
     postJson('/workshop/repairs', ['title' => 'Lamp', 'stage' => 'waiting'])->assertConflict()->assertJsonPath('message', 'One of the values is too long or too large to save');
 });

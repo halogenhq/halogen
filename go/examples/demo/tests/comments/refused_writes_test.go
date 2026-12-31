@@ -157,6 +157,16 @@ func TestAWriteNamesTheFieldOfAValueThatAnotherSaveTookAfterItsRulesRan(t *testi
 		AssertUnprocessable().AssertInvalid("author_name")
 }
 
+func TestAWriteReadsMariaDBsChangedRecordAsNoTakenValue(t *testing.T) {
+	client, comments := indexed(t, func(context.Context) error {
+		return &db.QueryError{Code: "1020", Failure: db.Deadlock, Err: errors.New("record has changed since last read")}
+	})
+	editor := tests.As(t, client, models.RoleEditor)
+
+	editor.From("/fixture/comments").WithoutRedirects().PostJSON("/fixture/comments", reader(comments[0].PostID, "grace", "grace@example.com")).AssertFound()
+	halogentest.AssertNotified(t, editor.Get("/fixture/comments").AssertOK(), schema.StatusDanger, "Something went wrong, so nothing was saved. Try again.")
+}
+
 func TestAWriteSaysThatAValueIsPastWhatItsColumnHolds(t *testing.T) {
 	client, comments := indexed(t, func(context.Context) error {
 		return &db.QueryError{Code: "22001", Err: errors.New("value too long")}

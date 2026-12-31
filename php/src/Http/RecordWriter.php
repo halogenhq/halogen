@@ -37,6 +37,7 @@ use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Tree;
+use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
@@ -68,6 +69,7 @@ final readonly class RecordWriter
         private ActivityRecorder $log,
         private RelatedItems $items,
         private RelatedFields $related,
+        private CurrentTenant $current,
     ) {}
 
     /**
@@ -341,15 +343,17 @@ final readonly class RecordWriter
             return StoredRecord::connection($resource, $record)->transaction($write);
         } catch (QueryException $refused) {
             $message = match (true) {
-                // MariaDB refuses a key newer than the transaction's snapshot with its error 1020, not as a duplicate.
-                $refused instanceof UniqueConstraintViolationException, ($refused->errorInfo[1] ?? null) === 1020 => 'resources.taken',
+                // The values may be of another tenant's record, which the user knows nothing of.
+                $refused instanceof UniqueConstraintViolationException => $this->current->get() === null ? 'resources.taken' : 'resources.failed',
                 // SQLSTATE's codes of a text past its column's length and a number past its range.
                 in_array((string) $refused->getCode(), ['22001', '22003'], true) => 'resources.too_long',
+                // MariaDB's error for a row newer than the transaction's snapshot, be it one with the same value or the record itself.
+                ($refused->errorInfo[1] ?? null) === 1020 => null,
                 default => throw $refused,
             };
             $validate === null || $validate();
 
-            throw new ConflictHttpException(Catalog::current()->message($message), $refused);
+            throw $message === null ? $refused : new ConflictHttpException(Catalog::current()->message($message), $refused);
         }
     }
 
