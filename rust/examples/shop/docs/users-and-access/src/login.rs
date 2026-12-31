@@ -160,6 +160,40 @@ pub mod check_request_credentials {
     //#endregion users-and-access/login/customize-auth-pages-4
 }
 
+pub mod lowercase_address {
+    //#region users-and-access/login/lowercase
+    use halogen::accounts::{Login, LoginFields};
+    use halogen::form::Form;
+    use serde_json::Value;
+
+    use crate::models::User;
+
+    pub struct TeamLogin;
+
+    impl Login for TeamLogin {
+        type User = User;
+        type Data = ();
+
+        fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
+            let LoginFields {
+                login,
+                password,
+                remember,
+                ..
+            } = fields;
+            form.components((
+                login.dehydrate_state_with(|email| match email {
+                    Value::String(email) => Value::String(email.to_lowercase()),
+                    other => other,
+                }),
+                password,
+                remember,
+            ))
+        }
+    }
+    //#endregion users-and-access/login/lowercase
+}
+
 pub mod collect_extra_input {
     //#region users-and-access/login/customize-auth-pages-5
     use halogen::Input;

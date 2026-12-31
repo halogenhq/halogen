@@ -40,7 +40,7 @@ The database needs a password, so give the account a random one that you show to
 3. Send the invitation.
 4. Return the user.
 
-Save the email address in lowercase, so that `Ana@Example.com` and `ana@example.com` are one account.
+Save the email address in lowercase, so that `Ana@Example.com` and `ana@example.com` are one account. Then [ignore capitals on the login page](login.md#lowercase-login) as well, so that a colleague can type either one.
 
 :rust[If the email can't be queued, the account shouldn't stay either. Use a [transaction](../resources/lifecycle-hooks.md#rolling-back-a-failed-write) for both.]:go[If the email can't be queued, the account shouldn't stay either. Use a [transaction](../resources/lifecycle-hooks.md#rolling-back-a-failed-write) for both.]:php[Halogen runs this method in a transaction, so the account isn't saved if your code fails.]
 
