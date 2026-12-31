@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, readonly, ref, type HTMLAttributes } from 'vue';
+import { computed, provide, readonly, ref, type HTMLAttributes } from 'vue';
 import { cn } from '@/lib/cn';
 import { useIsMobile } from '@/lib/use-mobile';
 import { SIDEBAR_CONTEXT } from './context';
@@ -8,7 +8,6 @@ const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = '16rem';
 const SIDEBAR_WIDTH_ICON = '3rem';
-const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 
 const {
     defaultOpen = true,
@@ -44,16 +43,6 @@ function toggleSidebar() {
         setOpen(!open.value);
     }
 }
-
-function onKeyDown(event: KeyboardEvent) {
-    if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        toggleSidebar();
-    }
-}
-
-onMounted(() => window.addEventListener('keydown', onKeyDown));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 
 provide(SIDEBAR_CONTEXT, {
     state,

@@ -16,7 +16,7 @@
                         "name": "title",
                         "label": "Title",
                         "required": true,
-                        "helperTextHtml": "Read <a href=\"https://theforge.test/style\" rel=\"noopener noreferrer nofollow\">the style guide</a>.",
+                        "helperTextHtml": "Read <a href=\"https://theforge.test/style\" rel=\"noopener noreferrer\">the style guide</a>.",
                         "hintHtml": "Starts with <code>https://</code>",
                         "hintColor": "warning",
                         "hintIcon": "info",

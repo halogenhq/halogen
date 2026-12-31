@@ -44,7 +44,7 @@ mod tests {
     fn markdown_renders() {
         assert_eq!(
             render("**Cut** the [intro](https://example.com)?"),
-            "<p><strong>Cut</strong> the <a href=\"https://example.com\" rel=\"noopener noreferrer nofollow\">intro</a>?</p>\n"
+            "<p><strong>Cut</strong> the <a href=\"https://example.com\" rel=\"noopener noreferrer\">intro</a>?</p>\n"
         );
     }
 }

@@ -30,7 +30,7 @@ func TestHTMLKeepsOnlyWhatTheEditorWrites(t *testing.T) {
 	for given, want := range map[string]string{
 		`<p>Hi<script>alert(1)</script></p><img src="x.png" onerror="alert(1)"><style>p{}</style>`:                    `<p>Hi</p><img src="x.png">`,
 		`<h2 style="text-align: center; position: fixed" onclick="x()">Title</h2>`:                                    `<h2 style="text-align:center">Title</h2>`,
-		`<p><a href="javascript:alert(1)" target="_top">a</a> <a href="https://halogen.rs" target="_blank">b</a></p>`: `<p><a rel="noopener noreferrer nofollow">a</a> <a href="https://halogen.rs" target="_blank" rel="noopener noreferrer nofollow">b</a></p>`,
+		`<p><a href="javascript:alert(1)" target="_top">a</a> <a href="https://halogen.rs" target="_blank">b</a></p>`: `<p><a rel="noopener noreferrer">a</a> <a href="https://halogen.rs" target="_blank" rel="noopener noreferrer">b</a></p>`,
 		`<p><strong>a</strong><em>b</em><u>c</u><s>d</s><sub>e</sub><sup>f</sup><code>g</code></p>`:                   `<p><strong>a</strong><em>b</em><u>c</u><s>d</s><sub>e</sub><sup>f</sup><code>g</code></p>`,
 		`<iframe src="https://evil.test"></iframe><p data-x="1" class="y">z</p>`:                                      `<p>z</p>`,
 		`<table onmouseover="steal()" class="wide"><tbody><tr><th colspan="2" style="background: url(x)">Measure</th></tr><tr><td data-secret="1">p50</td><td><mark data-color="red" style="background: red">18 ms</mark></td></tr></tbody></table>`: `<table><tbody><tr><th colspan="2">Measure</th></tr><tr><td>p50</td><td><mark>18 ms</mark></td></tr></tbody></table>`,
@@ -74,7 +74,7 @@ func TestHTMLThatTheEditorWroteComesOutAsItWas(t *testing.T) {
 		`<h1>a</h1><blockquote><p>b</p><blockquote><p>c</p></blockquote></blockquote>`,
 		`<ul><li><p>a</p><ol start="3"><li><p>b</p></li></ol></li></ul>`,
 		"<pre><code>a &lt; b\n\n  c</code></pre>",
-		`<p><a href="/a?b=1&amp;c=2" rel="noopener noreferrer nofollow"><strong><em><u><s>a</s></u></em></strong></a><sub>b</sub><sup>c</sup></p>`,
+		`<p><a href="/a?b=1&amp;c=2" rel="noopener noreferrer"><strong><em><u><s>a</s></u></em></strong></a><sub>b</sub><sup>c</sup></p>`,
 		`<p>a<img src="/a.png" alt="A &amp; &quot;B&quot;" width="10" height="20">b</p>`,
 		`<table style="min-width:50px"><colgroup><col style="min-width:25px"><col style="width:25px"></colgroup><tbody><tr><th colspan="1" rowspan="1"><p>a</p></th><td colspan="1" rowspan="1" colwidth="25"><p>b</p></td></tr></tbody></table>`,
 		`<details><summary>a</summary><div data-type="detailsContent"><p>b</p><details><summary>c</summary><div data-type="detailsContent"><p>d</p></div></details></div></details>`,
@@ -91,7 +91,7 @@ func TestHTMLThatTheEditorWroteComesOutAsItWas(t *testing.T) {
 func TestHTMLKeepsTheNodesTheRulesDeclare(t *testing.T) {
 	rules := &Rules{Colors: []string{"brand"}, Schemes: []string{"ftp"}, Blocks: []Block{card{}}, Mentions: true, MergeTags: []string{"first_name"}}
 	for given, want := range map[string]string{
-		`<p><span data-color="brand" style="color: light-dark(#0369a1, #7dd3fc); position: fixed">a</span><span data-color="red">b</span><a href="ftp://files.test/a">c</a></p>`: `<p><span data-color="brand" style="color:light-dark(#0369a1, #7dd3fc)">a</span><span>b</span><a href="ftp://files.test/a" rel="noopener noreferrer nofollow">c</a></p>`,
+		`<p><span data-color="brand" style="color: light-dark(#0369a1, #7dd3fc); position: fixed">a</span><span data-color="red">b</span><a href="ftp://files.test/a">c</a></p>`: `<p><span data-color="brand" style="color:light-dark(#0369a1, #7dd3fc)">a</span><span>b</span><a href="ftp://files.test/a" rel="noopener noreferrer">c</a></p>`,
 		`<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:7,&quot;x&quot;:1}"></div>`:                                                      `<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:7}"></div>`,
 		`<div data-type="customBlock" data-id="poll" data-config="{}"><p>gone</p></div><p>kept</p>`:                                                                              `<p>kept</p>`,
 		`<div data-config="{}"><p>gone</p></div>`: ``,

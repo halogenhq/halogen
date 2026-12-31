@@ -30,7 +30,7 @@ function saved(string $programme): ?string
 
 it('stores the content without what could run in it', function () {
     expect(saved('<p onclick="steal()">Read <strong>this</strong>.</p><script>steal()</script><iframe src="https://evil.test"></iframe><p><a href="javascript:steal()">Win</a></p>'))
-        ->toBe('<p>Read <strong>this</strong>.</p><p><a rel="noopener noreferrer nofollow">Win</a></p>')
+        ->toBe('<p>Read <strong>this</strong>.</p><p><a rel="noopener noreferrer">Win</a></p>')
         ->and(saved('<p>  </p>'))->toBe('');
 });
 

@@ -379,7 +379,12 @@ export function editorExtensions(
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3, 4, 5, 6] },
-            link: { openOnClick: false, protocols: ['mailto', 'tel', ...settings.linkProtocols] },
+            link: {
+                openOnClick: false,
+                protocols: ['mailto', 'tel', ...settings.linkProtocols],
+                // As the server writes it.
+                HTMLAttributes: { rel: 'noopener noreferrer' },
+            },
             ...(settings.collaborative ? { undoRedo: false as const } : {}),
         }),
         Subscript,
