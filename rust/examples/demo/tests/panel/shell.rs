@@ -50,9 +50,9 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
         .collect();
     assert!(
         scripts.iter().all(|tag| [
-            "type=\"module\" src=",
+            "type=\"module\" data-cfasync=\"false\" src=",
             "type=\"application/json\"",
-            "type=\"importmap\""
+            "type=\"importmap\" data-cfasync=\"false\""
         ]
         .iter()
         .any(|kind| tag.contains(kind))),
@@ -239,7 +239,7 @@ async fn the_first_page_preloads_its_chunks_beside_the_bundle(app: Application) 
         .assert_ok()
         .text();
     let preload = format!(r#"<link rel="modulepreload" href="http://localhost/vendor/halogen-react/{list}""#);
-    let script = html.find(r#"<script type="module" src="#).expect("the bundle");
+    let script = html.find(r#"<script type="module" data-cfasync="false" src="#).expect("the bundle");
     assert!(html.find(&preload).is_some_and(|at| at < script), "{html}");
     // Vite names a chunk by its content, so it needs no `?id=` to be cached for good.
     assert!(!html.contains(&format!("{list}?id=")), "{html}");

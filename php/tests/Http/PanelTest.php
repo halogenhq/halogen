@@ -58,7 +58,8 @@ it("sends a strict policy with a nonce of the response's own, which the page's t
 
         preg_match_all('/<(?:script(?! data-page)|link rel="(?:modulepreload|prefetch)")[^>]*>/', (string) $response->getContent(), $tags);
         expect(count($tags[0]))->toBeGreaterThan(3)
-            ->and(array_filter($tags[0], fn (string $tag): bool => ! str_contains($tag, " nonce=\"{$nonce}\"")))->toBe([]);
+            ->and(array_filter($tags[0], fn (string $tag): bool => ! str_contains($tag, " nonce=\"{$nonce}\"")))->toBe([])
+            ->and((string) $response->getContent())->toContain('<script type="module" data-cfasync="false" src="');
     }
 
     expect($nonces[0] === $nonces[1])->toBeFalse();
