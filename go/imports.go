@@ -443,11 +443,14 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			continue
 		}
 		if column.Related != nil && value.Kind() == '"' {
-			key, found, err := r.relatedKey(ctx, column, value)
+			key, matched, err := r.relatedKey(ctx, column, value)
+			if several, ok := errors.AsType[*severalMatch](err); ok {
+				return false, p.trans(ctx, "imports.row.several_match", map[string]string{"column": run.Header[at], "value": several.title}), nil
+			}
 			if err != nil {
 				return false, "", err
 			}
-			if !found {
+			if !matched {
 				return false, p.trans(ctx, "imports.row.no_match", map[string]string{"column": run.Header[at], "value": cells[at]}), nil
 			}
 			value = key
@@ -478,10 +481,15 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	var reason string
 	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
 		reading, span := newTrace(r, "import").span(ctx, "query")
-		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(1).Get(reading)
+		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(2).Get(reading)
 		span.End()
 		if err != nil {
 			return err
+		}
+		if len(found) > 1 {
+			reason = p.trans(ctx, "imports.row.several_records", nil)
+
+			return nil
 		}
 		var record any
 		if len(found) > 0 {
@@ -600,6 +608,12 @@ func holdsNothing(value any) bool {
 	return !held.IsValid() || held.Kind() == reflect.Pointer && held.IsNil() || held.Kind() == reflect.String && held.Len() == 0
 }
 
+type severalMatch struct{ title string }
+
+func (e *severalMatch) Error() string {
+	return fmt.Sprintf("halogen: several related records have the title %q", e.title)
+}
+
 func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
 	var title string
 	if err := json.Unmarshal(value, &title); err != nil {
@@ -620,10 +634,13 @@ func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, val
 		if scoped != nil {
 			keys, err = scoped.keysByTitle(ctx, related.Title, related.Key, title)
 		} else {
-			keys, err = db.Table(related.Table).Where(related.Title, "=", title).Limit(1).Pluck[any](ctx, related.Key)
+			keys, err = db.Table(related.Table).Where(related.Title, "=", title).Limit(2).Pluck[any](ctx, related.Key)
 		}
 		if err != nil {
 			return nil, false, err
+		}
+		if len(keys) > 1 {
+			return nil, false, &severalMatch{title: title}
 		}
 		if len(keys) > 0 {
 			key := keys[0]
@@ -639,7 +656,7 @@ func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, val
 }
 
 func (r *resource) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {
-	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck(ctx, key)
+	return r.scoped(ctx).Where(title, "=", value).Limit(2).Pluck(ctx, key)
 }
 
 func (r *resource) rowReason(ctx context.Context, p *panel, err error) (string, bool) {

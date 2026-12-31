@@ -621,6 +621,8 @@
     "imports.not_resumed.body": "Tệp không còn được giữ. Nhập lại tệp.",
     "imports.failures.error": "Lỗi",
     "imports.row.no_match": "Không có bản ghi nào khớp \":value\" trong cột :column",
+    "imports.row.several_match": "Nhiều bản ghi khớp \":value\" trong cột :column",
+    "imports.row.several_records": "Nhiều bản ghi khớp dòng này",
     "imports.row.forbidden": "Bạn không được sửa bản ghi này",
     "imports.row.not_found": "Bản ghi không còn tồn tại",
     "imports.row.no_record": "Không có bản ghi khớp dòng này. Không thêm bản ghi mới ở đây được.",

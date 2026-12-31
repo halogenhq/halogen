@@ -116,7 +116,7 @@ If the file starts with a title or a note, skip those rows using :rust[`header_o
 
 ## Updating existing records
 
-By default, each row creates a record. To update the records you have, name a column that identifies them using :rust[`resolve_record`]:go[`ResolveRecord`]:php[`resolveRecord`]. In the first example, a row with a known email updates that customer, and any other row creates one.
+By default, each row creates a record. To update the records you have, name a column that identifies them using :rust[`resolve_record`]:go[`ResolveRecord`]:php[`resolveRecord`]. In the first example, a row with a known email updates that customer, and any other row creates one. If several records have the same value, the row fails.
 
 :::warning
 Add a unique index to that column. Without it, two rows that run at the same time could create the same customer twice:php[ if your cache store has no locks].
@@ -148,7 +148,7 @@ A spreadsheet has the name of a category, but the product stores its key. :rust[
 
 ::include[../../php/examples/shop/docs/app/Imports/Categories/ProductResource.php#resources/importing/relationship]{meta='title="app/Admin/ProductResource.php"'}
 
-The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, the row fails. In this example, :rust[`fallback`]:go[`Fallback`]:php[`fallback`] uses the "Uncategorized" category instead.
+The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, or several do, the row fails. In this example, :rust[`fallback`]:go[`Fallback`]:php[`fallback`] uses the "Uncategorized" category when none has it.
 
 ### Filling a field that stores its own value
 

@@ -254,6 +254,32 @@ async fn a_partners_section_that_the_magazine_lacks_files_the_article_under_news
 }
 
 #[laravel::test]
+async fn a_row_whose_original_url_two_posts_have_updates_neither(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let url = "https://partner.example/twice";
+    for _ in 0..2 {
+        create!(Post::factory() { title: "Filed twice", canonical_url: url })
+            .recycle(&forge)
+            .await?;
+    }
+
+    let imported = app
+        .halogen()
+        .tenant(&forge)
+        .import_row::<PostResource>(
+            &editor,
+            [("Title", "Renamed"), ("Original URL", url)],
+            ImportMapping::new(),
+        )
+        .await?;
+
+    assert_eq!(imported, ImportOutcome::Failed("Several records match this row".into()));
+    assert!(syndicated(url).await?.iter().all(|post| post.title == "Filed twice"));
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
     app: Application,
 ) -> laravel::Result<()> {
