@@ -61,6 +61,11 @@ pub struct TableQuery {
     pub date: Option<String>,
 }
 
+// A query string's text without the space around it and the NULs that PostgreSQL takes in no text.
+pub(crate) fn asked_text(text: &str) -> String {
+    text.replace('\0', "").trim().to_owned()
+}
+
 impl TableQuery {
     /// Reads a table's query from a query string without its `?`, ignoring empty values and unknown keys.
     pub fn parse(query: &str) -> Self {
@@ -78,7 +83,8 @@ impl TableQuery {
         let mut table = Self::default();
         let mut is_whole = true;
         for (key, value) in form_urlencoded::parse(query.as_bytes()) {
-            let value = value.trim();
+            let value = asked_text(&value);
+            let value = value.as_str();
             if value.is_empty() {
                 continue;
             }
@@ -220,6 +226,14 @@ mod tests {
         assert_eq!(query.date.as_deref(), Some("2026-12-24"));
         let unknown = TableQuery::parse("calendar=year&date=someday");
         assert_eq!((unknown.calendar, unknown.date), (None, None));
+    }
+
+    #[test]
+    fn a_nul_goes_from_every_text() {
+        let query = TableQuery::parse("search=%00ru%00st%00&search_columns[title]=no%00te&filter[words]=%00");
+        assert_eq!(query.search.as_deref(), Some("rust"));
+        assert_eq!(query.search_columns["title"], "note");
+        assert!(query.filters.is_empty());
     }
 
     #[test]

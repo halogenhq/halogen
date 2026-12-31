@@ -7902,7 +7902,7 @@
             ]
         },
         "QueryOperator": {
-            "description": "An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,\nwhich keeps the records that the operator doesn't.",
+            "description": "An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,\nwhich keeps the records that the operator doesn't. A record without a value is one of them for the\ninverse of `contains`, `starts_with`, `ends_with`, `equals` and `is`, and not for the others'.",
             "oneOf": [
                 {
                     "const": "contains",

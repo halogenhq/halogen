@@ -332,7 +332,7 @@ trait HasRules
 
         return $a !== null && $b !== null
             ? $a->isEqualTo($b)
-            : $isNumber === $besideNumber && Condition::equals($own, $other);
+            : $isNumber === $besideNumber && Condition::equals($field->comparable($own), $beside === null ? $other : $beside->comparable($other));
     }
 
     private static function decimal(mixed $value): ?BigDecimal

@@ -14,6 +14,7 @@ use Docs\Users\Company;
 use Docs\Users\Factors;
 use Docs\Users\Login\Acknowledge;
 use Docs\Users\Login\Arrange;
+use Docs\Users\Login\Lowercase;
 use Docs\Users\Login\Network;
 use Docs\Users\PasswordReset;
 use Docs\Users\Profile;
@@ -96,6 +97,15 @@ it('logs in from the networks of the shop alone', function () {
 
     postJson('/admin/login', $input)->assertJsonValidationErrors(['email' => 'Log in from the office or the warehouse.']);
     withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])->post('/admin/login', $input)->assertRedirect('/admin');
+});
+
+it('logs in with the address in any case', function () {
+    ServesPanel::serve(ServesPanel::panel()->login(Lowercase\TeamLogin::class));
+    $staff = member(Role::Staff);
+
+    postJson('/admin/login', ['email' => '', 'password' => 'password'])->assertJsonValidationErrors('email');
+    post('/admin/login', ['email' => strtoupper($staff->email), 'password' => 'password'])->assertRedirect('/admin');
+    assertAuthenticatedAs($staff);
 });
 
 it('takes as long to refuse an unknown address', function () {

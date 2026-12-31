@@ -232,6 +232,9 @@ it('compares the days of dates that have a time behind them', function (Closure 
     [fn (DateTimePicker $field) => $field->after($booking->closes_at), '2026-03-20T18:00:00Z', false],
     [fn (DateTimePicker $field) => $field->before($booking->closes_at), '2026-03-20', false],
     [fn (DateTimePicker $field) => $field->before($booking->closes_at), '2026-03-19', true],
+    [fn (DateTimePicker $field) => $field->same($booking->closes_at), '2026-03-20', true],
+    [fn (DateTimePicker $field) => $field->different($booking->closes_at), '2026-03-20', false],
+    [fn (DateTimePicker $field) => $field->different($booking->closes_at), '2026-03-21', true],
 ]);
 
 it('takes a range that ends on the day it starts, whatever the time behind either', function () use ($booking) {

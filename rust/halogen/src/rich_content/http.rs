@@ -7,6 +7,7 @@ use crate::form::options::operation_of;
 use crate::form::{Field, field_of_page};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
+use crate::resource::asked_text;
 use crate::schema::{RichEditorBlockForm, RichEditorBlockPreview, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
@@ -57,7 +58,7 @@ pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
     panel.authorize_offered(&user, &**related).await?;
     let term = form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .find(|(key, _)| key == "search")
-        .map(|(_, value)| value.trim().to_owned())
+        .map(|(_, value)| asked_text(&value))
         .filter(|value| !value.is_empty());
     let mut options = search.options.clone();
     options.set_search(term.as_deref());

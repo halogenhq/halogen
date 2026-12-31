@@ -130,7 +130,7 @@ The query builder lets a user combine rules. Each rule has a number, a `constrai
 filter[builder][0][constraint]=total&filter[builder][0][operator]=is_min&filter[builder][0][value]=100
 ```
 
-To turn a rule around, add `.inverse` to its operator. All rules must match. For alternatives, use an `or` rule, as in `filter[builder][0][or][1][0][constraint]`. The first number is the rule, the second the alternative, and the third a rule inside it.
+To turn a rule around, add `.inverse` to its operator. The inverse of `contains`, `starts_with`, `ends_with`, `equals` and `is` also keeps the records without a value, and the others leave them out. All rules must match. For alternatives, use an `or` rule, as in `filter[builder][0][or][1][0][constraint]`. The first number is the rule, the second the alternative, and the third a rule inside it.
 
 A builder accepts up to 100 rules, five levels deep.
 

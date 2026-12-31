@@ -147,6 +147,14 @@ return [
             ->validationMessage(RuleKind::Unique, 'A top-level category has this :attribute.'),
         // #endregion forms/validation/4
     ]),
+    'forms/validation/unique-outside-trash' => Form::make([
+        // #region forms/validation/unique-outside-trash
+        TextInput::make($product->sku)
+            ->label('SKU')
+            ->required()
+            ->uniqueWhere(fn (Builder $query) => $query->whereNull('deleted_at')),
+        // #endregion forms/validation/unique-outside-trash
+    ]),
     'forms/validation/unique-in' => Form::make([
         // #region forms/validation/unique-in
         TextInput::make($customer->email)->email()->uniqueIn(new Columns(User::class)->email),

@@ -100,7 +100,7 @@ final readonly class FormRules
         $sent = array_intersect_key($sent, $fields);
         foreach ($fields as $name => $field) {
             if ($field instanceof KeyValue && isset($sent[$name])) {
-                $sent[$name] = $field->withHeld($sent[$name], $kept);
+                $sent[$name] = $field->withHeld($sent[$name], $isStored ? [$stored] : $kept);
             }
         }
         $translations = Translations::current();
@@ -205,7 +205,7 @@ final readonly class FormRules
                 if (! $field->isDistinct || ! isset($set->rules[$at.$name])) {
                     continue;
                 }
-                $held = self::held($values[$name] ?? null);
+                $held = self::held($field->comparable($values[$name] ?? null));
                 if (array_intersect($held, $earlier[$inner.$name] ?? []) !== []) {
                     $set->rules[$at.$name][] = $field->refuseRepeated(...);
                 }

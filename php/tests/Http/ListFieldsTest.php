@@ -8,6 +8,7 @@ use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
+use Halogen\Form\KeyValue;
 use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
@@ -22,6 +23,7 @@ use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
 use Halogen\Tests\Fixtures\Festival\Slot;
 use Halogen\Tests\Fixtures\Festival\Speaker;
+use Halogen\Tests\Fixtures\Festival\Terms;
 use Halogen\Tests\Fixtures\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -146,6 +148,28 @@ describe('items in a column', function () {
         switchTo(user('admin', 'admin@example.com'));
         patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
         expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 950]]);
+    });
+
+    it('keeps a number and its text apart in the pairs of two items', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    Repeater::make($festival->contracts, Terms::class, fn (Columns $terms): array => [TextInput::make($terms->party), KeyValue::make($terms->details)]),
+                ]);
+            }
+        });
+        $contracts = [['party' => 'Ada', 'details' => ['fee' => 950, 'floor' => 2]], ['party' => 'Grace', 'details' => ['fee' => '950']]];
+        $festival = festival(['contracts' => $contracts]);
+
+        patchJson("/festival/festivals/{$festival->id}", ['title' => 'Autumn', 'contracts' => $contracts])->assertValid()->assertRedirect();
+        expect($festival->refresh()->contracts)->toBe($contracts);
+
+        $contracts[0]['details'] = ['fee' => '900', 'floor' => '2'];
+        patchJson("/festival/festivals/{$festival->id}", ['title' => 'Autumn', 'contracts' => $contracts])->assertValid()->assertRedirect();
+        expect(data_get($festival->refresh()->contracts, '0.details'))->toBe(['fee' => '900', 'floor' => 2]);
     });
 
     it('searches the select of an item that finds its options, of two on one column', function () {

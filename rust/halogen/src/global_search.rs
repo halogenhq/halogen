@@ -68,7 +68,7 @@ use crate::action::{UrlAction, UrlActionSpec};
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, asked_text};
 use crate::schema::{self, GlobalSearchResultGroup};
 use crate::table::TableSpec;
 use crate::url::is_safe_url;
@@ -414,7 +414,7 @@ const MAX_LENGTH: usize = 1_000;
 pub(crate) fn search_term(query: &str) -> String {
     form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "search")
-        .map(|(_, value)| value.trim().chars().take(MAX_LENGTH).collect::<String>())
+        .map(|(_, value)| asked_text(&value).chars().take(MAX_LENGTH).collect::<String>())
         .map(|search| search.trim_end().to_owned())
         .unwrap_or_default()
 }
