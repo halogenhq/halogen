@@ -19,6 +19,13 @@ const (
 
 var calendarViews = []schema.CalendarView{schema.CalendarViewMonth, schema.CalendarViewWeek, schema.CalendarViewDay, schema.CalendarViewAgenda}
 
+// AskedText returns a query string's text without the space around it and what
+// PostgreSQL takes in no text: a NUL, and bytes that aren't UTF-8, each run of
+// which turns into the replacement character.
+func AskedText(text string) string {
+	return strings.TrimSpace(strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\x00", ""))
+}
+
 // ParseQuery returns the list's query that rawQuery, a query string without
 // its ?, asks of table, as contract/v1/query.schema.json reads it: search,
 // which the table's searchable columns take; search_columns[name], the
@@ -53,7 +60,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		// An empty group= opens the list ungrouped, past its default group.
 		setsGroup = setsGroup || key == "group"
 		value, err := url.QueryUnescape(escapedValue)
-		if value = strings.TrimSpace(value); err != nil || value == "" {
+		if value = AskedText(value); err != nil || value == "" {
 			continue
 		}
 		switch key {

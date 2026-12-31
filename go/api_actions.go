@@ -264,7 +264,7 @@ func (p *panel) apiSearch(r *web.Request) *web.Response {
 	if _, err := rate.Attempt(r, key, apiSearchLimit); err != nil {
 		return web.Fail(err)
 	}
-	text := strings.TrimSpace(r.URL.Query().Get("search"))
+	text := bind.AskedText(r.URL.Query().Get("search"))
 	if chars := []rune(text); len(chars) > 1000 {
 		text = strings.TrimSpace(string(chars[:1000]))
 	}
