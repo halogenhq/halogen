@@ -161,7 +161,7 @@ Workbooks need the crate's `xlsx` feature, which is on by default.
 Workbooks need OpenSpout 5.20.2 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout:^5.20.2
+composer require openspout/openspout:^5.21
 ```
 
 Halogen refuses an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
