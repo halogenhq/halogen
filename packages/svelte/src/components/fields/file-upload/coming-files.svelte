@@ -15,7 +15,7 @@
         onDismiss,
     }: {
         editing: Editing[];
-        pending: PendingUpload[];
+        pending: readonly PendingUpload[];
         layout: string;
         onDismiss: (file: PendingUpload) => void;
     } = $props();

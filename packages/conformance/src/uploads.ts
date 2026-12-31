@@ -120,6 +120,88 @@ export function runUploads({ mount }: UploadsOptions): void {
             ]);
         });
 
+        describe('in a list, whose items move and go while it uploads', () => {
+            const speakers = {
+                component: 'Repeater',
+                default: [],
+                columns: {},
+                itemLabel: 'name',
+                children: [
+                    { component: 'TextInput', name: 'name', label: 'Name', required: false },
+                    { ...upload, name: 'photo', label: 'Photo', required: false },
+                ],
+            };
+            const [ada, grace] = [
+                { name: 'Ada', photo: null },
+                { name: 'Grace', photo: null },
+            ];
+            const uploading = async (name: string) => {
+                const release = hold();
+                await form.field(speakers, [ada, grace]);
+                const item = await get('group', name);
+                await waitFor(() => expect(item.querySelector('input[type="file"]')).toBeTruthy());
+                const file = image('photo.png');
+                fireEvent.change(item.querySelector('input[type="file"]')!, { target: { files: [file] } });
+                await within(item).findByRole('progressbar', { name: 'Uploading photo.png' });
+                await waitFor(() => expect(sent()).toHaveLength(1));
+                return release;
+            };
+
+            it('gives the file to the item that it was chosen for, wherever that is by then', async () => {
+                const release = await uploading('Grace');
+                await click(await get('button', 'Move Grace up'));
+                const item = within(await get('group', 'Grace'));
+                await item.findByRole('progressbar', { name: 'Uploading photo.png' });
+                await release();
+                await item.findByText('photo.png');
+                expect(await form.written()).toEqual([{ ...grace, photo: 't-photo.png' }, ada]);
+            });
+
+            it('stops the upload of an item that is deleted, and gives its file to no other', async () => {
+                const release = await uploading('Ada');
+                await click(await get('button', 'Delete Ada'));
+                await waitFor(() => expect(screen.queryByRole('group', { name: 'Ada' })).toBeNull());
+                expect(sent()[0].signal?.aborted).toBe(true);
+                expect(screen.queryByRole('progressbar')).toBeNull();
+                await release();
+                expect(await form.written()).toEqual([grace]);
+            });
+        });
+
+        it('goes on uploading while another step of a wizard shows, and shows its files on the way back', async () => {
+            const release = hold();
+            const slides = {
+                ...files,
+                name: 'slides',
+                label: 'Slides',
+                required: false,
+                appendFiles: true,
+                maxSize: 1,
+            };
+            const body = { component: 'TextInput', name: 'body', label: 'Body', required: false };
+            const steps = [
+                { component: 'Step', key: 'files', label: 'Files', children: [slides] },
+                { component: 'Step', key: 'text', label: 'Text', children: [body] },
+            ];
+            await form.show([{ component: 'Wizard', children: steps }]);
+            await chooseFiles(pdf('a.pdf'), pdf('b.pdf'), image('large.png', 4096));
+            await waitFor(() => expect(sent()).toHaveLength(2));
+            await click(await get('button', 'Next'));
+            await get('textbox', 'Body');
+            await release();
+            await click(await get('button', 'Back'));
+            await find({ text: 'a.pdf' });
+            await get('progressbar', 'Uploading b.pdf');
+            await find({ text: 'The file is over 1 kB. Choose a smaller one.' });
+            await chooseFiles(pdf('c.pdf'));
+            await waitFor(() => expect(sent()).toHaveLength(3));
+            await release();
+            await release();
+            await click(await get('button', 'Next'));
+            await get('textbox', 'Body');
+            expect((await form.saved()).slides).toEqual(['t-a.pdf', 't-b.pdf', 't-c.pdf']);
+        });
+
         it('shows the stored file from its URL', async () => {
             const fileUrls = { title: { 'covers/a.png': 'https://cdn.test/a.png' } };
             await form.field(cover, 'covers/a.png', { props: { fileUrls } });
