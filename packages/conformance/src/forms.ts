@@ -1122,6 +1122,13 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(form.requests).toEqual([]);
             });
 
+            it('says that it copied nothing on a page without a clipboard, as over HTTP', async () => {
+                Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+                await show({});
+                await push('Copy');
+                await find({ text: "Couldn't copy. Select the text and copy it." });
+            });
+
             it('sets no field on the View page, where one still copies', async () => {
                 await form.show(fields, { page: 'view', record: { ...record, api_token: 'secret' } });
                 await get('button', 'Copy');

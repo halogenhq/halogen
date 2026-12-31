@@ -128,10 +128,13 @@ export function runTransform(
         }
         case 'copy': {
             const value = form.values[transform.field];
-            void navigator.clipboard.writeText(value == null ? '' : String(value)).then(
-                () => form.copied(true),
-                () => form.copied(false),
-            );
+            // A page without HTTPS has no clipboard.
+            void Promise.resolve()
+                .then(() => navigator.clipboard.writeText(value == null ? '' : String(value)))
+                .then(
+                    () => form.copied(true),
+                    () => form.copied(false),
+                );
             return;
         }
         default:
