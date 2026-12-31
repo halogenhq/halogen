@@ -588,6 +588,16 @@ impl Field {
         self.holds_secret
     }
 
+    /// Whether the field writes a text whose length nothing limits.
+    pub(crate) fn takes_any_length(&self) -> bool {
+        self.trims
+            && !self.password
+            && self.rules.takes_any_length()
+            && [Operation::Create, Operation::Edit]
+                .into_iter()
+                .any(|operation| self.is_writable_on(operation))
+    }
+
     /// Whether the field is a password, whose value no page receives.
     pub(crate) fn is_password(&self) -> bool {
         self.password

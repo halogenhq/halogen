@@ -2,13 +2,15 @@
 // database has it, for halogen:doctor and a panel's checkup.
 //
 // The comparison is driver-free: it reads only the presence of the columns,
-// their nullability and the indexes, through Laravel Go's schema
-// inspection, since every engine names its types its own way.
+// their nullability, the limits of their texts and the indexes, through
+// Laravel Go's schema inspection, since every engine names its types its own
+// way.
 package inspection
 
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -20,6 +22,9 @@ import (
 // large is how many rows a table holds before a page that counts, sorts,
 // looks up or searches them all is slow.
 const large = 100_000
+
+// The type of a text column with a limit, as each engine names it.
+var textLimit = regexp.MustCompile(`char[a-z ]*\((\d+)\)`)
 
 // Resource is what halogen:doctor reads of a resource: how the resource
 // reads its model's table, and the table as the database has it.
@@ -50,6 +55,8 @@ type Resource struct {
 	TenantKey string
 	// Unique are the form's columns that no other record may hold.
 	Unique []string
+	// AnyLength are the form's columns whose fields limit no text's length.
+	AnyLength []string
 	// Sorted are the model's columns that the list sorts by.
 	Sorted []string
 	// Searched are the model's columns that a search of the list reads in
@@ -171,6 +178,11 @@ func (i Resource) Findings() []doctor.Finding {
 			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is `NOT NULL` with no default, but the model's field is a pointer, so a save without a value fails.", name, column)))
 		case !slices.Contains(i.Pointers, column) && !slices.Contains(i.Scanners, column) && stored.Nullable:
 			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` allows `NULL`, but the model's field isn't a pointer, so a record with none fails to load.", name, column)))
+		}
+	}
+	for _, column := range i.AnyLength {
+		if stored, _ := i.column(column); textLimit.MatchString(stored.Type) {
+			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` holds %s characters, but its field has no MaxLength, so a save with a longer text fails.", name, column, textLimit.FindStringSubmatch(stored.Type)[1])))
 		}
 	}
 	for _, column := range i.Unique {

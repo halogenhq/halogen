@@ -82,6 +82,16 @@ pub struct DatabaseColumn {
     pub name: String,
     /// Whether the column allows `NULL`.
     pub nullable: bool,
+    /// How many characters the column holds, for a text column with a limit.
+    pub max_length: Option<u64>,
+}
+
+/// The limit of a text column from its type as the database names it, such as 255 for `varchar(255)`.
+pub fn text_limit(type_name: &str) -> Option<u64> {
+    let (name, length) = type_name.split_once('(')?;
+    name.contains("char")
+        .then(|| length.strip_suffix(')')?.parse().ok())
+        .flatten()
 }
 
 /// An index of a table, as the database reports it.
@@ -184,6 +194,11 @@ impl Inspection {
                     "`{name}.{column}` allows `NULL`, but the model's field isn't an `Option`, so a record with none fails to load."
                 ))),
                 _ => {}
+            }
+            if let Some(limit) = stored.max_length.filter(|_| field.takes_any_length()) {
+                findings.push(Finding::Advice(format!(
+                    "`{name}.{column}` holds {limit} characters, but its field has no `max_length()`, so a save with a longer text fails."
+                )));
             }
             // A composite unique index, such as one on `(user_id, slug)`, allows the same value twice,
             // so only an index on the column alone, or with the tenant's column that a tenant-owned
@@ -1116,6 +1131,7 @@ mod tests {
         let column = |name: &str, nullable| DatabaseColumn {
             name: name.to_owned(),
             nullable,
+            max_length: None,
         };
         let index = |columns: &[&str], unique| DatabaseIndex {
             columns: columns.iter().map(|column| (*column).to_owned()).collect(),
@@ -1183,6 +1199,37 @@ mod tests {
     fn a_table_that_matches_its_resource_has_no_problems() {
         let fields = fields_of(TextInput::new(Post::TITLE));
         assert_eq!(findings(&inspection(), fields), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_text_field_over_a_column_with_a_limit_wants_one_too() {
+        let mut posts = inspection();
+        posts.columns[2].max_length = text_limit("character varying(255)");
+        assert_eq!(
+            findings(&posts, fields_of(TextInput::new(Post::TITLE))),
+            [
+                "`posts.title` holds 255 characters, but its field has no `max_length()`, so a save with a longer text fails."
+            ]
+        );
+        for title in [
+            TextInput::new(Post::TITLE).max_length(255),
+            TextInput::new(Post::TITLE).disabled(),
+        ] {
+            assert_eq!(findings(&posts, fields_of(title)), Vec::<String>::new());
+        }
+    }
+
+    #[test]
+    fn a_type_tells_a_text_columns_limit() {
+        for (type_name, limit) in [
+            ("varchar(255)", Some(255)),
+            ("character(2)", Some(2)),
+            ("character varying", None),
+            ("text", None),
+            ("numeric(8,2)", None),
+        ] {
+            assert_eq!(text_limit(type_name), limit, "{type_name}");
+        }
     }
 
     #[test]
@@ -1276,6 +1323,7 @@ mod tests {
         posts.columns.push(DatabaseColumn {
             name: "headline".to_owned(),
             nullable: true,
+            max_length: None,
         });
         let sorted = Table::<Post>::new().columns([TextColumn::new(Post::HEADLINE).translatable().sortable()]);
         assert_eq!(sorts(&posts, sorted), Vec::<String>::new());

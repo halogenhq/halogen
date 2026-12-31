@@ -128,7 +128,7 @@ final class StaffResource extends Resource
             Tabs::make([
                 Tab::make(__('Profile'))->key('profile')->icon(Icon::User)->schema([
                     TextInput::make($user->name)->required()->maxLength(255),
-                    TextInput::make($user->email)->email()->required()->unique()->liveValidation(),
+                    TextInput::make($user->email)->email()->required()->maxLength(255)->unique()->liveValidation(),
                     Select::enum($user->role)->required()->default(Role::Author)->editableFor('assignRole')->disabledOn(Operation::Edit),
                     Textarea::make($user->bio)->rows(3)->nullable()->maxLength(500)->hiddenOn(Operation::Create),
                     Select::timeZone($user->timezone)

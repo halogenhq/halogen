@@ -85,7 +85,11 @@ impl halogen::ResourceHooks for CommentResource {
                 .required()
                 .max_length(255)
                 .column_span(1),
-            TextInput::new(Comment::author_email).email().required().column_span(1),
+            TextInput::new(Comment::author_email)
+                .email()
+                .required()
+                .max_length(255)
+                .column_span(1),
             MarkdownEditor::new(Comment::body)
                 .required()
                 .max_length(10_000)

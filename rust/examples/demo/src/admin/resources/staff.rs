@@ -143,6 +143,7 @@ impl halogen::ResourceHooks for StaffResource {
                     TextInput::new(User::email)
                         .email()
                         .required()
+                        .max_length(255)
                         .unique()
                         .live_validation(),
                     // Most new staff write; only admins decide otherwise. A role changes later through the

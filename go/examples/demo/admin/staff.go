@@ -100,7 +100,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		FormWithExtra(func(u *models.User, in *StaffInput) *form.Form {
 			return staffForm(u, in,
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
-				form.NewTextInput(&u.Email).Email().Required().Unique().LiveValidation(),
+				form.NewTextInput(&u.Email).Email().Required().MaxLength(255).Unique().LiveValidation(),
 				// Most new staff write; only admins decide otherwise. A role
 				// changes later through the record's own action, which asks the
 				// admin to confirm it's them.
