@@ -178,11 +178,14 @@ func (c workbookCells) text(format cellFormat, raw string) (string, error) {
 			return date.Format(time.DateTime), nil
 		}
 	}
-	if number == math.Trunc(number) && math.Abs(number) < 1e15 {
+	if number == math.Trunc(number) {
 		return strconv.FormatFloat(number, 'f', 0, 64), nil
 	}
 
-	return strconv.FormatFloat(number, 'f', -1, 64), nil
+	// A formula's 59.97 is 59.970000000000006 in the file, and a spreadsheet shows 15 digits.
+	number, err = strconv.ParseFloat(strconv.FormatFloat(number, 'g', 15, 64), 64)
+
+	return strconv.FormatFloat(number, 'f', -1, 64), err
 }
 
 func (c workbookCells) isDate(style int) (bool, error) {
