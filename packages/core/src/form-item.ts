@@ -4,14 +4,7 @@ import type { FieldState } from './expr';
 import { hasError } from './field-text';
 import { outerNames, valueAround } from './form-around';
 import { itemPatches, resolveForm } from './form-patches';
-import {
-    changeField,
-    fieldReader,
-    isFieldLocked,
-    type FieldSuggestion,
-    type FormSnapshot,
-    type FormStore,
-} from './form-store';
+import { changeField, fieldReader, isFieldLocked, type FormSnapshot, type FormStore } from './form-store';
 import {
     copyNotification,
     derivedValues,
@@ -59,8 +52,9 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
     const fieldsOf = keepLast(shownFields);
     const asText = keepLast(entriesAsText);
     const patchesOf = keepLast(itemPatches);
-    const errorsOf = keepLast(errorsUnder);
-    const suggestionsOf = keepLast(suggestionsUnder);
+    const errorsOf = keepLast(entriesUnder<string>);
+    const suggestionsOf = keepLast(entriesUnder<FormSnapshot['suggestions'][string]>);
+    const uploadsOf = keepLast(entriesUnder<FormSnapshot['uploads'][string]>);
     const resolve = keepLast(resolveForm);
     const outerOf = keepLast(outerNames);
     const aroundOf = keepLast((names: string[], ...values: FormValues[string][]): FormValues =>
@@ -92,6 +86,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
             patches,
             submitted: { ...resolved.values, ...around },
             suggestions: suggestionsOf(whole.suggestions, path),
+            uploads: uploadsOf(whole.uploads, path),
             errors:
                 unsettled.length === 0
                     ? errors
@@ -137,6 +132,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
         updateState: (name, wait) => form.updateState(pathOf(name), wait),
         flushState: (name) => form.flushState(pathOf(name)),
         moveItems: (name, from) => form.moveItems(pathOf(name), from),
+        holdUpload: (name, file) => form.holdUpload(pathOf(name), file),
         validate: (only, onValid) => form.validate(only.map(pathOf), onValid),
         acceptSuggestion: (name) => form.acceptSuggestion(pathOf(name)),
         dismissSuggestion: (name) => form.dismissSuggestion(pathOf(name)),
@@ -197,19 +193,6 @@ function relatedPlace(relationship: string): Place {
     };
 }
 
-// The suggestions of an item's fields, by their names in the item.
-function suggestionsUnder(
-    suggestions: Readonly<Record<string, FieldSuggestion>>,
-    path: string,
-): Record<string, FieldSuggestion> {
-    const prefix = `${path}.`;
-    return Object.fromEntries(
-        Object.entries(suggestions).flatMap(([name, suggestion]) =>
-            name.startsWith(prefix) ? [[name.slice(prefix.length), suggestion]] : [],
-        ),
-    );
-}
-
 // An item that is gone, or isn't what its list holds, such as a block of no declared type, has no fields.
 function itemAt({ fields, values }: FormSnapshot, list: string, index: number): Nested {
     const field = fields.find(({ name }) => name === list);
@@ -241,11 +224,12 @@ function isFieldDisabled(form: FormSnapshot, name: string): boolean {
     return form.operation === 'view' || isFieldLocked(form, name);
 }
 
-function errorsUnder(errors: Record<string, string>, path: string): Record<string, string> {
+// What the form holds by path of an item's fields, by their names in the item.
+function entriesUnder<T>(entries: Readonly<Record<string, T>>, path: string): Record<string, T> {
     const prefix = `${path}.`;
     return Object.fromEntries(
-        Object.entries(errors).flatMap(([key, message]) =>
-            key.startsWith(prefix) ? [[key.slice(prefix.length), message]] : [],
+        Object.entries(entries).flatMap(([key, entry]) =>
+            key.startsWith(prefix) ? [[key.slice(prefix.length), entry]] : [],
         ),
     );
 }

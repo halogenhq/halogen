@@ -374,6 +374,24 @@ export function runFilters({ mount }: FiltersOptions): void {
                 await waitFor(() => expect(document.activeElement).toBe(select));
             });
 
+            it("names a record that it chose while the list's records are on their way", async () => {
+                answers(() => [{ value: '8', label: 'Lan' }]);
+                const author = {
+                    component: 'SelectFilter',
+                    name: 'author',
+                    label: 'Author',
+                    relationship: { titleAttribute: 'name' },
+                    searchable: true,
+                    promoted: true,
+                };
+                await show([author], {}, undefined, dropdown);
+                await push('Author');
+                await click(await get('option', 'Lan'));
+                expect(applied()).toEqual(['filter[author]=8']);
+                visits.at(-1)!.options.onStart?.({} as never);
+                await get('button', 'Remove Author: Lan');
+            });
+
             it('opens the search of a filter that searches in one click', async () => {
                 await show([{ ...promoted[0], searchable: true }], {}, undefined, dropdown);
                 const button = await get('button', 'Stage');

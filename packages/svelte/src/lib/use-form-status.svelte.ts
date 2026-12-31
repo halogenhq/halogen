@@ -1,7 +1,7 @@
 import type { FormStore } from '@halogenhq/core';
 import { useFormSelector } from '@/lib/use-form-store.svelte';
 
-// What the form's status shows. A save that the network drops goes again once the browser is back online.
+// What the form's status shows. A save that the network drops may go again once the browser is back online.
 export function useFormStatus(store: FormStore) {
     const status = {
         saving: useFormSelector(store, (form) => form.processing),
@@ -18,7 +18,7 @@ export function useFormStatus(store: FormStore) {
     const dropped = useFormSelector(store, (form) => form.failure === 'offline' || form.failure === 'unreachable');
     $effect(() => {
         if (!dropped.current) return;
-        const again = () => store.retry();
+        const again = () => store.resume();
         window.addEventListener('online', again, { once: true });
         return () => window.removeEventListener('online', again);
     });

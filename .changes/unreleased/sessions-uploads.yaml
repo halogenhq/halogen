@@ -1,0 +1,3 @@
+kind: Fixed
+body: A file goes to the item that it was chosen for when the items of a repeater move or go while it uploads, and a wizard's step shows its uploads again when the user returns to it.
+time: 2026-12-31T19:25:00+07:00
