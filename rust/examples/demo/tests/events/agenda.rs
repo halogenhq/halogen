@@ -11,10 +11,10 @@ use halogen::macro_support::ResourceCapabilities;
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use halogen::{ErasedRecord, Status};
-use laravel::event;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil;
+use laravel::{db, event};
 use serde_json::{Value, json};
 
 use crate::support::{forge, staff};
@@ -162,6 +162,34 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
         .await
         .assert_redirect();
     assert_eq!(agenda(&saved).await?.len(), 4);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_item_takes_the_title_of_one_that_the_same_save_deletes(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    db::default_connection()?
+        .schema()
+        .alter("agenda_items", |table| {
+            table.unique(["meetup_id", "title"]);
+        })
+        .await?;
+    let saved = programme("Rust Hanoi", &[("Doors open", Some(15)), ("Talks", Some(90))]).await?;
+    let talks = key_of(&saved, "Talks").await?;
+    app.halogen()
+        .tenant(&forge)
+        .update_raw::<MeetupResource>(
+            saved.id,
+            with_agenda(
+                "Rust Hanoi",
+                json!([slot(None, "Doors open", 30), slot(Some(talks), "Talks", 90)]),
+            ),
+        )
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    assert_eq!(agenda(&saved).await?, ordered(&[("Doors open", 30), ("Talks", 90)]));
     Ok(())
 }
 

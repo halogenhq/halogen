@@ -15,6 +15,7 @@ use Halogen\Form\FormValues;
 use Halogen\Form\ListField;
 use Halogen\Form\Lookup;
 use Halogen\Form\MorphKey;
+use Halogen\Form\Repeater;
 use Halogen\Form\RuleKind;
 use Halogen\Form\SubmittedForm;
 use Halogen\I18n\Translations;
@@ -70,7 +71,7 @@ final readonly class FormRules
     {
         $isStored = $form->operation === Operation::Edit;
 
-        return $this->level($set, $form, $fields, $sent, $form->stored, $isStored ? [$form->stored] : [], '', '', $isStored, $form->record?->getKey(), null);
+        return $this->level($set, $form, $fields, $sent, $form->stored, $isStored ? [$form->stored] : [], '', '', $isStored, $form->record?->getKey(), null, []);
     }
 
     /** @return list<Closure> */
@@ -92,9 +93,10 @@ final readonly class FormRules
      * @param  list<array<string, mixed>>  $kept  The values whose choices these may keep: an item's are those of any of its list's.
      * @param  mixed  $key  The key of that record, whose own value is no other's.
      * @param  ?SubmittedForm  $around  The form that these are an item of.
+     * @param  array<string, list<mixed>>  $deleted  The keys of the records that the save deletes before it writes these, by class.
      * @return array<string, mixed>
      */
-    private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key, ?SubmittedForm $around): array
+    private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key, ?SubmittedForm $around, array $deleted): array
     {
         $sent = array_intersect_key($sent, $fields);
         $translations = Translations::current();
@@ -146,7 +148,7 @@ final readonly class FormRules
                 ...$this->choices($field, $submitted, $form->record),
                 ...($field instanceof HoldsFiles ? [$this->fileRule($form, $field, $place.$name)] : []),
                 ...$field->rulesBeside($submitted),
-                ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($form->resource, $field, $lookup, $key), array_values($field->lookups)),
+                ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($form->resource, $field, $lookup, $key, $deleted), array_values($field->lookups)),
                 ...($field->related !== null && array_key_exists($name, $sent) ? [new RelatedValueRule($this->relatedFields, $form, $field)] : []),
             ];
             $items = $field->itemRules($sent[$name] ?? null);
@@ -155,7 +157,9 @@ final readonly class FormRules
                 $set->labels["{$at}.*"] = $labels[$name];
             }
             if ($field instanceof ListField && is_array($sent[$name] ?? null)) {
-                $sent[$name] = $field->withItems($this->items($set, $form, $field, $field->itemsIn($sent[$name]), $at, $place.$name, $submitted));
+                $items = $field->itemsIn($sent[$name]);
+                $gone = self::deleted($field, $field->itemsIn($stored[$name] ?? null), $items, $deleted);
+                $sent[$name] = $field->withItems($this->items($set, $form, $field, $items, $at, $place.$name, $submitted, $gone));
             }
         }
 
@@ -166,9 +170,10 @@ final readonly class FormRules
      * Each item passes the rules of its fields over its own values.
      *
      * @param  array<array-key, mixed>  $items
+     * @param  array<string, list<mixed>>  $deleted
      * @return array<array-key, mixed>
      */
-    private function items(RuleSet $set, CheckedForm $form, ListField $list, array $items, string $path, string $place, SubmittedForm $around): array
+    private function items(RuleSet $set, CheckedForm $form, ListField $list, array $items, string $path, string $place, SubmittedForm $around, array $deleted): array
     {
         $invalid = $earlier = $updated = [];
         foreach ($items as $index => $item) {
@@ -193,7 +198,7 @@ final readonly class FormRules
             }
             $at = $itemForm->path($path, $index);
             $fields = self::writable($itemForm->fields, $form->operation, $itemForm->form->fields);
-            $values = $this->level($set, $form, $fields, $itemForm->values($item), $own ?? [], $kept, $at, $inner, $own !== null, $own === null ? null : $key, $around);
+            $values = $this->level($set, $form, $fields, $itemForm->values($item), $own ?? [], $kept, $at, $inner, $own !== null, $own === null ? null : $key, $around, $deleted);
             $items[$index] = $itemForm->with($item, $values);
             foreach ($fields as $name => $field) {
                 if (! $field->isDistinct || ! isset($set->rules[$at.$name])) {
@@ -217,6 +222,34 @@ final readonly class FormRules
         return $items;
     }
 
+    /**
+     * Adds the keys of the records that a save with these items deletes, those under them included.
+     *
+     * @param  array<array-key, mixed>  $stored  The items that the record holds.
+     * @param  array<array-key, mixed>  $items
+     * @param  array<string, list<mixed>>  $deleted
+     * @return array<string, list<mixed>>
+     */
+    private static function deleted(ListField $list, array $stored, array $items, array $deleted): array
+    {
+        $form = $list instanceof Repeater && ! $list->isJson() && ! $list->isJoinTable && ! $list->keepsDeleted() ? $list->itemForms()[0] : null;
+        if ($form?->key === null) {
+            return $deleted;
+        }
+        $keys = array_map(fn (mixed $item): string => is_array($item) ? RelatedItems::text($item[$form->key] ?? null) : '', $items);
+        foreach ($stored as $item) {
+            if (! is_array($item) || in_array(RelatedItems::text($item[$form->key] ?? null), $keys, true)) {
+                continue;
+            }
+            $deleted[$form->class][] = $item[$form->key] ?? null;
+            foreach ($form->form->fields as $field) {
+                $deleted = $field instanceof ListField ? self::deleted($field, $field->itemsIn($item[$field->name()] ?? null), [], $deleted) : $deleted;
+            }
+        }
+
+        return $deleted;
+    }
+
     /** @return list<string> What no later item may have again: each value but a blank one and a false. */
     private static function held(mixed $value): array
     {
@@ -237,8 +270,11 @@ final readonly class FormRules
         };
     }
 
-    /** @param Resource<*> $resource */
-    private function lookup(Resource $resource, Field $field, Lookup $lookup, mixed $key): Unique|Exists
+    /**
+     * @param  Resource<*>  $resource
+     * @param  array<string, list<mixed>>  $deleted
+     */
+    private function lookup(Resource $resource, Field $field, Lookup $lookup, mixed $key, array $deleted): Unique|Exists
     {
         $own = $field->column->model();
         $own = ! $field->isInput() && is_a($own, Model::class, true) ? $own : $resource->model();
@@ -266,6 +302,9 @@ final readonly class FormRules
         if ($rule instanceof Unique && $key !== null) {
             // Laravel's `ignore()` takes a key of 0 for none.
             $rule->where(fn (Builder $query) => $query->where((new $model)->getKeyName(), '<>', $key));
+        }
+        if ($rule instanceof Unique && isset($deleted[$model])) {
+            $rule->where(fn (Builder $query) => $query->whereNotIn((new $model)->getKeyName(), $deleted[$model]));
         }
 
         return $rule;

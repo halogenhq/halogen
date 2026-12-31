@@ -842,13 +842,14 @@ fn write_items<'a>(
         };
         let deletes = if field.is_deletable() { left_out } else { Vec::new() };
         let mut wrote = !deletes.is_empty();
+        // An item may take a value of a deleted one that the database keeps unique.
+        for child in deletes {
+            delete_child(writer, fact, &*policy, field, child).await?;
+        }
         for write in writes {
             wrote |= write_item(writer, fact, Some(parent), write, field, &mut *policy, checked)
                 .await?
                 .1;
-        }
-        for child in deletes {
-            delete_child(writer, fact, &*policy, field, child).await?;
         }
         Ok(wrote)
     })
