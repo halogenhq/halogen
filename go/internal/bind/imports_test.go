@@ -1,6 +1,7 @@
 package bind
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"os"
@@ -99,6 +100,18 @@ func TestAnImportColumnReadsACellAsItsFieldsValue(t *testing.T) {
 		value, writes, err := test.column.Value(test.cell, schema.Component{}, time.UTC)
 		if string(value) != test.want || writes != test.writes || err != nil {
 			t.Errorf("%s read %q as %s (%v, %v), want %s (%v)", test.column.Type, test.cell, value, writes, err, test.want, test.writes)
+		}
+	}
+}
+
+func TestABooleanReadsByTheLabelsOfItsField(t *testing.T) {
+	radio := schema.Component{Component: "Radio", Props: map[string]jsontext.Value{
+		"options": jsontext.Value(`[{"value":"true","label":"Live"},{"value":"false","label":"Draft"}]`),
+	}}
+	column := ImportColumn{Type: reflect.TypeFor[bool]()}
+	for cell, want := range map[string]string{"live": "true", "Draft": "false", "no": "false"} {
+		if value, _, err := column.Value(cell, radio, time.UTC); string(value) != want || err != nil {
+			t.Errorf("%q reads as %s, %v, not %s", cell, value, err, want)
 		}
 	}
 }

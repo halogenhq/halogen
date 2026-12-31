@@ -287,10 +287,10 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 		encoded, _ := json.Marshal(items)
 		return encoded, true, nil
 	}
-	if column != nil && column.Kind() == reflect.Bool {
-		return TextJSON(column, booleanText(text)), true, nil
-	}
 	read, err := CellText(field, text, zone)
+	if column != nil && column.Kind() == reflect.Bool {
+		read = booleanText(read)
+	}
 
 	return TextJSON(column, read), true, err
 }

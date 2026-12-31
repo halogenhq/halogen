@@ -214,7 +214,7 @@ impl Column {
             return Ok(Value::String(cell));
         }
         if (self.decode)(Value::String("true".to_owned())).is_boolean() {
-            return Ok(boolean(&cell));
+            return cells.read(self.name, &cell).map(|text| boolean(&text));
         }
         if !self.is_list {
             return Ok((self.decode)(Value::String(cells.read(self.name, &cell)?)));
@@ -252,6 +252,22 @@ mod tests {
             json!(["rust", "web"])
         );
         assert_eq!(value(ImportColumn::new(Post::TITLE), "  "), Value::Null);
+    }
+
+    #[test]
+    fn a_boolean_reads_by_the_labels_of_its_field() {
+        let radio = json!({
+            "component": "Radio", "name": "published", "label": "Status", "required": true, "boolean": true,
+            "options": [{ "value": "true", "label": "Live" }, { "value": "false", "label": "Draft" }],
+        });
+        let cells = Cells::of(Form {
+            components: vec![serde_json::from_value(radio).unwrap()],
+            ..Form::default()
+        });
+        let column = ImportColumn::<Post>::new(Post::PUBLISHED).column;
+        for (cell, expected) in [("live", json!(true)), ("Draft", json!(false)), ("no", json!(false))] {
+            assert_eq!(column.value(cell, None, &cells), Ok(expected));
+        }
     }
 
     #[test]
