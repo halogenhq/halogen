@@ -279,8 +279,11 @@ final class KeyValue extends Field
      */
     private static function find(array $pair, array $held): ?array
     {
-        // Not `===`, since the keys of an object may come back in another order.
-        return array_find($held, fn (array $own): bool => (string) $own[0] === (string) $pair[0] && self::text($own[1]) == self::text($pair[1]));
+        $sent = self::text($pair[1]);
+
+        // The keys of an object may come back in another order, and `==` would read 0250 as 250.
+        return array_find($held, fn (array $own): bool => (string) $own[0] === (string) $pair[0]
+            && (is_array($sent) ? self::text($own[1]) == $sent : self::text($own[1]) === $sent));
     }
 
     /** A value as the browser sends it back, whose texts Laravel's middleware trims and turns into null when they are empty. */

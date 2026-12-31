@@ -95,6 +95,9 @@ it('keeps what is no text in the pairs that the record holds', function () {
         ->and($held('sponsors'))->toBe([['Ada', 'gold'], ['Zed', 3]]);
 
     patchJson("/community/meetups/{$meetup->id}", ['links' => ['weight' => 260]])->assertOnlyJsonValidationErrors('links');
+    patchJson("/community/meetups/{$meetup->id}", ['links' => ['weight' => '0250']])->assertRedirect();
+    expect($held('links'))->toBe(['weight' => '0250']);
+    DB::table('meetups')->update(['links' => json_encode($links)]);
     patchJson("/community/meetups/{$meetup->id}", ['links' => ['floor' => 250]])->assertOnlyJsonValidationErrors('links');
     patchJson("/community/meetups/{$meetup->id}", ['sponsors' => [['Zed', 4]]])->assertOnlyJsonValidationErrors('sponsors');
 });
