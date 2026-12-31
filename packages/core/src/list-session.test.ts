@@ -238,6 +238,88 @@ describe('createListSession', () => {
         run().onFinish();
     });
 
+    describe('builds a change on the one that is still on its way', () => {
+        const start = () => asked()[2].onStart?.({} as never);
+        const finish = (options: VisitOptions) => options.onFinish?.({} as never);
+
+        it('of any kind, and starts again from the first page', () => {
+            const { session } = list({ query: { ...query, filters: { status: 'draft' }, page: 3 } });
+            session.changeFilter('author', '2');
+            start();
+            const first = asked()[2];
+            session.search({ '': 'rust' });
+            // The router ends the visit that this one replaces, then starts it.
+            finish(first);
+            start();
+            expect(asked()[1]).toEqual({
+                'filter[author]': '2',
+                'filter[status]': 'draft',
+                search: 'rust',
+                per_page: 10,
+            });
+            session.sort('-title');
+            expect(asked()[1]).toEqual({
+                'filter[author]': '2',
+                'filter[status]': 'draft',
+                search: 'rust',
+                sort: '-title',
+                per_page: 10,
+            });
+        });
+
+        it('and keeps the marks of both', () => {
+            const { session } = list();
+            session.showTab('drafts');
+            start();
+            session.changeFilter('author', '2');
+            start();
+            expect(session.getSnapshot().pending).toEqual({ tab: 'drafts', filters: { author: '2' } });
+        });
+
+        it("with the filters' defaults after a reset", () => {
+            const filters = [{ name: 'status', default: 'open' }, { name: 'author' }];
+            const { session } = list({ resource: tableOf({ filters }), query: { ...query, filters: { author: '2' } } });
+            session.reset();
+            start();
+            expect(asked()[1]).toEqual({ per_page: 10 });
+            session.sort('title');
+            start();
+            expect(asked()[1]).toEqual({ sort: 'title', per_page: 10 });
+            session.changeFilter('author', '3');
+            expect(asked()[1]).toEqual({
+                'filter[status]': 'open',
+                'filter[author]': '3',
+                sort: 'title',
+                per_page: 10,
+            });
+        });
+
+        it('and on what the list shows once that visit ended', () => {
+            const { session, show } = list();
+            session.changeFilter('author', '2');
+            start();
+            finish(asked()[2]);
+            session.sort('title');
+            expect(asked()[1], 'a visit that failed').toEqual({ sort: 'title', per_page: 10 });
+            start();
+            show({ query: { ...query, sort: [{ name: 'title', descending: false }] } });
+            finish(asked()[2]);
+            session.sort(undefined);
+            expect(asked()[1]).toEqual({ per_page: 10 });
+        });
+
+        it('in a table that something else loads, until it hands over the answer', () => {
+            const load = vi.fn();
+            const { session, show } = list({ embedded: { namespace: 'select', prop: '' }, load });
+            session.search({ '': 'rust' });
+            session.sort('title');
+            expect(load).toHaveBeenLastCalledWith({ search: 'rust', sort: 'title', per_page: 10 });
+            show({ query: { ...query } });
+            session.visit({ page: 2 });
+            expect(load).toHaveBeenLastCalledWith({ page: 2, per_page: 10 });
+        });
+    });
+
     it("announces the summary of the last of its visits' records, and of no other's", () => {
         vi.useFakeTimers();
         const { session, show } = list();

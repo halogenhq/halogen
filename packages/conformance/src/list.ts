@@ -212,6 +212,32 @@ export function runList({ mount }: ListOptions): void {
                 await scene.audit();
             });
 
+            it('adds a change to the one whose records are still on their way', async () => {
+                await scene.show(secondPage);
+                const start = async () => {
+                    visits.at(-1)!.options.onStart?.({} as never);
+                    await settle();
+                };
+                const mine = async () => (await find({ label: 'Mine' }))[0];
+                fireEvent.click(await mine());
+                await waitFor(() => expect(visits).toHaveLength(1));
+                await start();
+                const [input] = await find({ role: 'textbox', name: { message: 'table.search' } });
+                fireEvent.input(input, { target: { value: 'rust' } });
+                await waitFor(() => expect(visits).toHaveLength(2));
+                await start();
+                await click(await get('button', 'Title'));
+                await waitFor(() => expect(visits).toHaveLength(3));
+                const { query } = visits[2];
+                expect(['filter[mine]', 'search', 'sort', 'page'].map((name) => query.get(name))).toEqual([
+                    '1',
+                    'rust',
+                    'title',
+                    null,
+                ]);
+                expect(isChecked(await mine()), 'the filter shows what the list was asked for').toBe(true);
+            });
+
             it('marks its tab and its sort from the click, and takes the mark back when the visit fails', async () => {
                 await scene.show(list());
                 const isSelected = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected');
