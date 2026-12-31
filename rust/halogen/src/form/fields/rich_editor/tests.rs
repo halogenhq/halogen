@@ -89,7 +89,7 @@ fn html_keeps_only_what_the_editor_writes() {
             r#"<p><a href="javascript:alert(1)" target="_top">a</a> <a href="https://halogen.rs" target="_blank">b</a></p>"#
         ),
         json!(
-            r#"<p><a rel="noopener noreferrer nofollow">a</a> <a href="https://halogen.rs" target="_blank" rel="noopener noreferrer nofollow">b</a></p>"#
+            r#"<p><a rel="noopener noreferrer">a</a> <a href="https://halogen.rs" target="_blank" rel="noopener noreferrer">b</a></p>"#
         )
     );
     assert_eq!(
@@ -383,7 +383,7 @@ fn html_keeps_the_editors_own_colors_protocols_and_extensions() {
         sanitize(ContentFormat::Html, &rules_of(&editor), true, content.clone()),
         json!(concat!(
             r#"<p><span data-color="brand" style="color:light-dark(#0369a1, #7dd3fc)">a</span>"#,
-            r#"<span>b</span><a href="ftp://files.test/a" rel="noopener noreferrer nofollow">c</a></p>"#,
+            r#"<span>b</span><a href="ftp://files.test/a" rel="noopener noreferrer">c</a></p>"#,
             r#"<aside data-tone="info"><p>d</p></aside>"#,
         ))
     );
@@ -391,7 +391,7 @@ fn html_keeps_the_editors_own_colors_protocols_and_extensions() {
         html(content.as_str().unwrap()),
         json!(concat!(
             r#"<p><span style="color:light-dark(#0369a1, #7dd3fc)">a</span><span>b</span>"#,
-            r#"<a rel="noopener noreferrer nofollow">c</a></p><p>d</p>"#,
+            r#"<a rel="noopener noreferrer">c</a></p><p>d</p>"#,
         )),
         "an editor without them"
     );

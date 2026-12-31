@@ -82,7 +82,7 @@ async fn a_json_document_renders_as_its_html() {
     assert_eq!(
         html.as_str(),
         concat!(
-            r#"<h2 style="text-align:center"><strong><a href="/x" rel="noopener noreferrer nofollow">A &lt;title&gt;</a></strong></h2>"#,
+            r#"<h2 style="text-align:center"><strong><a href="/x" rel="noopener noreferrer">A &lt;title&gt;</a></strong></h2>"#,
             r#"<p><span data-color="red" style="color:light-dark(#dc2626, #f87171)">red</span>{{ first_name }}"#,
             r#"<span data-type="mention" data-id="7" data-label="Ann" data-mention-suggestion-char="@">@Ann</span></p>"#,
             r#"<aside>Ada</aside>"#,
