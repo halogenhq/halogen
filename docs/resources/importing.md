@@ -92,10 +92,10 @@ To accept workbooks, call `WorkbookImports(xlsx.Reader{})` on the panel, with `x
 :::
 
 :::php
-This needs OpenSpout 5.20.2 or later, which you add to your application:
+This needs OpenSpout 5.21.0 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout:^5.20.2
+composer require openspout/openspout:^5.21
 ```
 
 Without it, the import takes CSV files, and tells the user why it refuses a workbook. Halogen also refuses workbooks with an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g). This includes an application with a Filament 5 panel, which uses OpenSpout 4.
