@@ -4,6 +4,7 @@ use app::models::User;
 use app::policies::AdminPolicy;
 use halogen::Panel;
 use halogen_react::React;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use users_and_access::login::lowercase_address::TeamLogin;
 

@@ -164,7 +164,7 @@ pub mod lowercase_address {
     //#region users-and-access/login/lowercase
     use halogen::accounts::{Login, LoginFields};
     use halogen::form::Form;
-    use serde_json::Value;
+    use halogen::json::Value;
 
     use crate::models::User;
 
