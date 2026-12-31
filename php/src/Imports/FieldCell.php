@@ -40,6 +40,12 @@ final readonly class FieldCell
         };
     }
 
+    // The rule of a boolean takes no words.
+    public static function boolean(string $text): bool|string
+    {
+        return filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $text;
+    }
+
     private function time(DateTimePicker $field, string $text): string
     {
         if (preg_match('/^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d)(:\d\d)?(Z|[+-]\d\d:\d\d)?)?$/D', $text, $parts) !== 1) {

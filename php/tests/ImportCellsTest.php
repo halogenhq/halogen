@@ -50,3 +50,9 @@ it('reads a cell as every language reads it', function (array $case) {
         ? expect(fn () => $cell->read($case['cell']))->toThrow(RefusedRow::class)
         : expect($cell->read($case['cell']))->toBe($case['reads'] ?? null);
 })->with(fn (): array => array_map(fn (array $case): array => [$case], array_column(importVectors()['cells'], null, 'name')));
+
+it('reads a boolean by the words that every language takes', function () {
+    foreach (importVectors()['booleans'] as $case) {
+        expect(FieldCell::boolean($case['cell']))->toBe($case['reads'] ?? $case['cell']);
+    }
+});

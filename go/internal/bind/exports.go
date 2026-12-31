@@ -467,6 +467,9 @@ func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, erro
 			currency = column.currency(record)
 		}
 		text := column.cellText(ctx, value, r.zone, currency)
+		if value.Kind() == 'n' && column.text != nil {
+			value = column.text.Default
+		}
 		number := jsontext.Value(text)
 		cells[i] = ExportCell{Text: text, IsNumber: value.Kind() == '0' && number.Kind() == '0' && number.IsValid()}
 	}

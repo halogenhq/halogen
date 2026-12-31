@@ -1411,7 +1411,7 @@ mod tests {
             Some(1)
         );
         let options = chosen(true);
-        assert_eq!(importer.columns[0].value("Hello", Some(&options)), json!("HELLO"));
+        assert_eq!(importer.columns[0].text("Hello", Some(&options)), json!("HELLO"));
         let fills = Value::Object(importer.chosen_fills(Some(&options)));
         assert_eq!(fills, json!({ "body": "A BODY" }));
     }

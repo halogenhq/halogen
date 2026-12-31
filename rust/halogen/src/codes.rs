@@ -236,7 +236,7 @@ mod tests {
 
     use serde_json::Value;
 
-    use super::{amount, week_start};
+    use super::{amount, in_minor_units, week_start};
 
     #[test]
     fn a_locale_may_name_its_own_first_day() {

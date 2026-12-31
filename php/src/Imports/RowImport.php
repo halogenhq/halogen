@@ -219,10 +219,8 @@ final readonly class RowImport
 
             return array_values(array_map($cell->read(...), $items));
         }
-        // The rule of a boolean takes no words.
-        $isBoolean = $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean;
 
-        return $isBoolean ? filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $text : $cell->read($text);
+        return $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean ? FieldCell::boolean($text) : $cell->read($text);
     }
 
     /**

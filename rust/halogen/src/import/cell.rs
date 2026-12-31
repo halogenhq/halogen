@@ -52,7 +52,7 @@ impl Cells {
     // text is in the reader's zone where neither it nor the field has one, and the value of an option by its label. Any
     // other text stays as it is, for the field's rules. `conformance/vectors/imports.json` has the cases.
     pub(super) fn read(&self, name: &str, text: &str) -> Result<String, Refusal> {
-        let field = &self.fields.get(name).unwrap_or(&Value::Null);
+        let field = self.fields.get(name).unwrap_or(&Value::Null);
         match field["component"].as_str() {
             Some("TextInput") if field["minorUnits"] == true => {
                 let currency = field["currency"].as_str().unwrap_or_default();
@@ -94,9 +94,7 @@ impl Cells {
         }
         let at = if offset.is_empty() {
             let own = field["timezone"].as_str().and_then(|zone| i18n::time_zone(zone).ok());
-            read.to_zoned(own.unwrap_or_else(|| self.zone.clone()))
-                .ok()?
-                .timestamp()
+            own.as_ref().unwrap_or(&self.zone).to_timestamp(read).ok()?
         } else {
             format!("{wall}{offset}").parse::<Timestamp>().ok()?
         };
