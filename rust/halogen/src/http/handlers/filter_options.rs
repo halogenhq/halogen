@@ -9,9 +9,9 @@ use crate::form::OPTIONS_LIMIT;
 use crate::form::options::{FieldOptions, OptionsQuery, form_options};
 use crate::panel::AnyPanel;
 use crate::relation_manager::bind_on;
-use crate::resource::RecordOptions;
 use crate::resource::engine::managers::BoundRelation;
 use crate::resource::pages::table_schema;
+use crate::resource::{RecordOptions, asked_text};
 use crate::schema::{Operation, SelectOption};
 use crate::tenancy::{FiveSegments, Segments};
 use crate::{Panel, PanelUser, Resource};
@@ -158,10 +158,10 @@ pub(crate) fn asked_options(request: &Request) -> (Option<String>, Vec<String>) 
     let mut search = None;
     let mut values = Vec::new();
     for (name, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
-        let value = value.trim();
+        let value = asked_text(&value);
         match &*name {
-            "search" if !value.is_empty() => search = Some(value.to_owned()),
-            "values[]" if !value.is_empty() && values.len() < OPTIONS_LIMIT as usize => values.push(value.to_owned()),
+            "search" if !value.is_empty() => search = Some(value),
+            "values[]" if !value.is_empty() && values.len() < OPTIONS_LIMIT as usize => values.push(value),
             _ => {}
         }
     }

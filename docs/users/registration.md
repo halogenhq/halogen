@@ -63,7 +63,7 @@ Extend `Halogen\Accounts\Registration` and return your fields from the `form` me
 
 Two accounts must not share an address. The form doesn't know your table, so tell it where to look using :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`]. Keep a unique index on the column too, in case two people sign up at the same moment.
 
-The sample also turns the email address into lowercase before it checks and saves it, using :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`]. That way, `Ana@Example.com` and `ana@example.com` are one account.
+The sample also turns the email address into lowercase before it checks and saves it, using :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`]. That way, `Ana@Example.com` and `ana@example.com` are one account. [Ignore capitals on the login page](login.md#lowercase-login) as well, so that a user can type either one.
 
 ### Asking for something else
 

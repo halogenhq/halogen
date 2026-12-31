@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 
 use super::{ExposedSchema, MAX_PER_PAGE};
 use crate::offered;
-use crate::resource::TableQuery;
+use crate::resource::{TableQuery, asked_text};
 use crate::schema::TableTab;
 use crate::table::FilterValue;
 
@@ -130,7 +130,11 @@ pub(super) fn table_query(
             }
         }
     }
-    if let Some(search) = request.search.filter(|search| !search.trim().is_empty()) {
+    if let Some(search) = request
+        .search
+        .map(|search| asked_text(&search))
+        .filter(|search| !search.is_empty())
+    {
         if schema.is_searchable {
             query.search = Some(search);
         } else {

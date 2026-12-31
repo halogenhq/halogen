@@ -1,10 +1,15 @@
 package rows
 
 import (
+	"archive/zip"
 	"encoding/json/v2"
+	"io/fs"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,6 +148,52 @@ func TestAColumnOfMomentsShiftsByTheOffsetOfEachStretch(t *testing.T) {
 	// New York's hours are UTC's, and a clock that keeps to UTC shifts nothing.
 	if hours := (Calendar{Interval: schema.IntervalHour}).Last(now.In(zone), 48).stretches(); hours != nil {
 		t.Errorf("the hours shift by %v", hours)
+	}
+}
+
+// goZone returns a zone of the data that Go ships, whose rule gives the changes
+// of the clocks that a system's data lists one by one.
+func goZone(t *testing.T, name string) *time.Location {
+	t.Helper()
+	root, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	zones, err := zip.OpenReader(filepath.Join(strings.TrimSpace(string(root)), "lib", "time", "zoneinfo.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = zones.Close() }()
+	data, err := fs.ReadFile(zones, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zone, err := time.LoadLocationFromTZData(name, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return zone
+}
+
+func TestAYearlyTrendPassesTheEndOfALeapYear(t *testing.T) {
+	now := time.Date(2025, time.June, 15, 12, 0, 0, 0, time.UTC).In(goZone(t, "Europe/Paris"))
+	done := make(chan []dialect.Stretch, 1)
+	go func() { done <- Calendar{Interval: schema.IntervalYear}.Last(now, 2).stretches() }()
+	select {
+	case stretches := <-done:
+		want := []dialect.Stretch{
+			{Until: time.Date(2024, time.March, 31, 1, 0, 0, 0, time.UTC), Offset: 3600},
+			{Until: time.Date(2024, time.October, 27, 1, 0, 0, 0, time.UTC), Offset: 2 * 3600},
+			{Until: time.Date(2025, time.March, 30, 1, 0, 0, 0, time.UTC), Offset: 3600},
+			{Until: time.Date(2025, time.October, 26, 1, 0, 0, 0, time.UTC), Offset: 2 * 3600},
+			{Until: time.Date(2025, time.December, 31, 23, 0, 0, 0, time.UTC), Offset: 3600},
+		}
+		if !slices.Equal(stretches, want) {
+			t.Errorf("the stretches are %v, not %v", stretches, want)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the trend never ends")
 	}
 }
 

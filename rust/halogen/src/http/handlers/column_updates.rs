@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use super::resources::ROW;
 use crate::form::options::FieldOptions;
 use crate::resource::pages::table_schema;
-use crate::resource::{Update, Write, WriteKind};
+use crate::resource::{Update, Write, WriteKind, asked_text};
 use crate::schema::{self, BuiltinColumn, Status};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
@@ -113,7 +113,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     let query = |name: &str| {
         form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
             .find(|(key, _)| key == name)
-            .map(|(_, value)| value.trim().to_owned())
+            .map(|(_, value)| asked_text(&value))
             .filter(|value| !value.is_empty())
     };
     options.set_search(query("search").as_deref());

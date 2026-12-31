@@ -11,6 +11,7 @@ use Halogen\Discussions\DiscussionContext;
 use Halogen\Discussions\DiscussionThreads;
 use Halogen\Discussions\DiscussionUsers;
 use Halogen\Discussions\Posts;
+use Halogen\Http\ListQuery;
 use Halogen\Http\PageResource;
 use Halogen\Http\PanelValidator;
 use Halogen\Http\RecordQuery;
@@ -82,7 +83,7 @@ final readonly class DiscussionController
         $context = $this->context($request);
         abort_unless($context->canPost, 403);
         $own = DiscussionUsers::keyOf($this->user());
-        $found = array_filter($this->users->search(trim($query['search'] ?? ''), self::CANDIDATES), fn (Authenticatable $user): bool => DiscussionUsers::keyOf($user) !== $own);
+        $found = array_filter($this->users->search(ListQuery::text($query['search'] ?? null) ?? '', self::CANDIDATES), fn (Authenticatable $user): bool => DiscussionUsers::keyOf($user) !== $own);
 
         return self::answer(array_map($this->threads->user(...), $this->access->readersOf($context, array_values($found), self::OFFERED)));
     }

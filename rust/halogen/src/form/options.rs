@@ -13,7 +13,7 @@ use crate::form::{
 use crate::icon_nodes;
 use crate::model_type::ModelType;
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, RecordOptions};
+use crate::resource::{BoxFuture, RecordOptions, asked_text};
 use crate::schema::props::{OptionLabel, OptionLabels};
 use crate::schema::{CheckboxListOptions, Icon, IconNodes, IconOptions, Operation, SelectOption};
 use crate::{PanelUser, Resource};
@@ -47,7 +47,8 @@ impl OptionsQuery {
     pub(crate) fn of(request: &Request) -> Self {
         let (mut query, mut parents) = (Self::default(), Vec::new());
         for (key, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
-            let value = value.trim();
+            let value = asked_text(&value);
+            let value = value.as_str();
             match &*key {
                 "parent[]" => parents.push(Value::from(value)),
                 "values[]" if !value.is_empty() && query.values.len() < VALUES_LIMIT => {
