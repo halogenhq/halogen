@@ -1,4 +1,14 @@
-import { isBlankText, keyValueOf, keyValuePairs, sameJson, type FieldProps, type KeyValue } from '@halogenhq/core';
+import {
+    errorId,
+    holdsNested,
+    isBlankText,
+    keyFaults,
+    keyValueOf,
+    keyValuePairs,
+    sameJson,
+    type FieldProps,
+    type KeyValue,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -13,6 +23,7 @@ import {
 } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useItemFocus } from '@/hooks/use-item-focus';
 import { useOfferBack } from '@/hooks/use-offer-back';
@@ -27,17 +38,18 @@ let lastRow = 0;
 
 // The value holds the rows that have a key, a key once with its last row's value, as an object, or as a list in the
 // rows' order where the field is `reorderable`. A row being typed keeps its place while its key is empty or repeats
-// another.
+// another, which it says. Pairs that hold a list or an object can't change.
 export function KeyValueField(props: FieldProps<KeyValue>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { keyPlaceholder, valuePlaceholder, readOnly } = component;
+    const { keyPlaceholder, valuePlaceholder } = component;
+    const readOnly = !!component.readOnly || holdsNested(value);
     const { withoutAdding, withoutDeleting, withoutEditingKeys, withoutEditingValues } = component;
     const t = useTranslator();
     const keyLabel = component.keyLabel ?? t('forms.fields.key_value.key');
     const valueLabel = component.valueLabel ?? t('forms.fields.key_value.value');
     const ordered = !!component.reorderable;
     const [rows, setRows] = useRows(value, ordered);
-    const locked = disabled || !!readOnly;
+    const locked = disabled || readOnly;
     const sortable = ordered && !locked;
     const buttons = sortable && !component.withoutReorderingButtons;
     const deletable = !locked && !withoutDeleting;
@@ -65,8 +77,12 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     const nameOf = (row: Row, index: number) =>
         isBlankText(row.key) ? t('forms.fields.key_value.row', { position: index + 1 }) : row.key;
 
+    const faults = locked ? [] : keyFaults(rows.map((row) => [row.key, row.value]));
+
     const line = (row: Row, index: number) => {
-        const keyLocked = !!readOnly || (!!withoutEditingKeys && !!row.stored);
+        const keyLocked = readOnly || (!!withoutEditingKeys && !!row.stored);
+        const fault = faults[index];
+        const faultId = errorId(`${id}-row-${row.id}`);
         const cells = (
             <>
                 {sortable && (
@@ -81,14 +97,14 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
                     onBlur={onBlur}
                     aria-label={`${keyLabel} ${index + 1}`}
-                    aria-invalid={!!error}
-                    aria-describedby={ariaDescribedBy}
+                    aria-invalid={!!error || !!fault}
+                    aria-describedby={[ariaDescribedBy, fault && faultId].filter(Boolean).join(' ') || undefined}
                 />
                 <Input
                     value={row.value}
                     placeholder={valuePlaceholder ?? undefined}
                     disabled={disabled}
-                    readOnly={!!readOnly || !!withoutEditingValues || undefined}
+                    readOnly={readOnly || !!withoutEditingValues || undefined}
                     onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
                     onBlur={onBlur}
                     aria-label={`${valueLabel} ${index + 1}`}
@@ -120,6 +136,11 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         </ItemButton>
                     )}
                 </div>
+                {fault && (
+                    <FieldError id={faultId} className="col-span-full">
+                        {t(`forms.fields.key_value.${fault}`)}
+                    </FieldError>
+                )}
             </>
         );
         const className = 'col-span-full grid grid-cols-subgrid items-center';
@@ -215,7 +236,7 @@ function toRows(value: FormDataConvertible): Row[] {
 function useRows(value: FormDataConvertible, ordered: boolean) {
     const [rows, setRows] = useState(() => toRows(value));
     const [shown, setShown] = useState<FormDataConvertible>(() => toValue(rows, ordered));
-    const current = value ?? (ordered ? [] : {});
+    const current = keyValueOf(keyValuePairs(value), ordered);
     if (!sameJson(shown, current)) {
         setShown(current);
         setRows(toRows(value));
