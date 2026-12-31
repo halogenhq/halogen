@@ -1,15 +1,30 @@
 package posts
 
 import (
+	"context"
+	"errors"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
+	"go.laravel.com/workflowtest"
 
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/imports"
+	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/table"
 
+	"demo/admin"
 	"demo/models"
+	"demo/policies"
 	"demo/tests"
 )
 
@@ -76,4 +91,93 @@ func TestAPartnersFeedImportedTwiceUpdatesItsArticlesRatherThanFilingThemAgain(t
 
 	// A viewer, who writes no post, files none from a feed.
 	tests.As(t, client, models.RoleViewer).Get("/admin/forge/posts/imports/example").AssertForbidden()
+}
+
+// Tags as a sheet names them, which the form lets through with a name in use. The Forge imports none.
+func sheetTags(before func(name string) error) laraveltest.Option {
+	panel := halogen.NewPanel("sheets", policies.ViewPanel).
+		Renderer(react.New()).
+		Tenant[models.Publication]().
+		DatabaseNotifications(admin.Notifications).
+		Resources(panels.NewResource[models.Tag]().
+			TenantOwnershipRelationship(func(t *models.Tag) *int64 { return &t.PublicationID }).
+			Policy(Policy[models.Tag]{ViewAny: policies.ViewAnyTags, Create: policies.CreateTag, Update: policies.UpdateTag, Delete: policies.DeleteTag}).
+			Form(func(t *models.Tag) *form.Form {
+				return form.New(form.NewTextInput(&t.Name).Required(), form.NewTextInput(&t.Handle).Required())
+			}).
+			Table(func(t *models.Tag) *table.Table { return table.New(table.NewTextColumn(&t.Name)) }).
+			MutateBeforeCreate(func(_ context.Context, tag *form.FormData[models.Tag]) error {
+				name, _ := tag.Get(&tag.Record().Name)
+
+				return before(name)
+			}).
+			Import(func(t *models.Tag) *imports.Importer {
+				return imports.New(imports.NewColumn(&t.Name), imports.NewColumn(&t.Handle))
+			}))
+
+	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, panel)
+	})
+}
+
+func TestARowThatTheDatabaseOrTheApplicationRefusesFailsAlone(t *testing.T) {
+	closed := errors.New("the archive is closed")
+	client := tests.New(t, sheetTags(func(name string) error {
+		if name == "Archive" {
+			return closed
+		}
+
+		return nil
+	}))
+	editor := tests.As(t, client, models.RoleEditor)
+	sheet := "Name,Handle\r\nWasm,wasm\r\nWasm,webassembly\r\nArchive,archive\r\nZig,zig\r\n"
+	page := halogentest.Import(editor.From("/sheets/forge/tags"), "/sheets/forge/tags", "tags.csv", []byte(sheet), nil).
+		AssertRedirect("/sheets/forge/tags").
+		AssertProp("queuedRuns.0.notification.title", "Import finished")
+
+	if added := tagsNamed(t, client, "Wasm", "Archive", "Zig"); !slices.Equal(added, []string{"wasm", "zig"}) {
+		t.Errorf("the sheet added %q", added)
+	}
+	rows := halogentest.ReadCSV(t, []byte(editor.Get(page.Prop[string]("queuedRuns.0.notification.actions.0.url")).AssertOK().Body))
+	if want := [][]string{{"Name", "Handle", "Error"}, {"Wasm", "webassembly", "Something went wrong with this row"}, {"Archive", "archive", "Something went wrong with this row"}}; !reflect.DeepEqual(rows, want) {
+		t.Errorf("the failed rows are %q, want %q", rows, want)
+	}
+	client.AssertReported(closed)
+}
+
+func TestARowThatMeetsADeadlockIsWrittenOnAnotherTry(t *testing.T) {
+	waits := true
+	client := tests.New(t, sheetTags(func(name string) error {
+		if name == "Zig" && waits {
+			return &db.QueryError{SQL: "insert", Err: errors.New("deadlock detected"), Failure: db.Deadlock}
+		}
+
+		return nil
+	}))
+	queue, workflows := queuetest.New(client), workflowtest.New(client)
+	editor := tests.As(t, client, models.RoleEditor)
+	sheet := "Name,Handle\r\nWasm,wasm\r\nZig,zig\r\n"
+	halogentest.Import(editor.From("/sheets/forge/tags"), "/sheets/forge/tags", "tags.csv", []byte(sheet), nil).AssertRedirect("/sheets/forge/tags")
+	run := halogentest.RunImportWorkflow(t, client, workflows, "tags")
+	batch := halogentest.AssertImportQueued(t, queue, "tags", 1)
+	client.Attempt(batch.Jobs[0]).AssertFailed()
+
+	waits = false
+	halogentest.RunBatchFinally(t, client.Context(), batch, false)
+	run.Advance().AssertCompleted()
+	if added := tagsNamed(t, client, "Wasm", "Zig"); !slices.Equal(added, []string{"wasm", "zig"}) {
+		t.Errorf("the second try left %q", added)
+	}
+}
+
+func tagsNamed(t *testing.T, client *laraveltest.Client, names ...string) []string {
+	t.Helper()
+	ctx := client.Context()
+	handles, err := model.Query[models.Tag]().WhereEq("publication_id", tests.Forge(t, ctx).ID).
+		WhereIn("name", names).OrderBy("handle").Pluck[string](ctx, "handle")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return handles
 }

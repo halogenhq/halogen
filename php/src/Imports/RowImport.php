@@ -22,11 +22,16 @@ use Halogen\Resource;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Database\DetectsLostConnections;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 /**
  * Writes one row as the resource's form writes what a browser sends, and asks the same policy.
@@ -35,6 +40,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  */
 final readonly class RowImport
 {
+    use DetectsConcurrencyErrors, DetectsLostConnections;
+
     // Of a row that finds and writes its record.
     private const int LOCK_SECONDS = 60;
 
@@ -49,7 +56,7 @@ final readonly class RowImport
     ) {}
 
     /**
-     * Null once the record is written, or why it isn't. Anything else than a refusal throws, for the queue to try again.
+     * Null once the record is written, or why it isn't. What another try may write throws, for the queue.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $cells
@@ -85,11 +92,24 @@ final readonly class RowImport
         } catch (HttpExceptionInterface $refused) {
             return match (true) {
                 $refused->getStatusCode() === 404 => Catalog::current()->message('imports.row.not_found'),
-                $refused->getStatusCode() >= 500 => throw $refused,
+                $refused->getStatusCode() >= 500 => $this->failed($refused),
                 $refused->getMessage() !== '' => $refused->getMessage(),
                 default => Catalog::current()->message('imports.row.forbidden'),
             };
+        } catch (Throwable $failure) {
+            return $this->failed($failure);
         }
+    }
+
+    /** @throws Throwable Where the row may be written on another try. */
+    private function failed(Throwable $failure): string
+    {
+        if ($failure instanceof DeadlockException || $failure instanceof LockTimeoutException || $this->causedByConcurrencyError($failure) || $this->causedByLostConnection($failure)) {
+            throw $failure;
+        }
+        report($failure);
+
+        return Catalog::current()->message('imports.row.failed');
     }
 
     /**
