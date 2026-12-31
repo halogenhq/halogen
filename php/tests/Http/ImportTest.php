@@ -14,11 +14,13 @@ use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\MigratedTables;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -205,6 +207,31 @@ it('writes no row twice where a job runs again', function () {
     assertDatabaseCount('halogen_import_rows', 0);
 });
 
+it('writes the rows around one that the database or the application refuses', function () {
+    [, $editor] = depot();
+    config(['queue.default' => 'database']);
+    Exceptions::fake();
+    Order::creating(function (Order $order): void {
+        match ($order->email) {
+            'b@example.com' => $order->setRawAttributes(['reference' => null] + $order->getAttributes()),
+            'c@example.com' => throw new RuntimeException('The courier is closed.'),
+            default => null,
+        };
+    });
+    import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com\nF-4,d@example.com\nF-5,e@example.com");
+    work();
+
+    expect(Order::query()->orderBy('reference')->pluck('reference')->all())->toBe(['F-1', 'F-4', 'F-5'])
+        ->and(told($editor))->toMatchArray(['title' => 'Import finished', 'body' => '3 rows imported. 2 rows failed.'])
+        ->and(array_slice(failed($editor), 1))->toBe([
+            ['F-2', 'b@example.com', 'Something went wrong with this row'],
+            ['F-3', 'c@example.com', 'Something went wrong with this row'],
+        ]);
+    // The log has what the user mustn't see.
+    Exceptions::assertReported(QueryException::class);
+    Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'The courier is closed.');
+});
+
 it('stops where the panel or the server fails, and says so', function (Closure $break) {
     Event::fake([ImportEnded::class]);
     [, $editor] = depot();
@@ -222,7 +249,7 @@ it('stops where the panel or the server fails, and says so', function (Closure $
 })->with([
     'the policy' => [fn (Editor $editor) => $editor->forceFill(['role' => 'freelancer'])->save()],
     'the tenant' => [fn (Editor $editor) => $editor->publications()->detach()],
-    'a row' => [function (Editor $editor): void {
+    'a deadlock at each try' => [function (Editor $editor): void {
         OrderResource::$fails = 'c@example.com';
     }],
 ]);

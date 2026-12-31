@@ -226,6 +226,8 @@ Halogen still checks each row. The user needs permission to create the record, o
 
 A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it.
 
+If your database refuses a row or a hook fails on it, the file only says that something went wrong with it. The error goes to your log.
+
 That file repeats the cells of the row. If a column holds private data, blank its cells using :rust[`sensitive`]:go[`Sensitive`]:php[`sensitive`], as the first example does for the phone number. The header stays in the file.
 
 :::rust

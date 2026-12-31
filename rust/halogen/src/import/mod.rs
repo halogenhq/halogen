@@ -35,6 +35,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
+use laravel::cache::LockTimeout;
 use laravel::storage::Disk;
 use laravel::str::Ulid;
 use laravel::validation::InvalidInput;
@@ -798,7 +799,7 @@ impl QueuedImport {
         let lines = first..first + rows.len() as u64;
         let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        gathered(Box::pin(async {
+        let stopped = gathered(Box::pin(async {
             for (line, row) in lines.clone().zip(rows) {
                 if written.contains(&line) {
                     continue;
@@ -815,14 +816,20 @@ impl QueuedImport {
                 })
                 .await;
                 if let Err(error) = written {
+                    if is_transient(&error) {
+                        return Err(error);
+                    }
                     failures.push(Failure {
                         error: reason(&panel, &error),
                         row: row.cells.to_vec(),
                     });
+                    laravel::report(error);
                 }
             }
+            Ok(())
         }))
         .await;
+        stopped?;
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
             .await?;
         // After the failures' file, which marks the chunk done, so that a chunk that runs again after
@@ -1097,6 +1104,24 @@ pub(crate) async fn write_row<U: PanelUser>(
 
 pub(crate) fn failures_name(id: &str) -> String {
     format!("{id}-failures.csv")
+}
+
+// Another try may write a row that failed so. Any other failure would meet it again.
+fn is_transient(error: &laravel::Error) -> bool {
+    use laravel::db::{DatabaseError, ErrorKind};
+
+    let from_database = error.downcast_ref::<DatabaseError>().is_some_and(|error| match error {
+        DatabaseError::Io(_) | DatabaseError::PoolTimedOut | DatabaseError::PoolClosed => true,
+        DatabaseError::Database(server) => {
+            matches!(
+                server.kind,
+                ErrorKind::Deadlock | ErrorKind::SerializationFailure | ErrorKind::Busy | ErrorKind::Locked
+            ) || matches!(server.mysql_errno, Some(1020 | 1205))
+                || server.code.as_deref() == Some("55P03")
+        }
+        _ => false,
+    });
+    from_database || laravel::db::is_lost_connection(error) || error.is::<LockTimeout>()
 }
 
 // A server error may hold what the user mustn't see, so it says only that the row failed.

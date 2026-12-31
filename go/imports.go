@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
@@ -368,10 +369,14 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 			continue
 		}
 		imported, reason, err := r.importRow(ctx, p, run, &importedRow{importID: run.ID, line: positions[i]}, line.Cells)
-		switch {
-		case err != nil:
-			return err
-		case !imported:
+		if err != nil {
+			if isTransient(ctx, err) {
+				return err
+			}
+			laravel.Report(ctx, err)
+			reason = p.trans(ctx, "imports.row.failed", nil)
+		}
+		if !imported {
 			failures = append(failures, importFailure{Line: line.Line, Cells: line.Cells, Reason: reason})
 		}
 	}
@@ -381,6 +386,16 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 	}
 
 	return disk.Put(ctx, run.resultFile(chunk), encoded)
+}
+
+// Another try may write a row that failed so. Any other failure would meet it again.
+func isTransient(ctx context.Context, err error) bool {
+	switch db.FailureOf(err) {
+	case db.Deadlock, db.LockTimeout, db.LostConnection, db.ConnectionFailure, db.MissingDatabase:
+		return true
+	default:
+		return ctx.Err() != nil || errors.Is(err, errImportRowHeld)
+	}
 }
 
 func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
@@ -476,13 +491,15 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		return err
 	})
 	if _, timedOut := errors.AsType[*cache.LockTimeoutError](locked); timedOut {
-		return false, "", fmt.Errorf("halogen: another row of the import's record held it for %s", importRowLock)
+		return false, "", errImportRowHeld
 	}
 
 	return written, reason, locked
 }
 
 const importRowLock = time.Minute
+
+var errImportRowHeld = fmt.Errorf("halogen: another row of the import's record held it for %s", importRowLock)
 
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
 func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.Importer, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {
