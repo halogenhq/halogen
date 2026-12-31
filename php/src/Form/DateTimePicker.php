@@ -279,7 +279,7 @@ final class DateTimePicker extends Field
     /** @internal */
     public function comparable(mixed $value): mixed
     {
-        return $this->picksTime() || ! is_string($value) || strtotime($value) === false ? $value : Date::parse($value, 'UTC')->utc()->format('Y-m-d');
+        return $this->picksTime() || ! is_string($value) || strtotime($value) === false ? $value : $this->compared($value)->format('Y-m-d');
     }
 
     /**
@@ -375,7 +375,9 @@ final class DateTimePicker extends Field
     /** The browser's value as a rule compares it, which for a day is its midnight. */
     private function compared(string $value): CarbonInterface
     {
-        return Date::parse($this->comparable($value), 'UTC');
+        $moment = Date::parse($value, 'UTC');
+
+        return $this->picksTime() ? $moment : $moment->utc()->startOfDay();
     }
 
     /**
