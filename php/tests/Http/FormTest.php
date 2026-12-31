@@ -111,9 +111,20 @@ it('stores a time in the application\'s time zone, and shows the same day everyw
         'joined_at' => '2026-02-28 21:30:00', 'renews_at' => '2027-02-28 19:00:00',
     ])->and($member->born_on?->format('Y-m-d'))->toBe('1990-12-10');
     expect(data_get(propsOf(get("/community/members/{$member->id}/edit"), 'ResourcesEditProps'), 'record'))->toHaveProperties([
-        'joined_at' => '2026-03-01T02:30:00Z', 'renews_at' => '2027-03-01', 'born_on' => '1990-12-10',
+        'joined_at' => '2026-03-01T02:30:00Z', 'renews_at' => '2027-03-01T00:00:00Z', 'born_on' => '1990-12-10',
     ]);
     expect(data_get(propsOf(get('/community/members'), 'ResourcesIndexProps'), 'records.data.0.born_on'))->toBe('1990-12-10');
+});
+
+it('keeps the time behind a day that nobody picked anew', function () {
+    $member = member(['renews_at' => '2026-12-02 11:05:00']);
+    $shown = data_get(propsOf(get("/community/members/{$member->id}/edit"), 'ResourcesEditProps'), 'record.renews_at');
+
+    patchJson("/community/members/{$member->id}", ['bio' => 'Hello', 'renews_at' => $shown])->assertRedirect();
+    expect(DB::table('members')->value('renews_at'))->toBe('2026-12-02 11:05:00');
+
+    patchJson("/community/members/{$member->id}", ['renews_at' => '2026-12-03'])->assertRedirect();
+    expect(DB::table('members')->value('renews_at'))->toBe('2026-12-02 19:00:00');
 });
 
 it('leaves the column to its own default on a create that may not write the field', function () {

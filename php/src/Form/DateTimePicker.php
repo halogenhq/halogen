@@ -32,6 +32,8 @@ final class DateTimePicker extends Field
 
     private const string WALL = 'Y-m-d\TH:i:s';
 
+    private const string MOMENTS = 'Y-m-d\TH:i:s\Z,Y-m-d\TH:i:s.v\Z,Y-m-d\TH:i:sP';
+
     private bool $hasTime = true;
 
     private bool $hasTimezone = true;
@@ -314,6 +316,7 @@ final class DateTimePicker extends Field
             ! $value instanceof DateTimeInterface => $value,
             // A date alone has no time zone to shift it to.
             $this->isDay() => $value->format('Y-m-d'),
+            ! $this->hasTime => Date::instance($value)->utc()->format('Y-m-d'),
             ! $this->hasTimezone => $value->format(self::WALL),
             default => $this->onWire(Date::instance($value)),
         };
@@ -322,9 +325,11 @@ final class DateTimePicker extends Field
     private function format(): string
     {
         return match (true) {
-            ! $this->picksTime() => 'date_format:Y-m-d',
+            $this->isDay() => 'date_format:Y-m-d',
+            // The browser sends back the moment that the day is of, unless the user picks another day.
+            ! $this->hasTime => 'date_format:Y-m-d,'.self::MOMENTS,
             ! $this->hasTimezone => 'date_format:Y-m-d\TH:i:s,Y-m-d\TH:i',
-            default => 'date_format:Y-m-d\TH:i:s\Z,Y-m-d\TH:i:s.v\Z,Y-m-d\TH:i:sP',
+            default => 'date_format:'.self::MOMENTS,
         };
     }
 
@@ -348,7 +353,6 @@ final class DateTimePicker extends Field
     private function onWire(CarbonInterface $moment): string
     {
         return match (true) {
-            ! $this->hasTime => $moment->utc()->format('Y-m-d'),
             ! $this->hasTimezone => $moment->setTimezone(config()->string('app.timezone'))->format(self::WALL),
             default => $moment->utc()->format(self::WIRE),
         };
@@ -357,9 +361,17 @@ final class DateTimePicker extends Field
     /** The browser's value as the picker shows it. */
     private function shown(string $value): CarbonInterface
     {
-        $moment = Date::parse($value, 'UTC');
+        $moment = $this->compared($value);
 
         return $this->picksTime() && $this->hasTimezone ? $moment->setTimezone($this->timezone ?? Timezone::current()) : $moment;
+    }
+
+    /** The browser's value as a rule compares it, which for a day is its midnight. */
+    private function compared(string $value): CarbonInterface
+    {
+        $moment = Date::parse($value, 'UTC');
+
+        return $this->picksTime() ? $moment : $moment->utc()->startOfDay();
     }
 
     /**
@@ -368,9 +380,9 @@ final class DateTimePicker extends Field
      */
     private function comparedWith(Column $column, RuleKind $kind, Closure $holds): self
     {
-        return $this->beside($column, $kind, static fn (mixed $own, mixed $other): bool => is_string($own) && is_string($other)
+        return $this->beside($column, $kind, static fn (mixed $own, mixed $other, self $field, ?Field $beside): bool => is_string($own) && is_string($other)
             && strtotime($own) !== false && strtotime($other) !== false
-            && ! $holds(Date::parse($own, 'UTC') <=> Date::parse($other, 'UTC')));
+            && ! $holds($field->compared($own) <=> ($beside instanceof self ? $beside : $field)->compared($other)));
     }
 
     /** @param RuleKind::After|RuleKind::Before $kind */
@@ -409,7 +421,7 @@ final class DateTimePicker extends Field
                 return;
             }
             [$start, $end] = $this->start === null ? [$own, $value] : [$value, $own];
-            if (Date::parse($end, 'UTC')->lessThan(Date::parse($start, 'UTC'))) {
+            if ($this->compared($end)->lessThan($this->compared($start))) {
                 $fail($this->start === null ? 'validation.before_or_equal' : 'validation.after_or_equal')->translate(['date' => $other]);
             }
         };
