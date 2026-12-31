@@ -175,7 +175,7 @@ async fn start<U: PanelUser>(
     let schema = resource.schema().declared().table.importer.unwrap_or_default();
     let mapping = importer
         .map(&headers, &input.mapping.unwrap_or_default(), &schema)
-        .map_err(|unmapped| refused_mapping(&panel, unmapped))?;
+        .map_err(|unmapped| refused_mapping(panel, unmapped))?;
     let count = rows.len();
     let files_disk = panel.files.disk.as_deref();
     let resource_place = place(slug, manager.as_ref());

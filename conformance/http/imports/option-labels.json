@@ -14,11 +14,11 @@
                 "path": "/admin/forge/subscribers/imports",
                 "inertia": true,
                 "from": "/admin/forge/subscribers",
-                "form": { "mapping[email]": "Email", "mapping[interests]": "Editions" },
+                "form": { "mapping[email]": "Email", "mapping[first_name]": "First name", "mapping[last_name]": "Last name", "mapping[interests]": "Editions" },
                 "files": {
                     "file": {
                         "name": "readers.csv",
-                        "content": "Email,Editions\r\nzz-label@example.com,\"the weekly forge, events\"\r\nzz-nobody@example.com,Gardening\r\n"
+                        "content": "Email,First name,Last name,Editions\r\nzz-label@example.com,Mai,Tran,\"the weekly forge, events\"\r\nzz-nobody@example.com,Lan,Pham,Gardening\r\n"
                     }
                 }
             },
