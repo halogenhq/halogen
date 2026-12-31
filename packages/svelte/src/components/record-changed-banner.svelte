@@ -4,8 +4,9 @@
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
 
-    // Shows where another user's save changed a field that the user changed too, or once they deleted the record. A save
-    // that conflicts with nothing is in the form already, and says nothing.
+    // Shows where another save changed a field that the user changed too, such as one of their own that a page from the
+    // history came before, or once another user deleted the record. A save that conflicts with nothing is in the form
+    // already, and says nothing.
     let { change, conflicts, onReview }: { change: RecordChange | null; conflicts: number; onReview: () => void } =
         $props();
     const t = useTranslator();
@@ -14,7 +15,7 @@
 
 {#if change?.deleted}
     <Banner tone="danger">{t('realtime.deleted_by', { name })}</Banner>
-{:else if change && conflicts > 0}
+{:else if conflicts > 0}
     <Banner tone="warning">
         {#snippet actions()}
             <Button type="button" variant="outline" size="sm" onclick={() => onReview()}>
