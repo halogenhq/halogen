@@ -64,7 +64,7 @@ func (pg *resourcePages) relationLinkTable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	records := mp.resource.relation.pickers[action.Schema.Name]
-	base := records.Offered(r, bind.OptionsQuery{Base: mp.resource.linkBase(r, action)})
+	base := records.Offered(r, bind.OptionsQuery{Base: mp.resource.linkBase(r)})
 
 	return pg.panel.selectTable(r, related, base, &records)
 }

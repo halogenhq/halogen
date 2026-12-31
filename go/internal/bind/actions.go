@@ -331,14 +331,12 @@ func (a *Action) Replicates(input Input) bool {
 }
 
 // Picker is what the modal of a relation manager's Attach or Associate
-// offers: the related records that the owner has none of yet, unless it
-// allows duplicates, as Narrowed keeps them, searched by Search's columns or
-// else the manager's title column.
+// offers: the related records that the owner has none of yet, as Narrowed
+// keeps them, searched by Search's columns or else the manager's title column.
 type Picker struct {
-	Preload         bool
-	TableSelect     bool
-	Search          RelatedColumns
-	AllowDuplicates bool
+	Preload     bool
+	TableSelect bool
+	Search      RelatedColumns
 	// Narrowed is what the picker keeps of the related records.
 	Narrowed Narrowed
 }

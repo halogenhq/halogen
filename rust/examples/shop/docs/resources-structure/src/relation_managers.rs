@@ -276,18 +276,6 @@ pub mod choose_records_to_attach {
         }
         //#endregion resources/relation-managers/6
     }
-
-    pub mod duplicates {
-        use super::*;
-
-        //#region resources/managing-relationships/duplicates
-        fn header_actions(
-            actions: HeaderActions<ProductsRelationManager>,
-        ) -> HeaderActions<ProductsRelationManager> {
-            actions.add_with::<AttachAction>(|attach| attach.allow_duplicates())
-        }
-        //#endregion resources/managing-relationships/duplicates
-    }
 }
 
 pub mod associate_through_a_key {

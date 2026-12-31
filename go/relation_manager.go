@@ -1244,20 +1244,15 @@ func (r *resource) managerProblems() []error {
 	return problems
 }
 
-// A record that the owner is related to already is left out, unless the action allows duplicates.
-func (r *resource) linkBase(ctx context.Context, action *bind.Action) rows.Rows {
-	base := r.untrashed(r.scope(ctx))
-	if !action.Picker.AllowDuplicates {
-		base = base.WhereNotIn(r.resolved.keyColumn, r.relation.related().Select(r.resolved.keyColumn))
-	}
-
-	return base
+// A record that the owner is related to already is left out.
+func (r *resource) linkBase(ctx context.Context) rows.Rows {
+	return r.untrashed(r.scope(ctx)).WhereNotIn(r.resolved.keyColumn, r.relation.related().Select(r.resolved.keyColumn))
 }
 
 func (r *resource) linkable(ctx context.Context, action *bind.Action, search string) ([]schema.SelectOption, error) {
 	records := r.relation.pickers[action.Schema.Name]
 
-	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx, action), Trigrams: cmp.Or(r.activitySource, r).resolved.list.Trigrams(), Search: search})
+	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx), Trigrams: cmp.Or(r.activitySource, r).resolved.list.Trigrams(), Search: search})
 }
 
 func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error) {
@@ -1289,14 +1284,14 @@ func (r *resource) findLinkable(ctx context.Context, action *bind.Action, key st
 	if err != nil {
 		return nil, nil
 	}
-	base := r.linkBase(ctx, action)
+	base := r.linkBase(ctx)
 	if records.Holds != nil {
 		holds, err := records.Holds(ctx, base, keys)
 		if err != nil || !holds {
 			return nil, err
 		}
 	}
-	record, err := read(r.linkBase(ctx, action).Where(r.resolved.keyColumn, "=", keys[0])).First(ctx)
+	record, err := read(r.linkBase(ctx).Where(r.resolved.keyColumn, "=", keys[0])).First(ctx)
 	if _, missing := errors.AsType[*db.NotFoundError](err); missing {
 		return nil, nil
 	}

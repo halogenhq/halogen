@@ -162,14 +162,11 @@ pub fn can_choose<'a>(
 pub fn linkable(
     engine: &dyn ResourceEngine,
     records: ModelQuery,
-    related: Option<ModelQuery>,
+    related: ModelQuery,
     options: &RecordOptions,
 ) -> laravel::Result<ModelQuery> {
     let key = engine.query()?.model().key_column();
-    let records = match related {
-        Some(related) => records.filter(!key.clone().is_in(related.select_column(key))),
-        None => records,
-    };
+    let records = records.filter(!key.clone().is_in(related.select_column(key)));
     narrowed(engine, records, options)
 }
 
