@@ -1,10 +1,11 @@
 // Drafts and network failures. A writer's unsaved post comes back when they return to its form through the browser's
 // history, from another page of the panel or from another site, under a bar that discards it, and what they type while a
-// create runs goes on in the edit page that it opens; the Staff form's draft never keeps a password. Offline, a banner says so, a click in the sidebar toasts with Retry, and a save keeps the form,
-// says beside its buttons that nothing was saved, and goes once the browser is back online. A create whose answer the
-// network loses after the server saved it doesn't go again by itself. An optimistic write that the network drops, an
-// editable cell's or an action's, rolls its row back under a toast. It creates a staff member and a pending comment named
-// for the run, and four posts, which it deletes, as no writer holds more than 20 drafts.
+// create runs goes on in the edit page that it opens; the Staff form's draft never keeps a password. Offline, a banner
+// says so, a click in the sidebar toasts with Retry, and a save keeps the form, says beside its buttons that nothing was
+// saved, and goes once the browser is back online. A create whose answer the network loses after the server saved it
+// doesn't go again by itself. An optimistic write that the network drops, an editable cell's or an action's, rolls its
+// row back under a toast. It creates a staff member and a pending comment named for the run, and four posts, which it
+// deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
 import { expect, filePending, hold, navigation, records, staff, test, toast } from './support';

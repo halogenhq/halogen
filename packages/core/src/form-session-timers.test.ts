@@ -200,6 +200,12 @@ describe('the draft', () => {
         const { session, options } = create();
         session.setValue('title', 'Spring issue');
         session.setValue('password', 'correct horse');
+        const locked = page({ resource: { ...resource, form: { components, locked: true } }, record: saved });
+        options.onBeforeUpdate?.(locked);
+        expect(restoreDraft(key, 1), 'the page locks its form').toBeUndefined();
+        const fixed = components.map((field) => ({ ...field, disabledOn: ['edit'] }));
+        options.onBeforeUpdate?.(page({ resource: { ...resource, form: { components: fixed } }, record: saved }));
+        expect(restoreDraft(key, 1), 'the page locks the field').toBeUndefined();
         options.onBeforeUpdate?.({ ...landed, component: 'Halogen/Resources/View' });
         expect(restoreDraft(key, 1), 'the page holds no form').toBeUndefined();
         options.onBeforeUpdate?.(landed);

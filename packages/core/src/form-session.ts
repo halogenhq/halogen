@@ -688,7 +688,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     // What the user typed after a create was sent goes on, unsaved, in the edit page that the create opens, as the draft
-    // that its form starts from.
+    // that its form starts from, but for the fields that the page locks.
     const passLater = ({ component, props }: Page, mine: FormValues, sent: number) => {
         const { resource, record } = props as { resource?: Resource; record?: ResourceRecord };
         if (component !== 'Halogen/Resources/Edit' || !resource || !record) return undefined;
@@ -696,7 +696,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const fields = shownFields(resource.form.components, 'edit');
         const saved = initialValues(fields, record);
         const since = moves.filter(({ edit }) => edit > sent);
-        const later = keepLater({ fields, mine, latest: values, saved, moves: since });
+        const open = resource.form.locked ? [] : fields.filter((field) => !isLocked(field, 'edit'));
+        const later = keepLater({ fields: open, mine, latest: values, saved, moves: since });
         if (sameValues(later, saved)) return undefined;
         return passDraft(formDraftKey(resource.slug, recordKey(resource, record)), fields, later, record.version);
     };
