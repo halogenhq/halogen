@@ -10,6 +10,7 @@ import type {
     TableQuery,
     TableWidgetData,
 } from './contract.gen';
+import { isBuiltinFilter } from './filters';
 import type { Translator } from './i18n';
 import { RECORD_PROPS } from './record-props';
 import { arrivalQuery, rememberedQuery, rememberQuery } from './remembered-query';
@@ -35,14 +36,17 @@ import type { StorageOwner } from './user-storage';
 // changes, such as paging through, are read once.
 export const ANNOUNCE_DELAY = 500;
 
-type Pending = { tab?: string; sort?: SortLevel[] };
+type Pending = { tab?: string; sort?: SortLevel[]; filters?: Record<string, FilterValue> };
 
 const NOTHING_PENDING: Pending = {};
+
+// A visit's query, as its difference from the one that the list shows. `defaults` leaves the filters to the server.
+type Asked = { changes: ListParams; filters: Record<string, FilterValue>; defaults: boolean; pending: Pending };
 
 type ListSnapshot = {
     // While a visit loads the next records.
     loading: boolean;
-    // The tab and the sort that this visit asks for, which the list marks before the records come.
+    // The tab, the sort and the filters that this visit asks for, which the list marks before the records come.
     pending: Pending;
     // What the search inputs start from, which changes only as something other than them moves the searches, as a reset
     // or the browser's history does.
@@ -68,6 +72,8 @@ export type ListSessionOptions = {
     embedded?: { namespace: string; prop: string };
     // In place of the page's visit, when what opened the table loads it, as a select's modal does.
     load?: (params: ListParams) => void;
+    // Whether it does.
+    loading?: boolean;
 };
 
 export type ListSession = {
@@ -109,6 +115,8 @@ export function createListSession(initial: ListSessionOptions): ListSession {
     // What the list last searched with.
     let committed = querySearches(initial.query);
     let snapshot: ListSnapshot = { loading: false, pending: NOTHING_PENDING, searched: committed };
+    // The visit in flight, which the next change adds to.
+    let asked: Asked | null = null;
     let started = false;
     let arrived = false;
     let announcing = false;
@@ -121,7 +129,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
 
     // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
     // An embedded table is one prop of its page, which holds all of them.
-    const visitOptions = (layout: unknown, pending = NOTHING_PENDING) => {
+    const visitOptions = (layout: unknown, visit: Asked | null) => {
         const { resource, queryProps, embedded } = options;
         const props = layout === 'board' ? RECORD_PROPS : RECORD_PROPS.filter((prop) => prop !== 'boardColumns');
         return {
@@ -131,8 +139,14 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             only: embedded ? [embedded.prop] : [...props, 'query', ...queryProps],
             // A visit of its own starts the pages of a list that scrolls infinitely again, rather than joining them.
             reset: resource.table.infiniteScroll && !embedded ? RECORD_PROPS : undefined,
-            onStart: () => show({ loading: true, pending }),
-            onFinish: () => show({ loading: false, pending: NOTHING_PENDING }),
+            onStart: () => {
+                asked = visit;
+                show({ loading: true, pending: visit?.pending ?? NOTHING_PENDING });
+            },
+            onFinish: () => {
+                asked = null;
+                show({ loading: false, pending: NOTHING_PENDING });
+            },
         };
     };
 
@@ -148,26 +162,39 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         changes: ListParams,
         {
             filters,
-            defaults,
+            defaults = false,
             pending,
         }: { filters?: Record<string, FilterValue>; defaults?: boolean; pending?: Pending } = {},
     ) => {
         const { base, embedded, load } = options;
-        const next = params(changes, filters, defaults);
+        const { filters: landed } = options.query;
+        const before = asked ?? { changes: {}, filters: landed, defaults: false, pending: NOTHING_PENDING };
+        const visit: Asked = {
+            changes: { ...before.changes, ...changes },
+            filters: filters ?? before.filters,
+            defaults: filters ? defaults : before.defaults,
+            pending: { ...before.pending, ...pending, ...(filters && { filters }) },
+        };
+        const next = params(visit.changes, visit.defaults ? {} : visit.filters, visit.defaults);
         announcing = true;
-        if (load) load(next);
-        else if (embedded)
+        if (load) {
+            asked = visit;
+            if (options.loading) show({ pending: visit.pending });
+            load(next);
+        } else if (embedded)
             router.get(
                 withoutNamespace(window.location.href, embedded.namespace),
                 namespaced(embedded.namespace, next),
-                visitOptions(next.layout, pending),
+                visitOptions(next.layout, visit),
             );
-        else router.get(base, next, visitOptions(next.layout, pending));
+        else router.get(base, next, visitOptions(next.layout, visit));
     };
 
-    const open = (url: string) => router.visit(url, visitOptions(new URLSearchParams(url.split('?')[1]).get('layout')));
+    const open = (url: string) =>
+        router.visit(url, visitOptions(new URLSearchParams(url.split('?')[1]).get('layout'), null));
 
-    const inBrowser = () => options.resource.table.clientSide === true && !options.embedded;
+    // The answer to a visit in flight would drop a change that the address alone holds, so that one goes with it.
+    const inBrowser = () => options.resource.table.clientSide === true && !options.embedded && !asked;
 
     const showQuery = (changes: ListParams, next: Partial<TableQuery>) => {
         const [url] = mergeDataIntoQueryString('get', options.base, params(changes) as RequestPayload);
@@ -219,6 +246,15 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         setOptions: (next) => {
             const previous = options;
             options = next;
+            if (asked && next.load) {
+                if (next.loading) {
+                    if (!previous.loading) show({ pending: asked.pending });
+                } else if (previous.loading || next.query !== previous.query) {
+                    // It answered, or failed to.
+                    asked = null;
+                    show({ pending: NOTHING_PENDING });
+                }
+            }
             if (next.query !== previous.query) {
                 const searches = querySearches(next.query);
                 if (!sameSearches(searches, committed)) {
@@ -254,8 +290,9 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         showLocale: (locale) => visit({ locale, page: undefined }),
         filter,
         changeFilter: (name, value) => {
-            const { [name]: _, ...others } = options.query.filters;
-            filter(value === undefined ? others : { ...options.query.filters, [name]: value });
+            const filters = asked?.filters ?? options.query.filters;
+            const { [name]: _, ...others } = filters;
+            filter(value === undefined ? others : { ...filters, [name]: value });
         },
         search: (searches) => {
             if (sameSearches(searches, committed)) return;
@@ -271,9 +308,22 @@ export function createListSession(initial: ListSessionOptions): ListSession {
         reset: () => {
             committed = Object.fromEntries(Object.keys(committed).map((name) => [name, '']));
             show({ searched: committed });
-            visit({ ...searchParams(committed), page: undefined }, { filters: {}, defaults: true });
+            visit(
+                { ...searchParams(committed), page: undefined },
+                { filters: defaultFilters(options.resource.table), defaults: true },
+            );
         },
     };
+}
+
+function defaultFilters({ filters }: Table): Record<string, FilterValue> {
+    return Object.fromEntries(
+        filters.flatMap((filter) =>
+            isBuiltinFilter(filter) && 'default' in filter && filter.default !== undefined
+                ? [[filter.name, filter.default]]
+                : [],
+        ),
+    );
 }
 
 // The query's tab, or the table's default, or its first.

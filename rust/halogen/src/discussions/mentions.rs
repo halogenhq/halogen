@@ -4,6 +4,7 @@ use super::context::Context;
 use super::notifications::may_read;
 use crate::PanelUser;
 use crate::panel::AnyPanel;
+use crate::resource::asked_text;
 use crate::schema;
 
 pub(crate) const PICKER_LIMIT: usize = 8;
@@ -38,7 +39,7 @@ pub(crate) async fn candidates<U: PanelUser>(
     let Some(discussions) = &panel.features.discussions else {
         return Ok(Vec::new());
     };
-    let search: String = search.trim().chars().take(SEARCH_LENGTH).collect();
+    let search: String = asked_text(search).chars().take(SEARCH_LENGTH).collect();
     let author = key_of(author)?;
     let mut offered = Vec::new();
     for user in discussions.store.search_users(&search, SEARCH_LIMIT).await? {

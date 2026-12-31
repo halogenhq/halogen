@@ -31,7 +31,7 @@ A text constraint checks what a value contains, starts with, ends with or equals
 
 ::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/text]{meta='title="app/Admin/CustomerResource.php"'}
 
-Every comparison comes with its opposite, such as **doesn't contain**. :rust[Capital letters don't matter, except that **equals** follows your database's own rules.]:go[Capital letters don't matter, except that **equals** follows your database's own rules.]:php[Capital letters and accents don't matter.]:rust[ If the column may be `null`, your team can also ask whether it is filled or blank.]:go[ If the column may be `null`, your team can also ask whether it is filled or blank.]
+Every comparison comes with its opposite, such as **doesn't contain**, which also finds the records without a value. :rust[Capital letters don't matter, except that **equals** follows your database's own rules.]:go[Capital letters don't matter, except that **equals** follows your database's own rules.]:php[Capital letters and accents don't matter.]:rust[ If the column may be `null`, your team can also ask whether it is filled or blank.]:go[ If the column may be `null`, your team can also ask whether it is filled or blank.]
 
 ### Choosing the comparisons
 
@@ -116,6 +116,10 @@ A relationship constraint asks whether a record has any related records. Here, y
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/nullable]{meta='title="admin/customers.go"'}
 
 ::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/nullable]{meta='title="app/Admin/CustomerResource.php"'}
+
+A record without a value also matches **isn't** on a select, **doesn't equal**, and the opposite of every text comparison. A customer without a region is found by **Region isn't California**. To leave those customers out, your team adds a second rule, **Region is filled**.
+
+The opposites that compare with a bound or a date, such as **is less than** and **isn't on**, leave out the records without a value. So does **is false**.
 
 ## Limiting the rules
 

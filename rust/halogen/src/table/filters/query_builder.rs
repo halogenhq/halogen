@@ -183,7 +183,13 @@ impl QueryBuilderSpec {
                 .copied()
                 .find(|offered| offered.as_str() == operator)?;
             let applied = constraint.constraint(operator, fields.get("value"))?;
-            constraints.push(if inverse { inverted(applied) } else { applied });
+            constraints.push(match inverse {
+                false => applied,
+                true if keeps_null(operator) => {
+                    Constraint::Any(vec![Constraint::IsNull(constraint.name()), inverted(applied)])
+                }
+                true => inverted(applied),
+            });
         }
         Some(constraints)
     }
@@ -197,6 +203,13 @@ fn positions(value: &FilterValue) -> Option<Vec<&FilterValue>> {
         .collect::<Option<Vec<_>>>()?;
     entries.sort_by_key(|(position, _)| *position);
     Some(entries.into_iter().map(|(_, value)| value).collect())
+}
+
+// Whether the operator's inverse keeps the records without a value: they aren't the value either, but they are neither
+// below nor above a bound.
+fn keeps_null(operator: QueryOperator) -> bool {
+    use QueryOperator::{Contains, EndsWith, Equals, Is, StartsWith};
+    matches!(operator, Contains | StartsWith | EndsWith | Equals | Is)
 }
 
 fn inverted(constraint: Constraint) -> Constraint {
@@ -642,8 +655,8 @@ fn whole_numbers(text: &str) -> Option<(i128, i128)> {
     Some(if sign < 0 { (-away, -whole) } else { (whole, away) })
 }
 
-// A comparison that nothing or everything passes stays one with the column, so that it and its inverse both leave null
-// out.
+// A comparison that nothing or everything passes stays one with the column, so that a bound and its inverse both leave
+// null out.
 fn compare_whole(
     column: &'static str,
     operator: QueryOperator,
@@ -1210,7 +1223,10 @@ mod tests {
         assert_eq!(
             builder().spec.constraint(&value),
             Some(Constraint::All(vec![
-                Constraint::Not(Box::new(Constraint::Contains("title", "draft".into()))),
+                Constraint::Any(vec![
+                    Constraint::IsNull("title"),
+                    Constraint::Not(Box::new(Constraint::Contains("title", "draft".into()))),
+                ]),
                 Constraint::Gte("views", json!(10)),
                 Constraint::Any(vec![
                     Constraint::All(vec![Constraint::Equals("published", json!(true))]),
@@ -1261,6 +1277,48 @@ mod tests {
             )),
             only(Constraint::In("id", vec![json!(1), json!(2)]))
         );
+    }
+
+    #[test]
+    fn the_inverse_of_a_comparison_with_a_value_keeps_the_records_without_one() {
+        let one = |constraint: &str, operator: &str, value: &str| {
+            builder().spec.constraint(&rules(&format!(
+                "filter[builder][0][constraint]={constraint}&filter[builder][0][operator]={operator}.inverse&filter[builder][0][value]={value}"
+            )))
+        };
+        let only = |constraint: Constraint| Some(Constraint::All(vec![constraint]));
+        for (column, operator, value, constraint) in [
+            ("title", "contains", "a", Constraint::Contains("title", "a".into())),
+            ("title", "starts_with", "a", Constraint::StartsWith("title", "a".into())),
+            ("title", "ends_with", "a", Constraint::EndsWith("title", "a".into())),
+            ("title", "equals", "a", Constraint::Equals("title", json!("a"))),
+            ("views", "equals", "2", Constraint::Equals("views", json!(2))),
+            ("id", "is", "1", Constraint::In("id", vec![json!(1)])),
+        ] {
+            assert_eq!(
+                one(column, operator, value),
+                only(Constraint::Any(vec![
+                    Constraint::IsNull(column),
+                    Constraint::Not(Box::new(constraint)),
+                ])),
+                "{operator}"
+            );
+        }
+        for (column, operator, value, constraint) in [
+            ("views", "is_min", "2", Constraint::Gte("views", json!(2))),
+            (
+                "expires_on",
+                "is_date",
+                "2026-01-31",
+                Constraint::Between("expires_on", json!("2026-01-31"), json!("2026-01-31")),
+            ),
+        ] {
+            assert_eq!(
+                one(column, operator, value),
+                only(Constraint::Not(Box::new(constraint))),
+                "{operator}"
+            );
+        }
     }
 
     #[test]

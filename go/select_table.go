@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"net/http"
-	"strings"
 
 	"go.laravel.com/web"
 
@@ -29,7 +28,7 @@ func (pg *resourcePages) fieldTable(r *web.Request) *web.Response {
 	records := modals.records
 	base := records.Offered(r, bind.OptionsQuery{
 		Base:   modals.related.scoped(r),
-		Record: strings.TrimSpace(r.URL.Query().Get("record")),
+		Record: bind.AskedText(r.URL.Query().Get("record")),
 	})
 
 	return pg.panel.selectTable(r, modals.related, base, records)

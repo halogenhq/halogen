@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"net/http"
 	"slices"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/notification"
@@ -15,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/discussions"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/discussion"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/validate"
@@ -360,7 +360,7 @@ func (p *panel) mentionCandidates(r *web.Request, resolve func() (*discussionCon
 	if !discussed.canPost {
 		return web.Fail(web.Errorf(http.StatusForbidden, "Forbidden"))
 	}
-	search := strings.TrimSpace(query.Search)
+	search := bind.AskedText(query.Search)
 	if runes := []rune(search); len(runes) > searchLength {
 		search = string(runes[:searchLength])
 	}

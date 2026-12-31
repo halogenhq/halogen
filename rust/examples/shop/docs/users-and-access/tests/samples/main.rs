@@ -12,6 +12,7 @@ mod authorization;
 mod company_login;
 mod impersonation;
 mod index;
+mod login;
 mod mfa;
 mod profile;
 mod registration;
