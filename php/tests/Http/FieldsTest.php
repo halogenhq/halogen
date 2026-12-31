@@ -104,6 +104,14 @@ it('keeps what is no text in the pairs that the record holds', function () {
     patchJson("/community/meetups/{$meetup->id}", ['sponsors' => [['Zed', 4]]])->assertOnlyJsonValidationErrors('sponsors');
 });
 
+it('keeps what an object holds once its field keeps an order', function () {
+    $meetup = stored();
+    DB::table('meetups')->update(['sponsors' => '{"Zed": 3, "Ada": {"tier": 1}}']);
+
+    patchJson("/community/meetups/{$meetup->id}", ['sponsors' => [['Zed', 3], ['Ada', ['tier' => 1]]]])->assertValid()->assertRedirect();
+    expect(DB::table('meetups')->value('sponsors'))->json()->toBe([['Zed', 3], ['Ada', ['tier' => 1]]]);
+});
+
 it('writes an empty list, an empty object, null or the default for what a create leaves out', function () {
     config(['meetups.time_zone' => 'UTC']);
     $values = meetup();
