@@ -102,6 +102,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-26 |
 | 0.8.0 | 0.7, PHP 13.47 | The breaking changes of a review of every language | 2026-12-27 |
 | 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | 2026-12-29 |
+| 0.9.1 | 0.7, PHP 13.47 | Fixes of 0.10.0 for a panel that stays on 0.9 | 2026-12-31 |
 | 0.10.0 | 0.7, PHP 13.49 | Files over the HTTP API, and lists in the language of the page | 2026-12-31 |
 | 0.11.0 | 1.0 | Step 5 | |
 | 1.0.0 | 1.x | Step 6 | |
