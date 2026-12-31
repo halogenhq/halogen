@@ -254,7 +254,7 @@ func rejection(ctx context.Context, err error) error {
 	if failed, ok := errors.AsType[*db.QueryError](err); db.IsUniqueViolation(err) {
 		if _, inTenant := tenantOf(ctx); inTenant {
 			// The values may be of another tenant's record, which the user knows nothing of.
-			message = "resources.failed"
+			message = "resources.refused"
 		}
 	} else if ok && slices.Contains([]string{"22001", "22003", "1406", "1264"}, failed.Code) {
 		// SQLSTATE's codes and MySQL's errors of a text past its column's length and a number past its range.

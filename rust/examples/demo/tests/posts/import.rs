@@ -129,7 +129,7 @@ async fn a_row_that_the_database_or_the_application_refuses_fails_alone(app: App
     let file = app.get(url.as_str()).acting_as_past_challenge(&editor).await;
     assert_eq!(
         file.assert_ok().text().trim_start_matches('\u{feff}'),
-        "Name,Handle,Error\r\nTaken,wasm,Something went wrong with this row\r\n\
+        "Name,Handle,Error\r\nTaken,wasm,These values can't be saved\r\n\
          Open,closed,Something went wrong with this row\r\n"
     );
     Ok(())

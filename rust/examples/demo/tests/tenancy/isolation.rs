@@ -109,7 +109,7 @@ async fn an_index_over_every_title_tells_nothing_of_the_anvils_tag(app: Applicat
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Danger, "Something went wrong, so nothing was saved. Try again.");
+            .assert_notified(Status::Danger, "These values can't be saved");
     }
     let handles = Tag::query().order_by(Tag::id).pluck(Tag::handle).await?;
     assert_eq!(handles, ["soldering", "lifetimes"]);

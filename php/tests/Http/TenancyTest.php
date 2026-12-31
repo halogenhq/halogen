@@ -224,7 +224,7 @@ it('names no other record where an index over all tenants refuses a value', func
 
     foreach (['', "/{$own->id}"] as $record) {
         postJson("/newsroom/forge/tags{$record}", [...($record === '' ? [] : ['_method' => 'PATCH']), 'name' => 'Theirs'])
-            ->assertConflict()->assertJsonPath('message', 'Something went wrong, so nothing was saved. Try again.');
+            ->assertConflict()->assertJsonPath('message', "These values can't be saved");
     }
     expect($own->refresh()->name)->toBe('Ours');
 });

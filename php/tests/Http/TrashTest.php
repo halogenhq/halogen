@@ -338,6 +338,6 @@ it('leaves a record in the trash where an index refuses its restore', function (
     $gone = trashed($forge);
     course($forge);
 
-    postJson("/academy/forge/courses/{$gone->id}/actions/restore")->assertConflict()->assertJsonPath('message', 'Something went wrong, so nothing was saved. Try again.');
+    postJson("/academy/forge/courses/{$gone->id}/actions/restore")->assertConflict()->assertJsonPath('message', "These values can't be saved");
     expect($gone->refresh()->trashed())->toBeTrue();
 })->skip(fn (): bool => in_array(DB::getDriverName(), ['mysql', 'mariadb'], true), 'MySQL has no index over a part of the rows.');

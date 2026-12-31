@@ -344,7 +344,7 @@ final readonly class RecordWriter
         } catch (QueryException $refused) {
             $message = match (true) {
                 // The values may be of another tenant's record, which the user knows nothing of.
-                $refused instanceof UniqueConstraintViolationException => $this->current->get() === null ? 'resources.taken' : 'resources.failed',
+                $refused instanceof UniqueConstraintViolationException => $this->current->get() === null ? 'resources.taken' : 'resources.refused',
                 // SQLSTATE's codes of a text past its column's length and a number past its range.
                 in_array((string) $refused->getCode(), ['22001', '22003'], true) => 'resources.too_long',
                 // MariaDB's error for a row newer than the transaction's snapshot, be it one with the same value or the record itself.

@@ -85,7 +85,7 @@ func TestAnIndexOverEveryTitleTellsNothingOfTheAnvilsTag(t *testing.T) {
 		},
 	} {
 		send(editor.From(list).WithoutRedirects()).AssertFound()
-		halogentest.AssertNotified(t, editor.Get(list).AssertOK(), schema.StatusDanger, "Something went wrong, so nothing was saved. Try again.")
+		halogentest.AssertNotified(t, editor.Get(list).AssertOK(), schema.StatusDanger, "These values can't be saved")
 	}
 	if handles, err := model.Query[models.Tag]().OrderBy("id").Pluck[string](ctx, "handle"); err != nil || !slices.Equal(handles, []string{"soldering", "lifetimes"}) {
 		t.Errorf("after the refused saves, the handles are %v, %v", handles, err)

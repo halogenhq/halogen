@@ -931,7 +931,7 @@ fn refusal(error: &laravel::Error) -> Option<&'static str> {
     if db::is_unique_violation(error) {
         // The values may be of another tenant's record, which the user knows nothing of.
         Some(match tenancy::current() {
-            Some(_) => "resources.failed",
+            Some(_) => "resources.refused",
             None => "resources.taken",
         })
     } else {
