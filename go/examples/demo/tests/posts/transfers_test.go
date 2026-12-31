@@ -6,9 +6,12 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -192,6 +195,39 @@ func TestARowThatMeetsADeadlockIsWrittenOnAnotherTry(t *testing.T) {
 	run.Advance().AssertCompleted()
 	if added := tagsNamed(t, client, "Wasm", "Zig"); !slices.Equal(added, []string{"wasm", "zig"}) {
 		t.Errorf("the second try left %q", added)
+	}
+}
+
+// A cache that may be away as a row locks its record.
+type flakyCache struct {
+	cache.Store
+	isAway bool
+}
+
+func (c *flakyCache) AcquireLock(ctx context.Context, name, owner string, ttl time.Duration) (bool, error) {
+	if c.isAway && strings.Contains(name, "halogen.imports.record:") {
+		return false, errors.New("the cache is away")
+	}
+
+	return c.Store.AcquireLock(ctx, name, owner, ttl)
+}
+
+func TestARowWhoseRecordCouldNotBeLockedIsWrittenOnAnotherTry(t *testing.T) {
+	store := &flakyCache{Store: cache.NewMemoryStore(), isAway: true}
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) { options.Cache = store }))
+	queue, workflows := queuetest.New(client), workflowtest.New(client)
+	editor := tests.As(t, client, models.RoleEditor)
+	sheet := "Title,Original URL,Category\r\nLocked out,https://partner.example/locked-out,News\r\n"
+	halogentest.Import(editor.From("/admin/forge/posts"), "/admin/forge/posts", "feed.csv", []byte(sheet), nil).AssertRedirect("/admin/forge/posts")
+	run := halogentest.RunImportWorkflow(t, client, workflows, "posts")
+	batch := halogentest.AssertImportQueued(t, queue, "posts", 1)
+	client.Attempt(batch.Jobs[0]).AssertFailed()
+
+	store.isAway = false
+	halogentest.RunBatchFinally(t, client.Context(), batch, false)
+	run.Advance().AssertCompleted()
+	if added, err := model.Query[models.Post]().WhereEq("title", "Locked out").Count(client.Context()); err != nil || added != 1 {
+		t.Errorf("the second try added %d posts, %v", added, err)
 	}
 }
 
