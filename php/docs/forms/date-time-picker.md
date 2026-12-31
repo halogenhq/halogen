@@ -68,7 +68,7 @@ use Halogen\Form\DateTimePicker;
 DateTimePicker::make($product->sale_starts_at)->withoutTime(),
 ```
 
-If the column holds a moment, Halogen saves midnight UTC of the chosen date, and the date reads the same in every time zone. A date column never shows a time, so you don't need this method there.
+If the column holds a moment, Halogen saves midnight UTC of the chosen date, and the date reads the same in every time zone. A record keeps the time that it has until someone chooses another date. A date column never shows a time, so you don't need this method there.
 
 ## Hiding the seconds
 

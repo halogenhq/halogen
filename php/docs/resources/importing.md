@@ -105,7 +105,7 @@ Your team may also upload an Excel workbook. Halogen reads its first sheet.
 This needs OpenSpout 5.20.2 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout:^5.20.2
+composer require openspout/openspout:^5.21
 ```
 
 Without it, the import takes CSV files, and tells the user why it refuses a workbook. Halogen also refuses workbooks with an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g). This includes an application with a Filament 5 panel, which uses OpenSpout 4.
@@ -125,7 +125,7 @@ If the file starts with a title or a note, skip those rows using `headerOffset`.
 
 ## Updating existing records
 
-By default, each row creates a record. To update the records you have, name a column that identifies them using `resolveRecord`. In the first example, a row with a known email updates that customer, and any other row creates one.
+By default, each row creates a record. To update the records you have, name a column that identifies them using `resolveRecord`. In the first example, a row with a known email updates that customer, and any other row creates one. If several records have the same value, the row fails.
 
 :::warning
 Add a unique index to that column. Without it, two rows that run at the same time could create the same customer twice if your cache store has no locks.
@@ -166,6 +166,8 @@ Files often write a value in another way than your database does. You may conver
 
 If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma if the model casts the column to an array. You may set another separator using `separator`.
 
+If a field [saves its amount in cents](../forms/text-input.md#saving-amounts-in-cents), the import reads the amount as your table stores it. For $19.99, the file has `1999`.
+
 ### Finding a related record
 
 A spreadsheet has the name of a category, but the product stores its key. `ImportColumn::relationship` looks up the category by its name:
@@ -186,7 +188,7 @@ public function import(Columns $product): Importer
 }
 ```
 
-The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, the row fails. In this example, `fallback` uses the "Uncategorized" category instead.
+The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, or several do, the row fails. In this example, `fallback` uses the "Uncategorized" category when none has it.
 
 ### Filling a field that stores its own value
 
@@ -352,9 +354,11 @@ Halogen still checks each row. The user needs permission to create the record, o
 
 ## Understanding failed rows
 
-A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it.
+A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it. A single quote before a value such as `=1+1` keeps the spreadsheet from running it as a formula, and the import takes the quote off again.
 
-That file repeats the cells of the row. If a column holds private data, blank its cells using `sensitive`, as the first example does for the phone number. The header stays in the file.
+If your database refuses a row or a hook fails on it, the file only says that something went wrong with it. The error goes to your log.
+
+That file repeats the cells of the row. If a column holds private data, leave it out using `sensitive`, as the first example does for the phone number. If the import requires that column, your team adds it to the file again.
 
 If a job stops halfway, the queue runs it again, three times at most. Each attempt skips the rows that are already written, so none is written twice. If the last attempt fails too, the import stops and a notification says so. The written rows stay, and **Try again** in the notification goes on from there.
 
@@ -412,6 +416,6 @@ These methods map a file to your records and control how it's written.
 | Plugin's field | `ImportsValue`, `input` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fillOnCreate`, `fillOnCreateUsing` | Set a field on created records. |
 | Questions | `options` | Add fields to the dialog. |
-| Private column | `sensitive` | Blank a column in the file of failed rows. |
+| Private column | `sensitive` | Leave a column out of the file of failed rows. |
 | Limits | `maxBytes`, `maxRows`, `chunkSize` | Limit the file and the size of each job. |
 | Disk | `fileDisk` | Choose where files are stored. |

@@ -306,7 +306,7 @@ Halogen sets this header on its files.
 
 Don't add a rule such as "cache everything" for the panel's address. One address answers with a page or with JSON, depending on the request's headers. A CDN that ignores them can show JSON to a visitor, or one user's records to another.
 
-- Turn off anything that rewrites HTML or scripts. It breaks the [content security policy](security.md#csp).
+- Turn off anything that rewrites HTML or scripts. It breaks the [content security policy](security.md#csp). Cloudflare's Rocket Loader leaves the panel's scripts alone. If you add a script of your own, write `data-cfasync="false"` before its `src`.
 - [Trust the CDN's networks](#trusting-your-proxy-and-hosts) as well as your load balancer's. Otherwise your rate limits see many visitors as one.
 
 ## Creating the first administrator

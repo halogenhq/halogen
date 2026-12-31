@@ -1,0 +1,1 @@
+import{tc as e}from"./app-D_GkBrQF.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

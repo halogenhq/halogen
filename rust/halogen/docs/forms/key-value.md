@@ -30,7 +30,7 @@ impl halogen::ResourceHooks for ProductResource {
 
 The pairs are saved as a JSON object, such as `{"Weight": "250 g"}`. The column's type is `Json<BTreeMap<String, String>>`, or an `Option` of it.
 
-A row without a key isn't saved. If two rows have the same key, the last one is saved.
+A row without a key isn't saved. If two rows have the same key, the last one is saved. The form says so on the row.
 
 If the column has another type, the compiler tells you which types the field takes:
 

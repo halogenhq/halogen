@@ -109,7 +109,7 @@ If the file starts with a title or a note, skip those rows using `header_offset`
 
 ## Updating existing records
 
-By default, each row creates a record. To update the records you have, name a column that identifies them using `resolve_record`. In the first example, a row with a known email updates that customer, and any other row creates one.
+By default, each row creates a record. To update the records you have, name a column that identifies them using `resolve_record`. In the first example, a row with a known email updates that customer, and any other row creates one. If several records have the same value, the row fails.
 
 :::warning
 Add a unique index to that column. Without it, two rows that run at the same time could create the same customer twice.
@@ -146,6 +146,8 @@ Files often write a value in another way than your database does. You may conver
 
 If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma. You may set another separator using `separator`.
 
+If a field [saves its amount in cents](../forms/text-input.md#saving-amounts-in-cents), the import reads the amount as your table stores it. For $19.99, the file has `1999`.
+
 ### Finding a related record
 
 A spreadsheet has the name of a category, but the product stores its key. `ImportColumn::relationship` looks up the category by its name:
@@ -161,7 +163,7 @@ fn import(action: ImportAction<Product>) -> ImportAction<Product> {
 }
 ```
 
-The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, the row fails. In this example, `fallback` uses the "Uncategorized" category instead.
+The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, or several do, the row fails. In this example, `fallback` uses the "Uncategorized" category when none has it.
 
 ### Filling a field that stores its own value
 
@@ -296,9 +298,11 @@ Halogen still checks each row. The user needs permission to create the record, o
 
 ## Understanding failed rows
 
-A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it.
+A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it. A single quote before a value such as `=1+1` keeps the spreadsheet from running it as a formula, and the import takes the quote off again.
 
-That file repeats the cells of the row. If a column holds private data, blank its cells using `sensitive`, as the first example does for the phone number. The header stays in the file.
+If your database refuses a row or a hook fails on it, the file only says that something went wrong with it. The error goes to your log.
+
+That file repeats the cells of the row. If a column holds private data, leave it out using `sensitive`, as the first example does for the phone number. If the import requires that column, your team adds it to the file again.
 
 If the worker stops halfway, the notification offers **Try again**. A second attempt skips the rows that are already written, so none is written twice. If your team cancels an import, those rows stay.
 
@@ -354,6 +358,6 @@ These methods map a file to your records and control how it's written.
 | Plugin's field | `ImportColumn::related_value` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | Set a field on created records. |
 | Questions | `options` | Add fields to the dialog. |
-| Private column | `sensitive` | Blank a column in the file of failed rows. |
+| Private column | `sensitive` | Leave a column out of the file of failed rows. |
 | Limits | `max_bytes`, `max_rows`, `chunk_size` | Limit the file and the size of each job. |
 | Disk | `file_disk` | Choose where files are stored. |
