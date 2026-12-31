@@ -36,7 +36,11 @@
             "request": { "method": "GET", "path": "{failures}" },
             "response": {
                 "status": 200,
-                "body": "\ufeffEmail,First name,Last name,Error\r\nzz-dash,Mai,'-,The email field must be a valid email address.\r\n"
+                "body": "\ufeffEmail,First name,Last name,Error\r\nzz-dash,Mai,'-,The email field must be a valid email address.\r\n",
+                "php": {
+                    "replace": { "/body": "\ufeffEmail,\"First name\",\"Last name\",Error\r\nzz-dash,Mai,'-,\"The email field must be a valid email address.\"\r\n" },
+                    "note": "`fputcsv` quotes a cell that holds a space."
+                }
             }
         },
         {

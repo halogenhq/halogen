@@ -51,7 +51,11 @@
             "request": { "method": "GET", "path": "{failures}" },
             "response": {
                 "status": 200,
-                "body": "\ufeffTitle,Original URL,Category,Error\r\nTwo homes,https://partner.example/two-homes,Releases,\"Several records match \"\"Releases\"\" in the Category column\"\r\n"
+                "body": "\ufeffTitle,Original URL,Category,Error\r\nTwo homes,https://partner.example/two-homes,Releases,\"Several records match \"\"Releases\"\" in the Category column\"\r\n",
+                "php": {
+                    "replace": { "/body": "\ufeffTitle,\"Original URL\",Category,Error\r\n\"Two homes\",https://partner.example/two-homes,Releases,\"Several records match \"\"Releases\"\" in the Category column\"\r\n" },
+                    "note": "`fputcsv` quotes a cell that holds a space."
+                }
             }
         }
     ]
