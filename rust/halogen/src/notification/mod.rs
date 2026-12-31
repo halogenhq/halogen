@@ -397,7 +397,7 @@ mod tests {
             "{html}"
         );
         assert!(
-            html.contains(r#"<a href="/admin/calendar" rel="noopener noreferrer nofollow">Calendar</a>"#),
+            html.contains(r#"<a href="/admin/calendar" rel="noopener noreferrer">Calendar</a>"#),
             "{html}"
         );
         for unsafe_part in ["javascript:", "<script", "onerror"] {

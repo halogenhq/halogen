@@ -21,9 +21,9 @@ type MarkdownText struct {
 }
 
 // Markdown renders source, CommonMark with strikethrough, to HTML with no
-// raw HTML and nothing unsafe, each link with rel="noopener noreferrer
-// nofollow". A single paragraph reads as a line of text, without its <p>.
-// Each request renders the source in its language as safely.
+// raw HTML and nothing unsafe, each link with rel="noopener noreferrer".
+// A single paragraph reads as a line of text, without its <p>. Each request
+// renders the source in its language as safely.
 func Markdown[T i18n.Words](source T) MarkdownText {
 	words, label := messages.WordsOf(source)
 

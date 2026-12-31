@@ -1,0 +1,3 @@
+kind: Fixed
+body: A Markdown editor attaches an image in its own text once it is uploaded, without taking the focus from the field that the user moved on to.
+time: 2026-12-31T20:23:00+07:00

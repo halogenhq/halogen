@@ -48,7 +48,7 @@ watch(
 );
 const page = computed(() => pageKeyBindings(listed.value));
 
-// The registry binds the sidebar's own keys, which a binding here would run twice.
+// `useSidebarShortcut` registers the sidebar's keys, which a binding here would run twice.
 const { hasToggle } = useShellSidebar();
 const panel = computed<Listed[]>(() => {
     const own = listed.value.filter((binding) => binding.isPanel);

@@ -27,7 +27,7 @@ func TestAMessagesJavaScriptLinkIsDropped(t *testing.T) {
 }
 
 func TestAMessagesMarkdownRenders(t *testing.T) {
-	want := `<p><strong>Cut</strong> the <a href="https://example.com" rel="noopener noreferrer nofollow">intro</a>?</p>`
+	want := `<p><strong>Cut</strong> the <a href="https://example.com" rel="noopener noreferrer">intro</a>?</p>`
 	if rendered := Message("**Cut** the [intro](https://example.com)?"); strings.TrimSpace(rendered) != want {
 		t.Errorf("the message renders %s, not %s", rendered, want)
 	}

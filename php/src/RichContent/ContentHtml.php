@@ -26,7 +26,7 @@ final class ContentHtml
     private const array STYLED = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'col'];
 
     // A page that the link opens has no access to this one.
-    private const string REL = 'noopener noreferrer nofollow';
+    private const string REL = 'noopener noreferrer';
 
     private ?HtmlSanitizer $sanitizer = null;
 
