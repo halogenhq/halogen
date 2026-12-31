@@ -84,7 +84,17 @@ export { openSavedView } from './saved-view-links';
 export { fieldOptions } from './custom';
 export { fieldQuery, fieldUrl } from './field-url';
 export { hostForm } from './host-form';
-export { isObject, keepSame, keyValueOf, keyValuePairs, sameItems, sameJson, type KeptRecord } from './json';
+export {
+    holdsNested,
+    isObject,
+    keepSame,
+    keyFaults,
+    keyValueOf,
+    keyValuePairs,
+    sameItems,
+    sameJson,
+    type KeptRecord,
+} from './json';
 export {
     isBuiltin,
     isBuiltinColumn,

@@ -5,6 +5,7 @@ import ItemButton from '@/components/fields/item-button.vue';
 import { MovesMenu, SortableMoves } from '@/components/fields/moves-menu';
 import { SortableButtons, SortableHandle } from '@/components/fields/sortable';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -20,6 +21,10 @@ defineProps<{
     // The field's, which its first row's key takes.
     id?: string;
     keyLocked: boolean;
+    valueLocked: boolean;
+    // Why the row isn't saved as it is typed.
+    fault?: 'repeated' | 'missing' | null;
+    faultId: string;
     deletable: boolean;
     // Whether arrows move the row too.
     buttons: boolean;
@@ -45,8 +50,8 @@ const t = useTranslator();
         :disabled="disabled"
         :read-only="keyLocked || undefined"
         :aria-label="`${keyLabel} ${index + 1}`"
-        :aria-invalid="invalid"
-        :aria-describedby="ariaDescribedBy"
+        :aria-invalid="invalid || !!fault"
+        :aria-describedby="[ariaDescribedBy, fault && faultId].filter(Boolean).join(' ') || undefined"
         @value-change="(text) => emit('edit', 'key', text)"
         @blur="emit('blur')"
     />
@@ -54,7 +59,7 @@ const t = useTranslator();
         :value="row.value"
         :placeholder="component.valuePlaceholder ?? undefined"
         :disabled="disabled"
-        :read-only="!!component.readOnly || !!component.withoutEditingValues || undefined"
+        :read-only="valueLocked || undefined"
         :aria-label="`${valueLabel} ${index + 1}`"
         :aria-invalid="invalid"
         :aria-describedby="ariaDescribedBy"
@@ -81,4 +86,7 @@ const t = useTranslator();
             <Trash2Icon aria-hidden="true" />
         </ItemButton>
     </div>
+    <FieldError v-if="fault" :id="faultId" :class="handle ? 'col-start-2 -col-end-1' : 'col-span-full'">{{
+        t(`forms.fields.key_value.${fault}`)
+    }}</FieldError>
 </template>

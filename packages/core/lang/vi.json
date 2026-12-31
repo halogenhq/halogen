@@ -715,6 +715,8 @@
     "forms.fields.key_value.add": "Thêm dòng",
     "forms.fields.key_value.remove": "Xóa dòng",
     "forms.fields.key_value.row": "Dòng :position",
+    "forms.fields.key_value.missing": "Dòng không có khóa sẽ không được lưu.",
+    "forms.fields.key_value.repeated": "Một dòng khác có cùng khóa. Chỉ dòng cuối cùng được lưu.",
     "forms.fields.color.pick": "Chọn màu",
     "forms.fields.color.clear": "Bỏ màu",
     "forms.fields.color.empty": "Không có màu",

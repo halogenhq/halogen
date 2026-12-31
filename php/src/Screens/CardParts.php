@@ -245,7 +245,10 @@ final readonly class CardParts
 
     private static function moment(DateTimePickerSchema $picker): TextFormat
     {
-        return new TextFormat(format: $picker->withoutTime === true ? DateFormat::Date : DateFormat::DateTime, timezone: $picker->timezone);
+        // A day is the one that the moment behind it has in UTC, as its picker shows it.
+        return $picker->withoutTime === true
+            ? new TextFormat(format: DateFormat::Date, timezone: 'UTC')
+            : new TextFormat(format: DateFormat::DateTime, timezone: $picker->timezone);
     }
 
     /**
