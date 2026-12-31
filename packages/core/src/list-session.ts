@@ -10,6 +10,7 @@ import type {
     TableQuery,
     TableWidgetData,
 } from './contract.gen';
+import { isBuiltinFilter } from './filters';
 import type { Translator } from './i18n';
 import { RECORD_PROPS } from './record-props';
 import { arrivalQuery, rememberedQuery, rememberQuery } from './remembered-query';
@@ -306,7 +307,9 @@ export function createListSession(initial: ListSessionOptions): ListSession {
 function defaultFilters({ filters }: Table): Record<string, FilterValue> {
     return Object.fromEntries(
         filters.flatMap((filter) =>
-            'default' in filter && filter.default !== undefined ? [[filter.name, filter.default]] : [],
+            isBuiltinFilter(filter) && 'default' in filter && filter.default !== undefined
+                ? [[filter.name, filter.default]]
+                : [],
         ),
     );
 }

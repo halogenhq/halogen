@@ -277,7 +277,7 @@ describe('createListSession', () => {
         });
 
         it("with the filters' defaults after a reset", () => {
-            const filters = [{ name: 'status', default: 'open' }, { name: 'author' }];
+            const filters = [{ component: 'SelectFilter', name: 'status', default: 'open' }, { name: 'author' }];
             const { session } = list({ resource: tableOf({ filters }), query: { ...query, filters: { author: '2' } } });
             session.reset();
             start();
