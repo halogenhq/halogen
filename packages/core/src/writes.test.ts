@@ -207,7 +207,8 @@ describe('a page that the user comes back to', () => {
     beforeEach(() => {
         trackVisits()();
         trackVisits();
-        reload.mockReset();
+        // A reset spy calls the router's own again.
+        reload.mockReset().mockImplementation(() => {});
     });
     afterAll(() => reload.mockRestore());
 
