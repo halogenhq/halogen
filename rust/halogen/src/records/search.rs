@@ -4,6 +4,7 @@ use laravel::task;
 
 use super::Interface;
 use crate::panel::AnyPanel;
+use crate::resource::asked_text;
 use crate::{PanelUser, Resource};
 
 const SEARCH_BUDGET: Duration = Duration::from_secs(2);
@@ -36,7 +37,7 @@ pub(crate) async fn search<U: PanelUser>(
     interface: Interface,
     search: &str,
 ) -> laravel::Result<Vec<FoundRecords>> {
-    let search: String = search.trim().chars().take(MAX_SEARCH_LENGTH).collect();
+    let search: String = asked_text(search).chars().take(MAX_SEARCH_LENGTH).collect();
     let search = search.trim_end();
     if search.is_empty() {
         return Ok(Vec::new());

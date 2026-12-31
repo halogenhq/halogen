@@ -392,7 +392,8 @@ pub enum QueryConstraintKind {
 }
 
 /// An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,
-/// which keeps the records that the operator doesn't.
+/// which keeps the records that the operator doesn't. A record without a value is one of them for the
+/// inverse of `contains`, `starts_with`, `ends_with`, `equals` and `is`, and not for the others'.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum QueryOperator {

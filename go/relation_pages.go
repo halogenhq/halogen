@@ -889,7 +889,7 @@ func (pg *resourcePages) relationLinkOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := mp.linkable(r, action, strings.TrimSpace(r.URL.Query().Get("search")))
+	found, err := mp.linkable(r, action, bind.AskedText(r.URL.Query().Get("search")))
 	if err != nil {
 		return web.Fail(err)
 	}

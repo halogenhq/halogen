@@ -673,16 +673,18 @@ func (pg *resourcePages) related(r *web.Request, model reflect.Type) (*resource,
 func optionsQueryOf(r *web.Request) optionsQuery {
 	values := r.URL.Query()
 	query := optionsQuery{
-		Search: strings.TrimSpace(values.Get("search")),
-		Record: strings.TrimSpace(values.Get("record")),
+		Search: bind.AskedText(values.Get("search")),
+		Record: bind.AskedText(values.Get("record")),
 	}
 	if parents := values["parent[]"]; len(parents) > 0 {
-		query.Parents = parents
-	} else if parent := strings.TrimSpace(values.Get("parent")); parent != "" {
+		for _, parent := range parents {
+			query.Parents = append(query.Parents, bind.AskedText(parent))
+		}
+	} else if parent := bind.AskedText(values.Get("parent")); parent != "" {
 		query.Parents = []string{parent}
 	}
 	for _, value := range values["values[]"] {
-		if value = strings.TrimSpace(value); value != "" && len(query.Values) < optionsLimit {
+		if value = bind.AskedText(value); value != "" && len(query.Values) < optionsLimit {
 			query.Values = append(query.Values, value)
 		}
 	}
