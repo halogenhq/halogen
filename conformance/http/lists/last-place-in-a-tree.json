@@ -27,9 +27,6 @@
                                 "$etc": true
                             },
                             {
-                                "id": {
-                                    "$capture": "tutorials"
-                                },
                                 "slug": "tutorials",
                                 "$etc": true
                             },
@@ -67,7 +64,7 @@
                 "json": {
                     "name": "Testing",
                     "slug": "testing",
-                    "parent_id": "{tutorials}"
+                    "parent_id": 4
                 }
             },
             "response": {
@@ -163,7 +160,7 @@
                 "json": {
                     "name": "Releases",
                     "slug": "releases",
-                    "parent_id": "{tutorials}"
+                    "parent_id": 4
                 }
             },
             "response": {

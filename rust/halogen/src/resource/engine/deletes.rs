@@ -239,7 +239,8 @@ pub async fn restore(
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let before = model.record().copy(&record)?;
     // In a transaction of its own, so that a restore that the database refuses leaves its caller's usable.
-    let restored = transaction_on(&model.connection()?, (trash.restore)(record));
+    let connection = model.connection()?;
+    let restored = transaction_on(&connection, (trash.restore)(record));
     let restored = match Trace::new(slug, "restore").write(restored).await {
         Ok(restored) => restored,
         Err(error) => return Err(refused_as_a_whole(error).await),

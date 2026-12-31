@@ -30,8 +30,10 @@ const taken = "Another record already has these values"
 func indexed(t *testing.T, beforeCreate func(context.Context) error) (*laraveltest.Client, []models.Comment) {
 	t.Helper()
 	policy := open[models.Comment]()
-	policy.Restore = policy.Delete
-	client := fixture(t, panels.NewResource[models.Comment]().
+	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete
+	posts := panels.NewResource[models.Post]().WithoutTenantScope().Policy(open[models.Post]()).
+		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	client := fixture(t, posts, panels.NewResource[models.Comment]().
 		Policy(policy).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		BeforeCreate(beforeCreate).
