@@ -3,6 +3,7 @@
 //! form or the policy refuses comes back in a file of failed rows.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, PostTagPolicy, Role, Tag, User};
@@ -13,6 +14,7 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{ImportMapping, ImportOutcome, assert_security_event};
 use halogen::{Notification, Status};
+use laravel::db::DatabaseError;
 use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -40,7 +42,17 @@ impl halogen::ResourceHooks for SheetTagResource {
             .resolve_record(Tag::handle)
             .update_only()
     }
+
+    async fn before_save(tag: &Tag, _: &(), _: &User) -> laravel::Result<()> {
+        match tag.name.as_str() {
+            "Closed" => Err(laravel::Error::msg("the archive is closed")),
+            "Busy" if !WAITED.swap(true, Ordering::Relaxed) => Err(DatabaseError::PoolTimedOut.into()),
+            _ => Ok(()),
+        }
+    }
 }
+
+static WAITED: AtomicBool = AtomicBool::new(false);
 
 fn with_sheet_tags() -> Application {
     app::testing::configure()
@@ -75,6 +87,51 @@ async fn a_row_whose_key_is_an_empty_text_names_no_record(app: Application) -> l
 
     assert_ne!(imported, ImportOutcome::Imported);
     assert_eq!(Tag::find_or_fail(blank.id).await?.name, "Untitled");
+    Ok(())
+}
+
+#[laravel::test(app = with_sheet_tags)]
+async fn a_row_that_the_database_or_the_application_refuses_fails_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    for (name, handle) in [
+        ("Taken", "taken"),
+        ("Wasm", "wasm"),
+        ("Closed", "closed"),
+        ("Zig", "zig"),
+        ("Busy", "busy"),
+    ] {
+        create!(Tag {
+            publication: &forge,
+            name,
+            handle
+        })
+        .await?;
+    }
+    let notifications = notification::fake();
+    // The table refuses the name in use, and a pool that times out once has the queue try the last row again.
+    let sheet = "Name,Handle\r\nTaken,wasm\r\nOpen,closed\r\nZiggy,zig\r\nIdle,busy\r\n";
+    app.halogen()
+        .tenant(&forge)
+        .import::<SheetTagResource>(sheet, ImportMapping::new())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+
+    let names = Tag::query().order_by(Tag::handle.asc()).pluck(Tag::name).await?;
+    assert_eq!(names, ["Idle", "Closed", "Taken", "Wasm", "Ziggy"]);
+    let url = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        *url.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        notification.body.as_deref() == Some("2 rows imported. 2 rows failed.")
+    });
+    let url = url.into_inner().unwrap();
+    let file = app.get(url.as_str()).acting_as_past_challenge(&editor).await;
+    assert_eq!(
+        file.assert_ok().text().trim_start_matches('\u{feff}'),
+        "Name,Handle,Error\r\nTaken,wasm,Something went wrong with this row\r\n\
+         Open,closed,Something went wrong with this row\r\n"
+    );
     Ok(())
 }
 
@@ -193,6 +250,32 @@ async fn a_partners_section_that_the_magazine_lacks_files_the_article_under_news
         (None, None),
         "a blank section stays blank"
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_whose_original_url_two_posts_have_updates_neither(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let url = "https://partner.example/twice";
+    for _ in 0..2 {
+        create!(Post::factory() { title: "Filed twice", canonical_url: url })
+            .recycle(&forge)
+            .await?;
+    }
+
+    let imported = app
+        .halogen()
+        .tenant(&forge)
+        .import_row::<PostResource>(
+            &editor,
+            [("Title", "Renamed"), ("Original URL", url)],
+            ImportMapping::new(),
+        )
+        .await?;
+
+    assert_eq!(imported, ImportOutcome::Failed("Several records match this row".into()));
+    assert!(syndicated(url).await?.iter().all(|post| post.title == "Filed twice"));
     Ok(())
 }
 

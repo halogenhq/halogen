@@ -30,7 +30,6 @@ pub(crate) mod workflow;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
-use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -57,6 +56,7 @@ use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
+use crate::resource::engine::finders::{RecordNotLocked, SeveralRecords};
 use crate::schema::{self, BuiltinActionName, Status};
 use crate::workplace::Workplace;
 use crate::{ModelColumn, Notification, NotificationAction, PanelUser, Resource};
@@ -600,12 +600,16 @@ impl Importer {
         })
     }
 
-    fn sensitive_cells(&self, mapping: &[(String, usize)]) -> Vec<usize> {
+    // The columns that the file of the failed rows repeats: no sensitive one, nor the `error` of a file of failed rows
+    // that came back.
+    fn repeated_columns(&self, headers: &[String], mapping: &[(String, usize)], error: &str) -> Vec<usize> {
         let is_sensitive = |name: &str| self.column_of(name).is_some_and(|(column, _)| column.is_sensitive);
-        mapping
-            .iter()
-            .filter(|(name, _)| is_sensitive(name))
-            .map(|(_, index)| *index)
+        (0..headers.len())
+            .filter(|index| {
+                let mut readers = mapping.iter().filter(|(_, read)| read == index).peekable();
+                let is_read = readers.peek().is_some();
+                (is_read || headers[*index].trim() != error) && !readers.any(|(name, _)| is_sensitive(name))
+            })
             .collect()
     }
 
@@ -798,7 +802,7 @@ impl QueuedImport {
         let lines = first..first + rows.len() as u64;
         let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        gathered(Box::pin(async {
+        let stopped = gathered(Box::pin(async {
             for (line, row) in lines.clone().zip(rows) {
                 if written.contains(&line) {
                     continue;
@@ -815,14 +819,20 @@ impl QueuedImport {
                 })
                 .await;
                 if let Err(error) = written {
+                    if is_transient(&error) {
+                        return Err(error);
+                    }
                     failures.push(Failure {
                         error: reason(&panel, &error),
                         row: row.cells.to_vec(),
                     });
+                    laravel::report(error);
                 }
             }
+            Ok(())
         }))
         .await;
+        stopped?;
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
             .await?;
         // After the failures' file, which marks the chunk done, so that a chunk that runs again after
@@ -914,24 +924,16 @@ impl QueuedImport {
         export::owner_id(&self.owner)
     }
 
-    // Every cell is kept from running as a formula, and the `sensitive` columns' are blank.
     fn failures_csv<U: PanelUser>(&self, panel: &AnyPanel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
-        let hidden = importer.sensitive_cells(&self.mapping);
         let error = panel.trans("imports.failures.error", &[]);
-        let header = self.headers.iter().map(String::as_str).chain([error.as_str()]);
-        let mut file = format!(
-            "{}{}",
-            export::csv::BOM,
-            export::csv::line(header.map(|cell| (cell.into(), true)))
-        );
+        let columns = importer.repeated_columns(&self.headers, &self.mapping, &error);
+        let line = |row: &[String], error: &str| {
+            let cells = columns.iter().map(|index| row.get(*index).map_or("", String::as_str));
+            export::csv::line(cells.chain([error]).map(|cell| (cell.into(), true)))
+        };
+        let mut file = format!("{}{}", export::csv::BOM, line(&self.headers, &error));
         for failure in &failures {
-            let mut cells: Vec<Cow<'_, str>> = (0..)
-                .zip(&failure.row)
-                .map(|(index, cell)| if hidden.contains(&index) { "" } else { cell.as_str() }.into())
-                .collect();
-            cells.resize(self.headers.len(), Cow::Borrowed(""));
-            cells.push(failure.error.as_str().into());
-            file.push_str(&export::csv::line(cells.into_iter().map(|cell| (cell, true))));
+            file.push_str(&line(&failure.row, &failure.error));
         }
         file
     }
@@ -1064,20 +1066,27 @@ pub(crate) async fn write_row<U: PanelUser>(
                 .iter()
                 .find(|(key, _)| *key == column.name)
                 .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
-            let mut found = resource.reads().find_key(user, title, value).await?;
-            if let (None, Some(fallback)) = (&found, &column.fallback) {
-                found = resource
-                    .reads()
-                    .find_key(user, title, Value::String(fallback.clone()))
-                    .await?;
-            }
-            value = found.ok_or_else(|| {
+            let refused = |key: &str, value: &str| {
                 let header = row.headers.get(*index).map_or(column.name, String::as_str);
-                InvalidInput::new().with(
-                    column.name,
-                    panel.trans("imports.row.no_match", &[("column", &header), ("value", &cell.trim())]),
-                )
-            })?;
+                InvalidInput::new().with(column.name, panel.trans(key, &[("column", &header), ("value", &value)]))
+            };
+            let mut found = None;
+            for named in [Some(value), column.fallback.clone().map(Value::String)]
+                .into_iter()
+                .flatten()
+            {
+                found = match resource.reads().find_key(user, title, named.clone()).await {
+                    Err(error) if error.is::<SeveralRecords>() => {
+                        let named = named.as_str().unwrap_or_default();
+                        return Err(refused("imports.row.several_match", named).into());
+                    }
+                    found => found?,
+                };
+                if found.is_some() {
+                    break;
+                }
+            }
+            value = found.ok_or_else(|| refused("imports.row.no_match", cell.trim()))?;
         }
         input.insert(name.clone(), value);
     }
@@ -1085,18 +1094,38 @@ pub(crate) async fn write_row<U: PanelUser>(
         .imports()
         .ok_or_else(|| laravel::abort(404))?
         .import_row_filling(user, input, importer.chosen_fills(row.options), related, imported)
-        .await?;
-    if !written {
-        let message = panel.trans("imports.row.no_record", &[]);
-        return Err(InvalidInput::new()
-            .with(importer.resolve.unwrap_or_default(), message)
-            .into());
-    }
-    Ok(())
+        .await;
+    let refusal = match written {
+        Ok(true) => return Ok(()),
+        Ok(false) => "imports.row.no_record",
+        Err(error) if error.is::<SeveralRecords>() => "imports.row.several_records",
+        Err(error) => return Err(error),
+    };
+    Err(InvalidInput::new()
+        .with(importer.resolve.unwrap_or_default(), panel.trans(refusal, &[]))
+        .into())
 }
 
 pub(crate) fn failures_name(id: &str) -> String {
     format!("{id}-failures.csv")
+}
+
+// Another try may write a row that failed so. Any other failure would meet it again.
+fn is_transient(error: &laravel::Error) -> bool {
+    use laravel::db::{DatabaseError, ErrorKind};
+
+    let from_database = error.downcast_ref::<DatabaseError>().is_some_and(|error| match error {
+        DatabaseError::Io(_) | DatabaseError::PoolTimedOut | DatabaseError::PoolClosed => true,
+        DatabaseError::Database(server) => {
+            matches!(
+                server.kind,
+                ErrorKind::Deadlock | ErrorKind::SerializationFailure | ErrorKind::Busy | ErrorKind::Locked
+            ) || matches!(server.mysql_errno, Some(1020 | 1205))
+                || server.code.as_deref() == Some("55P03")
+        }
+        _ => false,
+    });
+    from_database || laravel::db::is_lost_connection(error) || error.is::<RecordNotLocked>()
 }
 
 // A server error may hold what the user mustn't see, so it says only that the row failed.
@@ -1341,13 +1370,16 @@ mod tests {
     }
 
     #[test]
-    fn a_sensitive_columns_cells_are_found_where_the_mapping_reads_them() {
+    fn the_file_of_failed_rows_leaves_out_a_sensitive_column_and_the_reasons_of_another() {
         let action = ImportAction::<Post>::new().columns([
             ImportColumn::new(Post::TITLE),
             ImportColumn::new(Post::VIEWS).sensitive(),
         ]);
-        let mapping = [("title".to_owned(), 0), ("views".to_owned(), 2)];
-        assert_eq!(action.importer().sensitive_cells(&mapping), [2]);
+        let headers = ["Title", "Notes", "Reads", " Error "].map(str::to_owned);
+        let mapping = |title| [("title".to_owned(), title), ("views".to_owned(), 2)];
+        let repeated = |title| action.importer().repeated_columns(&headers, &mapping(title), "Error");
+        assert_eq!(repeated(0), [0, 1]);
+        assert_eq!(repeated(3), [0, 1, 3], "the import reads the column");
     }
 
     #[test]

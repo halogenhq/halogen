@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
@@ -368,10 +369,14 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 			continue
 		}
 		imported, reason, err := r.importRow(ctx, p, run, &importedRow{importID: run.ID, line: positions[i]}, line.Cells)
-		switch {
-		case err != nil:
-			return err
-		case !imported:
+		if err != nil {
+			if isTransient(ctx, err) {
+				return err
+			}
+			laravel.Report(ctx, err)
+			reason = p.trans(ctx, "imports.row.failed", nil)
+		}
+		if !imported {
 			failures = append(failures, importFailure{Line: line.Line, Cells: line.Cells, Reason: reason})
 		}
 	}
@@ -381,6 +386,18 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 	}
 
 	return disk.Put(ctx, run.resultFile(chunk), encoded)
+}
+
+// Another try may write a row that failed so. Any other failure would meet it again.
+func isTransient(ctx context.Context, err error) bool {
+	switch db.FailureOf(err) {
+	case db.Deadlock, db.LockTimeout, db.LostConnection, db.ConnectionFailure, db.MissingDatabase:
+		return true
+	default:
+		_, unlocked := errors.AsType[*lockError](err)
+
+		return unlocked || ctx.Err() != nil
+	}
 }
 
 func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
@@ -428,11 +445,14 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			continue
 		}
 		if column.Related != nil && value.Kind() == '"' {
-			key, found, err := r.relatedKey(ctx, column, value)
+			key, matched, err := r.relatedKey(ctx, column, value)
+			if several, ok := errors.AsType[*severalMatch](err); ok {
+				return false, p.trans(ctx, "imports.row.several_match", map[string]string{"column": run.Header[at], "value": several.title}), nil
+			}
 			if err != nil {
 				return false, "", err
 			}
-			if !found {
+			if !matched {
 				return false, p.trans(ctx, "imports.row.no_match", map[string]string{"column": run.Header[at], "value": cells[at]}), nil
 			}
 			value = key
@@ -459,14 +479,20 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	// and create their record one at a time, so that two rows of one record
 	// create it once.
 	identity := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%v", run.Origin.Panel, run.Origin.TenantKey, run.Origin.Resource, run.Origin.Record, run.Origin.Relation, resolve, value))
-	var written bool
+	var held, written bool
 	var reason string
 	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
+		held = true
 		reading, span := newTrace(r, "import").span(ctx, "query")
-		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(1).Get(reading)
+		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(2).Get(reading)
 		span.End()
 		if err != nil {
 			return err
+		}
+		if len(found) > 1 {
+			reason = p.trans(ctx, "imports.row.several_records", nil)
+
+			return nil
 		}
 		var record any
 		if len(found) > 0 {
@@ -475,14 +501,21 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		written, reason, err = r.writeImported(ctx, p, importer, input, record, row)
 		return err
 	})
-	if _, timedOut := errors.AsType[*cache.LockTimeoutError](locked); timedOut {
-		return false, "", fmt.Errorf("halogen: another row of the import's record held it for %s", importRowLock)
+	if locked != nil && !held {
+		return false, "", &lockError{locked}
 	}
 
 	return written, reason, locked
 }
 
 const importRowLock = time.Minute
+
+// The row wrote nothing: another one held its record for too long, or the cache is away.
+type lockError struct{ err error }
+
+func (e *lockError) Error() string {
+	return "halogen: the import couldn't lock the record of a row: " + e.err.Error()
+}
 
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
 func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.Importer, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {
@@ -583,6 +616,12 @@ func holdsNothing(value any) bool {
 	return !held.IsValid() || held.Kind() == reflect.Pointer && held.IsNil() || held.Kind() == reflect.String && held.Len() == 0
 }
 
+type severalMatch struct{ title string }
+
+func (e *severalMatch) Error() string {
+	return fmt.Sprintf("halogen: several related records have the title %q", e.title)
+}
+
 func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
 	var title string
 	if err := json.Unmarshal(value, &title); err != nil {
@@ -603,10 +642,13 @@ func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, val
 		if scoped != nil {
 			keys, err = scoped.keysByTitle(ctx, related.Title, related.Key, title)
 		} else {
-			keys, err = db.Table(related.Table).Where(related.Title, "=", title).Limit(1).Pluck[any](ctx, related.Key)
+			keys, err = db.Table(related.Table).Where(related.Title, "=", title).Limit(2).Pluck[any](ctx, related.Key)
 		}
 		if err != nil {
 			return nil, false, err
+		}
+		if len(keys) > 1 {
+			return nil, false, &severalMatch{title: title}
 		}
 		if len(keys) > 0 {
 			key := keys[0]
@@ -622,7 +664,7 @@ func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, val
 }
 
 func (r *resource) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {
-	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck(ctx, key)
+	return r.scoped(ctx).Where(title, "=", value).Limit(2).Pluck(ctx, key)
 }
 
 func (r *resource) rowReason(ctx context.Context, p *panel, err error) (string, bool) {
@@ -692,29 +734,33 @@ func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport
 }
 
 func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport, failures []importFailure) []byte {
-	sensitive := map[int]bool{}
+	read, sensitive := map[int]bool{}, map[int]bool{}
 	for _, column := range r.importsIn(ctx).Columns {
-		if at, ok := run.Positions[column.Name]; ok && column.Sensitive {
-			sensitive[at] = true
+		if at, ok := run.Positions[column.Name]; ok {
+			read[at], sensitive[at] = true, sensitive[at] || column.Sensitive
 		}
 	}
-	header := append(slices.Clone(run.Header), p.trans(ctx, "imports.failures.error", nil))
-	protected := make([]bool, len(header))
-	for i := range protected {
-		protected[i] = true
+	reason := p.trans(ctx, "imports.failures.error", nil)
+	var header []string
+	var columns []int
+	for at, name := range run.Header {
+		// A file of failed rows that comes back has their old reasons.
+		if !sensitive[at] && (read[at] || strings.TrimSpace(name) != reason) {
+			header, columns = append(header, name), append(columns, at)
+		}
 	}
+	protected := slices.Repeat([]bool{true}, len(columns)+1)
 	var file strings.Builder
-	file.WriteString(csvfile.BOM + csvfile.Line(header, protected))
+	file.WriteString(csvfile.BOM + csvfile.Line(append(header, reason), protected))
 	slices.SortFunc(failures, func(a, b importFailure) int { return a.Line - b.Line })
 	for _, failure := range failures {
-		cells := make([]string, len(run.Header)+1)
-		for i := range run.Header {
-			if i < len(failure.Cells) && !sensitive[i] {
-				cells[i] = failure.Cells[i]
+		cells := make([]string, len(columns), len(columns)+1)
+		for i, at := range columns {
+			if at < len(failure.Cells) {
+				cells[i] = failure.Cells[at]
 			}
 		}
-		cells[len(run.Header)] = failure.Reason
-		file.WriteString(csvfile.Line(cells, protected))
+		file.WriteString(csvfile.Line(append(cells, failure.Reason), protected))
 	}
 
 	return []byte(file.String())
