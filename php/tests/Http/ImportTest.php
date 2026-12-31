@@ -94,7 +94,8 @@ it('creates and updates records through the form, and tells of the rows that fai
 
     $rows = failed($editor);
     expect(array_column($rows, 0))->toBe(['order no.', 'F-2', 'F-9', 'F-4'])
-        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', '', 'No record matches "Nobody else" in the Packed by column'])
+        ->and($rows[0])->toBe(['order no.', 'Email', 'Total', 'Packed by', 'Sent on', 'Tags', 'Note', 'Error'])
+        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', 'No record matches "Nobody else" in the Packed by column'])
         ->and(end($rows[2]))->toBe('It left the depot.')
         ->and(end($rows[3]))->toContain('email');
     assertDatabaseCount('halogen_import_rows', 0);
@@ -109,6 +110,20 @@ it('creates and updates records through the form, and tells of the rows that fai
     switchTo($editor);
     Date::setTestNow(now()->addDays(3));
     get($url)->assertStatus(410);
+});
+
+it('takes back its file of failed rows', function () {
+    [, $editor] = depot();
+    import("Reference,Email,Packed by,Note\nF-1,=1+1@example.com,Nobody else,'=2\nF-2,nope,,-");
+    $corrected = str_replace('Nobody else', 'Ada Lovelace', (string) get(fileOf($editor))->getContent());
+    $editor->notifications()->delete();
+    import($corrected);
+
+    expect(Order::query()->sole()->only('reference', 'email', 'note'))->toBe(['reference' => 'F-1', 'email' => '=1+1@example.com', 'note' => '=2'])
+        ->and(failed($editor))->toBe([
+            ['Reference', 'Email', 'Packed by', 'Note', 'Error'],
+            ['F-2', 'nope', '', "'-", 'The email field must be a valid email address.'],
+        ]);
 });
 
 it('keeps to the tenant and to what the user sees', function () {

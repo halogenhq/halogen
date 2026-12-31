@@ -102,8 +102,7 @@ func (c *Column) Guess(headers ...string) *Column {
 	return c
 }
 
-// Sensitive leaves the column's cells blank in the file of the rows that
-// failed.
+// Sensitive leaves the column out of the file of the rows that failed.
 func (c *Column) Sensitive() *Column {
 	c.sensitive = true
 

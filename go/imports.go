@@ -709,29 +709,33 @@ func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport
 }
 
 func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport, failures []importFailure) []byte {
-	sensitive := map[int]bool{}
+	read, sensitive := map[int]bool{}, map[int]bool{}
 	for _, column := range r.importsIn(ctx).Columns {
-		if at, ok := run.Positions[column.Name]; ok && column.Sensitive {
-			sensitive[at] = true
+		if at, ok := run.Positions[column.Name]; ok {
+			read[at], sensitive[at] = true, sensitive[at] || column.Sensitive
 		}
 	}
-	header := append(slices.Clone(run.Header), p.trans(ctx, "imports.failures.error", nil))
-	protected := make([]bool, len(header))
-	for i := range protected {
-		protected[i] = true
+	reason := p.trans(ctx, "imports.failures.error", nil)
+	var header []string
+	var columns []int
+	for at, name := range run.Header {
+		// A file of failed rows that comes back has their old reasons.
+		if !sensitive[at] && (read[at] || strings.TrimSpace(name) != reason) {
+			header, columns = append(header, name), append(columns, at)
+		}
 	}
+	protected := slices.Repeat([]bool{true}, len(columns)+1)
 	var file strings.Builder
-	file.WriteString(csvfile.BOM + csvfile.Line(header, protected))
+	file.WriteString(csvfile.BOM + csvfile.Line(append(header, reason), protected))
 	slices.SortFunc(failures, func(a, b importFailure) int { return a.Line - b.Line })
 	for _, failure := range failures {
-		cells := make([]string, len(run.Header)+1)
-		for i := range run.Header {
-			if i < len(failure.Cells) && !sensitive[i] {
-				cells[i] = failure.Cells[i]
+		cells := make([]string, len(columns), len(columns)+1)
+		for i, at := range columns {
+			if at < len(failure.Cells) {
+				cells[i] = failure.Cells[at]
 			}
 		}
-		cells[len(run.Header)] = failure.Reason
-		file.WriteString(csvfile.Line(cells, protected))
+		file.WriteString(csvfile.Line(append(cells, failure.Reason), protected))
 	}
 
 	return []byte(file.String())

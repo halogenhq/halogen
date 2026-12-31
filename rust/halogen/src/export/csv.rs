@@ -28,14 +28,25 @@ fn quote(cell: &str, line: &mut String) {
     line.push('"');
 }
 
-// A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula, but reads a
-// signed number, such as `-5`, as a number.
+// `conformance/vectors/csv-cells.json` has the cells that a single quote goes before.
 pub(crate) fn protect(cell: Cow<'_, str>) -> Cow<'_, str> {
     match cell.as_bytes().first() {
         Some(b'+' | b'-') if is_number(&cell) => cell,
         Some(b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r') => Cow::Owned(format!("'{cell}")),
+        Some(b'\'') if is_protected(&cell) => Cow::Owned(format!("'{cell}")),
         _ => cell,
     }
+}
+
+pub(crate) fn unprotect(cell: &mut String) {
+    if is_protected(cell) {
+        cell.remove(0);
+    }
+}
+
+fn is_protected(cell: &str) -> bool {
+    let text = cell.trim_start_matches('\'');
+    text.len() < cell.len() && text.starts_with(['=', '+', '-', '@', '\t', '\r', '\n'])
 }
 
 // Rust's own parsers also take `inf` and `NaN`, which a spreadsheet reads as a name, so a formula.
@@ -60,36 +71,6 @@ fn is_number(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn protected(cell: &str) -> String {
-        protect(Cow::Borrowed(cell)).into_owned()
-    }
-
-    #[test]
-    fn a_cell_that_a_spreadsheet_would_run_starts_with_a_quote() {
-        for formula in [
-            "=HYPERLINK(\"https://evil.example\")",
-            "+cmd",
-            "-2+3",
-            "@SUM(A1)",
-            "\tx",
-            "\rx",
-            "-inf",
-            "+NaN",
-            "-",
-        ] {
-            assert_eq!(protected(formula), format!("'{formula}"), "{formula:?}");
-        }
-    }
-
-    #[test]
-    fn other_cells_and_signed_numbers_stay_as_they_are() {
-        for cell in [
-            "", "Hello", "a=b", "-5", "+42", "-4.2", "+.5", "-1e3", "-2E-7", "42", " =x",
-        ] {
-            assert_eq!(protected(cell), cell, "{cell:?}");
-        }
-    }
 
     #[test]
     fn a_line_quotes_what_would_split_its_cells() {
