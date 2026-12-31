@@ -18,7 +18,7 @@ The finished phases' specs, the research and the milestones up to 2026-12-22 are
 | 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-26 |
 | 2 | [Halogen 0.8.0](#2-halogen-080), on Laravel 0.7 | released 2026-12-27 |
 | 3 | [Halogen 0.9.0](#3-halogen-090), on Laravel 0.7 | released 2026-12-29 |
-| 4 | [Halogen 0.10.0](#4-halogen-0100), on Laravel 0.7 | once the files of the HTTP API are in |
+| 4 | [Halogen 0.10.0](#4-halogen-0100), on Laravel 0.7 | released 2026-12-31 |
 | 5 | [Halogen 0.11.0](#5-halogen-0110), on Laravel 1.0 | on the day of Laravel's tag |
 | 6 | [Halogen 1.0](#6-halogen-10) | after a release candidate that others have used |
 
@@ -50,7 +50,7 @@ The night compares Rust, Go, PHP and the contract with the last release, and rep
 
 ### 4. Halogen 0.10.0
 
-0.10.0 runs on Laravel 0.7, as 0.8 and 0.9 do, and on Laravel PHP 13.49. A script downloads the private files of a record from the HTTP API, a list shows and sorts by the translated columns of related records, and the panel refuses less at its start. It waits for no Laravel release.
+0.10.0 runs on Laravel 0.7, as 0.8 and 0.9 do, and on Laravel PHP 13.49. A script downloads the private files of a record from the HTTP API, a list shows and sorts by the translated columns of related records, and the panel refuses less at its start. It waited for no Laravel release. It came out on 2026-12-31. Its patches go to `release/0.10`.
 
 ### 5. Halogen 0.11.0
 
@@ -102,7 +102,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-26 |
 | 0.8.0 | 0.7, PHP 13.47 | The breaking changes of a review of every language | 2026-12-27 |
 | 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | 2026-12-29 |
-| 0.10.0 | 0.7, PHP 13.49 | Step 4 | |
+| 0.10.0 | 0.7, PHP 13.49 | Files over the HTTP API, and lists in the language of the page | 2026-12-31 |
 | 0.11.0 | 1.0 | Step 5 | |
 | 1.0.0 | 1.x | Step 6 | |
 
