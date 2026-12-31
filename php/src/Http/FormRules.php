@@ -205,7 +205,7 @@ final readonly class FormRules
                 if (! $field->isDistinct || ! isset($set->rules[$at.$name])) {
                     continue;
                 }
-                $held = self::held($values[$name] ?? null);
+                $held = self::held($field->comparable($values[$name] ?? null));
                 if (array_intersect($held, $earlier[$inner.$name] ?? []) !== []) {
                     $set->rules[$at.$name][] = $field->refuseRepeated(...);
                 }
