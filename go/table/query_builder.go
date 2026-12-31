@@ -257,6 +257,10 @@ func (t tree) group(ctx context.Context, value schema.FilterValue, depth int, ru
 		}
 		if inverted {
 			applied = invert(applied)
+			if keepsNull[schema.QueryOperator(named)] {
+				null := bind.Constraint{Column: applied.Column, Op: bind.ConstraintNull}
+				applied = bind.Constraint{Op: bind.ConstraintAny, Groups: [][]bind.Constraint{{null}, {applied}}}
+			}
 		}
 		constraints = append(constraints, applied)
 	}
@@ -287,6 +291,16 @@ func positions(value schema.FilterValue) ([]schema.FilterValue, bool) {
 	}
 
 	return values, true
+}
+
+// The operators whose inverse keeps the records without a value: they aren't
+// the value either, but they are neither below nor above a bound.
+var keepsNull = map[schema.QueryOperator]bool{
+	schema.QueryOperatorContains:   true,
+	schema.QueryOperatorStartsWith: true,
+	schema.QueryOperatorEndsWith:   true,
+	schema.QueryOperatorEquals:     true,
+	schema.QueryOperatorIs:         true,
 }
 
 // Those that hold no value pass neither, as SQL's not does.
