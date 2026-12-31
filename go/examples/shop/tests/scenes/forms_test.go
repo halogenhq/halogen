@@ -150,6 +150,7 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/validation/affixes":                             product(validation.DepartmentSKUForm),
 		"forms/validation/3":                                   category(validation.ReservedSlugForm),
 		"forms/validation/unique":                              product(validation.UniqueSKUForm),
+		"forms/validation/unique-outside-trash":                product(validation.ReusedSKUForm),
 		"forms/validation/unique-in":                           customer(validation.NotStaffForm),
 		"forms/validation/unique-in-where":                     category(validation.DistinctSlugForm),
 		"forms/validation/exists-in":                           order(validation.CustomerNumberForm),

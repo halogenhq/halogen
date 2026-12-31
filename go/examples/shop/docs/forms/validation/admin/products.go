@@ -3,6 +3,7 @@
 package admin
 
 import (
+	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/form"
@@ -129,6 +130,23 @@ func UniqueSKUForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/validation/unique
+
+//#region forms/validation/unique-outside-trash
+
+// ReusedSKUForm refuses the SKU of another product, but for those in the
+// trash.
+func ReusedSKUForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.SKU).
+			Label("SKU").
+			Required().
+			UniqueWhere(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
+				return query.WhereNull("deleted_at")
+			}),
+	)
+}
+
+//#endregion forms/validation/unique-outside-trash
 
 //#region forms/validation/5
 
