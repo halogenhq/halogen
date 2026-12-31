@@ -439,7 +439,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07 16:05:00",
             "reads": "2026-12-07T09:05:00Z"
@@ -450,7 +451,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07 16:05",
             "reads": "2026-12-07T09:05:00Z"
@@ -461,7 +463,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07T16:05:00",
             "reads": "2026-12-07T09:05:00Z"
@@ -472,7 +475,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07",
             "reads": "2026-12-06T17:00:00Z"
@@ -483,7 +487,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07T09:05:00Z",
             "reads": "2026-12-07T09:05:00Z"
@@ -494,7 +499,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07T16:05:00+07:00",
             "reads": "2026-12-07T09:05:00Z"
@@ -505,7 +511,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07 16:05:00-05:00",
             "reads": "2026-12-07T21:05:00Z"
@@ -517,7 +524,8 @@
                 "name": "value",
                 "label": "Value",
                 "required": false,
-                "timezone": "Asia/Tokyo"
+                "timezone": "Asia/Tokyo",
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07 16:05:00",
             "reads": "2026-12-07T07:05:00Z"
@@ -528,7 +536,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "2026-02-30 16:05:00",
             "reads": "2026-02-30 16:05:00"
@@ -539,7 +548,8 @@
                 "component": "DateTimePicker",
                 "name": "value",
                 "label": "Value",
-                "required": false
+                "required": false,
+                "inputWidth": "10rem"
             },
             "cell": "next Monday",
             "reads": "next Monday"
@@ -551,7 +561,8 @@
                 "name": "value",
                 "label": "Value",
                 "required": false,
-                "withoutTimezone": true
+                "withoutTimezone": true,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07 16:05",
             "reads": "2026-12-07T16:05:00"
@@ -563,7 +574,8 @@
                 "name": "value",
                 "label": "Value",
                 "required": false,
-                "withoutTimezone": true
+                "withoutTimezone": true,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07",
             "reads": "2026-12-07T00:00:00"
@@ -575,7 +587,8 @@
                 "name": "value",
                 "label": "Value",
                 "required": false,
-                "withoutTime": true
+                "withoutTime": true,
+                "inputWidth": "10rem"
             },
             "cell": "2026-12-07",
             "reads": "2026-12-07"

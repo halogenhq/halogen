@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, PostPolicy, PostTagPolicy, Role, Stage, Tag, User};
 use halogen::events::{ImportEnd, ImportEnded, ImportStarted};
+use halogen::export::ExportAction;
 use halogen::form::{DateTimePicker, Form, Select, TextInput, Toggle};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{IconColumn, Table, TextColumn};
@@ -74,6 +75,10 @@ impl halogen::ResourceHooks for SheetPostResource {
             TextColumn::new(Post::published_at).date_time(),
             IconColumn::new(Post::featured).boolean(),
         ))
+    }
+
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
     }
 
     fn import(action: ImportAction<Post>) -> ImportAction<Post> {
