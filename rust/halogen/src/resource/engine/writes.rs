@@ -811,6 +811,7 @@ async fn update_or_preview(
                 files.keep_held(holders);
             }
         }
+        form.keep_untouched(edit.form, &stored, &item_keys);
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;

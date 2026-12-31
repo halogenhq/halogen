@@ -3,6 +3,8 @@ package form
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -573,11 +575,23 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	switch inner, isJSON := bind.JSONValue(valueType(column.Type)); {
 	case valueType(column.Type).Kind() == reflect.String:
 		input.Wire, input.Dehydrate = column.Type, sanitizedHTML(rules, isNullable(column.Type))
+		input.Canonical = func(stored jsontext.Value) (jsontext.Value, error) {
+			return cleaned(stored, func(html string) (string, bool) {
+				html = richtext.SanitizeHTML(html, rules)
+				return html, richtext.IsBlankHTML(html)
+			})
+		}
 	case isJSON && inner == reflect.TypeFor[map[string]any]():
 		editor.JSON = new(true)
 		input.Content.Format = richtext.FormatDocument
 		wire, dehydrate := unwrapped(column.Type)
 		input.Wire, input.Dehydrate = wire, sanitizedDocument(rules, dehydrate)
+		input.Canonical = func(stored jsontext.Value) (jsontext.Value, error) {
+			return cleaned(stored, func(document map[string]any) (map[string]any, bool) {
+				document = richtext.SanitizeDocument(document, rules)
+				return document, richtext.IsBlankDocument(document)
+			})
+		}
 	default:
 		problems = append(problems, fmt.Errorf("the %s editor writes HTML or a JSON document, which its column, of type %s, can't hold: use a string or a db.JSON[map[string]any]", column.Column, column.Type))
 	}
@@ -587,6 +601,23 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	component, err := schema.ComponentOf(schema.BuiltinComponent{RichEditor: editor})
 
 	return component, []bind.Input{input}, err
+}
+
+// cleaned is a stored content as a save that didn't change it would write it, which leaves the stored one as it is.
+func cleaned[T any](stored jsontext.Value, clean func(T) (T, bool)) (jsontext.Value, error) {
+	var content *T
+	if len(stored) == 0 {
+		return nil, nil
+	}
+	if err := json.Unmarshal(stored, &content); err != nil || content == nil {
+		return stored, err
+	}
+	kept, isBlank := clean(*content)
+	if isBlank {
+		return jsontext.Value("null"), nil
+	}
+
+	return json.Marshal(kept, json.Deterministic(true))
 }
 
 // An empty editor is null, or an empty text for a column that doesn't take null.

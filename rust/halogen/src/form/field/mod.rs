@@ -1397,6 +1397,12 @@ impl Field {
         self.upload.as_ref()
     }
 
+    /// Whether the server cleans the field's text of the elements that its editor doesn't take.
+    pub(crate) fn is_rich_text(&self) -> bool {
+        let content = self.upload().and_then(Upload::content);
+        content.is_some_and(|content| !content.is_markdown())
+    }
+
     pub(crate) fn upload_mut(&mut self) -> Option<&mut Upload> {
         self.upload.as_mut()
     }

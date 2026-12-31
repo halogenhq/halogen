@@ -16,6 +16,7 @@ use Halogen\Form\ListField;
 use Halogen\Form\Lookup;
 use Halogen\Form\MorphKey;
 use Halogen\Form\Repeater;
+use Halogen\Form\RichEditor;
 use Halogen\Form\RuleKind;
 use Halogen\Form\SubmittedForm;
 use Halogen\I18n\Translations;
@@ -119,6 +120,9 @@ final readonly class FormRules
             }
             $isRequired = $field->requiresOn($form->operation) || in_array($name, $states->required, true);
             $keepsValue = $isStored && ! ($form->isWhole && $isRequired) && ! RecordForm::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
+            if ($field instanceof RichEditor && isset($sent[$name], $stored[$name])) {
+                $sent[$name] = $field->kept($sent[$name], $stored[$name]);
+            }
             $set->labels[$at] = $labels[$name];
             foreach ($field->messages() as $rule => $message) {
                 $set->messages[$path.$rule] = $message;

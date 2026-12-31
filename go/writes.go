@@ -329,7 +329,18 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	// them back into record.
 	values := db.Values{}
 	for _, input := range written.inputs {
-		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
+		value := childValue{field: input.Field, value: written.scratch.Elem().FieldByIndex(input.Field.Index), canonical: input.Canonical}
+		if input.Canonical != nil {
+			stored := reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index)
+			same, err := value.holds(stored)
+			if err != nil {
+				return err
+			}
+			if same {
+				value.value = stored
+			}
+		}
+		values[input.Field.Column] = value.value.Interface()
 	}
 	if written.input != nil {
 		values = r.inputValues(record, written.input)
