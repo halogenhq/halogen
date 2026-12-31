@@ -1,0 +1,17 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A file that has two Title columns doesn't say which of them an import reads, so the import refuses it before it starts.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/imports",
+                "headers": { "accept": "application/json" },
+                "form": { "mapping[title]": "Title" },
+                "files": { "file": { "name": "feed.csv", "content": "Title,Original URL,Title\r\nTwo homes,https://partner.example/two-homes,Two houses\r\n" } }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "mapping.title": ["$any"] } } }
+        }
+    ]
+}

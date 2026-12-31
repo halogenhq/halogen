@@ -65,6 +65,9 @@ func TestAnAmountInMinorUnitsHasItsCurrencysDigits(t *testing.T) {
 		if got, _ := Amount(value, test.Currency); got != want {
 			t.Errorf("%s of %s is %q, not %q", value, test.Currency, got, want)
 		}
+		if got, ok := InMinorUnits(test.Amount, test.Currency); got != value || !ok {
+			t.Errorf("%s %s is %q in the minor unit, not %q", test.Amount, test.Currency, got, value)
+		}
 	}
 	for value, want := range map[string]string{"1999.50": "19.995 USD", "1e3": "", "abc": "", "": ""} {
 		if got, ok := Amount(value, "USD"); got != want || ok != (want != "") {

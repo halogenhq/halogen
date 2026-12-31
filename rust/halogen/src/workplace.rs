@@ -22,9 +22,11 @@ pub(crate) struct Workplace {
     tenant: Option<Box<Identified>>,
     #[serde(default)]
     origin: Origin,
-    // The request's, so that the job words what it writes and sends as the request would.
+    // The request's, so that the job words what it writes and sends as the request would, and reads a time in its zone.
     #[serde(default)]
     locale: Option<String>,
+    #[serde(default)]
+    timezone: Option<String>,
 }
 
 impl Workplace {
@@ -39,6 +41,7 @@ impl Workplace {
             tenant: Identified::current().map(Box::new),
             origin: Origin::current(),
             locale: Context::current().map(|_| crate::i18n::locale()),
+            timezone: Context::current().map(|_| crate::i18n::timezone_name()),
         }
     }
 
@@ -54,6 +57,7 @@ impl Workplace {
             tenant: tenant.map(Box::new),
             origin: Origin::current(),
             locale: Context::current().map(|_| crate::i18n::locale()),
+            timezone: Context::current().map(|_| crate::i18n::timezone_name()),
         }
     }
 
@@ -96,6 +100,9 @@ impl Workplace {
         }
         if let Some(locale) = &self.locale {
             crate::i18n::set_locale(locale);
+        }
+        if let Some(timezone) = &self.timezone {
+            crate::i18n::set_timezone(timezone);
         }
     }
 
@@ -174,6 +181,9 @@ impl Workplace {
         if let Some(locale) = &self.locale {
             crate::i18n::set_locale(locale);
         }
+        if let Some(timezone) = &self.timezone {
+            crate::i18n::set_timezone(timezone);
+        }
     }
 }
 
@@ -237,6 +247,7 @@ mod tests {
                 token: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
             },
             locale: Some("vi".into()),
+            timezone: Some("Asia/Ho_Chi_Minh".into()),
         };
         assert_eq!(workplace.name(), "app::write::Write@app::models::User/1");
         let json = serde_json::to_value(&workplace).unwrap();

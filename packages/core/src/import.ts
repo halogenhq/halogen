@@ -19,7 +19,8 @@ export function isWorkbook(name: string): boolean {
 
 // As the server reads them: UTF-8 or UTF-16 by the byte order mark, UTF-8 when the text reads as UTF-8, and
 // Windows-1252 otherwise, without the quote that keeps a cell from running as a formula. The header is the row after
-// the importer's `headerOffset` rows that aren't blank.
+// the importer's `headerOffset` rows that aren't blank. A header that the file has twice is there once, and an empty one
+// isn't.
 export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'headerOffset'>): string[] {
     const rows = lines(decode(bytes)).filter((line) => !isBlankText(line));
     const line = rows[importer.headerOffset ?? 0];
@@ -27,7 +28,8 @@ export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'heade
         return [];
     }
     const cells = split(line, separator(line)).map((cell) => cell.replace(/^'(?='*[=+\-@\t\r\n])/, ''));
-    return cells.some((cell) => !isBlankText(cell)) ? cells : [];
+    const names = cells.map(trim);
+    return cells.filter((cell, index) => !isBlankText(cell) && names.indexOf(names[index]) === index);
 }
 
 // The column's label, its name or one of its guesses, ignoring case.

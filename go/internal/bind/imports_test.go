@@ -1,8 +1,13 @@
 package bind
 
 import (
+	"encoding/json/v2"
+	"errors"
+	"os"
 	"reflect"
+	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 
@@ -61,8 +66,8 @@ func TestATranslatableImportColumnReadsAColumnOfTheFileForEachContentLocale(t *t
 	if want := map[string]int{"name": 0, "summary_en": 2, "summary_vi": 1}; !reflect.DeepEqual(positions, want) || len(missing) != 0 {
 		t.Errorf("mapped %v and missed %v, not %v", positions, missing, want)
 	}
-	if value, writes := importer.Columns[2].Value(" 42 "); string(value) != `"42"` || !writes {
-		t.Errorf("a locale's cell reads as %s (%v), not its text", value, writes)
+	if value, writes, err := importer.Columns[2].Value(" 42 ", schema.Component{}, time.UTC); string(value) != `"42"` || !writes || err != nil {
+		t.Errorf("a locale's cell reads as %s (%v, %v), not its text", value, writes, err)
 	}
 }
 
@@ -89,10 +94,101 @@ func TestAnImportColumnReadsACellAsItsFieldsValue(t *testing.T) {
 		{ImportColumn{Type: reflect.TypeFor[[]int](), Separator: new(";")}, "1; 2", `[1,2]`, true},
 		{ImportColumn{Type: reflect.TypeFor[string](), Cast: func(text string) string { return text + "!" }}, "hi", `"hi!"`, true},
 		{ImportColumn{Type: reflect.TypeFor[*int64](), Related: &RelatedTitle{}}, "Rust", `"Rust"`, true},
+		{ImportColumn{Type: reflect.TypeFor[*bool]()}, "Yes", `true`, true},
 	} {
-		value, writes := test.column.Value(test.cell)
-		if string(value) != test.want || writes != test.writes {
-			t.Errorf("%s read %q as %s (%v), want %s (%v)", test.column.Type, test.cell, value, writes, test.want, test.writes)
+		value, writes, err := test.column.Value(test.cell, schema.Component{}, time.UTC)
+		if string(value) != test.want || writes != test.writes || err != nil {
+			t.Errorf("%s read %q as %s (%v, %v), want %s (%v)", test.column.Type, test.cell, value, writes, err, test.want, test.writes)
+		}
+	}
+}
+
+func importVectors(t *testing.T, into any) {
+	t.Helper()
+	raw, err := os.ReadFile("../../../conformance/vectors/imports.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAHeaderMapsAsEveryLanguageMapsIt(t *testing.T) {
+	var vector struct {
+		Headers []struct {
+			Name   string   `json:"name"`
+			Header []string `json:"header"`
+			Column struct {
+				Name    string   `json:"name"`
+				Label   string   `json:"label"`
+				Guesses []string `json:"guesses"`
+			} `json:"column"`
+			Chosen *string `json:"chosen"`
+			Reads  any     `json:"reads"`
+		} `json:"headers"`
+	}
+	importVectors(t, &vector)
+	for _, test := range vector.Headers {
+		column := ImportColumn{Name: test.Column.Name, Label: i18n.LabelOf(test.Column.Label), Guesses: test.Column.Guesses}
+		chosen := map[string]*string{}
+		if test.Chosen != nil {
+			chosen[column.Name] = test.Chosen
+		}
+		positions, unmapped := (&Importer{Columns: []ImportColumn{column}}).Map(t.Context(), test.Header, chosen)
+		var reads any
+		if at, ok := positions[column.Name]; ok {
+			reads = float64(at)
+		}
+		if len(unmapped) > 0 && unmapped[0].Repeated != "" {
+			reads = "repeated"
+		}
+		if reads != test.Reads {
+			t.Errorf("%s: reads %v, not %v", test.Name, reads, test.Reads)
+		}
+	}
+}
+
+func TestACellReadsAsEveryLanguageReadsIt(t *testing.T) {
+	var vector struct {
+		Timezone string `json:"timezone"`
+		Booleans []struct {
+			Cell  string `json:"cell"`
+			Reads *bool  `json:"reads"`
+		} `json:"booleans"`
+		Cells []struct {
+			Name    string           `json:"name"`
+			Field   schema.Component `json:"field"`
+			Cell    string           `json:"cell"`
+			Reads   string           `json:"reads"`
+			Refused string           `json:"refused"`
+		} `json:"cells"`
+	}
+	importVectors(t, &vector)
+	for _, test := range vector.Booleans {
+		want := test.Cell
+		if test.Reads != nil {
+			want = strconv.FormatBool(*test.Reads)
+		}
+		if got := booleanText(test.Cell); got != want {
+			t.Errorf("%q reads as %s, not %s", test.Cell, got, want)
+		}
+	}
+	zone, err := i18n.LoadZone(vector.Timezone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusals := map[string]string{"amount": "imports.row.not_an_amount", "options": "imports.row.several_options"}
+	for _, test := range vector.Cells {
+		got, err := CellText(test.Field, test.Cell, zone)
+		var key string
+		if refused, ok := errors.AsType[*CellRefusal](err); ok {
+			key = refused.Key
+		} else if err != nil {
+			t.Errorf("%s: %v", test.Name, err)
+		}
+		if got != test.Reads || key != refusals[test.Refused] {
+			t.Errorf("%s: %q reads as %q (%s), not %q (%s)", test.Name, test.Cell, got, key, test.Reads, test.Refused)
 		}
 	}
 }

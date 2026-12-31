@@ -15,7 +15,9 @@ use crate::form::Wording;
 use crate::http::handlers::exports::files::is_id;
 use crate::http::middleware::request_user;
 use crate::http::throttle;
-use crate::import::{MAX_COLUMNS, QueuedImport, Refused, import_run, in_turn, is_kept, list_key, work_of};
+use crate::import::{
+    MAX_COLUMNS, QueuedImport, Refused, import_run, in_turn, is_kept, list_key, refused_mapping, work_of,
+};
 use crate::macro_support::enqueue;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, bind_for, reach};
@@ -173,19 +175,7 @@ async fn start<U: PanelUser>(
     let schema = resource.schema().declared().table.importer.unwrap_or_default();
     let mapping = importer
         .map(&headers, &input.mapping.unwrap_or_default(), &schema)
-        .map_err(|missing| {
-            let mut errors = InvalidInput::new();
-            for name in missing {
-                let label = schema
-                    .columns
-                    .iter()
-                    .find(|column| column.name == name)
-                    .map_or(name.as_str(), |column| column.label.as_str());
-                let message = panel.trans("imports.mapping.required", &[("column", &label)]);
-                errors.add(format!("mapping.{name}"), message);
-            }
-            laravel::Error::from(errors)
-        })?;
+        .map_err(|unmapped| refused_mapping(&panel, unmapped))?;
     let count = rows.len();
     let files_disk = panel.files.disk.as_deref();
     let resource_place = place(slug, manager.as_ref());

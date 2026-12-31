@@ -24,6 +24,7 @@
 //! `#[halogen::resource]` generates the workflow, its jobs and its callback for each resource in the
 //! host crate, as it does a queued export's (see [`QueuedExport`](crate::export::QueuedExport)).
 
+mod cell;
 mod column;
 pub(crate) mod csv;
 pub(crate) mod workflow;
@@ -40,6 +41,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub(crate) use cell::Cells;
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
@@ -51,7 +53,7 @@ use crate::broadcast::gathered;
 use crate::dialog_options::{FromOptions, Options, OptionsForm};
 use crate::events::ImportEnd;
 use crate::export::{self, file_path, owner, work_directory};
-use crate::form::{Field, FormComponent, FormSpec, FormValue, IntoComponents, disk, translatable};
+use crate::form::{Field, FieldAccess, FormComponent, FormSpec, FormValue, IntoComponents, disk, translatable};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
@@ -620,17 +622,17 @@ impl Importer {
         headers: &[String],
         mapping: &Map<String, Value>,
         labels: &schema::Importer,
-    ) -> Result<Vec<(String, usize)>, Vec<String>> {
+    ) -> Result<Vec<(String, usize)>, Vec<Unmapped>> {
         let position = |header: &str| headers.iter().position(|candidate| candidate.trim() == header.trim());
+        let folded: Vec<String> = headers.iter().map(|header| header.trim().to_lowercase()).collect();
         let guess = |column: &schema::ImportColumn| {
             let guesses = [&column.name, &column.label].into_iter().chain(&column.guesses);
-            headers.iter().position(|header| {
-                let header = header.trim();
-                guesses.clone().any(|guess| header.eq_ignore_ascii_case(guess.trim()))
-            })
+            let guesses: Vec<String> = guesses.map(|guess| guess.trim().to_lowercase()).collect();
+            folded.iter().position(|header| guesses.contains(header))
         };
+        let is_repeated = |header: &str| headers.iter().filter(|other| other.trim() == header).count() > 1;
         let mut mapped = Vec::new();
-        let mut missing = Vec::new();
+        let mut unmapped = Vec::new();
         for column in labels
             .columns
             .iter()
@@ -641,14 +643,48 @@ impl Importer {
                 Some(_) => None,
                 None => guess(column),
             };
-            match index {
-                Some(index) => mapped.push((column.name.clone(), index)),
-                None if column.required_mapping => missing.push(column.name.clone()),
+            match index.map(|index| (index, headers[index].trim())) {
+                Some((_, header)) if is_repeated(header) => unmapped.push(Unmapped {
+                    column: column.name.clone(),
+                    label: column.label.clone(),
+                    repeated: Some(header.to_owned()),
+                }),
+                Some((index, _)) => mapped.push((column.name.clone(), index)),
+                None if column.required_mapping => unmapped.push(Unmapped {
+                    column: column.name.clone(),
+                    label: column.label.clone(),
+                    repeated: None,
+                }),
                 None => {}
             }
         }
-        if missing.is_empty() { Ok(mapped) } else { Err(missing) }
+        if unmapped.is_empty() { Ok(mapped) } else { Err(unmapped) }
     }
+}
+
+// A column that no header of the file maps, or one that the file has twice.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Unmapped {
+    column: String,
+    label: String,
+    repeated: Option<String>,
+}
+
+pub(crate) fn refused_mapping<U: PanelUser>(panel: &AnyPanel<U>, unmapped: Vec<Unmapped>) -> InvalidInput {
+    let mut errors = InvalidInput::new();
+    for Unmapped {
+        column,
+        label,
+        repeated,
+    } in unmapped
+    {
+        let message = match repeated {
+            Some(header) => panel.trans("imports.mapping.repeated", &[("header", &header)]),
+            None => panel.trans("imports.mapping.required", &[("column", &label)]),
+        };
+        errors.add(format!("mapping.{column}"), message);
+    }
+    errors
 }
 
 /// An import on its way through its workflow, which the workflow, its jobs and its callback carry:
@@ -796,6 +832,7 @@ impl QueuedImport {
         }
         let related = panel.related_resources(resource);
         let options = importer.decode_options(&self.options)?;
+        let reads = Cells::of(resource.schema().form_schema_for(&FieldAccess::default()));
         let disk = self.disk()?;
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
         let first = chunk * self.chunk_size;
@@ -811,6 +848,7 @@ impl QueuedImport {
                     headers: &self.headers,
                     mapping: &self.mapping,
                     cells: &row,
+                    reads: &reads,
                     options: options.as_ref(),
                 };
                 let imported = ImportedRow { import: &self.id, line };
@@ -1013,6 +1051,7 @@ pub(crate) struct Row<'a> {
     pub(crate) headers: &'a [String],
     pub(crate) mapping: &'a [(String, usize)],
     pub(crate) cells: &'a [String],
+    pub(crate) reads: &'a Cells,
     pub(crate) options: Option<&'a Options>,
 }
 
@@ -1055,7 +1094,10 @@ pub(crate) async fn write_row<U: PanelUser>(
             }
             continue;
         }
-        let mut value = column.value(cell, row.options);
+        let header = row.headers.get(*index).map_or(column.name, String::as_str);
+        let mut value = column
+            .value(cell, row.options, row.reads)
+            .map_err(|refusal| refusal.invalid(panel, column.name, header))?;
         if value.is_null() && column.ignores_blank_state {
             continue;
         }
@@ -1067,7 +1109,6 @@ pub(crate) async fn write_row<U: PanelUser>(
                 .find(|(key, _)| *key == column.name)
                 .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
             let refused = |key: &str, value: &str| {
-                let header = row.headers.get(*index).map_or(column.name, String::as_str);
                 InvalidInput::new().with(column.name, panel.trans(key, &[("column", &header), ("value", &value)]))
             };
             let mut found = None;
@@ -1192,8 +1233,37 @@ mod tests {
         assert_eq!(importer.map(&file, &mapping, &labels), Ok(vec![("title".into(), 1)]));
         assert_eq!(
             importer.map(&headers(&["Reads"]), &Map::new(), &labels),
-            Err(vec!["title".to_owned()])
+            Err(vec![Unmapped {
+                column: "title".into(),
+                label: "Title".into(),
+                repeated: None,
+            }])
         );
+    }
+
+    #[test]
+    fn a_header_maps_as_every_language_maps_it() {
+        let vectors = include_str!("../../../../conformance/vectors/imports.json");
+        let vectors: Value = serde_json::from_str(vectors).unwrap();
+        for case in vectors["headers"].as_array().unwrap() {
+            let (column, name) = (&case["column"], case["column"]["name"].as_str().unwrap());
+            let importer = ImportAction::<Post>::new().columns([ImportColumn::new(Post::TITLE)]);
+            let mut labels = schema::Importer::default();
+            labels.columns.push(schema::ImportColumn {
+                name: name.to_owned(),
+                label: column["label"].as_str().unwrap().to_owned(),
+                guesses: Vec::deserialize(&column["guesses"]).unwrap_or_default(),
+                ..schema::ImportColumn::default()
+            });
+            let chosen = case.get("chosen").map(|header| (name.to_owned(), header.clone()));
+            let header: Vec<String> = Vec::deserialize(&case["header"]).unwrap();
+            let read = match importer.importer().map(&header, &chosen.into_iter().collect(), &labels) {
+                Ok(mapped) => mapped.first().map_or(Value::Null, |(_, index)| json!(index)),
+                Err(unmapped) if unmapped[0].repeated.is_some() => json!("repeated"),
+                Err(_) => Value::Null,
+            };
+            assert_eq!(read, case["reads"], "{}", case["name"]);
+        }
     }
 
     fn application() -> laravel::Application {
@@ -1254,7 +1324,11 @@ mod tests {
         );
         assert_eq!(
             action.importer().map(&headers(&["Title"]), &Map::new(), &labels),
-            Err(vec!["headline_en".to_owned()])
+            Err(vec![Unmapped {
+                column: "headline_en".into(),
+                label: "Headline (English)".into(),
+                repeated: None,
+            }])
         );
         let (column, locale) = action.importer().column_of("headline_vi").unwrap();
         assert_eq!((column.name, locale), ("headline", Some("vi")));

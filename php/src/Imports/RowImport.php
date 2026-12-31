@@ -201,13 +201,13 @@ final readonly class RowImport
             }
             $values[$offered->name] = $column->column instanceof RelatedColumn
                 ? $this->relatedKey($offered, $column->column, $text, $run->header[$at]) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
-                : self::value($offered, $text);
+                : self::value($offered, new FieldCell($offered->field->toSchema(), $run->origin->timezone, $run->header[$at]), $text);
         }
 
         return [...$values, ...$translated];
     }
 
-    private static function value(OfferedColumn $offered, string $text): mixed
+    private static function value(OfferedColumn $offered, FieldCell $cell, string $text): mixed
     {
         $source = $offered->column->column;
         $cast = $source instanceof RelatedColumn ? null : $source->cast();
@@ -215,12 +215,14 @@ final readonly class RowImport
             return json_decode($text, true) ?? $text;
         }
         if ($offered->column->separator !== null || ModelCast::isJson($cast)) {
-            return array_values(array_filter(array_map(trim(...), explode($offered->column->separator ?: ',', $text)), fn (string $item): bool => $item !== ''));
+            $items = array_filter(array_map(trim(...), explode($offered->column->separator ?: ',', $text)), fn (string $item): bool => $item !== '');
+
+            return array_values(array_map($cell->read(...), $items));
         }
         // The rule of a boolean takes no words.
         $isBoolean = $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean;
 
-        return $isBoolean ? filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $text : $text;
+        return $isBoolean ? filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $text : $cell->read($text);
     }
 
     /**

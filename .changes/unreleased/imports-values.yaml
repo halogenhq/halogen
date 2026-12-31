@@ -1,0 +1,3 @@
+kind: Changed
+body: An import reads an amount as `19.99` where the field saves cents, a time without an offset in the reader's time zone, `yes` and `no` in any case, and an option by its label.
+time: 2027-01-01T01:00:00.000000+07:00

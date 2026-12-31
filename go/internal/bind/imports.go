@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
@@ -188,15 +189,32 @@ func (i *Importer) Schema(labels []string) schema.Importer {
 	return importer
 }
 
+// Unmapped is a column that keeps an import from starting: a required one
+// that reads none of the file's columns, or one whose header, Repeated, the
+// file has twice.
+type Unmapped struct {
+	ImportColumn
+	Repeated string
+}
+
 // Map returns the position in header of the file's column that each column
 // of the import reads, by name: the header that mapping names for it,
 // exactly once trimmed, none when mapping names it null or blank, and else
 // the first whose text is the column's name, one of its guesses or its
-// label in the locale of ctx, ignoring case. It returns the required columns
-// that read none.
-func (i *Importer) Map(ctx context.Context, header []string, mapping map[string]*string) (map[string]int, []ImportColumn) {
+// label in the locale of ctx, ignoring case. It returns the columns that
+// keep the import from starting too.
+func (i *Importer) Map(ctx context.Context, header []string, mapping map[string]*string) (map[string]int, []Unmapped) {
 	positions := map[string]int{}
-	var missing []ImportColumn
+	var unmapped []Unmapped
+	isTwice := func(title string) bool {
+		found := 0
+		for _, cell := range header {
+			if strings.TrimSpace(cell) == title {
+				found++
+			}
+		}
+		return found > 1
+	}
 	for _, column := range i.Columns {
 		at := -1
 		if chosen, ok := mapping[column.Name]; ok {
@@ -209,58 +227,72 @@ func (i *Importer) Map(ctx context.Context, header []string, mapping map[string]
 				return slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(strings.TrimSpace(cell), name) })
 			})
 		}
-		if at >= 0 {
+		switch {
+		case at >= 0 && isTwice(strings.TrimSpace(header[at])):
+			unmapped = append(unmapped, Unmapped{ImportColumn: column, Repeated: strings.TrimSpace(header[at])})
+		case at >= 0:
 			positions[column.Name] = at
-		} else if column.Required {
-			missing = append(missing, column)
+		case column.Required:
+			unmapped = append(unmapped, Unmapped{ImportColumn: column})
 		}
 	}
 
-	return positions, missing
+	return positions, unmapped
 }
 
 // Value returns what the column writes of text, a cell of the file: the
-// cast text, trimmed, as the JSON of the field's type, a list's items split
-// by its separator, a content locale's text as it is, and null for a blank
-// cell. It reports false for a blank cell of a column that ignores blanks.
-func (c ImportColumn) Value(text string) (jsontext.Value, bool) {
+// cast text, trimmed, as CellText reads it in field, the column's in the
+// form, and zone, and as the JSON of the field's type, a list's items split by
+// its separator, a content locale's text as it is, and null for a blank cell.
+// It reports false for a blank cell of a column that ignores blanks, and fails
+// with a *CellRefusal.
+func (c ImportColumn) Value(text string, field schema.Component, zone *time.Location) (jsontext.Value, bool, error) {
 	if c.Cast != nil {
 		text = c.Cast(text)
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return jsontext.Value("null"), !c.IgnoreBlank
+		return jsontext.Value("null"), !c.IgnoreBlank, nil
 	}
 	if c.Related != nil || c.Locale != nil {
 		encoded, _ := json.Marshal(text)
-		return encoded, true
+		return encoded, true, nil
 	}
-	field := c.Type
-	for field != nil && field.Kind() == reflect.Pointer {
-		field = field.Elem()
+	column := c.Type
+	for column != nil && column.Kind() == reflect.Pointer {
+		column = column.Elem()
 	}
 	// Laravel Go's db.JSON holds its value in V.
-	if field != nil && field.Kind() == reflect.Struct && field.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(field.Name(), "JSON[") {
-		if value, ok := field.FieldByName("V"); ok {
-			field = value.Type
+	if column != nil && column.Kind() == reflect.Struct && column.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(column.Name(), "JSON[") {
+		if value, ok := column.FieldByName("V"); ok {
+			column = value.Type
 		}
 	}
-	if field != nil && field.Kind() == reflect.Slice && field.Elem().Kind() != reflect.Uint8 {
+	if column != nil && column.Kind() == reflect.Slice && column.Elem().Kind() != reflect.Uint8 {
 		separator := ","
 		if c.Separator != nil {
 			separator = *c.Separator
 		}
 		items := []jsontext.Value{}
 		for item := range strings.SplitSeq(text, separator) {
-			if item = strings.TrimSpace(item); item != "" {
-				items = append(items, TextJSON(field.Elem(), item))
+			if item = strings.TrimSpace(item); item == "" {
+				continue
 			}
+			read, err := CellText(field, item, zone)
+			if err != nil {
+				return nil, false, err
+			}
+			items = append(items, TextJSON(column.Elem(), read))
 		}
 		encoded, _ := json.Marshal(items)
-		return encoded, true
+		return encoded, true, nil
 	}
+	if column != nil && column.Kind() == reflect.Bool {
+		return TextJSON(column, booleanText(text)), true, nil
+	}
+	read, err := CellText(field, text, zone)
 
-	return TextJSON(field, text), true
+	return TextJSON(column, read), true, err
 }
 
 // TextJSON returns the JSON of text, a file's cell or a query string's value,

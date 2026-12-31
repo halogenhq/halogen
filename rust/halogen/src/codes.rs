@@ -68,6 +68,27 @@ pub(crate) fn amount(value: &str, currency: &str) -> Option<String> {
     Some(format!("{sign}{major}{point}{decimals} {currency}"))
 }
 
+// `amount`, a plain number such as "19.99", in the minor unit of `currency`, such as "1999", or none for what is no exact
+// amount of it.
+pub(crate) fn in_minor_units(amount: &str, currency: &str) -> Option<String> {
+    let (sign, digits) = amount.strip_prefix('-').map_or(("", amount), |digits| ("-", digits));
+    let (whole, decimals) = match digits.split_once('.') {
+        Some((_, "")) => return None,
+        Some((whole, decimals)) => (whole, decimals.trim_end_matches('0')),
+        None => (digits, ""),
+    };
+    let places = usize::from(minor_units(currency));
+    let is_digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.is_empty() || !is_digits(whole) || !is_digits(decimals) || decimals.len() > places {
+        return None;
+    }
+    let value = format!("{whole}{decimals:0<places$}");
+    Some(match value.trim_start_matches('0') {
+        "" => "0".to_owned(),
+        value => format!("{sign}{value}"),
+    })
+}
+
 // The day that the calendars of a formatting locale start a week on: that of its region, or of the likely region of its
 // language.
 pub(crate) fn week_start(locale: &str) -> Weekday {
@@ -234,6 +255,7 @@ mod tests {
                 .as_str()
                 .map_or_else(|| case["value"].to_string(), str::to_owned);
             assert_eq!(amount(&value, currency), Some(format!("{expected} {currency}")));
+            assert_eq!(in_minor_units(expected, currency), Some(value));
         }
         assert_eq!(amount("1999.50", "USD").as_deref(), Some("19.995 USD"));
         assert_eq!(amount("1e3", "USD"), None);

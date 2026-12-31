@@ -27,6 +27,7 @@ import (
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csvfile"
@@ -85,6 +86,8 @@ type queuedImport struct {
 
 	// The import as the options change it, once a chunk has read them.
 	with *bind.Importer
+	// The form's fields, whose options have their labels in the reader's language.
+	fields map[string]schema.Component
 }
 
 func (r *resource) importerOf(ctx context.Context, run *queuedImport) (*bind.Importer, error) {
@@ -99,6 +102,18 @@ func (r *resource) importerOf(ctx context.Context, run *queuedImport) (*bind.Imp
 	run.with = with.InLocales(locales.Available)
 
 	return run.with, nil
+}
+
+func (r *resource) importFields(ctx context.Context, run *queuedImport) (map[string]schema.Component, error) {
+	if run.fields == nil {
+		form, err := bind.Adjust(ctx, r.resolved.adjustments, r.resolved.declared.Form)
+		if err != nil {
+			return nil, err
+		}
+		run.fields = bind.FormFields(form.Components)
+	}
+
+	return run.fields, nil
 }
 
 // The import with its translatable columns in the content locales of ctx.
@@ -183,9 +198,9 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	positions, missing := r.importsIn(req).Map(req, rows[0], body.Mapping)
-	if len(missing) > 0 {
-		return web.Fail(unmapped(req, p, missing))
+	positions, unmapped := r.importsIn(req).Map(req, rows[0], body.Mapping)
+	if len(unmapped) > 0 {
+		return web.Fail(refuseMapping(req, p, unmapped))
 	}
 	slug := r.labels.Slug
 	run := queuedImport{
@@ -223,10 +238,14 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	return web.Back()
 }
 
-func unmapped(ctx context.Context, p *panel, missing []bind.ImportColumn) error {
+func refuseMapping(ctx context.Context, p *panel, unmapped []bind.Unmapped) error {
 	var invalid validation.Errors
-	for _, column := range missing {
-		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Message(ctx)}))
+	for _, column := range unmapped {
+		message := p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Message(ctx)})
+		if column.Repeated != "" {
+			message = p.trans(ctx, "imports.mapping.repeated", map[string]string{"header": column.Repeated})
+		}
+		invalid.Add("mapping."+column.Name, message)
 	}
 
 	return &web.InputError{Fields: invalid}
@@ -262,9 +281,9 @@ func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, 
 	if err := r.authorizeImport(ctx); err != nil {
 		return false, "", err
 	}
-	positions, missing := r.importsIn(ctx).Map(ctx, headers, mapping)
-	if len(missing) > 0 {
-		return false, "", unmapped(ctx, p, missing)
+	positions, unmapped := r.importsIn(ctx).Map(ctx, headers, mapping)
+	if len(unmapped) > 0 {
+		return false, "", refuseMapping(ctx, p, unmapped)
 	}
 	var sent string
 	if options != nil {
@@ -405,6 +424,11 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	if err != nil {
 		return false, "", err
 	}
+	fields, err := r.importFields(ctx, run)
+	if err != nil {
+		return false, "", err
+	}
+	zone := i18n.Timezone(ctx)
 	input := map[string]jsontext.Value{}
 	// A translatable field's locales gather into its map, which the form's write takes as an edit's: the locales
 	// that the file leaves out keep their values.
@@ -433,7 +457,13 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			input[column.Name] = encoded
 			continue
 		}
-		value, writes := column.Value(cells[at])
+		value, writes, err := column.Value(cells[at], fields[column.Name], zone)
+		if refused, ok := errors.AsType[*bind.CellRefusal](err); ok {
+			return false, p.trans(ctx, refused.Key, map[string]string{"column": run.Header[at], "value": refused.Value, "currency": refused.Currency}), nil
+		}
+		if err != nil {
+			return false, "", err
+		}
 		if !writes {
 			continue
 		}

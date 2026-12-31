@@ -1,0 +1,57 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A sheet that names a reader's editions as the panel shows them, in any case, subscribes them to those editions. A name that no edition has fails its row.",
+    "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "sync" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "form": { "mapping[email]": "Email", "mapping[interests]": "Editions" },
+                "files": {
+                    "file": {
+                        "name": "readers.csv",
+                        "content": "Email,Editions\r\nzz-label@example.com,\"the weekly forge, events\"\r\nzz-nobody@example.com,Gardening\r\n"
+                    }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "queuedRuns": [{ "notification": { "body": "1 row imported. 1 row failed.", "$etc": true }, "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "search": "zz-label@example.com", "filter[status]": "pending", "filter[confirmed_at]": "0" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": { "$capture": "key" }, "$etc": true }], "$etc": true } }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/{key}/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "email": "zz-label@example.com", "interests": ["weekly", "events"], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}
