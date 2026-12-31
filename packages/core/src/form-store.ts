@@ -18,8 +18,9 @@ import type {
 
 export type AutosaveStatus = 'saving' | 'saved';
 
-// Why a save didn't reach the record: the browser is offline, the server didn't answer, or it refused the save, whose
-// reason a toast words. The errors of a save that the server found invalid are the form's `errors`.
+// Why the form isn't saved: the browser was offline, so the save never left. The server didn't answer, and may have
+// saved it. Or it was refused, whose reason a toast words. The errors of a save that the server found invalid are the
+// form's `errors`.
 export type SaveFailure = 'offline' | 'unreachable' | 'refused';
 
 // What a form shows, or an item of one of its list fields or a related record, whose names are then its own.
@@ -117,6 +118,8 @@ export type FormStore = {
     saveWith: (button: SaveButton, options?: UseFormSubmitOptions) => void;
     // Sends the save that failed again, with the form's latest values, and those of the button that sent it.
     retry: () => void;
+    // The same as the browser is back online, for a save that the server can't have run, or whose version it checks.
+    resume: () => void;
     // Saves the fields `only` of an edit page, and keeps the changes to the others, unsaved.
     saveAlone: (only: string[]) => void;
     // Sends the form to the live field's hook, at once, once its value has been still for `wait` milliseconds, or with

@@ -51,11 +51,11 @@ The session owns both timers. A renderer passes `draftKey` and `autosave`, and d
 - **What the user types while a save runs** stays, unsaved, over the record as saved (`keepLater`), after a save of the user's own and an autosave alike. An item of a list merges field by field (`withSavedItems`), so that a password in it starts blank again.
 - **A conflict** is the server's answer to a stale version (D24). The session merges, saves again when no field conflicts, and leaves the rest to the user's choice.
 - **Precognition** validates over the save's own endpoint with its `wrap`, for a wizard's step and as the user leaves a field.
-- **A save that failed** leaves its reason in `failure`: `offline`, `unreachable` or `refused`. `retry` sends the same save again with the latest values.
+- **A save that failed** leaves its reason in `failure`: `offline`, `unreachable` or `refused`. `retry` sends the same save again with the latest values, as the user asks. `resume` does it as the browser is back online, for a save that never left (`offline`) or an edit whose version the server checks: an `unreachable` create may have been saved.
 - **The status** beside the form's actions (`FormStatus`) is the first that holds of saving, `failure` with Retry, the count of `errors`, `isDirty` and the autosave's `saved`.
 - **The focus** goes to the first invalid control after a failed save (`useFocusFirstError`), and stays where it is after an autosave. `focusError` sends the control the `invalid` event of the browser's own validation, which opens the tabs, the sections and the items around it.
 - **An ended session** refuses the save, the autosave, the validation, the live change and the action with a `401`. The form keeps its values and stays unsaved, and [core's toast](requests.md#an-ended-session) leads to the login.
-- **What a save waits for:** the uploads, the live changes, a validation, a form action and a visit in flight.
+- **What a save waits for:** the uploads, the live changes, those whose request failed among them, a validation, a form action and a visit in flight.
 
 ## Live fields and form actions
 
