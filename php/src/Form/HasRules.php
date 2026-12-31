@@ -226,7 +226,7 @@ trait HasRules
     /** @param Column<Model|Input, mixed> $column */
     public function same(Column $column): static
     {
-        return $this->beside($column, RuleKind::Same, static fn (mixed $own, mixed $other, bool $isNumber, bool $besideNumber): bool => ! self::isSame($own, $other, $isNumber, $besideNumber));
+        return $this->beside($column, RuleKind::Same, static fn (mixed $own, mixed $other, Field $field, ?Field $beside): bool => ! self::isSame($own, $other, $field, $beside));
     }
 
     /** @param Column<Model|Input, mixed> $column */
@@ -293,7 +293,7 @@ trait HasRules
      * A rule that compares the field's value with another field's.
      *
      * @param  Column<Model|Input, mixed>  $column
-     * @param  Closure(mixed, mixed, bool, bool): bool  $refuses  Takes both values, and whether each field holds a number.
+     * @param  Closure(mixed, mixed, static, ?Field): bool  $refuses  Takes both values and both fields.
      */
     protected function beside(Column $column, RuleKind $kind, Closure $refuses, mixed $value = null, string $form = ''): static
     {
@@ -301,7 +301,7 @@ trait HasRules
 
         return $this->ruleOf(static fn (SubmittedForm $submitted, self $field): Closure => static function (string $attribute, mixed $own, Closure $fail) use ($submitted, $field, $column, $kind, $refuses, $value, $form): void {
             $other = $submitted->values->get($column->name());
-            if (! $refuses($own, $other, $field->isNumber(), $submitted->isNumber($column->name()))) {
+            if (! $refuses($own, $other, $field, $submitted->field($column->name()))) {
                 return;
             }
             [$label, $text] = [$submitted->label($column->name()), self::text($value ?? $other)];
@@ -325,8 +325,9 @@ trait HasRules
 
     // The browser sends a decimal that the user types as a number, and one that they leave as the text of the model's cast,
     // so the fields tell a number from a text.
-    private static function isSame(mixed $own, mixed $other, bool $isNumber, bool $besideNumber): bool
+    private static function isSame(mixed $own, mixed $other, Field $field, ?Field $beside): bool
     {
+        [$isNumber, $besideNumber] = [$field->isNumber(), $beside?->isNumber() ?? false];
         [$a, $b] = $isNumber && $besideNumber ? [self::decimal($own), self::decimal($other)] : [null, null];
 
         return $a !== null && $b !== null
