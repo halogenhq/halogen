@@ -273,6 +273,18 @@ impl std::fmt::Display for SeveralRecords {
 
 impl std::error::Error for SeveralRecords {}
 
+/// A row of an import wrote nothing: another one held its record for too long, or the cache is away.
+#[derive(Debug)]
+pub(crate) struct RecordNotLocked(pub(crate) laravel::Error);
+
+impl std::fmt::Display for RecordNotLocked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the import couldn't lock the record of a row: {}", self.0)
+    }
+}
+
+impl std::error::Error for RecordNotLocked {}
+
 /// The record that `query` finds for a row of an import, which fails with [`SeveralRecords`] on a second one.
 pub(crate) async fn only(query: ModelQuery, slug: &str) -> laravel::Result<Option<ErasedRecord<'static>>> {
     let mut found = query.limit(2).get().await?.into_owned(slug);

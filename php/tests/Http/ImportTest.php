@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
+use Halogen\Imports\RowImport;
 use Halogen\Panel;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Depot\DepotIssue;
@@ -14,6 +15,9 @@ use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\MigratedTables;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
@@ -241,7 +245,7 @@ it('writes the rows around one that the database or the application refuses', fu
     Order::creating(function (Order $order): void {
         match ($order->email) {
             'b@example.com' => $order->setRawAttributes(['reference' => null] + $order->getAttributes()),
-            'c@example.com' => throw new RuntimeException('The courier is closed.'),
+            'c@example.com' => throw new RuntimeException('courier.pem: No such file or directory'),
             default => null,
         };
     });
@@ -256,7 +260,30 @@ it('writes the rows around one that the database or the application refuses', fu
         ]);
     // The log has what the user mustn't see.
     Exceptions::assertReported(QueryException::class);
-    Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'The courier is closed.');
+    Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'courier.pem: No such file or directory');
+});
+
+it('tries a row again where the cache that locks its record was away', function () {
+    [, $editor] = depot();
+    config(['queue.default' => 'database']);
+    $store = new class extends ArrayStore
+    {
+        public bool $isAway = true;
+
+        public function lock($name, $seconds = 0, $owner = null)
+        {
+            return $this->isAway ? throw new RuntimeException('read error on connection') : parent::lock($name, $seconds, $owner);
+        }
+    };
+    app()->when(RowImport::class)->needs(Cache::class)->give(fn (): Repository => new Repository($store));
+    import("Reference,Email\nF-1,a@example.com");
+    work();
+    expect(Order::query()->count())->toBe(0)->and($editor->notifications()->count())->toBe(0);
+    $store->isAway = false;
+    Date::setTestNow(now()->addMinutes(5));
+    work();
+
+    expect(Order::query()->sole()->reference)->toBe('F-1')->and(data_get(told($editor), 'body'))->toBe('1 row imported.');
 });
 
 it('stops where the panel or the server fails, and says so', function (Closure $break) {

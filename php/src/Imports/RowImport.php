@@ -30,6 +30,7 @@ use Illuminate\Database\DetectsLostConnections;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
+use PDOException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -108,7 +109,10 @@ final readonly class RowImport
     /** @throws Throwable Where the row may be written on another try. */
     private function failed(Throwable $failure): string
     {
-        if ($failure instanceof DeadlockException || $failure instanceof LockTimeoutException || $this->causedByConcurrencyError($failure) || $this->causedByLostConnection($failure)) {
+        // The framework tells these by their message, which a hook's own error may share. 55P03 is a lock's timeout.
+        $isDatabaseAway = $failure instanceof PDOException
+            && ($failure instanceof DeadlockException || $failure->getCode() === '55P03' || $this->causedByConcurrencyError($failure) || $this->causedByLostConnection($failure));
+        if ($isDatabaseAway || $failure instanceof LockTimeoutException) {
             throw $failure;
         }
         report($failure);
@@ -270,9 +274,23 @@ final readonly class RowImport
     private function alone(array $record, callable $write): void
     {
         $store = $this->cache->getStore();
-        $store instanceof LockProvider
-            ? $store->lock('halogen-import:'.hash('sha256', serialize($record)), self::LOCK_SECONDS)->block(self::LOCK_SECONDS, $write)
-            : $write();
+        if (! $store instanceof LockProvider) {
+            $write();
+
+            return;
+        }
+        $lock = $store->lock('halogen-import:'.hash('sha256', serialize($record)), self::LOCK_SECONDS);
+        try {
+            $lock->block(self::LOCK_SECONDS);
+        } catch (Throwable $failure) {
+            // The row wrote nothing, also where the cache is away.
+            throw new LockTimeoutException("The import couldn't lock the record of a row.", previous: $failure);
+        }
+        try {
+            $write();
+        } finally {
+            $lock->release();
+        }
     }
 
     private static function sent(mixed $value): mixed
