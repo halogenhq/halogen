@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::marker::PhantomData;
 
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, Weekday, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
@@ -352,12 +353,20 @@ impl Moment {
             .ok()
     }
 
-    fn compare(self, other: Self) -> Option<Ordering> {
+    fn compare(self, other: Self) -> Ordering {
         match (self, other) {
-            (Self::Instant(one), Self::Instant(other)) => Some(one.cmp(&other)),
-            (Self::WallTime(one), Self::WallTime(other)) => Some(one.cmp(&other)),
-            (Self::Day(one), Self::Day(other)) => Some(one.cmp(&other)),
-            _ => None,
+            (Self::Instant(one), Self::Instant(other)) => one.cmp(&other),
+            (Self::WallTime(one), Self::WallTime(other)) => one.cmp(&other),
+            // A picker without a time sends the day that the user picks, and the stored moment of the other end.
+            _ => self.day().cmp(&other.day()),
+        }
+    }
+
+    fn day(self) -> civil::Date {
+        match self {
+            Self::Instant(at) => at.to_zoned_datetime(TimeZone::UTC).date(),
+            Self::WallTime(at) => at.date(),
+            Self::Day(day) => day,
         }
     }
 }
@@ -375,7 +384,7 @@ impl ValidationRule for EndsFromStart {
             return Ok(());
         };
         match end.compare(start) {
-            Some(Ordering::Less) => Err(field.reject(
+            Ordering::Less => Err(field.reject(
                 Message::new(word("validation.after_or_equal").await).with("date", field.other_label(self.start)),
             )),
             _ => Ok(()),
@@ -476,6 +485,21 @@ mod tests {
         assert_eq!(
             errors(&form, json!({ "published_at": start, "published_until": null })),
             ["The published until field is required when published at is present."]
+        );
+    }
+
+    #[test]
+    fn a_range_without_a_time_compares_a_picked_day_with_a_stored_moment() {
+        let form = Form::<Post>::new()
+            .components((DateRangePicker::new(Post::PUBLISHED_AT, Post::PUBLISHED_UNTIL).without_time(),));
+        let start = "2026-12-06T10:00:00Z";
+        assert_eq!(
+            errors(&form, json!({ "published_at": start, "published_until": "2026-12-06" })),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            errors(&form, json!({ "published_at": start, "published_until": "2026-12-05" })),
+            ["The published until field must be a date after or equal to published at."]
         );
     }
 
