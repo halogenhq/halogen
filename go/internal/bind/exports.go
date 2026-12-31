@@ -470,8 +470,10 @@ func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, erro
 		if value.Kind() == 'n' && column.text != nil {
 			value = column.text.Default
 		}
+		// A decimal's JSON is a string.
+		isAmount := value.Kind() == '0' || value.Kind() == '"' && column.text != nil && column.text.Numeric != nil
 		number := jsontext.Value(text)
-		cells[i] = ExportCell{Text: text, IsNumber: value.Kind() == '0' && number.Kind() == '0' && number.IsValid()}
+		cells[i] = ExportCell{Text: text, IsNumber: isAmount && number.Kind() == '0' && number.IsValid()}
 	}
 
 	return cells, nil

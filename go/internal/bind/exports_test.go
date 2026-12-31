@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
@@ -80,6 +82,8 @@ type newsletter struct {
 	Clicks  *float64    `json:"clicks,omitzero"`
 	Editor  *colleague  `json:"editor,omitzero"`
 	Writers []colleague `json:"writers,omitzero"`
+
+	Price numeric.Decimal `json:"price"`
 }
 
 type colleague struct {
@@ -167,6 +171,7 @@ func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.
 		{Name: "shout"},
 		{Name: "writers__name", own: &ExportColumn{Relation: "writers", Column: "name", Separator: new("; ")}},
 		{Name: "missing"},
+		textOf("price", schema.TextColumn{TextFormat: schema.TextFormat{Numeric: &schema.NumberFormat{}}}),
 	}
 	saigon := time.FixedZone("", 7*60*60)
 	reader := sheet.Reader(t.Context(), table, aggregates, saigon)
@@ -178,17 +183,18 @@ func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.
 			&newsletter{
 				ID: 9007199254740993, Stage: "sent", Notes: "**Phở** \"tái\"\n", Fee: new(int64(12345)), SentAt: new(time.Date(2026, 12, 16, 20, 0, 0, 0, time.UTC)),
 				Tags: []string{"go", "rust"}, Opens: 7, Clicks: new(0.5), Editor: &colleague{"Ann"}, Writers: []colleague{{"Bob"}, {"Lê"}},
+				Price: numeric.MustParse("12.50"),
 			},
 			[]ExportCell{
 				{"9007199254740993", true}, {"Sent", false}, {"**Phở** \"tái\"\n", false}, {"123.45", true}, {"2026-12-17T03:00:00+07:00", false},
-				{"#go, #rust", false}, {"7", true}, {"0.5", true}, {"Ann", false}, {"**PHỞ** \"TÁI\"\n", false}, {"Bob; Lê", false}, {"", false},
+				{"#go, #rust", false}, {"7", true}, {"0.5", true}, {"Ann", false}, {"**PHỞ** \"TÁI\"\n", false}, {"Bob; Lê", false}, {"", false}, {"12.50", true},
 			},
 		},
 		{
 			&newsletter{ID: 2, Stage: "pitch"},
 			[]ExportCell{
 				{"2", true}, {"pitch", false}, {"", false}, {"0.00", true}, {"", false},
-				{"", false}, {"0", true}, {"", false}, {"", false}, {"", false}, {"", false}, {"", false},
+				{"", false}, {"0", true}, {"", false}, {"", false}, {"", false}, {"", false}, {"", false}, {"0", true},
 			},
 		},
 	} {

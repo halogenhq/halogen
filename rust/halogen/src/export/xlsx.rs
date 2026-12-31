@@ -102,9 +102,10 @@ fn exact(number: &Number) -> Option<f64> {
 
 // The number of a text such as "12.00", unless a cell would round it.
 fn decimal(text: &str) -> Option<f64> {
-    let is_decimal = text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'.' | b'-'));
-    let number: f64 = text.parse().ok().filter(|_| is_decimal)?;
-    (number.abs() < MAX_EXACT_INTEGER as f64).then_some(number)
+    let places = text.split_once('.').map_or(0, |(_, decimals)| decimals.len());
+    // More digits than a `Decimal` has are no amount.
+    let number: f64 = text.parse().ok().filter(|_| text.len() <= 32)?;
+    (number.is_finite() && format!("{number:.places$}") == text).then_some(number)
 }
 
 fn cut(text: &str) -> &str {
@@ -186,6 +187,7 @@ mod tests {
         assert_eq!(cell(1, 0), calamine::Data::String("007".into()));
         assert_eq!(cell(2, 0), calamine::Data::String("1.50".into()));
         assert_eq!(decimal("9007199254740993.00"), None);
+        assert_eq!(decimal("1234567890.123456789"), None);
         assert_eq!(decimal("inf"), None);
     }
 
