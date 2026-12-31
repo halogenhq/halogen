@@ -1149,6 +1149,21 @@ export function runTable({ mount }: TableOptions): void {
                 expect(whole.getAttribute('aria-checked')).toBe('true');
             });
 
+            it('leaves out a record that its own action deletes, once it is gone', async () => {
+                const recordActions = { '1': { delete: {} }, '2': { delete: {} }, '3': { delete: {} } };
+                await show({ ...actions, recordActions: [remove] }, { page: { recordActions } });
+                await select('Rust in production');
+                await select('Async traits');
+                await push('Open actions for Async traits');
+                await click(await get('menuitem', 'Delete'));
+                const count = async () => said(await bar());
+                expect(visits.at(-1)?.path).toBe('/admin/posts/2/actions/delete');
+                expect(await count()).toContain('2 selected');
+                await visits.at(-1)!.options.onSuccess?.({ props: {} } as never);
+                await waitFor(async () => expect(await count()).toContain('1 selected'));
+                expect(selected()).toEqual(['Select Rust in production']);
+            });
+
             it('takes the rows between the last one clicked and a shift-clicked one', async () => {
                 await show(actions);
                 const boxes = async () => within(await table()).getAllByRole('checkbox', { name: /^Select (?!page)/ });

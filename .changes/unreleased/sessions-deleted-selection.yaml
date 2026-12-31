@@ -1,0 +1,3 @@
+kind: Fixed
+body: A selected record that its own action deletes or removes from the list leaves the count of the selection.
+time: 2026-12-31T23:22:00+07:00

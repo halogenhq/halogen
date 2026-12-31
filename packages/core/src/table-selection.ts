@@ -44,6 +44,8 @@ export type Selection = {
     // place of those that the page showed.
     selectOnly: (keys: string[], versions: RecordVersions) => void;
     clear: () => void;
+    // Leaves out a record that is gone from the list, selected or deselected.
+    drop: (key: string) => void;
     // Of the selected rows, as their pages showed them last.
     versions: () => RecordVersions;
 };
@@ -142,6 +144,12 @@ export function createSelection(initial: SelectionOptions): Selection {
         },
         clear: () => {
             reset();
+            show();
+        },
+        drop: (key) => {
+            if (!keys.has(key) && !except.includes(key)) return;
+            keys = new Set([...keys].filter((each) => each !== key));
+            except = except.filter((each) => each !== key);
             show();
         },
         versions: () => Object.fromEntries(Object.entries(seen).filter(([key]) => keys.has(key))),
