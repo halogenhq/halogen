@@ -106,7 +106,7 @@ You may change the renderer later. You then write again only the components and 
 Add Halogen and the crate of your renderer:
 
 ```sh
-cargo add halogen@0.9 halogen-{renderer}@0.9
+cargo add halogen@0.10 halogen-{renderer}@0.10
 ```
 
 Next, register the provider that adds Halogen's commands. It takes the type of your renderer, which is `halogen_react::React`, `halogen_vue::Vue` or `halogen_svelte::Svelte`. The installer writes the same one into your panel. Keep your other providers beside it:
