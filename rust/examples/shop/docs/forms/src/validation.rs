@@ -292,6 +292,21 @@ pub mod keep_value_unique {
     //#endregion forms/validation/4
 }
 
+pub mod unique_outside_trash {
+    //#region forms/validation/unique-outside-trash
+    use halogen::form::{Form, TextInput};
+
+    use crate::models::Product;
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components([TextInput::new(Product::sku)
+            .label("SKU")
+            .required()
+            .unique_where(|rule| rule.filter(Product::deleted_at.is_null()))])
+    }
+    //#endregion forms/validation/unique-outside-trash
+}
+
 pub mod unique_in {
     //#region forms/validation/unique-in
     use halogen::form::{Form, TextInput};

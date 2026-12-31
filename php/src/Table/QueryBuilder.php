@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Schema\QueryBuilder as Schema;
 use Halogen\Schema\QueryBuilderProps;
 use Halogen\Schema\QueryConstraint;
+use Halogen\Schema\QueryOperator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -163,12 +164,18 @@ final class QueryBuilder extends FieldsFilter
         if ($rules > $this->maxRules || $constraint === null || ! is_string($operator) || array_diff_key($rule, ['constraint' => true, 'operator' => true, 'value' => true]) !== []) {
             return null;
         }
-        $condition = $constraint->condition(Str::chopEnd($operator, self::INVERSE), $rule['value'] ?? null);
-        if ($condition === null || ! str_ends_with($operator, self::INVERSE)) {
+        $isInverse = str_ends_with($operator, self::INVERSE);
+        $operator = Str::chopEnd($operator, self::INVERSE);
+        $condition = $constraint->condition($operator, $rule['value'] ?? null);
+        if ($condition === null || ! $isInverse) {
             return $condition;
         }
+        // A record without a value isn't the value either, but it's neither below nor above a bound.
+        $keepsNull = in_array(QueryOperator::from($operator), [QueryOperator::Contains, QueryOperator::StartsWith, QueryOperator::EndsWith, QueryOperator::Equals, QueryOperator::Is], true);
 
-        return fn (Builder $query, Closure $reach): mixed => $query->whereNot(fn (Builder $query): mixed => $condition($query, $reach));
+        return fn (Builder $query, Closure $reach): mixed => $query
+            ->whereNot(fn (Builder $query): mixed => $condition($query, $reach))
+            ->when($keepsNull, fn (Builder $query): mixed => $query->orWhereNull($query->qualifyColumn($constraint->name())));
     }
 
     /**

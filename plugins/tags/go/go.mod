@@ -1,6 +1,6 @@
 module github.com/halogenhq/halogen-tags/go
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/spatie/laravel-tags-go v0.1.3

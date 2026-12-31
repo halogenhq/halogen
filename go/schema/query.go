@@ -229,7 +229,8 @@ const (
 )
 
 // QueryOperator is how a query builder's rule compares its constraint's value. A rule's operator
-// followed by `.inverse` keeps the records that the operator doesn't.
+// followed by `.inverse` keeps the records that the operator doesn't. A record without a value is one of them for the
+// inverse of `contains`, `starts_with`, `ends_with`, `equals` and `is`, and not for the others'.
 type QueryOperator string
 
 // The values of QueryOperator.

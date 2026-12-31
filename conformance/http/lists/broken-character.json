@@ -1,0 +1,79 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A search with a NUL, which PostgreSQL takes in no text, searches for the rest: a list's, a text rule's of a query builder, a select's options, the palette's, an article's mentions and a discussion's.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "query": { "search": "ru\u0000st" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "name": "Rust", "$etc": true }], "total": 1, "$etc": true },
+                    "query": { "search": "rust", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "last_name",
+                    "filter[builder][0][operator]": "equals",
+                    "filter[builder][0][value]": "Ngu\u0000yen"
+                },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 18, "$etc": true } }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/columns/category_id/options",
+                "query": { "search": "Da\u0000ta" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "data": [{ "value": "$any", "label": "Databases" }], "total": 1, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": "editor@\u0000example.com" } },
+            "response": {
+                "status": 200,
+                "json": [
+                    {
+                        "resource": "staff",
+                        "label": "Staff",
+                        "results": [{ "title": "Minh Nguyen", "url": "http://localhost/admin/forge/staff/2/edit" }]
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "pha\u0000m" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "3", "label": "An Pham" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion/mentions",
+                "query": { "search": "Mi\u0000nh" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "id": 2, "$etc": true }] }
+        }
+    ]
+}

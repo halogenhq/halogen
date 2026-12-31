@@ -32,6 +32,14 @@ func TestAListsQueryKeepsWhatItsTableAllows(t *testing.T) {
 			`{"cursor":null,"filters":{"words":{"max":"9","min":"5"}},"group":null,"page":3,"perPage":10,"search":"rust","searchColumns":{},"sort":[{"name":"words","descending":true}],"tab":"needs_review"}`,
 		},
 		{
+			"search=%00ru%00st%00&sort=title&filter[]=",
+			`{"cursor":null,"filters":{},"group":null,"page":null,"perPage":null,"search":"rust","searchColumns":{},"sort":[{"name":"title","descending":false}],"tab":"all"}`,
+		},
+		{
+			"search=%ffrust&sort=title&filter[words]=%00",
+			`{"cursor":null,"filters":{},"group":null,"page":null,"perPage":null,"search":"\uFFFDrust","searchColumns":{},"sort":[{"name":"title","descending":false}],"tab":"all"}`,
+		},
+		{
 			"filter[]=&tab=nowhere&per_page=7&page=-2",
 			`{"cursor":null,"filters":{},"group":null,"page":null,"perPage":25,"search":null,"searchColumns":{},"sort":[{"name":"title","descending":false}],"tab":"all"}`,
 		},

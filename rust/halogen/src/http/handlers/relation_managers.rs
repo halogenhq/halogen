@@ -27,6 +27,7 @@ use crate::relation_manager::{
     ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_for, bind_on, is_write, prop_name,
     scoped_query, without_writes,
 };
+use crate::resource::asked_text;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::resource::pages::{list_query, offer_related, summarizes};
@@ -727,7 +728,7 @@ pub(crate) mod form_states {
 fn query_value(request: &Request, name: &str) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .find(|(key, _)| key == name)
-        .map(|(_, value)| value.trim().to_owned())
+        .map(|(_, value)| asked_text(&value))
         .filter(|value| !value.is_empty())
 }
 
