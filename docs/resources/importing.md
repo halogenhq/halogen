@@ -138,6 +138,8 @@ Files often write a value in another way than your database does. You may conver
 
 If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma:php[ if the model casts the column to an array]. You may set another separator using :rust[`separator`]:go[`Separator`]:php[`separator`].
 
+If a field [saves its amount in cents](../forms/text-input.md#saving-amounts-in-cents), the import reads the amount as your table stores it. For $19.99, the file has `1999`.
+
 ### Finding a related record
 
 A spreadsheet has the name of a category, but the product stores its key. :rust[`ImportColumn::relationship`]:go[A pointer through the relationship, as in `imports.NewColumn(&p.Category.Name)`,]:php[`ImportColumn::relationship`] looks up the category by its name:
