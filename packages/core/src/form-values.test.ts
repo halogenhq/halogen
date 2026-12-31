@@ -58,6 +58,7 @@ describe('initialValue', () => {
         ['pairs', field('KeyValue'), { a: '1' }, { a: '1' }],
         ['no pairs', field('KeyValue'), null, {}],
         ['pairs that hold a list', field('KeyValue', { reorderable: true }), [['a', [1]]], [['a', [1]]]],
+        ['an object that holds a list, in order', field('KeyValue', { reorderable: true }), { a: [1] }, [['a', [1]]]],
         [
             'pairs in order',
             field('KeyValue', { reorderable: true }),

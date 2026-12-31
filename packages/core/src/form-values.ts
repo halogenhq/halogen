@@ -204,7 +204,10 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
             if (component.multiple) return Array.isArray(json) ? json : [];
             return typeof json === 'string' && json !== '' ? json : null;
         case 'KeyValue':
-            if (component.reorderable) return holdsNested(json) ? json : keyValuePairs(json);
+            if (component.reorderable) {
+                if (!holdsNested(json)) return keyValuePairs(json);
+                return isObject(json) ? Object.entries(json) : json;
+            }
             return isObject(json) ? json : {};
         case 'RichEditor':
             if (component.json) return isObject(json) ? json : null;

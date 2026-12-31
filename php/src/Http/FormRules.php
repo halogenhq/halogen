@@ -100,7 +100,7 @@ final readonly class FormRules
         $sent = array_intersect_key($sent, $fields);
         foreach ($fields as $name => $field) {
             if ($field instanceof KeyValue && isset($sent[$name])) {
-                $sent[$name] = $field->withHeld($sent[$name], $kept);
+                $sent[$name] = $field->withHeld($sent[$name], $isStored ? [$stored] : $kept);
             }
         }
         $translations = Translations::current();

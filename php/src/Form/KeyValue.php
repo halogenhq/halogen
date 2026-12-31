@@ -254,25 +254,24 @@ final class KeyValue extends Field
     {
         return match (true) {
             ! is_array($value) => [],
-            $this->isReorderable => array_values(array_filter($value, self::isPair(...))),
+            // A record may hold an object from before the field kept an order.
+            $this->isReorderable && array_is_list($value) => array_values(array_filter($value, self::isPair(...))),
             default => array_map(fn (int|string $key): array => [$key, $value[$key]], array_keys($value)),
         };
     }
 
     /**
-     * The record's pairs whose value is no text.
-     *
      * @param  list<array<string, mixed>>  $kept
      * @return list<array{array-key, mixed}>
      */
     private function held(array $kept): array
     {
-        $pairs = array_merge([], ...array_map(fn (array $values): array => $this->pairs($values[$this->name()] ?? null), $kept));
-
-        return array_values(array_filter($pairs, fn (array $pair): bool => ! is_string($pair[1])));
+        return array_merge([], ...array_map(fn (array $values): array => $this->pairs($values[$this->name()] ?? null), $kept));
     }
 
     /**
+     * The held pair whose value is no text and reads as the sent one's.
+     *
      * @param  array{array-key, mixed}  $pair
      * @param  list<array{array-key, mixed}>  $held
      * @return array{array-key, mixed}|null
@@ -282,8 +281,11 @@ final class KeyValue extends Field
         $sent = self::text($pair[1]);
 
         // The keys of an object may come back in another order, and `==` would read 0250 as 250.
-        return array_find($held, fn (array $own): bool => (string) $own[0] === (string) $pair[0]
+        $same = array_filter($held, fn (array $own): bool => (string) $own[0] === (string) $pair[0]
             && (is_array($sent) ? self::text($own[1]) == $sent : self::text($own[1]) === $sent));
+
+        // Another item of the list may hold the text itself, which stays one.
+        return is_string($pair[1]) && array_any($same, fn (array $own): bool => is_string($own[1])) ? null : array_find($same, fn (array $own): bool => ! is_string($own[1]));
     }
 
     /** A value as the browser sends it back, whose texts Laravel's middleware trims and turns into null when they are empty. */
