@@ -80,23 +80,25 @@ it('writes each field as its column holds it, and shows it to the browser again'
 
 it('keeps what is no text in the pairs that the record holds', function () {
     $meetup = stored();
-    $links = ['weight' => 250, 'ratio' => 0.5, 'open' => true, 'size' => ['w' => ' 1 ', 'unit' => ''], 'note' => 'a'];
+    // In the order in which MySQL keeps the keys of an object.
+    $links = ['note' => 'a', 'open' => true, 'size' => ['w' => ' 1 ', 'unit' => ''], 'ratio' => 0.5, 'weight' => 250];
     $sponsors = [['Zed', 3], ['Ada', 'gold']];
     DB::table('meetups')->update(['links' => json_encode($links), 'sponsors' => json_encode($sponsors)]);
-    $held = fn (string $column): mixed => json_decode((string) DB::table('meetups')->value($column), true);
+    $held = fn (string $column) => expect(DB::table('meetups')->value($column))->json();
 
     patchJson("/community/meetups/{$meetup->id}", ['noise' => 4, 'links' => $links, 'sponsors' => $sponsors])->assertRedirect();
-    expect($held('links'))->toBe($links)->and($held('sponsors'))->toBe($sponsors);
+    $held('links')->toBe($links);
+    $held('sponsors')->toBe($sponsors);
 
     // The browser writes every row as text once one changes.
-    $texts = ['weight' => '250', 'ratio' => '0.5', 'open' => 'false', 'note' => 'b'];
+    $texts = ['note' => 'b', 'open' => 'false', 'ratio' => '0.5', 'weight' => '250'];
     patchJson("/community/meetups/{$meetup->id}", ['links' => $texts, 'sponsors' => [['Ada', 'gold'], ['Zed', '3']]])->assertRedirect();
-    expect($held('links'))->toBe(['weight' => 250, 'ratio' => 0.5, 'open' => 'false', 'note' => 'b'])
-        ->and($held('sponsors'))->toBe([['Ada', 'gold'], ['Zed', 3]]);
+    $held('links')->toBe(['note' => 'b', 'open' => 'false', 'ratio' => 0.5, 'weight' => 250]);
+    $held('sponsors')->toBe([['Ada', 'gold'], ['Zed', 3]]);
 
     patchJson("/community/meetups/{$meetup->id}", ['links' => ['weight' => 260]])->assertOnlyJsonValidationErrors('links');
     patchJson("/community/meetups/{$meetup->id}", ['links' => ['weight' => '0250']])->assertRedirect();
-    expect($held('links'))->toBe(['weight' => '0250']);
+    $held('links')->toBe(['weight' => '0250']);
     DB::table('meetups')->update(['links' => json_encode($links)]);
     patchJson("/community/meetups/{$meetup->id}", ['links' => ['floor' => 250]])->assertOnlyJsonValidationErrors('links');
     patchJson("/community/meetups/{$meetup->id}", ['sponsors' => [['Zed', 4]]])->assertOnlyJsonValidationErrors('sponsors');
