@@ -182,7 +182,7 @@ func (r *resource) beside(ctx context.Context, above any) rows.Rows {
 // placeLast gives a record to create the last place of the list whose order the user sets, unless the host sets another.
 func (r *resource) placeLast(ctx context.Context, record any, written written) error {
 	order := r.resolved.list.Reorder
-	if order == nil || written.writes(order.Column) {
+	if order == nil || written.places(order) {
 		return nil
 	}
 	position := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)

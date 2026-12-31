@@ -152,6 +152,37 @@ func TestANewSectionComesLastWhereTheListSortsThemDown(t *testing.T) {
 	}
 }
 
+func TestARecordWhosePositionIsLeftBlankComesLast(t *testing.T) {
+	client := fixture(t, panels.NewResource[models.Post]().WithoutTenantScope().Policy(open[models.Post]()).
+		Form(func(p *models.Post) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Title).Required(),
+				form.NewTextInput(&p.Slug).Required(),
+				form.NewTextInput(&p.PublicationID),
+				form.NewTextInput(&p.UserID),
+				form.NewTextInput(&p.ReadingTime),
+			)
+		}).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).DefaultSort(&p.ReadingTime, table.SortDirectionAsc).Reorderable(&p.ReadingTime)
+		}))
+	ctx := client.Context()
+	last, err := model.Query[models.Post]().WhereNotNull("reading_time").OrderByDesc("reading_time").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+
+	editor.PostJSON("/fixture/posts", map[string]any{"title": "Last", "slug": "last", "publication_id": 1, "user_id": last.UserID, "reading_time": nil}).AssertFound()
+	created, err := model.Query[models.Post]().WhereEq("slug", "last").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.ReadingTime == nil || *created.ReadingTime != *last.ReadingTime+1 {
+		t.Errorf("a blank position stored %v after %d", created.ReadingTime, *last.ReadingTime)
+	}
+}
+
 func TestAMoveToAnotherParentAsksForUpdateAndForTheForm(t *testing.T) {
 	policy := open[models.Category]()
 	policy.Update = func(c *models.Category) auth.Ability[models.User] {

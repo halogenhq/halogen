@@ -383,7 +383,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		values[input.Field.Column] = value.value.Interface()
 	}
 	// The tree's own move says where the record goes.
-	if tree, order := r.resolved.list.Tree, r.resolved.list.Reorder; tree != nil && order != nil && w.kind != writeCell && !written.writes(order.Column) &&
+	if tree, order := r.resolved.list.Tree, r.resolved.list.Reorder; tree != nil && order != nil && w.kind != writeCell && !written.places(order) &&
 		written.writes(tree.Parent.Column) && tree.ParentOf(written.scratch.Interface()) != tree.ParentOf(record) {
 		place, err := r.lastPlace(ctx, tree.ParentOf(written.scratch.Interface()))
 		if err != nil {
@@ -610,6 +610,13 @@ type written struct {
 
 func (w *written) writes(column string) bool {
 	return slices.ContainsFunc(w.inputs, func(input bind.Input) bool { return input.Field.Column == column })
+}
+
+// places reports whether the form or a hook gives the record a position. A blank one is none.
+func (w *written) places(order *bind.Reorder) bool {
+	position := w.scratch.Elem().FieldByIndex(order.Index)
+
+	return w.writes(order.Column) && (position.Kind() != reflect.Pointer || !position.IsNil())
 }
 
 func (w *written) of(field bind.Field) reflect.Value {
