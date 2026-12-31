@@ -158,7 +158,7 @@ Workbooks need the crate's `xlsx` feature, which is on by default.
 :::
 
 :::php
-Workbooks need OpenSpout 5.20.2 or later, which you add to your application:
+Workbooks need OpenSpout 5.21.0 or later, which you add to your application:
 
 ```sh
 composer require openspout/openspout:^5.21

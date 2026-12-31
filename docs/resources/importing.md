@@ -92,7 +92,7 @@ To accept workbooks, call `WorkbookImports(xlsx.Reader{})` on the panel, with `x
 :::
 
 :::php
-This needs OpenSpout 5.20.2 or later, which you add to your application:
+This needs OpenSpout 5.21.0 or later, which you add to your application:
 
 ```sh
 composer require openspout/openspout:^5.21
