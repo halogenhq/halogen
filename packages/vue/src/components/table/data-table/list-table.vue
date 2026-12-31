@@ -345,7 +345,7 @@ const side = computed(() => (beside.value ? sidebarSide(filtersLayout.value) : n
 const filters = computed(() => ({
     table: toolbarResource.value.table,
     layout: filtersLayout.value,
-    values: props.query.filters,
+    values: pending.value.filters ?? props.query.filters,
     labels: labels.value,
     forms: props.filterForms ?? undefined,
     optionsUrl: filtersUrl.value,

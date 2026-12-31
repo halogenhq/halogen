@@ -373,7 +373,7 @@ export function ListTable({
         {
             table: toolbarResource.table,
             layout: filtersLayout,
-            values: filters,
+            values: pending.filters ?? filters,
             labels,
             forms: filterForms ?? undefined,
             optionsUrl: filtersUrl,

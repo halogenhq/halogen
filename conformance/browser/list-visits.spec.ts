@@ -1,8 +1,8 @@
 // How the renderer visits the Posts list: the sidebar draws its icons with no request, a search keystroke reloads only
 // the table's props, and a save invalidates the list that a sidebar link prefetched. The browser keeps each user's last
 // search of a list, which their logout forgets, and none of the Subscribers list, searched by readers' email addresses.
-// Back returns to the row that led to a record, however slow the record's page is.
-// It creates a draft named for the run.
+// Back returns to the row that led to a record, however slow the record's page is. A change of the list joins the one
+// whose records are still on their way. It creates a draft named for the run.
 import type { Page, Request } from '@playwright/test';
 
 import { expect, hold, logInThroughForm, navigation, openDashboard, records, signIn, test, toast } from './support';
@@ -120,6 +120,27 @@ for (const isSlow of [false, true]) {
         await expect.poll(async () => Math.abs((await top()) - before), 'the row is where it was').toBeLessThan(5);
     });
 }
+
+test('a search joins the sort whose records are still on their way', async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/posts');
+    const header = page.getByRole('columnheader', { name: 'Title', exact: true });
+    const search = page.getByRole('textbox', { name: 'Search', exact: true });
+    await search.waitFor();
+    const release = await hold(page, /\/admin\/forge\/posts\?.*sort=title/);
+    await header.getByRole('button').click();
+    const joined = page.waitForRequest(
+        (request) => /sort=title/.test(request.url()) && /search=rust/.test(request.url()),
+    );
+    await search.fill('rust');
+    await joined;
+    release();
+    await page.waitForURL(
+        (url) => url.searchParams.get('sort') === 'title' && url.searchParams.get('search') === 'rust',
+    );
+    await expect(header, 'the list keeps the order').toHaveAttribute('aria-sort', 'ascending');
+    await expect(search, 'and the input what was typed').toHaveValue('rust');
+});
 
 test("a list returns to the user's last search, which a logout forgets for the next user", async ({
     page,

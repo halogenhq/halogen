@@ -497,7 +497,7 @@
     const filters = $derived({
         table: toolbarResource.table,
         layout: filtersLayout,
-        values: query.filters,
+        values: pending.current.filters ?? query.filters,
         labels: labels.current,
         forms: filterForms ?? undefined,
         optionsUrl: filtersUrl,
