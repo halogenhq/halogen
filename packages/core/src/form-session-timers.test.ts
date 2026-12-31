@@ -5,6 +5,7 @@ import type { Component } from './contract.gen';
 import { createFormSession, DRAFT_PAUSE, type FormSessionOptions } from './form-session';
 import type { FormStore } from './form-store';
 import { translator } from './i18n';
+import { restoreDraft } from './remember';
 
 const key = 'halogen:posts:1';
 const record = { id: 1, title: 'Spring', body: 'Text', version: 3 };
@@ -171,6 +172,43 @@ describe('the draft', () => {
         type(session, ['Spring']);
         vi.runAllTimers();
         expect(remembered.get(key)).toBeNull();
+    });
+
+    it('of what the user typed while a create ran goes to the edit page that the create opens', async () => {
+        vi.spyOn(router, 'post').mockImplementation((url, _, options) => {
+            saves.push({ url: String(url), options: options as VisitOptions });
+        });
+        const components = [...fields, { ...fields[0], name: 'password', type: 'password' }] as Component[];
+        const resource = { slug: 'posts', recordRouteKeyName: 'id', form: { components } };
+        const saved = { id: 1, title: 'Spring', body: 'As saved', version: 1 };
+        const landed = page({ resource, record: saved });
+        const create = () => {
+            const { session } = open({
+                components,
+                operation: 'create',
+                record: undefined,
+                draftKey: 'halogen:posts:new',
+            });
+            session.setValue('title', 'Spring');
+            session.submit('post', '/admin/posts');
+            return { session, options: saves.at(-1)!.options };
+        };
+
+        create().options.onBeforeUpdate?.(landed);
+        expect(restoreDraft(key, 1), 'the user typed nothing since').toBeUndefined();
+
+        const { session, options } = create();
+        session.setValue('title', 'Spring issue');
+        session.setValue('password', 'correct horse');
+        options.onBeforeUpdate?.({ ...landed, component: 'Halogen/Resources/View' });
+        expect(restoreDraft(key, 1), 'the page holds no form').toBeUndefined();
+        options.onBeforeUpdate?.(landed);
+        const values = { title: 'Spring issue', body: 'As saved' };
+        expect(restoreDraft(key, 1)).toEqual(values);
+        expect(remembered.has(key), 'the page has no entry in the history yet').toBe(false);
+        await options.onSuccess?.(landed);
+        options.onFinish?.({} as never);
+        expect(remembered.get(key)).toEqual({ version: 1, values });
     });
 
     it('is forgotten while a save runs, and remembered when the save fails', async () => {

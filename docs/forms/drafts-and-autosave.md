@@ -82,7 +82,7 @@ The form shows one status beside its buttons, the first of these that applies:
 | Unsaved changes | The form has changes that aren't saved. |
 | Saved | The last automatic save succeeded. |
 
-Your team may go on typing while a save runs. If the save returns to the same form, what they changed stays there as an unsaved change. If it opens another page, those later changes are lost.
+Your team may go on typing while a save runs. If the save returns to the same form, what they changed stays there as an unsaved change. If a new record opens its edit page, they stay there as a draft. If the save opens any other page, those later changes are lost.
 
 If the connection drops, the form keeps its values. Once the browser is back online, it saves again by itself when a repeat can't write twice:
 

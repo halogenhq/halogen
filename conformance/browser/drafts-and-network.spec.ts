@@ -1,13 +1,13 @@
 // Drafts and network failures. A writer's unsaved post comes back when they return to its form through the browser's
-// history, from another page of the panel or from another site, under a bar that discards it; the Staff form's draft
-// never keeps a password. Offline, a banner says so, a click in the sidebar toasts with Retry, and a save keeps the form,
+// history, from another page of the panel or from another site, under a bar that discards it, and what they type while a
+// create runs goes on in the edit page that it opens; the Staff form's draft never keeps a password. Offline, a banner says so, a click in the sidebar toasts with Retry, and a save keeps the form,
 // says beside its buttons that nothing was saved, and goes once the browser is back online. A create whose answer the
 // network loses after the server saved it doesn't go again by itself. An optimistic write that the network drops, an
 // editable cell's or an action's, rolls its row back under a toast. It creates a staff member and a pending comment named
-// for the run, and three posts, which it deletes, as no writer holds more than 20 drafts.
+// for the run, and four posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
-import { expect, filePending, navigation, records, staff, test, toast } from './support';
+import { expect, filePending, hold, navigation, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -70,6 +70,23 @@ test("a post's draft comes back through the history, and is discarded", async ({
     await page.goBack();
     await page.waitForURL(edit);
     await expect(title(page), 'a discarded draft stays gone').toHaveValue(`Draft ${run}`);
+    await deletePost(page);
+});
+
+test('what the user types while a create runs goes on in the edit page', async ({ page, run }) => {
+    await page.goto('/admin/forge/posts/create');
+    await title(page).fill(`Typed ${run}`);
+    const release = await hold(page, /\/admin\/forge\/posts$/);
+    const sent = page.waitForRequest((request) => request.method() === 'POST' && /\/forge\/posts$/.test(request.url()));
+    await title(page).press('ControlOrMeta+s');
+    await sent;
+    await title(page).fill(`Typed ${run}, and more`);
+    release();
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit/);
+    await expect(title(page)).toHaveValue(`Typed ${run}, and more`);
+    await expect(restored(page), 'under the bar that says so').toBeVisible();
+    await restored(page).getByRole('button', { name: 'Discard changes' }).click();
+    await expect(title(page), 'the post as the create saved it').toHaveValue(`Typed ${run}`);
     await deletePost(page);
 });
 

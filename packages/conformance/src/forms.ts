@@ -731,6 +731,23 @@ export function runForms({ mount }: FormsOptions): void {
                 expect([await value('Title'), kept.get(key)]).toEqual(['Async', null]);
             });
 
+            it('goes on with what the user typed while a create ran in the edit page that it opens', async () => {
+                await form.show(fields);
+                await write('Title', 'Async');
+                const { options } = await form.save();
+                await write('Code', 'B2');
+                const saved = { id: 1, title: 'Async', code: '' };
+                const resource = { ...posts, form: { ...posts.form, components: fields } };
+                const page = { component: 'Halogen/Resources/Edit', props: { resource, record: saved } } as never;
+                options.onBeforeUpdate?.(page);
+                await form.clear();
+                await form.show(fields, { record: saved });
+                await find({ text: 'Restored unsaved changes' });
+                expect([await value('Title'), await value('Code'), isUnsaved()]).toEqual(['Async', 'B2', true]);
+                await options.onSuccess?.(page, {} as never);
+                options.onFinish?.({} as never);
+            });
+
             it('derives a slug from the title of a draft without one, and keeps the slug that a draft holds', async () => {
                 const slugged = [fields[0], text('slug', 'Slug', { deriveFrom: { field: 'title', using: 'slug' } })];
                 const open = async (values: object) => {
