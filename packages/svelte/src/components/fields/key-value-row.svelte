@@ -102,5 +102,7 @@
     {/if}
 </div>
 {#if fault}
-    <FieldError id={faultId} class="col-span-full">{t(`forms.fields.key_value.${fault}`)}</FieldError>
+    <FieldError id={faultId} class={handle ? 'col-start-2 -col-end-1' : 'col-span-full'}>
+        {t(`forms.fields.key_value.${fault}`)}
+    </FieldError>
 {/if}
