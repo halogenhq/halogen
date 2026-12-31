@@ -66,6 +66,10 @@ impl FieldRules {
         self.required_on.contains(&operation)
     }
 
+    pub(crate) fn takes_any_length(&self) -> bool {
+        self.text && self.max_length.is_none()
+    }
+
     pub(crate) fn max_length_hint(&self) -> Option<usize> {
         self.max_length
     }

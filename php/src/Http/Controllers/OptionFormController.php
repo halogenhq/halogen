@@ -75,9 +75,9 @@ final readonly class OptionFormController
 
     public function store(Request $request, OptionSave $save): Response
     {
-        $attributes = $this->form->validate($request->all(), $save->related, null, $save->offered->createForm());
+        $form = $save->offered->createForm();
 
-        return $this->choose($save, $this->writer->create($save->related, $attributes, $save->offered->createForm()));
+        return $this->choose($save, $this->writer->create($save->related, fn (): array => $this->form->validate($request->all(), $save->related, null, $form), $form));
     }
 
     public function edit(AskedSelect $asked, #[RouteParameter('key')] string $key): JsonResponse

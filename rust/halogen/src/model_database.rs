@@ -207,6 +207,14 @@ pub fn lost_race(error: &laravel::Error) -> bool {
             .is_some_and(|server| server.mysql_errno == Some(1020))
 }
 
+/// Whether a write failed with `error` because a text is past its column's length or a number past its range.
+pub(crate) fn is_too_long(error: &laravel::Error) -> bool {
+    error
+        .downcast_ref::<DatabaseError>()
+        .and_then(DatabaseError::as_server_error)
+        .is_some_and(|server| matches!(server.code.as_deref(), Some("22001" | "22003")))
+}
+
 /// Whether a delete failed with `error` because rows of another table still refer to the row.
 pub(crate) fn is_referenced(error: &laravel::Error) -> bool {
     // The framework classifies no constraint that restricts at once: PostgreSQL 18 reports one with a code of its own,

@@ -167,7 +167,7 @@ func TestARowThatTheDatabaseOrTheApplicationRefusesFailsAlone(t *testing.T) {
 		t.Errorf("the sheet added %q", added)
 	}
 	rows := halogentest.ReadCSV(t, []byte(editor.Get(page.Prop[string]("queuedRuns.0.notification.actions.0.url")).AssertOK().Body))
-	if want := [][]string{{"Name", "Error"}, {"Wasm", "Something went wrong with this row"}, {"Archive", "Something went wrong with this row"}}; !reflect.DeepEqual(rows, want) {
+	if want := [][]string{{"Name", "Error"}, {"Wasm", "These values can't be saved"}, {"Archive", "Something went wrong with this row"}}; !reflect.DeepEqual(rows, want) {
 		t.Errorf("the failed rows are %q, want %q", rows, want)
 	}
 	client.AssertReported(closed)
@@ -177,7 +177,7 @@ func TestARowThatMeetsADeadlockIsWrittenOnAnotherTry(t *testing.T) {
 	waits := true
 	client := tests.New(t, sheetTags(func(name string) error {
 		if name == "Zig" && waits {
-			return &db.QueryError{SQL: "insert", Err: errors.New("deadlock detected"), Failure: db.Deadlock}
+			return &db.QueryError{SQL: "insert", Code: "1020", Err: errors.New("record has changed since last read"), Failure: db.Deadlock}
 		}
 
 		return nil

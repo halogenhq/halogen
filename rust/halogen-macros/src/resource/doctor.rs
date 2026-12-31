@@ -64,6 +64,7 @@ pub(super) fn doctor(args: &Args, policy_call: &TokenStream) -> TokenStream {
                     .map(|column| ::halogen::macro_support::DatabaseColumn {
                         name: column.name,
                         nullable: column.nullable,
+                        max_length: ::halogen::macro_support::text_limit(&column.type_name),
                     })
                     .collect(),
                 indexes: connection

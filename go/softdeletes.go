@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -219,7 +220,7 @@ func (r *resource) restore(ctx context.Context, record any) error {
 		return err
 	}
 	if err = r.model.Update(ctx, record, db.Values{r.trash.column: nil}); err != nil {
-		return err
+		return cmp.Or(rejection(ctx, err), err)
 	}
 	title, err := r.reportedTitle(ctx, record)
 	if err != nil {

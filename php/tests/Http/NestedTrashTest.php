@@ -8,6 +8,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Form;
+use Halogen\Form\Repeater;
 use Halogen\Form\TextInput;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\RelationManager;
@@ -258,4 +259,24 @@ it('names no record in the trash of another tenant where the tenants share what 
             ->and($entry('theirs'))->toBeNull();
     }
     expect(array_column($rows('search=Middle'), 'slug'))->toBe(['ours'])->and($entry('ours'))->toBe('Middle');
+});
+
+it('counts an item that a save moves to the trash among the taken values', function () {
+    app()->instance(CourseResource::class, new class extends CourseResource
+    {
+        public function form(Columns $course): Form
+        {
+            return Form::make([
+                TextInput::make($course->title)->required(),
+                Repeater::hasMany($course->exercises, fn (Columns $exercise): array => [TextInput::make($exercise->title)->unique()]),
+            ]);
+        }
+    });
+    $course = course(academy('chief'));
+    $scales = exercise($course);
+    $save = fn (string $title) => from('/')->patchJson("/academy/forge/courses/{$course->id}", ['title' => $course->title, 'exercises' => [['title' => $title]]]);
+
+    $save('Scales')->assertJsonValidationErrors('exercises.0.title');
+    $save('Chords')->assertRedirect();
+    expect($scales->refresh()->trashed())->toBeTrue();
 });

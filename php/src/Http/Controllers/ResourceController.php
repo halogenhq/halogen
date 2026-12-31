@@ -241,7 +241,7 @@ final readonly class ResourceController
 
     public function store(Request $request, RecordSave $save): Response
     {
-        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record, button: $save->button));
+        $record = $this->writer->create($this->resource, fn (): array => $this->form->validate($request->all(), $this->resource, $save->record, button: $save->button));
         $this->saved->created($this->resource, $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.

@@ -38,7 +38,7 @@ final class CustomerResource extends Resource
     {
         return Form::make([
             TextInput::make($customer->name)->required()->maxLength(255),
-            TextInput::make($customer->email)->email()->required()->unique(),
+            TextInput::make($customer->email)->email()->required()->unique()->maxLength(255),
             TextInput::make($customer->phone)->tel()->nullable()->maxLength(32),
             TextInput::make($customer->country)->required()->maxLength(100),
             Slider::make($customer->discount)->maxValue(30)->step(5)->helperText('Percent off every order the customer places.'),

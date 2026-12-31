@@ -204,7 +204,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                                 ->startsWith('https://')
                                 ->validationAttribute(__('stream address'))
                                 ->nullable()
-                                ->required(),
+                                ->required()
+                                ->maxLength(255),
                         ]),
                         TextInput::make($meetup->stream_key)
                             ->password()

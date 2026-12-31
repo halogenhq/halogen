@@ -265,6 +265,12 @@ trait TakesText
         return $this->cleaned($value);
     }
 
+    /** @internal Whether the field writes a text whose length nothing limits. */
+    public function takesAnyLength(): bool
+    {
+        return $this->maxLength === null && ! $this->isWriteOnly();
+    }
+
     /** @return list<string|Closure> */
     private function lengthRules(bool $isNumber): array
     {

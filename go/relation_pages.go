@@ -1022,7 +1022,7 @@ func (mp *managed) link(r *web.Request, action *bind.Action, key string, joined 
 		}
 	}
 	if err := mp.resource.linkRecord(r, action.Builtin, record, joined); err != nil {
-		if action.Builtin == bind.BuiltinAttach && !action.Picker.AllowDuplicates && lostRace(err) {
+		if action.Builtin == bind.BuiltinAttach && lostRace(err) {
 			return invalidRecord(r)
 		}
 		return err

@@ -36,11 +36,3 @@ func fromTable() *action.AttachAction {
 
 	return attach
 }
-
-func repeatDeliveries() *action.AttachAction {
-	//#region resources/managing-relationships/duplicates
-	attach := action.NewAttachAction().AllowDuplicates()
-	//#endregion resources/managing-relationships/duplicates
-
-	return attach
-}

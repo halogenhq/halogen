@@ -465,7 +465,7 @@ describe('items of related records', function () {
 
         expect($festival->slots()->orderBy('position')->get(['title', 'minutes', 'position'])->toArray())->toBe([
             ['title' => 'The band', 'minutes' => 60, 'position' => 1], ['title' => 'Encore', 'minutes' => 10, 'position' => 2],
-        ])->and(FestivalResource::$log)->toBe(['saved The band', 'created Encore', 'deleting Doors', 'deleted Doors'])
+        ])->and(FestivalResource::$log)->toBe(['deleting Doors', 'deleted Doors', 'saved The band', 'created Encore'])
             ->and(Cue::query()->sole()->slot_id)->toBe($festival->slots()->where('title', 'Encore')->sole()->id);
     });
 
@@ -517,6 +517,33 @@ describe('items of related records', function () {
 
         patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'One'], ['id' => $slot->id, 'title' => 'Two']]])->assertRedirect();
         expect($festival->slots()->orderBy('position')->pluck('title')->all())->toBe(['One', 'Two'])->and($slot->refresh()->title)->toBe('One');
+    });
+
+    it('takes a value of an item that the same save deletes', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title)->unique(),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->unique()]),
+                    ]),
+                ]);
+            }
+        });
+        $festival = festival();
+        [$doors, $finale] = [slot($festival), slot($festival, ['title' => 'Finale', 'position' => 2])];
+        $doors->cues()->create(['name' => 'Lights']);
+        $save = fn (array $slots) => patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => $slots]);
+
+        $save([['id' => $doors->id, 'title' => 'Doors'], ['id' => $finale->id, 'title' => 'Finale'], ['title' => 'Doors']])->assertJsonValidationErrors('slots.2.title');
+        $save([['id' => $finale->id, 'title' => 'Finale'], ['title' => 'Doors', 'cues' => [['name' => 'Lights']]]])->assertRedirect();
+
+        expect(Slot::query()->whereKey($doors->id)->exists())->toBeFalse()
+            ->and($festival->slots()->orderBy('id')->pluck('title')->all())->toBe(['Finale', 'Doors'])
+            ->and($festival->slots()->where('title', 'Doors')->sole()->cues()->pluck('name')->all())->toBe(['Lights']);
     });
 
     it('leaves one that the user does not list where it is', function () {

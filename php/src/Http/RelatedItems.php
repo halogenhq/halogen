@@ -315,13 +315,20 @@ final readonly class RelatedItems
         [$resource, $form, $order] = [$this->resourceOf($list), $list->itemForms()[0], $list->order()];
         $rows = $this->rows($record, $list, isLocked: true);
         $left = array_combine(array_map(fn (Model $row): string => self::text($row->getKey()), $rows), $rows);
-        $old = $new = [];
-        $mayCreate = false;
+        $old = $new = $paired = [];
         foreach ($items as $index => $item) {
             $key = self::text($item[(string) $form->key] ?? null);
             // A key that isn't one of the record's own names no record at all.
-            $row = $left[$key] ?? null;
+            $paired[$index] = $left[$key] ?? null;
             unset($left[$key]);
+        }
+        // An item may take a value of a deleted one that the database keeps unique.
+        foreach ($left as $key => $row) {
+            $old[$key] = $list->keepsDeleted() ? SavedItem::kept(RecordKey::of($row->getKey()), $row) : $this->delete($resource, $list, $row);
+        }
+        $mayCreate = false;
+        foreach ($items as $index => $item) {
+            $row = $paired[$index];
             [$columns, $lists] = $this->split($form, $item);
             if ($order !== null) {
                 $columns[$order] = $index + 1;
@@ -333,11 +340,8 @@ final readonly class RelatedItems
             }
             $new[] = $saved = $this->saveRow($resource, $list, $record, $row, $columns, $lists);
             if ($row !== null) {
-                $old[$key] = $saved;
+                $old[self::text($row->getKey())] = $saved;
             }
-        }
-        foreach ($left as $key => $row) {
-            $old[$key] = $list->keepsDeleted() ? SavedItem::kept(RecordKey::of($row->getKey()), $row) : $this->delete($resource, $list, $row);
         }
         $record->unsetRelation((string) $list->relation?->relation());
         // The rows came in the form's order, which a list without an order column reads by key.

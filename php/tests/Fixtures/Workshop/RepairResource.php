@@ -38,7 +38,7 @@ final class RepairResource extends Resource
             Toggle::make($repair->paid),
             Select::enum($repair->stage),
             Select::relationship($repair->mechanic->name),
-            TextInput::make($repair->code)->visibleFor('seeCode'),
+            TextInput::make($repair->code)->unique()->visibleFor('seeCode'),
             DateTimePicker::make($repair->due_at),
             DateTimePicker::make($repair->ends_at),
         ]);

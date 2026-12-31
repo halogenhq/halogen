@@ -72,6 +72,24 @@ func TestEachMismatchIsFound(t *testing.T) {
 	}
 }
 
+func TestATextFieldOverAColumnWithALimitWantsOneToo(t *testing.T) {
+	for typ, limit := range map[string]string{"varchar(255)": "255", "character varying(40)": "40", "character varying": "", "text": "", "numeric(8,2)": ""} {
+		inspection := posts()
+		inspection.Columns[3].Type = typ
+		if findings := inspection.Findings(); len(findings) != 0 {
+			t.Errorf("a field with a limit over %s has the findings %+v", typ, findings)
+		}
+		inspection.AnyLength = []string{"title"}
+		var want []doctor.Finding
+		if limit != "" {
+			want = []doctor.Finding{doctor.Advice("`posts.title` holds " + limit + " characters, but its field has no MaxLength, so a save with a longer text fails.")}
+		}
+		if findings := inspection.Findings(); !slices.Equal(findings, want) {
+			t.Errorf("over %s, the findings are %+v", typ, findings)
+		}
+	}
+}
+
 func TestWhatManyRowsMakeSlowIsAdvice(t *testing.T) {
 	inspection := posts()
 	inspection.OrderIndex = "publication_id, published_at desc, id desc"

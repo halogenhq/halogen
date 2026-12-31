@@ -154,10 +154,10 @@ final readonly class RowImport
         $values = array_filter(array_map(fn (mixed $value): mixed => is_array($value) ? array_filter($value, fn (mixed $one): bool => $one !== null) : $value, $values), fn (mixed $value): bool => $value !== null && $value !== []);
         $seen = $this->form->fields($resource, null, imported: array_keys([...$values, ...$fills]));
         $names = array_map(fn (Field $field): string => $field->name(), $seen);
-        $taken = $this->form->input($resource, $seen, [...$values, ...array_map(self::sent(...), array_intersect_key($fills, array_flip($names)))]);
+        $sent = [...$values, ...array_map(self::sent(...), array_intersect_key($fills, array_flip($names)))];
 
         // A value of the host's stands where the user has no field of it.
-        $this->writer->create($resource, [...$taken, ...array_diff_key($fills, array_flip($names))]);
+        $this->writer->create($resource, fn (): array => [...$this->form->input($resource, $seen, $sent), ...array_diff_key($fills, array_flip($names))]);
     }
 
     /**

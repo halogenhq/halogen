@@ -1,12 +1,16 @@
 package tenancy
 
 import (
+	"slices"
 	"strconv"
 	"testing"
 
 	"go.laravel.com/model"
+	dbschema "go.laravel.com/schema"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
 	"demo/models"
@@ -57,6 +61,35 @@ func TestTheAnvilsTagsStayOutOfTheForgesReach(t *testing.T) {
 	halogentest.AssertTenantOwns(t, client, "admin", admin.Tags(), editor, forge,
 		map[string]any{"name": "Lifetimes", "handle": "lifetimes", "publication_id": anvil.ID},
 	)
+}
+
+func TestAnIndexOverEveryTitleTellsNothingOfTheAnvilsTag(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge, anvil := title(t, ctx, "forge"), title(t, ctx, "anvil")
+	if _, err := model.Query[models.Tag]().Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	create(t, ctx, &models.Tag{PublicationID: anvil.ID, Name: "Soldering", Handle: "soldering"})
+	own := create(t, ctx, &models.Tag{PublicationID: forge.ID, Name: "Lifetimes", Handle: "lifetimes"})
+	if err := dbschema.Alter(ctx, "post_tags", func(table *dbschema.Blueprint) { table.Unique("handle") }); err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.AsUser(client, tests.Hire(t, ctx, models.RoleEditor, "lan@example.com"))
+	list, theirs := "/admin/forge/tags", map[string]any{"name": "Boards", "handle": "soldering"}
+
+	for _, send := range []func(*webtest.Client) *webtest.Response{
+		func(browser *webtest.Client) *webtest.Response { return browser.PostJSON(list, theirs) },
+		func(browser *webtest.Client) *webtest.Response {
+			return browser.PatchJSON(list+"/"+strconv.FormatInt(own.ID, 10), theirs)
+		},
+	} {
+		send(editor.From(list).WithoutRedirects()).AssertFound()
+		halogentest.AssertNotified(t, editor.Get(list).AssertOK(), schema.StatusDanger, "These values can't be saved")
+	}
+	if handles, err := model.Query[models.Tag]().OrderBy("id").Pluck[string](ctx, "handle"); err != nil || !slices.Equal(handles, []string{"soldering", "lifetimes"}) {
+		t.Errorf("after the refused saves, the handles are %v, %v", handles, err)
+	}
 }
 
 func TestTheAnvilsIssuesStayOutOfTheForgesReach(t *testing.T) {

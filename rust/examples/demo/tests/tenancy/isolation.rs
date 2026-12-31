@@ -10,9 +10,10 @@ use app::models::{
     Category, Comment, CommentStatus, Issue, IssueSection, IssueStatus, Post, Publication, Role, StoryBlock,
     Subscriber, SubscriberStatus, Tag, User,
 };
+use halogen::Status;
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_tenant_isolation, assert_tenant_owns};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -83,6 +84,36 @@ async fn the_anvils_tags_stay_out_of_the_forges_reach(app: Application) -> larav
         [],
     )
     .await
+}
+
+#[laravel::test]
+async fn an_index_over_every_title_tells_nothing_of_the_anvils_tag(app: Application) -> laravel::Result<()> {
+    let (forge, anvil, editor) = forge_editor().await?;
+    create!(Tag::factory() { publication: &anvil, name: "Soldering", handle: "soldering" }).await?;
+    let own = create!(Tag::factory() { publication: &forge, name: "Lifetimes", handle: "lifetimes" }).await?;
+    db::default_connection()?
+        .schema()
+        .alter("post_tags", |table| {
+            table.unique("handle");
+        })
+        .await?;
+    let theirs = || FormData::new().set(Tag::name, "Boards").set(Tag::handle, "soldering");
+    let panel = app.halogen().tenant(&forge);
+
+    for save in [
+        panel.store::<TagResource>(theirs()),
+        panel.update::<TagResource>(own.id, theirs()),
+    ] {
+        save.acting_as_past_challenge(&editor)
+            .from("/admin/forge/tags")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Danger, "These values can't be saved");
+    }
+    let handles = Tag::query().order_by(Tag::id).pluck(Tag::handle).await?;
+    assert_eq!(handles, ["soldering", "lifetimes"]);
+    Ok(())
 }
 
 #[laravel::test]

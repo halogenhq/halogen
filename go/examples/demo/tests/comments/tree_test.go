@@ -117,6 +117,72 @@ func TestAMoveCountsThePlacesFromTheLastWhereTheListSortsThemDown(t *testing.T) 
 	}
 }
 
+func TestANewSectionComesLastWhereTheListSortsThemDown(t *testing.T) {
+	client := fixture(t, menu(func(c *models.Category, menu *table.Table) *table.Table {
+		return menu.DefaultSort(&c.Position, table.SortDirectionDesc).ReorderDirection(table.SortDirectionDesc)
+	}).
+		Form(func(c *models.Category) *form.Form {
+			return form.New(
+				form.NewTextInput(&c.Name).Required(),
+				form.NewTextInput(&c.Slug).Required(),
+				form.NewTextInput(&c.PublicationID),
+				form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID).IgnoreRecord(),
+			)
+		}).
+		MutateBeforeCreate(func(_ context.Context, data *form.FormData[models.Category]) error {
+			section := data.Record()
+			if slug, _ := data.Get(&section.Slug); slug == "pinned" {
+				data.Set(&section.Position, 9)
+			}
+			return nil
+		}))
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+
+	for _, slug := range []string{"first", "second", "pinned"} {
+		editor.PostJSON(menuPath, map[string]any{"name": slug, "slug": slug, "publication_id": 1}).AssertFound()
+	}
+	if got := under(t, client, ""); got != "second,first,news,tutorials,opinion,pinned" {
+		t.Errorf("the positions run %s", got)
+	}
+	if lowest := category(t, client, "second").Position; lowest != 1 {
+		t.Errorf("the last section has the position %d", lowest)
+	}
+	if pinned := category(t, client, "pinned").Position; pinned != 9 {
+		t.Errorf("the hook's section has the position %d", pinned)
+	}
+}
+
+func TestARecordWhosePositionIsLeftBlankComesLast(t *testing.T) {
+	client := fixture(t, panels.NewResource[models.Post]().WithoutTenantScope().Policy(open[models.Post]()).
+		Form(func(p *models.Post) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Title).Required(),
+				form.NewTextInput(&p.Slug).Required(),
+				form.NewTextInput(&p.PublicationID),
+				form.NewTextInput(&p.UserID),
+				form.NewTextInput(&p.ReadingTime),
+			)
+		}).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).DefaultSort(&p.ReadingTime, table.SortDirectionAsc).Reorderable(&p.ReadingTime)
+		}))
+	ctx := client.Context()
+	last, err := model.Query[models.Post]().WhereNotNull("reading_time").OrderByDesc("reading_time").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+
+	editor.PostJSON("/fixture/posts", map[string]any{"title": "Last", "slug": "last", "publication_id": 1, "user_id": last.UserID, "reading_time": nil}).AssertFound()
+	created, err := model.Query[models.Post]().WhereEq("slug", "last").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.ReadingTime == nil || *created.ReadingTime != *last.ReadingTime+1 {
+		t.Errorf("a blank position stored %v after %d", created.ReadingTime, *last.ReadingTime)
+	}
+}
+
 func TestAMoveToAnotherParentAsksForUpdateAndForTheForm(t *testing.T) {
 	policy := open[models.Category]()
 	policy.Update = func(c *models.Category) auth.Ability[models.User] {

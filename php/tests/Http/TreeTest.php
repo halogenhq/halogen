@@ -301,3 +301,23 @@ it('moves only by a tree select that leaves the record out', function (?bool $le
     'one that offers the record itself' => [false, true],
     'one that leaves it out' => [true, false],
 ]);
+
+it('puts a record last among those of the parent that it is created under or moved to in its form', function () {
+    $forge = nests();
+    actingAs(editor($forge));
+    $a = placed($forge, 'A', position: 3);
+    placed($forge, 'B', position: 5);
+    placed($forge, 'A1', $a, 4);
+    placed(publication('anvil'), 'Theirs', position: 90);
+
+    postJson('/newsroom/forge/series', ['title' => 'C', 'parent_id' => null])->assertRedirect();
+    postJson('/newsroom/forge/series', ['title' => 'A2', 'parent_id' => $a->id])->assertRedirect();
+    $moved = Series::query()->where('title', 'C')->sole();
+    expect($moved->position)->toBe(6)->and(under($a))->toBe(['A1', 'A2'])
+        ->and(Series::query()->where('title', 'A2')->value('position'))->toBe(5);
+
+    patchJson("/newsroom/forge/series/{$moved->id}", ['title' => 'C', 'parent_id' => $a->id])->assertRedirect();
+    expect(under($a))->toBe(['A1', 'A2', 'C'])->and($moved->refresh()->position)->toBe(6);
+    patchJson("/newsroom/forge/series/{$a->id}", ['title' => 'A', 'parent_id' => null])->assertRedirect();
+    expect($a->refresh()->position)->toBe(3);
+});

@@ -307,7 +307,10 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         relations: relation_columns,
     } = shown_columns(model, tables);
     let relations = relations(&relation_columns, &exchange.export_relations);
-    let saving = Saving::of(declaration, &columns, &preceding(&has_many), &lifecycle, &version)?;
+    // The engine gives a record that joins the list its place there. A generic model has no setter by the column's name.
+    let order = reordering::reorder_column(declaration).filter(|_| !declaration.generic_model);
+    let written = with_columns(&columns, order.into_iter());
+    let saving = Saving::of(declaration, &written, &preceding(&has_many), &lifecycle, &version)?;
     let filters = relation_filters(declaration, tables, &table_filters, &relationships);
     let links = links(&many, form);
     if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
