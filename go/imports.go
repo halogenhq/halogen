@@ -394,7 +394,9 @@ func isTransient(ctx context.Context, err error) bool {
 	case db.Deadlock, db.LockTimeout, db.LostConnection, db.ConnectionFailure, db.MissingDatabase:
 		return true
 	default:
-		return ctx.Err() != nil || errors.Is(err, errImportRowHeld)
+		_, unlocked := errors.AsType[*lockError](err)
+
+		return unlocked || ctx.Err() != nil
 	}
 }
 
@@ -477,9 +479,10 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	// and create their record one at a time, so that two rows of one record
 	// create it once.
 	identity := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%v", run.Origin.Panel, run.Origin.TenantKey, run.Origin.Resource, run.Origin.Record, run.Origin.Relation, resolve, value))
-	var written bool
+	var held, written bool
 	var reason string
 	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
+		held = true
 		reading, span := newTrace(r, "import").span(ctx, "query")
 		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(2).Get(reading)
 		span.End()
@@ -498,8 +501,8 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		written, reason, err = r.writeImported(ctx, p, importer, input, record, row)
 		return err
 	})
-	if _, timedOut := errors.AsType[*cache.LockTimeoutError](locked); timedOut {
-		return false, "", errImportRowHeld
+	if locked != nil && !held {
+		return false, "", &lockError{locked}
 	}
 
 	return written, reason, locked
@@ -507,7 +510,12 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 
 const importRowLock = time.Minute
 
-var errImportRowHeld = fmt.Errorf("halogen: another row of the import's record held it for %s", importRowLock)
+// The row wrote nothing: another one held its record for too long, or the cache is away.
+type lockError struct{ err error }
+
+func (e *lockError) Error() string {
+	return "halogen: the import couldn't lock the record of a row: " + e.err.Error()
+}
 
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
 func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.Importer, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {

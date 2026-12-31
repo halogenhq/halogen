@@ -34,7 +34,6 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
-use laravel::cache::LockTimeout;
 use laravel::storage::Disk;
 use laravel::str::Ulid;
 use laravel::validation::InvalidInput;
@@ -57,7 +56,7 @@ use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
-use crate::resource::engine::finders::SeveralRecords;
+use crate::resource::engine::finders::{RecordNotLocked, SeveralRecords};
 use crate::schema::{self, BuiltinActionName, Status};
 use crate::workplace::Workplace;
 use crate::{ModelColumn, Notification, NotificationAction, PanelUser, Resource};
@@ -1126,7 +1125,7 @@ fn is_transient(error: &laravel::Error) -> bool {
         }
         _ => false,
     });
-    from_database || laravel::db::is_lost_connection(error) || error.is::<LockTimeout>()
+    from_database || laravel::db::is_lost_connection(error) || error.is::<RecordNotLocked>()
 }
 
 // A server error may hold what the user mustn't see, so it says only that the row failed.
