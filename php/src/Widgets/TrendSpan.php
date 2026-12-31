@@ -15,6 +15,7 @@ use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\Moments;
 use Halogen\I18n\Timezone;
 use Halogen\Schema\Interval;
+use Halogen\Support\WallClock;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -45,7 +46,7 @@ final readonly class TrendSpan
         $now = CarbonImmutable::now(Timezone::current());
         $zone = $now->getTimezone();
         $clock = self::clock($interval, $zone, $now);
-        $wall = self::wall($now, $clock);
+        $wall = WallClock::of($now, $clock);
         $starts = [$start = self::start($wall, $interval, $weekStart)];
 
         while (count($starts) < $count) {
@@ -62,10 +63,10 @@ final readonly class TrendSpan
         $zone = $now->getTimezone();
         $midnight = fn (DateTimeInterface $day): CarbonImmutable => new CarbonImmutable($day->format('Y-m-d'), 'UTC');
         [$first, $end] = [$midnight($from), $midnight($to)->addDay()];
-        $clock = self::clock($interval, $zone, self::at($first, $zone));
+        $clock = self::clock($interval, $zone, WallClock::at($first, $zone));
 
         if ($clock !== $zone) {
-            [$first, $end] = [self::wall(self::at($first, $zone), $clock), self::wall(self::at($end, $zone), $clock)];
+            [$first, $end] = [WallClock::of(WallClock::at($first, $zone), $clock), WallClock::of(WallClock::at($end, $zone), $clock)];
         }
 
         $starts = [$start = self::start($first, $interval, $weekStart)];
@@ -78,13 +79,13 @@ final readonly class TrendSpan
             }
         }
 
-        return new self($interval, $weekStart, $zone, $clock, $starts, $end, self::wall($now, $clock));
+        return new self($interval, $weekStart, $zone, $clock, $starts, $end, WallClock::of($now, $clock));
     }
 
     /** @return array{CarbonImmutable, CarbonImmutable} The first moment, and the one after the last. */
     public function bounds(): array
     {
-        return [self::at($this->starts[0], $this->clock)->setTimezone($this->zone), self::at($this->end, $this->clock)->setTimezone($this->zone)];
+        return [WallClock::at($this->starts[0], $this->clock)->setTimezone($this->zone), WallClock::at($this->end, $this->clock)->setTimezone($this->zone)];
     }
 
     /**
@@ -101,7 +102,7 @@ final readonly class TrendSpan
             $next = self::next($start, $this->interval);
             $isPartial = $start <= $this->now && $this->now < $next;
 
-            return new TrendValue(self::at($start, $this->clock)->setTimezone($this->zone), $this->interval, is_string($figure) ? (float) $figure : $figure, $isPartial, $url === null ? null : $url($this->filter($start, $next)));
+            return new TrendValue(WallClock::at($start, $this->clock)->setTimezone($this->zone), $this->interval, is_string($figure) ? (float) $figure : $figure, $isPartial, $url === null ? null : $url($this->filter($start, $next)));
         }, $this->starts);
     }
 
@@ -114,7 +115,7 @@ final readonly class TrendSpan
             return "{$start->format('Y-m-d')}..{$until->subDay()->format('Y-m-d')}";
         }
 
-        $shown = fn (CarbonImmutable $at): string => self::at($at, $this->clock)->setTimezone($this->zone)->format('Y-m-d\TH:i');
+        $shown = fn (CarbonImmutable $at): string => WallClock::at($at, $this->clock)->setTimezone($this->zone)->format('Y-m-d\TH:i');
 
         return "{$shown($start)}..{$shown($until->subMinute())}";
     }
@@ -135,7 +136,7 @@ final readonly class TrendSpan
 
         $at = Dialect::start($this->interval, $grouped);
 
-        return Dialect::key($this->interval, self::start($isDay ? self::wall(self::at($at, $this->zone), $this->clock) : $at, $this->interval, $this->weekStart));
+        return Dialect::key($this->interval, self::start($isDay ? WallClock::of(WallClock::at($at, $this->zone), $this->clock) : $at, $this->interval, $this->weekStart));
     }
 
     /**
@@ -191,21 +192,6 @@ final readonly class TrendSpan
         }
 
         return new DateTimeZone(sprintf('+00:%02d', intdiv(($zone->getOffset($at) % $length + $length) % $length, 60)));
-    }
-
-    private static function wall(CarbonImmutable $at, DateTimeZone $zone): CarbonImmutable
-    {
-        return $at->setTimezone($zone)->shiftTimezone('UTC');
-    }
-
-    // A time that a change of the clocks skips is the moment after it, by as much, and one that a change repeats the first
-    // of the two, which PHP gives west of UTC alone.
-    private static function at(CarbonImmutable $wall, DateTimeZone $zone): CarbonImmutable
-    {
-        $first = $wall->subSeconds($zone->getOffset($wall->subDay()));
-        $at = $wall->shiftTimezone($zone);
-
-        return ! self::wall($first, $zone)->equalTo($wall) && self::wall($at, $zone)->equalTo($wall) ? $at : $first;
     }
 
     private static function start(CarbonImmutable $at, Interval $interval, WeekDay $weekStart): CarbonImmutable

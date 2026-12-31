@@ -1,0 +1,3 @@
+kind: Fixed
+body: An import matches a file's headers in any script whatever their case, leaves empty ones out of its dialog, and refuses a header that it reads and the file has twice.
+time: 2027-01-01T01:05:00.000000+07:00

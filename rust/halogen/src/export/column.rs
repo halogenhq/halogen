@@ -552,6 +552,7 @@ impl Sheet {
                 name: column.key().into_owned(),
                 label: column.label.clone(),
                 is_protected: column.is_protected,
+                is_numeric: matches!(&column.table, Format::Text(text) if text.numeric.is_some()),
             })
             .collect()
     }

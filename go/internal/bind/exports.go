@@ -448,8 +448,9 @@ func (r *SheetReader) Key(record any, column string) (string, error) {
 	return rawText(key, ""), err
 }
 
-// Cells returns the cells of record: a number that its column writes as it is
-// stays a number, and any other cell is its text.
+// Cells returns the cells of record: a number that its column writes as a
+// number, such as one of its decimals, stays one, and any other cell is its
+// text.
 func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, error) {
 	cells := make([]ExportCell, len(r.columns))
 	for i := range r.columns {
@@ -466,7 +467,13 @@ func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, erro
 			currency = column.currency(record)
 		}
 		text := column.cellText(ctx, value, r.zone, currency)
-		cells[i] = ExportCell{Text: text, IsNumber: value.Kind() == '0' && text == string(value)}
+		if value.Kind() == 'n' && column.text != nil {
+			value = column.text.Default
+		}
+		// A decimal's JSON is a string.
+		isAmount := value.Kind() == '0' || value.Kind() == '"' && column.text != nil && column.text.Numeric != nil
+		number := jsontext.Value(text)
+		cells[i] = ExportCell{Text: text, IsNumber: isAmount && number.Kind() == '0' && number.IsValid()}
 	}
 
 	return cells, nil

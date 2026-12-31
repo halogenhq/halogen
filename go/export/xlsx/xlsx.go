@@ -12,6 +12,7 @@ import (
 	"io"
 	"iter"
 	"strconv"
+	"strings"
 
 	"github.com/xuri/excelize/v2"
 
@@ -130,12 +131,19 @@ func value(cell export.Cell) any {
 			}
 			return cell.Text
 		}
-		if number, err := strconv.ParseFloat(cell.Text, 64); err == nil {
+		if number, err := strconv.ParseFloat(cell.Text, 64); err == nil && holds(number, cell.Text) {
 			return number
 		}
 	}
 
 	return cut(cell.Text)
+}
+
+// A decimal of more digits than a cell's float keeps stays text.
+func holds(number float64, text string) bool {
+	_, decimals, _ := strings.Cut(text, ".")
+
+	return strings.ContainsAny(text, "eE") || strconv.FormatFloat(number, 'f', len(decimals), 64) == text
 }
 
 func cut(text string) string {

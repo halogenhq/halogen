@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use super::cell::{Cells, Refusal, boolean};
 use crate::ModelColumn;
 use crate::action::Input;
 use crate::dialog_options::{FromOptions, Options, Setting};
@@ -12,9 +13,10 @@ use crate::i18n::Label;
 /// A column of the model `M` that an import writes from a column of the file, as in
 /// `ImportColumn::new(Subscriber::email).required_mapping()`.
 ///
-/// Each cell becomes the value that the form's field sends for the column, as a query string's text
-/// does: `"true"` or `"1"` for a boolean, `"5"` for a number, and a blank cell `null`. A list column,
-/// such as `Json<Vec<String>>`, takes its items separated by commas, or by its
+/// Each cell becomes the value that the form's field sends for the column, and a blank cell `null`:
+/// `"yes"`, `"on"`, `"true"` or `"1"` is a true boolean, an amount is in its currency's own unit, as
+/// `"19.99"`, a time without an offset is in the reader's zone, and an option goes by its value or its
+/// label. A list column, such as `Json<Vec<String>>`, takes its items separated by commas, or by its
 /// [`separator`](Self::separator). [`cast_with`](Self::cast_with) rewrites a cell first, as a date in another
 /// order. The import then writes the value through the form, whose field validates it with its typed
 /// rules, so a column needs a field in the resource's form.
@@ -204,26 +206,26 @@ impl Column {
         }
     }
 
-    pub(super) fn value(&self, cell: &str, options: Option<&Options>) -> Value {
+    pub(super) fn value(&self, cell: &str, options: Option<&Options>, cells: &Cells) -> Result<Value, Refusal> {
         let Value::String(cell) = self.text(cell, options) else {
-            return Value::Null;
+            return Ok(Value::Null);
         };
-        let cell = cell.as_str();
         if self.related.is_some() {
-            return Value::String(cell.to_owned());
+            return Ok(Value::String(cell));
         }
-        let value = if self.is_list {
-            Value::Array(
-                cell.split(self.separator)
-                    .map(str::trim)
-                    .filter(|item| !item.is_empty())
-                    .map(|item| Value::String(item.to_owned()))
-                    .collect(),
-            )
-        } else {
-            Value::String(cell.to_owned())
-        };
-        (self.decode)(value)
+        if (self.decode)(Value::String("true".to_owned())).is_boolean() {
+            return cells.read(self.name, &cell).map(|text| boolean(&text));
+        }
+        if !self.is_list {
+            return Ok((self.decode)(Value::String(cells.read(self.name, &cell)?)));
+        }
+        let items: Result<Vec<Value>, Refusal> = cell
+            .split(self.separator)
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .map(|item| cells.read(self.name, item).map(Value::String))
+            .collect();
+        Ok((self.decode)(Value::Array(items?)))
     }
 }
 
@@ -233,45 +235,57 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::{Post, User};
+    use crate::schema::Form;
+
+    fn value(column: ImportColumn<Post>, cell: &str) -> Value {
+        column.column.value(cell, None, &Cells::of(Form::default())).unwrap()
+    }
 
     #[test]
     fn a_cell_becomes_the_value_that_its_field_sends() {
-        let column = |column: ImportColumn<Post>| column.column;
+        assert_eq!(value(ImportColumn::new(Post::TITLE), " Hello "), json!("Hello"));
+        assert_eq!(value(ImportColumn::new(Post::VIEWS), "42"), json!(42));
+        assert_eq!(value(ImportColumn::new(Post::PUBLISHED), "Yes"), json!(true));
+        assert_eq!(value(ImportColumn::new(Post::PUBLISHED), "maybe"), json!("maybe"));
         assert_eq!(
-            column(ImportColumn::new(Post::TITLE)).value(" Hello ", None),
-            json!("Hello")
-        );
-        assert_eq!(column(ImportColumn::new(Post::VIEWS)).value("42", None), json!(42));
-        assert_eq!(column(ImportColumn::new(Post::PUBLISHED)).value("1", None), json!(true));
-        assert_eq!(
-            column(ImportColumn::new(Post::PUBLISHED)).value("yes", None),
-            json!("yes")
-        );
-        assert_eq!(
-            column(ImportColumn::new(Post::TAGS)).value("rust, web,", None),
+            value(ImportColumn::new(Post::TAGS), "rust, web,"),
             json!(["rust", "web"])
         );
-        assert_eq!(column(ImportColumn::new(Post::TITLE)).value("  ", None), Value::Null);
+        assert_eq!(value(ImportColumn::new(Post::TITLE), "  "), Value::Null);
+    }
+
+    #[test]
+    fn a_boolean_reads_by_the_labels_of_its_field() {
+        let radio = json!({
+            "component": "Radio", "name": "published", "label": "Status", "required": true, "boolean": true,
+            "options": [{ "value": "true", "label": "Live" }, { "value": "false", "label": "Draft" }],
+        });
+        let cells = Cells::of(Form {
+            components: vec![serde_json::from_value(radio).unwrap()],
+            ..Form::default()
+        });
+        let column = ImportColumn::<Post>::new(Post::PUBLISHED).column;
+        for (cell, expected) in [("live", json!(true)), ("Draft", json!(false)), ("no", json!(false))] {
+            assert_eq!(column.value(cell, None, &cells), Ok(expected));
+        }
     }
 
     #[test]
     fn a_cast_rewrites_the_cell_and_a_list_splits_at_its_separator() {
-        let reversed = ImportColumn::<Post>::new(Post::TITLE)
-            .cast_with(|cell| Some(cell.chars().rev().collect()))
-            .column;
-        assert_eq!(reversed.value(" olleH ", None), json!("Hello"));
-        let refused = ImportColumn::<Post>::new(Post::TITLE).cast_with(|_| None).column;
-        assert_eq!(refused.value("anything", None), Value::Null);
-        let tags = ImportColumn::<Post>::new(Post::TAGS).separator("|").column;
-        assert_eq!(tags.value("rust| web, async", None), json!(["rust", "web, async"]));
+        let reversed = ImportColumn::new(Post::TITLE).cast_with(|cell| Some(cell.chars().rev().collect()));
+        assert_eq!(value(reversed, " olleH "), json!("Hello"));
+        let refused = ImportColumn::new(Post::TITLE).cast_with(|_| None);
+        assert_eq!(value(refused, "anything"), Value::Null);
+        let tags = ImportColumn::new(Post::TAGS).separator("|");
+        assert_eq!(value(tags, "rust| web, async"), json!(["rust", "web, async"]));
         let guessed = ImportColumn::<Post>::new(Post::TITLE).guess(["Headline"]).column;
         assert_eq!(guessed.guesses, ["Headline"]);
     }
 
     #[test]
     fn a_relationship_cell_is_the_text_that_finds_the_record() {
-        let column = ImportColumn::<Post>::relationship(Post::VIEWS, User::NAME).column;
-        assert_eq!(column.related, Some("name"));
-        assert_eq!(column.value("42", None), json!("42"));
+        let column = ImportColumn::relationship(Post::VIEWS, User::NAME);
+        assert_eq!(column.column.related, Some("name"));
+        assert_eq!(value(column, "42"), json!("42"));
     }
 }

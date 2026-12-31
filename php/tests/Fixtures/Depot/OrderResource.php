@@ -15,6 +15,7 @@ use Halogen\Export\Exporter;
 use Halogen\Export\Format;
 use Halogen\Export\Xlsx;
 use Halogen\Form\DatePicker;
+use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TagsInput;
@@ -71,6 +72,7 @@ class OrderResource extends Resource
             Toggle::make($order->is_gift),
             TagsInput::make($order->tags),
             TextInput::make($order->note)->nullable(),
+            DateTimePicker::make($order->paid_at),
         ]);
     }
 
@@ -118,6 +120,8 @@ class OrderResource extends Resource
             ImportColumn::make($order->sent_on),
             ImportColumn::make($order->tags),
             ImportColumn::make($order->note)->ignoreBlankState(),
+            ImportColumn::make($order->status)->ignoreBlankState(),
+            ImportColumn::make($order->paid_at),
         ])->resolveRecord($order->reference)->chunkSize(2)->maxRows(6)->maxBytes(self::$maxBytes)
             ->fillOnCreate($order->status, OrderStatus::Open)
             ->fillOnCreateUsing($order->is_gift, fn (ImportOptions $options) => $options->gifts)

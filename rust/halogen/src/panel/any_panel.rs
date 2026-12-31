@@ -356,7 +356,7 @@ impl<U: PanelUser> AnyPanel<U> {
         Ok(self.timezone_of(user.as_ref()))
     }
 
-    fn timezone_of(&self, user: Option<&U>) -> String {
+    pub(crate) fn timezone_of(&self, user: Option<&U>) -> String {
         if let Some(resolve) = &self.localization.timezone_resolver
             && let Some(user) = user
             && let Some(zone) = resolve(user).filter(|zone| i18n::zone_problem(zone).is_none())

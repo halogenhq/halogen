@@ -103,7 +103,7 @@ Without it, the import takes CSV files, and tells the user why it refuses a work
 
 ## Matching the file's headers
 
-Halogen compares each header with the field's label and name, and fills in the matches it finds. Your team can correct them before the import starts. These methods help with that step:
+Halogen compares each header with the field's label and name, and fills in the matches it finds. Your team can correct them before the import starts. If the file has a header twice, an import that reads it asks your team to rename one. These methods help with that step:
 
 - :rust[`required_mapping`]:go[`RequiredMapping`]:php[`requiredMapping`] refuses to start until your team matches this field to one of the file's columns.
 - :rust[`guess`]:go[`Guess`]:php[`guess`] lists other headers that mean the same, such as "E-mail".
@@ -134,11 +134,16 @@ By default, a blank cell clears the field:php[, or leaves it at the default of t
 
 ## Converting a cell
 
-Files often write a value in another way than your database does. You may convert the text of a cell using :rust[`cast_with`]:go[`CastFunc`]:php[`castUsing`]. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. :rust[Return `None` to treat the cell as blank.]:go[Return an empty string to treat the cell as blank.]:php[Return an empty string to treat the cell as blank.]
+Halogen reads a cell the way your team writes it in the form:
+
+- A toggle or a checkbox takes `yes`, `on`, `true` or `1`, and `no`, `off`, `false` or `0`, in any case.
+- A field with options takes the value that you save or the label that your team sees, in any case. If two options have that label, the row fails. A select that loads its options as your team types, or that lists [countries, currencies, languages or time zones](../forms/select.md#countries-currencies-languages-and-time-zones), takes the value alone.
+- A field that [saves its amount in cents](../forms/text-input.md#saving-amounts-in-cents) takes the amount itself. For $19.99, the file has `19.99`. An amount with too many decimals, such as `19.999`, fails its row.
+- A date and time, such as `2026-12-07 16:05`, is in the time zone of the person who imports the file, or in [the field's own](../forms/date-time-picker.md#timezone). A time with an offset, such as `2026-12-07T16:05:00+07:00`, keeps it.
+
+If a file writes a value in another way, you may convert the text of a cell using :rust[`cast_with`]:go[`CastFunc`]:php[`castUsing`]. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. :rust[Return `None` to treat the cell as blank.]:go[Return an empty string to treat the cell as blank.]:php[Return an empty string to treat the cell as blank.]
 
 If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma:php[ if the model casts the column to an array]. You may set another separator using :rust[`separator`]:go[`Separator`]:php[`separator`].
-
-If a field [saves its amount in cents](../forms/text-input.md#saving-amounts-in-cents), the import reads the amount as your table stores it. For $19.99, the file has `1999`.
 
 ### Finding a related record
 

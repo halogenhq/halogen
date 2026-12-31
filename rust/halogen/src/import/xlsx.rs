@@ -55,8 +55,9 @@ fn text(value: &DataRef<'_>) -> String {
         DataRef::String(text) | DataRef::DateTimeIso(text) | DataRef::DurationIso(text) => text.clone(),
         DataRef::SharedString(text) => (*text).to_owned(),
         DataRef::Int(number) => number.to_string(),
-        DataRef::Float(number) if number.fract() == 0.0 && number.abs() < 1e15 => format!("{number:.0}"),
-        DataRef::Float(number) => number.to_string(),
+        DataRef::Float(number) if number.fract() == 0.0 => format!("{number:.0}"),
+        // A formula's 59.97 is 59.970000000000006 in the file, and a spreadsheet shows 15 digits.
+        DataRef::Float(number) => format!("{number:.14e}").parse().unwrap_or(*number).to_string(),
         DataRef::Bool(value) => value.to_string(),
         DataRef::DateTime(date) => {
             let (year, month, day, hour, minute, second, _) = date.to_ymd_hms_milli();
@@ -94,13 +95,14 @@ mod tests {
                 .write_datetime_with_format(2, 2, &date, &Format::new().set_num_format("dd/mm/yyyy"))
                 .unwrap();
             sheet.write_number(3, 1, 2.5).unwrap();
+            sheet.write_number(3, 2, 59.970000000000006).unwrap();
         });
         assert_eq!(
             read(&bytes, Caps::NONE, u64::MAX).unwrap(),
             [
                 vec!["Email", "", "Signed up"],
                 vec!["ann@example.com", "42", "2026-12-07"],
-                vec!["", "2.5"]
+                vec!["", "2.5", "59.97"]
             ]
         );
     }

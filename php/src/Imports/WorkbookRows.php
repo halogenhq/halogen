@@ -99,6 +99,8 @@ final readonly class WorkbookRows
             $value instanceof DateInterval => $value->format('%H:%I:%S'),
             // A sheet holds a phone number or a code of digits as a float.
             is_float($value) && floor($value) === $value && abs($value) < 1e15 => number_format($value, 0, '', ''),
+            // A formula's 59.97 is 59.970000000000006 in the file, and a spreadsheet shows 15 digits.
+            is_float($value) => sprintf('%.15H', $value),
             is_scalar($value) => (string) $value,
             default => '',
         };

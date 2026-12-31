@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/workflowtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/imports"
@@ -241,4 +242,112 @@ func tagsNamed(t *testing.T, client *laraveltest.Client, names ...string) []stri
 	}
 
 	return handles
+}
+
+// Posts as an accountant's sheet has them, with fees in cents, which the
+// magazine's dong have none of.
+func sheetPosts() laraveltest.Option {
+	stages := []models.Stage{models.StageDraft, models.StageReady}
+	panel := halogen.NewPanel("sheets", policies.ViewPanel).
+		Renderer(react.New()).
+		Tenant[models.Publication]().
+		Timezone("Asia/Ho_Chi_Minh").
+		DatabaseNotifications(admin.Notifications).
+		Resources(panels.NewResource[models.Post]().
+			TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+			Policy(Policy[models.Post]{
+				ViewAny: policies.ViewAnyPosts, View: policies.ViewPost, Create: policies.CreatePost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+			}).
+			Form(func(p *models.Post) *form.Form {
+				return form.New(
+					form.NewTextInput(&p.Slug).Required(),
+					form.NewSelect(&p.Stage).EnumOptions(stages...),
+					form.NewTextInput(&p.Fee).Money("USD").MinorUnits(),
+					form.NewDateTimePicker(&p.PublishedAt),
+					form.NewToggle(&p.Featured),
+				)
+			}).
+			Table(func(p *models.Post) *table.Table {
+				return table.New(
+					table.NewTextColumn(&p.Slug).Searchable(),
+					table.NewTextColumn(&p.Stage).EnumLabels(stages...),
+					table.NewTextColumn(&p.Fee).Money("USD").MinorUnits(),
+					table.NewTextColumn(&p.PublishedAt).DateTime(),
+					table.NewIconColumn(&p.Featured).Boolean(),
+				)
+			}).
+			Export(func(*models.Post) *export.Exporter { return export.New() }).
+			Import(func(p *models.Post) *imports.Importer {
+				return imports.New(
+					imports.NewColumn(&p.Slug), imports.NewColumn(&p.Stage), imports.NewColumn(&p.Fee).Guess("Fee (USD)"),
+					imports.NewColumn(&p.PublishedAt), imports.NewColumn(&p.Featured),
+				).ResolveRecord(&p.Slug).UpdateOnly()
+			}))
+
+	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, panel)
+	})
+}
+
+func TestEachKindOfCellComesBackAsTheValueThatItWentOutFrom(t *testing.T) {
+	client := tests.New(t, sheetPosts())
+	ctx := client.Context()
+	editor, browser := tests.Staff(t, ctx, models.RoleEditor), tests.As(t, client, models.RoleEditor)
+	post, err := model.Query[models.Post]().WhereEq("publication_id", tests.Forge(t, ctx).ID).WhereEq("stage", models.StageReady).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, time.December, 7, 9, 5, 0, 0, time.UTC)
+	if _, err := model.Query[models.Post]().WhereEq("id", post.ID).Update(ctx, db.Values{"fee": 1999, "published_at": at, "featured": true}); err != nil {
+		t.Fatal(err)
+	}
+	write := func(cells ...[2]string) halogentest.ImportOutcome {
+		t.Helper()
+		outcome, err := halogentest.ImportRow(t, ctx, "sheets", "forge", "posts", editor, append([][2]string{{"Slug", post.Slug}}, cells...), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return outcome
+	}
+	assertWritten := func(stage models.Stage, fee *int64, at *time.Time, isFeatured bool) {
+		t.Helper()
+		written, err := model.Find[models.Post](ctx, post.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if written.PublishedAt != nil {
+			written.PublishedAt = new(written.PublishedAt.UTC())
+		}
+		if written.Stage != stage || !reflect.DeepEqual(written.Fee, fee) || !reflect.DeepEqual(written.PublishedAt, at) || written.Featured != isFeatured {
+			t.Errorf("the row wrote %s, %v, %v, %v", written.Stage, written.Fee, written.PublishedAt, written.Featured)
+		}
+	}
+
+	rows := halogentest.ExportRows(t, browser, "/sheets/forge/posts", halogentest.ExportChoice{Keys: []string{strconv.FormatInt(post.ID, 10)}})
+	if want := []string{post.Slug, "Ready", "19.99", "2026-12-07T16:05:00+07:00", "true"}; len(rows) != 2 || !slices.Equal(rows[1], want) {
+		t.Fatalf("the file holds %q, want %q", rows, want)
+	}
+	imported := halogentest.ImportOutcomeImported()
+	if outcome := write([2]string{"Stage", "draft"}, [2]string{"Fee", ""}, [2]string{"Published at", ""}, [2]string{"Featured", "No"}); outcome != imported {
+		t.Fatalf("the row came to %v", outcome)
+	}
+	assertWritten(models.StageDraft, nil, nil, false)
+	var cells [][2]string
+	for i, header := range rows[0][1:] {
+		cells = append(cells, [2]string{header, rows[1][i+1]})
+	}
+	if outcome := write(cells...); outcome != imported {
+		t.Fatalf("the file's own row came to %v", outcome)
+	}
+	assertWritten(models.StageReady, new(int64(1999)), &at, true)
+
+	// As a person writes them, on Hanoi time.
+	if outcome := write([2]string{"Stage", "DRAFT"}, [2]string{"Fee", "20.5"}, [2]string{"Published at", "2026-12-08 16:05"}, [2]string{"Featured", "off"}); outcome != imported {
+		t.Fatalf("a person's row came to %v", outcome)
+	}
+	assertWritten(models.StageDraft, new(int64(2050)), new(at.AddDate(0, 0, 1)), false)
+	if outcome := write([2]string{"Fee", "20.505"}); !strings.Contains(outcome.String(), "20.505") {
+		t.Errorf("a fee of half a cent came to %v", outcome)
+	}
 }

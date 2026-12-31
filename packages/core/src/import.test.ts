@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { guessHeader, importHeaders, importMapping, isWorkbook } from './import';
-import type { Importer } from './contract.gen';
+import type { ImportColumn, Importer } from './contract.gen';
+import vector from '../../../conformance/vectors/imports.json';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -59,6 +60,10 @@ describe('importHeaders', () => {
         expect(importHeaders(name.subarray(0, name.length - 2), {})).toEqual(['Tên', 'H']);
     });
 
+    it('leaves out an empty header, and one that it has already', () => {
+        expect(importHeaders(bytes('Email,,Name, ,Name ,name\n'), {})).toEqual(['Email', 'Name', 'name']);
+    });
+
     it('finds no headers in an empty file', () => {
         expect(importHeaders(bytes(''), {})).toEqual([]);
         expect(importHeaders(bytes(' , \n'), {})).toEqual([]);
@@ -71,6 +76,12 @@ describe('guessHeader', () => {
         expect(guessHeader(email, ['Name', ' e-MAIL '])).toBe(' e-MAIL ');
         expect(guessHeader(first, ['first_name'])).toBe('first_name');
         expect(guessHeader(first, ['Given name'])).toBeUndefined();
+    });
+
+    it.each(vector.headers.filter((each) => each.chosen === undefined))('reads $name', ({ header, column, reads }) => {
+        // The server refuses one that the file has twice.
+        const expected = typeof reads === 'number' ? header[reads] : reads === null ? undefined : header[0];
+        expect(guessHeader(column as ImportColumn, header)).toBe(expected);
     });
 });
 
