@@ -82,7 +82,13 @@ stop() {
   if [ -n "$server" ]; then
     kill -- "-$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
-    # The application may outlive the group, and would then answer in place of the next server.
+    # A watcher left in the group starts the application again at the next edit, in place of the next server.
+    for _ in {1..30}; do
+      kill -0 -- "-$server" 2>/dev/null || break
+      sleep 1
+    done
+    kill -KILL -- "-$server" 2>/dev/null || true
+    # The application may outlive the group too.
     fuser --silent --kill -TERM "${PORT:-8000}/tcp" || true
     for _ in {1..30}; do
       curl -s -o /dev/null "$url" || break
