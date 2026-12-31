@@ -137,7 +137,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     )}
                 </div>
                 {fault && (
-                    <FieldError id={faultId} className="col-span-full">
+                    <FieldError id={faultId} className={sortable ? 'col-start-2 -col-end-1' : 'col-span-full'}>
                         {t(`forms.fields.key_value.${fault}`)}
                     </FieldError>
                 )}

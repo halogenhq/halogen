@@ -86,5 +86,7 @@ const t = useTranslator();
             <Trash2Icon aria-hidden="true" />
         </ItemButton>
     </div>
-    <FieldError v-if="fault" :id="faultId" class="col-span-full">{{ t(`forms.fields.key_value.${fault}`) }}</FieldError>
+    <FieldError v-if="fault" :id="faultId" :class="handle ? 'col-start-2 -col-end-1' : 'col-span-full'">{{
+        t(`forms.fields.key_value.${fault}`)
+    }}</FieldError>
 </template>
