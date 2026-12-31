@@ -150,6 +150,12 @@ abstract class Field
     /** @internal */
     abstract public function toSchema(): Component;
 
+    /** @internal What an import reads the field's cells by, worked out once for all of its rows. */
+    final public function importedAs(): Component
+    {
+        return once(fn (): Component => self::withholdingDefaults($this->toSchema(...)));
+    }
+
     /**
      * @internal
      *

@@ -201,7 +201,7 @@ final readonly class RowImport
             }
             $values[$offered->name] = $column->column instanceof RelatedColumn
                 ? $this->relatedKey($offered, $column->column, $text, $run->header[$at]) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
-                : self::value($offered, new FieldCell($offered->field->toSchema(), $run->origin->timezone, $run->header[$at]), $text);
+                : self::value($offered, new FieldCell($offered->field->importedAs(), $run->origin->timezone, $run->header[$at]), $text);
         }
 
         return [...$values, ...$translated];
