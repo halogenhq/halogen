@@ -27,7 +27,7 @@ func TestAWorkbookHoldsTheHeaderAndTheRowsWithTheirNumbers(t *testing.T) {
 	rows := rowsOf(
 		[]export.Cell{{Text: "Ann"}, {Text: "42", IsNumber: true}, {Text: "=1+1"}},
 		[]export.Cell{{Text: "Lee"}, {Text: "9007199254740993", IsNumber: true}, {}},
-		[]export.Cell{{Text: "Mai"}, {Text: "1.5", IsNumber: true}, {Text: strings.Repeat("a", excelize.TotalCellChars+5)}},
+		[]export.Cell{{Text: "Mai"}, {Text: "1.50", IsNumber: true}, {Text: strings.Repeat("a", excelize.TotalCellChars+5)}},
 	)
 	if err := write(&file, []string{"Name", "Count", "Note"}, rows, 2); err != nil {
 		t.Fatal(err)
@@ -52,6 +52,9 @@ func TestAWorkbookHoldsTheHeaderAndTheRowsWithTheirNumbers(t *testing.T) {
 	}
 	if formula, _ := workbook.GetCellFormula("Sheet1", "C2"); formula != "" {
 		t.Errorf("a cell holds the formula %q", formula)
+	}
+	if amount, _ := workbook.GetCellValue("Sheet2", "B2"); amount != "1.5" {
+		t.Errorf("an amount with its decimals is %q, not the number", amount)
 	}
 	second, _ := workbook.GetRows("Sheet2")
 	if len(second) != 2 || second[0][0] != "Name" || len(second[1][2]) != excelize.TotalCellChars {

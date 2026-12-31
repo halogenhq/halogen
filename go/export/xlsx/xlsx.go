@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"math"
 	"strconv"
 
 	"github.com/xuri/excelize/v2"
@@ -130,7 +131,7 @@ func value(cell export.Cell) any {
 			}
 			return cell.Text
 		}
-		if number, err := strconv.ParseFloat(cell.Text, 64); err == nil {
+		if number, err := strconv.ParseFloat(cell.Text, 64); err == nil && math.Abs(number) < maxExactInteger {
 			return number
 		}
 	}

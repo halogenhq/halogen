@@ -180,14 +180,14 @@ func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.
 				Tags: []string{"go", "rust"}, Opens: 7, Clicks: new(0.5), Editor: &colleague{"Ann"}, Writers: []colleague{{"Bob"}, {"Lê"}},
 			},
 			[]ExportCell{
-				{"9007199254740993", true}, {"Sent", false}, {"**Phở** \"tái\"\n", false}, {"123.45", false}, {"2026-12-17T03:00:00+07:00", false},
+				{"9007199254740993", true}, {"Sent", false}, {"**Phở** \"tái\"\n", false}, {"123.45", true}, {"2026-12-17T03:00:00+07:00", false},
 				{"#go, #rust", false}, {"7", true}, {"0.5", true}, {"Ann", false}, {"**PHỞ** \"TÁI\"\n", false}, {"Bob; Lê", false}, {"", false},
 			},
 		},
 		{
 			&newsletter{ID: 2, Stage: "pitch"},
 			[]ExportCell{
-				{"2", true}, {"pitch", false}, {"", false}, {"0.00", false}, {"", false},
+				{"2", true}, {"pitch", false}, {"", false}, {"0.00", true}, {"", false},
 				{"", false}, {"0", true}, {"", false}, {"", false}, {"", false}, {"", false}, {"", false},
 			},
 		},
