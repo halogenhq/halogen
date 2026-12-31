@@ -44,7 +44,8 @@ export type Selection = {
     // place of those that the page showed.
     selectOnly: (keys: string[], versions: RecordVersions) => void;
     clear: () => void;
-    // Leaves out a record that is gone from the list, selected or deselected.
+    // Leaves out a record that is gone from the list, selected or deselected. While every match is selected, one that
+    // still shows, as a deleted record does beside those in the trash, stays as it is.
     drop: (key: string) => void;
     // Of the selected rows, as their pages showed them last.
     versions: () => RecordVersions;
@@ -147,6 +148,7 @@ export function createSelection(initial: SelectionOptions): Selection {
             show();
         },
         drop: (key) => {
+            if (allMatching && options.rows.includes(key)) return;
             if (!keys.has(key) && !except.includes(key)) return;
             keys = new Set([...keys].filter((each) => each !== key));
             except = except.filter((each) => each !== key);
