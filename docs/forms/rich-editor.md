@@ -373,6 +373,8 @@ Give the renderer the same options as the editor that wrote the text, such as it
 
 ::include[../../php/examples/shop/docs/app/RichText/Storefront.php#forms/rich-editor/render-options]{meta='title="app/Storefront.php"'}
 
+Each link has `rel="noopener noreferrer"`, and search engines follow it. If people outside your team write the text, replace that with `rel="ugc noopener noreferrer"` before you show it, which [tells Google](https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links) that your users added the link.
+
 In the panel, a [text entry](../infolists/text-entry.md) or a [text column](../tables/text-column.md) may show the HTML.
 
 ## Available methods

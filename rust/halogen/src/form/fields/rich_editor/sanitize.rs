@@ -266,7 +266,7 @@ fn html_builder(rules: &Rules) -> Builder<'_> {
         .allowed_classes(HashMap::from([("div", HashSet::from(["lead"]))]))
         .generic_attributes(HashSet::new())
         .url_schemes(schemes)
-        .link_rel(Some("noopener noreferrer nofollow"))
+        .link_rel(Some("noopener noreferrer"))
         .filter_style_properties(HashSet::from(STYLES));
     builder
 }

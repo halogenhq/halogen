@@ -32,7 +32,7 @@
         return kept;
     });
     const page = $derived(pageKeyBindings(listed));
-    // The registry binds the sidebar's own keys, which a binding here would run twice.
+    // `useSidebarShortcut` registers the sidebar's keys, which a binding here would run twice.
     const sidebar = $derived({ id: 'halogen:sidebar', label: t('layout.sidebar.toggle'), keys: SIDEBAR_KEYS });
     const panel = $derived<Listed[]>([
         ...listed.filter((binding) => binding.isPanel),

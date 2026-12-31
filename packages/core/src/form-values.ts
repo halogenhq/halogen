@@ -128,7 +128,9 @@ export function runTransform(
         }
         case 'copy': {
             const value = form.values[transform.field];
-            void navigator.clipboard.writeText(value == null ? '' : String(value)).then(
+            // A page without HTTPS has no clipboard, and a browser may write to it only as the click runs.
+            const write = async () => navigator.clipboard.writeText(value == null ? '' : String(value));
+            void write().then(
                 () => form.copied(true),
                 () => form.copied(false),
             );

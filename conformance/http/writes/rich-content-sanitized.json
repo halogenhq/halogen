@@ -49,7 +49,7 @@
                 "props": {
                     "record": {
                         "id": 2,
-                        "content": "<p>Read <strong>this</strong> first.</p><p><a rel=\"noopener noreferrer nofollow\">Win</a> or <a href=\"https://forge.test/rust\" rel=\"noopener noreferrer nofollow\">learn Rust</a>.</p>",
+                        "content": "<p>Read <strong>this</strong> first.</p><p><a rel=\"noopener noreferrer\">Win</a> or <a href=\"https://forge.test/rust\" rel=\"noopener noreferrer\">learn Rust</a>.</p>",
                         "$etc": true
                     },
                     "$etc": true

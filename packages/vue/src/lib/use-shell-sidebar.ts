@@ -1,10 +1,10 @@
 import { navigationPlace } from '@halogenhq/core';
-import { computed, watchPostEffect } from 'vue';
+import { shortcuts } from '@ui-sdk/vue/shortcuts';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { useSidebar } from '@/components/ui/sidebar';
 import { usePanel } from '@/lib/panel-context';
 import { useIsBelow } from '@/lib/use-breakpoint';
 
-// The keys that the registry binds to the docked sidebar, and `useSidebarShortcut` to the one over the page.
 export const SIDEBAR_KEYS = 'mod+b';
 
 // The registry's sidebar switches at its own `md` alone, and the panel's at its `sidebar.breakpoint`, so the shell
@@ -36,19 +36,13 @@ export function useShellSidebar() {
     };
 }
 
-// The registry's listener on the window toggles the docked sidebar from `md`, whatever used the key before. The shell
-// stops the key short of it over the page, which it opens itself, and where a text editor used the key, as for bold.
+// A modal pauses the page's shortcuts, and the sidebar over the page is one, so its shortcut belongs to it while it is
+// open.
+const layer = () => document.querySelector('[data-halogen-sidebar][data-mobile=true]') ?? document.body;
+
 export function useSidebarShortcut() {
-    const { overPage, openOverPage, setOpenOverPage } = useShellSidebar();
-    watchPostEffect((onCleanup) => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== 'b' || !(event.metaKey || event.ctrlKey)) return;
-            if (event.defaultPrevented || overPage.value) event.stopPropagation();
-            if (event.defaultPrevented || !overPage.value) return;
-            event.preventDefault();
-            setOpenOverPage(!openOverPage.value);
-        };
-        document.addEventListener('keydown', onKeyDown);
-        onCleanup(() => document.removeEventListener('keydown', onKeyDown));
-    });
+    const { hasToggle, toggle } = useShellSidebar();
+    let unregister: (() => void) | undefined;
+    onMounted(() => (unregister = shortcuts.register(SIDEBAR_KEYS, toggle, { layer, when: () => hasToggle.value })));
+    onBeforeUnmount(() => unregister?.());
 }

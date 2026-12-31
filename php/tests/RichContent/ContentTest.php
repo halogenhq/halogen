@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 
 uses(TestCase::class);
 
-const REL = 'rel="noopener noreferrer nofollow"';
+const REL = 'rel="noopener noreferrer"';
 
 function editorRules(): ContentRules
 {

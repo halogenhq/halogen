@@ -209,6 +209,13 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(button.getAttribute('aria-expanded')).toBe('false');
             });
 
+            it('takes its shortcut from a keyboard without Latin letters', async () => {
+                await show();
+                const button = await toggle();
+                await press(document.body, 'и', { code: 'KeyB', ctrlKey: true });
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+            });
+
             it("closes a phone's sheet as a visit starts, or from its Close, even where it never collapses", async () => {
                 onPhone();
                 await show({ sidebar: { collapsible: 'none' } });

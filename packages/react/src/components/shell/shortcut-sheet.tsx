@@ -121,7 +121,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
         if (open) setListed(runnable(bindings));
     }
     const page = pageKeyBindings(listed);
-    // The registry binds the sidebar's own keys, which a binding here would run twice.
+    // `useSidebarShortcut` registers the sidebar's keys, which a binding here would run twice.
     const { hasToggle } = useShellSidebar();
     const panel: Listed[] = listed.filter((binding) => binding.isPanel);
     if (hasToggle) panel.push({ id: 'halogen:sidebar', label: t('layout.sidebar.toggle'), keys: SIDEBAR_KEYS });
