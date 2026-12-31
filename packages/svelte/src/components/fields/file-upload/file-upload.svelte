@@ -1,37 +1,21 @@
 <script module lang="ts">
-    import { formatKilobytes, type FileUpload, type UploadTarget } from '@halogenhq/core';
+    import type { FileUpload, FormStore, UploadTarget } from '@halogenhq/core';
     import type { FormDataConvertible } from '@inertiajs/core';
     import { lazyPart } from '@/lib/lazy';
 
     // The image editor brings UI SDK's cropper, so it loads the first time a field opens it.
     const ImageEditor = lazyPart(() => import('./image-editor.svelte'), 'ImageEditor');
 
-    // By token, with the name of the file and an image's preview, of the file itself. They outlive the field, as a tab
-    // or a step that hides it unmounts it.
-    const uploaded = new Map<string, { name: string; preview?: string }>();
-
     let nextKey = 0;
-
-    function toValues(value: FormDataConvertible): string[] {
-        if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
-        return typeof value === 'string' && value !== '' ? [value] : [];
-    }
 
     const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 </script>
 
 <script lang="ts">
     import { avatarClass, initials, type FieldProps, type FileDetails } from '@halogenhq/core';
-    import { canShow, sizeProblem, type FileItemValue } from '@halogenhq/core/files';
-    import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-    import {
-        createUploadQueue,
-        holdFileFocus,
-        storedFileName,
-        uploadError,
-        uploadFile,
-        type PendingUpload,
-    } from '@halogenhq/core/upload';
+    import { canShow, type FileItemValue } from '@halogenhq/core/files';
+    import { filesOf, forgetUploaded, isWritableImage, uploadedFile, uploadToField } from '@halogenhq/core/image';
+    import { createUploadQueue, holdFileFocus, storedFileName, type PendingUpload } from '@halogenhq/core/upload';
     import UserIcon from '@lucide/svelte/icons/user';
     import type { ImageCrop } from '@ui-sdk/svelte/image-cropper';
     import { tick, untrack } from 'svelte';
@@ -67,7 +51,8 @@
         details,
         names,
         person,
-        trackUpload,
+        store,
+        uploads: pending = [],
     }: FieldProps<FileUpload> & {
         // The uploads' tokens bind to it. Without it, the field uploads nothing.
         target?: UploadTarget;
@@ -82,22 +67,17 @@
         names?: unknown;
         // Whose picture it is, whose initials an empty avatar shows.
         person?: string;
-        // The form doesn't save until the returned function ends the upload.
-        trackUpload?: () => () => void;
+        // The form that holds the field's uploads, and those of them on their way or failed.
+        store?: FormStore;
+        uploads?: readonly PendingUpload[];
     } = $props();
     const panel = usePanel();
     const t = useTranslator();
     const locale = useFormattingLocale();
     const queue = untrack(() => createUploadQueue(component.maxParallelUploads ?? Infinity));
     const instructions = $props.id();
-    let pending = $state.raw<PendingUpload[]>([]);
     let editing = $state.raw<Editing[]>([]);
-    const values = $derived(toValues(value));
-    // The latest value, which an upload that ends after another writes on, or after a hidden tab unmounts the field.
-    let latest = untrack(() => values);
-    $effect.pre(() => {
-        latest = values;
-    });
+    const values = $derived(filesOf(value));
 
     const locked = $derived(disabled || !!component.readOnly || !target);
     const removable = $derived(!locked && !component.withoutDeleting);
@@ -112,7 +92,7 @@
 
     const items = $derived(
         values.map((item): FileItemValue => {
-            const known = uploaded.get(item);
+            const known = uploadedFile(item);
             return {
                 value: item,
                 label: known?.name ?? storedFileName(names, item) ?? fileName(item),
@@ -128,14 +108,7 @@
         file && canShow(file) ? viewer.opener(shown.indexOf(file)) : undefined;
 
     function write(next: string[]) {
-        latest = next;
         onChange((component.multiple ? next : (next[0] ?? null)) as FormDataConvertible);
-    }
-    function update(key: number, change: Partial<PendingUpload>) {
-        pending = pending.map((file) => (file.key === key ? { ...file, ...change } : file));
-    }
-    function dismiss(key: number) {
-        pending = pending.filter((file) => file.key !== key);
     }
     async function keepFocus(change: () => void) {
         const giveBack = holdFileFocus(id);
@@ -144,50 +117,24 @@
         giveBack();
     }
     function cancel(file: PendingUpload) {
-        file.controller.abort();
-        void keepFocus(() => dismiss(file.key));
+        void keepFocus(() => store?.dropUpload(file.key));
     }
 
-    async function upload(file: File, crop?: ImageCrop) {
-        const uploadsTo = target;
-        if (!uploadsTo) return;
-        const key = nextKey++;
-        const controller = new AbortController();
-        // A single file takes the place of one that the field refused too.
-        const kept = component.multiple ? pending : pending.filter((other) => !other.error);
-        pending = [...kept, { key, name: file.name, progress: 0, controller }];
-        const end = trackUpload?.();
-        try {
-            const prepared = await prepareImage(file, component, crop);
-            const problem = sizeProblem(prepared, component);
-            if (problem) {
-                update(key, { error: t(problem.message, { size: formatKilobytes(problem.size, locale.current) }) });
-                return;
-            }
-            const token = await queue(() =>
-                uploadFile({
-                    panelPath: panel.current.path,
-                    target: uploadsTo,
-                    field: path ?? component.name,
-                    file: prepared,
-                    signal: controller.signal,
-                    onProgress: (progress) => update(key, { progress }),
-                }),
-            );
-            const preview = prepared.type.startsWith('image/') ? URL.createObjectURL(prepared) : undefined;
-            uploaded.set(token, { name: file.name, preview });
-            void keepFocus(() => {
-                dismiss(key);
-                if (!component.multiple) write([token]);
-                else write(component.appendFiles ? [...latest, token] : [token, ...latest]);
-            });
-        } catch (failure) {
-            if (!controller.signal.aborted) {
-                update(key, { error: uploadError(failure) ?? t('forms.fields.file_upload.failed') });
-            }
-        } finally {
-            end?.();
-        }
+    function upload(file: File, crop?: ImageCrop) {
+        if (!target || !store) return;
+        void uploadToField({
+            store,
+            component,
+            file,
+            crop,
+            panelPath: panel.current.path,
+            target,
+            path: path ?? component.name,
+            queue,
+            locale: locale.current,
+            t,
+            draw: (change) => void keepFocus(change),
+        });
     }
 
     function add(files: File[]) {
@@ -195,7 +142,7 @@
             if (component.imageEditor && component.image && isWritableImage(file)) {
                 editing = [...editing, { key: nextKey++, file }];
             } else {
-                void upload(file);
+                upload(file);
             }
         }
     }
@@ -203,13 +150,11 @@
         const [current, ...rest] = editing;
         void keepFocus(() => {
             editing = rest;
-            if (current && crop) void upload(current.file, crop);
+            if (current && crop) upload(current.file, crop);
         });
     }
     function remove(item: string) {
-        const preview = uploaded.get(item)?.preview;
-        if (preview) URL.revokeObjectURL(preview);
-        uploaded.delete(item);
+        forgetUploaded(item);
         void keepFocus(() => write(values.filter((candidate) => candidate !== item)));
     }
 

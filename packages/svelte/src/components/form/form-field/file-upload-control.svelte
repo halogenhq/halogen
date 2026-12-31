@@ -24,6 +24,10 @@
         untrack(() => context.store),
         (form) => (component.fileNamesField ? form.values[component.fileNamesField] : undefined),
     );
+    const uploads = useFormSelector(
+        untrack(() => context.store),
+        (form) => form.uploads[component.name],
+    );
 </script>
 
 <FileUploadField
@@ -36,5 +40,6 @@
     details={context.files?.details?.[path]}
     names={names.current}
     person={context.files?.person}
-    trackUpload={context.store.trackUpload}
+    store={context.store}
+    uploads={uploads.current}
 />

@@ -2,7 +2,7 @@ import type { FormStore } from '@halogenhq/core';
 import { useEffect, useEffectEvent } from 'react';
 import { useFormSelector } from '@/hooks/use-form-store';
 
-// What the form's status shows. A save that the network drops goes again once the browser is back online.
+// What the form's status shows. A save that the network drops may go again once the browser is back online.
 export function useFormStatus(store: FormStore) {
     const failure = useFormSelector(store, (form) => form.failure);
     const status = {
@@ -17,11 +17,11 @@ export function useFormStatus(store: FormStore) {
         saved: useFormSelector(store, (form) => form.autosave === 'saved'),
     };
 
-    const retry = useEffectEvent(() => store.retry());
+    const resume = useEffectEvent(() => store.resume());
     const dropped = failure === 'offline' || failure === 'unreachable';
     useEffect(() => {
         if (!dropped) return;
-        const again = () => retry();
+        const again = () => resume();
         window.addEventListener('online', again, { once: true });
         return () => window.removeEventListener('online', again);
     }, [dropped]);
