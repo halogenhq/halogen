@@ -1,9 +1,9 @@
 import type { MarkdownEditor, RichEditor } from '@halogenhq/core';
 import type { HttpRequestConfig } from '@inertiajs/core';
-import { screen, waitFor, within } from '@testing-library/dom';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formPage } from './form-page';
-import { chooseFiles, chooser, click, find, focus, get, press, settle, tabTo, type } from './harness';
+import { chooseFiles, chooser, click, find, focus, get, labelled, press, settle, tabTo, type } from './harness';
 import type { Mount } from './scene';
 
 type Tools = RichEditor['toolbarButtons'];
@@ -114,6 +114,31 @@ export function runEditors({ mount }: EditorsOptions): void {
                 await click(await get('tab', 'Preview'));
                 expect((await get('img', 'shot.png')).getAttribute('src')).toBe('blob:shot');
                 expect(await form.written()).toBe('Look\n![shot.png](tok1)\n');
+            });
+
+            it('attaches an image without taking the focus from the field that the user moved on to', async () => {
+                // A browser types into the element that has the focus.
+                document.execCommand = (_command, _isShown, text = '') => {
+                    const box = document.activeElement as HTMLTextAreaElement;
+                    fireEvent.input(box, { target: { value: box.value + text } });
+                    return true;
+                };
+                try {
+                    const release = uploads();
+                    await form.field(notes, 'Look');
+                    const box = (await editor()) as HTMLTextAreaElement;
+                    box.setSelectionRange(4, 4);
+                    await chooseFiles(image('shot.png'));
+                    const elsewhere = await labelled('Elsewhere');
+                    await focus(elsewhere);
+                    await release();
+                    await waitFor(() => expect(box.value).toBe('Look\n![shot.png](tok1)\n'));
+                    expect(document.activeElement).toBe(elsewhere);
+                    expect(elsewhere.value).toBe('');
+                    expect(await form.written()).toBe('Look\n![shot.png](tok1)\n');
+                } finally {
+                    Reflect.deleteProperty(document, 'execCommand');
+                }
             });
 
             it('previews the Markdown without the scripts in it', async () => {

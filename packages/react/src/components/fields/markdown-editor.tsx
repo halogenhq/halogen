@@ -90,10 +90,11 @@ export function MarkdownEditorField(props: Props) {
     // As typing would.
     const edit = (element: HTMLTextAreaElement, { from, to, insert, select }: Edit) => {
         element.setSelectionRange(from, to);
-        // Typing the change keeps it on the textarea's own undo stack, and fires its input event.
-        if (!document.execCommand?.(insert === '' ? 'delete' : 'insertText', false, insert)) {
+        // Typing the change keeps it on the undo stack of the textarea, which must have the focus.
+        const command = insert === '' ? 'delete' : 'insertText';
+        if (document.activeElement !== element || !document.execCommand?.(command, false, insert)) {
             element.setRangeText(insert, from, to);
-            write(element.value);
+            element.dispatchEvent(new InputEvent('input', { bubbles: true }));
         }
         element.setSelectionRange(...select);
     };
@@ -129,7 +130,10 @@ export function MarkdownEditorField(props: Props) {
                 previews.set(token, URL.createObjectURL(file));
                 const element = textarea.current;
                 if (element) {
-                    element.focus();
+                    // The user may have moved on to another field while the image uploaded.
+                    const { activeElement: focused, body } = document;
+                    if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused))
+                        element.focus();
                     const at = element.selectionEnd;
                     const insert = `${at > 0 && element.value[at - 1] !== '\n' ? '\n' : ''}${markdownImage(file.name, token)}\n`;
                     edit(element, { from: at, to: at, insert, select: [at + insert.length, at + insert.length] });
