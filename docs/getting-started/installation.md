@@ -33,7 +33,7 @@ The database features are `database-postgres`, `database-mysql` for MySQL and Ma
 :::
 
 :::go
-- Go 1.27 or later
+- Go 1.27.5 or later
 - `go.laravel.com` v0.7.0 or a later 0.7 patch
 - PostgreSQL, MySQL, MariaDB or SQLite
 
