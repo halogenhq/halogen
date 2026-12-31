@@ -1,6 +1,6 @@
 module github.com/halogenhq/halogen-settings/go
 
-go 1.27
+go 1.27.5
 
 require (
 	go.laravel.com v0.7.0

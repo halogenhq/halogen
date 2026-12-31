@@ -28,6 +28,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `user-agents.json` | The browser, the system and the kind of device that a user agent stands for |
 | `averages.json` | A decimal column's average |
 | `brand-icons.json` | The browser tab's icon of a panel that sets none, from its brand name |
+| `csv-cells.json` | The cells of a CSV file that a spreadsheet would run as a formula, as an export writes them and an import reads them back |
 | `csv-files.json` | What an import reads in a CSV file, and the files it refuses |
 | `date-ranges.json` | The days that a named range stands for, in a time zone and a locale |
 | `stat-ranges.json` | The periods that a stat's range compares, in a time zone |

@@ -364,6 +364,32 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(writes()).toHaveLength(3);
             });
 
+            it('sends a number that it cannot read as it is typed, for the server to refuse', async () => {
+                await cell({ component: 'TextInputColumn', type: 'number', nullable: true }, 5);
+                const input = await get<HTMLInputElement>('spinbutton', 'Value');
+                for (const text of ['12a', '1.500.000']) {
+                    await type(input, text);
+                    await press(input, 'Enter');
+                    expect([input.value, writes().at(-1)?.[2]]).toEqual([text, text]);
+                }
+                await visits.at(-1)!.options.onError?.({ value: 'The value field must be a number.' }, {} as never);
+                await find({ text: 'The value field must be a number.' });
+            });
+
+            it("reads, shows and steps a number in the page's formatting locale", async () => {
+                const column = { component: 'TextInputColumn', type: 'number', step: 0.5 };
+                await cell(column, 7.5, {}, inVietnamese);
+                const input = await get<HTMLInputElement>('spinbutton', 'Value');
+                expect([input.value, input.getAttribute('aria-valuenow')]).toEqual(['7,5', '7.5']);
+                await type(input, '1,5');
+                await press(input, 'Enter');
+                expect(writes().at(-1)?.[2]).toBe(1.5);
+                await press(input, 'ArrowUp');
+                expect([input.value, input.getAttribute('aria-valuenow')]).toEqual(['2', '2']);
+                await press(input, 'Enter');
+                expect(writes().at(-1)?.[2]).toBe(2);
+            });
+
             it('leaves Enter and Escape to an input method that composes', async () => {
                 await cell({ component: 'TextInputColumn' }, '');
                 const input = await get<HTMLInputElement>('textbox', 'Value');

@@ -177,7 +177,7 @@ it("loads a plugin's module with the pages that show it, at its content's URL", 
         ->and(str_contains((string) $list->getContent(), 'href="http://localhost/vendor/redirects/'))->toBeFalse()
         ->and($page->getContent())->toContain('<link rel="modulepreload" href="'.$url('redirects.js').'"', '<link rel="modulepreload" href="'.$url('assets/shared.js').'"', '<link rel="stylesheet" href="'.$url('redirects.css').'">');
 
-    preg_match('~<script type="importmap" nonce="[^"]+">(.+?)</script>~', (string) $page->getContent(), $map);
+    preg_match('~<script type="importmap" data-cfasync="false" nonce="[^"]+">(.+?)</script>~', (string) $page->getContent(), $map);
     expect(((array) json_decode($map[1] ?? '', true))['imports'] ?? [])->toHaveKey('http://localhost/vendor/redirects/assets/shared.js', $url('assets/shared.js'));
 });
 

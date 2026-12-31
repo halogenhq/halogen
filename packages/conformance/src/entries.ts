@@ -435,6 +435,15 @@ export function runEntries({ mount }: EntriesOptions): void {
                 expect(await shows({ component: 'TimePicker' }, '18:00:00')).toBe('6:00 PM');
             });
 
+            it('shows the day of a picker without its time as the picker does, in every time zone', async () => {
+                const day = { component: 'DateTimePicker', withoutTime: true };
+                for (const timezone of ['America/New_York', 'Asia/Ho_Chi_Minh']) {
+                    const zone = { page: { panel: { timezone } } };
+                    expect(await shows(day, '2026-12-02T00:00:00Z', zone)).toBe('Dec 2, 2026');
+                    expect(await shows(day, '2026-12-02T18:30:00Z', zone)).toBe('Dec 2, 2026');
+                }
+            });
+
             it('renders Markdown, sanitized', async () => {
                 await field({ component: 'MarkdownEditor', toolbarButtons: [] }, '**Bold**<script>alert(1)</script>');
                 expect((await screen.findByText('Bold')).tagName).toBe('STRONG');

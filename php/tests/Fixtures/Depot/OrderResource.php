@@ -26,9 +26,9 @@ use Halogen\Resource;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 /** @extends \Halogen\Resource<Order> */
 class OrderResource extends Resource
@@ -45,7 +45,7 @@ class OrderResource extends Resource
 
     public static int $maxBytes = 1_000_000;
 
-    /** The reader whose order the shop fails to write. */
+    /** The reader whose order meets a deadlock at each try. */
     public static ?string $fails = null;
 
     public function tenantOwnershipRelationship(Columns $order): Relation
@@ -127,7 +127,7 @@ class OrderResource extends Resource
     public function beforeCreate(Model $record): void
     {
         if (self::$fails !== null && $record->email === self::$fails) {
-            throw new RuntimeException('The depot is on fire.');
+            throw new DeadlockException('Two packers wait for each other.');
         }
     }
 }

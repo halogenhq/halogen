@@ -5,6 +5,7 @@
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 
 use super::{Caps, Refused};
+use crate::export::csv::unprotect;
 
 const SEPARATORS: [char; 4] = [',', ';', '\t', '|'];
 
@@ -62,7 +63,8 @@ enum Quotes {
 
 fn end_row(rows: &mut Vec<Vec<String>>, row: &mut Vec<String>, cell: &mut String, caps: Caps) -> Result<(), Refused> {
     row.push(std::mem::take(cell));
-    let row = std::mem::take(row);
+    let mut row = std::mem::take(row);
+    row.iter_mut().for_each(unprotect);
     if row.iter().any(|cell| !cell.trim().is_empty()) {
         caps.check_row(rows.len())?;
         rows.push(row);
@@ -126,6 +128,7 @@ fn separator(text: &str, header_offset: usize) -> char {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::export::csv::{line, protect};
 
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -152,6 +155,33 @@ mod tests {
                 file.rows.ok_or(Refused::Unreadable),
                 "{}",
                 file.name
+            );
+        }
+    }
+
+    #[test]
+    fn a_cell_that_an_export_wrote_reads_as_its_text() {
+        #[derive(serde::Deserialize)]
+        struct Cell {
+            text: String,
+            written: String,
+        }
+        #[derive(serde::Deserialize)]
+        struct Cells {
+            cases: Vec<Cell>,
+        }
+        let cells: Cells = serde_json::from_str(include_str!("../../../../conformance/vectors/csv-cells.json"))
+            .expect("the vector is JSON");
+        assert!(!cells.cases.is_empty());
+        for Cell { text, written } in cells.cases {
+            assert_eq!(protect(text.as_str().into()), written, "{text:?}");
+            let file = format!(
+                "Cell,Note\r\n{}",
+                line([(text.as_str().into(), true), ("note".into(), true)])
+            );
+            assert_eq!(
+                read(file.as_bytes(), 0, Caps::NONE).unwrap()[1],
+                [text, "note".to_owned()]
             );
         }
     }

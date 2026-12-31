@@ -452,6 +452,7 @@ function FileUploadControl({
     const { store, files } = context;
     const { fileNamesField } = component;
     const names = useFormSelector(store, (form) => (fileNamesField ? form.values[fileNamesField] : undefined));
+    const uploads = useFormSelector(store, (form) => form.uploads[component.name]);
     return (
         <FileUploadField
             component={component}
@@ -463,7 +464,8 @@ function FileUploadControl({
             details={files?.details?.[path]}
             names={names}
             person={files?.person}
-            trackUpload={store.trackUpload}
+            store={store}
+            uploads={uploads}
         />
     );
 }

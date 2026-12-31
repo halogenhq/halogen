@@ -3,24 +3,18 @@ import {
     type FieldProps,
     type FileDetails,
     type FileUpload,
+    type FormStore,
     type UploadTarget,
     formatKilobytes,
     initials,
 } from '@halogenhq/core';
-import { canShow, sizeProblem, type FileItemValue } from '@halogenhq/core/files';
-import { isWritableImage, prepareImage } from '@halogenhq/core/image';
-import {
-    createUploadQueue,
-    holdFileFocus,
-    storedFileName,
-    uploadError,
-    uploadFile,
-    type PendingUpload,
-} from '@halogenhq/core/upload';
+import { canShow, type FileItemValue } from '@halogenhq/core/files';
+import { filesOf, forgetUploaded, isWritableImage, uploadedFile, uploadToField } from '@halogenhq/core/image';
+import { createUploadQueue, holdFileFocus, storedFileName, type PendingUpload } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { UserIcon, XIcon } from 'lucide-react';
-import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Suspense } from '@/components/suspense';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
@@ -52,18 +46,15 @@ type Props = FieldProps<FileUpload> & {
     names?: unknown;
     // Whose picture it is, whose initials an empty avatar shows.
     person?: string;
-    // The form doesn't save until the returned function ends the upload.
-    trackUpload?: () => () => void;
+    // The form that holds the field's uploads, and those of them on their way or failed.
+    store?: FormStore;
+    uploads?: readonly PendingUpload[];
 };
-
-// An image's preview is of the file itself.
-type Uploaded = { name: string; preview?: string };
 
 // Waits for the user to crop it in the image editor before it uploads.
 type Editing = { key: number; file: File };
 
-// By token. They outlive the field, as a tab or a step that hides it unmounts it.
-const uploaded = new Map<string, Uploaded>();
+const NONE: PendingUpload[] = [];
 
 let nextKey = 0;
 
@@ -72,21 +63,15 @@ let nextKey = 0;
 // save while a file uploads.
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { target, path, urls, downloadUrls, details, names, person, trackUpload } = props;
+    const { target, path, urls, downloadUrls, details, names, person, store, uploads: pending = NONE } = props;
     const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, maxSize, minFiles, maxFiles } =
         component;
     const panel = usePanel();
     const t = useTranslator();
     const locale = useFormattingLocale();
     const [queue] = useState(() => createUploadQueue(component.maxParallelUploads ?? Infinity));
-    const [pending, setPending] = useState<PendingUpload[]>([]);
     const [editing, setEditing] = useState<Editing[]>([]);
-    const values = toValues(value);
-    // The latest value, which an upload that ends after another writes on.
-    const latest = useRef(values);
-    useLayoutEffect(() => {
-        latest.current = values;
-    });
+    const values = filesOf(value);
     const locked = disabled || !!readOnly || !target;
     const removable = !locked && !component.withoutDeleting;
     const previews = !!image && !component.withoutPreviews;
@@ -100,68 +85,36 @@ export function FileUploadField(props: Props) {
 
     const items: FileItemValue[] = values.map((item) => ({
         value: item,
-        label: uploaded.get(item)?.name ?? storedFileName(names, item) ?? fileName(item),
-        preview: previews ? (uploaded.get(item)?.preview ?? urls?.[item]) : undefined,
+        label: uploadedFile(item)?.name ?? storedFileName(names, item) ?? fileName(item),
+        preview: previews ? (uploadedFile(item)?.preview ?? urls?.[item]) : undefined,
         downloadUrl: downloadUrls?.[item],
         file: details?.[item],
     }));
     const shown = items.flatMap(({ file }) => (file && canShow(file) ? [file] : []));
     const { opener, viewer } = useFileViewer(shown);
 
-    const write = (next: string[]) => {
-        latest.current = next;
-        onChange((multiple ? next : (next[0] ?? null)) as FormDataConvertible);
-    };
-    const update = (key: number, change: Partial<PendingUpload>) =>
-        setPending((files) => files.map((file) => (file.key === key ? { ...file, ...change } : file)));
-    const dismiss = (key: number) => setPending((files) => files.filter((file) => file.key !== key));
+    const write = (next: string[]) => onChange((multiple ? next : (next[0] ?? null)) as FormDataConvertible);
     const keepFocus = (change: () => void) => {
         const giveBack = holdFileFocus(id);
         flushSync(change);
         giveBack();
     };
 
-    const upload = async (file: File, crop?: ImageCrop) => {
-        if (!target) return;
-        const key = nextKey++;
-        const controller = new AbortController();
-        // A single file takes the place of one that the field refused too.
-        const kept = (files: PendingUpload[]) => (multiple ? files : files.filter((other) => !other.error));
-        setPending((files) => [...kept(files), { key, name: file.name, progress: 0, controller }]);
-        const end = trackUpload?.();
-        try {
-            const prepared = await prepareImage(file, component, crop);
-            const problem = sizeProblem(prepared, component);
-            if (problem) {
-                update(key, { error: t(problem.message, { size: formatKilobytes(problem.size, locale) }) });
-                return;
-            }
-            const token = await queue(() =>
-                uploadFile({
-                    panelPath: panel.path,
-                    target,
-                    field: path ?? name,
-                    file: prepared,
-                    signal: controller.signal,
-                    onProgress: (progress) => update(key, { progress }),
-                }),
-            );
-            const preview = prepared.type.startsWith('image/') ? URL.createObjectURL(prepared) : undefined;
-            uploaded.set(token, { name: file.name, preview });
-            keepFocus(() => {
-                dismiss(key);
-                if (!multiple) write([token]);
-                else write(component.appendFiles ? [...latest.current, token] : [token, ...latest.current]);
-            });
-        } catch (failure) {
-            if (!controller.signal.aborted) {
-                update(key, {
-                    error: uploadError(failure) ?? t('forms.fields.file_upload.failed'),
-                });
-            }
-        } finally {
-            end?.();
-        }
+    const upload = (file: File, crop?: ImageCrop) => {
+        if (!target || !store) return;
+        void uploadToField({
+            store,
+            component,
+            file,
+            crop,
+            panelPath: panel.path,
+            target,
+            path: path ?? name,
+            queue,
+            locale,
+            t,
+            draw: keepFocus,
+        });
     };
 
     const add = (files: File[]) => {
@@ -169,7 +122,7 @@ export function FileUploadField(props: Props) {
             if (component.imageEditor && image && isWritableImage(file)) {
                 setEditing((queued) => [...queued, { key: nextKey++, file }]);
             } else {
-                void upload(file);
+                upload(file);
             }
         }
     };
@@ -177,13 +130,11 @@ export function FileUploadField(props: Props) {
         const [current] = editing;
         keepFocus(() => {
             setEditing((queued) => queued.slice(1));
-            if (current && crop) void upload(current.file, crop);
+            if (current && crop) upload(current.file, crop);
         });
     };
     const remove = (item: string) => {
-        const preview = uploaded.get(item)?.preview;
-        if (preview) URL.revokeObjectURL(preview);
-        uploaded.delete(item);
+        forgetUploaded(item);
         keepFocus(() => write(values.filter((candidate) => candidate !== item)));
     };
 
@@ -294,10 +245,7 @@ export function FileUploadField(props: Props) {
                             aria-label={t('forms.fields.file_upload.remove', {
                                 label: file.name,
                             })}
-                            onClick={() => {
-                                file.controller.abort();
-                                keepFocus(() => dismiss(file.key));
-                            }}
+                            onClick={() => keepFocus(() => store?.dropUpload(file.key))}
                         >
                             <XIcon aria-hidden="true" />
                         </Button>
@@ -374,11 +322,6 @@ export function FileUploadField(props: Props) {
             {sortable && <SortableInstructions id={instructions} />}
         </>
     );
-}
-
-function toValues(value: FormDataConvertible): string[] {
-    if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
-    return typeof value === 'string' && value !== '' ? [value] : [];
 }
 
 function fileName(path: string) {

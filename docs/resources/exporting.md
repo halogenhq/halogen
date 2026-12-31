@@ -107,7 +107,7 @@ If there are many columns and your team usually needs only a few, you may start 
 
 ### Allowing formulas
 
-A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula. A customer could type one into their name, and it would run on your team's computer. To prevent that, Halogen puts a single quote before such text in a CSV. It does the same for text that starts with a tab or a line break. A signed number such as `-5` stays as it is.
+A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula. A customer could type one into their name, and it would run on your team's computer. To prevent that, Halogen puts a single quote before such text in a CSV, and [an import](importing.md) takes it off again. It does the same for text that starts with a tab or a line break. A signed number such as `-5` stays as it is.
 
 If a column only holds text that you control, you may turn this off using :rust[`without_formula_injection_protection`]:go[`WithoutFormulaInjectionProtection`]:php[`withoutFormulaInjectionProtection`]:
 
@@ -161,7 +161,7 @@ Workbooks need the crate's `xlsx` feature, which is on by default.
 Workbooks need OpenSpout 5.20.2 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout:^5.20.2
+composer require openspout/openspout:^5.21
 ```
 
 Halogen refuses an older version, because it has a [known security problem](https://github.com/openspout/openspout/security/advisories/GHSA-pq3h-25qj-3r5g). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.

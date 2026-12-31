@@ -15,7 +15,11 @@ A key-value field lets your team edit pairs of text in two columns. It suits dat
 
 The pairs are saved as a JSON object, such as `{"Weight": "250 g"}`. :rust[The column's type is `Json<BTreeMap<String, String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[map[string]string]`, or a pointer to it.]:php[In your model, cast the column to `array`.]
 
-A row without a key isn't saved. If two rows have the same key, the last one is saved.
+A row without a key isn't saved. If two rows have the same key, the last one is saved. The form says so on the row.
+
+:::php
+If a record already holds a number, such as `{"weight": 250}`, it stays a number until someone types another value. If it holds a list or an object, your team can read the pairs but not change them.
+:::
 
 :::rust
 If the column has another type, the compiler tells you which types the field takes:

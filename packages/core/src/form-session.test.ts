@@ -1,5 +1,6 @@
 import {
     http,
+    HttpNetworkError,
     HttpResponseError,
     router,
     type HttpRequestConfig,
@@ -66,6 +67,7 @@ type Ask = {
     config: HttpRequestConfig;
     answer: (body: object) => Promise<void>;
     refuse: (status: number, message: string) => Promise<void>;
+    drop: () => Promise<void>;
 };
 
 let visits: Visit[] = [];
@@ -86,6 +88,7 @@ beforeEach(() => {
     vi.mocked(createValidator).mockClear();
     inFlight.writing = false;
     inFlight.visiting = false;
+    vi.stubGlobal('navigator', { onLine: true });
     const visit = (method: Visit['method']) => (url: unknown, data: unknown, options: unknown) => {
         visits.push({
             method,
@@ -110,6 +113,10 @@ beforeEach(() => {
                         reject(new HttpResponseError('Failed', response));
                         await settled();
                     },
+                    drop: async () => {
+                        reject(new HttpNetworkError('dropped'));
+                        await settled();
+                    },
                 });
             }),
     });
@@ -119,6 +126,7 @@ afterEach(() => {
     for (const stop of stops.splice(0)) stop();
     if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     notify.mockReset();
     vi.mocked(endSession).mockReset();
@@ -151,6 +159,12 @@ async function land(visit: Visit, landed: Page) {
     await visit.options.onSuccess?.(landed);
     visit.options.onFinish?.({} as never);
     await settled();
+}
+
+function drop(visit: Visit) {
+    visit.options.onStart?.({} as never);
+    visit.options.onNetworkError?.(new Error('dropped'));
+    visit.options.onFinish?.({} as never);
 }
 
 const live = { url: '/admin/meetups/form-state', action: 'create' } as const;
@@ -711,6 +725,69 @@ describe("a session's save", () => {
         expect(visits[0].data).toMatchObject({ venue: 'Toong', capacity: 120 });
     });
 
+    it('waits for the answer that a failed live change owes it', async () => {
+        const { session, form } = open({ components: meetup, live });
+        session.setValue('venue', 'Toong');
+        session.updateState('venue');
+        session.submit('post', '/admin/meetups');
+        await asked[0].refuse(500, 'Failed');
+        expect(visits).toHaveLength(0);
+        expect(asked).toHaveLength(1);
+        expect(form().failure).toBe('refused');
+        session.retry();
+        expect(asked).toHaveLength(2);
+        expect(asked[1].config.data).toMatchObject({ field: 'venue', state: { venue: 'Toong' } });
+        expect(visits).toHaveLength(0);
+        await asked[1].answer({ state: { capacity: 120 } });
+        expect(visits).toHaveLength(1);
+        expect(visits[0].data).toMatchObject({ venue: 'Toong', capacity: 120 });
+        expect(form().failure).toBeNull();
+    });
+
+    it('asks again for a live change that failed before it', async () => {
+        const { session, form } = open({ components: meetup, live });
+        session.setValue('venue', 'Toong');
+        session.updateState('venue');
+        await asked[0].refuse(500, 'Failed');
+        expect(form().failure).toBeNull();
+        expect(asked).toHaveLength(1);
+        session.submit('post', '/admin/meetups');
+        expect(asked).toHaveLength(2);
+        await asked[1].answer({ state: { capacity: 120 } });
+        expect(visits[0].data).toMatchObject({ capacity: 120 });
+    });
+
+    it('goes by itself after a live change that failed offline, once both can go', async () => {
+        vi.stubGlobal('navigator', { onLine: false });
+        const { session, form } = open({ components: meetup, live });
+        session.setValue('venue', 'Toong');
+        session.updateState('venue');
+        session.submit('post', '/admin/meetups');
+        await asked[0].drop();
+        expect(form().failure).toBe('offline');
+        // The failure ends as the save waits, so that the next one is told, and heard, as another.
+        session.resume();
+        expect(form().failure).toBeNull();
+        await asked[1].drop();
+        expect(form().failure).toBe('offline');
+        session.resume();
+        await asked[2].answer({ state: { capacity: 120 } });
+        expect(visits[0].data).toMatchObject({ capacity: 120 });
+    });
+
+    it('asks for a failed live change once, though the field changed again', async () => {
+        const { session } = open({ components: meetup, live });
+        session.setValue('venue', 'Toong');
+        session.updateState('venue');
+        await asked[0].refuse(500, 'Failed');
+        session.setValue('venue', 'Dreamplex');
+        session.updateState('venue');
+        await asked[1].answer({ state: { capacity: 80 } });
+        session.submit('post', '/admin/meetups');
+        expect(asked).toHaveLength(2);
+        expect(visits[0].data).toMatchObject({ venue: 'Dreamplex', capacity: 80 });
+    });
+
     it('waits for a visit in flight', () => {
         const { session } = open({ components: meetup });
         inFlight.visiting = true;
@@ -791,13 +868,64 @@ describe("a session's save", () => {
         const { session, form } = open({ components: post });
         session.setValue('title', 'Hello');
         session.submit('post', '/admin/posts?_another=1');
-        visits[0].options.onNetworkError?.(new Error('dropped'));
-        visits[0].options.onFinish?.({} as never);
+        drop(visits[0]);
         expect(form().failure).toBe(failure);
         session.setValue('title', 'Hello, world');
         session.retry();
         expect(visits[1]).toMatchObject({ url: '/admin/posts?_another=1', data: { title: 'Hello, world' } });
         expect(form().failure).toBeNull();
+    });
+
+    it('leaves a create whose answer was lost to the user, even once the browser is back online', () => {
+        const network = { onLine: true };
+        vi.stubGlobal('navigator', network);
+        const { session, form } = open({ components: post });
+        session.setValue('title', 'Hello');
+        session.submit('post', '/admin/posts');
+        network.onLine = false;
+        drop(visits[0]);
+        expect(form().failure).toBe('unreachable');
+        network.onLine = true;
+        session.resume();
+        expect(visits).toHaveLength(1);
+        session.retry();
+        expect(visits).toHaveLength(2);
+    });
+
+    it('sends a create that never left again, once the browser is back online', () => {
+        vi.stubGlobal('navigator', { onLine: false });
+        const { session } = open({ components: post });
+        session.submit('post', '/admin/posts');
+        drop(visits[0]);
+        session.resume();
+        expect(visits).toHaveLength(2);
+    });
+
+    it.each([
+        ['an edit whose version the server checks', record, 2],
+        ['no edit without a version', { title: 'Hello', excerpt: 'Short' }, 1],
+        ['no edit of a resource that checks none', { ...record, version: null }, 1],
+    ])('sends again by itself, once its answer was lost, %s', (_, edited, sent) => {
+        const { session } = open({
+            components: post,
+            operation: 'edit',
+            record: edited,
+            endpoint: { method: 'patch', url: '/p/1' },
+        });
+        session.setValue('title', 'Mine');
+        session.submit('patch', '/admin/posts/1');
+        drop(visits[0]);
+        session.resume();
+        expect(visits).toHaveLength(sent);
+    });
+
+    it('leaves a save that the server refused to the user', () => {
+        const { session } = open({ components: post, operation: 'edit', record });
+        session.submit('patch', '/admin/posts/1');
+        visits[0].options.onHttpException?.({ status: 500 } as never);
+        visits[0].options.onFinish?.({} as never);
+        session.resume();
+        expect(visits).toHaveLength(1);
     });
 
     it('says that the server refused a save, and nothing of one that landed', async () => {

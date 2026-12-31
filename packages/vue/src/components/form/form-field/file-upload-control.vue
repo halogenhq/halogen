@@ -23,6 +23,7 @@ const emit = defineEmits<{ blur: [] }>();
 const names = useFormSelector(context.store, (form) =>
     component.fileNamesField ? form.values[component.fileNamesField] : undefined,
 );
+const uploads = useFormSelector(context.store, (form) => form.uploads[component.name]);
 </script>
 
 <template>
@@ -36,7 +37,8 @@ const names = useFormSelector(context.store, (form) =>
         :details="context.files?.details?.[path]"
         :names="names"
         :person="context.files?.person"
-        :track-upload="context.store.trackUpload"
+        :store="context.store"
+        :uploads="uploads"
         @blur="emit('blur')"
     />
 </template>

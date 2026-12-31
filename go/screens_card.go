@@ -574,7 +574,8 @@ func entryOfField(field schema.Component, value jsontext.Value) (schema.Componen
 		if field.Component == "DateTimePicker" {
 			format.Format, format.Timezone = schema.DateFormatDateTime, props.Timezone
 			if props.WithoutTime {
-				format.Format = schema.DateFormatDate
+				// A day is the one that the moment behind it has in UTC, as its picker shows it.
+				format.Format, format.Timezone = schema.DateFormatDate, new("UTC")
 			}
 		}
 	}
