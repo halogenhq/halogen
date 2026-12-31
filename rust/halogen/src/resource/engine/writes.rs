@@ -26,7 +26,7 @@ use crate::form::translatable::Translating;
 use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, fields_of_page, with_attribute, word};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
-use crate::model_database::{is_null, transaction_on};
+use crate::model_database::{is_null, is_too_long, lost_race, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
 use crate::table::{is_backwards, option_text};
@@ -580,9 +580,12 @@ async fn store_or_preview(
     write.values.retain(|field, _| !related.is_locked(field));
     let item_keys = edit.item_keys(&write.values).unwrap_or_default();
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
-    let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
+    let transactions = edit.transactions(declared, &write.kind).create(enabled)
+        || previewed.is_some()
+        || is_in_transaction(engine.source())?;
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
+    let again = write.clone();
     let created = transaction(engine.source(), transactions, async || {
         let validated = validate(engine, writer, declared, Operation::Create, None, write, &related_files);
         let mut form = trace.validate(validated).await?;
@@ -657,7 +660,14 @@ async fn store_or_preview(
     .await;
     related_files.settle_with(&mut files);
     files.settle(&created).await;
-    created
+    match created {
+        Err(error) if refusal(&error).is_some() => {
+            let files = RelatedFiles::of(engine.slug());
+            let again = validate(engine, writer, declared, Operation::Create, None, again, &files);
+            Err(refused(error, again).await)
+        }
+        created => created,
+    }
 }
 
 /// Updates the record whose route key is `key` from `write`, as [`store`] creates one.
@@ -728,13 +738,15 @@ async fn update_or_preview(
     let transactions = edit
         .transactions(edit.form, &write.kind)
         .update(enabled, version.is_some())
-        || previewed.is_some();
+        || previewed.is_some()
+        || is_in_transaction(engine.source())?;
     // An import's row has just found its record under the import's own lock.
     let reads_again = edit.writes.has_form_locked
         || version.is_some()
         || transactions && !matches!(write.kind, WriteKind::Import) && engine.source().connection()?.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
+    let again = write.clone();
     let updated = transaction(engine.source(), transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
         // the checks and the write. The locked row is authorized again, since a save that came first may have taken
@@ -884,7 +896,49 @@ async fn update_or_preview(
     .await;
     related_files.settle_with(&mut files);
     files.settle(&updated).await;
-    updated
+    match updated {
+        Err(error) if refusal(&error).is_some() => {
+            let stored = edit.stored_values(&record).await?;
+            let (record, files) = (Some((&record, &stored)), RelatedFiles::of(engine.slug()));
+            let again = validate(engine, writer, edit.form, Operation::Edit, record, again, &files);
+            Err(refused(error, again).await)
+        }
+        updated => updated,
+    }
+}
+
+// What the database refused of a write, in the catalog's words.
+fn refusal(error: &laravel::Error) -> Option<&'static str> {
+    if lost_race(error) {
+        Some("resources.taken")
+    } else {
+        is_too_long(error).then_some("resources.too_long")
+    }
+}
+
+// The answer to a write that the database refused, once it has rolled back. The form's rules run `again`, since they name
+// the field of a value that another record took after they ran.
+async fn refused(error: laravel::Error, again: BoxFuture<'_, FormInput>) -> laravel::Error {
+    match again.await {
+        Err(invalid) => invalid,
+        Ok(_) => refused_as_a_whole(error).await,
+    }
+}
+
+// A `409` that says what the database refused, or `error` as it is otherwise.
+pub(super) async fn refused_as_a_whole(error: laravel::Error) -> laravel::Error {
+    match refusal(&error) {
+        Some(message) => laravel::abort_with(409, word(message).await),
+        None => error,
+    }
+}
+
+// A write in its caller's transaction runs in one of its own there, so that a write that the database refuses leaves the
+// caller's usable.
+fn is_in_transaction(source: &dyn RecordSource) -> laravel::Result<bool> {
+    Ok(source
+        .connection()?
+        .is_some_and(|connection| connection.in_transaction()))
 }
 
 // What ends a preview's transaction, which rolls back what it wrote.

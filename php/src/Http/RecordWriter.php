@@ -41,6 +41,7 @@ use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use LogicException;
@@ -71,15 +72,16 @@ final readonly class RecordWriter
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  array<string, mixed>  $attributes
+     * @param  Closure(): array<string, mixed>  $validate  Checks the form and answers what it takes.
      * @param  ?Form  $form  The form that took them, where it isn't the resource's own.
      * @param  (Closure(Model, array<string, mixed>): Model)|null  $write  The button's own write, in place of the resource's.
      * @param  (Closure(Model): void)|null  $beside  Writes what else a copy takes of its source.
      */
-    public function create(Resource $resource, array $attributes, ?Form $form = null, ?Closure $write = null, ?Closure $beside = null): Model
+    public function create(Resource $resource, Closure $validate, ?Form $form = null, ?Closure $write = null, ?Closure $beside = null): Model
     {
+        $attributes = $validate();
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
-        [$record, $linked] = StoredRecord::connection($resource, $record)->transaction(function () use ($resource, $record, $attributes, $form, $write, $beside): array {
+        [$record, $linked] = $this->attempt($resource, $record, $validate, function () use ($resource, $record, $attributes, $form, $write, $beside): array {
             $this->hold($resource);
             if ($resource instanceof ManagedResource) {
                 $this->access->authorizeSave($resource, null);
@@ -170,7 +172,7 @@ final readonly class RecordWriter
 
         return new CopiedRecord($this->create(
             $resource,
-            [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)],
+            fn (): array => [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)],
             beside: fn (Model $copy) => $this->related->replicate($resource, $source, $copy, $related),
         ), array_values(array_unique($left)));
     }
@@ -190,7 +192,7 @@ final readonly class RecordWriter
     public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false, ?SaveButton $button = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
+        $saved = $this->attempt($resource, $found, fn (): array => $this->form->validate($cell?->values($sent) ?? $sent, $resource, $found, imported: $imported, isWhole: $isWhole, button: $button), function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
@@ -299,7 +301,7 @@ final readonly class RecordWriter
     /** @param \Halogen\Resource<Model> $resource */
     public function restore(Resource $resource, Model $found, ?string $batch = null): Model
     {
-        [$record, $changes] = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $batch): array {
+        [$record, $changes] = $this->attempt($resource, $found, null, function () use ($resource, $found, $batch): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeRemoval($resource, 'restore', $record);
@@ -315,6 +317,34 @@ final readonly class RecordWriter
         Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
+    }
+
+    /**
+     * Runs a write in a transaction, and says what the database refused of it.
+     *
+     * @template TResult
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  (Closure(): array<string, mixed>)|null  $validate  Checks the form again once the write has rolled back. Its rules name the field of a value that another record took since they ran.
+     * @param  Closure(): TResult  $write
+     * @return TResult
+     */
+    private function attempt(Resource $resource, Model $record, ?Closure $validate, Closure $write): mixed
+    {
+        try {
+            return StoredRecord::connection($resource, $record)->transaction($write);
+        } catch (QueryException $refused) {
+            $message = match (true) {
+                // MariaDB refuses a key newer than the transaction's snapshot with its error 1020, not as a duplicate.
+                $refused instanceof UniqueConstraintViolationException, ($refused->errorInfo[1] ?? null) === 1020 => 'resources.taken',
+                // SQLSTATE's codes of a text past its column's length and a number past its range.
+                in_array((string) $refused->getCode(), ['22001', '22003'], true) => 'resources.too_long',
+                default => throw $refused,
+            };
+            $validate === null || $validate();
+
+            throw new ConflictHttpException(Catalog::current()->message($message), $refused);
+        }
     }
 
     /**

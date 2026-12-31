@@ -214,9 +214,9 @@ final readonly class ProgramRecords
      */
     public function create(Exposed $at, array $sent): Model
     {
-        [$at, $values] = $this->creating($at, $sent);
+        $at = $this->creating($at);
 
-        return $this->writer->create($at->resource, $values);
+        return $this->writer->create($at->resource, fn (): array => $this->checked($at, $sent));
     }
 
     /**
@@ -228,7 +228,8 @@ final readonly class ProgramRecords
      */
     public function checkCreate(Exposed $at, array $sent): WritePreview
     {
-        [$at, $values] = $this->creating($at, $sent);
+        $at = $this->creating($at);
+        $values = $this->checked($at, $sent);
 
         return new WritePreview($at, null, $this->writer->preview($at->resource, null, $values), $values);
     }
@@ -269,17 +270,21 @@ final readonly class ProgramRecords
         return [$at, $this->writable($at, $record)];
     }
 
-    /**
-     * @param  array<string, mixed>  $sent
-     * @return array{Exposed, array<string, mixed>}
-     */
-    private function creating(Exposed $at, array $sent): array
+    private function creating(Exposed $at): Exposed
     {
         $this->gate->authorize($at, ProgramOperation::Create);
         $this->access->authorizeSave($at->resource, null);
-        $at = $at->saving(null);
 
-        return [$at, $this->form->validate($this->written($at, null, $sent), $at->resource, null)];
+        return $at->saving(null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @return array<string, mixed>
+     */
+    private function checked(Exposed $at, array $sent): array
+    {
+        return $this->form->validate($this->written($at, null, $sent), $at->resource, null);
     }
 
     /**

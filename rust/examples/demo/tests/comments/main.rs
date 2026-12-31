@@ -14,6 +14,7 @@ mod moderation;
 mod nested_trash;
 mod queue;
 mod realtime;
+mod refused_writes;
 mod related_trash;
 mod saved_views;
 mod section_comments;

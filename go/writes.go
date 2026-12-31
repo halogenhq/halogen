@@ -49,13 +49,16 @@ func (e *conflictError) Error() string {
 }
 
 // A create that links records, writes related ones or stores files runs in a transaction, with its hooks and its event,
-// so that a write that fails creates nothing and the files end as the record does.
+// so that a write that fails creates nothing and the files end as the record does. One in its caller's transaction runs
+// in a transaction of its own there, so that a write that the database refuses leaves the caller's usable.
 func (r *resource) store(ctx context.Context, w write) (any, error) {
-	return r.records.createRecord(ctx, r, w)
+	record, err := r.records.createRecord(ctx, r, w)
+
+	return record, r.rejected(ctx, schema.OperationCreate, nil, w, err)
 }
 
 func (tableRecords) createRecord(ctx context.Context, r *resource, w write) (any, error) {
-	if w.check != nil || !r.hasRelatedValues() && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
+	if w.check != nil || !db.InTransaction(ctx) && !r.hasRelatedValues() && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
 		return r.insert(ctx, w)
 	}
 
@@ -223,7 +226,36 @@ func (r *resource) takeKeys(record any, keys db.Values) {
 // A version, a form that may lock, a related value, a file or a tree's check needs the transaction. A save in
 // one, its own or its caller's, reads the record again with its row locked, unless an import has just found it.
 func (r *resource) update(ctx context.Context, record any, w write) error {
-	return r.records.updateRecord(ctx, r, record, w)
+	return r.rejected(ctx, schema.OperationEdit, record, w, r.records.updateRecord(ctx, r, record, w))
+}
+
+// rejected answers for a write that the database refused, once it has rolled back, and returns err as it is otherwise. The
+// form's rules run again, since they name the field of a value that another record took after they ran.
+func (r *resource) rejected(ctx context.Context, operation schema.Operation, record any, w write, err error) error {
+	answer := rejection(ctx, err)
+	if answer == nil {
+		return err
+	}
+	if _, invalid := r.validate(ctx, operation, record, w); invalid != nil {
+		return invalid
+	}
+
+	return answer
+}
+
+// rejection is a 409 that says what the database refused of a write, or nil for another error.
+func rejection(ctx context.Context, err error) error {
+	message := ""
+	if failed, ok := errors.AsType[*db.QueryError](err); lostRace(err) {
+		message = "resources.taken"
+	} else if ok && slices.Contains([]string{"22001", "22003", "1406", "1264"}, failed.Code) {
+		// SQLSTATE's codes and MySQL's errors of a text past its column's length and a number past its range.
+		message = "resources.too_long"
+	} else {
+		return nil
+	}
+
+	return &web.Error{Status: http.StatusConflict, Message: messages.Message(ctx, message), Err: err}
 }
 
 func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w write) error {
@@ -234,7 +266,7 @@ func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w
 	// conflict yet.
 	checked := w.version != "" && !r.withoutVersionCheck && w.check == nil
 	opens := checked || r.formLocked != nil || r.hasRelatedValues() || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.lifecycle.replacedSave != nil || w.replaced != nil)
-	if w.check != nil || !opens && (w.kind == writeImport || !db.InTransaction(ctx)) {
+	if w.check != nil || !opens && !db.InTransaction(ctx) {
 		return r.saveForm(ctx, record, w)
 	}
 

@@ -6,14 +6,14 @@ use super::finders::find_locked;
 use super::model::ModelFacts;
 use super::record_files::RecordFiles;
 use super::writer::Writer;
-use super::writes::{WriteFacts, changes};
+use super::writes::{WriteFacts, changes, refused_as_a_whole};
 use crate::RecordAbility;
 use crate::activity_log::runs::dispatch_as;
 use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
 use crate::form::passwords::Passwords;
 use crate::form::word;
 use crate::macro_support::dispatch_write;
-use crate::model_database::is_referenced;
+use crate::model_database::{is_referenced, transaction_on};
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::BuiltinActionName;
 use crate::trace::Trace;
@@ -238,7 +238,12 @@ pub async fn restore(
     } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let before = model.record().copy(&record)?;
-    let restored = Trace::new(slug, "restore").write((trash.restore)(record)).await?;
+    // In a transaction of its own, so that a restore that the database refuses leaves its caller's usable.
+    let restored = transaction_on(&model.connection()?, (trash.restore)(record));
+    let restored = match Trace::new(slug, "restore").write(restored).await {
+        Ok(restored) => restored,
+        Err(error) => return Err(refused_as_a_whole(error).await),
+    };
     let (panel, actor, origin) = written_by?;
     let event = RecordUpdated {
         panel,
