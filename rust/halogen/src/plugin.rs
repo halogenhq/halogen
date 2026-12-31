@@ -934,7 +934,7 @@ pub(crate) fn head(modules: &[(Versioned, bool)], renderer: &PanelRenderer) -> H
     let nonce = laravel::view::csp_nonce()
         .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
         .unwrap_or_default();
-    let mut head = format!(r#"<script type="importmap"{nonce}>{map}</script>"#);
+    let mut head = format!(r#"<script type="importmap" data-cfasync="false"{nonce}>{map}</script>"#);
     for (module, _) in modules.iter().filter(|(_, is_preloaded)| *is_preloaded) {
         for url in std::iter::once(&module.url).chain(&module.preloads) {
             head.push_str(&format!(

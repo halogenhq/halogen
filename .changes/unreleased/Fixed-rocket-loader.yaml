@@ -1,0 +1,3 @@
+kind: Fixed
+body: The panel starts behind Cloudflare's Rocket Loader ([#1546](https://github.com/halogenhq/halogen/issues/1546)).
+time: 2026-12-31T20:30:00+07:00
