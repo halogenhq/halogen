@@ -112,6 +112,18 @@ it('creates and updates records through the form, and tells of the rows that fai
     get($url)->assertStatus(410);
 });
 
+it('writes no row that several records match', function () {
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    order($publication, 'F-1');
+    $namesake = editor($publication);
+    $namesake->forceFill(['name' => $editor->name])->save();
+    import("Reference,Email,Packed by\nF-1,new@example.com,\nF-2,b@example.com,Ada Lovelace\nF-3,c@example.com,");
+
+    expect(Order::query()->orderBy('id')->pluck('email', 'id')->values()->all())->toBe(['f-1@example.com', 'f-1@example.com', 'c@example.com'])
+        ->and(array_column(array_slice(failed($editor), 1), 3))->toBe(['Several records match this row', 'Several records match "Ada Lovelace" in the Packed by column']);
+});
+
 it('takes back its file of failed rows', function () {
     [, $editor] = depot();
     import("Reference,Email,Packed by,Note\nF-1,=1+1@example.com,Nobody else,'=2\nF-2,nope,,-");

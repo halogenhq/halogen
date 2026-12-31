@@ -57,6 +57,7 @@ use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
+use crate::resource::engine::finders::SeveralRecords;
 use crate::schema::{self, BuiltinActionName, Status};
 use crate::workplace::Workplace;
 use crate::{ModelColumn, Notification, NotificationAction, PanelUser, Resource};
@@ -1066,20 +1067,27 @@ pub(crate) async fn write_row<U: PanelUser>(
                 .iter()
                 .find(|(key, _)| *key == column.name)
                 .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
-            let mut found = resource.reads().find_key(user, title, value).await?;
-            if let (None, Some(fallback)) = (&found, &column.fallback) {
-                found = resource
-                    .reads()
-                    .find_key(user, title, Value::String(fallback.clone()))
-                    .await?;
-            }
-            value = found.ok_or_else(|| {
+            let refused = |key: &str, value: &str| {
                 let header = row.headers.get(*index).map_or(column.name, String::as_str);
-                InvalidInput::new().with(
-                    column.name,
-                    panel.trans("imports.row.no_match", &[("column", &header), ("value", &cell.trim())]),
-                )
-            })?;
+                InvalidInput::new().with(column.name, panel.trans(key, &[("column", &header), ("value", &value)]))
+            };
+            let mut found = None;
+            for named in [Some(value), column.fallback.clone().map(Value::String)]
+                .into_iter()
+                .flatten()
+            {
+                found = match resource.reads().find_key(user, title, named.clone()).await {
+                    Err(error) if error.is::<SeveralRecords>() => {
+                        let named = named.as_str().unwrap_or_default();
+                        return Err(refused("imports.row.several_match", named).into());
+                    }
+                    found => found?,
+                };
+                if found.is_some() {
+                    break;
+                }
+            }
+            value = found.ok_or_else(|| refused("imports.row.no_match", cell.trim()))?;
         }
         input.insert(name.clone(), value);
     }
@@ -1087,14 +1095,16 @@ pub(crate) async fn write_row<U: PanelUser>(
         .imports()
         .ok_or_else(|| laravel::abort(404))?
         .import_row_filling(user, input, importer.chosen_fills(row.options), related, imported)
-        .await?;
-    if !written {
-        let message = panel.trans("imports.row.no_record", &[]);
-        return Err(InvalidInput::new()
-            .with(importer.resolve.unwrap_or_default(), message)
-            .into());
-    }
-    Ok(())
+        .await;
+    let refusal = match written {
+        Ok(true) => return Ok(()),
+        Ok(false) => "imports.row.no_record",
+        Err(error) if error.is::<SeveralRecords>() => "imports.row.several_records",
+        Err(error) => return Err(error),
+    };
+    Err(InvalidInput::new()
+        .with(importer.resolve.unwrap_or_default(), panel.trans(refusal, &[]))
+        .into())
 }
 
 pub(crate) fn failures_name(id: &str) -> String {

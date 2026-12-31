@@ -93,6 +93,30 @@ func TestAPartnersFeedImportedTwiceUpdatesItsArticlesRatherThanFilingThemAgain(t
 	tests.As(t, client, models.RoleViewer).Get("/admin/forge/posts/imports/example").AssertForbidden()
 }
 
+func TestARowWhoseOriginalURLTwoPostsHaveUpdatesNeither(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	forge := tests.Forge(t, ctx)
+	url := "https://partner.example/twice"
+	posts, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).OrderBy("id").Limit(2).Pluck[int64](ctx, "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Query[models.Post]().WhereIn("id", posts).Update(ctx, db.Values{"canonical_url": url}); err != nil {
+		t.Fatal(err)
+	}
+
+	outcome, err := halogentest.ImportRow(t, ctx, "admin", "forge", "posts", editor, [][2]string{{"Title", "Renamed"}, {"Original URL", url}}, nil)
+	// The editor reads the panel in Vietnamese.
+	if want := halogentest.ImportOutcomeFailed("Nhiều bản ghi khớp dòng này"); err != nil || outcome != want {
+		t.Errorf("the row came to %v, %v, want %v", outcome, err, want)
+	}
+	if renamed, err := model.Query[models.Post]().WhereEq("title", "Renamed").Count(ctx); err != nil || renamed != 0 {
+		t.Errorf("the row renamed %d posts, %v", renamed, err)
+	}
+}
+
 // Tags as a sheet names them, which the form lets through with a name in use. The Forge imports none.
 func sheetTags(before func(name string) error) laraveltest.Option {
 	panel := halogen.NewPanel("sheets", policies.ViewPanel).

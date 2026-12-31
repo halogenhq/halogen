@@ -76,7 +76,11 @@ final readonly class RowImport
             // Of two rows of one record, in jobs that run at once, the second finds what the first created.
             $this->alone([$run->origin->panel, $run->origin->tenant, $run->resource, $run->origin->owner, $name, $held], function () use ($resource, $importer, $run, $line, $values, $options, $name, $held): void {
                 $query = $resource->scopedQuery();
-                $this->save($resource, $importer, $run, $line, $query->where($query->qualifyColumn($name), $held)->first(), $values, $options);
+                $found = $query->where($query->qualifyColumn($name), $held)->limit(2)->get();
+                if ($found->count() > 1) {
+                    throw new RefusedRow(Catalog::current()->message('imports.row.several_records'));
+                }
+                $this->save($resource, $importer, $run, $line, $found->first(), $values, $options);
             });
 
             return null;
@@ -192,7 +196,7 @@ final readonly class RowImport
                 continue;
             }
             $values[$offered->name] = $column->column instanceof RelatedColumn
-                ? $this->relatedKey($offered, $column->column, $text) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
+                ? $this->relatedKey($offered, $column->column, $text, $run->header[$at]) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
                 : self::value($offered, $text);
         }
 
@@ -220,7 +224,7 @@ final readonly class RowImport
      *
      * @param  RelatedColumn<*, mixed>  $title
      */
-    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text): ?string
+    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): ?string
     {
         $records = $offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null;
         if ($records === null) {
@@ -228,7 +232,11 @@ final readonly class RowImport
         }
         foreach (array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
             $query = $this->related->offered($records, null);
-            $key = $query->where($query->qualifyColumn($title->name()), $name)->first()?->getAttribute($records->key);
+            $found = $query->where($query->qualifyColumn($title->name()), $name)->limit(2)->get();
+            if ($found->count() > 1) {
+                throw new RefusedRow(Catalog::current()->message('imports.row.several_match', ['column' => $header, 'value' => $name]));
+            }
+            $key = $found->first()?->getAttribute($records->key);
             if (is_scalar($key)) {
                 return (string) $key;
             }

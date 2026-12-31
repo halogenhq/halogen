@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::ResourceEngine;
 use super::actions::title_of;
+use super::query::ModelQuery;
 use crate::form::input::to_wire;
 use crate::form::options::operation_of;
 use crate::form::{Field, field_of_page};
@@ -260,8 +261,30 @@ pub(crate) fn related_options<'a>(
     })
 }
 
-/// The key of the first record of the viewer's scope whose column `name` holds `value`, or `None`
-/// for a name that isn't a column of the model's or a value that its column can't hold.
+/// Several records have the value that a row of an import names one by, so the row writes none of them.
+#[derive(Debug)]
+pub(crate) struct SeveralRecords;
+
+impl std::fmt::Display for SeveralRecords {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("several records match a row of the import")
+    }
+}
+
+impl std::error::Error for SeveralRecords {}
+
+/// The record that `query` finds for a row of an import, which fails with [`SeveralRecords`] on a second one.
+pub(crate) async fn only(query: ModelQuery, slug: &str) -> laravel::Result<Option<ErasedRecord<'static>>> {
+    let mut found = query.limit(2).get().await?.into_owned(slug);
+    if found.len() > 1 {
+        return Err(SeveralRecords.into());
+    }
+    Ok(found.pop())
+}
+
+/// The key of the record of the viewer's scope whose column `name` holds `value`, or `None` for a
+/// name that isn't a column of the model's or a value that its column can't hold. Several of them
+/// are an error.
 pub fn find_key<'a>(engine: Box<dyn ResourceEngine + 'a>, name: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
     Box::pin(async move {
         let query = engine.query()?;
@@ -269,8 +292,8 @@ pub fn find_key<'a>(engine: Box<dyn ResourceEngine + 'a>, name: &'a str, value: 
         let Some(value) = model.has_column(name).then(|| model.literal(name, value)).flatten() else {
             return Ok(None);
         };
-        let record = query.scoped().filter(model.column(name).eq(value)).first(engine.slug());
-        record.await?.map(|record| model.record().key_of(&record)).transpose()
+        let record = only(query.scoped().filter(model.column(name).eq(value)), engine.slug()).await?;
+        record.map(|record| model.record().key_of(&record)).transpose()
     })
 }
 

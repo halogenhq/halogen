@@ -5,6 +5,7 @@ use laravel::time::ToSpan;
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
+use super::finders::only;
 use super::model::ModelFacts;
 use super::writer::Writer;
 use super::writes::{store_record, transaction, update_record};
@@ -55,11 +56,7 @@ pub fn import_row<'a>(
         let write = Box::pin(async move {
             let resolved = match resolve {
                 Some((name, _, literal)) => {
-                    query
-                        .scoped()
-                        .filter(model.column(name).eq(literal))
-                        .first(engine.slug())
-                        .await?
+                    only(query.scoped().filter(model.column(name).eq(literal)), engine.slug()).await?
                 }
                 None => None,
             };
