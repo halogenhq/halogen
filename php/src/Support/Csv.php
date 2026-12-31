@@ -40,11 +40,21 @@ final class Csv
         return (string) stream_get_contents($file);
     }
 
-    /** A cell that a spreadsheet would run as a formula follows a single quote. A number such as -5 stays one. */
+    /** `conformance/vectors/csv-cells.json` has the cells that a single quote goes before. */
     public static function protect(string $cell): string
     {
         $isFormula = preg_match('/^[=+\-@\t\r]/', $cell) === 1 && preg_match('/^[+-](\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/iD', $cell) !== 1;
 
-        return $isFormula ? "'{$cell}" : $cell;
+        return $isFormula || self::isProtected($cell) ? "'{$cell}" : $cell;
+    }
+
+    public static function unprotect(string $cell): string
+    {
+        return self::isProtected($cell) ? substr($cell, 1) : $cell;
+    }
+
+    private static function isProtected(string $cell): bool
+    {
+        return preg_match('/^\'+[=+\-@\t\r\n]/', $cell) === 1;
     }
 }

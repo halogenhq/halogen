@@ -624,6 +624,16 @@ abstract class Field
     }
 
     /**
+     * A value as a rule compares it with another's.
+     *
+     * @internal
+     */
+    public function comparable(mixed $value): mixed
+    {
+        return $value;
+    }
+
+    /**
      * The browser's value as the model takes it.
      *
      * @internal

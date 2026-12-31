@@ -1,7 +1,7 @@
 /** @module @internal */
 
 // Keep the locale parser with the inputs so that reading a stored form value doesn't load it.
-import { parseNumber } from '@ui-sdk/core/number';
+import { parseNumber, stepBy, stepFromKey } from '@ui-sdk/core/number';
 import { decimalParts, decimalText, digitsAt, divided, minorDigits, plainNumber, readDigits } from './format';
 import { formatMoney, parseMoney, type MoneyMask } from './mask';
 import { trim } from './whitespace';
@@ -63,6 +63,22 @@ export function amountInputMode(input: NumberInput): 'decimal' | 'numeric' | und
 // What the arrows step by, in the value's own units: one of the currency, or what the field sets.
 export function stepOf(input: NumberInput & Pick<TextInput, 'step'>): number {
     return input.step ?? 10 ** (minorDigits(input) ?? 0);
+}
+
+// What an input without bounds shows after `event`, or null for a key that steps no number. Text that isn't a number, or
+// whose digits one would round, stays as it is.
+export function steppedText(
+    text: string,
+    event: Parameters<typeof stepFromKey>[0],
+    locale: string,
+    step: number,
+): string | null {
+    // Left, Right, Home and End stay the caret's.
+    const move = stepFromKey(event, { arrows: 'vertical' });
+    if (!move?.direction) return null;
+    const from = readNumber(text, locale) ?? 0;
+    if (typeof from === 'string') return text;
+    return numberInputText(stepBy(from, move, { min: -Infinity, max: Infinity, step }), locale);
 }
 
 // The plain text of `typed`, which `locale` reads as `number`, with every digit that a double would round away.

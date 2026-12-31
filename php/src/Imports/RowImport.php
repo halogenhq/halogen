@@ -22,11 +22,17 @@ use Halogen\Resource;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Database\DetectsLostConnections;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
+use PDOException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 /**
  * Writes one row as the resource's form writes what a browser sends, and asks the same policy.
@@ -35,6 +41,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  */
 final readonly class RowImport
 {
+    use DetectsConcurrencyErrors, DetectsLostConnections;
+
     // Of a row that finds and writes its record.
     private const int LOCK_SECONDS = 60;
 
@@ -49,7 +57,7 @@ final readonly class RowImport
     ) {}
 
     /**
-     * Null once the record is written, or why it isn't. Anything else than a refusal throws, for the queue to try again.
+     * Null once the record is written, or why it isn't. What another try may write throws, for the queue.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $cells
@@ -69,7 +77,11 @@ final readonly class RowImport
             // Of two rows of one record, in jobs that run at once, the second finds what the first created.
             $this->alone([$run->origin->panel, $run->origin->tenant, $run->resource, $run->origin->owner, $name, $held], function () use ($resource, $importer, $run, $line, $values, $options, $name, $held): void {
                 $query = $resource->scopedQuery();
-                $this->save($resource, $importer, $run, $line, $query->where($query->qualifyColumn($name), $held)->first(), $values, $options);
+                $found = $query->where($query->qualifyColumn($name), $held)->limit(2)->get();
+                if ($found->count() > 1) {
+                    throw new RefusedRow(Catalog::current()->message('imports.row.several_records'));
+                }
+                $this->save($resource, $importer, $run, $line, $found->first(), $values, $options);
             });
 
             return null;
@@ -85,11 +97,27 @@ final readonly class RowImport
         } catch (HttpExceptionInterface $refused) {
             return match (true) {
                 $refused->getStatusCode() === 404 => Catalog::current()->message('imports.row.not_found'),
-                $refused->getStatusCode() >= 500 => throw $refused,
+                $refused->getStatusCode() >= 500 => $this->failed($refused),
                 $refused->getMessage() !== '' => $refused->getMessage(),
                 default => Catalog::current()->message('imports.row.forbidden'),
             };
+        } catch (Throwable $failure) {
+            return $this->failed($failure);
         }
+    }
+
+    /** @throws Throwable Where the row may be written on another try. */
+    private function failed(Throwable $failure): string
+    {
+        // The framework tells these by their message, which a hook's own error may share. 55P03 is a lock's timeout.
+        $isDatabaseAway = $failure instanceof PDOException
+            && ($failure instanceof DeadlockException || $failure->getCode() === '55P03' || $this->causedByConcurrencyError($failure) || $this->causedByLostConnection($failure));
+        if ($isDatabaseAway || $failure instanceof LockTimeoutException) {
+            throw $failure;
+        }
+        report($failure);
+
+        return Catalog::current()->message('imports.row.failed');
     }
 
     /**
@@ -172,7 +200,7 @@ final readonly class RowImport
                 continue;
             }
             $values[$offered->name] = $column->column instanceof RelatedColumn
-                ? $this->relatedKey($offered, $column->column, $text) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
+                ? $this->relatedKey($offered, $column->column, $text, $run->header[$at]) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
                 : self::value($offered, $text);
         }
 
@@ -200,7 +228,7 @@ final readonly class RowImport
      *
      * @param  RelatedColumn<*, mixed>  $title
      */
-    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text): ?string
+    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): ?string
     {
         $records = $offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null;
         if ($records === null) {
@@ -208,7 +236,11 @@ final readonly class RowImport
         }
         foreach (array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
             $query = $this->related->offered($records, null);
-            $key = $query->where($query->qualifyColumn($title->name()), $name)->first()?->getAttribute($records->key);
+            $found = $query->where($query->qualifyColumn($title->name()), $name)->limit(2)->get();
+            if ($found->count() > 1) {
+                throw new RefusedRow(Catalog::current()->message('imports.row.several_match', ['column' => $header, 'value' => $name]));
+            }
+            $key = $found->first()?->getAttribute($records->key);
             if (is_scalar($key)) {
                 return (string) $key;
             }
@@ -242,9 +274,23 @@ final readonly class RowImport
     private function alone(array $record, callable $write): void
     {
         $store = $this->cache->getStore();
-        $store instanceof LockProvider
-            ? $store->lock('halogen-import:'.hash('sha256', serialize($record)), self::LOCK_SECONDS)->block(self::LOCK_SECONDS, $write)
-            : $write();
+        if (! $store instanceof LockProvider) {
+            $write();
+
+            return;
+        }
+        try {
+            $lock = $store->lock('halogen-import:'.hash('sha256', serialize($record)), self::LOCK_SECONDS);
+            $lock->block(self::LOCK_SECONDS);
+        } catch (Throwable $failure) {
+            // The row wrote nothing, also where the cache is away.
+            throw new LockTimeoutException("The import couldn't lock the record of a row.", previous: $failure);
+        }
+        try {
+            $write();
+        } finally {
+            $lock->release();
+        }
     }
 
     private static function sent(mixed $value): mixed

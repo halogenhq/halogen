@@ -48,7 +48,8 @@ import { isObject, sameItems, sameJson, sameValues } from './json';
 import { keepLast } from './keep-last';
 import { confirmFirst, type ConfirmedAction } from './password-confirmation';
 import { withParameter } from './record-navigation';
-import { rememberDraft, restoreDraft } from './remember';
+import { recordKey } from './record';
+import { formDraftKey, passDraft, rememberDraft, restoreDraft } from './remember';
 import { offeredButtons, withButtonValues } from './save-buttons';
 import { endSession } from './session-ended';
 import type { PendingUpload } from './upload';
@@ -76,6 +77,7 @@ import type {
     Notification,
     Operation,
     RecordActionState,
+    Resource,
     ResourceRecord,
     SaveButton,
 } from './contract.gen';
@@ -685,6 +687,21 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         return true;
     };
 
+    // What the user typed after a create was sent goes on, unsaved, in the edit page that the create opens, as the draft
+    // that its form starts from, but for the fields that the page locks.
+    const passLater = ({ component, props }: Page, mine: FormValues, sent: number) => {
+        const { resource, record } = props as { resource?: Resource; record?: ResourceRecord };
+        if (component !== 'Halogen/Resources/Edit' || !resource || !record) return undefined;
+        if (options.operation !== 'create' || options.draftKey !== formDraftKey(resource.slug)) return undefined;
+        const fields = shownFields(resource.form.components, 'edit');
+        const saved = initialValues(fields, record);
+        const since = moves.filter(({ edit }) => edit > sent);
+        const open = resource.form.locked ? [] : fields.filter((field) => !isLocked(field, 'edit'));
+        const later = keepLater({ fields: open, mine, latest: values, saved, moves: since });
+        if (sameValues(later, saved)) return undefined;
+        return passDraft(formDraftKey(resource.slug, recordKey(resource, record)), fields, later, record.version);
+    };
+
     // A form in no modal gives up the question as it leaves the page.
     const askSignal = () => options.signal ?? leaving.signal;
 
@@ -726,8 +743,13 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const chosen = only ? Object.fromEntries(Object.entries(all).filter(([name]) => only.includes(name))) : all;
         const submitted = version === undefined ? chosen : { ...chosen, version };
         defaultsSet = false;
+        let endPass: ((hasShown: boolean) => void) | undefined;
         const callbacks: VisitOptions = {
             ...visit,
+            onBeforeUpdate: (page) => {
+                endPass = passLater(page, mine, sent);
+                return visit?.onBeforeUpdate?.(page);
+            },
             onStart: (pending) => {
                 processing = true;
                 keepDraft();
@@ -735,6 +757,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 return visit?.onStart?.(pending);
             },
             onSuccess: async (page, details) => {
+                endPass?.(true);
+                endPass = undefined;
                 pressed = null;
                 replaceErrors({});
                 const settled = settle(page, submission, mine, sent);
@@ -764,6 +788,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 return visit?.onNetworkError?.(error);
             },
             onFinish: (active) => {
+                endPass?.(false);
                 processing = false;
                 saving = null;
                 keepDraft();

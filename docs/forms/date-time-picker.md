@@ -51,7 +51,7 @@ You may also call the :rust[`without_time`]:go[`WithoutTime`]:php[`withoutTime`]
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/without-time]{meta='title="app/Admin/ProductResource.php"'}
 
-If the column holds a moment, Halogen saves midnight UTC of the chosen date, and the date reads the same in every time zone. A date column never shows a time, so you don't need this method there.
+If the column holds a moment, Halogen saves midnight UTC of the chosen date, and the date reads the same in every time zone. A record keeps the time that it has until someone chooses another date. A date column never shows a time, so you don't need this method there.
 
 ## Hiding the seconds
 

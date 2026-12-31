@@ -52,8 +52,8 @@ func (l *Writer) Line(cells []string, protected []bool) []byte {
 }
 
 // Protect returns cell after a single quote when a spreadsheet would run it
-// as a formula: when it starts with =, +, -, @, a tab or a carriage return,
-// but a number such as -5 or +4.2.
+// as a formula, or when it has such a quote already.
+// conformance/vectors/csv-cells.json has the cases.
 func Protect(cell string) string {
 	if cell == "" {
 		return cell
@@ -65,10 +65,27 @@ func Protect(cell string) string {
 		}
 	case '=', '@', '\t', '\r':
 	default:
-		return cell
+		if !isProtected(cell) {
+			return cell
+		}
 	}
 
 	return "'" + cell
+}
+
+// Unprotect returns the cell that [Protect] wrote as cell.
+func Unprotect(cell string) string {
+	if isProtected(cell) {
+		return cell[1:]
+	}
+
+	return cell
+}
+
+func isProtected(cell string) bool {
+	text := strings.TrimLeft(cell, "'")
+
+	return text != "" && len(text) < len(cell) && strings.ContainsRune("=+-@\t\r\n", rune(text[0]))
 }
 
 func isNumber(text string) bool {

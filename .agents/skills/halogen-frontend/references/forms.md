@@ -42,6 +42,7 @@ The session owns both timers. A renderer passes `draftKey` and `autosave`, and d
 - **A draft** is the history entry's remembered state. Each write clones and encrypts the whole page, so one goes out `DRAFT_PAUSE` after the last change, before a visit (Inertia's `before`) and when the page becomes hidden (`visibilitychange`), never per keystroke.
 - **A page that lands** (`success`, `error`, `clientVisit`) carries the state that Inertia read before it, so the draft is kept or forgotten again.
 - **Back and forward** (`popstate`) drop the waiting write, since the browser already stands on the other page's entry.
+- **What the user types while a create runs** goes to the edit page that it opens, as a draft under that page's key. `passDraft` holds it from Inertia's `onBeforeUpdate`, since the form shows before its page has an entry to keep it in.
 - **A running save** forgets the draft, and a failed one, or one that the CSRF check refused, remembers it again. Passwords, uploads and the lists that hold them are never kept.
 - **The autosave** waits `delay` after the last change that isn't to a field of `except`, where a live form puts its shared documents. Neither the form as it opens nor a restored draft starts it, and a failed one waits for the next change or, when the network dropped it, for the browser to be back online. A save of the user's own takes the changes that wait for it, so it ends the wait.
 

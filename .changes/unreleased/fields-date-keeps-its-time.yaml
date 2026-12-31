@@ -1,0 +1,3 @@
+kind: Fixed
+body: In PHP, saving a form no longer sets the time of a date and time column to midnight when a picker shows its date alone.
+time: 2026-12-31T18:40:00+07:00

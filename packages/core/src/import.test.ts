@@ -23,6 +23,16 @@ describe('importHeaders', () => {
         expect(importHeaders(bytes('Email\nann@example.com'), {})).toEqual(['Email']);
     });
 
+    it('leaves out the quote that keeps a cell from running as a formula', () => {
+        expect(importHeaders(bytes("'@handle,\"'=1+1\",''-5,'t Hooft,'\n"), {})).toEqual([
+            '@handle',
+            '=1+1',
+            "'-5",
+            "'t Hooft",
+            "'",
+        ]);
+    });
+
     it('splits the header at the separator that it holds most outside quotes', () => {
         expect(importHeaders(bytes('E-mail;"First; name";Last name\nann@example.com;Ann;Tran'), {})).toEqual([
             'E-mail',

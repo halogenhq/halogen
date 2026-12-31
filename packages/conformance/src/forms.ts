@@ -1,4 +1,4 @@
-import { formDraftKey, type ContentLocale, type FormLocales } from '@halogenhq/core';
+import { formDraftKey, trackVisits, type ContentLocale, type FormLocales } from '@halogenhq/core';
 import { suggestEdits } from '@halogenhq/core/assistant-context';
 import { router } from '@inertiajs/core';
 import { screen, waitFor, within } from '@testing-library/dom';
@@ -729,6 +729,45 @@ export function runForms({ mount }: FormsOptions): void {
                 document.dispatchEvent(new CustomEvent('inertia:success', { detail: { page: {} } }));
                 await settle();
                 expect([await value('Title'), kept.get(key)]).toEqual(['Async', null]);
+            });
+
+            it('offers what a save of this tab changed too, once the user comes back to the page from before it', async () => {
+                const stop = trackVisits();
+                await announce('start', 'patch');
+                await announce('finish', 'patch');
+                window.dispatchEvent(new PopStateEvent('popstate', { state: { page: {} } }));
+                const draft = { version: null, values: { title: 'Async traits' } };
+                vi.mocked(router.restore).mockImplementation((name) =>
+                    name === formDraftKey('posts', '1') ? draft : undefined,
+                );
+                await form.show(fields, { record });
+                await find({ text: 'Restored unsaved changes' });
+                const { options } = form.visits.at(-1)!;
+                expect(options.only).toEqual(['record']);
+                options.onStart?.({} as never);
+                const saved = { ...record, title: 'Async in Rust', code: 'B2' };
+                await options.onSuccess?.({ props: { record: saved } } as never, {} as never);
+                await get('button', 'Review changes');
+                expect([await value('Title'), await value('Code')]).toEqual(['Async traits', 'B2']);
+                await form.audit();
+                stop();
+            });
+
+            it('goes on with what the user typed while a create ran in the edit page that it opens', async () => {
+                await form.show(fields);
+                await write('Title', 'Async');
+                const { options } = await form.save();
+                await write('Code', 'B2');
+                const saved = { id: 1, title: 'Async', code: '' };
+                const resource = { ...posts, form: { ...posts.form, components: fields } };
+                const page = { component: 'Halogen/Resources/Edit', props: { resource, record: saved } } as never;
+                options.onBeforeUpdate?.(page);
+                await form.clear();
+                await form.show(fields, { record: saved });
+                await find({ text: 'Restored unsaved changes' });
+                expect([await value('Title'), await value('Code'), isUnsaved()]).toEqual(['Async', 'B2', true]);
+                await options.onSuccess?.(page, {} as never);
+                options.onFinish?.({} as never);
             });
 
             it('derives a slug from the title of a draft without one, and keeps the slug that a draft holds', async () => {

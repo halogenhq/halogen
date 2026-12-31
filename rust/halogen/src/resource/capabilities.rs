@@ -876,9 +876,10 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Ok(Map::new())
     }
 
-    /// The key of the first record of `user`'s query scope whose column `column` holds `value`, which
-    /// an import's relationship column writes. None when no record matches, when `value` isn't one the
-    /// column holds, and when the model has no column `column`.
+    /// The key of the record of `user`'s query scope whose column `column` holds `value`, which an
+    /// import's relationship column writes. None when no record matches, when `value` isn't one the
+    /// column holds, and when the model has no column `column`. Several matches are an error, and the
+    /// row fails.
     fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
         let _ = (user, column, value);
         Box::pin(async { Ok(None) })

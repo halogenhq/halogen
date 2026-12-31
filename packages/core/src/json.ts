@@ -47,7 +47,27 @@ export type KeyValuePair = [key: string, value: string];
 /** @internal */
 export function keyValuePairs(value: unknown): KeyValuePair[] {
     const entries = Array.isArray(value) ? value.filter(isPair) : isObject(value) ? Object.entries(value) : [];
-    return entries.map(([key, text]) => [key, text == null ? '' : String(text)]);
+    return entries.map(([key, text]) => [key, pairText(text)]);
+}
+
+// Whether a pair holds a list or an object, which reads as its JSON and which no text edits.
+/** @internal */
+export function holdsNested(value: unknown): boolean {
+    const values = Array.isArray(value)
+        ? value.filter(isPair).map(([, held]) => held)
+        : isObject(value)
+          ? Object.values(value)
+          : [];
+    return values.some((held) => typeof held === 'object' && held !== null);
+}
+
+// What keeps each pair from being saved as it is typed: a key that another has too, or a text without a key.
+/** @internal */
+export function keyFaults(pairs: KeyValuePair[]): ('repeated' | 'missing' | null)[] {
+    return pairs.map(([key, text], index) => {
+        if (isBlankText(key)) return isBlankText(text) ? null : 'missing';
+        return pairs.some(([other], at) => at !== index && other === key) ? 'repeated' : null;
+    });
 }
 
 // The value of the pairs that have a key, each key once with its last pair's value, at its first pair's place: a list
@@ -56,6 +76,11 @@ export function keyValuePairs(value: unknown): KeyValuePair[] {
 export function keyValueOf(pairs: KeyValuePair[], ordered: boolean): KeyValuePair[] | Record<string, string> {
     const kept = new Map(pairs.filter(([key]) => !isBlankText(key)));
     return ordered ? [...kept] : Object.fromEntries(kept);
+}
+
+function pairText(value: unknown): string {
+    if (value === null || value === undefined) return '';
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
 function isPair(item: unknown): item is [string, unknown] {

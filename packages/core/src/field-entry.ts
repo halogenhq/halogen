@@ -48,7 +48,10 @@ export function entryOf(component: PresentedField, value: unknown, optionLabel?:
         case 'TagsInput':
             return text({ badge: true });
         case 'DateTimePicker':
-            return text({ format: component.withoutTime ? 'date' : 'dateTime', timezone: component.timezone });
+            // A day is the one that the moment behind it has in UTC, as its picker shows it.
+            return component.withoutTime
+                ? text({ format: 'date', timezone: 'UTC' })
+                : text({ format: 'dateTime', timezone: component.timezone });
         case 'TimePicker':
             return text({ format: 'time' });
         case 'ColorPicker':

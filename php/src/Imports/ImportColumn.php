@@ -122,7 +122,7 @@ final class ImportColumn
         return $this;
     }
 
-    /** Keeps the cells out of the file of the rows that failed. */
+    /** Leaves the column out of the file of the rows that failed. */
     public function sensitive(): self
     {
         $this->isSensitive = true;
