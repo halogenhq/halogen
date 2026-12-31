@@ -2,6 +2,32 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.1] - 2027-01-01
+
+### Security
+
+- **Laravel PHP:** For Excel files, install OpenSpout 5.21, which reads a [crafted number format](https://github.com/openspout/openspout/security/advisories/GHSA-2fvc-2hc6-3v92) without taking minutes.
+
+### Fixed
+
+- In PHP, saving a form no longer sets the time of a date and time column to midnight when a picker shows its date alone.
+- A chart that spans the end of a leap year loads in every time zone in Go. Halogen needs Go 1.27.5, which corrects its time zones.
+- A page without an infolist shows the same day as the form for a picker without its time, in every time zone.
+- A number cell of a table reads what is typed in the page's language, and the server refuses text that isn't a number, which emptied the cell before.
+- The panel doesn't send a new record again by itself after the server's answer was lost, and says to check whether it was saved.
+- A save waits for a live field whose request failed, instead of storing the values that its answer would have changed.
+- An import goes on when the database refuses a row or a hook fails, and gives that row back in the file of failed rows.
+- The file of an import's failed rows goes back in as it is: a value such as `=1+1` comes back without its protecting quote, and a private column and the old reasons are left out.
+- An import fails a row that several records match, by the column that finds its record or by the title of a related one, instead of taking the first.
+- In PHP, a key and value field saves pairs that hold a number, a boolean or null, which it refused, and shows pairs that hold a list or an object without letting anyone change them.
+- Two quick changes of a list both count, such as a filter and a search, where the second one dropped the first on a slow connection.
+- A key and value field says on a row that its key is missing or repeats another one's, since that row isn't saved.
+- A file goes to the item that it was chosen for when the items of a repeater move or go while it uploads, and a wizard's step shows its uploads again when the user returns to it.
+- The panel starts behind Cloudflare's Rocket Loader ([#1546](https://github.com/halogenhq/halogen/issues/1546)).
+- A record on a card in a chat shows the same day as its form for a picker without its time, in every time zone.
+
+[0.10.1]: https://github.com/halogenhq/halogen/compare/v0.10.0...v0.10.1
+
 ## [0.10.0] - 2026-12-31
 
 Upgrade to 0.10 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-10), [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-10) and [PHP](https://halogenhq.dev/php/docs/0.x/prologue/upgrade/0-10). It runs on Laravel 0.7 in Rust and Go, as 0.9 does, and on Laravel 13.49 or later in PHP.

@@ -1,3 +1,0 @@
-kind: Fixed
-body: A record on a card in a chat shows the same day as its form for a picker without its time, in every time zone.
-time: 2026-12-31T22:50:00+07:00
