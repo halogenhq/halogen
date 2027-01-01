@@ -8,8 +8,6 @@ import (
 	"io"
 	"reflect"
 
-	"go.laravel.com/web"
-
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -23,7 +21,7 @@ type Result struct {
 	notifier     Notification
 	redirect     string
 	leads        bind.Leads
-	download     *web.Response
+	download     *bind.File
 	partial      *bind.Partial
 	data         jsontext.Value
 	dataErr      error
@@ -69,11 +67,11 @@ func None() *Result {
 // Download returns a run's result that answers with the file name, which
 // write writes as the browser saves it, such as a statement streamed from
 // the records it reads, while the page stays. Only an action whose Definition
-// sets Downloads answers with one: the panel fails the run of any other
-// with a 500. A download shows no toast. An action that finds nothing to
+// sets Downloads or Openable answers with one: the panel fails the run of any
+// other with a 500. A download shows no toast. An action that finds nothing to
 // put in its file returns a toast in its place.
 func Download(name string, write func(w io.Writer) error) *Result {
-	return &Result{download: web.StreamDownload(name, write)}
+	return &Result{download: &bind.File{Name: name, Write: write}}
 }
 
 // Partial returns the result of a run that did part of its work: the

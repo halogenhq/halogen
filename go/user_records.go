@@ -572,7 +572,8 @@ type RunResult struct {
 // It fails with a 404 when no action of that name runs on target, and with a
 // [StaleRecordError], before it runs on any record, when one isn't at its
 // version. Only the panel's pages run an action that asks for a password or
-// downloads a file, which is a 423 and a 406 here.
+// answers with a file, which is a 423 and a 406 here. One on the queue leaves
+// its file in the user's notifications.
 func (u *UserRecords) Run(ctx context.Context, name string, target RunTarget, input map[string]any) (*RunResult, error) {
 	r, run, ready, err := u.ready(ctx, name, target, input, false)
 	if err != nil {

@@ -24,7 +24,7 @@ mod text_entry;
 
 pub use code_entry::CodeEntry;
 pub use color_entry::ColorEntry;
-pub use file_entry::FileEntry;
+pub use file_entry::{EntryFile, FileEntry};
 pub use icon_entry::IconEntry;
 pub use image_entry::ImageEntry;
 pub use infolist::{Infolist, InfolistAccess, InfolistComponent};

@@ -41,6 +41,22 @@ A file upload gives each file a random name. If yours [keeps the original names]
 
 The file also has this name when someone downloads it.
 
+## Loading files from elsewhere [#loaded]
+
+A product's certificates may be in a directory or a table of their own, and not in one of the product's fields. You may list them using :rust[`FileEntry::loaded`]:go[`entries.NewLoadedFileEntry`]:php[`FileEntry::loaded`]. :rust[Give the entry a name, a function that returns the key to look up and one that loads the files:]:go[Give the entry a name, a function that returns the key to look up and one that loads the files:]:php[Give the entry a name and a function that loads the files:]
+
+::include[../../rust/examples/shop/docs/infolists/src/file_entry.rs#infolists/file-entry/loaded]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/file-entry/admin/certificates.go#infolists/file-entry/loaded]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/infolists/file-entry.php#infolists/file-entry/loaded]{meta='title="app/Admin/ProductResource.php"'}
+
+::include[../../php/examples/shop/docs/app/Infolists/FileEntry/Certificates.php#infolists/file-entry/loaded]{meta='title="app/Admin/Certificates.php"'}
+
+An :rust[`EntryFile`]:go[`EntryFile`]:php[`EntryFile`] holds the path on the entry's disk and the name that your team sees. Without a name, the entry shows the last part of the path. The files appear in the order that you return them.
+
+If the answer leaves the :rust[key]:go[key]:php[record] out, the entry shows its placeholder.
+
 ## Opening a file
 
 Images, PDFs, audio and video open in a viewer over the page. In the viewer, your team may zoom an image, walk through the files with the arrow keys, download the file or open it in another tab. When they close it, they're back where they were.
@@ -109,5 +125,6 @@ A file entry also has the [methods that entries share](entries.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Files | `FileEntry::new` | `NewFileEntry` | `FileEntry::make` | List one file or several. |
+| Files from elsewhere | `FileEntry::loaded`, `EntryFile::new`, `name` | `NewLoadedFileEntry`, `EntryFile` | `FileEntry::loaded`, `new EntryFile` | List the files that your function returns. |
 | Storage | `disk`, `visibility` | `Disk`, `Visibility` | `disk`, `visibility` | Choose a disk and public or signed URLs. |
 | Names | `file_names` | `FileNames` | `fileNames` | Show the names that the files had when they were uploaded. |
