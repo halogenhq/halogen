@@ -45,6 +45,19 @@ describe('FormRenderer', () => {
         expect(control.getAttribute('aria-describedby')).toContain(helper.id);
     });
 
+    it('draws toggle buttons with the form, whose rows would push the fields under them as their code came', () => {
+        renderForm([
+            {
+                component: 'ToggleButtons',
+                name: 'status',
+                label: 'Status',
+                required: false,
+                options: [{ value: 'draft', label: 'Draft' }],
+            },
+        ] as Component[]);
+        expect(screen.getByText('Draft')).toBeTruthy();
+    });
+
     it("keeps the focus on the field it is told to focus through the page's initial navigate", async () => {
         const schema = [
             { component: 'TextInput', name: 'email', label: 'Email', required: false, autofocus: true },

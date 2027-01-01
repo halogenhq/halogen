@@ -3,7 +3,8 @@
 // create runs goes on in the edit page that it opens; the Staff form's draft never keeps a password. Offline, a banner
 // says so, a click in the sidebar toasts with Retry, and a save keeps the form, says beside its buttons that nothing was
 // saved, and goes once the browser is back online. A create whose answer the network loses after the server saved it
-// doesn't go again by itself. An optimistic write that the network drops, an editable cell's or an action's, rolls its
+// doesn't go again by itself. Where a proxy answers in the server's place, a click and a save say the same as when no
+// answer comes, and the proxy's page shows nowhere. An optimistic write that the network drops, an editable cell's or an action's, rolls its
 // row back under a toast. It creates a staff member and a pending comment named for the run, and four posts, which it
 // deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
@@ -190,6 +191,39 @@ test("a create whose answer is lost isn't sent again by itself", async ({ page, 
     expect(creates).toBe(1);
     const link = await rows.getByRole('link').first().getAttribute('href');
     await page.goto(`/admin/forge/posts/${/posts\/(\d+)/.exec(link!)![1]}/edit`);
+    await deletePost(page);
+});
+
+test("a proxy's error page reads as a server that didn't answer", async ({ page, errors, run }) => {
+    errors.allow(/502/);
+    const edit = await createPost(page, `Gateway ${run}`);
+    await page.goto(edit);
+    await page.waitForLoadState('networkidle');
+    await page.route('**/admin/forge/**', (route) =>
+        route.request().headers()['x-inertia']
+            ? route.fulfill({
+                  status: 502,
+                  contentType: 'text/html',
+                  body: '<html><body><h1>502 Bad Gateway</h1></body></html>',
+              })
+            : route.continue(),
+    );
+    await sidebarLink(page, 'Categories').click();
+    const failed = toast(page, "The page couldn't load.");
+    await expect(failed, 'a click toasts').toBeVisible();
+    await expect(failed.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+    await title(page).fill(`Gateway ${run}, saved later`);
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    const unanswered = page.getByRole('alert').filter({ hasText: "The server didn't answer." });
+    await expect(unanswered, 'a save says that no answer came').toBeInViewport();
+    await expect(title(page), 'and keeps the form').toHaveValue(`Gateway ${run}, saved later`);
+    await expect(page.locator('iframe'), "the proxy's page opens in no frame").toHaveCount(0);
+
+    await page.unroute('**/admin/forge/**');
+    await unanswered.getByRole('button', { name: 'Try again' }).click();
+    await page.getByText('Post saved').first().waitFor();
+    await expect(unanswered).toHaveCount(0);
     await deletePost(page);
 });
 

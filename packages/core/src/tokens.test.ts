@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { parse, rgb, wcagContrast, type Rgb } from 'culori';
 import { describe, expect, it } from 'vitest';
 import contrastRules from '../css/contrast.json';
@@ -90,6 +91,38 @@ describe("a card under Claude's variables", () => {
                 expect(measured, `${foreground} on ${background}`).toBeGreaterThanOrEqual(ratio);
             }
         }
+    });
+});
+
+describe('the dark sidebar of the Themes page', () => {
+    it("reads as well as Halogen's own, with its counts and its logo's ground", () => {
+        const page = readFileSync(new URL('../../../docs/customization/themes.md', import.meta.url), 'utf8');
+        const sample = page.split('```').find((fence) => fence.startsWith('css') && fence.includes('--sidebar: '))!;
+        const own = [...declarations(sample, ':root'), ...declarations(sample, '[data-halogen-sidebar]')];
+        // No part of the sidebar draws these two.
+        const unused = ['gray-text', 'control'];
+        for (const mode of [light, dark]) {
+            const theme = new Map([...mode, ...own]);
+            for (const { ratio, opacity = 1, pairs } of rules) {
+                for (const [foreground, surface] of pairs) {
+                    if (!surface.startsWith('sidebar') || unused.includes(foreground)) continue;
+                    const measured = translucentContrast(theme, foreground, opacity, surface);
+                    expect(measured, `${foreground} on ${surface}`).toBeGreaterThanOrEqual(ratio);
+                }
+            }
+            for (const count of ['destructive', 'success-text', 'warning-text', 'info-text']) {
+                expect(contrast(theme, count, 'sidebar-accent'), `${count} on a link`).toBeGreaterThanOrEqual(4.5);
+            }
+        }
+    });
+});
+
+describe('a part of a light page in dark mode', () => {
+    it('has each token that comes from another, which a part would inherit with its light value', () => {
+        const own = declarations(css, '.dark');
+        const derived = [...light].filter(([, value]) => own.has(/^var\((--[\w-]+)\)$/.exec(value)?.[1] ?? ''));
+        expect(derived.length).toBeGreaterThan(0);
+        expect(derived.map(([token]) => token).filter((token) => !own.has(token))).toEqual([]);
     });
 });
 
