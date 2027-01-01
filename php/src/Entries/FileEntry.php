@@ -91,6 +91,7 @@ final class FileEntry extends Entry
      */
     public function loadedOf(Model $record): array
     {
+        /** @var iterable<EntryFile>|null $files */
         $files = $this->column instanceof Computed ? ($this->column->state)($record) : null;
 
         return is_iterable($files) ? array_map(fn (EntryFile $file): EntryFile => $file, iterator_to_array($files, false)) : [];
