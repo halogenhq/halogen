@@ -182,7 +182,7 @@ func (p *Plugin[U]) deliveriesResource() *halogen.Resource[Delivery, U] {
 					EnumColors(deliveryStatuses...),
 				entries.NewTextEntry(&d.CreatedAt).Label("Time").DateTime(),
 				entries.NewTextEntry(&d.ID).Label("Delivery ID").Copyable(),
-				entries.NewCodeEntry(&d.Payload).Label("Sent").Language(schema.LanguageJSON).Copyable().ColumnSpanFull(),
+				entries.NewCodeEntry(&d.Payload).Label("Body").Language(schema.LanguageJSON).Copyable().ColumnSpanFull(),
 				entries.NewRelationshipRepeatableEntry(&d.Tries).
 					Label("Attempts").
 					Placeholder("None yet").

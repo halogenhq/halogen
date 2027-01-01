@@ -122,7 +122,7 @@ final class DeliveryResource extends Resource
             TextEntry::enum($delivery->status)->label(__('Status'))->badge(),
             TextEntry::make($delivery->created_at)->label(__('Time'))->dateTime(),
             TextEntry::make($delivery->id)->label(__('Delivery ID'))->copyable(),
-            CodeEntry::make($delivery->payload)->label(__('Sent'))->language(Language::Json)->copyable()->columnSpanFull(),
+            CodeEntry::make($delivery->payload)->label(__('Body'))->language(Language::Json)->copyable()->columnSpanFull(),
             RepeatableEntry::relationship($delivery->tries)->label(__('Attempts'))->placeholder(__('None yet'))
                 ->schema(DeliveryAttempt::class, fn (Columns $attempt): array => [
                     TextEntry::make($attempt->number),

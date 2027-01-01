@@ -265,7 +265,7 @@ impl<U: WebhooksUser> halogen::ResourceHooks for DeliveryResource<U> {
             TextEntry::new(Delivery::created_at).label("Time").date_time(),
             TextEntry::new(Delivery::id).label("Delivery ID").copyable(),
             CodeEntry::new(Delivery::payload)
-                .label("Sent")
+                .label("Body")
                 .language(Language::Json)
                 .copyable()
                 .column_span_full(),
