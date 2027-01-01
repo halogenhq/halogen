@@ -318,7 +318,7 @@ func TestAnImageThatTheWriterAttachesIsTheEditorsToSaveAndSettlesInTheDraft(t *t
 	// Minh saves the article from his own session, the diagram's token in
 	// it.
 	save := func(browser *webtest.Client, image string) {
-		browser.WithoutRedirects().PatchJSON(pageOf(post), map[string]any{
+		browser.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(pageOf(post), map[string]any{
 			"title":   post.Title,
 			"content": `<p>Begin small.</p><img alt="The pipeline" data-id="` + image + `">`,
 		}).AssertRedirectContains(pageOf(post))

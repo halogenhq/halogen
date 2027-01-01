@@ -132,7 +132,7 @@ func TestTheStreamKeyNeverReachesTheBrowser(t *testing.T) {
 
 	events := eventtest.New(client)
 	update := func(key string) {
-		moderator.WithoutRedirects().PatchJSON(meetupURL(live), input("Live", map[string]any{
+		moderator.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(meetupURL(live), input("Live", map[string]any{
 			"online": true, "stream_url": "https://live.theforge.example/live", "stream_key": key,
 		})).AssertRedirect(meetupURL(live) + "/edit")
 	}

@@ -160,7 +160,7 @@ func desksTimeline(browser *webtest.Client, path string) []schema.ActivityEntry 
 // saveSecrets saves values beside the venue that the edit page holds.
 func saveSecrets(browser *webtest.Client, path string, values map[string]any) {
 	values["venue"] = browser.Get(path + "/edit").AssertOK().Prop[map[string]any]("record")["venue"]
-	browser.PatchJSON(path, values).AssertFound()
+	browser.WithHeader("If-Match", "*").PatchJSON(path, values).AssertFound()
 }
 
 func TestWhatASaveTellsOfAPasswordIsThatItChanged(t *testing.T) {
@@ -412,7 +412,7 @@ func TestASaveKeepsThePasswordThatAnItemLeavesBlank(t *testing.T) {
 	// An item without its key, or with one of an item that changed since, loses its password only once it says so.
 	venue := browser.Get(path + "/edit").AssertOK().Prop[map[string]any]("record")["venue"]
 	save := func(items ...any) *webtest.Response {
-		return browser.PatchJSON(path, map[string]any{"title": "Lost", "venue": venue, "speakers": items})
+		return browser.WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": "Lost", "venue": venue, "speakers": items})
 	}
 	save(map[string]any{"name": "Mai"}).AssertInvalid("speakers")
 	save(map[string]any{"name": "Mai", "email": nil, "_key": "another"}).AssertInvalid("speakers")

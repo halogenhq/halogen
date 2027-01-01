@@ -94,7 +94,7 @@ func TestAViewerBooksNoVenueFromTheMeetup(t *testing.T) {
 		t.Error("the viewer booked a venue")
 	}
 	viewer.WithoutRedirects().From("/admin/forge/meetups").
-		PatchJSON("/admin/forge/meetups/fields/venue_id/option-form/"+itoa(loft.ID), venue("Elsewhere", "Huế", nil)).
+		WithHeader("If-Match", "*").PatchJSON("/admin/forge/meetups/fields/venue_id/option-form/"+itoa(loft.ID), venue("Elsewhere", "Huế", nil)).
 		AssertRedirect("/admin/forge/meetups")
 	if name := venueNamed(t, client, "The Forge Loft").Name; name != "The Forge Loft" {
 		t.Errorf("the viewer renamed the venue %s", name)
@@ -137,7 +137,7 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 	reordered := [][2]string{{"Door code", "2468#"}, {"Wi-Fi", "Hall-Guest"}}
 	edit := "/admin/forge/venues/" + itoa(hall.ID)
 	organiser.WithoutRedirects().From(edit+"/edit").
-		PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{"details": reordered})).
+		WithHeader("If-Match", "*").PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{"details": reordered})).
 		AssertFound()
 	if got := venueNamed(t, client, "Hue Hall").Details.V; !slices.Equal(got, reordered) {
 		t.Errorf("the reordered details are %v", got)
@@ -155,7 +155,7 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 		"capacity":     0,
 	} {
 		organiser.WithHeader("Accept", "application/json").
-			PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{field: value})).
+			WithHeader("If-Match", "*").PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{field: value})).
 			AssertUnprocessable().
 			AssertInvalid(field)
 	}
@@ -163,7 +163,7 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 	// shows its error.
 	for _, details := range []any{[][]any{{"Floor", 2}}, [][]string{{"Floor"}}, map[string]string{"Floor": "2"}} {
 		organiser.WithHeader("Accept", "application/json").
-			PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{"details": details})).
+			WithHeader("If-Match", "*").PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{"details": details})).
 			AssertUnprocessable().
 			AssertInvalid("details").
 			AssertValid("details.0.0", "details.0.1")

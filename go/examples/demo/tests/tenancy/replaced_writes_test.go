@@ -70,12 +70,12 @@ func TestAReplacedSaveWritesInsideTheTitleAndAReplacedDeleteKeepsTheRow(t *testi
 		return found
 	}
 
-	admin.PatchJSON(at, map[string]any{"name": "Linkers", "handle": "compilers"}).AssertFound()
+	admin.WithHeader("If-Match", "*").PatchJSON(at, map[string]any{"name": "Linkers", "handle": "compilers"}).AssertFound()
 	if got := stored(); got.Name != "Linkers" || got.Handle != "renamed" {
 		t.Errorf("the replaced save stored %q with the handle %q", got.Name, got.Handle)
 	}
 
-	admin.PatchJSON(at, map[string]any{"name": "hand over", "handle": "compilers"}).AssertFound()
+	admin.WithHeader("If-Match", "*").PatchJSON(at, map[string]any{"name": "hand over", "handle": "compilers"}).AssertFound()
 	if got := stored(); got.Name != "Linkers" || got.PublicationID == anvil {
 		t.Errorf("a save that gave the tag to another title stored %q under the title %d", got.Name, got.PublicationID)
 	}

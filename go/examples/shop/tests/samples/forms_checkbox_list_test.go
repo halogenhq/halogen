@@ -72,7 +72,7 @@ func TestARelatedCheckboxListOffersTheRecordsOptionsAndKeepsTheSaveToThem(t *tes
 			AssertOK().JSON[schema.CheckboxListOptions]()
 	}
 	save := func(name string, slugs ...string) *webtest.Response {
-		return client.ActingAs(&staff).PatchJSON("/admin/products/"+product.Slug, map[string]any{"name": name, "tag_slugs": slugs})
+		return client.ActingAs(&staff).WithHeader("If-Match", "*").PatchJSON("/admin/products/"+product.Slug, map[string]any{"name": name, "tag_slugs": slugs})
 	}
 
 	if got := options(&staff); len(got.Options) != 2 || !slices.Equal(got.DisabledOptions, []string{"sale"}) {

@@ -118,7 +118,7 @@ func TestTheTrashKeepsACommentsScreenshotsUntilItIsEmptied(t *testing.T) {
 			AssertOK().
 			JSON[map[string]string]()["token"]
 		comment := client.Find[models.Comment](key)
-		admin.From(queue).WithoutRedirects().PatchJSON(fmt.Sprintf("%s/%v", queue, key), map[string]any{
+		admin.From(queue).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(fmt.Sprintf("%s/%v", queue, key), map[string]any{
 			"post_id": comment.PostID, "author_name": comment.AuthorName, "author_email": comment.AuthorEmail, "status": comment.Status,
 			"body": "It panics here:\n\n![The panic](" + token + ")", "lock_version": comment.LockVersion,
 		}).AssertFound()

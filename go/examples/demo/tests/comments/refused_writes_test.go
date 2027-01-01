@@ -89,10 +89,10 @@ func TestAWriteThatAnIndexRefusesSaysThatAnotherRecordHasTheValues(t *testing.T)
 		return browser.PostJSON(list, reader(comments[0].PostID, "grace", "ada@example.com"))
 	})
 	refuses("edit", func(browser *webtest.Client) *webtest.Response {
-		return browser.PatchJSON(linus, reader(comments[0].PostID, "linus", "ada@example.com"))
+		return browser.WithHeader("If-Match", "*").PatchJSON(linus, reader(comments[0].PostID, "linus", "ada@example.com"))
 	})
 	refuses("cell", func(browser *webtest.Client) *webtest.Response {
-		return browser.PatchJSON(linus+"/columns/author_email", map[string]any{"value": "ada@example.com"})
+		return browser.WithHeader("If-Match", "*").PatchJSON(linus+"/columns/author_email", map[string]any{"value": "ada@example.com"})
 	})
 }
 

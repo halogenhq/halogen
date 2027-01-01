@@ -99,7 +99,7 @@ func reindexed(t *testing.T, client *laraveltest.Client) (*models.Publication, *
 	path := fmt.Sprintf("/admin/forge/posts/%d", post.ID)
 
 	return forge, post, func(title string) {
-		editor.From(path+"/edit").WithoutRedirects().PatchJSON(path, map[string]any{"title": title}).AssertFound()
+		editor.From(path+"/edit").WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": title}).AssertFound()
 	}
 }
 

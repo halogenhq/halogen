@@ -87,8 +87,8 @@ func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
 	rename := func(user *models.User) string { return "/press/forge/roster/" + strconv.FormatInt(user.ID, 10) }
 
 	// The Anvil's Mai Tran leaves the name free at The Forge.
-	admin.PatchJSON(rename(first), map[string]any{"name": "Mai Tran"}).AssertFound()
-	admin.PatchJSON(rename(second), map[string]any{"name": "Mai Tran"}).
+	admin.WithHeader("If-Match", "*").PatchJSON(rename(first), map[string]any{"name": "Mai Tran"}).AssertFound()
+	admin.WithHeader("If-Match", "*").PatchJSON(rename(second), map[string]any{"name": "Mai Tran"}).
 		AssertUnprocessable().
 		AssertInvalid("name")
 }
