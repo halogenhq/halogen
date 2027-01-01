@@ -192,6 +192,8 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
 
 If the version is out of date, the answer is a `412` with the current version, and with the current record if the token may read it. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
 
+Some proxies and CDNs change the `ETag` when they compress an answer: `"x"` becomes `W/"x"` or `"x-gzip"`. Halogen doesn't accept such a version, so your script gets a `412` for a record that nobody changed. If this happens, turn off compression for the API's path in your proxy, or send `Accept-Encoding: identity` when you read the record.
+
 :::rust
 If the items of a JSON list have a password, the answer leaves it out and gives each item a `_key`. To keep the passwords, send the list back with the keys. To clear one, send the item without its key and with `null` as the password. A list that would lose a password by mistake answers with a `422`.
 :::

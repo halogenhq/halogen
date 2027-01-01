@@ -219,7 +219,7 @@ This example only shows the check. Its handler doesn't refund anything.
 
 The user sees "The order has changed. Reload and try again." and may look again. A [bulk action](bulk-actions.md) skips orders that have changed and continues with the others.
 
-The panel sends the version for you. A request from your own code that leaves it out isn't checked. See [checking a version in an action](../resources/editing-records.md#checking-a-version-in-an-action) for more.
+The panel sends the version for you. A request from your own code must [send it too](../resources/editing-records.md#saving-from-your-own-code), or Halogen refuses it.
 
 ## Offering undo [#undo]
 

@@ -254,7 +254,6 @@ These messages are about saving related records in the same form:
 | `unique rule` … `needs a table` | Name the table and column to check, with `UniqueIn`. |
 | `record page` … `unique rule` | Do the same for a page of one record. |
 | `action's modal` … `unique rule` | Do the same for a field in a modal. |
-| `under the name of its field` … `version` | Rename the field. The page uses this name to notice other people's changes. |
 | `has no SubmitFunc` | Add the function that saves the page, or remove the version. |
 | `can't open a modal from` | Remove the option forms and the table of the select. A page and a filter can't open them. |
 | `can't open an option form` | Do the same for an action of a page, a dashboard or the user menu. |
@@ -337,7 +336,7 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 | `doesn't compile` … `missing closing ]` | Close the bracket, as in `Regex("^[A-Z]+$")`. |
 | `keeps its files' names in` | Add a hidden field for the column that you gave to `StoreFileNamesIn`. |
 | `RulesFunc checks` … `no field of its form writes` | Add the field to the form, or remove its rule. |
-| `has a field named version` | Rename the field. The form uses this name to [notice conflicts](../resources/editing-records.md#stale-saves). |
+| `the column that its Version names` | Remove the field from the form. Halogen [counts the saves](../resources/editing-records.md#counting-saves) in this column. |
 | `editor is collaborative, and the panel keeps no drafts` | Run `halogen:install --collaboration`, then add `CollaborationDrafts` to the panel. |
 | `the save button` … `sets nothing` | Give the [save button](../resources/drafts-and-publishing.md) a field with `Set`. |
 | `the save button` … `which the form has no field for` | Add the field to the form. If your team shouldn't see it, use `NewHidden`. |
