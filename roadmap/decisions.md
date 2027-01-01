@@ -591,7 +591,7 @@ Why: Flutter's federated plugins break where their versions differ, and Tauri fa
 
 - **A curated index.** `halogenhq/plugins` has a folder for each listing and each author, checked against JSON Schemas. A listing declares only what no registry or check can answer.
 - **Four types:** a plugin, a theme, an icon set and a kit, which is a starter application. Each may be free or paid.
-- **The author's own images,** to one spec, in light and dark. Nothing shoots a listing for its author.
+- **The author's own images:** at least one desktop screenshot, 1440 pixels wide or more. A cover and dark variants are optional, but a theme shows its screenshots in both modes. Nothing shoots a listing for its author.
 - **CI checks, and the maintainer merges.** The checks prove the files, the images, the packages, their owner, the versions, the licence and the public docs. The maintainer looks that a listing is truthful and no spam or impersonation. The look doesn't read the code, and nothing on the listing says that it did.
 - **Numbers come from the registries,** with the day that they were read.
 - **Compatibility comes from the directory's own runs,** never the plugin's CI, on each Halogen release that the listing allows. A paid listing whose packages aren't public shows "Not checked".
