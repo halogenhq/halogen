@@ -319,6 +319,30 @@ test("a tall table's toolbar stays in the window, on the rows that the cursor is
     }
 });
 
+test("a table's toolbar goes with its table, before it reaches the page's header", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 844 });
+    const { editor, cells, toolbar } = await writeTable(page, 3);
+    await editor.getByRole('paragraph').last().click();
+    for (let line = 0; line < 30; line++) await page.keyboard.press('Enter');
+    await cells.first().click();
+    await expect(toolbar).toBeVisible();
+    const main = page.getByRole('toolbar', { name: 'Formatting of Content' });
+    const table = editor.locator('tbody');
+    const scrollTo = async (bottom: number) => {
+        const line = await box(main);
+        const { y, height } = await box(table);
+        await page.mouse.wheel(0, y + height - (line.y + line.height) - bottom);
+    };
+    await expect(async () => {
+        await scrollTo(-40);
+        await expect(toolbar).toBeHidden({ timeout: 500 });
+    }).toPass();
+    await expect(async () => {
+        await scrollTo(200);
+        await expect(toolbar).toBeVisible({ timeout: 500 });
+    }).toPass();
+});
+
 // The parts of a page whose code comes after it, each in its place from the start.
 for (const { name, url, parts, stays } of [
     {
