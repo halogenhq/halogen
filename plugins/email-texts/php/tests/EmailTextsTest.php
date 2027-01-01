@@ -295,7 +295,8 @@ final class EmailTextsTest extends TestCase
         $anvil = Team::query()->create(['name' => 'The Anvil']);
         $this->leave('en', 'Everyone\'s', self::body('Everyone\'s'));
         $texts = $this->panel('teams', $forge)->resource(OrderShippedTextResource::class);
-        $texts->show('en')->assertProp('record.subject', 'Everyone\'s')->assertProp('record.state', 'default');
+        $texts->show('en')->assertProp('record.state', 'default');
+        $texts->edit('en')->assertProp('record.subject', 'Everyone\'s');
 
         $texts->update('en', ['subject' => 'The Forge\'s', 'body' => self::body('The Forge\'s')])->assertSaved();
 
