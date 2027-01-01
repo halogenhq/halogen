@@ -193,7 +193,7 @@ func (p *Plugin[U]) endpointsResource(deliveries *halogen.Resource[Delivery, U])
 		PluralModelLabel("webhooks").
 		NavigationLabel("Webhooks").
 		NavigationIcon(schema.IconWebhook).
-		NavigationSort(1).
+		NavigationSort(7).
 		NavigationBadgeFunc(failingBadge[U]).
 		RecordTitleAttribute(func(e *Endpoint) *string { return &e.Name }).
 		WithoutTenantScope().

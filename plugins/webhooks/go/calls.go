@@ -251,7 +251,7 @@ func (p *Plugin[U]) receivedCallsResource() *halogen.StoreResource[ReceivedCall,
 		PluralModelLabel("received calls").
 		NavigationLabel("Received calls").
 		NavigationIcon(schema.IconInbox).
-		NavigationSort(3).
+		NavigationSort(9).
 		RecordTitleAttribute(func(c *ReceivedCall) *string { return &c.Sender }).
 		WithoutCreatePage().
 		WithoutEditPage().

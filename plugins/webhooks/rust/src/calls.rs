@@ -240,7 +240,7 @@ impl<U: WebhooksUser> RecordStore<U> for ReceivedCalls {
     navigation_label = "Received calls",
     record_title_attribute = ReceivedCall::sender,
     navigation_icon = Icon::Inbox,
-    navigation_sort = 3,
+    navigation_sort = 9,
     without_create_page,
     without_edit_page
 )]

@@ -149,7 +149,7 @@ async fn check_url(data: &FormData<Endpoint>) -> laravel::Result<()> {
     navigation_label = "Webhooks",
     record_title_attribute = Endpoint::name,
     navigation_icon = Icon::Webhook,
-    navigation_sort = 1,
+    navigation_sort = 7,
     without_tenant_scope
 )]
 impl<U: WebhooksUser> halogen::ResourceHooks for EndpointResource<U> {

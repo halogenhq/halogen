@@ -151,7 +151,7 @@ fn event_filter<U: WebhooksUser>() -> SelectFilter<Delivery, String> {
     plural_model_label = "deliveries",
     navigation_label = "Deliveries",
     navigation_icon = Icon::Send,
-    navigation_sort = 2,
+    navigation_sort = 8,
     without_create_page,
     without_edit_page,
     without_tenant_scope

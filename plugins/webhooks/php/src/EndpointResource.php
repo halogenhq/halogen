@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** @extends \Halogen\Resource<Endpoint> */
-#[Navigation(icon: Icon::Webhook, sort: 1)]
+#[Navigation(icon: Icon::Webhook, sort: 7)]
 #[Slug('webhooks')]
 final class EndpointResource extends Resource implements HasNavigationBadge
 {

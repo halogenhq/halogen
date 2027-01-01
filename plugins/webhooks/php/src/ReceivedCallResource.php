@@ -24,7 +24,7 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<ReceivedCall> */
-#[Navigation(icon: Icon::Inbox, sort: 3)]
+#[Navigation(icon: Icon::Inbox, sort: 9)]
 #[Slug('received-webhooks')]
 final class ReceivedCallResource extends Resource
 {

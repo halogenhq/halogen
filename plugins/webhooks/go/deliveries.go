@@ -113,7 +113,7 @@ func (p *Plugin[U]) deliveriesResource() *halogen.Resource[Delivery, U] {
 		PluralModelLabel("deliveries").
 		NavigationLabel("Deliveries").
 		NavigationIcon(schema.IconSend).
-		NavigationSort(2).
+		NavigationSort(8).
 		RecordTitleFunc(func(ctx context.Context, d *Delivery) string {
 			if label := p.settings.labelOf(ctx, d.Event); label != "" {
 				return label

@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Delivery> */
-#[Navigation(icon: Icon::Send, sort: 2)]
+#[Navigation(icon: Icon::Send, sort: 8)]
 #[Slug('webhook-deliveries')]
 final class DeliveryResource extends Resource
 {
