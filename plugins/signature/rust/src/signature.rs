@@ -307,8 +307,9 @@ impl<M: Model> Signature<M> {
     }
 }
 
+// Whether the request comes from the panel's own pages, where a user may act as another.
 fn is_panel() -> bool {
-    Origin::current() == Origin::Panel
+    matches!(Origin::current(), Origin::Panel | Origin::Impersonation { .. })
 }
 
 fn refused(field: &str, problem: String) -> laravel::Error {

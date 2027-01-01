@@ -25,6 +25,7 @@ final class AdminPanelProvider extends PanelProvider
             ->accessFor('open-admin')
             ->localeUsing(fn (): string => app()->getLocale())
             ->timezone('Asia/Ho_Chi_Minh')
+            ->impersonation()
             ->activityLog()
             ->accessTokens()
             ->mcp(Mcp::make())

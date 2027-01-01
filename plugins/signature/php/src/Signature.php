@@ -19,6 +19,7 @@ use Halogen\RelatedValues\FileRules;
 use Halogen\RelatedValues\RelatedValue;
 use Halogen\RelatedValues\Save;
 use Halogen\RelatedValues\Upload;
+use Halogen\Schema\ActivityOriginKind;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\TernaryFilter;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -189,7 +190,7 @@ final class Signature extends RelatedValue
     /** @internal */
     public function load(Collection $records): iterable
     {
-        $isPanel = Origin::current() === null;
+        $isPanel = self::isPanel();
         $owners = $records->keyBy(fn (Model $record): string => (string) $record->getKey());
         $values = [];
         foreach ($this->held($records) as $key => $signed) {
@@ -334,6 +335,12 @@ final class Signature extends RelatedValue
         return $this->clearableFor !== null && CurrentPanel::allows($this->clearableFor, $record);
     }
 
+    /** Whether the request comes from the panel's own pages, where a user may act as another. */
+    private static function isPanel(): bool
+    {
+        return in_array(Origin::current()?->kind, [null, ActivityOriginKind::Impersonation], true);
+    }
+
     /**
      * Why the save can't leave the record with the value.
      *
@@ -349,7 +356,7 @@ final class Signature extends RelatedValue
         }
 
         return match (true) {
-            Origin::current() !== null => trans()->string('Only a form of the panel signs a record or clears its signature.'),
+            ! self::isPanel() => trans()->string('Only a form of the panel signs a record or clears its signature.'),
             $held !== null && ($record === null || ! $this->mayClear($record)) => $value === []
                 ? trans()->string('You may not clear this signature.')
                 : trans()->string('The record is already signed.'),
@@ -384,7 +391,7 @@ final class Signature extends RelatedValue
             'statement' => $this->statement,
             'disk' => $disk,
             'path' => $path,
-            'collected_by' => Auth::id(),
+            'collected_by' => Origin::current()->impersonator ?? Auth::id(),
             'signed_at' => now(),
         ]);
         try {

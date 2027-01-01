@@ -452,7 +452,13 @@ func (accepted) Validate(ctx context.Context, field validation.Field) error {
 	return nil
 }
 
-func isPanel(ctx context.Context) bool { return halogen.OriginOf(ctx).Kind == "" }
+// isPanel reports whether the request comes from the panel's own pages, where
+// a user may act as another.
+func isPanel(ctx context.Context) bool {
+	kind := halogen.OriginOf(ctx).Kind
+
+	return kind == "" || kind == schema.ActivityOriginKindImpersonation
+}
 
 func refused(field, problem string) error {
 	if problem == "" {

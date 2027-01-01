@@ -374,6 +374,29 @@ async fn an_action_signs_the_record(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test(app = create)]
+async fn who_acts_as_another_collects_a_signature(app: Application) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let delivery = create_unsigned("Hanoi round").await?;
+    let uploaded = app
+        .halogen::<Member>()
+        .upload::<DeliveryResource>(FieldPath::related_value(FIELD), picture())
+        .acting_as(&DAN)
+        .impersonated_by(&ADA)
+        .await;
+    let value = json!({ "signer": "Mai", "method": "drawn", "upload": uploaded.assert_upload_token() });
+    save(&app, &DAN, &delivery, &delivery.title, value, Some(&uploaded))
+        .await
+        .assert_redirect();
+
+    let signed = receipt().find(&delivery).await?.expect("the signature");
+    assert_eq!(
+        (signed.signer.as_str(), signed.collected_by.as_deref()),
+        ("Mai", Some("1"))
+    );
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn a_deleted_records_signature_goes_with_its_picture(app: Application) -> laravel::Result<()> {
     let _local = storage::fake("local")?;
     let kept = create_signed(&app, "Hue round").await?;

@@ -80,6 +80,7 @@ type user struct {
 func (u user) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
 func (user) AuthPassword() string      { return "" }
 func (user) AuthRememberToken() string { return "" }
+func (u user) CanImpersonate() bool    { return u.ID == ada.ID }
 
 var (
 	ada = user{ID: 1, Name: "Ada"}
@@ -215,6 +216,7 @@ func panel() *halogen.Panel[user] {
 	return halogen.NewPanel("admin", everyone).
 		Renderer(react.New()).
 		Timezone("Asia/Ho_Chi_Minh").
+		Impersonation().
 		ActivityLog(activitylog.New[user]("activity_log")).
 		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).
 		API(api.New()).

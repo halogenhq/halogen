@@ -4,6 +4,7 @@
 mod plugin;
 mod records;
 
+use halogen::accounts::HasImpersonation;
 use halogen::action::{Actions, DeleteAction, ReplicateAction};
 use halogen::ai::Grant;
 use halogen::api::{Api, ApiAccess};
@@ -84,6 +85,16 @@ impl Authenticatable for Member {
 
     fn remember_token(&self) -> Option<&str> {
         None
+    }
+}
+
+impl HasImpersonation for Member {
+    fn can_impersonate(&self) -> bool {
+        *self == ADA
+    }
+
+    async fn find_for_impersonation(id: i64) -> laravel::Result<Option<Member>> {
+        Staff.find(&id).await
     }
 }
 
@@ -323,6 +334,7 @@ fn panel(plugin: Signatures) -> Panel<Member> {
     Panel::new(any_user::<Member>)
         .renderer::<React>()
         .timezone("Asia/Ho_Chi_Minh")
+        .impersonation()
         .access_tokens::<AccessToken>()
         .api(Api::new())
         .plugin_with(plugin)

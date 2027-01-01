@@ -23,7 +23,7 @@ use RuntimeException;
  * @property-read string|null $statement What the signer agreed to, in the words that they read.
  * @property-read string $disk
  * @property-read string $path
- * @property-read string|null $collected_by The ID of the user who was signed in on the device.
+ * @property-read string|null $collected_by The ID of the user who was signed in on the device, or of the one who acted as them.
  * @property-read CarbonImmutable $signed_at
  */
 final class Signed extends Model

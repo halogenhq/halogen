@@ -69,7 +69,7 @@ Three more places aren't in these tables:
 | `halogen_access_tokens` | :rust[`user_id`]:go[`user_id`]:php[`tokenable_id`, with the model in `tokenable_type`] |
 | `halogen_redirects` | No column names a person, but `from_path` and `to_path` may hold a name. |
 | `halogen_missing_pages` | No column names a person, but `path` and `linked_from` may hold a name. |
-| `halogen_signatures` | `signer` for who signed, and `collected_by` for the ID of the user who was signed in on the device. The picture is the file at `path` on the disk in `disk`. |
+| `halogen_signatures` | `signer` for who signed, and `collected_by` for the ID of the user who was signed in on the device, or of the one who [acted as them](../users/impersonation.md). The picture is the file at `path` on the disk in `disk`. |
 | `halogen_oauth_consents`, `halogen_oauth_tokens`, :rust[`halogen_oauth_authorization_codes`]:go[`halogen_oauth_authorization_codes`]:php[`halogen_oauth_codes`], `halogen_oauth_identities` | `user_id`:php[, with the model in `user_type`] |
 
 ## Finding what you hold about a person

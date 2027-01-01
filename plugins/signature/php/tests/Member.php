@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Signature\Tests;
 
+use Halogen\Accounts\HasImpersonation;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Notifications\Notifiable;
 
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
  * @property int $id
  * @property string $name
  */
-final class Member extends User
+final class Member extends User implements HasImpersonation
 {
     use Notifiable;
 
@@ -22,6 +23,16 @@ final class Member extends User
     protected $guarded = [];
 
     protected $hidden = ['password', 'remember_token'];
+
+    public function canImpersonate(): bool
+    {
+        return $this->name === 'Ada';
+    }
+
+    public function canBeImpersonated(): bool
+    {
+        return ! $this->canImpersonate();
+    }
 
     public static function named(string $name): self
     {

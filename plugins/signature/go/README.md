@@ -167,7 +167,7 @@ The disk is private and signs URLs. The application doesn't start with a disk th
 
 ## Personal data
 
-`halogen_signatures` holds the name of the signer, the time, the words that they agreed to, and in `collected_by` the ID of the user who was signed in on the device. The disk holds the picture. Both stay until the record is deleted or somebody clears the signature. How fast and how hard somebody drew never leaves the browser.
+`halogen_signatures` holds the name of the signer, the time, the words that they agreed to, and in `collected_by` the ID of the user who was signed in on the device, or of the one who [acted as them](https://halogenhq.dev/go/docs/0.x/users/impersonation). The disk holds the picture. Both stay until the record is deleted or somebody clears the signature. How fast and how hard somebody drew never leaves the browser.
 
 If you keep an [activity log](https://halogenhq.dev/go/docs/0.x/resources/activity-log), it stores the signer's name when somebody signs or clears, and never the picture.
 

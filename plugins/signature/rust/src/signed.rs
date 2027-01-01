@@ -2,6 +2,7 @@ use std::pin::Pin;
 use std::sync::{PoisonError, RwLock};
 
 use halogen::PanelUser;
+use halogen::events::Origin;
 use laravel::db::{self, Decode, FromRow, Row, Value, col};
 use laravel::event::{Dispatcher, Event};
 use laravel::model::{Deleted, Model};
@@ -37,7 +38,7 @@ pub struct Signed {
     pub method: SigningMethod,
     /// What the signer agreed to, in the words that they read.
     pub statement: Option<String>,
-    /// The ID of the user who was signed in on the device.
+    /// The ID of the user who was signed in on the device, or of the one who acted as them.
     pub collected_by: Option<String>,
     pub signed_at: Timestamp,
     disk: String,
@@ -169,6 +170,9 @@ impl Pictures {
     }
 
     async fn collector(&self) -> Option<String> {
+        if let Origin::Impersonation { impersonator } = Origin::current() {
+            return Some(text_of_id(impersonator));
+        }
         let collectors = self.collectors.read().unwrap_or_else(PoisonError::into_inner).clone();
         for collector in collectors {
             if let Some(user) = collector().await {
@@ -183,11 +187,15 @@ impl Pictures {
 pub(crate) fn signed_in<U: PanelUser>() -> Pin<Box<dyn Future<Output = Option<String>> + Send>> {
     Box::pin(async {
         let user = halogen::user::<U>().await.ok()?;
-        Some(match serde_json::to_value(user.auth_id()).ok()? {
-            serde_json::Value::String(id) => id,
-            id => id.to_string(),
-        })
+        serde_json::to_value(user.auth_id()).ok().map(text_of_id)
     })
+}
+
+fn text_of_id(id: serde_json::Value) -> String {
+    match id {
+        serde_json::Value::String(id) => id,
+        id => id.to_string(),
+    }
 }
 
 /// What [`store`] writes of a new signature.

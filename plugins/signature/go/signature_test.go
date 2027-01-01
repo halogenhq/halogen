@@ -228,6 +228,21 @@ func TestAnActionSignsTheRecord(t *testing.T) {
 	}
 }
 
+func TestWhoActsAsAnotherCollectsASignature(t *testing.T) {
+	client := deliveriesApp(t)
+	d := unsignedDelivery(t, client, "Hanoi round")
+	acting := halogentest.ImpersonatedBy(client.ActingAs(&dan), "/admin", &ada, &dan).Client
+	update(acting, d, d.Title, signedBy(acting, onDeliveries, "Mai")).AssertFound()
+
+	signed, err := receipt().Find(client.Context(), &d)
+	if err != nil || signed == nil || signed.Signer != "Mai" || *signed.CollectedBy != "1" {
+		t.Fatalf("the delivery holds %+v, %v", signed, err)
+	}
+	if held := acting.Get(pathOf(d) + "/edit").AssertOK().Prop[map[string]any]("record.receipt"); held["url"] == nil || held["clearable"] != false {
+		t.Errorf("the page reads %v", held)
+	}
+}
+
 func TestADeletedRecordsSignatureGoesWithItsPicture(t *testing.T) {
 	client := deliveriesApp(t)
 	kept, d := signedDelivery(t, client, "Hue round"), signedDelivery(t, client, "Hanoi round")

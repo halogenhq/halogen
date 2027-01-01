@@ -1,6 +1,7 @@
 package signature
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/str"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 )
 
@@ -48,7 +50,8 @@ type Signed struct {
 	Statement *string `json:"statement"`
 	Disk      string  `json:"-"`
 	Path      string  `json:"-"`
-	// CollectedBy is the ID of the user who was signed in on the device.
+	// CollectedBy is the ID of the user who was signed in on the device, or of
+	// the one who acted as them.
 	CollectedBy *string   `json:"collected_by"`
 	SignedAt    time.Time `json:"signed_at"`
 }
@@ -114,7 +117,7 @@ func store(ctx context.Context, signed *Signed, upload *form.Upload) (err error)
 	to := laravel.ServicesOf[*pictures](ctx)
 	signed.Disk, signed.Path = to.disk, path.Join(to.directory, str.Random(40)+".png")
 	signed.SignedAt = date.Now(ctx).UTC()
-	if user := auth.ID(ctx); user != "" {
+	if user := cmp.Or(halogen.OriginOf(ctx).Impersonator, auth.ID(ctx)); user != "" {
 		signed.CollectedBy = &user
 	}
 	file, err := upload.Open(ctx)

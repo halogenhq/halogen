@@ -179,6 +179,17 @@ final class SignatureTest extends TestCase
         $this->assertCount(1, $this->pictures());
     }
 
+    public function test_who_acts_as_another_collects_a_signature(): void
+    {
+        $this->actingAs(Member::named('Dan'));
+        $this->impersonatedBy(Member::named('Ada'));
+        $delivery = $this->signed(signer: 'Mai');
+        $this->assertSame((string) Member::named('Ada')->id, Receipt::signature()->find($delivery)?->collected_by);
+        $held = $this->deliveries()->edit($delivery)->prop('record.receipt');
+        $this->assertIsArray($held);
+        $this->assertSame([true, false], [isset($held['url']), $held['clearable']]);
+    }
+
     public function test_a_deleted_records_signature_goes_with_its_picture(): void
     {
         $kept = $this->signed('Hue round');
