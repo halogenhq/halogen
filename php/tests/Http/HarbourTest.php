@@ -468,6 +468,7 @@ describe('an impersonation', function () {
         $ada = captain();
         $bob = Sailor::join('bob');
         actAs($bob);
+        $log = Log::spy();
         $during = null;
         Event::listen(function (AuthorizationDenied $event) use (&$during): void {
             $during = Origin::current();
@@ -481,6 +482,9 @@ describe('an impersonation', function () {
             ->and($origins['authorization_denied'])->toBe(['kind' => 'impersonation', 'impersonator' => (string) $ada->id])
             ->and($origins['impersonation_started'])->toBeNull()
             ->and($origins['impersonation_stopped'])->toBeNull();
+        $log->shouldHaveReceived('warning')->once()->with('Panel authorization denied', [
+            'panel' => 'harbour', 'actor' => $bob->id, 'method' => 'POST', 'path' => "harbour/sailors/{$ada->id}/actions/impersonate", 'origin' => 'impersonation', 'impersonator' => (string) $ada->id,
+        ]);
     });
 
     it('is logged, and starts though a listener of it fails', function () {

@@ -23,6 +23,7 @@ use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
 use Halogen\Events\LoggedOutForInactivity;
 use Halogen\Events\LoginExpired;
+use Halogen\Events\Origin;
 use Halogen\Events\OtherDevicesLoggedOut;
 use Halogen\Events\PasswordChanged;
 use Halogen\Events\PasswordConfirmationFailed;
@@ -66,7 +67,7 @@ final readonly class SecurityLog
     public function handle(object $event): void
     {
         match (true) {
-            $event instanceof AuthorizationDenied => $this->log->warning('Panel authorization denied', get_object_vars($event)),
+            $event instanceof AuthorizationDenied => $this->log->warning('Panel authorization denied', [...get_object_vars($event), ...self::origin()]),
             $event instanceof PasswordConfirmationFailed => $this->log->warning('Panel password confirmation failed', get_object_vars($event)),
             $event instanceof PasswordConfirmed => $this->log->info('Panel password confirmed', get_object_vars($event)),
             $event instanceof ImportEnded => $this->log->log($event->end === ImportEnd::Finished ? LogLevel::INFO : LogLevel::WARNING, 'Panel import '.strtolower($event->end->name), Arr::except(get_object_vars($event), 'end')),
@@ -110,6 +111,14 @@ final readonly class SecurityLog
             $event instanceof PasswordReset => $this->log->info('Panel password reset', ['panel' => $panel, 'actor' => self::key($event->user), 'ip' => $ip]),
             default => null,
         };
+    }
+
+    /** @return array<string, string> The client's name, never its token. */
+    private static function origin(): array
+    {
+        $origin = Origin::current();
+
+        return array_filter(['origin' => $origin->kind->value ?? 'panel', 'client' => $origin?->client, 'impersonator' => $origin?->impersonator], is_string(...));
     }
 
     // Laravel's events don't tell what kind of user they hold.
