@@ -101,6 +101,14 @@ Your [access rule](index.md#panel-access) must let the user in. Don't ask for a 
 
 Each panel takes two attempts a minute from one network, and two for one login. A form with mistakes counts as an attempt too.
 
+## Inviting someone
+
+The registration page is open to anyone who finds its address, and your code decides who gets an account. It has no invitation links. To let in one particular person, [invite them](inviting-colleagues.md) instead: an admin creates the account, and the colleague gets an email and chooses a password.
+
+You may use both in one panel. Colleagues with a work address sign up on their own, and an admin invites a freelancer who has another address.
+
+An invited colleague has an account already, so the registration page refuses their address as taken. They choose their password through "Forgot password?" on the login page.
+
 ## Email verification
 
 Anyone can type an address that isn't theirs. Use :rust[`email_verification`]:go[`EmailVerification`]:php[`emailVerification`] to keep a user out of the panel until they open a link sent to them:

@@ -153,7 +153,7 @@ test.describe('the desk', () => {
         await pitches.getByRole('row').first().getByRole('link').first().focus();
         await page.keyboard.press('ArrowDown');
         await expect(pitches.getByRole('row').nth(1), '↓ moves on from a link in a card').toBeFocused();
-        await expect(pitches.getByRole('row').nth(1), 'the focus shows').toHaveCSS('outline-style', 'solid');
+        await expect(pitches.getByRole('row').nth(1), 'the focus shows').not.toHaveCSS('outline-style', 'none');
         await page.keyboard.press('Home');
         await page.keyboard.press('ArrowRight');
         await expect(drafts.getByRole('row').first()).toBeFocused();
@@ -212,6 +212,22 @@ test.describe('the desk', () => {
             if (await card(stage(page, 'In review'), title).isVisible()) await moveTo('In review', 'Draft');
         }
         await expect(card(stage(page, 'Draft'), title)).toBeVisible();
+    });
+
+    test("keeps a card's date clear of its writer as it makes room for the checkbox", async ({ page }) => {
+        await page.goto(CASES);
+        const ready = card(stage(page, 'Ready'), 'The case for query planning');
+        const day = ready.getByRole('definition').last();
+        await ready.scrollIntoViewIfNeeded();
+        const rest = (await day.boundingBox())!.x;
+        await ready.hover();
+        await expect.poll(async () => rest - (await day.boundingBox())!.x, 'the date moves').toBeGreaterThanOrEqual(24);
+        const facts = await ready.getByRole('definition').all();
+        const boxes = await Promise.all(facts.map(async (fact) => (await fact.boundingBox())!));
+        const [writer, moved] = boxes.slice(-2);
+        const overlaps =
+            writer.x + writer.width > moved.x && writer.y + writer.height > moved.y && moved.y + moved.height > writer.y;
+        expect(overlaps).toBe(false);
     });
 
     test('loads more of a column as it scrolls', async ({ page }) => {

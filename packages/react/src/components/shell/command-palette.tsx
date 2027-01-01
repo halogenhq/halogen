@@ -117,9 +117,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
         pending.current = run;
         onOpenChange(false);
     };
+    // A list opens as the user left it.
+    const addressOf = (url: string) => (isPanelUrl(url, panel.path) ? rememberedUrl({ auth, panel }, url) : url);
     const go = (url: string, newTab = false) => {
         if (newTab) window.open(url, '_blank', 'noopener,noreferrer');
-        else if (isPanelUrl(url, panel.path)) router.visit(rememberedUrl({ auth, panel }, url));
+        else if (isPanelUrl(url, panel.path)) router.visit(addressOf(url));
         else window.location.assign(url);
     };
     const visit = (url: string, newTab?: boolean) => select(() => go(url, newTab));
@@ -128,12 +130,15 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
         pathnameOf(target) === pathnameOf(url) && new URL(target, 'http://localhost').searchParams.has('create')
             ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
             : visit(target);
+    // React makes the commands of a closed palette too, where the server has no list to remember.
+    const hrefOf = (url: string) => (open ? addressOf(url) : url);
     const navigationItem = (item: NavigationItem, place: string | undefined) => (
         <CommandRow
             key={item.url}
             value={`page:${item.url}`}
             label={item.label}
             keywords={place ? [place] : undefined}
+            href={hrefOf(item.url)}
             onSelect={() => visit(item.url, item.openUrlInNewTab)}
         >
             {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
@@ -209,6 +214,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                         value={`recent:${record.slug}/${record.key}`}
                                         label={record.title}
                                         keywords={[record.label]}
+                                        href={recentRecordUrl(panel.path, record)}
                                         onSelect={() => visit(recentRecordUrl(panel.path, record))}
                                     >
                                         <HistoryIcon />
@@ -223,6 +229,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 <CommandRow
                                     value={`page:${panel.path}`}
                                     label={homeLabel}
+                                    href={hrefOf(panel.path || '/')}
                                     onSelect={() => visit(panel.path || '/')}
                                 >
                                     <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
@@ -263,6 +270,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                             key={resource.url}
                                             value={`create:${resource.url}`}
                                             label={label}
+                                            href={resource.url}
                                             onSelect={() => create(resource.url)}
                                         >
                                             <PlusIcon />

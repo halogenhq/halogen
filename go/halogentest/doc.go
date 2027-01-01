@@ -1,7 +1,6 @@
 // Package halogentest tests a panel: its lists, forms, actions, pages, events and stores, in a
 // feature test of the application or of a plugin. Each helper checks what it reads against the
-// contract that go/schema embeds, as the Rust test kit's do. What tests Halogen itself is in
-// package conformance.
+// contract that package schema embeds. What tests Halogen itself is in package conformance.
 //
 // # The development server
 //

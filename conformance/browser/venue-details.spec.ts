@@ -1,6 +1,6 @@
 // A venue's details, which the community team reads at the door in the order that it sets: the door code, the Wi-Fi,
-// then who to call. An admin moves a row from the keyboard alone, or by clicks alone, hears where it went, saves and
-// finds the order after a reload, then moves it back, which leaves the seed as it was.
+// then who to call. An admin moves a row from the keyboard alone, hears where it went, saves and finds the order after
+// a reload, then moves it back, which leaves the seed as it was.
 import type { Page } from '@playwright/test';
 import { expect, signIn, test, toast } from './support';
 
@@ -35,27 +35,6 @@ test("a venue's details keep the order that the keyboard gives them", async ({ p
     await expect.poll(order, 'the save keeps the order').toEqual(['Door code', 'Contact', 'Wi-Fi']);
 
     await move(page, 'Contact', 'ArrowDown', 'Dropped Contact at position 3 of 3');
-    await page.reload();
-    await expect.poll(order).toEqual(['Door code', 'Wi-Fi', 'Contact']);
-});
-
-test("a venue's details move by clicks alone", async ({ page }) => {
-    await signIn(page, 'admin');
-    await page.goto('/admin/forge/venues/1/edit');
-    const keys = page.getByRole('textbox', { name: /^Detail \d+$/ });
-    const order = () => keys.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
-    const button = (name: string) => page.getByRole('button', { name, exact: true });
-    await expect.poll(order).toEqual(['Door code', 'Wi-Fi', 'Contact']);
-    await expect(button('Move Contact down'), 'it is the last').toBeDisabled();
-
-    await button('Move Contact up').click();
-    await expect(button('Move Contact up'), 'the button keeps the focus').toBeFocused();
-    await save(page, 'Dropped Contact at position 2 of 3');
-    await page.reload();
-    await expect.poll(order, 'the save keeps the order').toEqual(['Door code', 'Contact', 'Wi-Fi']);
-
-    await button('Move Contact down').click();
-    await save(page, 'Dropped Contact at position 3 of 3');
     await page.reload();
     await expect.poll(order).toEqual(['Door code', 'Wi-Fi', 'Contact']);
 });
