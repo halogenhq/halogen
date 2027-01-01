@@ -4,7 +4,7 @@ Take a signature on a record of your [Halogen](https://halogenhq.dev) panel: in 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/signature/cover-dark.webp">
-  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/signature/cover-light.webp" alt="A delivery's form: the name of the person who received it, above a box with their signature">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/signature/cover-light.webp" alt="A signature on a record's page: the signer's name, the drawn signature, the words that they signed and the time">
 </picture>
 
 > [!IMPORTANT]

@@ -4,7 +4,7 @@ Keep every old address of your website working, from your [Halogen](https://halo
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/redirects/cover-dark.webp">
-  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/redirects/cover-light.webp" alt="The Redirects list: each old address with where it leads, its type and its visits">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/redirects/cover-light.webp" alt="The Redirects list: four old addresses, each beside the address that it leads to, with tabs for those kept from renames and added by hand">
 </picture>
 
 - A renamed record keeps its old address. Visitors get a 301 to its page.
