@@ -1,0 +1,3 @@
+kind: Changed
+body: The ring around a focused control is a softer gray in light mode. It was nearly black.
+time: 2027-01-01T21:55:00+07:00
