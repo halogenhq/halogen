@@ -17,7 +17,7 @@ pub trait MediaUser: PanelUser {
     /// [`existing_media`](crate::MediaCollection::existing_media).
     fn can_view_media(&self) -> bool;
 
-    /// Whether the user renames media, regenerates their conversions and deletes them on the Media page.
+    /// Whether the user edits media, regenerates their conversions and deletes them on the Media page.
     fn can_manage_media(&self) -> bool;
 }
 
