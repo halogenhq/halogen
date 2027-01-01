@@ -82,13 +82,13 @@ final readonly class Faults
     {
         $refusals = [];
         if ($this->unknownInSubject !== []) {
-            $refusals['subject'][] = __('The email has no :tags.', ['tags' => self::listed($this->unknownInSubject)]);
+            $refusals['subject'][] = trans()->string('The email has no :tags.', ['tags' => self::listed($this->unknownInSubject)]);
         }
         if ($this->unknownInBody !== []) {
-            $refusals['body'][] = __('The email has no :tags.', ['tags' => self::listed($this->unknownInBody)]);
+            $refusals['body'][] = trans()->string('The email has no :tags.', ['tags' => self::listed($this->unknownInBody)]);
         }
         if ($this->missing !== []) {
-            $refusals['body'][] = __('Keep :tags in the text, since the email needs it.', ['tags' => self::listed($this->missing)]);
+            $refusals['body'][] = trans()->string('Keep :tags in the text, since the email needs it.', ['tags' => self::listed($this->missing)]);
         }
 
         return $refusals;

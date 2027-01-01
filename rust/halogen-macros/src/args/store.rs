@@ -165,7 +165,6 @@ impl StoreArgs {
 mod tests {
     use proc_macro2::TokenStream;
     use quote::quote;
-    use syn::Type;
 
     use crate::args::Declared;
 
@@ -183,7 +182,8 @@ mod tests {
         )) else {
             panic!("a store-backed resource");
         };
-        assert!(matches!(&store.store, Type::Path(store) if store.path.is_ident("MediaStore")));
+        let stands_on = &store.store;
+        assert_eq!(quote!(#stands_on).to_string(), "MediaStore");
         assert!(store.navigation_parent_item.is_some() && store.navigation_active_icon.is_some());
         let Ok(Declared::Store(store)) = declared(quote!(
             policy = MediaPolicy,
@@ -194,6 +194,11 @@ mod tests {
             panic!("a store-backed resource in its list's modals");
         };
         assert!(store.simple && store.configuration.is_some());
+        let Ok(Declared::Store(store)) = declared(quote!(store = Folder<F>, policy = MediaPolicy)) else {
+            panic!("a resource over a generic store");
+        };
+        let stands_on = &store.store;
+        assert_eq!(quote!(#stands_on).to_string(), "Folder < F >");
         assert!(matches!(
             declared(quote!(model = Post, policy = PostPolicy)),
             Ok(Declared::Model(_))
