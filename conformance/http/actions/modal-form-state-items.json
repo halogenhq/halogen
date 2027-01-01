@@ -4,6 +4,10 @@
     "persona": "admin",
     "steps": [
         {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings" },
+            "response": { "status": 200, "component": "Halogen/Pages/Show", "props": { "$etc": true } }
+        },
+        {
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/website/settings/actions/invite-staff/form-state",
