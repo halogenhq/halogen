@@ -1,147 +1,68 @@
 {
-  "description": "What the export of the activity log writes under Before and After for a change of an entry, before the quotes that the format asks for. A value reads by the label that the page shows it by: the title of a record that it names, or that of its field's option. A secret one tells that it changed alone, by the catalog's `activity.changed`.",
-  "cases": [
-    {
-      "change": {
-        "field": "title",
-        "label": "Title",
-        "old": "Draft",
-        "new": "Final"
-      },
-      "before": "Draft",
-      "after": "Final"
-    },
-    {
-      "change": {
-        "field": "title",
-        "label": "Title",
-        "old": null,
-        "new": "Final"
-      },
-      "before": "",
-      "after": "Final"
-    },
-    {
-      "change": {
-        "field": "minutes",
-        "label": "Minutes",
-        "old": 25,
-        "new": -3
-      },
-      "before": "25",
-      "after": "-3"
-    },
-    {
-      "change": {
-        "field": "fee",
-        "label": "Fee",
-        "old": "90.00",
-        "new": "120.50"
-      },
-      "before": "90.00",
-      "after": "120.50"
-    },
-    {
-      "change": {
-        "field": "featured",
-        "label": "Featured",
-        "old": false,
-        "new": true
-      },
-      "before": "false",
-      "after": "true"
-    },
-    {
-      "change": {
-        "field": "password",
-        "label": "Password",
-        "old": null,
-        "new": null,
-        "masked": true
-      },
-      "before": "",
-      "after": "changed"
-    },
-    {
-      "change": {
-        "field": "stage",
-        "label": "Stage",
-        "old": "draft",
-        "new": "gone",
-        "component": {
-          "component": "Select",
-          "name": "stage",
-          "label": "Stage",
-          "required": true,
-          "options": [{ "value": "draft", "label": "Draft" }]
-        }
-      },
-      "before": "Draft",
-      "after": "gone"
-    },
-    {
-      "change": {
-        "field": "priority",
-        "label": "Priority",
-        "old": 1,
-        "new": 2,
-        "component": {
-          "component": "Select",
-          "name": "priority",
-          "label": "Priority",
-          "required": true,
-          "options": [{ "value": "1", "label": "Low" }],
-          "optionGroups": [
-            { "label": "Soon", "options": [{ "value": "2", "label": "High" }] }
-          ]
-        }
-      },
-      "before": "Low",
-      "after": "High"
-    },
-    {
-      "change": {
-        "field": "tags",
-        "label": "Tags",
-        "old": ["1", "4"],
-        "new": [],
-        "optionLabels": { "tags": [{ "value": "1", "label": "PHP" }] }
-      },
-      "before": "PHP, 4",
-      "after": ""
-    },
-    {
-      "change": {
-        "field": "reviewer_id",
-        "label": "Reviewer",
-        "old": null,
-        "new": 2,
-        "optionLabels": {
-          "reviewer_id": [{ "value": "2", "label": "Minh Nguyen" }]
-        }
-      },
-      "before": "",
-      "after": "Minh Nguyen"
-    },
-    {
-      "change": {
-        "field": "agenda",
-        "label": "Agenda",
-        "old": [],
-        "new": [{ "title": "Mở đầu / Intro", "minutes": 15 }]
-      },
-      "before": "",
-      "after": "[{\"title\":\"Mở đầu / Intro\",\"minutes\":15}]"
-    },
-    {
-      "change": {
-        "field": "details",
-        "label": "Details",
-        "old": { "isbn": "978" },
-        "new": null
-      },
-      "before": "{\"isbn\":\"978\"}",
-      "after": ""
-    }
-  ]
+    "description": "What the export of the activity log writes under Before and After for a change of an entry, before the quotes that the format asks for. A value reads by the label that the page shows it by: the title of a record that it names, or that of its field's option. A secret one tells that it changed alone, by the catalog's `activity.changed`.",
+    "cases": [
+        { "change": { "field": "title", "label": "Title", "old": "Draft", "new": "Final" }, "before": "Draft", "after": "Final" },
+        { "change": { "field": "title", "label": "Title", "old": null, "new": "Final" }, "before": "", "after": "Final" },
+        { "change": { "field": "minutes", "label": "Minutes", "old": 25, "new": -3 }, "before": "25", "after": "-3" },
+        { "change": { "field": "fee", "label": "Fee", "old": "90.00", "new": "120.50" }, "before": "90.00", "after": "120.50" },
+        { "change": { "field": "featured", "label": "Featured", "old": false, "new": true }, "before": "false", "after": "true" },
+        { "change": { "field": "password", "label": "Password", "old": null, "new": null, "masked": true }, "before": "", "after": "changed" },
+        {
+            "change": {
+                "field": "stage",
+                "label": "Stage",
+                "old": "draft",
+                "new": "gone",
+                "component": {
+                    "component": "Select",
+                    "name": "stage",
+                    "label": "Stage",
+                    "required": true,
+                    "options": [{ "value": "draft", "label": "Draft" }]
+                }
+            },
+            "before": "Draft",
+            "after": "gone"
+        },
+        {
+            "change": {
+                "field": "priority",
+                "label": "Priority",
+                "old": 1,
+                "new": 2,
+                "component": {
+                    "component": "Select",
+                    "name": "priority",
+                    "label": "Priority",
+                    "required": true,
+                    "options": [{ "value": "1", "label": "Low" }],
+                    "optionGroups": [{ "label": "Soon", "options": [{ "value": "2", "label": "High" }] }]
+                }
+            },
+            "before": "Low",
+            "after": "High"
+        },
+        {
+            "change": { "field": "tags", "label": "Tags", "old": ["1", "4"], "new": [], "optionLabels": { "tags": [{ "value": "1", "label": "PHP" }] } },
+            "before": "PHP, 4",
+            "after": ""
+        },
+        {
+            "change": {
+                "field": "reviewer_id",
+                "label": "Reviewer",
+                "old": null,
+                "new": 2,
+                "optionLabels": { "reviewer_id": [{ "value": "2", "label": "Minh Nguyen" }] }
+            },
+            "before": "",
+            "after": "Minh Nguyen"
+        },
+        {
+            "change": { "field": "agenda", "label": "Agenda", "old": [], "new": [{ "title": "Mở đầu / Intro", "minutes": 15 }] },
+            "before": "",
+            "after": "[{\"title\":\"Mở đầu / Intro\",\"minutes\":15}]"
+        },
+        { "change": { "field": "details", "label": "Details", "old": { "isbn": "978" }, "new": null }, "before": "{\"isbn\":\"978\"}", "after": "" }
+    ]
 }

@@ -54,14 +54,20 @@ final class ActivityExport
         foreach ($entries as $row) {
             $entry = $row->attributes['entry'];
             assert($entry instanceof ActivityEntry);
+            $place = ActivityReader::text($row->attributes['resource'] ?? null);
             $shown = [
                 ...$row->attributes,
                 'time' => Date::parse($entry->createdAt)->setTimezone($timezone)->format('Y-m-d\TH:i:sp'),
                 'event' => $row->attributes['label'],
-                'resource' => $places[$row->attributes['resource'] ?? ''] ?? $row->attributes['resource'],
+                'resource' => $places[$place] ?? $place,
             ];
             foreach ($tellsChanges && $entry->changes !== [] ? $entry->changes : [null] as $change) {
-                $of = $change === null ? [] : self::ofChange(json_decode(json_encode($change, JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR));
+                $of = [];
+                if ($change !== null) {
+                    /** @var stdClass $sent */
+                    $sent = json_decode(json_encode($change, JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
+                    $of = self::ofChange($sent);
+                }
                 yield array_map(fn (string $name): Cell => new Cell(ActivityReader::text([...$shown, ...$of][$name] ?? null)), $names);
             }
         }
@@ -76,7 +82,7 @@ final class ActivityExport
         $isMasked = $change->masked ?? false;
 
         return [
-            'field' => $change->label,
+            'field' => ActivityReader::text($change->label),
             'before' => $isMasked ? '' : self::textOf($change, $change->old),
             'after' => $isMasked ? Catalog::current()->message('activity.changed') : self::textOf($change, $change->new),
         ];
@@ -95,12 +101,12 @@ final class ActivityExport
 
     private static function labelOf(stdClass $change, string $value): string
     {
-        $options = [
-            ...$change->optionLabels->{$change->field} ?? [],
-            ...$change->component->options ?? [],
-            ...array_merge([], ...array_map(fn (stdClass $group): array => $group->options, $change->component->optionGroups ?? [])),
-        ];
+        /** @var list<object{value: string, label: string}> $named */
+        $named = $change->optionLabels->{$change->field} ?? [];
+        /** @var object{options?: list<object{value: string, label: string}>, optionGroups?: list<object{options: list<object{value: string, label: string}>}>} $component */
+        $component = $change->component ?? new stdClass;
+        $options = [...$named, ...$component->options ?? [], ...array_merge([], ...array_map(fn (object $group): array => $group->options, $component->optionGroups ?? []))];
 
-        return array_find($options, fn (stdClass $option): bool => $option->value === $value)->label ?? $value;
+        return array_find($options, fn (object $option): bool => $option->value === $value)->label ?? $value;
     }
 }

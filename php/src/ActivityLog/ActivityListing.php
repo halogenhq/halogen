@@ -48,7 +48,7 @@ use Illuminate\Support\Str;
  *
  * @internal
  *
- * @phpstan-type Row array{ActivityLogEntry, ?string, Model|false|null, array<string, Authenticatable>, array<string, int>} What `row()` takes.
+ * @phpstan-type Row array{ActivityLogEntry, ?string, Model|false|null, array<string, Authenticatable>, array<string, int>}
  */
 final class ActivityListing
 {
