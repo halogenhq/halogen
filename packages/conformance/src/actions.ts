@@ -524,7 +524,8 @@ export function runActions({ mount }: ActionsOptions): void {
                     return { width: this.hasAttribute('data-toolbar-more') ? 30 : 60 } as DOMRect;
                 });
                 expect(names(await buttons())).toEqual(['Cancel', 'More', 'Hand over']);
-                await push('More');
+                // The page behind has a More of its own.
+                await click(within(await get('dialog')).getByRole('button', { name: 'More' }));
                 expect(await items()).toEqual(['Preview']);
                 vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
                 expect(names(await buttons()), 'a sheet stacks them').toEqual(['Cancel', 'Preview', 'Hand over']);

@@ -460,11 +460,11 @@ export function runTable({ mount }: TableOptions): void {
                     { id: 2, title: 'Rust night' },
                 ];
                 const columns = [{ ...title, searchable: true }];
-                await show({ clientSide: true, columns }, { rows, ...queried({ search: 'ha noi' }) });
+                await show({ clientSide: true, searchable: true, columns }, { rows, ...queried({ search: 'ha noi' }) });
                 await row('Hà Nội meetup');
                 expect(screen.queryByText('Rust night')).toBeNull();
                 await find({ text: '1 post' });
-                await type(await get('textbox', /^Search/), 'rust');
+                await type(await search(), 'rust');
                 await row('Rust night');
                 await settle();
                 expect([visits, requests], 'the browser asks for nothing').toEqual([[], []]);
