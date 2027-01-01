@@ -56,7 +56,13 @@
     const StatusIcon = $derived(statusIcons[notification.status]);
 </script>
 
-<li class="flex gap-3 border-b px-4 pt-3 pb-2">
+<li class="relative flex gap-3 border-b px-4 pt-3 pb-2">
+    {#if !readAt}
+        <span
+            aria-hidden="true"
+            class="absolute start-1 top-4.5 size-2 rounded-full bg-primary forced-colors:bg-[CanvasText]"
+        ></span>
+    {/if}
     {#if notification.icon}
         <Icon name={notification.icon} class={iconClass} />
     {:else}
@@ -68,10 +74,7 @@
             <p id={title} class={cn('min-w-0 flex-1 text-sm wrap-anywhere', readAt ? 'font-normal' : 'font-semibold')}>
                 {#if !readAt}<span class="sr-only">
                         {t('notifications.unread_label')}{' '}
-                    </span>{/if}{notification.title}{#if !readAt}<span
-                        aria-hidden="true"
-                        class="ms-2 inline-block size-2 rounded-full bg-primary align-middle forced-colors:bg-[CanvasText]"
-                    ></span>{/if}
+                    </span>{/if}{notification.title}
             </p>
             {#if date}
                 <Tip text={date.full}>

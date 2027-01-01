@@ -108,7 +108,7 @@ final class MediaResource extends Resource
 
     public function table(Columns $media): Table
     {
-        return Table::make([
+        $table = Table::make([
             ImageColumn::loaded('preview', $this->previews(...))->label(__('Image'))->square()->imageSize(40),
             TextColumn::make($media->name)->label(__('Name'))->description($media->file_name)->searchable()->sortable(),
             TextColumn::computed('owner', fn (Media $one): string => $this->owner($one)->title ?? $one->model_type)->label(__('Owner'))
@@ -137,6 +137,8 @@ final class MediaResource extends Resource
             ->emptyStateHeading(__('No media'))
             ->emptyStateDescription(__('The media that a record\'s form uploads show here.'))
             ->emptyStateIcon(Icon::Images);
+
+        return $this->plugin->texts()->isEmpty() ? $table : $table->searchPlaceholder(__('Search names and texts'));
     }
 
     public function deleteRecord(Model $record): bool

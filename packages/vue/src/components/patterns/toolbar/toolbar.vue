@@ -5,7 +5,7 @@ export interface ToolbarItem {
 </script>
 
 <script setup lang="ts" generic="Item extends ToolbarItem">
-import { fitActions, fittingCount, takenWidth } from '@halogenhq/core/fit';
+import { fitActions, fittingCount, primaryWidth, takenWidth } from '@halogenhq/core/fit';
 import { EllipsisIcon } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch, type HTMLAttributes } from 'vue';
 import { Button } from '@/components/patterns/button';
@@ -70,8 +70,7 @@ function observe() {
         );
         const more = width('[data-toolbar-more]');
         const kept =
-            (hasControls ? width('[data-toolbar-controls]') + gap : 0) +
-            (hasPrimary ? width('[data-toolbar-primary]') + gap : 0);
+            (hasControls ? width('[data-toolbar-controls]') + gap : 0) + (hasPrimary ? primaryWidth(element) + gap : 0);
         const fixed = kept + (alwaysMore ? more + gap : 0);
         fitting.value = fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more);
         if (cell) fitActions(cell, element, (room) => takenWidth(widths, room - kept, gap, more, alwaysMore) + kept);

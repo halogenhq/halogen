@@ -7,7 +7,12 @@
 
 /* Dims the page around the window of a scan, as the panel's dialogs do. */
 @utility window-scrim {
-    --window-scrim: rgb(0 0 0 / 0.1);
+    --window-scrim: rgb(0 0 0 / 0.3);
+    background-color: var(--window-scrim);
+}
+
+@utility window-scrim-dark {
+    --window-scrim: rgb(0 0 0 / 0.6);
     background-color: var(--window-scrim);
 }
 

@@ -3,6 +3,7 @@
 //! Operations cluster, and the rest of the staff see none of it. The editors rebuild a title's search index
 //! there. The crate's own tests cover the cards, the lists and the actions.
 
+use app::admin::navigation::OperationsCluster;
 use app::admin::operations::{RebuildSearchIndex, operations};
 use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, Post, Role, User};
@@ -65,8 +66,10 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
     let rebuild = || {
         app.halogen()
             .tenant(&forge)
+            .in_cluster::<OperationsCluster>()
             .call_action::<TaskResource<User>, RebuildSearchIndex>("rebuild-search-index", ())
             .acting_as_past_challenge(&editor)
+            .from("/admin/forge/operations/operations-tasks")
             .follow_redirects()
     };
 
@@ -103,7 +106,9 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
         notification.title == "The search index holds the title's 2 posts" && notification.status == Status::Success
     });
 
-    panel
+    app.halogen()
+        .tenant(&forge)
+        .in_cluster::<OperationsCluster>()
         .index::<TaskResource<User>>()
         .acting_as_past_challenge(&editor)
         .await
@@ -117,6 +122,7 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
         .await?;
     app.halogen()
         .tenant(&anvil)
+        .in_cluster::<OperationsCluster>()
         .index::<TaskResource<User>>()
         .acting_as_past_challenge(&sister)
         .await
@@ -133,6 +139,7 @@ async fn a_task_reads_in_the_language_of_the_editor_who_starts_it(app: Applicati
     let (queue, notifications) = (queue::fake(), notification::fake());
     app.halogen()
         .tenant(&forge)
+        .in_cluster::<OperationsCluster>()
         .call_action::<TaskResource<User>, RebuildSearchIndex>("rebuild-search-index", ())
         .acting_as_past_challenge(&minh)
         .await;

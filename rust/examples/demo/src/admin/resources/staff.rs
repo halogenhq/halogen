@@ -275,6 +275,7 @@ impl halogen::ResourceHooks for StaffResource {
                 TextColumn::avg(User::posts, Post::reading_time)
                     .label("Average reading time")
                     .wrap_header()
+                    .width("9rem")
                     .numeric(1)
                     .suffix(" min")
                     .sortable()

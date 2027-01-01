@@ -395,3 +395,33 @@ func TestAnExportsDialogAsksForItsOptionsUnderItsListOrItsLens(t *testing.T) {
 		other.GetJSON("/admin/redirected" + list + "/exports/fields/city/options?parent=vn").AssertForbidden()
 	}
 }
+
+type dispatch struct{}
+
+func (dispatch) Definition(d *action.Definition[consignment, destination]) *action.Definition[consignment, destination] {
+	return d.Schema(func(in *destination) []form.Component {
+		return []form.Component{form.NewSelect(&in.Zone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels).
+			DefaultFunc(func(context.Context) (string, error) { return "Asia/Ho_Chi_Minh", nil })}
+	})
+}
+
+func (dispatch) Authorize(ctx context.Context, user *staffer, _ *consignment) error {
+	return stamps(ctx, user)
+}
+
+func (dispatch) Handle(context.Context, *consignment, *staffer, destination) (*action.Result, error) {
+	return nil, nil
+}
+
+func TestAnActionsModalNamesTheChoiceThatItsSelectStartsWith(t *testing.T) {
+	store := &consignments{rows: []consignment{{Name: "books"}}}
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(consignmentResource(store, action.NewRecordAction(dispatch{})))
+
+	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).
+		Get("/admin/consignments").AssertOK().
+		AssertProp("resource.table.recordActions.0.name", "dispatch").
+		AssertProp("resource.table.recordActions.0.optionLabels.zone", "Ho Chi Minh City")
+}

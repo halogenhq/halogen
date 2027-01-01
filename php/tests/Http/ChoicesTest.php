@@ -273,6 +273,21 @@ it("searches the select that an action's modal shows, of two on one column", fun
     getJson("/newsroom/forge/articles/{$forge->article->id}/actions/move/fields/number/options")->assertOk()->assertExactJson([['value' => '7', 'label' => 'Shown']]);
 });
 
+it("labels the choice that an action's modal starts with", function () {
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return Table::make([TextColumn::make($article->title)])->recordActions([Move::using(fn (Definition $action): Definition => $action->schema(MoveInput::class, fn (Columns $input): array => [
+                Select::make($input->number)->searchResultsUsing(fn (string $search): array => [7 => 'July'])->optionLabelsUsing(fn (array $numbers): array => [7 => 'July'])->defaultUsing(fn (): int => 7),
+            ]))]);
+        }
+    });
+    newsrooms();
+
+    expect(get('/newsroom/forge/articles')->assertOk()->inertiaProps('resource.table.recordActions.0.optionLabels'))->toBe(['number' => 'July']);
+});
+
 it("labels what a page starts with by the page's own field, of two on one column", function () {
     app()->bind(SeriesResource::class, fn () => new class extends SeriesResource
     {
