@@ -5,7 +5,7 @@
 //! beside it the resources that the command palette offers Create for on every page (T42.10); the saved
 //! screens, in the assistant's group after the desks for every member whom it admits (T56.8); and the Website
 //! cluster's sub-navigation and path, which lead each role to the members it may open: the
-//! publication's settings, and the Redirects plugin's resource and Check a link page, which the panel
+//! publication's settings, and the Redirects plugin's redirects and missing pages, which the panel
 //! files there with the plugin's configuration (T65.25).
 
 use std::io;
@@ -50,7 +50,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let dashboard = app.get("/admin/forge").acting_as_past_challenge(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
-    // The Website cluster groups Redirects and Check a link under one sidebar item, and the Operations cluster the
+    // The Website cluster groups Redirects and Missing pages under one sidebar item, and the Operations cluster the
     // queue's pages. The saved screens follow the desks, in the assistant's group.
     assert_eq!(
         sidebar(&page),
@@ -292,14 +292,14 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
     let settings =
         json!({ "label": "Settings", "icon": "settings", "url": format!("{WEBSITE}/settings"), "isActive": true });
 
-    // Editors keep the website's links, and writers have no need of them.
+    // Editors manage the redirects, and writers have no need of them.
     for (user, items) in [
         (
             &masthead.editor,
             json!([
                 settings,
                 { "label": "Redirects", "icon": "arrow-right-left", "url": format!("{WEBSITE}/redirects") },
-                { "label": "Check a link", "icon": "search", "url": format!("{WEBSITE}/check-link") },
+                { "label": "Missing pages", "icon": "search-x", "url": format!("{WEBSITE}/missing-pages") },
             ]),
         ),
         (&masthead.author, json!([settings])),

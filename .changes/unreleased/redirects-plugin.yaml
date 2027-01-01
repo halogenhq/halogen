@@ -1,0 +1,5 @@
+kind: Feature
+body: The [Redirects plugin](https://halogenhq.dev/plugins/redirects) keeps the old address of a renamed record working, and sends its visitors to the page that it has. Your team adds redirects by hand too, for one address or a whole section, and sees how many visits each answered. Missing pages lists the addresses that visitors asked for and didn't find, with the page that linked to them, and one click adds a redirect.
+custom:
+  Title: Redirects plugin
+time: 2027-01-01T21:10:00+07:00

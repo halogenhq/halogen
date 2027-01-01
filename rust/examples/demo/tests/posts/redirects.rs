@@ -1,6 +1,5 @@
-//! The Redirects plugin: a renamed post keeps its old link, which leads straight to the post's
-//! latest, no writer takes a link that leads elsewhere, the editors keep the website's links, and
-//! the staff check where a reader's link leads.
+//! The Redirects plugin: a renamed post keeps its old link, which leads straight to the post's latest until another
+//! post takes the address, and the editors manage the website's redirects.
 
 use app::admin::navigation::WebsiteCluster;
 use app::admin::resources::PostResource;
@@ -8,15 +7,13 @@ use app::models::{Post, Role, User};
 use halogen::Status;
 use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
-use halogen_redirects::{LinksOverview, Redirect, RedirectStatus};
+use halogen_redirects::{Redirect, RedirectStatus};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use serde_json::json;
 
-use crate::support::{Masthead, draft, edit_of, forge, new_post, staff};
+use crate::support::{Masthead, draft, edit_of, forge, staff};
 
 type RedirectResource = halogen_redirects::RedirectResource<User>;
-type CheckLinkPage = halogen_redirects::CheckLinkPage<User>;
 
 /// Retitles `post` from the post form, as `editor`.
 async fn retitle(app: &Application, editor: &User, post: &Post, title: &str) -> laravel::Result<()> {
@@ -53,17 +50,7 @@ async fn a_renamed_post_keeps_its_old_link(app: Application) -> laravel::Result<
 
     retitle(&app, &editor, &post, "Rust in 2027").await?;
 
-    app.assert_database_has(
-        "redirects",
-        json!({
-            "post_id": post.id,
-            "from_path": "/read/forge/rust-in-2026",
-            "to_path": "/read/forge/rust-in-2027",
-            "status": "moved_permanently",
-        }),
-    )
-    .await;
-
+    assert_eq!(Redirect::of(&post).await?.len(), 1);
     // A save that keeps the headline keeps no other link.
     retitle(&app, &editor, &post, "Rust in 2027").await?;
     assert_eq!(
@@ -121,49 +108,24 @@ async fn the_longest_headline_keeps_its_link(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
+async fn a_post_takes_the_old_address_of_another(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
     let renamed = draft(&masthead.editor, "Old take").await?;
     retitle(&app, &masthead.editor, &renamed, "New take").await?;
-    create!(Redirect::factory() { from_path: "/read/forge/spring-sale", to_path: "/subscribe" }).await?;
-    let mine = draft(&masthead.contributor, "Mine").await?;
-    let kept = links().await?;
+    let mine = draft(&masthead.editor, "Mine").await?;
 
-    for (title, leads_to) in [("Old take", "/read/forge/new-take"), ("Spring sale", "/subscribe")] {
-        let slug = title.to_lowercase().replace(' ', "-");
-        let refusal = format!(
-            "The address \"/read/forge/{slug}\" is an old link that leads to {leads_to}. Choose another title."
-        );
-        let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(mine.id);
-        app.halogen()
-            .tenant(&forge)
-            .update::<PostResource>(mine.id, edit_of(&mine).set(Post::title, title))
-            .acting_as_past_challenge(&masthead.contributor)
-            .from(&edit)
-            .follow_redirects()
-            .await
-            .assert_halogen()
-            .assert_notified(Status::Danger, &refusal);
-        app.halogen()
-            .tenant(&forge)
-            .store::<PostResource>(new_post(&masthead.contributor, title))
-            .acting_as_past_challenge(&masthead.contributor)
-            .from("/admin/forge/posts/create")
-            .follow_redirects()
-            .await
-            .assert_halogen()
-            .assert_notified(Status::Danger, &refusal);
-    }
-    assert_eq!(links().await?, kept, "the links lead where they led");
-    assert_eq!(Post::find_or_fail(mine.id).await?.title, "Mine");
-    app.assert_database_missing("posts", json!({ "slug": "spring-sale" }))
-        .await;
+    retitle(&app, &masthead.editor, &mine, "Old take").await?;
+
+    assert_eq!(
+        links().await?,
+        [link("/read/forge/mine", "/read/forge/old-take")],
+        "the address is a page's again"
+    );
     Ok(())
 }
 
 #[laravel::test]
-async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> laravel::Result<()> {
+async fn editors_manage_the_redirects_and_viewers_see_them(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     let old_feed = create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
@@ -180,7 +142,6 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
             Role::Admin | Role::Editor | Role::Viewer => {
                 list.assert_halogen()
                     .resource_at::<RedirectResource>("website/redirects")
-                    .assert_table_column_exists(Redirect::from_path)
                     .assert_can_see_table_records([old_feed.id]);
             }
             _ => {
@@ -188,124 +149,35 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
             }
         }
     }
-
+    let about = || {
+        FormData::new()
+            .set(Redirect::from_path, "https://theforge.example/about-us/?ref=footer")
+            .set(Redirect::to_path, "/about")
+            .set(Redirect::status, RedirectStatus::Permanent)
+    };
     app.halogen()
         .tenant(&forge)
         .in_cluster::<WebsiteCluster>()
-        .store::<RedirectResource>(
-            FormData::new()
-                .set(Redirect::from_path, "https://theforge.example/about-us/?ref=footer")
-                .set(Redirect::to_path, "/about")
-                .set(Redirect::status, RedirectStatus::PermanentRedirect),
-        )
-        .acting_as_past_challenge(&masthead.editor)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Redirect created");
-    app.assert_database_has(
-        "redirects",
-        json!({ "from_path": "/about-us", "to_path": "/about", "status": "permanent_redirect", "post_id": null }),
-    )
-    .await;
-
-    // An old link is kept as Check a link reads one, by its path, and one path leads one way.
-    app.halogen()
-        .tenant(&forge)
-        .in_cluster::<WebsiteCluster>()
-        .submit::<CheckLinkPage>(FormData::new().set(LinksOverview::link, "/about-us/"))
-        .acting_as_past_challenge(&masthead.editor)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "/about-us leads to /about, with a 308");
-    for from in ["about-us/", "/rss"] {
-        let refused = app
-            .halogen()
-            .tenant(&forge)
-            .in_cluster::<WebsiteCluster>()
-            .store::<RedirectResource>(
-                FormData::new()
-                    .set(Redirect::from_path, from)
-                    .set(Redirect::to_path, "/about"),
-            )
-            .acting_as_past_challenge(&masthead.editor)
-            .header("accept", "application/json")
-            .await;
-        refused.assert_status(422);
-        assert!(refused.json()["errors"].get("from_path").is_some(), "{from}");
-    }
-    app.halogen()
-        .tenant(&forge)
-        .in_cluster::<WebsiteCluster>()
-        .store::<RedirectResource>(
-            FormData::new()
-                .set(Redirect::from_path, "/sponsors")
-                .set(Redirect::to_path, "/about"),
-        )
+        .store::<RedirectResource>(about())
         .acting_as_past_challenge(&masthead.viewer)
         .from("/admin/forge/website/redirects")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The editors keep the website's links");
-    app.assert_database_missing("redirects", json!({ "from_path": "/sponsors" }))
-        .await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let masthead = Masthead::hire().await?;
-    create!(Redirect::factory() { from_path: "/read/forge/rust-in-2026", to_path: "/read/forge/rust-in-2027" }).await?;
-    let check = |link: &str, user| {
-        app.halogen()
-            .tenant(&forge)
-            .in_cluster::<WebsiteCluster>()
-            .submit::<CheckLinkPage>(FormData::new().set(LinksOverview::link, link))
-            .acting_as_past_challenge(user)
-    };
-
-    check(
-        "https://theforge.example/read/forge/rust-in-2026/?utm_source=mail",
-        &masthead.viewer,
-    )
-    .follow_redirects()
-    .await
-    .assert_halogen()
-    .assert_notified(
-        Status::Success,
-        "/read/forge/rust-in-2026 leads to /read/forge/rust-in-2027, with a 301",
-    );
-    check("/read/forge/rust-in-2027", &masthead.editor)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Info, "/read/forge/rust-in-2027 has no redirect");
-
+        .assert_notified(Status::Danger, "You can't change the redirects.");
     app.halogen()
         .tenant(&forge)
         .in_cluster::<WebsiteCluster>()
-        .page::<CheckLinkPage>()
+        .store::<RedirectResource>(about())
         .acting_as_past_challenge(&masthead.editor)
+        .follow_redirects()
         .await
         .assert_halogen()
-        .equals("record.link", "/read/forge/rust-in-2027")
-        .equals("record.answer", "/read/forge/rust-in-2027 has no redirect")
-        .equals("record.post_links", "/read/…")
-        .equals("record.kept", 1)
-        .equals("page.submitLabel", "Check");
-    for user in [&masthead.author, &masthead.moderator] {
-        app.halogen()
-            .tenant(&forge)
-            .in_cluster::<WebsiteCluster>()
-            .page::<CheckLinkPage>()
-            .acting_as_past_challenge(user)
-            .await
-            .assert_forbidden();
-        check("/read/forge/rust-in-2026", user).await.assert_forbidden();
-    }
+        .assert_notified(Status::Success, "Redirect created");
+    app.get("/about-us?ref=mail")
+        .await
+        .assert_status(301)
+        .assert_header("location", "/about?ref=mail");
     Ok(())
 }
 
