@@ -104,7 +104,7 @@ cargo clippy -p halogen --all-targets -- -D warnings
 cargo test -p halogen --test parity
 ```
 
-The test `parity` compares the builders with the shared corpus. For the types of the JSON, run `cargo test -p halogen-schema --test contract`. CI also builds the documentation of the crates, and runs `cargo machete` and `cargo deny check` for the dependencies.
+The test `parity` compares the builders with the shared corpus. For the types of the JSON, run `cargo test -p halogen-schema --test contract`. CI also builds the documentation of the crates, and runs `cargo machete` and `cargo deny check` for the dependencies. It reads their advisories if you change one.
 
 ### Checking Go
 
@@ -139,7 +139,7 @@ vendor/bin/phpstan analyse
 vendor/bin/pest tests/ParityTest.php
 ```
 
-`ParityTest` compares the builders with the shared corpus, and `tests/Contract` checks the types of the JSON. To run the whole suite of the package in several processes, use `vendor/bin/testbench package:test --parallel`. CI also runs `composer validate --strict` and `composer audit`.
+`ParityTest` compares the builders with the shared corpus, and `tests/Contract` checks the types of the JSON. To run the whole suite of the package in several processes, use `vendor/bin/testbench package:test --parallel`. CI also runs `composer validate --strict`, and `composer audit` if you change a dependency.
 
 Shop and The Forge are applications of their own, in `php/examples`. Run `composer install` and the same commands in their folders. Their whole suites run in several processes with `vendor/bin/pest --parallel` in The Forge and `php artisan test --parallel` in Shop.
 

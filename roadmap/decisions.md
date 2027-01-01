@@ -701,6 +701,7 @@ CI fails on what breaks a user or a contract: a request, a behaviour, a type, a 
 
 - **Accessibility** is axe's WCAG 2.2 AA run, and what axe can't measure, such as a phone's targets of 44 px.
 - **The docs test** checks page parity, `meta.json`, front matter, includes and the links between pages.
+- **An advisory** fails a pull request, and a push to `main`, only when it changes that language's manifests or lock files. Each night and each release read every advisory.
 - **The dependency check** proves that core and the conformance package need no UI framework.
 - **A query count** holds that a page's queries don't grow with its rows. A policy's calls once per record stay exact.
 - **A gate that still tells something is a report,** such as the bench and the links on the web.

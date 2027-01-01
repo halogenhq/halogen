@@ -555,15 +555,13 @@ jobs:
         working-directory: go/examples/shop
 
   # The crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each verifies
-  # against the others of this commit, and the dependencies' advisories, which a day may add with no push.
+  # against the others of this commit, and every language's advisories, which a day may add with no push.
   packages:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
     env:
-      # Where ci.yml's jobs run, they check the other languages' advisories.
-      ADVISORIES: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) }}
       CRATES: --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects --exclude halogen-shop*
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -584,19 +582,19 @@ jobs:
         uses: ./.github/actions/setup-node
       - if: ${{ !cancelled() }}
         run: npm audit
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         run: cargo deny check advisories
         working-directory: rust
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-go
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         run: |
           for module in go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects plugins/*/go; do
             (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1
           done
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-php
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         run: for directory in php php/examples/demo php/examples/shop plugins; do composer audit --working-dir "$directory" || exit 1; done
 
   # The repositories that each language's `make:halogen-plugin` writes from its Shop's console, outside both, on this
