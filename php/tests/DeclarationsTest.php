@@ -869,13 +869,14 @@ it('refuses values to reveal where no page answers with them', function () {
     expect($problems)
         ->toContain('[publish] reveals() values, which only the page that ran it shows: drop that, or its queued(), downloads() and openable().')
         ->toContain('[export] reveals() values, which only the page that ran it shows')
-        ->toContain("[publish-selected] can't reveal values: it runs on each record by itself.")
-        ->not->toContain('[retitle] reveals()');
+        ->toContain("[publish-selected] can't reveal values: it runs on each record by itself.");
+    expect($problems)->not->toContain('[retitle] reveals()');
 });
 
 it('dumps no revealed value', function () {
-    expect(print_r(ActionResult::reveal(RevealedValues::make('API key rotated')->value('API key', 'key_live_1')), true))
-        ->toContain('API key rotated')->not->toContain('key_live_1');
+    $dump = print_r(ActionResult::reveal(RevealedValues::make('API key rotated')->value('API key', 'key_live_1')), true);
+    expect($dump)->toContain('API key rotated');
+    expect($dump)->not->toContain('key_live_1');
 });
 
 it('lists what keeps an action from a form, and a form from a modal', function () {

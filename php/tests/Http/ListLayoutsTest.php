@@ -129,9 +129,9 @@ describe('the calendar', function () {
                 default => null,
             })));
 
-        $rows = data_get(bench('layout=calendar&date=2031-03-15'), 'records.data');
+        $rows = (array) data_get(bench('layout=calendar&date=2031-03-15'), 'records.data');
         expect(array_column($rows, '$layoutColor', 'title'))->toBe(['Late' => 'danger', 'Long' => 'custom:chlorine'])->and($rows)->toHaveCount(3)
-            ->and(array_column(data_get(bench(), 'records.data'), '$layoutColor'))->toBe([]);
+            ->and(array_column((array) data_get(bench(), 'records.data'), '$layoutColor'))->toBe([]);
     });
 
     it('shows today in its default view where the query names no other', function () {
