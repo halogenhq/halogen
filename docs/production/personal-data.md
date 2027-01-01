@@ -45,6 +45,7 @@ Most of these features are off until you turn them on:
 | The tokens of those apps | A hash of each token, and whose it is. | A day after the token is revoked, or after both the token and the one that renews it have expired. |
 | The [Documents plugin](https://halogenhq.dev/plugins/documents) | The PDF files that you keep, which show what the record held when each was made, and the address that each email went to. | Until you delete the file, or the document's :rust[`retention`]:go[`Retention`]:php[`retention`]. |
 | The [Redirects plugin](https://halogenhq.dev/plugins/redirects) | The addresses that visitors asked for, and the page that each came from, without its query string. It stores no IP address and no browser, but an address may hold a name. | A redirect until you delete it. A missing page for 30 days after the last visit, or until you delete it if you ignored it. |
+| The [Webhooks plugin](https://halogenhq.dev/plugins/webhooks) | What each webhook sent, and the start of each answer. The calls that your application receives are in Spatie's table. Either may hold a customer's data. | What was sent, for 30 days or the plugin's :rust[`retention`]:go[`Retention`]:php[`retention`]. What was received, until :rust[Spatie's `webhook-client:prune`]:go[Spatie's `webhook-client:prune`]:php[`model:prune`] deletes it. |
 | The [Signature plugin](https://halogenhq.dev/plugins/signature) | The name of each signer, a picture of the signature, the words that they agreed to, and who was signed in on the device. | Until the record is gone or somebody clears the signature. |
 | Logins through your [identity provider](../ai-and-api/oauth.md#enterprise) | Which person there is which user here. | Until their account is deleted. |
 
@@ -74,6 +75,8 @@ Three more places aren't in these tables:
 | `halogen_document_sends` | `recipient` for the address, and `sent_by` for the name of the user who sent it. The activity log holds the address too. |
 | `halogen_redirects` | No column names a person, but `from_path` and `to_path` may hold a name. |
 | `halogen_missing_pages` | No column names a person, but `path` and `linked_from` may hold a name. |
+| `halogen_webhook_deliveries`, `halogen_webhook_attempts` | No column names a person, but `payload` and `response_body` may hold what your events carry. |
+| `webhook_calls` | No column names a person, but `payload` and `headers` may hold what the sender wrote. |
 | `halogen_signatures` | `signer` for who signed, and `collected_by` for the ID of the user who was signed in on the device, or of the one who [acted as them](../users/impersonation.md). The picture is the file at `path` on the disk in `disk`. |
 | `halogen_oauth_consents`, `halogen_oauth_tokens`, :rust[`halogen_oauth_authorization_codes`]:go[`halogen_oauth_authorization_codes`]:php[`halogen_oauth_codes`], `halogen_oauth_identities` | `user_id`:php[, with the model in `user_type`] |
 

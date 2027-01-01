@@ -17,6 +17,7 @@ pub mod redirects;
 pub mod relation_managers;
 pub mod resources;
 pub mod topics;
+pub mod webhooks;
 pub mod widgets;
 
 use halogen::accounts::social::Provider;
@@ -315,6 +316,8 @@ pub fn panel() -> Panel<User> {
         // The queue that sends the issues and the exports, the jobs that failed for good or finished, the schedule's
         // tasks and the rebuild of the search index, for the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
+        // The syndication partners that hear of each post, and the calls of the newsletter's provider, beside them.
+        .plugin_with(webhooks::webhooks())
         // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
         .plugin_with(permissions::permissions())
         // The writers' fee statements that the admins opened or sent, each as the writer got it.

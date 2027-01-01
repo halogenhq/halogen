@@ -67,6 +67,7 @@
 /plugins/signature/php/lang/** linguist-generated
 /plugins/signature/rust/lang/** linguist-generated
 /plugins/tags/go/lang/** linguist-generated
+/plugins/webhooks/go/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated
 /php/resources/contract/v1/** linguist-generated

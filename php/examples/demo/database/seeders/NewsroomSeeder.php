@@ -343,13 +343,15 @@ final class NewsroomSeeder extends Seeder
         };
         $daysAgo = 2 * (60 - $index) + 1;
 
-        return Post::query()->create([
+        // Without the post's events, so the partners hear of none of them.
+        return Post::withoutEvents(fn (): Post => Post::query()->create([
             'publication_id' => $publication->id,
             'user_id' => $writer->id,
             'reviewer_id' => $reviewer?->id,
             'category_id' => $sections[$section],
             'subcategory_id' => $subsection === null ? null : $sections[$subsection],
             'title' => $title,
+            'slug' => Str::slug($title),
             'seo_title' => $published ? $title : null,
             'excerpt' => $teaser,
             'content' => $this->content($index, $angle, $subject, $teaser, $tags, $stage === Stage::InReview ? $reviewer : null),
@@ -371,7 +373,7 @@ final class NewsroomSeeder extends Seeder
             'fee' => $writer->role === Role::Contributor ? 1_500_000 + $index % 3 * 500_000 : null,
             'canonical_url' => $index % 15 === 7 ? 'https://example.org/'.Str::slug($title) : null,
             'created_at' => $this->at(-$daysAgo, 3),
-        ]);
+        ]));
     }
 
     /** Bao, his reviewer and the editor-in-chief talk his draft over. */
@@ -502,13 +504,14 @@ final class NewsroomSeeder extends Seeder
         foreach (self::ANVIL_POSTS as $index => [$title, $teaser, $section, $subsection, $names, $published]) {
             [$writer, $reviewer] = $index % 2 === 0 ? [$editor, $admin] : [$admin, $editor];
             $daysAgo = 5 * (count(self::ANVIL_POSTS) - $index);
-            $post = Post::query()->create([
+            $post = Post::withoutEvents(fn (): Post => Post::query()->create([
                 'publication_id' => $anvil->id,
                 'user_id' => $writer->id,
                 'reviewer_id' => $reviewer->id,
                 'category_id' => $sections[$section],
                 'subcategory_id' => $subsection === null ? null : $sections[$subsection],
                 'title' => $title,
+                'slug' => Str::slug($title),
                 'excerpt' => $teaser,
                 'content' => "<p>{$teaser}</p>",
                 'stage' => $published ? Stage::Ready : Stage::InReview,
@@ -517,7 +520,7 @@ final class NewsroomSeeder extends Seeder
                 'published_at' => $published ? $this->at(1 - $daysAgo, 2) : null,
                 'reading_time' => 6,
                 'created_at' => $this->at(-$daysAgo, 3),
-            ]);
+            ]));
             $this->attachTags($post, $tags, $names);
             if ($published) {
                 $running[] = $post;

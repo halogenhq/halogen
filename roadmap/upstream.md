@@ -11,6 +11,7 @@ Checked on 2026-12-30 against Laravel 0.7.0.
 | [rust#1267](https://github.com/laravel/rust-framework/pull/1267) | API resources and OpenAPI, Laravel's own | P82 T82.9 |
 | [rust#1502](https://github.com/laravel/rust-framework/pull/1502) | An OAuth server, Laravel's own, which #1142 needs | P82 T82.9 |
 | [rust#1142](https://github.com/laravel/rust-framework/pull/1142) (U33) | MCP servers, Laravel's own | P82 T82.9 |
+| Spatie's `spatie-laravel-webhook-server`, not filed | The HTTP client of a call as a setting, as the Go package's `Config.Client` is | `plugins/webhooks/rust/src/job.rs` is a job of Halogen's own on `use_job`, which repeats the package's retry under its notice. With the setting, the package's own job takes its place, and the notice goes |
 | Rust, not filed | A public way to read which user a session holds | Nothing: Halogen reads it from the session |
 | `laravel/ai`, not filed | Hooks on the stream of an answer: a beat while the model thinks, and an error for an event that isn't JSON | Nothing: PHP's assistant extends the package's gateways |
 | LG5, not filed | Go's verification link to a route of the package | nothing: P14 T14.8 has a link of Halogen's own |
