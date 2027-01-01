@@ -6,7 +6,7 @@ mod records;
 
 use halogen::accounts::HasImpersonation;
 use halogen::action::{Actions, DeleteAction, ReplicateAction};
-use halogen::ai::{AccessTokenRow, Grant, PersonalAccessToken, TokenCredential};
+use halogen::ai::{self, Grant, PersonalAccessToken, TokenCredential};
 use halogen::api::{Api, ApiAccess};
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput, Toggle};
@@ -66,8 +66,8 @@ pub struct AccessToken {
 
 // The derive finds the user in a table, and the members have none.
 impl AccessTokenStore<Member> for AccessToken {
-    async fn create(member: &Member, row: AccessTokenRow) -> laravel::Result<PersonalAccessToken> {
-        let AccessTokenRow {
+    async fn create(member: &Member, row: ai::AccessTokenRow) -> laravel::Result<PersonalAccessToken> {
+        let ai::AccessTokenRow {
             panel,
             name,
             token_hash,
