@@ -142,7 +142,7 @@ impl EmailText for Broken {
     }
 
     fn default_text() -> DefaultText {
-        DefaultText::new("Broken", "<p>Broken</p>")
+        DefaultText::new("Broken", "<p>{{ customer_name }}</p>")
     }
 
     fn value(&self, _tag: OrderTag) -> laravel::Result<MergeTagValue> {
@@ -273,8 +273,9 @@ fn sent(text: Text<OrderShipped>, locale: &str) -> laravel::Result<Email> {
     email
 }
 
-async fn subjects(locales: &[&str]) -> laravel::Result<Vec<String>> {
-    let text = Text::load().await?;
+// In a scope of its own, since a scope remembers the texts that it read.
+async fn subjects(app: &Application, locales: &[&str]) -> laravel::Result<Vec<String>> {
+    let text = app.scope(Text::load).await?;
     locales
         .iter()
         .map(|locale| Ok(sent(text.clone(), locale)?.subject().to_owned()))
@@ -337,7 +338,7 @@ async fn the_codes_text_goes_out_until_the_team_changes_it(app: Application) -> 
     let email = sent(Text::load().await?, "en")?;
     assert_eq!(email.subject(), "Off it goes: Ada & <Co>");
     assert!(email.html().is_some_and(|html| html.contains("On its way.")));
-    assert_eq!(subjects(&["vi"]).await?, ["Đơn #7 đã đi"]);
+    assert_eq!(subjects(&app, &["vi"]).await?, ["Đơn #7 đã đi"]);
     Ok(())
 }
 
@@ -348,18 +349,18 @@ async fn a_language_without_a_text_reads_its_parents_then_the_fallbacks_where_th
     leave("en", "English", &body("English")).await?;
     // The code speaks Vietnamese and no French, so a French reader gets the team's English.
     assert_eq!(
-        subjects(&["en-GB", "fr", "vi"]).await?,
+        subjects(&app, &["en-GB", "fr", "vi"]).await?,
         ["English", "English", "Đơn #7 đã đi"]
     );
     leave("vi", "Tiếng Việt", &body("Tiếng Việt")).await?;
-    assert_eq!(subjects(&["vi_VN", "vi"]).await?, ["Tiếng Việt", "Tiếng Việt"]);
+    assert_eq!(subjects(&app, &["vi_VN", "vi"]).await?, ["Tiếng Việt", "Tiếng Việt"]);
     Ok(())
 }
 
 #[laravel::test(app = create)]
 async fn a_language_without_a_text_shows_the_one_that_goes_out(app: Application) -> laravel::Result<()> {
     leave("en", "The team's", &body("The team's")).await?;
-    let sent = subjects(&["fr", "vi"]).await?;
+    let sent = subjects(&app, &["fr", "vi"]).await?;
     assert_eq!(sent, ["The team's", "Đơn #7 đã đi"]);
 
     app.get("/admin/email-texts/order-shipped")
@@ -399,7 +400,7 @@ async fn a_text_whose_tag_is_gone_is_marked_and_the_default_goes_out(app: Applic
     leave("en", "Hi {{ nickname }}", &body("Hi")).await?;
     leave("vi", "Chào", "<p>Chào</p>").await?;
     assert_eq!(
-        subjects(&["en", "vi"]).await?,
+        subjects(&app, &["en", "vi"]).await?,
         ["Order #7 is on its way", "Đơn #7 đã đi"]
     );
 
@@ -443,12 +444,12 @@ async fn a_save_over_an_older_version_writes_nothing(app: Application) -> larave
         .await
         .assert_redirect();
     save(&app, TEXT, &opened, "Late", &body("Late")).await;
-    assert_eq!(subjects(&["en"]).await?, ["First"]);
+    assert_eq!(subjects(&app, &["en"]).await?, ["First"]);
     let opened = version(&app, TEXT).await;
     save(&app, TEXT, &opened, "Second", &body("Second"))
         .await
         .assert_redirect();
-    assert_eq!(subjects(&["en"]).await?, ["Second"]);
+    assert_eq!(subjects(&app, &["en"]).await?, ["Second"]);
     Ok(())
 }
 
@@ -459,7 +460,7 @@ async fn a_save_from_before_a_reset_writes_nothing_over_the_text_after_it(app: A
     reset(&app, &ADA).await;
     save(&app, TEXT, "*", "After", &body("After")).await.assert_redirect();
     save(&app, TEXT, &opened, "Late", &body("Late")).await;
-    assert_eq!(subjects(&["en"]).await?, ["After"]);
+    assert_eq!(subjects(&app, &["en"]).await?, ["After"]);
     Ok(())
 }
 
@@ -541,9 +542,9 @@ async fn a_test_that_fails_points_to_the_log(app: Application) -> laravel::Resul
 async fn a_reset_takes_the_text_away(app: Application) -> laravel::Result<()> {
     save(&app, TEXT, "*", "Ours", &body("Ours")).await.assert_redirect();
     reset(&app, &BAO).await.assert_forbidden();
-    assert_eq!(subjects(&["en"]).await?, ["Ours"]);
+    assert_eq!(subjects(&app, &["en"]).await?, ["Ours"]);
     reset(&app, &ADA).await;
-    assert_eq!(subjects(&["en"]).await?, ["Order #7 is on its way"]);
+    assert_eq!(subjects(&app, &["en"]).await?, ["Order #7 is on its way"]);
     Ok(())
 }
 
@@ -588,7 +589,7 @@ async fn each_tenant_has_texts_of_its_own_over_the_applications(app: Application
     };
     assert_eq!(subject(1).await?, "The Forge's");
     assert_eq!(subject(2).await?, "Everyone's");
-    assert_eq!(subjects(&["en"]).await?, ["Everyone's"]);
+    assert_eq!(subjects(&app, &["en"]).await?, ["Everyone's"]);
     let tenants: Vec<String> = db::table("halogen_email_texts")
         .filter(col("subject").eq("The Forge's"))
         .pluck("tenant")
