@@ -1,6 +1,6 @@
 # Halogen Operations
 
-See the queues, failed jobs, batches and scheduled tasks of your application in your [Halogen](https://halogenhq.dev) panel.
+See the queues, failed and finished jobs, batches and scheduled tasks of your application in your [Halogen](https://halogenhq.dev) panel, and start the tasks that you name from it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/operations/cover-dark.webp">
