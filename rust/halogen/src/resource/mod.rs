@@ -75,7 +75,7 @@ pub use self::projection::{edit_attributes, index_attributes};
 pub use self::record::{ErasedRecord, RecordFn};
 pub(crate) use self::record_view::{guest_record_view, member_record_view, record_view, schema_form, value_icons};
 pub use self::replaced::{CreateWrite, DeleteWrite, ReplacedCreate, ReplacedDelete, ReplacedSave, SaveWrite};
-pub use self::results::{FormRecord, IndexRecords, Preview, Reordering, SavedRecord, Update, ViewedRecords};
+pub use self::results::{Conflict, FormRecord, IndexRecords, Preview, Reordering, SavedRecord, Update, ViewedRecords};
 pub use self::seen::{PageReader, ProgramReader, Reader, Seen};
 pub use self::table_query::TableQuery;
 pub(crate) use self::table_query::{UnreadQuery, asked_text};

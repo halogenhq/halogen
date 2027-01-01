@@ -135,7 +135,7 @@ pub struct Action {
         with = "crate::components::key_binding::spaced"
     )]
     pub key_bindings: Vec<KeyBinding>,
-    /// Whether a run carries the version of the record as the page or the row showed it, which the
+    /// Whether a run names the version of the record as the page or the row showed it, which the
     /// server compares with the record's current one before the action runs: a record action's in
     /// its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -442,8 +442,8 @@ pub struct RecordActionState {
     /// action, for an action that the user may not run on the record.
     pub authorization_notification: Option<String>,
     /// The record's version as the page or the row shows it, which the run of an action that
-    /// requires one sends back as `?version=`: an integer, or text.
-    pub version: Option<Value>,
+    /// requires one sends back in `If-Match`, and the Edit page's Delete too.
+    pub version: Option<String>,
     /// The values that the record's row shows at once, by column name, as the action runs, until the
     /// server answers: what the action writes, for an optimistic action. A refused run puts the row
     /// back.

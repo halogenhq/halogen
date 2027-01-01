@@ -47,6 +47,6 @@ pub struct UndoneCall {
 pub struct Conflict {
     /// The current values of the fields that the form shows, by column.
     pub theirs: Map<String, Value>,
-    /// The current version, which the next save sends back.
-    pub version: Value,
+    /// The current version, which the next save sends in `If-Match`.
+    pub version: String,
 }

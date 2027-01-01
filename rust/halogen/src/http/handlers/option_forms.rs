@@ -1,6 +1,7 @@
 // The forms that a select creates and edits its options in. They save through the related model's resource, under its
 // policy, with its validation, hooks and events, whichever form holds the select.
 
+use laravel::http::HeaderMap;
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::str::Str;
@@ -17,6 +18,7 @@ use crate::resource::{
 };
 use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
+use crate::version::ExpectedVersion;
 use crate::{Panel, PanelId, PanelUser, Resource};
 
 /// What the URLs of a select's modals send: the type of a polymorphic relation's record select, and the record that the
@@ -328,7 +330,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId, H: Host>(
         let related = creates(&panel, &user, &options).await?;
         let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
         let resources = panel.related_resources(related);
-        let write = Write::sent(WriteKind::Form, input, Precognition::current());
+        let write = Write::unversioned(WriteKind::Form, input).asking(Precognition::current());
         let saved = match options.create_form() {
             Some(form) => writes.store_with_form(&user, &form, write, &resources).await?,
             None => writes.store(&user, write, &resources).await?,
@@ -382,29 +384,41 @@ pub(crate) async fn update<U: PanelUser, I: PanelId, H: Host>(
     Authenticated(user): Authenticated<U>,
     Params(Segments(mut keys)): Params<Segments<Vec<String>>>,
     Query(of): Query<OfType>,
+    headers: HeaderMap,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let option = async {
         let (key, field) = (last(&mut keys)?, last(&mut keys)?);
         let options = H::options(&panel, &user, &keys, &field, &of).await?;
         let (related, key) = edits(&panel, &user, &options, &key).await?;
+        let version = ExpectedVersion::of_request(&headers, &key);
         let updated = related
             .writes()
             .ok_or_else(|| laravel::abort(404))?
             .update(
                 &user,
                 &key,
-                Write::sent(WriteKind::Form, input, Precognition::current()),
+                Write::new(WriteKind::Form, input, version).asking(Precognition::current()),
                 &panel.related_resources(related),
             )
             .await?;
         match updated {
-            Update::Saved(saved) => saved_option(&user, &options, related, saved).await,
-            // The modal holds no version, so no save overtakes it.
-            Update::Conflict(_) => Err(laravel::abort(409)),
+            Update::Saved(saved) => saved_option(&user, &options, related, saved).await.map(Some),
+            Update::Conflict(mut conflict) => {
+                let access = related.schema().field_access(&user).await?;
+                access.unseen().leave_out_of(&mut conflict.theirs);
+                inertia::flash("conflict", conflict.flashed(&key))?;
+                Ok(None)
+            }
         }
     };
-    chosen(&panel, option.await)
+    let option = match option.await {
+        Ok(Some(option)) => Ok(option),
+        // A conflict goes back to the modal, as an edit page's does.
+        Ok(None) => return Ok(Redirect::back().into_response()),
+        Err(error) => Err(error),
+    };
+    chosen(&panel, option)
 }
 
 // A type of a polymorphic relation labels its records as its own search does.

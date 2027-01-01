@@ -2,10 +2,10 @@ use laravel::http::{HeaderMap, header};
 use laravel::prelude::*;
 use mime_guess::mime;
 
-use crate::api::etag::none_match_fails;
 use crate::public_file::PublicFile;
 use crate::renderer::{bundle_file, namespace};
 use crate::tenancy::Segments;
+use crate::version::none_match_fails;
 use crate::{Panel, PanelId, PanelUser, Renderer};
 
 struct File<'a> {

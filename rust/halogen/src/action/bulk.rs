@@ -19,9 +19,7 @@ use super::run::{
     modal_access, modal_with, throttle, validated,
 };
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use super::{
-    ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_same_panel, overlaps, shows_in, version_text,
-};
+use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_same_panel, overlaps, shows_in};
 use crate::form::FormSpec;
 use crate::http::precognition::Precognition;
 use crate::i18n::Label;
@@ -30,6 +28,7 @@ use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, TableQuery};
 use crate::schema::{self, BuiltinActionName, Status};
+use crate::version::ExpectedVersion;
 use crate::{Notification, PanelId, PanelUser, PolicyAbility, Resource};
 
 /// How many selected records a bulk action loads at once.
@@ -1490,7 +1489,7 @@ pub(crate) struct BulkRun<'a, U> {
     action: &'a BulkRecordAction<U>,
     pub(crate) user: &'a U,
     handler: BulkHandler<U>,
-    versions: BTreeMap<String, String>,
+    versions: BTreeMap<String, ExpectedVersion>,
 }
 
 impl<U> std::fmt::Debug for BulkRun<'_, U> {
@@ -1515,9 +1514,9 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
         self.action.without_database_transactions
     }
 
-    /// The run with `versions`, the selected rows' versions as the list showed them, by route key,
-    /// which an action that requires them compares with each locked record's.
-    pub fn versions(mut self, versions: BTreeMap<String, String>) -> Self {
+    /// The run with `versions`, which it is for, by route key, and which an action that requires them
+    /// compares with each locked record's.
+    pub fn versions(mut self, versions: BTreeMap<String, ExpectedVersion>) -> Self {
         self.versions = versions;
         self
     }
@@ -1527,20 +1526,16 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
         self.action.requires_version
     }
 
-    /// The version that the list showed of the record whose route key is `key`, if the run carries
-    /// one.
-    pub(crate) fn sent_version(&self, key: &str) -> Option<&str> {
-        self.versions.get(key).map(String::as_str)
+    /// The version that the run is for of the record whose route key is `key`.
+    pub(crate) fn expected_version(&self, key: &str) -> &ExpectedVersion {
+        self.versions.get(key).unwrap_or(&ExpectedVersion::Missing)
     }
 
     /// Whether the record whose route key is `key`, whose version is `current`, changed since the
-    /// user selected it: its row's version isn't `current`, for an action that requires versions.
-    /// A row that sent no version isn't checked.
+    /// user selected it, for an action that requires versions: the run is for another version of it, or
+    /// names none. A resource that checks no versions has no `current`.
     pub fn is_stale(&self, key: &str, current: Option<&Value>) -> bool {
-        let (true, Some(sent)) = (self.action.requires_version, self.sent_version(key)) else {
-            return false;
-        };
-        current.is_none_or(|current| version_text(current) != sent)
+        self.action.requires_version && current.is_some_and(|current| !self.expected_version(key).allows(current))
     }
 
     /// The outcome of the run on the selected route keys `keys`, before it runs on any, with the

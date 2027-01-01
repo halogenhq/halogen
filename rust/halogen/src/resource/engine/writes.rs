@@ -17,7 +17,6 @@ use super::query::ModelQuery;
 use super::related_values::{Copied, PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
 use super::source::{ModelSource, RecordSource};
 use super::writer::Writer;
-use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
 use crate::form::item_passwords::ItemPasswords;
@@ -29,9 +28,12 @@ use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, is_too_long, lost_race, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
-use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
+use crate::resource::{
+    BoxFuture, Conflict, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token,
+};
 use crate::table::{ReorderColumn, is_backwards, option_text};
 use crate::trace::Trace;
+use crate::version::{ExpectedVersion, VersionMissing, etag};
 use crate::{Notification, RecordAbility, schema, tenancy};
 
 /// What the engine knows of a resource's writes, which `#[halogen::resource]` gathers once per
@@ -48,7 +50,7 @@ pub struct WriteFacts {
     pub has_fill: bool,
     /// Whether the resource's `create_record` inserts its records.
     pub creates_itself: bool,
-    /// Whether an update checks the version that its input carries (D24).
+    /// Whether an update checks the version that it names (D24).
     pub version_check: bool,
     /// The column whose value is a record's version token: the resource's `version`, or else the
     /// model's `updated_at`.
@@ -129,7 +131,8 @@ impl<'f> EditForm<'f> {
                     None => self.version_of(record, &values)?,
                 };
                 if let Value::Object(values) = &mut values {
-                    values.insert("version".to_owned(), version);
+                    let tag = self.tag_of(record, &version)?;
+                    values.insert(schema::RECORD_VERSION.to_owned(), Value::String(tag));
                 }
             }
             if let Value::Object(values) = &mut values {
@@ -249,16 +252,34 @@ impl<'f> EditForm<'f> {
         self.version_of(record, &values).map(Some)
     }
 
-    /// The version token that an action's run compares with `sent`: the record's own, which a row
-    /// carries, or else the one that an API client read.
+    /// The entity tag of the record's own version, as a row's or a header's action receives it.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`current_version`](Self::current_version) does.
+    pub async fn version_tag(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        self.current_version(record)
+            .await?
+            .map(|version| self.tag_of(record, &version))
+            .transpose()
+    }
+
+    pub(crate) fn tag_of(&self, record: &ErasedRecord<'_>, version: &Value) -> laravel::Result<String> {
+        Ok(etag(&self.record.route_key_of(record)?, version))
+    }
+
+    /// The version token that an action's run compares with `expected`: the record's own, which a row
+    /// carries, or else the one that the edit page or an API client read.
     pub(crate) async fn version_beside(
         &self,
         record: &ErasedRecord<'_>,
-        sent: Option<&str>,
+        expected: &ExpectedVersion,
     ) -> laravel::Result<Option<Value>> {
         let own = self.current_version(record).await?;
-        match (&own, sent) {
-            (Some(version), Some(sent)) if self.pages_version_covers_more() && version_text(version) != sent => {
+        match &own {
+            Some(version)
+                if self.pages_version_covers_more() && expected.is_compared() && !expected.allows(version) =>
+            {
                 self.page_version(record).await
             }
             _ => Ok(own),
@@ -324,12 +345,12 @@ impl<'f> EditForm<'f> {
         self.hashes_unversioned() || self.hashes_related_values()
     }
 
-    // Whether `input`, a save at `version`, writes nothing that only the page's version covers and `version` is still
+    // Whether `input`, a save at `expected`, writes nothing that only the page's version covers and `expected` is still
     // `record`'s own, as an editable cell sends its row's and an undo the one that its run left.
     async fn is_own_version(
         &self,
         record: &ErasedRecord<'_>,
-        version: &Value,
+        expected: &ExpectedVersion,
         input: &Map<String, Value>,
     ) -> laravel::Result<bool> {
         let hashes_all = self.hashes_related_values();
@@ -337,7 +358,8 @@ impl<'f> EditForm<'f> {
             .related_values()
             .filter(|value| hashes_all || !value.moves_version())
             .any(|value| input.contains_key(value.name()));
-        Ok(!writes_more && self.current_version(record).await?.as_ref() == Some(version))
+        let own = self.current_version(record).await?;
+        Ok(!writes_more && own.is_some_and(|own| expected.allows(&own)))
     }
 
     // A has-many repeater's related records and a join row change without the record, whose version column stays as it
@@ -729,29 +751,31 @@ async fn update_or_preview(
 ) -> laravel::Result<Update> {
     let edit = engine.edit_form();
     let mut write = write;
-    let version = if edit.writes.version_check {
-        write.values.remove("version");
-        // Validating isn't saving, so a save since the page opened is no conflict yet.
-        write.version.take().filter(|_| write.check.is_none())
+    // Validating isn't saving, so a save since the page opened is no conflict yet.
+    let expected = if edit.writes.version_check && write.check.is_none() {
+        write.version.clone()
     } else {
-        None
+        ExpectedVersion::Any
     };
     let trace = Trace::new(engine.slug(), write.kind.traced("update"));
     let replaceable = write.kind.is_replaceable() && previewed.is_none();
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
+    if expected == ExpectedVersion::Missing {
+        return Err(VersionMissing::error());
+    }
     let related = edit.related_access(writer, Some(&record)).await?;
     write.values.retain(|field, _| !related.is_locked(field));
     let item_keys = edit.item_keys(&write.values).unwrap_or_default();
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
         .transactions(edit.form, &write.kind)
-        .update(enabled, version.is_some())
+        .update(enabled, expected.is_compared())
         || previewed.is_some()
         || is_in_transaction(engine.source())?;
     // An import's row has just found its record under the import's own lock.
     let reads_again = edit.writes.has_form_locked
-        || version.is_some()
+        || expected.is_compared()
         || transactions && !matches!(write.kind, WriteKind::Import) && engine.source().connection()?.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
@@ -767,14 +791,12 @@ async fn update_or_preview(
             authorize_update(engine, &record, trace).await?;
         }
         let mut checked = None;
-        if let Some(version) = &version
-            && !edit.is_own_version(&record, version, &write.values).await?
-        {
+        if expected.is_compared() && !edit.is_own_version(&record, &expected, &write.values).await? {
             let theirs = edit.edit_values(&record, true).await?;
             if let Value::Object(theirs) = &theirs {
                 checked = edit.item_keys(theirs);
             }
-            if edit.own_version(&record).await?.is_some() || edit.version_of(&record, &theirs)? != *version {
+            if edit.own_version(&record).await?.is_some() || !expected.allows(&edit.version_of(&record, &theirs)?) {
                 return conflict(engine, writer, &record, theirs).await;
             }
         }
@@ -782,6 +804,11 @@ async fn update_or_preview(
             && engine.table().is_cell_disabled(column, &record)
         {
             return Err(laravel::abort(403));
+        }
+        if let Some((field, message)) = write.refusal.take() {
+            let mut errors = InvalidInput::new();
+            errors.add(&field, message);
+            return Err(errors.into());
         }
         if let WriteKind::Cell(column) = &write.kind
             && let Some(board) = engine.table().board.as_deref().filter(|board| board.column() == column)
@@ -862,7 +889,7 @@ async fn update_or_preview(
             checked: checked.as_ref(),
         };
         let related = related_values.write_preceding(preceding, &mut form).await?;
-        if let Saved::Stale(theirs) = trace.write(save.update(&mut record, form, version.as_ref())).await? {
+        if let Saved::Stale(theirs) = trace.write(save.update(&mut record, form, expected.read())).await? {
             // A store that found the record changed since `version` wrote nothing, so the files go with the save.
             std::mem::take(&mut files).discard().await;
             let values = edit.edit_values(&theirs, false).await?;
@@ -1103,7 +1130,7 @@ async fn conflict(
     engine.fill_form(record, &mut theirs).await?;
     let related = edit.related_access(writer, Some(record)).await?;
     related.unseen().leave_out_of(&mut theirs);
-    Ok(Update::Conflict(schema::Conflict { theirs, version }))
+    Ok(Update::Conflict(Conflict::new(theirs, version)))
 }
 
 // Fails unless the viewer may update `record`, whose form the resource's `form_locked` leaves open.

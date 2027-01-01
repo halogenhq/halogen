@@ -17,6 +17,7 @@ use crate::relation_manager::ManagerAction;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::schema::{ActionItem, ActionRunResult, BuiltinActionName};
 use crate::table::option_text;
+use crate::version::ExpectedVersion;
 
 // The manager is bound as the record's edit page binds it, and the related policy decides on each record.
 pub(crate) async fn store<U: PanelUser>(
@@ -78,7 +79,7 @@ pub(crate) async fn destroy<U: PanelUser>(
             let mut outcome = BulkOutcome::new(&keys);
             for key in &keys {
                 let ran = actions
-                    .run_action(&user, key, unlink, RunInput::default(), None, &related)
+                    .run_action(&user, key, unlink, RunInput::default(), &ExpectedVersion::Any, &related)
                     .await;
                 let record = match ran {
                     Ok(_) => RecordOutcome::Succeeded,

@@ -2275,7 +2275,7 @@ mod tests {
                 &form.spec,
                 Operation::Edit,
                 &(),
-                Write::new(WriteKind::Form, object(json!({ "comments": [item] })), None),
+                Write::unversioned(WriteKind::Form, object(json!({ "comments": [item] }))),
                 Some(&record),
                 Rules::new(),
                 &[],

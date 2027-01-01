@@ -620,8 +620,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// has changed. Reload and try again." as a danger toast, worded with the resource's model label. A
     /// bulk action takes each selected row's version from the list and rejects a record that changed
     /// since, as "changed since you selected it", while the others run; it runs on the rows the user
-    /// chose, never on every matching record, which carries no versions. A run that sends no version,
-    /// as a save without one, isn't checked.
+    /// chose, never on every matching record, which carries no versions. A run that names no version is
+    /// refused.
     pub fn requires_version(mut self) -> Self {
         self.spec.requires_version = true;
         self
