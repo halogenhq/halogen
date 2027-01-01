@@ -57,7 +57,9 @@ final readonly class PanelSource
             $open = $at + 4;
             $at = $this->closing($at + 3);
             if ($isMethod && $this->tokens[$open]->is('[') && $this->closing($open) === $at - 1) {
-                return $this->append($at - 1, $item);
+                $held = array_slice($this->tokens, $open, $at - $open);
+
+                return array_any($held, fn (PhpToken $token): bool => strtr($token->text, '"', "'") === $item) ? $this->source : $this->append($at - 1, $item);
             }
         }
         $line = $operator === null ? null : $this->lineBefore($operator->pos);
@@ -69,14 +71,21 @@ final readonly class PanelSource
     {
         $last = $this->tokens[$closing - 1];
         $end = $last->pos + strlen($last->text);
-        if (! $last->is(',')) {
-            return $this->insert($end, $last->is('[') ? $item : ", {$item}");
+        $line = $this->lineBefore($this->tokens[$closing]->pos);
+        if (trim($line) !== '') {
+            return $this->insert($end, match (true) {
+                $last->is('[') => $item,
+                $last->is(',') => " {$item},",
+                default => ", {$item}",
+            });
         }
-        $isOnLinesOfItsOwn = str_contains(substr($this->source, $end, $this->tokens[$closing]->pos - $end), "\n");
-        $line = $this->lineBefore($last->pos);
-        $indent = substr($line, 0, strspn($line, " \t"));
+        // Above the bracket's line, and so below a comment beside the last item.
+        $start = $this->tokens[$closing]->pos - strlen($line);
+        $above = $this->lineBefore($last->pos);
+        $indent = $last->is('[') ? "{$line}    " : substr($above, 0, strspn($above, " \t"));
+        $comma = $last->is(['[', ',']) ? '' : ',';
 
-        return $this->insert($end, $isOnLinesOfItsOwn ? "\n{$indent}{$item}," : " {$item},");
+        return substr($this->source, 0, $end).$comma.substr($this->source, $end, $start - $end)."{$indent}{$item},\n".substr($this->source, $start);
     }
 
     /** The token that closes what the token at this place opens. */

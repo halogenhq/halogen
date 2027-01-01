@@ -111,12 +111,15 @@ trait WritesComponents
         if ($source === null) {
             return false;
         }
-        $isLoadedElsewhere = ! str_contains($source, $url) && array_any($this->panel()->assetModules ?? [], fn (AssetModule $module): bool => $module->url === $url);
-        $edited = $isLoadedElsewhere ? null : PanelSource::load($source, $url, $list, $name);
+        $isLoadedHere = str_contains($source, $url);
+        $isLoadedElsewhere = ! $isLoadedHere && array_any($this->panel()->assetModules ?? [], fn (AssetModule $module): bool => $module->url === $url);
+        // In a group or under another name, beside which an import of its own may not compile.
+        $isImportedAnotherWay = ! str_contains($source, 'use '.AssetModule::class.';') && preg_match('/^use\s[^;]*\bAssetModule\b/m', $source) === 1;
+        $edited = $isLoadedElsewhere || ! $isLoadedHere && $isImportedAnotherWay ? null : PanelSource::load($source, $url, $list, $name);
         if ($edited === null) {
             return false;
         }
-        $this->files->put($provider, $this->sortImports(self::import($edited, AssetModule::class)));
+        $this->files->put($provider, $isLoadedHere ? $edited : $this->sortImports(self::import($edited, AssetModule::class)));
         $this->components->info("[{$name}] listed in the panel's asset module in [".Str::after($provider, $this->laravel->basePath().DIRECTORY_SEPARATOR).'].');
 
         return true;

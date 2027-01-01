@@ -100,7 +100,18 @@ it('lists the component in the module that the panel loads, and prints the line 
 
     File::put($provider, $panel("\n            ->assetModules([\n                AssetModule::make('/halogen/elements.js')->components([\n                    'Rating',\n                ]),\n            ])"));
     ScratchTestCase::command('make:halogen-component', ['name' => 'Stars', '--element' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Stars', '--element' => true, '--force' => true])->doesntExpectOutputToContain('Load the module with')->assertSuccessful();
     expect(File::get($provider))->toContain("                    'Rating',\n                    'Stars',\n                ]),\n            ])");
+
+    File::put($provider, $panel("\n            ->assetModules([\n                AssetModule::make('/halogen/elements.js')->components([\n                    'Rating' // The stars of a review.\n                ])->pages([\n                    // None yet.\n                ]),\n            ])"));
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Tides', '--element' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Harbour', '--custom' => true, '--element' => true])->assertSuccessful();
+    expect(File::get($provider))->toContain("                    'Rating', // The stars of a review.\n                    'Tides',\n                ])->pages([\n                    // None yet.\n                    'Harbour',\n                ]),\n            ])");
+
+    $grouped = str_replace("use Halogen\Panel;\nuse Halogen\PanelProvider;", 'use Halogen\{AssetModule, Panel, PanelProvider};', $panel(''));
+    File::put($provider, $grouped);
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Buoys', '--element' => true])->expectsOutputToContain('Load the module with')->assertSuccessful();
+    expect(File::get($provider))->toBe($grouped);
 
     foreach (["\n            ->assetModules([elements('/halogen/elements.js')])" => 'Waves', "\n            ->accessFor('a'); return Panel::make('b')" => 'Peaks'] as $calls => $name) {
         File::put($provider, $panel($calls));
