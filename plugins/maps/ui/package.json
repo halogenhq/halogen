@@ -8,8 +8,8 @@
         "test": "vitest run"
     },
     "devDependencies": {
-        "@halogenhq/conformance": "0.10.0",
-        "@halogenhq/core": "0.10.0",
+        "@halogenhq/conformance": "0.10.1",
+        "@halogenhq/core": "0.10.1",
         "@tailwindcss/cli": "^4.3.5",
         "@testing-library/dom": "^10.4.2",
         "axe-core": "^4.14.1",

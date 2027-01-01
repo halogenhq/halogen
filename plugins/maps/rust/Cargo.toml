@@ -21,13 +21,13 @@ include = ["/src", "/dist", "/lang", "/resources", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { path = "../../../rust/halogen", version = "0.10.0", default-features = false }
+halogen = { path = "../../../rust/halogen", version = "0.10.1", default-features = false }
 laravel-rust = { version = "0.7.0", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-halogen-react = { path = "../../../rust/halogen-react", version = "0.10.0" }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.10.1" }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.7.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
