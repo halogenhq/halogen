@@ -47,7 +47,7 @@ pub use self::delivery::{
     DeliveriesRelationManager, Delivery, DeliveryAttempt, DeliveryResource, DeliveryStatus, SendAgain,
     SendSelectedAgain,
 };
-pub use self::endpoint::{ChangeSecret, Endpoint, EndpointResource, EndpointStatus, SendTest, ShowSecret};
+pub use self::endpoint::{ChangeSecret, Endpoint, EndpointResource, EndpointStatus, SendPing, ShowSecret};
 use self::event::{DeclaredEvent, PING};
 pub use self::event::{SendEvent, WebhookEvent};
 pub use self::job::CallWebhook;

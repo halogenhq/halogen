@@ -154,18 +154,15 @@ impl<U: EmailTextsUser, E: EmailText> halogen::StoreHooks for EmailTextResource<
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<EditAction>().add::<ResetText<U, E>>()
+        actions.add::<EditAction>().add::<ResetText<U>>()
     }
 
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add::<EditAction>()
-            .add::<SendTest<U, E>>()
-            .add::<ResetText<U, E>>()
+        actions.add::<EditAction>().add::<SendTest<U>>().add::<ResetText<U>>()
     }
 
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<SendTest<U, E>>().add::<ResetText<U, E>>()
+        actions.add::<SendTest<U>>().add::<ResetText<U>>()
     }
 
     async fn navigation_badge(_user: &U) -> laravel::Result<Option<Badge>> {

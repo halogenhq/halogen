@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use halogen::custom::BoxFuture;
 use halogen::form::TextInput;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification};
 use laravel::auth::Access;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::settings::settings;
 use crate::state::State;
+use crate::stored::Scope;
 use crate::text::within;
 use crate::texts::LanguageText;
 use crate::{EmailText, EmailTextsPolicy, EmailTextsUser, Text, stored};
@@ -22,9 +24,9 @@ pub struct TestInput {
 
 /// Sends what goes out in a language, over the sample's values and with a mark before its subject.
 #[derive(Action)]
-pub struct SendTest<U, E>(PhantomData<fn() -> (U, E)>);
+pub struct SendTest<U>(PhantomData<fn() -> U>);
 
-impl<U: EmailTextsUser, E: EmailText> Action for SendTest<U, E> {
+impl<U: EmailTextsUser> Action for SendTest<U> {
     type Model = LanguageText;
     type User = U;
     type Input = TestInput;
@@ -51,18 +53,10 @@ impl<U: EmailTextsUser, E: EmailText> Action for SendTest<U, E> {
     }
 
     async fn handle(text: &mut LanguageText, _user: &U, input: TestInput) -> laravel::Result<ActionResult> {
-        let words = Text::<E>::of(&settings::<U>().await?.scopes()?).await?.for_test();
-        let sent = match within(&text.locale, E::sample(words)).await {
-            Ok(sample) => {
-                mail::to(input.address.as_str())
-                    .locale(text.locale.as_str())
-                    .send(sample)
-                    .await
-            }
-            Err(error) => Err(error),
-        };
+        let scopes = settings::<U>().await?.scopes()?;
+        let sent = (text.details.send_test)(scopes, text.locale.clone(), input.address.clone()).await;
         Ok(match sent {
-            Ok(_) => ActionResult::success(lang::get!(
+            Ok(()) => ActionResult::success(lang::get!(
                 "The test is on its way to :address.",
                 address = input.address
             )),
@@ -76,11 +70,22 @@ impl<U: EmailTextsUser, E: EmailText> Action for SendTest<U, E> {
     }
 }
 
+/// Sends the sample of `E` in a language to an address. The record holds it, since an action of a type for each email
+/// would give its one ability as many checks.
+pub(crate) fn send_test<E: EmailText>(scopes: Vec<Scope>, locale: String, address: String) -> BoxFuture<'static, ()> {
+    Box::pin(async move {
+        let words = Text::<E>::of(&scopes).await?.for_test();
+        let sample = within(&locale, E::sample(words)).await?;
+        mail::to(address.as_str()).locale(locale.as_str()).send(sample).await?;
+        Ok(())
+    })
+}
+
 /// Takes the team's text of a language away, so that the default goes out.
 #[derive(Action)]
-pub struct ResetText<U, E>(PhantomData<fn() -> (U, E)>);
+pub struct ResetText<U>(PhantomData<fn() -> U>);
 
-impl<U: EmailTextsUser, E: EmailText> Action for ResetText<U, E> {
+impl<U: EmailTextsUser> Action for ResetText<U> {
     type Model = LanguageText;
     type User = U;
     type Input = ();

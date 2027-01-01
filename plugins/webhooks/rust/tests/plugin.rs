@@ -13,7 +13,7 @@ use halogen_webhooks::spatie_laravel_webhook_client::{
 use halogen_webhooks::spatie_laravel_webhook_server::Config as ServerConfig;
 use halogen_webhooks::{
     CallWebhook, ChangeSecret, CheckUser, Delivery, DeliveryAttempt, DeliveryResource, DeliveryStatus, Endpoint,
-    EndpointResource, EndpointStatus, ProcessAgain, ReceivedCallResource, SendAgain, SendEvent, SendTest, Sender,
+    EndpointResource, EndpointStatus, ProcessAgain, ReceivedCallResource, SendAgain, SendEvent, SendPing, Sender,
     ShowSecret, WebhookDisabled, WebhookEvent, Webhooks, WebhooksUser, assert_webhook_sent,
 };
 use laravel::Application;
@@ -582,7 +582,7 @@ async fn a_test_shows_its_answer_and_counts_no_failure(app: Application) -> lara
     let mut partner = endpoint(None, &["post.published"]).await?;
     update!(partner { is_active: false }).await?;
     app.halogen::<Member>()
-        .call_action::<EndpointResource<Member>, SendTest<Member>>(partner.id, ())
+        .call_action::<EndpointResource<Member>, SendPing<Member>>(partner.id, ())
         .acting_as(&ADA)
         .from("/admin/webhooks")
         .follow_redirects()
@@ -625,7 +625,7 @@ async fn a_delivery_that_isnt_queued_keeps_its_outcome(app: Application) -> lara
     assert!(kept.finished_at.is_some());
 
     app.halogen::<Member>()
-        .call_action::<EndpointResource<Member>, SendTest<Member>>(partner.id, ())
+        .call_action::<EndpointResource<Member>, SendPing<Member>>(partner.id, ())
         .acting_as(&ADA)
         .await;
     let test = Delivery::query()
