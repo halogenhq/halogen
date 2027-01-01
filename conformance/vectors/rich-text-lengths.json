@@ -1,5 +1,5 @@
 {
-    "description": "How many characters the content of a rich editor has, which the editor's length limits count. They are the Unicode code points of its text. A mention and a merge tag count as the editor shows them. The markup, an image, a custom block and the end of a line count none. `html` and `document` hold the same content where a case has both.",
+    "description": "How many characters the content of a rich editor has, which the editor's length limits count. They are the Unicode code points of its text. A mention and a merge tag count as the editor shows them. The caption of an image counts as any text. The markup, an image and its alternative text, a custom block and the end of a line count none. `html` and `document` hold the same content where a case has both.",
     "cases": [
         {
             "name": "the text of every paragraph, without the line ends between them",
@@ -84,6 +84,30 @@
                 ]
             },
             "length": 2
+        },
+        {
+            "name": "the caption of an image",
+            "html": "<figure><img src=\"/photo.png\" alt=\"Rows of chairs\"><figcaption>Photo: <strong>Ann</strong></figcaption></figure><p>End</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/photo.png", "alt": "Rows of chairs" } },
+                            {
+                                "type": "figcaption",
+                                "content": [
+                                    { "type": "text", "text": "Photo: " },
+                                    { "type": "text", "marks": [{ "type": "bold" }], "text": "Ann" }
+                                ]
+                            }
+                        ]
+                    },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "End" }] }
+                ]
+            },
+            "length": 13
         },
         {
             "name": "a mention and a merge tag",

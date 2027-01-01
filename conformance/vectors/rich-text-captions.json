@@ -1,0 +1,285 @@
+{
+    "description": "What a rich editor keeps of an image's caption, in HTML and in a JSON document. A `figure` and a `figcaption` have no attribute, and what they hold is cleaned as anywhere else. `keptHtml` and `keptDocument` are what is left of `html` and `document`, which are unchanged where a case has none. `text` is the content's plain text, a line for each block. `detachedHtml` and `detachedDocument` are what stays once the files of the attached images go.",
+    "cases": [
+        {
+            "name": "an image and its caption",
+            "html": "<p>Before</p><figure><img src=\"/room.jpg\" alt=\"Rows of chairs\"><figcaption>The room. <strong>Photo:</strong> <a href=\"https://example.com/ann\" rel=\"noopener noreferrer\">Ann</a></figcaption></figure><p>After</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "Before" }] },
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/room.jpg", "alt": "Rows of chairs" } },
+                            {
+                                "type": "figcaption",
+                                "content": [
+                                    { "type": "text", "text": "The room. " },
+                                    { "type": "text", "marks": [{ "type": "bold" }], "text": "Photo:" },
+                                    { "type": "text", "text": " " },
+                                    {
+                                        "type": "text",
+                                        "marks": [{ "type": "link", "attrs": { "href": "https://example.com/ann" } }],
+                                        "text": "Ann"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "After" }] }
+                ]
+            },
+            "text": "Before\nThe room. Photo: Ann\nAfter"
+        },
+        {
+            "name": "an image without a caption",
+            "html": "<p>Before</p><img src=\"/room.jpg\" alt=\"Rows of chairs\"><p>After</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "Before" }] },
+                    { "type": "image", "attrs": { "src": "/room.jpg", "alt": "Rows of chairs" } },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "After" }] }
+                ]
+            },
+            "text": "Before\nAfter"
+        },
+        {
+            "name": "an attached image, which takes its caption along, beside one that holds no file",
+            "html": "<figure><img data-id=\"posts/room.jpg\" alt=\"Rows of chairs\"><figcaption>The room</figcaption></figure><figure><img src=\"https://example.com/stage.jpg\"><figcaption>The stage</figcaption></figure><p>After</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "id": "posts/room.jpg", "alt": "Rows of chairs" } },
+                            { "type": "figcaption", "content": [{ "type": "text", "text": "The room" }] }
+                        ]
+                    },
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "https://example.com/stage.jpg" } },
+                            { "type": "figcaption", "content": [{ "type": "text", "text": "The stage" }] }
+                        ]
+                    },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "After" }] }
+                ]
+            },
+            "text": "The room\nThe stage\nAfter",
+            "detachedHtml": "<figure><img src=\"https://example.com/stage.jpg\"><figcaption>The stage</figcaption></figure><p>After</p>",
+            "detachedDocument": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "https://example.com/stage.jpg" } },
+                            { "type": "figcaption", "content": [{ "type": "text", "text": "The stage" }] }
+                        ]
+                    },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "After" }] }
+                ]
+            }
+        },
+        {
+            "name": "two attached images in one figure",
+            "html": "<figure><img data-id=\"posts/room.jpg\"><img data-id=\"posts/crowd.jpg\"><figcaption>The meetup</figcaption></figure><p>After</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "id": "posts/room.jpg" } },
+                            { "type": "image", "attrs": { "id": "posts/crowd.jpg" } },
+                            { "type": "figcaption", "content": [{ "type": "text", "text": "The meetup" }] }
+                        ]
+                    },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "After" }] }
+                ]
+            },
+            "detachedHtml": "<p>After</p>",
+            "detachedDocument": {
+                "type": "doc",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "After" }] }]
+            }
+        },
+        {
+            "name": "attributes on the figure and on the caption",
+            "html": "<figure class=\"wide\" style=\"color: red\" id=\"a\" data-id=\"posts/other.jpg\" data-type=\"customBlock\"><img src=\"/room.jpg\"><figcaption class=\"lead\" style=\"text-align: center\" data-type=\"mention\" contenteditable=\"true\">The room</figcaption></figure>",
+            "keptHtml": "<figure><img src=\"/room.jpg\"><figcaption>The room</figcaption></figure>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "attrs": { "class": "wide", "id": "posts/other.jpg", "src": "/other.jpg" },
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/room.jpg" } },
+                            {
+                                "type": "figcaption",
+                                "attrs": { "textAlign": "center", "id": "a" },
+                                "content": [{ "type": "text", "text": "The room" }]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "keptDocument": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/room.jpg" } },
+                            { "type": "figcaption", "content": [{ "type": "text", "text": "The room" }] }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a script and handlers",
+            "html": "<figure onclick=\"steal()\"><img src=\"/room.jpg\" onerror=\"steal()\"><figcaption onmouseover=\"steal()\">The <script>steal()</script>room<iframe src=\"https://evil.test\"></iframe></figcaption></figure>",
+            "keptHtml": "<figure><img src=\"/room.jpg\"><figcaption>The room</figcaption></figure>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "attrs": { "onclick": "steal()" },
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/room.jpg", "onerror": "steal()" } },
+                            {
+                                "type": "figcaption",
+                                "attrs": { "onmouseover": "steal()" },
+                                "content": [
+                                    { "type": "text", "text": "The room" },
+                                    { "type": "script", "content": [{ "type": "text", "text": "steal()" }] },
+                                    { "type": "iframe", "attrs": { "src": "https://evil.test" } }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "keptDocument": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/room.jpg" } },
+                            { "type": "figcaption", "content": [{ "type": "text", "text": "The room" }] }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a link and an image whose addresses run a script",
+            "html": "<figure><img src=\"javascript:steal()\" alt=\"Rows of chairs\"><figcaption><a href=\"javascript:steal()\">The room</a></figcaption></figure>",
+            "keptHtml": "<figure><img alt=\"Rows of chairs\"><figcaption><a rel=\"noopener noreferrer\">The room</a></figcaption></figure>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "javascript:steal()", "alt": "Rows of chairs" } },
+                            {
+                                "type": "figcaption",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "marks": [{ "type": "link", "attrs": { "href": "javascript:steal()" } }],
+                                        "text": "The room"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "keptDocument": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "alt": "Rows of chairs" } },
+                            { "type": "figcaption", "content": [{ "type": "text", "text": "The room" }] }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a figure in a caption, whose parts are cleaned too",
+            "html": "<figure><img src=\"/room.jpg\"><figcaption>Outer<figure onclick=\"steal()\"><img src=\"/stage.jpg\" onload=\"steal()\"><figcaption onclick=\"steal()\">Inner<script>steal()</script></figcaption></figure></figcaption></figure>",
+            "keptHtml": "<figure><img src=\"/room.jpg\"><figcaption>Outer<figure><img src=\"/stage.jpg\"><figcaption>Inner</figcaption></figure></figcaption></figure>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/room.jpg" } },
+                            {
+                                "type": "figcaption",
+                                "content": [
+                                    { "type": "text", "text": "Outer" },
+                                    {
+                                        "type": "figure",
+                                        "attrs": { "onclick": "steal()" },
+                                        "content": [
+                                            { "type": "image", "attrs": { "src": "/stage.jpg", "onload": "steal()" } },
+                                            {
+                                                "type": "figcaption",
+                                                "attrs": { "onclick": "steal()" },
+                                                "content": [{ "type": "text", "text": "Inner" }]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "keptDocument": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/room.jpg" } },
+                            {
+                                "type": "figcaption",
+                                "content": [
+                                    { "type": "text", "text": "Outer" },
+                                    {
+                                        "type": "figure",
+                                        "content": [
+                                            { "type": "image", "attrs": { "src": "/stage.jpg" } },
+                                            { "type": "figcaption", "content": [{ "type": "text", "text": "Inner" }] }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a caption that lost its figure",
+            "html": "<figcaption onclick=\"steal()\">The room</figcaption><p>After</p>",
+            "keptHtml": "<figcaption>The room</figcaption><p>After</p>",
+            "text": "The room\nAfter"
+        }
+    ]
+}

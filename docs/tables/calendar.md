@@ -77,7 +77,7 @@ To tell the records apart, give each one a color of its own using :rust[`color_w
 
 ::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/color-with]{meta='title="app/Admin/ProductResource.php"'}
 
-The function runs on the server for each record that the calendar shows. Return :rust[`None`]:go[an empty string]:php[`null`] to keep the color of the calendar. In the agenda, a record with its own color has a dot beside it.
+The function runs on the server for each record that the calendar shows. Return :rust[`None`]:go[an empty string]:php[`null`] to keep the color of the calendar. In the agenda, a record has a dot of its color beside it.
 
 Not everyone can tell two colors apart, and a screen reader doesn't read them. Name the records so that the name says what the color does, as the codes do here.
 

@@ -35,6 +35,7 @@ use Halogen\Schema\Component;
 use Halogen\Schema\FormAction;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\SectionAction;
 use Halogen\Schema\Width;
@@ -208,18 +209,18 @@ final readonly class ActionSchema
      */
     public function options(Resource $resource, ?BoundAction $options): array|Absent
     {
-        return $options === null ? Absent::Property : ($this->modal($resource, $options) ?: Absent::Property);
+        return $options === null ? Absent::Property : ($this->modal($resource, $options, $this->fields($resource, $options)) ?: Absent::Property);
     }
 
     /**
      * What the user sees of the action's modal.
      *
      * @param  \Halogen\Resource<*>  $resource
+     * @param  list<Field>  $fields  Those that the user sees.
      * @return list<Component>
      */
-    private function modal(Resource $resource, BoundAction $bound): array
+    private function modal(Resource $resource, BoundAction $bound, array $fields): array
     {
-        $fields = $this->fields($resource, $bound);
         $form = $this->access->form($resource, $fields, null);
         if ($resource instanceof ManagedResource && $bound->definition instanceof LinkAction) {
             $records = $form->draw(array_values(array_filter($fields, fn (Field $field): bool => $field instanceof RecordsSelect)));
@@ -250,7 +251,9 @@ final readonly class ActionSchema
             $bound->name === 'detach', $bound->name === 'dissociate' => [Icon::LinkOff, true, true],
             default => [Icon::Eye, false, false],
         };
-        $components = $this->modal($resource, $bound);
+        $fields = $this->fields($resource, $bound);
+        $components = $this->modal($resource, $bound, $fields);
+        $labels = $this->form->optionLabels($fields, null, Operation::Create);
         $isFilled = $bound->fields !== [] || $own?->content !== null || $bound->footers !== [];
 
         return new Action(
@@ -280,6 +283,7 @@ final readonly class ActionSchema
             },
             openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
+            optionLabels: $labels->entries === [] ? Absent::Property : $labels,
             outlined: $shown->isOutlined ?: Absent::Property,
             queued: $own?->isQueued ? true : Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,

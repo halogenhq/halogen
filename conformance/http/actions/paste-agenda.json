@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor pastes the running order of a meetup into the modal of a form action, whose input goes beside the form's state. Each line gives the agenda a slot at the end, for the save to write. A line without a time adds nothing, and neither do more lines than the agenda has room for. A blank input answers its error by the modal's field. A moderator, who doesn't set the programme, is refused.",
+    "description": "An editor pastes the running order of a meetup into the modal of a form action, whose input goes beside the form's state. Each line gives the agenda a slot at the end, for the save to write. A line without a time adds nothing, and neither do more lines than the agenda has room for. Both answer their error by the modal's field, as a blank input does. A moderator, who doesn't set the programme, is refused.",
     "persona": "editor",
     "steps": [
         {
@@ -40,7 +40,7 @@
                     "input": { "lines": "18:30 Doors open\nThen the awards" }
                 }
             },
-            "response": { "status": 422 }
+            "response": { "status": 422, "json": { "errors": { "lines": "$any" }, "$etc": true } }
         },
         {
             "request": {
@@ -54,7 +54,7 @@
                     }
                 }
             },
-            "response": { "status": 422 }
+            "response": { "status": 422, "json": { "errors": { "lines": "$any" }, "$etc": true } }
         },
         {
             "request": {

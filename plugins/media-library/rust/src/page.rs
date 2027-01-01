@@ -345,7 +345,10 @@ impl<U: MediaUser> halogen::StoreHooks for MediaResource<U> {
     }
 
     fn configured_table(table: Table<MediaFile>, placement: &Placement) -> Table<MediaFile> {
-        let table = Self::table(table);
+        let mut table = Self::table(table);
+        if placement.has_texts {
+            table = table.search_placeholder("Search names and texts");
+        }
         if !placement.has_alternative_text {
             return table;
         }
@@ -434,6 +437,7 @@ impl<U: MediaUser> Action for EditMedia<U> {
         definition
             .label("Edit")
             .icon(Icon::Pencil)
+            .modal_submit_action_label("Save changes")
             .schema((
                 TextInput::new(EditMediaInput::name)
                     .label("Name")

@@ -78,11 +78,28 @@ test("a post's rich content", async ({ page, run }) => {
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
     await expect(editor.getByRole('img', { name: 'The parts of the panel' }), 'and then shows its name').toBeVisible();
 
+    // Its caption goes below it. The arrow keys go back to the image and down again, and Enter goes to the next line.
+    await editor.locator('img[data-id]').click();
+    await page.getByRole('button', { name: 'Caption', exact: true }).click();
+    await expect(editor, 'the caret goes into the caption').toBeFocused();
+    await page.keyboard.type('at the desk');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowLeft');
+    await expect(editor.locator('figure'), 'the image is selected').toHaveClass(/ProseMirror-selectednode/);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('Drawn ');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('And so it goes.');
+    const figure = editor.getByRole('figure', { name: 'Drawn at the desk' });
+    await expect(figure, 'the caption holds its own words alone').toHaveText('Drawn at the desk');
+
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const image = editor.getByRole('img', { name: 'The parts of the panel' });
     await expect(image, 'the saved image is stored under the post').toHaveAttribute('data-id', /^posts\//);
     await expect(image, 'the saved image shows through a signed URL').toHaveAttribute('src', /signature=/);
+    await expect(figure.getByRole('img'), 'the saved image keeps its caption').toHaveCount(1);
     const link = editor.getByRole('link', { name: 'everyone', exact: true });
     await expect(link, 'the saved content keeps its link').toHaveAttribute('href', 'https://theforge.example/guides');
     await expect(link.getByRole('strong'), 'and its formatting').toHaveText('everyone');

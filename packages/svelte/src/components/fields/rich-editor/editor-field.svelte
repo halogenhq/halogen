@@ -100,6 +100,7 @@
     const settings = $derived(
         JSON.stringify({
             placeholder: component.placeholder ?? '',
+            captionPlaceholder: t('forms.fields.editor.caption_placeholder'),
             linkProtocols: component.linkProtocols ?? [],
             colors: component.textColors ?? [],
             resizableImages: !!component.resizableImages,

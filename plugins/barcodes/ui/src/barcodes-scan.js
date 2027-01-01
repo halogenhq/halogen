@@ -80,7 +80,7 @@ class BarcodesScan extends LitElement {
                 ${icon(ScanBarcode)}
             </button>
             <dialog
-                class="m-auto w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground outline-1 outline-foreground/10 backdrop:window-scrim backdrop:backdrop-blur-xs open:flex sm:max-w-md!"
+                class="m-auto w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground outline-1 outline-foreground/10 backdrop:window-scrim dark:backdrop:window-scrim-dark open:flex sm:max-w-md!"
                 aria-labelledby="${this.#id}-title"
                 closedby="any"
                 @keydown=${(event) => event.stopPropagation()}

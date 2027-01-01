@@ -136,7 +136,7 @@ impl Action for HandOver {
     type Input = HandOverInput;
 
     fn definition(definition: ActionDefinition<Delivery, HandOverInput>) -> ActionDefinition<Delivery, HandOverInput> {
-        definition.schema([receipt().input(HandOverInput::receipt)])
+        definition.schema([receipt().input(HandOverInput::receipt).required()])
     }
 
     async fn authorize(user: &User, _delivery: &Delivery) -> laravel::Result<Access> {

@@ -424,6 +424,9 @@ final class NewsroomSeeder extends Seeder
     /** @param list<string> $tags */
     private function content(int $index, int $angle, string $subject, string $teaser, array $tags, ?User $reviewer): string
     {
+        // "A field guide to open-source funding" shows what a sponsor pays for, with the photographer's credit.
+        $photo = $index !== 23 ? '' : '<figure><img src="/storage/venues/saigon-1.jpg" alt="Lit office towers at dusk">'
+            .'<figcaption>Ho Chi Minh City, where sponsors pay for the hall of our meetups. Photo: Bao Le</figcaption></figure>';
         // A performance post measures before it claims, and a field guide answers its readers' questions.
         $benchmarks = ! in_array('Performance', $tags, true) ? '' : '<h2>Benchmarks</h2><table><tbody>'
             .'<tr><th><p>Measure</p></th><th><p>Before</p></th><th><p>After</p></th></tr>'
@@ -442,7 +445,7 @@ final class NewsroomSeeder extends Seeder
         $embed = $index === 22 ? '<script>window.planExplorer = true</script>' : '';
 
         return "<p>{$teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {$subject}.</p>"
-            .$benchmarks.$faq.$ask.$embed;
+            .$photo.$benchmarks.$faq.$ask.$embed;
     }
 
     /**

@@ -1,9 +1,17 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { createDocument, type AnyExtension, type Editor, type EditorEvents, type JSONContent } from '@tiptap/core';
+import {
+    createDocument,
+    getHTMLFromFragment,
+    type AnyExtension,
+    type Editor,
+    type EditorEvents,
+    type JSONContent,
+} from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Selection } from '@tiptap/pm/state';
 import type { Broadcasting } from './contract.gen';
 import { isObject } from './json';
+import { belowCaption, withoutBlankCaptions } from './rich-editor-captions';
 
 // By token. They outlive the editor, as a tab that hides it unmounts it.
 const previews = new Map<string, string>();
@@ -42,12 +50,14 @@ function withSources(node: JSONContent, source: (id: string) => string | undefin
 export function toValue(editor: Editor, json: boolean, nullable: boolean): FormDataConvertible {
     const { doc } = editor.state;
     if (editor.isEmpty && doc.childCount === 1 && doc.firstChild?.isTextblock) return json || nullable ? null : '';
-    return json ? (editor.getJSON() as FormDataConvertible) : editor.getHTML();
+    const content = withoutBlankCaptions(doc);
+    return json ? (content.toJSON() as FormDataConvertible) : getHTMLFromFragment(content.content, editor.schema);
 }
 
 // Compared as documents, since the editor writes a value's HTML its own way, such as a link's attributes in its order.
 export function holds({ schema, state }: Editor, value: FormDataConvertible): boolean {
-    return withoutLastLine(state.doc).eq(withoutLastLine(createDocument(toContent(value), schema)));
+    const held = withoutLastLine(withoutBlankCaptions(state.doc));
+    return held.eq(withoutLastLine(createDocument(toContent(value), schema)));
 }
 
 // TipTap ends a document whose last block is a list or an image with an empty paragraph.
@@ -102,7 +112,10 @@ export function holdPlace(editor: Editor, dropped?: DragEvent) {
 }
 
 // At the end of a block's text, after the block: the images go between the blocks, and each one after the last.
-function placeOf({ $to }: Selection): number {
+function placeOf(selection: Selection): number {
+    const below = belowCaption(selection);
+    if (below !== undefined) return below;
+    const { $to } = selection;
     const { parent } = $to;
     const isAtEnd = parent.isTextblock && parent.childCount > 0 && $to.parentOffset === parent.content.size;
     return isAtEnd ? $to.after() : $to.pos;
@@ -133,7 +146,8 @@ export function placeBlock(
 ): void {
     const chain = editor.chain().focus();
     if (pos === undefined) {
-        chain.insertContentAt(editor.state.selection.to, { type: 'customBlock', attrs }).run();
+        const { selection } = editor.state;
+        chain.insertContentAt(belowCaption(selection) ?? selection.to, { type: 'customBlock', attrs }).run();
         return;
     }
     chain

@@ -1,0 +1,3 @@
+kind: Fixed
+body: The crop editor of the Media library plugin and its list of existing files have a close button and dim the page without a blur, as the panel's dialogs do.
+time: 2027-01-02T01:32:00+07:00

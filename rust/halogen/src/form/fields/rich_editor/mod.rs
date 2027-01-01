@@ -50,7 +50,7 @@ const ALIGNMENTS: [&str; 4] = ["start", "center", "end", "justify"];
 
 const MAX_GRID_COLUMNS: u64 = 12;
 
-const TAGS: [&str; 37] = [
+const TAGS: [&str; 39] = [
     "p",
     "br",
     "h1",
@@ -80,6 +80,8 @@ const TAGS: [&str; 37] = [
     "div",
     "details",
     "summary",
+    "figure",
+    "figcaption",
     "table",
     "colgroup",
     "col",
@@ -96,7 +98,7 @@ const DIV_TYPES: [&str; 3] = ["detailsContent", "grid", "gridColumn"];
 
 const NODE_ATTRIBUTES: [&str; 3] = ["data-id", "data-config", "data-label"];
 
-const BLOCKS: [&str; 12] = [
+const BLOCKS: [&str; 14] = [
     "doc",
     "blockquote",
     "bulletList",
@@ -109,6 +111,8 @@ const BLOCKS: [&str; 12] = [
     "detailsContent",
     "tableRow",
     "gridColumn",
+    "figure",
+    "figcaption",
 ];
 const MARKS: [&str; 9] = [
     "bold",

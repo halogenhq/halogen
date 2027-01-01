@@ -358,6 +358,23 @@ export function runEditors({ mount }: EditorsOptions): void {
                 expect(await form.written()).toContain('<img src="/a.png" alt="A map of the venue">');
             });
 
+            it('writes a caption below the image that the user selects, which stays one image to select', async () => {
+                await form.field(body, '<p>One</p><img src="/a.png" alt="A map">');
+                const box = await editor();
+                await focus(box);
+                await select(box.querySelector('img')!, true);
+                await push('Caption');
+                await typeAtEnd(box, 'The venue', 'figcaption');
+                const figure = '<figure><img src="/a.png" alt="A map"><figcaption>The venue</figcaption></figure>';
+                await waitFor(async () => expect(await form.written()).toContain(figure));
+                await select(box.querySelector('img')!, true);
+                await push('Alternative text');
+                const popover = within(await get('dialog', 'Alternative text'));
+                expect(popover.getByRole<HTMLInputElement>('textbox', { name: 'Alternative text' }).value).toBe(
+                    'A map',
+                );
+            });
+
             const article = {
                 ...body,
                 toolbarButtons: [

@@ -21,6 +21,7 @@ export const labels: MediaUploadProps['labels'] = {
     cropHeight: 'Height',
     cropApply: 'Apply',
     cropRemove: 'Remove the crop',
+    close: 'Close',
     cropCancel: 'Cancel',
     cropLoading: 'Loading the image',
     cropFailed: "The image couldn't be read.",

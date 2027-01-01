@@ -303,11 +303,14 @@ export function visibleGroups(widths: number[], room: number, menu: number): num
     return fits;
 }
 
-// That the selection is in, or that it selects, such as an image.
+// That the selection is in, or that it selects, such as an image, with its caption or without.
 export function floatingNode(editor: Editor, nodes: string[]): { name: string; at: number } | undefined {
     const { selection } = editor.state;
-    if (selection instanceof NodeSelection && nodes.includes(selection.node.type.name))
-        return { name: selection.node.type.name, at: selection.from };
+    if (selection instanceof NodeSelection) {
+        const { name } = selection.node.type;
+        const selected = name === 'figure' ? 'image' : name;
+        if (nodes.includes(selected)) return { name: selected, at: selection.from };
+    }
     const { $from } = selection;
     for (let depth = $from.depth; depth > 0; depth--) {
         const { name } = $from.node(depth).type;
@@ -443,7 +446,7 @@ export const ALT_TEXT_PROMPT: EditorPrompt = {
     write: setAltText,
 };
 
-// An image's toolbar shows without tools of the schema's, for its alternative text.
+// An image's toolbar shows without tools of the schema's, for its alternative text and its caption.
 export function floatingToolbars(
     toolbars: Record<string, RichEditorTool[]> | null | undefined,
 ): Record<string, RichEditorTool[]> {

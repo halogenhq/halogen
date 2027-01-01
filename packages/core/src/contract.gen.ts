@@ -10204,6 +10204,13 @@ export type RepeatableEntry = EntryBase & {
  * does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
  * image node) until the save stores the file under a path.
  *
+ * An image with a caption is a `<figure><img><figcaption>` (a `figure` node that holds an `image`
+ * and a `figcaption` node of inline content). Neither element has an attribute, and an image without
+ * a caption is stored alone. The caption is text of the content: the length limits count it, a search
+ * of the column finds it, and it has a line of its own in the content's plain text. The image's `alt`
+ * is none of that. The server cleans each element by itself, as
+ * `conformance/vectors/rich-text-captions.json` has it, and a figure goes with its image.
+ *
  * A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">` (a
  * `customBlock` node with `id` and `config`), whose form and preview the server gives under the
  * field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
@@ -10260,8 +10267,8 @@ export type RichEditor = FieldBase & {
      */
     maxHeight?: string;
     /**
-     * The most characters that the content's text may have. The markup, the images and the line
-     * ends don't count, as `conformance/vectors/rich-text-lengths.json` has it.
+     * The most characters that the content's text may have. A caption counts. The markup,
+     * the images and the line ends don't, as `conformance/vectors/rich-text-lengths.json` has it.
      */
     maxLength?: number;
     /**
@@ -12225,6 +12232,11 @@ export interface Action {
         [k: string]: unknown;
     };
     /**
+     * The labels of the choices that the modal's selects start with by their defaults, which a field of
+     * the modal's `fill` has no use for.
+     */
+    optionLabels?: OptionLabels;
+    /**
      * Whether a button shows its color as an outline on the card, rather than filled.
      */
     outlined?: boolean;
@@ -13565,6 +13577,17 @@ export interface ContentLocale {
     label: string;
 }
 /**
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabels".
+ */
+export interface OptionLabels {
+    [k: string]: OptionLabel;
+}
+/**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
  * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
  * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
@@ -13707,17 +13730,6 @@ export interface EntryStates {
     values: {
         [k: string]: unknown;
     };
-}
-/**
- * The labels of the records that a record's relationship fields have chosen, by field, or for a
- * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
- * preload.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "OptionLabels".
- */
-export interface OptionLabels {
-    [k: string]: OptionLabel;
 }
 /**
  * A layout that groups a table's records into the columns of a board, by the value of a column. A move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a select column's cell does, and the page's `boardColumns` counts the records of each column.

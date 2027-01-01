@@ -156,7 +156,7 @@
                                                                 {
                                                                     "component": "TextEntry",
                                                                     "name": "fee",
-                                                                    "numeric": { "currency": "VND", "locale": "vi-VN" },
+                                                                    "numeric": { "currency": "VND" },
                                                                     "$etc": true
                                                                 }
                                                             ]

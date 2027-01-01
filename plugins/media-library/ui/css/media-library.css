@@ -14,8 +14,13 @@
     box-shadow: 0 0 0 9999px var(--crop-scrim);
 }
 
-/* Dims the page around the window of existing files, as the panel's dialogs do. */
+/* Dims the page around a window, as the panel's dialogs do. */
 @utility window-scrim {
-    --window-scrim: rgb(0 0 0 / 0.1);
+    --window-scrim: rgb(0 0 0 / 0.3);
+    background-color: var(--window-scrim);
+}
+
+@utility window-scrim-dark {
+    --window-scrim: rgb(0 0 0 / 0.6);
     background-color: var(--window-scrim);
 }

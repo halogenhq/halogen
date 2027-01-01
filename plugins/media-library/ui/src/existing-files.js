@@ -74,6 +74,7 @@ class ExistingFiles extends LitElement {
         return dialog({
             id: dialogId,
             title: t('existing'),
+            close: t('close'),
             size: 'sm:max-w-lg!',
             onClose: () => this.dispatchEvent(new Event('close')),
             content: html`

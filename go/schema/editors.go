@@ -10,6 +10,12 @@ import (
 // file upload's does, and the editor submits its token as the image's `data-id` until the save
 // stores the file under a path.
 //
+// An image with a caption is a `<figure><img><figcaption>`, in JSON a `figure` node that holds an
+// `image` and a `figcaption` node of inline content. Neither element has an attribute, and an image
+// without a caption is stored alone. The caption is text of the content: the length limits count it,
+// a search of the column finds it, and it has a line of its own in the content's plain text. The
+// image's `alt` is none of that.
+//
 // A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">`, whose form
 // and preview the server gives under the field's URL; a mention is TipTap's
 // `<span data-type="mention" data-id data-label>`; and a merge tag is a
@@ -38,8 +44,8 @@ type RichEditor struct {
 	LinkProtocols []string `json:"linkProtocols,omitzero"`
 	// MaxHeight is the editor's greatest height, a CSS length, past which its content scrolls.
 	MaxHeight *string `json:"maxHeight,omitzero"`
-	// MaxLength is the most characters that the content's text may have. The markup, the images and
-	// the line ends don't count, as `conformance/vectors/rich-text-lengths.json` has it.
+	// MaxLength is the most characters that the content's text may have. A caption counts. The markup,
+	// the images and the line ends don't, as `conformance/vectors/rich-text-lengths.json` has it.
 	MaxLength *int64 `json:"maxLength,omitzero"`
 	// Mentions is whether the user mentions records by typing `@`, which the server searches at
 	// `{resource}/fields/{name}/mentions?search=..`.

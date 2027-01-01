@@ -6,6 +6,7 @@ import { CustomBlock, editorExtensions, type EditorSettings } from './rich-edito
 
 const settings: EditorSettings = {
     placeholder: '',
+    captionPlaceholder: 'Write a caption',
     linkProtocols: [],
     colors: [],
     resizableImages: false,

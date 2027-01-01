@@ -104,7 +104,7 @@ final readonly class DiscussionFields
         /** @var array<string, mixed>|string $content */
         $content = is_array($value) || is_string($value) ? $value : '';
         $html = is_array($content) ? RichContentRenderer::make()->render($content, fn (): null => null) : $content;
-        $lines = (string) preg_replace('~<br\s*/?>|</(?:p|h[1-6]|li|tr|blockquote|pre|summary|div)>~i', "\n", $html);
+        $lines = (string) preg_replace('~<br\s*/?>|</(?:p|h[1-6]|li|tr|blockquote|pre|summary|figcaption|div)>~i', "\n", $html);
 
         return (string) preg_replace('/\n{3,}/', "\n\n", html_entity_decode(strip_tags($lines), ENT_QUOTES | ENT_HTML5));
     }

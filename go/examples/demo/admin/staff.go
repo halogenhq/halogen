@@ -144,7 +144,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					Sortable().
 					VisibleFor(policies.ViewFee),
 				table.NewAvgTextColumn(&u.Posts, func(p *models.Post) **int32 { return &p.ReadingTime }).Label("Average reading time").
-					WrapHeader().Numeric(1).Suffix(" min").Sortable().Toggleable(),
+					WrapHeader().Width("9rem").Numeric(1).Suffix(" min").Sortable().Toggleable(),
 			).
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
