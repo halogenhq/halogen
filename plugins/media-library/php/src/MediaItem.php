@@ -14,7 +14,7 @@ final readonly class MediaItem
 {
     private const int LONGEST_NAME = 255;
 
-    private function __construct(public ?string $uuid, public ?string $upload, public ?string $existing, public string $name, public ?Crop $crop, private bool $isCropBroken) {}
+    private function __construct(public ?string $uuid, public ?string $upload, public ?string $existing, public string $name, public ?Crop $crop, public SentTexts $texts, private bool $isCropBroken) {}
 
     public static function from(mixed $value): self
     {
@@ -22,7 +22,7 @@ final readonly class MediaItem
         $text = fn (string $key): ?string => is_string($value[$key] ?? null) && $value[$key] !== '' ? $value[$key] : null;
         $crop = $value['crop'] ?? null;
 
-        return new self(self::uuid($text('uuid')), $text('upload'), self::uuid($text('existing')), trim($text('name') ?? ''), Crop::from($crop), $crop !== null && Crop::from($crop) === null);
+        return new self(self::uuid($text('uuid')), $text('upload'), self::uuid($text('existing')), trim($text('name') ?? ''), Crop::from($crop), SentTexts::from($value), $crop !== null && Crop::from($crop) === null);
     }
 
     /** What is wrong with it whatever the record has. */
@@ -40,7 +40,7 @@ final readonly class MediaItem
     /** @return array<string, mixed> What another save of the record may change. */
     public function version(): array
     {
-        return ['uuid' => $this->uuid, 'upload' => $this->upload, 'existing' => $this->existing, 'name' => $this->name, 'crop' => $this->crop?->toArray()];
+        return ['uuid' => $this->uuid, 'upload' => $this->upload, 'existing' => $this->existing, 'name' => $this->name, 'crop' => $this->crop?->toArray(), ...$this->texts->toArray()];
     }
 
     private static function uuid(?string $uuid): ?string

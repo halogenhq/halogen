@@ -30,6 +30,7 @@ final class PanelInfo
      * @param  string|null  $domain  The one host that the panel answers on, or null for a panel on every host.
      * @param  string  $locale  The tag of the language that it speaks unless `localeUsing()` picks another.
      * @param  list<string>|(Closure(): list<string>)  $locales  A closure reads them once, when something asks for them.
+     * @param  array<string, string>  $contentLocales  The names of the languages that its records are written in, by their tags, the main one first.
      */
     public function __construct(
         public readonly string $id,
@@ -41,6 +42,7 @@ final class PanelInfo
         public readonly ?string $domain = null,
         public readonly string $locale = 'en',
         array|Closure $locales = ['en', 'vi'],
+        public readonly array $contentLocales = [],
     ) {
         $this->readLocales = is_array($locales) ? static fn (): array => $locales : $locales;
     }

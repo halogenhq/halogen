@@ -724,6 +724,13 @@ pub trait StoreHooks: StoreResource {
     /// The list's table, built on `table`.
     fn table(table: Table<Self::Model>) -> Table<Self::Model>;
 
+    /// The list's table of the registration that `configuration` configures, built on `table`. The resource's
+    /// `table` by default.
+    fn configured_table(table: Table<Self::Model>, configuration: &Self::Configuration) -> Table<Self::Model> {
+        let _ = configuration;
+        Self::table(table)
+    }
+
     /// What the View page shows. Without it, the View page shows the form read-only.
     fn infolist(infolist: Infolist<Self::Model>) -> Infolist<Self::Model> {
         infolist
