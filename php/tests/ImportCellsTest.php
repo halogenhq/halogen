@@ -23,10 +23,10 @@ use Illuminate\Validation\ValidationException;
 
 uses(TestCase::class);
 
-/** @return array{timezone: string, headers: list<array<string, mixed>>, booleans: list<array{cell: string, reads: ?bool}>, cells: list<array{name: string, field: array<string, mixed>, cell: string, reads?: string, refused?: string}>} */
+/** @return array{timezone: string, headers: list<array<string, mixed>>, booleans: list<array{cell: string, reads: ?bool}>, cells: list<array{name: string, field: array<string, mixed>, cell: string, reads?: string, refused?: string}>, pairs: list<array{name: string, cell: string, reads: array<array-key, mixed>|string}>} */
 function importVectors(): array
 {
-    /** @var array{timezone: string, headers: list<array<string, mixed>>, booleans: list<array{cell: string, reads: ?bool}>, cells: list<array{name: string, field: array<string, mixed>, cell: string, reads?: string, refused?: string}>} */
+    /** @var array{timezone: string, headers: list<array<string, mixed>>, booleans: list<array{cell: string, reads: ?bool}>, cells: list<array{name: string, field: array<string, mixed>, cell: string, reads?: string, refused?: string}>, pairs: list<array{name: string, cell: string, reads: array<array-key, mixed>|string}>} */
     return json_decode((string) file_get_contents(Contract::root().'/conformance/vectors/imports.json'), true, flags: JSON_THROW_ON_ERROR);
 }
 
@@ -52,6 +52,11 @@ it('reads a cell as every language reads it', function (array $case) {
         ? expect(fn () => $cell->read($case['cell']))->toThrow(RefusedRow::class)
         : expect($cell->read($case['cell']))->toBe($case['reads'] ?? null);
 })->with(fn (): array => array_map(fn (array $case): array => [$case], array_column(importVectors()['cells'], null, 'name')));
+
+it('reads the pairs of a key-value field as every language reads them', function (array $case) {
+    /** @var array{cell: string, reads: array<array-key, mixed>|string} $case */
+    expect(FieldCell::pairs($case['cell']))->toBe($case['reads']);
+})->with(fn (): array => array_map(fn (array $case): array => [$case], array_column(importVectors()['pairs'], null, 'name')));
 
 it('leaves out of a reason what a sensitive column holds', function (string $reason, string $concealed) {
     $article = new Columns(Article::class);

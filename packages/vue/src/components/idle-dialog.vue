@@ -8,7 +8,7 @@ const COVER =
 </script>
 
 <script setup lang="ts">
-import { followIdle, getIdleState, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle';
+import { followIdle, getIdleState, goOn, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { AlertDialogAction, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import Spinner from '@/components/patterns/spinner.vue';
@@ -26,6 +26,7 @@ import { useSnapshot } from '@/lib/use-snapshot';
 // Follows the user's activity for as long as it is mounted.
 const state = useSnapshot({ subscribe: subscribeToIdleState, getSnapshot: getIdleState }, (shown) => shown);
 const t = useTranslator();
+const answer = () => (state.value.phase === 'warning' && state.value.endsAnyway ? goOn() : stayLoggedIn());
 
 let stop: (() => void) | undefined;
 onMounted(() => (stop = followIdle()));
@@ -44,11 +45,11 @@ onBeforeUnmount(() => stop?.());
         key="warning"
         open
         :container="body"
-        @update:open="(open: boolean) => open || stayLoggedIn()"
+        @update:open="(open: boolean) => open || answer()"
     >
         <AlertDialogContent initial-focus="[data-idle-stay]">
             <AlertDialogHeader>
-                <AlertDialogTitle>{{ t('auth.idle.title') }}</AlertDialogTitle>
+                <AlertDialogTitle>{{ t(state.endsAnyway ? 'auth.idle.ending' : 'auth.idle.title') }}</AlertDialogTitle>
                 <AlertDialogDescription class="tabular-nums">
                     {{ t('auth.idle.description', { count: state.secondsLeft }) }}
                     <template v-if="state.unsaved">{{ t('auth.idle.unsaved') }}</template>
@@ -62,7 +63,9 @@ onBeforeUnmount(() => stop?.());
                 <AlertDialogAction variant="outline" @click="logOut">{{
                     t('layout.user_menu.logout')
                 }}</AlertDialogAction>
-                <AlertDialogAction data-idle-stay="" @click="stayLoggedIn">{{ t('auth.idle.stay') }}</AlertDialogAction>
+                <AlertDialogAction data-idle-stay="" @click="answer">{{
+                    t(state.endsAnyway ? 'layout.close' : 'auth.idle.stay')
+                }}</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>

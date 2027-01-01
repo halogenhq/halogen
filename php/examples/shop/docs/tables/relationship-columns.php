@@ -58,6 +58,11 @@ return [
         TextColumn::sum($customer->orders->total)->label('Spent')->money('USD')->sortable(),
         // #endregion tables/relationship-columns/sort-total
     ]),
+    'tables/relationship-columns/open-orders-column' => Table::make([
+        // #region tables/relationship-columns/open-orders-column
+        TextColumn::count($customer->openOrders)->label('Open orders')->sortable(),
+        // #endregion tables/relationship-columns/open-orders-column
+    ]),
     'tables/relationship-columns/6' => Table::make([
         // #region tables/relationship-columns/6
         TextColumn::avg($customer->orders->total)->label('Average order')->money('USD'),

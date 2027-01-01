@@ -75,7 +75,8 @@ type PanelReport struct {
 type Reports struct {
 	Panels []PanelReport `json:"panels"`
 	// Advisories are Halogen's advisories that name its version, with
-	// halogen:doctor --advisories, and nil without it.
+	// halogen:doctor --advisories, and nil without it or for a version that
+	// isn't known.
 	Advisories []Advisory `json:"advisories,omitzero"`
 	// Problems is how many problems the panels' reports and the advisories
 	// hold together.

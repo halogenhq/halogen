@@ -36,6 +36,7 @@ use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\PluginTestCase;
+use Illuminate\Support\Facades\Artisan;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -133,6 +134,17 @@ it('adds what a plugin extends to what the panel has', function () {
     $definition = plugged([new Redirects('one', also: $extend), new Redirects('two', also: $extend)], $extend);
 
     expect(array_map(count(...), [$definition->extensions->stylesheets, $definition->extensions->hooks, $definition->extensions->routes, $definition->extensions->authenticatedRoutes, $definition->extensions->boot, $definition->globalSearch->providers]))->toBe([3, 3, 3, 3, 3, 3]);
+});
+
+it("prunes a plugin's part with the panel's, and the rest when one fails", function () {
+    $keep = fn (Panel $panel): Panel => $panel->onPrune('broken links', fn (): int => 3);
+    app(Panels::class)->add(plugged([
+        new Redirects('one', also: fn (Panel $panel) => $panel->onPrune('stale checks', fn () => throw new RuntimeException('The table is locked.'))),
+        new Redirects('two', also: $keep),
+    ]));
+
+    expect(Artisan::call('halogen:prune'))->toBe(1)
+        ->and(Artisan::output())->toContain("The stale checks of the [plugged] panel couldn't be deleted", 'Deleted 3 broken links of the [plugged] panel.');
 });
 
 it("adds a plugin's sources to the panel's policy", function () {

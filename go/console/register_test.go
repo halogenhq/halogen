@@ -110,6 +110,123 @@ func TestMakeResourceListsTheResourceOnThePanel(t *testing.T) {
 	assertHolds(t, read(t, base, "admin/panel.go"), "Resources(BlogPosts(), Authors())\n}")
 }
 
+func TestTheGeneratorsListWhatTheyWriteOnThePanel(t *testing.T) {
+	client, base := application(t)
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful()
+	for _, made := range [][2]string{
+		{"page Reports", "Listed it in the panel's Pages in `admin/panel.go`."},
+		{"page Status --read-only", "Listed it in the panel's Pages in `admin/panel.go`."},
+		{"page Profile --profile", "Set it as the panel's Profile in `admin/panel.go`."},
+		{"page Account --profile", "Set it with `.Profile(AccountPage())` on the panel."},
+		{"page Calendar --custom --element", "Listed Calendar in the Pages of the panel's asset module in `admin/panel.go`."},
+		{"component Notice --hook --element", "Listed Notice in the Components of the panel's asset module in `admin/panel.go`."},
+		{"component Rating --element", "Listed Rating in the Components of the panel's asset module in `admin/panel.go`."},
+		{"component MapPicker", "Listed MapPicker in the Components of the panel's asset module in `admin/panel.go`."},
+		{"plugin Redirects --element", "Listed it in the panel's Plugins in `admin/panel.go`."},
+		{"theme", "Set it as the panel's Theme in `admin/panel.go`."},
+	} {
+		client.Command("make:halogen-" + made[0]).AssertSuccessful().AssertErrorOutputContains(made[1])
+	}
+	assertHolds(t, read(t, base, "admin/panel.go"),
+		"\t\"app/admin/plugins\"\n\t\"app/models\"\n",
+		`"halogenhq.dev/halogen/halogentest"`,
+		"Renderer(renderer.New()).\n\t\tPages(ReportsPage(), StatusPage()).\n\t\tProfile(ProfilePage()).\n\t\tCustomPages(halogen.NewCustomPage(CalendarPage{})).\n\t\tAssetModules(",
+		`halogen.NewAssetModule(halogen.CustomElements{}, "/halogen/elements.js").Pages("Calendar").Components("Notice", "Rating")`,
+		`halogen.NewAssetModule(halogentest.New(), "/build/halogen-extensions/extensions.js").Components("MapPicker")`,
+		"Plugins(plugins.Redirects{}).\n\t\tTheme(\"/build/halogen/theme.css\")\n}",
+	)
+}
+
+func TestAComponentGoesInTheModuleThatThePanelLoads(t *testing.T) {
+	client, base := application(t)
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful()
+	module := func(components string) string {
+		return "package admin\n\nimport \"halogenhq.dev/halogen\"\n\nfunc elements() *halogen.AssetModule {\n\treturn halogen.NewAssetModule(halogen.CustomElements{}, \"/halogen/elements.js\").Components(" + components + ")\n}\n"
+	}
+	put(t, base, "admin/elements.go", module(`"Rating"`))
+	panel := read(t, base, "admin/panel.go")
+	client.Command("make:halogen-component Notice --hook --element").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/elements.go"), `.Components("Rating", "Notice")`)
+
+	put(t, base, "admin/elements.go", module("names()..."))
+	client.Command("make:halogen-component Byline --entry --element").AssertSuccessful().
+		AssertErrorOutputContains("List it with `.Components(\"Byline\")` on the asset module `/halogen/elements.js` in `admin/elements.go`.")
+	if kept := read(t, base, "admin/elements.go"); kept != module("names()...") {
+		t.Errorf("the module is\n%s", kept)
+	}
+	if kept := read(t, base, "admin/panel.go"); kept != panel {
+		t.Errorf("the panel loads the module twice:\n%s", kept)
+	}
+}
+
+const taggedPost = "package models\n\ntype Post struct {\n\tID int64\n\tTitle string\n\tTags []Tag `model:\"belongs_to_many\"`\n}\n\ntype Tag struct {\n\tID int64\n\tName string\n}\n"
+
+func TestTheGeneratorsAddWhatTheyWriteToTheResource(t *testing.T) {
+	client, base := application(t)
+	put(t, base, "models/post.go", taggedPost)
+	put(t, base, "admin/tags.go", "package admin\n\nfunc Tags() *Resource[models.Tag] {\n\treturn panels.NewResource[models.Tag]()\n}\n")
+	put(t, base, "admin/posts.go", postResource)
+
+	for _, made := range [][2]string{
+		{"relation-manager Post Tags", "Listed it in the post resource's RelationManagers in `admin/posts.go`."},
+		{"exporter Post", "Set it as the post resource's Export in `admin/posts.go`."},
+		{"importer Post", "Set it as the post resource's Import in `admin/posts.go`."},
+	} {
+		client.Command("make:halogen-" + made[0]).AssertSuccessful().AssertErrorOutputContains(made[1])
+	}
+	assertHolds(t, read(t, base, "admin/posts.go"), "\t\t}).\n\t\tRelationManagers(PostTags()).\n\t\tExport(PostExport).\n\t\tImport(PostImport)\n}")
+
+	for name, source := range map[string]string{
+		"its own export": strings.Replace(postResource, "\n\t\tForm(", "\n\t\tExport(posts).\n\t\tForm(", 1),
+		"two resources":  postResource + "\nfunc Drafts() *Resource[models.Post] {\n\treturn panels.NewResource[models.Post]()\n}\n",
+	} {
+		put(t, base, "admin/posts.go", source)
+		if err := os.Remove(filepath.Join(base, "admin/post_export.go")); err != nil {
+			t.Fatal(err)
+		}
+		client.Command("make:halogen-exporter Post").AssertSuccessful().AssertErrorOutputContains("Set it with `.Export(PostExport)` on the post resource.")
+		if kept := read(t, base, "admin/posts.go"); kept != source {
+			t.Errorf("%s: the file is\n%s", name, kept)
+		}
+	}
+}
+
+func TestACallApartFromTheResourcesChainKeepsItsPlace(t *testing.T) {
+	const tags = "package admin\n\nfunc Tags() *Resource[models.Tag] {\n\treturn panels.NewResource[models.Tag]().Export(tagExport)\n}\n"
+	statement := strings.Replace(postResource, "\treturn panels", "\tposts := panels", 1)
+	statement = strings.Replace(statement, "\t\t})\n}\n\nfunc publishing", "\t\t})\n\tposts.%s\n\n\treturn posts\n}\n\nfunc publishing", 1)
+	const panel = "package admin\n\nfunc list(posts *Resource[models.Post]) {\n\tposts.%s\n}\n"
+	managers, imported := ".RelationManagers(PostTags())", ".Import(PostImport)"
+	for name, made := range map[string]struct{ posts, panel, command, line string }{
+		"managers in a statement":   {strings.Replace(statement, "%s", "RelationManagers(comments())", 1), "", "relation-manager Post Tags", managers},
+		"managers in another file":  {postResource, strings.Replace(panel, "%s", "RelationManagers(comments())", 1), "relation-manager Post Tags", managers},
+		"an import in another file": {postResource, strings.Replace(panel, "%s", "Import(rows)", 1), "importer Post", imported},
+		"an import with extra":      {strings.Replace(postResource, "\n\t\tForm(", "\n\t\tImportWithExtra(rows).\n\t\tForm(", 1), "", "importer Post", imported},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, base := application(t)
+			put(t, base, "models/post.go", taggedPost)
+			put(t, base, "admin/tags.go", tags)
+			put(t, base, "admin/posts.go", made.posts)
+			if made.panel != "" {
+				put(t, base, "admin/list.go", made.panel)
+			}
+			client.Command("make:halogen-" + made.command).AssertSuccessful().
+				AssertErrorOutputContains("with `" + made.line + "` on the post resource.")
+			if kept := read(t, base, "admin/posts.go"); kept != made.posts {
+				t.Errorf("the file is\n%s", kept)
+			}
+			// The chain of another resource has an export of its own.
+			client.Command("make:halogen-exporter Post").AssertSuccessful().
+				AssertErrorOutputContains("Set it as the post resource's Export in `admin/posts.go`.")
+		})
+	}
+}
+
+func lists(n line) func(*listing) bool {
+	return func(l *listing) bool { return l.list(isNewPanel, n) }
+}
+
 func TestARegistrationKeepsAFileThatIsLaidOutAnotherWay(t *testing.T) {
 	const panel = "package admin\n\nfunc Panel() *halogen.Panel[models.User] {\n\treturn halogen.NewPanel(\"admin\", viewPanel).%s\n}\n"
 	for name, source := range map[string]string{
@@ -120,7 +237,7 @@ func TestARegistrationKeepsAFileThatIsLaidOutAnotherWay(t *testing.T) {
 	} {
 		base := t.TempDir()
 		put(t, base, "admin/panel.go", source)
-		if listed, err := registerOnPanel(base, "admin", "Resources", "Posts"); listed || err != nil {
+		if listed, err := register(base, "admin/panel.go", lists(line{method: "Resources", item: "Posts()"})); listed || err != nil {
 			t.Errorf("%s: listed %t, %v", name, listed, err)
 		}
 		if kept := read(t, base, "admin/panel.go"); kept != source {
@@ -143,8 +260,15 @@ func TestARegistrationKeepsAFileThatIsLaidOutAnotherWay(t *testing.T) {
 	}
 
 	base := t.TempDir()
+	put(t, base, "admin/panel.go", strings.Replace(panel, "%s", "Pages(SettingsPage()).Tenant[models.Shop]().Resources()", 1))
+	if listed, err := register(base, "admin/panel.go", lists(line{method: "Pages", item: "ReportsPage()"})); !listed || err != nil {
+		t.Fatalf("listed %t, %v", listed, err)
+	}
+	assertHolds(t, read(t, base, "admin/panel.go"), ".Pages(SettingsPage(), ReportsPage()).Tenant[models.Shop]().Resources()")
+
+	base = t.TempDir()
 	put(t, base, "admin/panel.go", strings.Replace(panel, "%s", "\n\t\tResources(\n\t\t\tUsers(), // The team.\n\t\t).\n\t\tPages(SettingsPage())", 1))
-	if listed, err := registerOnPanel(base, "admin", "Resources", "Posts"); !listed || err != nil {
+	if listed, err := register(base, "admin/panel.go", lists(line{method: "Resources", item: "Posts()"})); !listed || err != nil {
 		t.Fatalf("listed %t, %v", listed, err)
 	}
 	assertHolds(t, read(t, base, "admin/panel.go"), "\t\tResources(\n\t\t\tUsers(), // The team.\n\t\t\tPosts(),\n\t\t).\n\t\tPages(SettingsPage())")

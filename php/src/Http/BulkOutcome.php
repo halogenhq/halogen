@@ -61,6 +61,11 @@ final class BulkOutcome
         $this->left[] = ['key' => $key, 'outcome' => $outcome, 'reason' => $reason === null || $reason === '' ? null : rtrim($reason, '.'), 'title' => $title];
     }
 
+    public function succeeded(): int
+    {
+        return count($this->succeeded);
+    }
+
     public function leftAny(): bool
     {
         return $this->left !== [];

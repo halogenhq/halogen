@@ -1,5 +1,5 @@
 {
-    "description": "How an import reads the header and the cells of a file. `headers` says which of the file's headers a column reads, by its position: the one that the user chose, or else the first that is the column's name, its label or one of its guesses, ignoring case and the spaces around it. It is `null` for none and `\"repeated\"` for one that the file has twice, which the import refuses. `booleans` has the words of a boolean, and `null` for a text that is none, which the field refuses. `cells` has the text that a cell stands for by its form field, a component of the contract, before the column's type reads it: an amount in the minor unit of its currency, a time in UTC, and the value of an option. A time without an offset is in the field's `timezone`, or else in `timezone`, the reader's. `refused` is why the row fails: `amount` for a text that is no exact amount of the currency, and `options` for a label that several options have. Any other text stays as it is, for the field's rules to judge.",
+    "description": "How an import reads the header and the cells of a file. `headers` says which of the file's headers a column reads, by its position: the one that the user chose, or else the first that is the column's name, its label or one of its guesses, ignoring case and the spaces around it. It is `null` for none and `\"repeated\"` for one that the file has twice, which the import refuses. `booleans` has the words of a boolean, and `null` for a text that is none, which the field refuses. `cells` has the text that a cell stands for by its form field, a component of the contract, before the column's type reads it: an amount in the minor unit of its currency, a time in UTC, and the value of an option. A time without an offset is in the field's `timezone`, or else in `timezone`, the reader's. `refused` is why the row fails: `amount` for a text that is no exact amount of the currency, and `options` for a label that several options have. Any other text stays as it is, for the field's rules to judge. `pairs` has the value that a cell stands for by its key-value field: the object of text, or the list of pairs of a field that is `reorderable`, that it holds as JSON, and its text where it holds neither.",
     "timezone": "Asia/Ho_Chi_Minh",
     "headers": [
         {
@@ -838,6 +838,99 @@
             },
             "cell": "2",
             "reads": "2"
+        }
+    ],
+    "pairs": [
+        {
+            "name": "text by key, as an export writes it",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "{\"Color\":\"Red, blue\",\"Size\":\"M\"}",
+            "reads": {
+                "Color": "Red, blue",
+                "Size": "M"
+            }
+        },
+        {
+            "name": "text by key without a pair",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "{}",
+            "reads": {}
+        },
+        {
+            "name": "pairs in their order",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "reorderable": true
+            },
+            "cell": "[[\"wifi\",\"forge-guest\"],[\"door\",\"2468, then #\"]]",
+            "reads": [
+                [
+                    "wifi",
+                    "forge-guest"
+                ],
+                [
+                    "door",
+                    "2468, then #"
+                ]
+            ]
+        },
+        {
+            "name": "words between commas",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "Color, Size",
+            "reads": "Color, Size"
+        },
+        {
+            "name": "words in place of the pairs in order",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "reorderable": true
+            },
+            "cell": "wifi, door",
+            "reads": "wifi, door"
+        },
+        {
+            "name": "the word null",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "null",
+            "reads": "null"
+        },
+        {
+            "name": "JSON that holds no pairs",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "42",
+            "reads": "42"
         }
     ]
 }

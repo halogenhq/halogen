@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $event
  * @property string|null $batch
  * @property string|null $tenant
- * @property array{kind: string, client: string, token: string}|null $origin What acted as the user, where it wasn't the panel's own pages.
+ * @property array{kind: string, client?: string, token?: string, conversation?: string, impersonator?: string}|null $origin What acted as the user, where it wasn't the user on the panel's own pages.
  * @property list<array{field: string, old: mixed, new: mixed, masked?: true, labels?: array<string, list<array{value: string, label: string, parent?: string}>>}> $changes The labels name the related records of the values.
  * @property string|null $restored_from
  * @property CarbonImmutable $created_at

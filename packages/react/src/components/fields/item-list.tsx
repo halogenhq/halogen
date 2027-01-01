@@ -1,17 +1,9 @@
-import { changeField, hasError, type FormAction, type FormStore } from '@halogenhq/core';
-import {
-    removeAt,
-    type ListAbilities,
-    type ListEdits,
-    insertAt,
-    newItemKey,
-    itemsOf,
-} from '@halogenhq/core/list-fields';
-import { inOrder } from '@halogenhq/core/sortable';
+import { hasError, type FormAction, type FormStore } from '@halogenhq/core';
+import { itemKeys, listEdits, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
 import { ItemButton } from '@/components/fields/item-button';
@@ -42,44 +34,13 @@ export type ListFieldProps<Name extends ListComponent['component']> = {
     disabled: boolean;
 };
 
-// A change reads the items as it is made, since the list draws again only as they come, go or move, and writes them with
-// their keys, which follow them.
-function listEdits<T extends FormDataConvertible>(
-    store: FormStore,
-    field: ListComponent,
-    keys: string[],
-    setKeys: (keys: string[]) => void,
-): Omit<ListEdits<T>, 'remove'> & { remove: (index: number) => void } {
-    const items = () => itemsOf(store.getSnapshot(), field.name) as T[];
-    const write = (next: T[], nextKeys: string[]) => {
-        store.moveItems(
-            field.name,
-            nextKeys.map((key) => keys.indexOf(key)),
-        );
-        setKeys(nextKeys);
-        changeField(store, field, next);
-    };
-    return {
-        insert: (index, item) => {
-            const key = newItemKey();
-            write(insertAt(items(), index, item), insertAt(keys, index, key));
-            return key;
-        },
-        remove: (index) => write(removeAt(items(), index), removeAt(keys, index)),
-        reorder: (order) => write(inOrder(items(), keys, order), order),
-    };
-}
-
-// The edits, with the focus that follows an item as it comes or goes, and a deleted item offered back.
-export function useListEdits<T extends FormDataConvertible>(
-    store: FormStore,
-    field: ListComponent,
-    keys: string[],
-    setKeys: (keys: string[]) => void,
-) {
-    const edits = listEdits<T>(store, field, keys, setKeys);
-    const { root, focusAdded, focusAfter } = useItemFocus(keys);
-    const offerBack = useOfferBack<T>((index, item) => focusAdded(edits.insert(Math.min(index, keys.length), item)));
+// The list's edits, with the focus that follows an item as it comes or goes, and a deleted item offered back.
+export function useListEdits<T extends FormDataConvertible>(store: FormStore, field: ListComponent, keys: string[]) {
+    const edits = listEdits<T>(store, () => field);
+    const { root, focusAdded, focusAfter, follow } = useItemFocus(keys);
+    const { name } = field;
+    useEffect(() => follow(store, () => itemKeys(store.getSnapshot(), name)), [follow, store, name]);
+    const offerBack = useOfferBack<T>((index, item) => focusAdded(edits.insert(index, item)));
     const edit: ListEdits<T> = {
         ...edits,
         insert: (index, item) => {
@@ -88,10 +49,8 @@ export function useListEdits<T extends FormDataConvertible>(
             return key;
         },
         remove: (index, heading) => {
-            const item = itemsOf(store.getSnapshot(), field.name)[index] as T;
             focusAfter(index);
-            edits.remove(index);
-            offerBack(index, item, heading);
+            offerBack(index, edits.remove(index), heading);
         },
     };
     return [edit, root] as const;
@@ -285,15 +244,9 @@ export function AddBetween({ label, onClick }: { label: string; onClick: () => v
     );
 }
 
-// An item's key follows it as items move. A list that changes length without the field, such as a reset one, takes new
-// keys.
-export function useItemKeys(count: number) {
-    const [keys, setKeys] = useState(() => Array.from({ length: count }, newItemKey));
+// `initial` holds those of the items that the field first drew.
+export function useItemKeys(store: FormStore, name: string) {
+    const keys = useFormSelector(store, (form) => itemKeys(form, name));
     const [initial] = useState(() => new Set(keys));
-    if (keys.length !== count) {
-        const fresh = Array.from({ length: count }, newItemKey);
-        setKeys(fresh);
-        return [fresh, setKeys, initial] as const;
-    }
-    return [keys, setKeys, initial] as const;
+    return [keys, initial] as const;
 }

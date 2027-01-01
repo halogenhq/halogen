@@ -62,6 +62,8 @@ type Props = {
     nested?: boolean;
     // The locale that a translatable entry's value came from, where the page's content locale has none.
     fallback?: string;
+    // Starts the ids of an entry in a list's item, such as `speakers.0.`.
+    idPrefix?: string;
 };
 
 // An entry has no control and no value in a form store. An inline label keeps a column of one width, which keeps the
@@ -75,10 +77,11 @@ export function EntryView({
     renderSuffixAction,
     nested,
     fallback,
+    idPrefix = '',
 }: Props) {
     const panel = usePanel();
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
-    const labelId = `${name}-label`;
+    const labelId = `${idPrefix}${name}-label`;
     const href = url && isSafeUrl(url) ? url : undefined;
     const shown = (
         <EntryContent
@@ -167,7 +170,7 @@ function EntryContent({
     renderSchema,
     nested,
     linked,
-}: Omit<Props, 'url' | 'renderSuffixAction'> & { linked: boolean }) {
+}: Omit<Props, 'url' | 'renderSuffixAction' | 'idPrefix'> & { linked: boolean }) {
     if (isCustomEntry(component)) {
         return (
             <HostComponent<CustomEntryProps>

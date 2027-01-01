@@ -170,7 +170,10 @@ func (t *Translator) English() map[string]bool {
 	for key, text := range t.catalogs[i18n.English] {
 		switch base, form := countedForm(t.catalogs[i18n.English], key); {
 		case base == "" && !isOpen(key):
-			texts[text] = false
+			// A text may be one message with a count and another without.
+			if _, ok := texts[text]; !ok {
+				texts[text] = false
+			}
 		case form == "other":
 			texts[text] = true
 		}

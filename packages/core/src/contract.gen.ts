@@ -1383,7 +1383,7 @@ export interface HalogenContractV1Errors {
     [k: string]: unknown;
 }
 /**
- * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead. A `401` past the panel's `idleTimeout` has the `reason` `idle`, and the renderer leaves the page for the login even over a form that isn't saved.
+ * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead. A `401` past the panel's `idleTimeout`, or past the end of the login that `loginSecondsLeft` counts to, has the `reason` `idle`, and the renderer leaves the page for the login even over a form that isn't saved.
  *
  * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
  * via the `definition` "ErrorResponse".
@@ -3897,7 +3897,7 @@ export type ActivityKind = 'created' | 'updated' | 'deleted' | 'action' | 'bulkA
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOriginKind".
  */
-export type ActivityOriginKind = 'mcp' | 'api' | 'assistant';
+export type ActivityOriginKind = 'mcp' | 'api' | 'assistant' | 'impersonation';
 /**
  * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
  * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
@@ -3940,6 +3940,10 @@ export type AuthLoginProps = SharedProps & {
      * sets others. Absent with `url` on a panel without a password login, which shows its other buttons alone.
      */
     form?: Form;
+    /**
+     * Whether the user's login reached the panel's limit on how long one lasts. Only until the next login.
+     */
+    hasExpired?: boolean;
     /**
      * The panel's limit in seconds, which logged the user out because they weren't active for as long. Only
      * until the next login.
@@ -5341,8 +5345,8 @@ export interface ActivityEntry {
      */
     label: string;
     /**
-     * Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
-     * actor.
+     * Where the entry comes from, when it isn't the actor on the panel's own pages: a client, or a
+     * user, that acted as them.
      */
     origin?: ActivityOrigin;
     /**
@@ -5367,7 +5371,7 @@ export interface ActivityEntry {
     restoredFrom?: ActivityRestoredFrom;
 }
 /**
- * Where an entry of the activity log comes from, when it isn't the panel's own pages.
+ * Where an entry of the activity log comes from, when it isn't the actor on the panel's own pages.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOrigin".
@@ -5382,7 +5386,11 @@ export interface ActivityOrigin {
      */
     conversation?: string;
     /**
-     * What the client is.
+     * The name of the user who acted as the actor, when the account still exists, for an impersonation.
+     */
+    impersonator?: string;
+    /**
+     * What acted as the actor.
      */
     kind: ActivityOriginKind;
 }
@@ -6512,17 +6520,22 @@ export interface OauthServer {
     url: string;
 }
 /**
- * How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an
- * `idleTimeout`. Asking isn't an activity.
+ * How long the user stays logged in, from `GET {path}/idle` on a panel with an `idleTimeout` or a
+ * `loginSecondsLeft`. Asking isn't an activity.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "IdleStatus".
  */
 export interface IdleStatus {
     /**
-     * The whole seconds until the limit.
+     * The whole seconds until the login ends, whatever the user does. Absent on a panel without such a limit.
      */
-    secondsLeft: number;
+    loginSecondsLeft?: number;
+    /**
+     * The whole seconds until the login ends if the user does nothing. Absent on a panel without an
+     * `idleTimeout`.
+     */
+    secondsLeft?: number;
 }
 /**
  * Whether the user confirmed it's them within the panel's timeout, from
@@ -7584,6 +7597,12 @@ export interface ResourceRecord {
      * The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.
      */
     $currencies?: {
+        [k: string]: string;
+    };
+    /**
+     * The HTML that the server rendered and sanitized for each text entry with `html` beside a field of its name, by name, on a create or edit page, where the record holds the field's own value under the name. An entry without a text isn't among them, nor one of a translatable field, which holds a text for each locale: it shows the field's value as text.
+     */
+    $html?: {
         [k: string]: string;
     };
     /**
@@ -14689,6 +14708,16 @@ export interface FormStatePatch {
      */
     iconNodes?: IconNodes;
     /**
+     * The lists that the hook added items to or removed some from, by field, or by the path of an
+     * item's list. Each names its items in order, by the place that an item had in the state that the
+     * browser sent, or `null` for an added one. That one starts at its fields' defaults, as an item
+     * that the user adds does. The paths here, in `state` and in `fields` name an item by the place it
+     * has after the change.
+     */
+    items?: {
+        [k: string]: (number | null)[];
+    };
+    /**
      * The values set, by field, or by the path of an item's field, as the fields submit them.
      */
     state?: {
@@ -17072,6 +17101,11 @@ export interface Panel {
      * The user attribute that the login form asks for, such as `email`.
      */
     loginField: string;
+    /**
+     * The seconds until the panel ends the member's login, whatever they do. The renderer warns them a minute
+     * before. Absent on a panel without such a limit.
+     */
+    loginSecondsLeft?: number;
     /**
      * Where a guest logs in, which the error page links to. Only a guest receives it.
      */

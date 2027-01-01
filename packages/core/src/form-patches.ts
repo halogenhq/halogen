@@ -2,7 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import { inLocale, resolveFields } from './expr';
 import { translatableNames } from './form-locales';
-import { givenValue, isLocked, type FormValues } from './form-values';
+import { givenValue, initialValues, isLocked, type FormValues } from './form-values';
 import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import type { Component, FieldPatch, FormStatePatch, Operation } from './contract.gen';
@@ -46,25 +46,56 @@ export function resolveForm(
     return resolved;
 }
 
-// `path` is a field's name, or the path of a field of a list's item, as `speakers.1.role` or a block's
-// `sections.2.data.title`, deeper for a list in the items, or of a related record's, as `customer.email`. The field
-// takes the value as it would its default, and a path that names no field gives `undefined`.
+// The field takes the value as it would its default, and a path that names no field gives `undefined`.
 export function withStateValue(
     fields: FormField[],
     values: FormValues,
     path: string,
     value: unknown,
 ): FormValues | undefined {
+    return withValueAt(fields, values, path, (field) => givenValue(field, value));
+}
+
+// The list at `path` in the order that `from` gives by the items' places before, where `null` adds an item that starts
+// at its fields' defaults. A path that names no list, or a place that the list doesn't have, gives `undefined`.
+export function withItemsFrom(
+    fields: FormField[],
+    values: FormValues,
+    path: string,
+    from: (number | null)[],
+    operation: Operation,
+): { values: FormValues; label: string } | undefined {
+    let label = '';
+    const next = withValueAt(fields, values, path, (field, list) => {
+        if (!isBuiltin(field) || field.component !== 'Repeater' || !Array.isArray(list)) return undefined;
+        if (from.some((place) => place !== null && place >= list.length)) return undefined;
+        label = field.label;
+        return from.map((place) =>
+            place === null ? initialValues(shownFields(field.children, operation)) : list[place],
+        );
+    });
+    return next && { values: next, label };
+}
+
+// `path` is a field's name, or the path of a field of a list's item, as `speakers.1.role` or a block's
+// `sections.2.data.title`, deeper for a list in the items, or of a related record's, as `customer.email`.
+function withValueAt(
+    fields: FormField[],
+    values: FormValues,
+    path: string,
+    change: (field: FormField, value: FormDataConvertible | undefined) => FormDataConvertible | undefined,
+): FormValues | undefined {
     const [name, ...rest] = path.split('.');
     const field = fields.find((candidate) => candidate.name === name);
     if (!field) return undefined;
     if (rest.length === 0) {
-        const shown = givenValue(field, value);
+        const shown = change(field, values[name]);
         return shown === undefined ? undefined : { ...values, [name]: shown };
     }
     if (isRelatedRecord(field)) {
         const record = values[name];
-        const next = withStateValue(shownFields(field.children), isObject(record) ? record : {}, rest.join('.'), value);
+        const own = isObject(record) ? record : {};
+        const next = withValueAt(shownFields(field.children), own, rest.join('.'), change);
         return next && { ...values, [name]: next };
     }
     const [index, ...within] = rest;
@@ -74,11 +105,11 @@ export function withStateValue(
     if (!isBuiltin(field) || !isObject(item)) return undefined;
     let next: FormDataConvertible | undefined;
     if (field.component === 'Repeater') {
-        next = withStateValue(shownFields(field.children), item, within.join('.'), value);
+        next = withValueAt(shownFields(field.children), item, within.join('.'), change);
     } else if (field.component === 'Builder' && within[0] === 'data') {
         const block = field.blocks.find(({ name }) => name === item.type);
         const data = isObject(item.data) ? item.data : {};
-        const set = block && withStateValue(shownFields(block.children), data, within.slice(1).join('.'), value);
+        const set = block && withValueAt(shownFields(block.children), data, within.slice(1).join('.'), change);
         next = set && { ...item, data: set };
     }
     if (next === undefined || !Array.isArray(list)) return undefined;

@@ -94,17 +94,12 @@ pub trait EntrySpec: Send + Sync + 'static {
         Ok(())
     }
 
-    /// Renders `state`, the text that the entry shows once it is loaded and translated, as Markdown or HTML.
-    fn render(&self, state: &mut Value) {
-        let _ = state;
-    }
-
-    /// Whether [`render`](Self::render) gives HTML.
+    /// Whether [`resolve`](Self::resolve) renders the text as HTML.
     fn renders_html(&self) -> bool {
         false
     }
 
-    /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
+    /// Turns `state`, what [`state`](Self::state) gave, into what the page shows,
     /// as the URLs of an image entry's files in place of their paths, and its private ones as
     /// `private_files` says.
     fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {

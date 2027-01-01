@@ -33,10 +33,10 @@ impl Unreleased {
         }
     }
 
-    pub(super) fn notes(&self, manifest: &str, renderer: &str, tests: &str, notes: &mut Vec<Note>) {
+    pub(super) fn notes(&self, manifest: &str, renderer: &str, notes: &mut Vec<Note>) {
         if self.renderer.is_empty() {
             notes.push(Note::Snippet(
-                format!("Add the panel's renderer, {tests}, to the crate"),
+                "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
                 format!("cargo add --dev --manifest-path {manifest} {renderer}"),
             ));
         } else if self.patch.is_empty() {
@@ -158,12 +158,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
             unreleased.patch
         );
         let mut notes = Vec::new();
-        unreleased.notes(
-            "rust/Cargo.toml",
-            "halogen_renderer",
-            "which its tests run on",
-            &mut notes,
-        );
+        unreleased.notes("rust/Cargo.toml", "halogen_renderer", &mut notes);
         assert_eq!(
             notes,
             [Note::Snippet(
@@ -177,12 +172,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
         let unreleased = Unreleased::at("0.6.0-dev.0", &application, "halogen_renderer");
         assert_eq!(unreleased.patch, "");
         let mut notes = Vec::new();
-        unreleased.notes(
-            "rust/Cargo.toml",
-            "halogen_renderer",
-            "which its tests run on",
-            &mut notes,
-        );
+        unreleased.notes("rust/Cargo.toml", "halogen_renderer", &mut notes);
         assert!(
             matches!(&notes[0], Note::Warn(warning) if warning.starts_with("Halogen 0.6.0-dev.0 is a commit") && warning.ends_with("the same for `halogen-renderer`.")),
             "{notes:?}"
@@ -192,16 +182,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
         let released = Unreleased::at("0.6.0", &application, "halogen_renderer");
         assert_eq!((released.renderer.as_str(), released.patch.as_str()), ("", ""));
         let mut notes = Vec::new();
-        released.notes(
-            "rust/Cargo.toml",
-            "halogen_renderer",
-            "which its tests run on",
-            &mut notes,
-        );
+        released.notes("rust/Cargo.toml", "halogen_renderer", &mut notes);
         assert_eq!(
             notes[0],
             Note::Snippet(
-                "Add the panel's renderer, which its tests run on, to the crate".into(),
+                "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
                 "cargo add --dev --manifest-path rust/Cargo.toml halogen_renderer".into(),
             )
         );

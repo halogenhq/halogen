@@ -14,7 +14,7 @@ import (
 
 // HalogensURL is GitHub's list of the advisories that Halogen's repository
 // published.
-const HalogensURL = "https://api.github.com/repos/halogenhq/halogen/security-advisories?per_page=100"
+const HalogensURL = "https://api.github.com/repos/halogenhq/halogen/security-advisories?state=published&per_page=100"
 
 const module = "halogenhq.dev/halogen"
 
@@ -74,13 +74,13 @@ func nextPage(links string) string {
 }
 
 // Of returns the advisories that name version of Halogen's module, such as
-// v0.9.0. It has none for a version that isn't a module's, such as of a
-// directory that a replace directive names.
+// v0.9.0, or nil for a version that isn't a module's, such as of a directory
+// that a replace directive names.
 func (h Halogens) Of(version string) ([]doctor.Advisory, error) {
-	found := []doctor.Advisory{}
 	if !semver.IsValid(version) {
-		return found, nil
+		return nil, nil
 	}
+	found := []doctor.Advisory{}
 	for _, advisory := range h {
 		for _, vulnerability := range advisory.Vulnerabilities {
 			if vulnerability.Package.Ecosystem != language || vulnerability.Package.Name != module {

@@ -1029,6 +1029,11 @@ type FormStatePatch struct {
 	Fields map[string]FieldPatch `json:"fields,omitzero"`
 	// IconNodes is the drawings of the icons that the fields' options name.
 	IconNodes IconNodes `json:"iconNodes,omitzero"`
+	// Items is the lists that the hook added items to or removed some from, by field, or by the path
+	// of an item's list: each names its items in order, by the place that an item had before, or nil
+	// for an added one, which starts at its fields' defaults. The paths here, in State and in Fields
+	// name an item by its place after.
+	Items map[string][]*int `json:"items,omitzero"`
 	// State is the values set, by field, as the fields submit them.
 	State map[string]jsontext.Value `json:"state,omitzero"`
 }

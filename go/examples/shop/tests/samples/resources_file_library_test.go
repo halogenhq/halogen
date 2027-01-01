@@ -61,3 +61,33 @@ func TestACampaignUploadsAPictureThatOthersChooseAndNoOneDeletes(t *testing.T) {
 	}
 	client.Disk("public").AssertExists(asset.File)
 }
+
+func TestSeveralPicturesJoinTheLibraryUnderTheNamesOfTheirFiles(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = []laravel.Package{halogen.NewPanel("admin", policies.ViewPanel).
+			Renderer(react.New()).
+			Resources(admin.AssetsAtOnce(), admin.Folders())}
+		options.Migrations = append(options.Migrations, db.Migration{Name: "2026_12_27_000001_create_library_tables", Run: migrations.CreateLibraryTables})
+	}), laraveltest.FakeDisk("public"))
+	staff := client.Create(factories.User.State(factories.Staff))
+	browser := client.ActingAs(&staff).Client
+
+	var tokens []string
+	for _, name := range []string{"Summer sale.png", "Winter sale.png"} {
+		tokens = append(tokens, browser.WithHeader("Accept", "application/json").
+			Upload("/admin/uploads?"+url.Values{"resource": {"assets"}, "action": {"upload-pictures"}, "field": {"pictures"}}.Encode(), nil, webtest.FakeImage("file", name, 32, 24)).
+			AssertOK().JSON[map[string]string]()["token"])
+	}
+	halogentest.CallResourceAction(browser.WithoutRedirects(), "/admin/assets", "upload-pictures", map[string]any{"pictures": tokens, "names": map[string]string{}}).AssertFound()
+
+	added, err := model.Query[library.Asset]().OrderBy("title").Get(client.Context())
+	if err != nil || len(added) != 2 || added[0].Title != "Summer sale" || added[1].Title != "Winter sale" {
+		t.Fatalf("the library holds %+v, %v", added, err)
+	}
+	for _, asset := range added {
+		if !strings.HasPrefix(asset.File, "library/") {
+			t.Errorf("the picture is at %s", asset.File)
+		}
+		client.Disk("public").AssertExists(asset.File)
+	}
+}

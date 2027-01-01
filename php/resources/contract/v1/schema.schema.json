@@ -5707,6 +5707,17 @@
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
                     "description": "The drawings of the icons that the fields' options name."
                 },
+                "items": {
+                    "additionalProperties": {
+                        "items": {
+                            "minimum": 0,
+                            "type": ["integer", "null"]
+                        },
+                        "type": "array"
+                    },
+                    "description": "The lists that the hook added items to or removed some from, by field, or by the path of an\nitem's list. Each names its items in order, by the place that an item had in the state that the\nbrowser sent, or `null` for an added one. That one starts at its fields' defaults, as an item\nthat the user adds does. The paths here, in `state` and in `fields` name an item by the place it\nhas after the change.",
+                    "type": "object"
+                },
                 "state": {
                     "additionalProperties": true,
                     "description": "The values set, by field, or by the path of an item's field, as the fields submit them.",

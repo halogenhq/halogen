@@ -94,7 +94,7 @@ func (d *doctorCommand) Run(ctx context.Context, c *console.Console) error {
 		for _, advisory := range reports.Advisories {
 			c.Warn(advisoryLine("Halogen "+halogenVersion(), advisory))
 		}
-		if d.advisories && halogenVersion() == "" {
+		if d.advisories && reports.Advisories == nil {
 			c.Warn("The version of Halogen is unknown, so its advisories weren't checked.")
 		} else if d.advisories && len(reports.Advisories) == 0 {
 			c.Line("No advisories name Halogen's version.")

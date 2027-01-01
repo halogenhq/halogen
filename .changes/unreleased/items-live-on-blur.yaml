@@ -1,0 +1,3 @@
+kind: Fixed
+body: A repeater or a builder with `live_on_blur` runs its function once the user leaves a field of an item, or adds, moves or deletes one. It ran nothing until the save.
+time: 2027-01-01T15:45:00.000000+07:00

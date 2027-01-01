@@ -8,10 +8,11 @@ use crate::events::{
     AiGrantRefused, AiScopeElevated, AiToolCalled, AiToolOutcome, AuthorizationDenied, BulkActionRan,
     EmailChangeRequested, EmailChangeReverted, EmailChanged, ExportDownloaded, FilesNotDeleted, ImpersonationStarted,
     ImpersonationStopped, ImportEnd, ImportEnded, ImportStarted, Lockout, LoggedIn, LoggedOut, LoggedOutForInactivity,
-    LoginFailed, LoginFailure, OtherDevicesLoggedOut, PageActionRan, PageSaved, PanelActionRan, PasswordChanged,
-    PasswordConfirmationFailed, PasswordConfirmed, PasswordReset, PasswordResetRequested, RecordCreated, RecordDeleted,
-    RecordUpdated, RecoveryCodesRegenerated, Registered, ResourceActionRan, SecondFactorChanged, SecondFactorFailed,
-    SecurityEvent, WriteEvent,
+    LoginExpired, LoginFailed, LoginFailure, OtherDevicesLoggedOut, PageActionRan, PageSaved, PanelActionRan,
+    PasswordChanged, PasswordConfirmationFailed, PasswordConfirmed, PasswordReset, PasswordResetRequested,
+    QueuedActionEnd, QueuedActionEnded, QueuedActionStarted, RecordCreated, RecordDeleted, RecordUpdated,
+    RecoveryCodesRegenerated, Registered, ResourceActionRan, SecondFactorChanged, SecondFactorFailed, SecurityEvent,
+    WriteEvent,
 };
 
 /// Assert that the panel dispatched a write event of type `E` that `matches`, as the framework's
@@ -126,7 +127,7 @@ fixtures! {
     LoginFailed { login, reason: LoginFailure::Credentials, ip }
     SecondFactorChanged { actor, factor, enabled, ip }
     RecoveryCodesRegenerated { actor, ip }
-    SecondFactorFailed { actor, factor, ip }
+    SecondFactorFailed { actor, factor, ip, repeated }
     Lockout { login, ip }
     LoggedIn { actor, ip, remembered }
     LoggedOut { actor }
@@ -135,8 +136,11 @@ fixtures! {
     PasswordChanged { actor, ip }
     OtherDevicesLoggedOut { actor, ip }
     LoggedOutForInactivity { actor, ip }
+    LoginExpired { actor, ip }
     AuthorizationDenied { actor, origin, method, path }
     ExportDownloaded { resource, actor, file }
+    QueuedActionStarted { run, tenant, resource, page, action, label, actor, origin, records }
+    QueuedActionEnded { run, tenant, resource, page, action, label, actor, origin, records, succeeded, end: QueuedActionEnd::Finished }
     ImportEnded { resource, actor, end: ImportEnd::Finished, written, refused }
     ImportStarted { resource, actor, rows }
     Registered { actor, ip }

@@ -245,9 +245,18 @@ The tests of the admin panel go in `tests/admin/`, and those of another panel in
 | `--dir` | Choose the panel's directory. The default is `admin`. |
 | `--force`, `-F` | Replace a file that exists. Only the commands for a panel, a cluster and the templates have it. |
 
-The commands add a panel to `Packages` in `bootstrap/app.go`, a migration to `All` in `database/migrations/migrations.go` and a resource to the `Resources` of `panel.go`. If one of these files is laid out in another way, the command leaves it alone and prints the line to add.
+The commands also register what they write:
 
-For anything else, such as a page or an action, the command prints the line that registers it. Add it to your panel or resource.
+| What | Where |
+|---|---|
+| A panel | `Packages` in `bootstrap/app.go` |
+| A migration | `All` in `database/migrations/migrations.go` |
+| A resource, a page, a dashboard, a component, a plugin or a theme | The panel, in `panel.go` |
+| A relation manager, an export or an import | The resource of the model |
+
+If the file is laid out in another way, or your code sets the same thing in another place, the command leaves it alone and prints the line to add. For an action, a widget and a cluster it always prints the line, since you choose the place.
+
+Your application checks at the start that the files of a panel exist. After you add a theme, or a component that needs a build, run the build before the next command.
 :::
 
 :::php
@@ -256,7 +265,9 @@ For anything else, such as a page or an action, the command prints the line that
 | `--panel` | Choose the panel, by its ID. The default is `admin`. |
 | `--force`, `-f` | Replace a file that exists. Without it, the command stops. |
 
-The classes go to a directory named after the panel, such as `app/Admin`. Each command prints the line that registers what it wrote. Add it to your panel or resource.
+The classes go to a directory named after the panel, such as `app/Admin`. The panel finds the resources, the pages and the dashboards there by itself. A command adds an export, an import and a relation manager to the resource of the model, and a component to the asset module in your panel's provider.
+
+If the file is laid out in another way, the command leaves it alone and prints the line to add. For anything else, such as an action, a widget or a plugin, it always prints the line.
 :::
 
 ### make:halogen-resource
@@ -342,7 +353,7 @@ laravel make:halogen-relation-manager Customer Orders
 
 It reads the related model and its table, and fills in the fields, the columns and the filters.
 
-It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
+It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`. The command adds the manager to the resource of the owner.
 :::
 
 :::php
@@ -423,7 +434,7 @@ This command writes an [action](../actions/index.md):rust[ and its test]:go[ and
 
 :::rust
 ```sh
-laravel make:halogen-action MarkAsShipped --resource OrderResource
+laravel make:halogen-action MarkAsShipped --model Order
 ```
 :::
 
@@ -441,10 +452,14 @@ php artisan make:halogen-action MarkAsShipped --model=Order --test
 
 | Option | Does |
 |---|---|
-| :rust[`--resource`]:go[`--model`]:php[`--model`, `-m`] | Choose the :rust[resource]:go[model]:php[model] whose records it runs on. |
+| `--model`:php[, `-m`] | Choose the model whose records it runs on. |
 | `--bulk` | Run it on the [selected records](../actions/bulk-actions.md). |
-| `--page` | Write an action for the header of a page:rust[, such as `--page Reports`]:go[, such as `--page Reports`]. Leave out :rust[`--resource`]:go[`--model`]:php[`--model`] and `--bulk`. |
+| `--page` | Write an action for the header of a page:rust[, such as `--page Reports`]:go[, such as `--page Reports`]. Leave out `--model` and `--bulk`. |
 | `--input` | Ask for values in a [modal](../actions/modals.md#collecting-input) first. |
+
+:::rust
+The model needs a resource in your panel. If it has several, or if its resource is in another panel, choose one with `--resource`, as in `--resource DraftResource`.
+:::
 
 :php[Add `--test` to write a test that runs the action on a record from the model's factory.] The command prints where to add the action.
 
@@ -559,15 +574,16 @@ This command writes a [widget](../widgets/index.md) for your dashboard:
 
 :::rust
 ```sh
-laravel make:halogen-widget RecentOrders --table --resource OrderResource
+laravel make:halogen-widget RecentOrders --table --model Order
 ```
 
 | Option | Does |
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
-| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if the table of its resource sorts by `created_at`. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+| `--resource` | Choose the resource that a table reads, if the model has several. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
 | `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 
@@ -591,16 +607,17 @@ The command prints the line that adds the widget to a dashboard.
 
 :::php
 ```sh
-php artisan make:halogen-widget RecentOrders --table --resource=OrderResource
+php artisan make:halogen-widget RecentOrders --table --model=Order
 ```
 
 | Option | Does |
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List five records of the resource that you name with `--resource`: the latest, if its model has timestamps. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if it has timestamps. |
 | `--element` | Draw the widget with a [custom element](../customization/custom-elements.md) of your own. |
-| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
+| `--resource` | Choose the resource that a table reads, if the model has several. |
 
 The command prints the line that adds the widget to a dashboard.
 :::
@@ -735,50 +752,6 @@ php artisan make:halogen-theme
 ```
 :::
 
-To write a theme that you can share, give it a name and add :rust[`--crate`]:go[`--module`]:php[`--package`]:
-
-:::rust
-```sh
-laravel make:halogen-theme Soft --crate --vendor acme
-```
-:::
-
-:::go
-```sh
-laravel make:halogen-theme Soft --module --vendor acme --repository https://github.com/acme/halogen-soft-theme
-```
-:::
-
-:::php
-```sh
-php artisan make:halogen-theme Soft --package --vendor=acme
-```
-:::
-
-### make:halogen-icon-set
-
-This command writes a package with [icons of your own](../panels/appearance.md#icon-sets):
-
-:::rust
-```sh
-laravel make:halogen-icon-set Phosphor --vendor acme
-```
-:::
-
-:::go
-```sh
-laravel make:halogen-icon-set Phosphor --vendor acme --repository https://github.com/acme/halogen-phosphor-icons
-```
-:::
-
-:::php
-```sh
-php artisan make:halogen-icon-set Phosphor --vendor=acme
-```
-:::
-
-Replace the drawings in its `icons.json`, then run the test it comes with. The names `Phosphor` and `PhosphorIcons` give the same package.
-
 ### make:halogen-plugin
 
 This command writes a [plugin](../plugins/build-a-plugin.md) inside your application:
@@ -805,18 +778,13 @@ php artisan make:halogen-plugin StockAlerts --element
 |---|---|
 | `--element` | Draw its parts with [custom elements](../customization/custom-elements.md). |
 | :rust[`--crate`]:go[`--module`]:php[`--package`] | Write [a package](../plugins/publish-a-plugin.md) that you can share. |
-| `--migration` | Add a table of its own. It needs :rust[`--crate`]:go[`--module`]:php[`--package`]. |
+| `--migration` | Add a table of its own. |
+| `--vendor` | Put your name before the package's, as in :rust[`acme-halogen-stock-alerts`]:go[`acme-halogen-stock-alerts`]:php[`acme/halogen-stock-alerts`]. |
+| `--repository` | Give the address of its repository.:go[ You need it, because the module's path comes from it.]:php[ You need it, because the files of the package name it.] |
 
-### Options of a package [#package-options]
+The last three options are for a package, so they need :rust[`--crate`]:go[`--module`]:php[`--package`].
 
-A theme, an icon set or a plugin to share gets a directory of its own under `packages`. These options name it:
-
-| Option | Does |
-|---|---|
-| `--vendor` | Put your name before the package's, as in :rust[`acme-halogen-soft-theme`]:go[`acme-halogen-soft-theme`]:php[`acme/halogen-soft-theme`]. |
-| `--repository` | Give the address of its repository.:go[ You need it, because the module's path comes from it.] |
-
-To use the package in your application, [install it](../plugins/index.md#install) like any other.
+To use a package that you wrote in your application, [install it](../plugins/index.md#install) like any other.
 
 ## Changing the templates [#generators]
 
@@ -863,7 +831,7 @@ The first part of a name tells you what the template is for:
 | `resource.*`, `policy.*`, `relation-manager.*` | The commands for a resource and a relation manager |
 | `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
 | `component.*`, `element.*`, `elements`, `extensions.*` | The command for a component |
-| `plugin.*`, `plugin/`, `theme.*`, `icon-set.*` | The commands for a plugin, a theme and an icon set |
+| `plugin.*`, `plugin/` | The command for a plugin |
 :::
 
 :::go
@@ -873,7 +841,7 @@ The first part of a name tells you what the template is for:
 | `resource.*`, `policy`, `relation_manager`, `exporter`, `importer` | The commands for a resource and its parts. An action writes a `policy` too. |
 | `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
 | `component.*`, `element.*` | The command for a component |
-| `plugin.*`, `plugin/`, `theme.*`, `icon_set.*` | The commands for a plugin, a theme and an icon set |
+| `plugin.*`, `plugin/` | The command for a plugin |
 :::
 
 :::php
@@ -883,7 +851,7 @@ The first part of a name tells you what the template is for:
 | `resource`, `policy`, `relation-manager` | The commands for a resource and a relation manager |
 | `action*`, `page*`, `dashboard`, `widget`, `cluster` | The command of that name |
 | `component*`, `element.*`, `elements.js`, `extensions.ts` | The command for a component |
-| `plugin*`, `plugin/`, `package/` | The commands for a plugin, a theme and an icon set |
+| `plugin*`, `plugin/`, `package/` | The command for a plugin |
 
 A policy that refuses everyone comes from Laravel's own `make:policy`.
 :::
@@ -959,7 +927,7 @@ The `halogen:lang` command adds Halogen's messages to a language file of your ap
 laravel halogen:lang es
 ```
 
-It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+It writes to `lang/es.json`, with the English text as the key. The translation is the [community's](../panels/languages.md#community-languages) if the language has one, and empty otherwise. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
 :::
 
 :::go
@@ -969,7 +937,7 @@ The `halogen:lang` command adds Halogen's messages to a language file of your ap
 laravel halogen:lang es
 ```
 
-It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+It writes to `lang/es.json`, with the English text as the key. The translation is the [community's](../panels/languages.md#community-languages) if the language has one, and empty otherwise. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
 :::
 
 :::php
@@ -979,7 +947,7 @@ The `halogen:lang` command adds Halogen's messages to a language file of your ap
 php artisan halogen:lang es
 ```
 
-It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+It writes to `lang/es.json`, with the English text as the key. The translation is the [community's](../panels/languages.md#community-languages) if the language has one, and empty otherwise. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
 
 `halogen:doctor` lists the labels of your own that a language leaves in English.
 :::
@@ -988,7 +956,7 @@ It writes to `lang/es.json`, with the English text as the key and an empty trans
 
 ## Cleaning up [#halogenprune]
 
-The `halogen:prune` command deletes files and rows that aren't needed, such as old exports and uploads that were never saved:
+The `halogen:prune` command deletes files and rows that aren't needed, such as old exports, uploads that were never saved and the old rows of a plugin:
 
 :::rust
 ```sh

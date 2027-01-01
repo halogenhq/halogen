@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Halogen\AssetModule;
 use Halogen\RendererBundle;
 use Illuminate\Support\Str;
 
@@ -97,9 +98,31 @@ trait WritesComponents
         }
         $types = $this->renderer === null ? 'npx --package '.self::TYPES_PACKAGE.' '.self::TYPES : 'npm run types:halogen';
         $this->components->bulletList([
-            "Load the module with [->assetModules([AssetModule::make('{$url}')->".($isPage ? 'pages' : 'components')."(['{$name}'])])] on the panel, or add ['{$name}'] to the one that loads it.",
+            ...($this->loads($url, $isPage ? 'pages' : 'components', $name) ? [] : ["Load the module with [->assetModules([AssetModule::make('{$url}')->".($isPage ? 'pages' : 'components')."(['{$name}'])])] on the panel, or add ['{$name}'] to the one that loads it."]),
             'Describe the props in [resources/js/halogen/'.Str::kebab($name).".schema.json], from which [{$types}] writes their TypeScript, and check them in a test with [HalogenPage::assertCustomProps()].",
         ]);
+    }
+
+    /** Whether the panel's provider loads the module with the component or page, which it adds. */
+    private function loads(string $url, string $list, string $name): bool
+    {
+        $provider = app_path('Providers/'.Str::studly($this->panelId()).'PanelProvider.php');
+        $source = $this->files->exists($provider) ? $this->files->get($provider) : null;
+        if ($source === null) {
+            return false;
+        }
+        $isLoadedHere = str_contains($source, $url);
+        $isLoadedElsewhere = ! $isLoadedHere && array_any($this->panel()->assetModules ?? [], fn (AssetModule $module): bool => $module->url === $url);
+        // In a group or under another name, beside which an import of its own may not compile.
+        $isImportedAnotherWay = ! str_contains($source, 'use '.AssetModule::class.';') && preg_match('/^use\s[^;]*\bAssetModule\b/m', $source) === 1;
+        $edited = $isLoadedElsewhere || ! $isLoadedHere && $isImportedAnotherWay ? null : PanelSource::load($source, $url, $list, $name);
+        if ($edited === null) {
+            return false;
+        }
+        $this->files->put($provider, $isLoadedHere ? $edited : $this->sortImports(self::import($edited, AssetModule::class)));
+        $this->components->info("[{$name}] listed in the panel's asset module in [".Str::after($provider, $this->laravel->basePath().DIRECTORY_SEPARATOR).'].');
+
+        return true;
     }
 
     private function writeBuild(RendererBundle $renderer, string $entry): void

@@ -11,8 +11,15 @@
     src={panel.brandLogo ?? undefined}
     alt={panel.brandName}
     style:height
+    data-halogen-brand-logo={dark ? 'light' : undefined}
     class={cn('w-auto', dark && 'dark:hidden', className)}
 />
 {#if dark}
-    <img src={dark} alt={panel.brandName} style:height class={cn('hidden w-auto dark:block', className)} />
+    <img
+        src={dark}
+        alt={panel.brandName}
+        style:height
+        data-halogen-brand-logo="dark"
+        class={cn('hidden w-auto dark:block', className)}
+    />
 {/if}

@@ -24,9 +24,9 @@ function publishedAs(string $id, string $ecosystem, ?string $name, ?string $rang
     ];
 }
 
-it('names the advisories whose range holds the version, from every page', function (string $version, array $fixed) {
+it('names the advisories whose range holds the version, from every page', function (string $version, ?array $fixed) {
     Http::preventStrayRequests()->fake([
-        PUBLISHED.'per_page=100' => Http::response([
+        PUBLISHED.'state=published&per_page=100' => Http::response([
             publishedAs('GHSA-aaaa', 'composer', 'halogen/halogen', '>= 0.7.0, < 0.9.1', '0.9.1'),
             publishedAs('GHSA-bbbb', 'rust', 'halogen', '>= 0.1.0', null),
         ], headers: ['Link' => '<'.PUBLISHED.'before=1>; rel="prev", <'.PUBLISHED.'after=1>; rel="next"']),
@@ -36,30 +36,53 @@ it('names the advisories whose range holds the version, from every page', functi
         ]),
     ]);
 
-    expect(array_column(app(Advisories::class)->of($version), 'fixed', 'id'))->toBe($fixed);
+    $named = app(Advisories::class, ['version' => $version])->named();
+
+    expect($named === null ? null : array_column($named, 'fixed', 'id'))->toBe($fixed);
 })->with([
     ['0.6.9', []],
     ['v0.7.0', ['GHSA-aaaa' => '0.9.1']],
     ['0.9.1-rc.1', ['GHSA-aaaa' => '0.9.1']],
     ['0.9.1', []],
     ['0.10.0', ['GHSA-cccc' => null]],
-    ['dev-main', []],
+    ['dev-main', null],
 ]);
 
 it('refuses a range that it cannot read', function () {
     Http::fake([PUBLISHED.'*' => Http::response([publishedAs('GHSA-aaaa', 'composer', 'halogen/halogen', 'before 0.3', null)])]);
 
-    app(Advisories::class)->of('0.9.0');
+    app(Advisories::class, ['version' => '0.9.0'])->named();
 })->throws(RuntimeException::class, "The versions that GHSA-aaaa affects can't be read: [before 0.3].");
 
 it('says which version fixes an advisory', function () {
     $advisory = ['id' => 'GHSA-aaaa', 'severity' => 'medium', 'summary' => 'A list shows a title.', 'url' => 'https://github.com/a', 'fixed' => '0.9.1'];
 
-    expect(Advisories::line('0.9.0', $advisory))->toBe('Halogen 0.9.0 has a medium severity advisory, GHSA-aaaa: A list shows a title. Update it to 0.9.1: https://github.com/a')
-        ->and(Advisories::line('0.9.0', ['fixed' => null] + $advisory))->toContain('. No version fixes it yet: https://github.com/a');
+    $advisories = app(Advisories::class, ['version' => '0.9.0']);
+
+    expect($advisories->line($advisory))->toBe('Halogen 0.9.0 has a medium severity advisory, GHSA-aaaa: A list shows a title. Update it to 0.9.1: https://github.com/a')
+        ->and($advisories->line(['fixed' => null] + $advisory))->toContain('. No version fixes it yet: https://github.com/a');
+});
+
+it('counts an advisory of its version as a problem', function () {
+    Http::preventStrayRequests()->fake([PUBLISHED.'*' => Http::response([publishedAs('GHSA-aaaa', 'composer', 'halogen/halogen', '< 0.9.1', '0.9.1')])]);
+    $problems = function (string $version): int {
+        app()->when(Advisories::class)->needs('$version')->give($version);
+        Artisan::call('halogen:doctor', ['--json' => true, '--advisories' => true]);
+        /** @var array{advisories: list<array{id: string}>, problems: int} $report */
+        $report = json_decode(Artisan::output(), true);
+        expect(array_column($report['advisories'], 'id'))->toBe($version === '0.9.0' ? ['GHSA-aaaa'] : []);
+
+        return $report['problems'];
+    };
+    expect($problems('0.9.0'))->toBe($problems('0.9.1') + 1);
+
+    app()->when(Advisories::class)->needs('$version')->give('0.9.0');
+    expect(Artisan::call('halogen:doctor', ['--advisories' => true, '--strict' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain('Halogen 0.9.0 has a medium severity advisory, GHSA-aaaa');
 });
 
 it('asks GitHub only for the option, and fails where it refuses', function () {
+    app()->when(Advisories::class)->needs('$version')->give('dev-main');
     Http::preventStrayRequests()->fake([PUBLISHED.'*' => Http::sequence([
         Http::response([]),
         Http::response([]),
@@ -71,11 +94,11 @@ it('asks GitHub only for the option, and fails where it refuses', function () {
     expect(json_decode(Artisan::output(), true))->not->toHaveKey('advisories');
 
     Artisan::call('halogen:doctor', ['--json' => true, '--advisories' => true]);
-    expect(json_decode(Artisan::output(), true))->toHaveKey('advisories', []);
+    expect(json_decode(Artisan::output(), true))->not->toHaveKey('advisories');
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Accept', 'application/vnd.github+json') && ! $request->hasHeader('Authorization'));
 
     Artisan::call('halogen:doctor', ['--advisories' => true]);
-    expect(Artisan::output())->toContain("is no release, so its advisories weren't checked.");
+    expect(Artisan::output())->toContain("Halogen dev-main is no release, so its advisories weren't checked.");
 
     expect(Artisan::call('halogen:doctor', ['--advisories' => true]))->toBe(1)
         ->and(Artisan::output())->toContain("The advisories of Halogen couldn't be fetched from GitHub", 'API rate limit exceeded');
@@ -86,7 +109,7 @@ it('sends the token of the environment', function () {
     putenv('GITHUB_TOKEN=a-token');
 
     try {
-        app(Advisories::class)->of('0.9.0');
+        app(Advisories::class)->named();
     } finally {
         putenv('GITHUB_TOKEN');
     }

@@ -19,6 +19,7 @@ use super::followed::{self, FollowedRun, State, progressed};
 use super::run::RunInput;
 use super::{BulkOutcome, BulkRecord, RecordOutcome};
 use crate::broadcast::gathered;
+use crate::events::{QueuedActionEnd, QueuedActionEnded, QueuedActionStarted, dispatch_reported};
 use crate::form::has_uploads;
 use crate::hash::cache_key;
 use crate::i18n::Label;
@@ -183,6 +184,9 @@ pub struct QueuedRun {
     names_viewed: bool,
     #[serde(default)]
     options: RunOptions,
+    // How many records the whole run has, in a job that holds the keys of its chunk.
+    #[serde(default)]
+    records: usize,
 }
 
 impl QueuedRun {
@@ -307,6 +311,7 @@ impl QueuedRun {
             withholds_titles: false,
             names_viewed: false,
             options: RunOptions::default(),
+            records: 0,
         }
     }
 
@@ -404,6 +409,7 @@ impl QueuedRun {
             withholds_titles: self.withholds_titles,
             names_viewed: self.names_viewed,
             options: self.options.clone(),
+            records: self.keys.len(),
         }
     }
 
@@ -414,6 +420,55 @@ impl QueuedRun {
             .min(self.keys.len());
         let end = start.saturating_add(self.chunk).min(self.keys.len());
         &self.keys[start..end]
+    }
+
+    fn started(&self, panel: &str) -> QueuedActionStarted {
+        let place = crate::export::place(&self.resource, self.manager.as_ref());
+        let (resource, page) = match self.kind {
+            QueuedKind::Page => (None, Some(place)),
+            _ => (Some(place), None),
+        };
+        QueuedActionStarted {
+            run: self.id.clone(),
+            panel: panel.to_owned(),
+            tenant: self.workplace.tenant_id(),
+            resource,
+            page,
+            action: self.action.clone(),
+            label: self.label.clone(),
+            actor: crate::export::owner_id(&self.owner),
+            origin: self.workplace.origin().clone(),
+            records: self.records.max(self.keys.len()) as u64,
+        }
+    }
+
+    fn ended(&self, panel: &str, succeeded: u64, end: QueuedActionEnd) -> QueuedActionEnded {
+        let QueuedActionStarted {
+            run,
+            panel,
+            tenant,
+            resource,
+            page,
+            action,
+            label,
+            actor,
+            origin,
+            records,
+        } = self.started(panel);
+        QueuedActionEnded {
+            run,
+            panel,
+            tenant,
+            resource,
+            page,
+            action,
+            label,
+            actor,
+            origin,
+            records,
+            succeeded,
+            end,
+        }
     }
 
     fn outcome_key(&self, chunk: u64) -> String {
@@ -635,15 +690,21 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
 }
 
 async fn outcomes_of<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun) -> laravel::Result<Outcomes> {
-    if run.kind == QueuedKind::Page {
+    let resource = match run.kind {
+        QueuedKind::Page => None,
+        _ => Some(reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?),
+    };
+    if cache::add(&format!("halogen.queued-run.{}.running", run.id), true, LIFETIME).await? {
+        dispatch_reported(run.started(&panel.path)).await;
+    }
+    let Some(resource) = resource else {
         let (_, toast) = ran_once(panel, run_on_page(panel, user, run).await)?;
         return Ok(Outcomes {
             records: Vec::new(),
             toast: toast.map(Into::into),
             running: None,
         });
-    }
-    let resource = reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?;
+    };
     let resource: &dyn Resource<U> = &*resource;
     run_on_resource(panel, user, resource, run, &run.kind).await
 }
@@ -842,6 +903,10 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
             record.title = None;
         }
     }
+    let succeeded = ended
+        .iter()
+        .filter(|record| record.outcome == schema::Outcome::Succeeded)
+        .count() as u64;
     cache::put(&ended_key(&run.id), ended, LIFETIME).await?;
     let notification = match (&run.kind, toast) {
         (_, Some(toast)) => notification_of(toast),
@@ -865,7 +930,15 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
         is_cancelled,
         ..run.followed()
     };
+    let end = if is_cancelled {
+        QueuedActionEnd::Cancelled
+    } else if notification.is_danger() {
+        QueuedActionEnd::Failed
+    } else {
+        QueuedActionEnd::Finished
+    };
     followed::end_run(user, followed, notification).await?;
+    dispatch_reported(run.ended(&panel.path, succeeded, end)).await;
     for chunk in 0..run.chunks() {
         if let Err(error) = cache::forget(&run.outcome_key(chunk)).await {
             laravel::report(error);
@@ -957,7 +1030,26 @@ mod tests {
             withholds_titles: false,
             names_viewed: false,
             options: RunOptions::default(),
+            records: 0,
         }
+    }
+
+    #[test]
+    fn the_events_of_a_run_name_its_place_and_all_of_its_records() {
+        let managed = QueuedRun { chunk: 100, ..run(150) }.managed("7".into(), "readers".into());
+        let started = managed.chunk(1).started("/admin");
+        assert_eq!(started.resource.as_deref(), Some("subscribers/7/relations/readers"));
+        assert_eq!((started.page, started.records), (None, 150));
+
+        let page = QueuedRun {
+            kind: QueuedKind::Page,
+            ..run(0)
+        }
+        .started("/admin");
+        assert_eq!(
+            (page.resource, page.page.as_deref(), page.records),
+            (None, Some("subscribers"), 0)
+        );
     }
 
     #[test]
@@ -981,6 +1073,7 @@ mod tests {
             keys: versioned.keys()[200..].to_vec(),
             versions: [("240".to_owned(), read("b"))].into(),
             chunk: usize::MAX,
+            records: 250,
             ..versioned.clone()
         };
         assert_eq!(

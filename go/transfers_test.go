@@ -60,7 +60,7 @@ func TestAPanelsPruneKeepsTheFilesOfAnotherPanelOnTheSameDisk(t *testing.T) {
 	}
 	daysOld, archived := write("admin"), write("admin-archive")
 	prune := func() {
-		for _, panel := range []*panel{daily.engine, weekly.engine} {
+		for _, panel := range []*Panel[storyUser]{daily, weekly} {
 			if _, err := panel.Prune(ctx); err != nil {
 				t.Fatal(err)
 			}

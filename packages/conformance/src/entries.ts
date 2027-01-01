@@ -251,6 +251,17 @@ export function runEntries({ mount }: EntriesOptions): void {
                 await find({ text: 'No comments yet' });
             });
 
+            it('is labelled apart from an entry of the same name outside it', async () => {
+                const components = [{ component: 'TextEntry', name: 'body', label: 'Summary' }, comments];
+                await scene.show({
+                    infolist: { columns: { default: 1 }, components } as unknown as Infolist,
+                    record: { id: 1, body: 'Shipped', comments: [item('First!'), item('Second')] },
+                });
+                expect(said(await get('group', 'Summary'))).toMatch(/Shipped$/);
+                expect(screen.getAllByRole('group', { name: 'Body' })).toHaveLength(2);
+                await scene.audit();
+            });
+
             it('waits in a lazy section, whose heading counts its records once they load', async () => {
                 const children = [{ ...comments, hiddenLabel: true }];
                 const section = { component: 'Section', heading: 'Comments', lazy: 'comments', children };

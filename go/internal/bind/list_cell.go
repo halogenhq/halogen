@@ -1,6 +1,16 @@
 package bind
 
-import "strings"
+import (
+	"encoding/json/jsontext"
+	"slices"
+	"strings"
+)
+
+// isNested reports whether items are lists themselves, such as a key-value
+// field's pairs in order, which a cell holds as JSON.
+func isNested(items []jsontext.Value) bool {
+	return slices.ContainsFunc(items, func(item jsontext.Value) bool { return item.Kind() == '[' })
+}
 
 // joinList returns the cell that an export writes for items, as
 // conformance/vectors/list-cells.json has it: each that separator would split

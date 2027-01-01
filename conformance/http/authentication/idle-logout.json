@@ -47,7 +47,7 @@
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/idle", "headers": { "Accept": "application/json" } },
-            "response": { "status": 200, "json": { "secondsLeft": 300 } }
+            "response": { "status": 200, "json": { "secondsLeft": 300, "loginSecondsLeft": "$any" } }
         },
         {
             "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 240, "json": {} },
@@ -64,7 +64,7 @@
                 "travel": 1799,
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 200, "json": { "secondsLeft": 1 } }
+            "response": { "status": 200, "json": { "secondsLeft": 1, "loginSecondsLeft": "$any" } }
         },
         {
             "request": {

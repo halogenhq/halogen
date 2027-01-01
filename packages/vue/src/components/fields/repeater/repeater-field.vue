@@ -27,7 +27,7 @@ const instructions = useId();
 const root = useTemplateRef('root');
 
 const count = useFormSelector(store, (form) => itemsOf(form, component.name).length);
-const { keys, initial } = useItemKeys(() => count.value);
+const { keys, initial } = useItemKeys(store, () => component.name);
 const can = computed(() =>
     listAbilities(component, disabled, component.maxItems != null && count.value >= component.maxItems),
 );

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Doctor;
 
+use Composer\InstalledVersions;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -18,22 +19,27 @@ use RuntimeException;
  */
 final readonly class Advisories
 {
-    public const string URL = 'https://api.github.com/repos/halogenhq/halogen/security-advisories?per_page=100';
+    public const string URL = 'https://api.github.com/repos/halogenhq/halogen/security-advisories?state=published&per_page=100';
 
-    public function __construct(private Factory $http) {}
+    public string $version;
+
+    public function __construct(private Factory $http, ?string $version = null)
+    {
+        $this->version = $version ?? InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev';
+    }
 
     /**
-     * Those that name the version of `halogen/halogen`, and none for a branch's, such as `dev-main`.
+     * Those that name the version of `halogen/halogen`, or null for a branch's, such as `dev-main`.
      *
-     * @return list<Advisory>
+     * @return list<Advisory>|null
      */
-    public function of(string $version): array
+    public function named(): ?array
     {
         $published = $this->published();
-        if (! self::isRelease($version)) {
-            return [];
+        if (preg_match('/^v?\d/', $this->version) !== 1) {
+            return null;
         }
-        $version = Str::chopStart($version, 'v');
+        $version = Str::chopStart($this->version, 'v');
         $found = [];
         foreach ($published as $advisory) {
             foreach ($advisory['vulnerabilities'] as $vulnerability) {
@@ -55,17 +61,12 @@ final readonly class Advisories
         return $found;
     }
 
-    public static function isRelease(string $version): bool
-    {
-        return preg_match('/^v?\d/', $version) === 1;
-    }
-
     /** @param Advisory $advisory */
-    public static function line(string $version, array $advisory): string
+    public function line(array $advisory): string
     {
         $fix = $advisory['fixed'] === null ? 'No version fixes it yet' : "Update it to {$advisory['fixed']}";
 
-        return "Halogen {$version} has a {$advisory['severity']} severity advisory, {$advisory['id']}: ".Str::chopEnd($advisory['summary'], '.').". {$fix}: {$advisory['url']}";
+        return "Halogen {$this->version} has a {$advisory['severity']} severity advisory, {$advisory['id']}: ".Str::chopEnd($advisory['summary'], '.').". {$fix}: {$advisory['url']}";
     }
 
     /**

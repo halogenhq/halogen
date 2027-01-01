@@ -247,6 +247,63 @@ pub mod set_the_items_of_a_repeater {
     //#endregion forms/expressions/fill-items
 }
 
+pub mod add_and_remove_items {
+    //#region forms/expressions/add-items
+    use halogen::form::{Form, FormState, Repeater, Select, TextInput};
+
+    use crate::models::{Customer, Order, OrderItem, Product, User};
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            Select::relationship(Order::customer_id, Customer::name)
+                .required()
+                .after_state_updated(repeat_last_order),
+            Repeater::has_many(Order::items).schema(|item: Form<OrderItem>| {
+                item.components((
+                    Select::relationship(OrderItem::product_id, Product::name).required(),
+                    TextInput::new(OrderItem::quantity).required().default(1),
+                    TextInput::new(OrderItem::unit_price).prefix("$").required(),
+                ))
+            }),
+        ))
+    }
+
+    async fn repeat_last_order(
+        state: &mut FormState<Order>,
+        _user: &User,
+    ) -> laravel::Result<()> {
+        let Some(customer) = state.get(Order::customer_id) else {
+            return Ok(());
+        };
+        let last = Order::query()
+            .filter(Order::customer_id.eq(customer))
+            .latest(Order::placed_at)
+            .first()
+            .await?;
+        let Some(last) = last else {
+            return Ok(());
+        };
+        let items = OrderItem::query()
+            .filter(OrderItem::order_id.eq(last.id))
+            .get()
+            .await?;
+
+        let mut lines = state.items_mut(Order::items);
+        lines.retain(|line| line.get(OrderItem::product_id).is_some());
+        if !lines.is_empty() {
+            return Ok(());
+        }
+        for item in items {
+            if let Some(line) = lines.add() {
+                line.set(OrderItem::product_id, item.product_id);
+                line.set(OrderItem::unit_price, item.unit_price);
+            }
+        }
+        Ok(())
+    }
+    //#endregion forms/expressions/add-items
+}
+
 pub mod use_live_fields_in_a_modal {
     //#region forms/expressions/live-fields-4
     use halogen::form::{FormState, Select, TextInput};

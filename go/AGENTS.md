@@ -35,7 +35,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | Shop and its samples | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/shop` |
 | Icons | `go generate ./schema` writes `icons.go` from the contract |
 
-Before a push that changes a package, run `gofmt -l .` and golangci-lint on it, as `golangci-lint run ./form/...`. Install [its binary](https://golangci-lint.run/docs/welcome/install/local/) at the version of the root's `.golangci-lint-version`, which CI reads too. Dependabot doesn't raise that one: change the file and the two `*module.ci.yml.stub` of `console/stubs` together.
+Before a push that changes a package, run `gofmt -l .` and golangci-lint on it, as `golangci-lint run ./form/...`. Install [its binary](https://golangci-lint.run/docs/welcome/install/local/) at the version of the root's `.golangci-lint-version`, which CI reads too. Dependabot doesn't raise that one: change the file and `console/stubs/plugin.module.ci.yml.stub` together.
 
 A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night runs them on the other engines and the assistant's under the race detector, and lints Shop.
 

@@ -1,3 +1,3 @@
 kind: Added
-body: "`halogen:doctor` names each translation of Halogen's messages that lost a placeholder, such as `:count`."
+body: "`halogen:doctor` names each translation of Halogen's messages that lost a placeholder, such as `:count`, and `--strict` fails on it."
 time: 2027-01-01T18:41:00+07:00

@@ -53,7 +53,12 @@
     {#if isCustomEntry(component)}
         {@const { className, style } = gridItem(columns, component, fallback)}
         <div class={cn('min-w-0', className)} style={styleOf(style)}>
-            <EntryView {component} value={context.values[component.name]} url={context.urls[component.name]} />
+            <EntryView
+                {component}
+                value={context.values[component.name]}
+                url={context.urls[component.name]}
+                idPrefix={context.idPrefix}
+            />
         </div>
     {:else if isCustomLayout(component)}
         {@const { className, style } = gridItem(columns, component, fallback)}
@@ -84,14 +89,27 @@
                 fallback={fallbackLocale(context.values, component.name)}
                 suffixAction={context.suffixAction}
                 nested={context.nested}
+                idPrefix={context.idPrefix}
             >
-                {#snippet schema(held: Component[], inner: PerSize<number>, states: EntryStates, fits?: boolean)}
+                {#snippet schema(
+                    held: Component[],
+                    inner: PerSize<number>,
+                    states: EntryStates,
+                    item: number,
+                    fits?: boolean,
+                )}
                     <GridLayout columns={inner} {fits}>
                         <InfolistItems
                             components={held}
                             columns={inner}
                             fallback={1}
-                            context={{ ...context, values: states.values, urls: states.urls, suffixAction: undefined }}
+                            context={{
+                                ...context,
+                                values: states.values,
+                                urls: states.urls,
+                                idPrefix: `${context.idPrefix ?? ''}${component.name}.${item}.`,
+                                suffixAction: undefined,
+                            }}
                         />
                     </GridLayout>
                 {/snippet}

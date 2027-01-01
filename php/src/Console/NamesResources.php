@@ -21,16 +21,30 @@ trait NamesResources
         if (in_array($model::class, [...$this->adding, ...$this->listed()], true)) {
             return true;
         }
-        // The panel was read before this command wrote it.
+
+        return $this->writtenResourceOf($model) !== null;
+    }
+
+    /** @return \Halogen\Resource<Model>|null The resource that a command wrote after the panel was read. */
+    private function writtenResourceOf(Model $model): ?Resource
+    {
         $class = $this->resourceClass($model);
         $path = $this->getPath($class);
         if (! $this->files->exists($path) || ! $this->isDiscovered($path) || ! is_a($class, Resource::class, true)) {
-            return false;
+            return null;
         }
         /** @var \Halogen\Resource<Model> $resource */
         $resource = $this->laravel->make($class);
 
-        return $resource->model() === $model::class;
+        return $resource->model() === $model::class ? $resource : null;
+    }
+
+    /** @return list<\Halogen\Resource<Model>> The panel's resources of the model. */
+    private function resourcesOf(Model $model): array
+    {
+        $resources = array_filter($this->resources(), fn (Resource $resource): bool => $resource->model() === $model::class);
+
+        return $resources === [] ? array_filter([$this->writtenResourceOf($model)]) : array_values($resources);
     }
 
     private function resourceClass(Model $model): string

@@ -36,6 +36,7 @@
     let {
         form,
         url,
+        hasExpired,
         idleTimeout,
         requestPasswordResetUrl,
         registrationUrl,
@@ -91,6 +92,7 @@
     {/if}
 {/snippet}
 
+{#if hasExpired}<Banner>{t('auth.login.expired')}</Banner>{/if}
 {#if idleTimeout}<Banner>{t('auth.login.idle', { count: Math.floor(idleTimeout / 60) })}</Banner>{/if}
 <RenderHook hook="loginFormBefore" />
 {#if form && url}

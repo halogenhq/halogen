@@ -2,6 +2,7 @@ package advisories
 
 import (
 	"encoding/json/v2"
+	"strings"
 	"testing"
 )
 
@@ -39,6 +40,9 @@ func TestHalogensAdvisoriesNameTheModulesVersionsInTheirRange(t *testing.T) {
 		found, err := advisories.Of(version)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if checked := found != nil; checked != strings.HasPrefix(version, "v") {
+			t.Errorf("%q was checked: %v", version, checked)
 		}
 		got := ""
 		for _, advisory := range found {

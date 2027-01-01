@@ -112,7 +112,8 @@ func TestTheDoctorReadsTheAdvisoriesOnlyWhenAsked(t *testing.T) {
 		AssertErrorOutputContains("The version of Halogen is unknown, so its advisories weren't checked.")
 	directory.AssertSent(func(request *httpclienttest.Request) bool { return strings.HasSuffix(request.URL, "?after=1") })
 	client.Command("halogen:doctor --advisories --json").AssertSuccessful().
-		AssertOutputContains(`"advisories": []`)
+		AssertOutputContains(`"advisories": []`).
+		AssertOutputMissing("\n  \"advisories\"")
 }
 
 func TestAnAdvisorysWarningNamesTheVersionThatFixesIt(t *testing.T) {

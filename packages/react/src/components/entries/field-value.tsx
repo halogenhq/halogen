@@ -17,6 +17,7 @@ export function FieldValue({
     optionLabel,
     resourceUrl,
     recordKey,
+    idPrefix,
 }: {
     component: PresentedField;
     value: unknown;
@@ -24,10 +25,11 @@ export function FieldValue({
     // Of the resource whose form holds the field, which previews an editor's custom blocks.
     resourceUrl?: string;
     recordKey?: string;
+    idPrefix?: string;
 }) {
     const shown = entryOf(component, value, optionLabel);
     if (component.component !== 'MarkdownEditor' && component.component !== 'RichEditor')
-        return <EntryView {...shown} />;
+        return <EntryView {...shown} idPrefix={idPrefix} />;
     const blocksUrl =
         resourceUrl && 'customBlocks' in component && component.customBlocks?.length
             ? editorUrl(resourceUrl, component.name, recordKey)
@@ -39,7 +41,7 @@ export function FieldValue({
                 markdown={component.component === 'MarkdownEditor'}
                 blocksUrl={blocksUrl}
             >
-                {(html) => <EntryView component={shown.component} value={html || null} />}
+                {(html) => <EntryView component={shown.component} value={html || null} idPrefix={idPrefix} />}
             </RichText>
         </BrowserSuspense>
     );

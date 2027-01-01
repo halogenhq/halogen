@@ -1,5 +1,6 @@
 //! What the panels of an application register in it: the service providers that their plugins bring, once whichever
-//! panels add the plugin, and the files that they share, in each application of a process.
+//! panels add the plugin, what they add to `halogen:prune`, and the files that they share, in each application of a
+//! process.
 
 use std::fs;
 
@@ -169,6 +170,46 @@ async fn a_plugin_added_under_a_setting_needs_its_provider_from_the_plugin_that_
         ),
         "{error}"
     );
+}
+
+/// A plugin that keeps the deliveries of a webhook.
+struct Deliveries {
+    is_locked: bool,
+}
+
+impl<U: PanelUser, P: PanelId> Plugin<U, P> for Deliveries {
+    const ID: &'static str = "deliveries";
+    const SCHEMA: u32 = schema::VERSION;
+    type Config = ();
+
+    fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+        let is_locked = self.is_locked;
+        panel.on_prune("webhook deliveries", move || async move {
+            if is_locked {
+                return Err(laravel::Error::msg("the table is locked"));
+            }
+            Ok(3)
+        })
+    }
+}
+
+fn with_deliveries() -> Application {
+    two_panels(
+        admin().plugin_with(Deliveries { is_locked: true }),
+        write().plugin_with(Deliveries { is_locked: false }),
+    )
+    .create()
+}
+
+#[laravel::test(app = with_deliveries)]
+async fn a_prune_runs_the_part_of_a_plugin_and_the_rest_when_one_fails(app: Application) {
+    app.command("halogen:prune")
+        .await
+        .assert_failed()
+        .assert_error_output_contains(
+            "The webhook deliveries of the panel at `/admin` couldn't be deleted, as the error log reports.",
+        )
+        .assert_error_output_contains("Deleted 3 webhook deliveries of the panel at `/write`.");
 }
 
 #[laravel::test]

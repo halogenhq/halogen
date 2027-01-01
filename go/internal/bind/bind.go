@@ -8,7 +8,6 @@ package bind
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 	"strings"
@@ -87,7 +86,7 @@ type Probe struct {
 type StepHook struct {
 	Step   string
 	Fields []string
-	Run    func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
+	Run    func(ctx context.Context, state FormState) (schema.FormStatePatch, error)
 }
 
 // AllowStepHooks lets the form that binds over the probe run its wizard

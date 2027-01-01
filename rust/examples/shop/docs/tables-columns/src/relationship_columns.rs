@@ -294,6 +294,30 @@ pub mod sort_by_a_total {
     }
 }
 
+pub mod open_orders {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns([
+                //#region tables/relationship-columns/open-orders-column
+                TextColumn::count(Customer::open_orders)
+                    .label("Open orders")
+                    .sortable(),
+                //#endregion tables/relationship-columns/open-orders-column
+            ])
+        }
+    }
+}
+
 pub mod textcolumncomputed {
     use crate::models::*;
     use halogen::table::*;

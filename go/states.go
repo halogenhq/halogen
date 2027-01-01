@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -22,13 +21,16 @@ import (
 // updateState takes a list item's field by its path, as speakers.1.name, sections.2.data.title for a block's, or
 // customer.email for a related record's layout.
 func updateState(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
-	return updateIn(ctx, inputs, operation, field, state, false)
+	patch, _, err := updateIn(ctx, inputs, operation, field, state, false)
+
+	return patch, err
 }
 
-func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value, locked bool) (schema.FormStatePatch, error) {
+// updateIn returns what the hooks changed, and the form's values after them.
+func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value, locked bool) (schema.FormStatePatch, map[string]jsontext.Value, error) {
 	access, err := bind.ResolveAccess(ctx, inputs)
 	if err != nil {
-		return schema.FormStatePatch{}, err
+		return schema.FormStatePatch{}, nil, err
 	}
 	reach := reach{inputs: inputs, access: access, operation: operation}
 	values := maps.Clone(state)
@@ -40,95 +42,120 @@ func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operati
 	if list, path, nested := strings.Cut(field, "."); nested {
 		at := slices.IndexFunc(inputs, func(input bind.Input) bool { return input.Field.Column == list && input.Items != nil })
 		if at < 0 || !reach.isShown(list) {
-			return schema.FormStatePatch{}, notFound
+			return schema.FormStatePatch{}, nil, notFound
 		}
 		item, name, ok := itemAt(inputs[at].Items, list, values[list], path)
 		if !ok {
-			return schema.FormStatePatch{}, notFound
+			return schema.FormStatePatch{}, nil, notFound
 		}
-		patch, err := updateIn(ctx, item.inputs, operation, name, item.values, locked || !reach.isWritable(list))
+		patch, set, err := updateIn(ctx, item.inputs, operation, name, item.values, locked || !reach.isWritable(list))
 		if err != nil {
-			return schema.FormStatePatch{}, err
+			return schema.FormStatePatch{}, nil, err
 		}
 		patch = within(item.path, patch)
+		for name, value := range set {
+			setAt(values, item.path+"."+name, value)
+		}
 		if inputs[at].StateUpdated == nil {
-			return patch, nil
+			return patch, values, nil
 		}
 		// The change of an item is one of its list too.
-		for path, value := range patch.State {
-			setAt(values, path, value)
-		}
-		ofList, err := reach.run(ctx, inputs[at], values)
+		ofList, values, err := reach.run(ctx, inputs[at], values)
 		if err != nil {
-			return schema.FormStatePatch{}, err
+			return schema.FormStatePatch{}, nil, err
 		}
-		return merged(patch, ofList), nil
+		return then(patch, ofList, values), values, nil
 	}
 	hooked := slices.IndexFunc(inputs, func(input bind.Input) bool {
 		return input.Field.Column == field && input.StateUpdated != nil
 	})
 	if hooked < 0 || !reach.isShown(field) {
-		return schema.FormStatePatch{}, notFound
+		return schema.FormStatePatch{}, nil, notFound
 	}
 	if locked || !reach.isWritable(field) {
-		return schema.FormStatePatch{}, web.Errorf(http.StatusForbidden, "Forbidden")
+		return schema.FormStatePatch{}, nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
 	return reach.run(ctx, inputs[hooked], values)
 }
 
-func (r reach) run(ctx context.Context, hooked bind.Input, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
-	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !r.isShown(name) })
-	patch, err := hooked.StateUpdated(ctx, r.operation, values)
+func (r reach) run(ctx context.Context, hooked bind.Input, values map[string]jsontext.Value) (schema.FormStatePatch, map[string]jsontext.Value, error) {
+	held, err := r.state(ctx, values)
 	if err != nil {
-		return schema.FormStatePatch{}, err
+		return schema.FormStatePatch{}, nil, err
 	}
+	patch, err := hooked.StateUpdated(ctx, held)
+	if err != nil {
+		return schema.FormStatePatch{}, nil, err
+	}
+	patch = r.patch(patch)
 
-	return r.patch(patch), nil
+	return patch, applied(values, patch, held.Lists), nil
 }
 
-// Sets the value at path, a field's name or an item's field's path, as sections.1.data.title.
-func setAt(values map[string]jsontext.Value, path string, value jsontext.Value) {
-	name, rest, nested := strings.Cut(path, ".")
-	if !nested {
-		values[name] = value
-		return
+// The form of values as a hook reads and changes it.
+func (r reach) state(ctx context.Context, values map[string]jsontext.Value) (bind.FormState, error) {
+	lists, err := r.lists(ctx, false)
+	if err != nil {
+		return bind.FormState{}, err
 	}
-	var held any
-	if raw := values[name]; raw.Kind() == '{' {
-		var related map[string]jsontext.Value
-		if json.Unmarshal(raw, &related) != nil {
-			return
+	shown := map[string]jsontext.Value{}
+	for name, value := range values {
+		if r.isShown(name) {
+			shown[name] = value
 		}
-		setAt(related, rest, value)
-		held = related
-	} else {
-		var listed []map[string]jsontext.Value
-		index, field, _ := strings.Cut(rest, ".")
-		at, err := strconv.Atoi(index)
-		if err != nil || json.Unmarshal(raw, &listed) != nil || at < 0 || at >= len(listed) || listed[at] == nil {
-			return
-		}
-		setAt(listed[at], field, value)
-		held = listed
 	}
-	if encoded, err := json.Marshal(held, json.Deterministic(true)); err == nil {
-		values[name] = encoded
-	}
+
+	return bind.FormState{Operation: r.operation, Values: shown, Lists: lists}, nil
 }
 
-func merged(patch, over schema.FormStatePatch) schema.FormStatePatch {
-	if patch.State == nil {
-		patch.State = over.State
+func (r reach) lists(ctx context.Context, locked bool) (map[string]bind.StateList, error) {
+	lists := map[string]bind.StateList{}
+	for _, input := range r.inputs {
+		name := input.Field.Column
+		if input.Items == nil || input.Items.One || input.Items.Blocks || !r.isShown(name) || slices.Contains(input.HiddenOn, r.operation) {
+			continue
+		}
+		items := reach{inputs: input.Items.Kinds[0].Inputs, access: r.access.Items(name, ""), operation: r.operation}
+		locked := locked || !r.isSettable(name)
+		nested, err := items.lists(ctx, locked)
+		if err != nil {
+			return nil, err
+		}
+		start, err := items.start(ctx, nested)
+		if err != nil {
+			return nil, err
+		}
+		lists[name] = bind.StateList{Start: start, IsLocked: locked, MaxItems: input.Items.MaxItems, Lists: nested}
 	}
-	maps.Copy(patch.State, over.State)
-	if patch.Fields == nil {
-		patch.Fields = over.Fields
-	}
-	maps.Copy(patch.Fields, over.Fields)
-	patch.IconNodes = icons.Of(patch.Fields)
 
-	return patch
+	return lists, nil
+}
+
+// What an added item starts with.
+func (r reach) start(ctx context.Context, lists map[string]bind.StateList) (map[string]jsontext.Value, error) {
+	values := map[string]jsontext.Value{}
+	for _, input := range r.inputs {
+		name := input.Field.Column
+		if !r.isShown(name) || slices.Contains(input.HiddenOn, r.operation) {
+			continue
+		}
+		value := input.Default
+		var err error
+		if list, ok := lists[name]; ok && input.Items.Start > 0 {
+			value, err = json.Marshal(slices.Repeat([]map[string]jsontext.Value{list.Start}, input.Items.Start))
+		} else if input.DefaultFunc != nil {
+			value, err = input.DefaultFunc(ctx)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(value) > 0 {
+			values[name] = value
+		}
+	}
+
+	return values, nil
 }
 
 // Keeps what the user may see and change of patch, and adds the drawings of the icons that it names.
@@ -142,16 +169,8 @@ func (r reach) patch(patch schema.FormStatePatch) schema.FormStatePatch {
 		patch.State[path] = set[name]
 	}
 	maps.DeleteFunc(patch.Fields, func(path string, _ schema.FieldPatch) bool { return !r.isShown(path) })
-	// An empty map would tell that the hook changed what the user may not see.
-	if len(patch.State) == 0 {
-		patch.State = nil
-	}
-	if len(patch.Fields) == 0 {
-		patch.Fields = nil
-	}
-	patch.IconNodes = icons.Of(patch.Fields)
 
-	return patch
+	return tidied(patch)
 }
 
 type stateItem struct {
@@ -205,24 +224,6 @@ func itemAt(items *bind.Items, list string, raw jsontext.Value, path string) (st
 	item.inputs, item.values = kind.Inputs, values
 
 	return item, rest, true
-}
-
-func within(path string, patch schema.FormStatePatch) schema.FormStatePatch {
-	moved := schema.FormStatePatch{IconNodes: patch.IconNodes}
-	for name, value := range patch.State {
-		if moved.State == nil {
-			moved.State = map[string]jsontext.Value{}
-		}
-		moved.State[path+"."+name] = value
-	}
-	for name, field := range patch.Fields {
-		if moved.Fields == nil {
-			moved.Fields = map[string]schema.FieldPatch{}
-		}
-		moved.Fields[path+"."+name] = field
-	}
-
-	return moved
 }
 
 type reach struct {

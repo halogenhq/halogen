@@ -131,6 +131,9 @@ pub struct Panel {
     /// After how many seconds without an activity the panel logs a member out. The renderer warns them a
     /// minute before. Absent on a panel without a limit.
     pub idle_timeout: Option<u64>,
+    /// The seconds until the panel ends the member's login, whatever they do. The renderer warns them a
+    /// minute before. Absent on a panel without such a limit.
+    pub login_seconds_left: Option<u64>,
     /// Whether the renderer tells the server that the member is active, with `POST {path}/idle` at most
     /// once a minute: a panel of the application has an `idleTimeout`, this one or another that the same
     /// login opens.

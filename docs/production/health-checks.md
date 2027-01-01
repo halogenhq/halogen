@@ -27,6 +27,8 @@ php artisan halogen:doctor
 
 It also checks your production settings. To test the panel's private disk, it writes a small file there and deletes it again.
 
+The command looks at the panel alone. For checks of your whole application on a page of the panel, such as free disk space, use the [Health plugin](https://halogenhq.dev/plugins/health).
+
 ## Running the checks in a release
 
 Run the command after you migrate, with the settings of your production server. Add `--strict`, so that the release stops when there is something to fix:
@@ -251,7 +253,7 @@ The report has `problems` and `panels` at the top.:php[ On your own machine, `an
 | Path | Holds |
 |---|---|
 | `problems` | The number of findings and advisories, without [your own choices](#your-own-choices). |
-| `advisories[]` | The known problems of your version of Halogen, with `--advisories`. |
+| `advisories[]` | The known problems of your version of Halogen, with `--advisories`.:go[ It is missing when that version is unknown, since nothing was checked.]:php[ It is missing when that version is unknown, since nothing was checked.] |
 | `panels[].id`, `panels[].findings` | The name of a panel, and what is wrong with it. |
 | `panels[].resources[]` | The `slug` and the `findings` of each resource. Its `policy` pairs each `ability` with the `method` that answers it. |
 | `panels[].resources[].growth[]` | The advice for a resource whose table is large. It is missing when there is none. |
@@ -379,6 +381,7 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `LoggedIn` | A user logs in. `remembered` is true when a cookie from an earlier login let them in without a password. |
 | `LoggedOut` | A user logs out. |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout). |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime). |
 | `PasswordResetRequested`, `PasswordReset` | Somebody asks for a reset link, or uses it. The first is sent even if no account has the address. |
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
@@ -395,6 +398,7 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `LoggedIn` | A user logs in. `Remembered` is true when a cookie from an earlier login let them in without a password. |
 | `LoggedOut` | A user logs out. |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout). |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime). |
 | `PasswordResetRequested`, `PasswordReset` | Somebody asks for a reset link, or uses it. The first is sent even if no account has the address. |
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
@@ -409,6 +413,7 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `Lockout` | Too many attempts stopped a login. |
 | `Login`, `Logout` | A user logs in or out. |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout). |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime). |
 | `PasswordResetLinkSent`, `PasswordReset` | Somebody asks for a reset link, or uses it. The first is sent only if an account has the address. |
 | `SecondFactorFailed` | Somebody knows a password but gives a wrong code or passkey. |
 | `PasswordConfirmationFailed` | A user gives a wrong password where a page asks for it again. |

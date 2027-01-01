@@ -10,6 +10,16 @@ use Halogen\Security\Directive;
 
 final class Snippets
 {
+    public static function network(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region production/security/network
+            ->middleware([OnlyFromTheShop::class]);
+        // #endregion production/security/network
+    }
+
     public static function logged(): Panel
     {
         return Panel::make('admin')

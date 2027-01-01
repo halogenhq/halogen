@@ -1,5 +1,5 @@
-// How long the user logged in has done nothing. The session keeps the time for all of the application's panels, and each
-// ends the login after its own limit.
+// How long the user logged in has done nothing, and how long their login has lasted. The session keeps both times for all
+// of the application's panels, and each ends the login after its own limits.
 
 use laravel::http::Request;
 use laravel::session::Session;
@@ -7,11 +7,13 @@ use serde_json::Value;
 
 use crate::PanelUser;
 use crate::accounts::confirmation::{Confirmed, LOGGED_IN};
-use crate::accounts::impersonation::{IMPERSONATOR, Impersonation};
+use crate::accounts::impersonation::{IMPERSONATOR, impersonator_of};
 use crate::accounts::marks;
-use crate::events::{LoggedOutForInactivity, dispatch_security};
+use crate::events::{LoggedOutForInactivity, LoginExpired, dispatch_security};
 use crate::http::middleware::{is_session_read_only, request_auth};
+use crate::panel::auth::Auth;
 use crate::panel::{self, AnyPanel, Panels};
+use crate::schema::props::IdleStatus;
 
 pub(crate) const PATH: &str = "/idle";
 
@@ -19,7 +21,12 @@ pub(crate) const SHORTEST_SECONDS: u64 = 120;
 
 const ACTIVE: &str = "halogen.active";
 
+// When one whom the application logged in for a request came into the session, whose login nobody noted.
+const ENTERED: &str = "halogen.entered";
+
 const ENDED: &str = "halogen.idle_logout";
+
+const EXPIRED: &str = "halogen.login_expired";
 
 // Where Laravel's session guard keeps its user.
 const GUARD: &str = "_auth.web";
@@ -47,6 +54,26 @@ fn is_held<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<bool> {
 #[derive(Clone)]
 struct HasEnded;
 
+enum End {
+    Idle(i64),
+    Expired,
+    // A "Remember me" cookie alone made the login, whose time nobody knows.
+    Unknown,
+}
+
+fn end_of<U>(auth: &Auth<U>, active_at: Option<i64>, logged_in_at: Option<i64>) -> Option<End> {
+    match (auth.idle_timeout, active_at) {
+        (Some(limit), Some(at)) if since(at) >= limit => return Some(End::Idle(limit)),
+        (Some(_), None) => return Some(End::Unknown),
+        _ => {}
+    }
+    match (auth.login_lifetime, logged_in_at) {
+        (Some(limit), Some(at)) if since(at) >= limit => Some(End::Expired),
+        (Some(_), None) => Some(End::Unknown),
+        _ => None,
+    }
+}
+
 // Whether the request came too late for its login.
 pub(crate) fn has_ended(request: &Request) -> bool {
     request.extension::<HasEnded>().is_some()
@@ -63,7 +90,7 @@ pub(crate) async fn is_counted<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Re
 
 // Counts the request, or ends the login that it came too late for.
 pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -> laravel::Result<Request> {
-    if !is_counted(panel).await? {
+    if panel.auth.login_lifetime.is_none() && !is_counted(panel).await? {
         return Ok(request);
     }
     let (mut request, auth) = request_auth::<U>(request).await?;
@@ -79,8 +106,7 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
     }
     let active_at = active_at::<U>(&session, &id);
     let is_activity = !is_session_read_only(&request) && !request.prefetch();
-    let limit = panel.auth.idle_timeout;
-    let Some(limit) = limit.filter(|limit| active_at.is_none_or(|at| since(at) >= *limit)) else {
+    let Some(end) = end_of(&panel.auth, active_at, logged_in_at::<U>(&session, &id)) else {
         if is_activity && active_at.is_some() {
             put_active::<U>(&session, id);
         }
@@ -88,20 +114,23 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
     };
     request.extensions_mut().insert(HasEnded);
     // The session stays as it was, for the visit that follows.
-    if active_at.is_some() && !is_activity {
+    if !matches!(end, End::Unknown) && !is_activity {
         return Ok(request);
     }
     auth.logout_current_device().await?;
-    if active_at.is_some() {
-        session.put(ENDED, limit);
-        // A listener of the host's may ask for its panel, which the request hasn't entered yet.
-        laravel::context::add_hidden(panel::CURRENT, panel.name());
-        dispatch_security(LoggedOutForInactivity {
-            panel: panel.path.to_string(),
-            actor: id,
-            ip: request.ip().to_string(),
-        })
-        .await;
+    // A listener of the host's may ask for its panel, which the request hasn't entered yet.
+    laravel::context::add_hidden(panel::CURRENT, panel.name());
+    let (panel, ip) = (panel.path.to_string(), request.ip().to_string());
+    match end {
+        End::Idle(limit) => {
+            session.put(ENDED, limit);
+            dispatch_security(LoggedOutForInactivity { panel, actor: id, ip }).await;
+        }
+        End::Expired => {
+            session.put(EXPIRED, true);
+            dispatch_security(LoginExpired { panel, actor: id, ip }).await;
+        }
+        End::Unknown => {}
     }
     Ok(request)
 }
@@ -113,31 +142,35 @@ pub(crate) fn acting(request: &Request) -> Option<Acting> {
 // An impersonation and a change of password put one who acts in the session, whose time counts from there.
 pub(crate) fn start<U: PanelUser>(session: &Session, acting: Option<Acting>) {
     if let Some(acting) = acting.filter(|acting| session.has(GUARD) && held(session) != acting.held) {
+        note::<U>(session, ENTERED, acting.id.clone());
         put_active::<U>(session, acting.id);
     }
 }
 
 fn put_active<U: PanelUser>(session: &Session, id: Value) {
-    let active = Confirmed {
+    note::<U>(session, ACTIVE, id);
+}
+
+fn note<U: PanelUser>(session: &Session, key: &str, id: Value) {
+    let mark = Confirmed {
         user: id,
         user_type: marks::declared::<U>().to_owned(),
         at: now(),
     };
-    session.put(&marks::key::<U>(ACTIVE), active);
+    session.put(&marks::key::<U>(key), mark);
 }
 
 // Of a login that `check` let through.
-pub(crate) fn seconds_left<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    session: &Session,
-    user: &U,
-) -> laravel::Result<Option<u64>> {
-    let Some(limit) = panel.auth.idle_timeout else {
-        return Ok(None);
-    };
+pub(crate) fn status<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<IdleStatus> {
     let id = at_the_keyboard(session, user)?;
-    let left = limit - active_at::<U>(session, &id).map_or(0, since);
-    Ok(Some(u64::try_from(left).unwrap_or_default().max(1)))
+    let left = |limit: Option<i64>, from: Option<i64>| {
+        let left = limit? - from.map_or(0, since);
+        Some(u64::try_from(left).unwrap_or_default().max(1))
+    };
+    Ok(IdleStatus {
+        seconds_left: left(panel.auth.idle_timeout, active_at::<U>(session, &id)),
+        login_seconds_left: left(panel.auth.login_lifetime, logged_in_at::<U>(session, &id)),
+    })
 }
 
 // The limit that ended this browser's last login.
@@ -145,26 +178,36 @@ pub(crate) fn ended_after(session: &Session) -> Option<u64> {
     session.get(ENDED)
 }
 
+// Whether this browser's last login reached the panel's limit.
+pub(crate) fn has_expired(session: &Session) -> bool {
+    session.has(EXPIRED)
+}
+
 pub(crate) fn forget_end(session: &Session) {
     session.forget(ENDED);
+    session.forget(EXPIRED);
 }
 
 // None where a "Remember me" cookie alone made the login.
 fn active_at<U: PanelUser>(session: &Session, id: &Value) -> Option<i64> {
-    let at = |mark: Option<Confirmed>| {
-        mark.filter(|mark| mark.user == *id && mark.user_type == marks::declared::<U>())
-            .map(|mark| mark.at)
-    };
-    let active = at(session.get(&marks::key::<U>(ACTIVE)));
-    let logged_in = at(session.get(&marks::key::<U>(LOGGED_IN)));
-    active.max(logged_in)
+    noted_at::<U>(session, ACTIVE, id).max(logged_in_at::<U>(session, id))
+}
+
+fn logged_in_at<U: PanelUser>(session: &Session, id: &Value) -> Option<i64> {
+    noted_at::<U>(session, LOGGED_IN, id).max(noted_at::<U>(session, ENTERED, id))
+}
+
+fn noted_at<U: PanelUser>(session: &Session, key: &str, id: &Value) -> Option<i64> {
+    let mark: Option<Confirmed> = session.get(&marks::key::<U>(key));
+    mark.filter(|mark| mark.user == *id && mark.user_type == marks::declared::<U>())
+        .map(|mark| mark.at)
 }
 
 // The one who acts as another, or the user themselves.
 fn at_the_keyboard<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<Value> {
-    match (session.get::<Value>(IMPERSONATOR), Impersonation::of(session)) {
-        (Some(id), Some(impersonation)) if impersonation.is_as(user)? => Ok(id),
-        _ => Ok(serde_json::to_value(user.auth_id())?),
+    match impersonator_of(session, user)? {
+        Some(id) => Ok(id),
+        None => Ok(serde_json::to_value(user.auth_id())?),
     }
 }
 

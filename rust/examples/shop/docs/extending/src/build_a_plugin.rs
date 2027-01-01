@@ -470,6 +470,71 @@ pub mod installation {
     //#endregion extending/build-a-plugin/reference-5
 }
 
+pub mod pruning {
+    //#region extending/build-a-plugin/on-prune
+    use halogen::{Panel, Plugin};
+    use laravel::db;
+    use laravel::prelude::*;
+
+    use crate::models::User;
+
+    #[derive(Default)]
+    pub struct StockAlerts;
+
+    impl Plugin<User> for StockAlerts {
+        const ID: &'static str = "stock-alerts";
+        const SCHEMA: u32 = 1;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel.on_prune("stock alert emails", || async {
+                db::table("stock_alert_emails")
+                    .filter(db::col("sent_at").lt(laravel::now() - 30.days()))
+                    .delete()
+                    .await
+            })
+        }
+    }
+    //#endregion extending/build-a-plugin/on-prune
+}
+
+pub mod writing {
+    //#region extending/build-a-plugin/write-records
+    use serde_json::{Map, json};
+
+    use crate::models::User;
+
+    /// Archives a product that its supplier stopped making.
+    pub async fn archive(user: &User, key: &str) -> laravel::Result<()> {
+        let panel = halogen::panel::<User>().await?;
+        let products = panel.records(user, "products").await?;
+        let product = products.read(key).await?;
+        let values = Map::from_iter([("status".to_owned(), json!("archived"))]);
+        products.update(key, product.version, values).await?;
+        Ok(())
+    }
+    //#endregion extending/build-a-plugin/write-records
+}
+
+pub mod calling {
+    //#region extending/build-a-plugin/typed-address
+    use halogen::public_network;
+    use laravel::http::client;
+    use serde_json::json;
+
+    /// Tells the address in the settings that a product runs low.
+    pub async fn notify(url: &str, sku: &str) -> laravel::Result<()> {
+        public_network::check(url, &[])?;
+        client::post(url)
+            .configure_transport(public_network::transport(&[]))
+            .json(json!({ "low_stock": sku }))
+            .ensure_successful()
+            .await?;
+        Ok(())
+    }
+    //#endregion extending/build-a-plugin/typed-address
+}
+
 pub mod settings_add_up {
     //#region extending/build-a-plugin/reference-7
     use halogen::csp::Directive;

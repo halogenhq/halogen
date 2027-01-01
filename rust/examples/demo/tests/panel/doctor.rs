@@ -173,7 +173,7 @@ async fn an_advisory_names_halogen_or_the_redirects_plugin(app: Application) -> 
     let http = client::fake()
         .with("raw.githubusercontent.com/halogenhq/plugins/*", advisories)
         .with(
-            "api.github.com/repos/halogenhq/halogen/security-advisories?per_page=100",
+            "api.github.com/repos/halogenhq/halogen/security-advisories?state=published&per_page=100",
             client::response()
                 .header(
                     "link",

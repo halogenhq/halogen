@@ -93,14 +93,15 @@ Why: people judge an admin panel by the first thing that they miss in it.
 
 ### D53: AI is in v1
 
-All of Halogen's AI is in 1.0: AI access, the MCP server, the assistant with its screens, and the development server. Every part is stable then. Only Go's provider layer may be experimental, until it moves onto Laravel Go's AI SDK (D51, D60).
+All of Halogen's AI is in 1.0: AI access, the MCP server, the assistant with its screens, and the development server. Every part is stable then (D60).
 
 Why: AI in core is one of the four things that Halogen competes on (D46).
 
 ### D60: What 1.0 promises
 
-- **Stable at 1.0:** AI access, both MCP servers, the assistant and its screens, and the HTTP API, on the same compatibility terms in every language.
-- **The one exception** is Go's provider layer. It may change in a minor until it is on Laravel Go's AI SDK, before or after 1.0.
+- **Everything,** on the same compatibility terms in every language: the panel, AI access, both MCP servers, the assistant and its screens, and the HTTP API. No part is experimental.
+- **A language that D91's review names** may still change after 1.0, and the support policy names it.
+- **The assistant's provider layer** may change in a minor until it is on Laravel's AI SDKs in Rust and Go. That happens before 1.0, so 1.0 waits for it (D51).
 - **The schema is frozen last,** after everything that writes to the wire.
 
 Why: a feature that 1.0 leaves out of its promise is one that a host can't build on.
@@ -405,6 +406,21 @@ Each queued action, import and export has one toast:
 
 Why: a user who starts long work wants to go on, and to hear once how it went. A run that failed must never read as done.
 
+### D104: A hook adds and removes the items of a list as the user does
+
+A live field's hook adds an item at the end of a repeater, and removes the ones it names:
+
+- **The API** is beside what sets the fields of the items there. In Rust, `items_mut` gives a list with `add` and `retain`, as a `Vec` has. In Go, `AddItem` returns a pointer as `Items` does, and `RemoveItem` takes one. In PHP, `addItem` and `removeItems` take a closure as `eachItem` does, and `addItemIn` and `removeItemsIn` a column as `eachItemIn` does.
+- **The wire** names places, and holds no item whole. `items` of the patch has the list's path, and for each item its place before or `null` for an added one. The page starts that one at its fields' defaults, as its Add button does, and the paths of `state` and `fields` name the places after. A list that the hook sets whole goes whole.
+- **The items that stay** keep their keys, and with them the focus, the text that isn't saved, their errors and the uploads under way. An upload stops with its item.
+- **An edit wins over the answer.** If the user changed the list since, the answer leaves all of it alone.
+- **The page shows it without moving.** An added item is open, the focus stays where it was, and a status message says how many items came and went (WCAG 3.2.2 and 4.1.3). If the focus was in a removed item, it goes where a delete by the user takes it.
+- **The limits are the user's.** A full list takes no item, and one that the user can't change keeps its items. The save checks the least number of items and the policy of the related records. A list without its Add and Delete buttons takes both, since those methods remove the buttons alone.
+
+Inserting at a place, reordering, a builder's blocks and a join table's rows stay out until an application needs them.
+
+Why: Filament, React Hook Form and Phoenix LiveView give each item an identity of its own, so that a change around it loses nothing, and React-Admin starts an added item at its defaults. React Hook Form moves the focus to an item that the user's own click adds. One that comes with an answer from the server would take the focus from what the user is typing.
+
 ### D100: 0.8.0 takes the breaking changes that a review of every language found
 
 - **A related column in Go is a pointer,** `&o.Customer.Name`, and a function where the relationship leads to several records.
@@ -512,7 +528,7 @@ The assistant is in core, free, and off until the host configures a provider, a 
 - **A standard stream, and a client of our own:** the AI SDK's UI message stream, read by a small client in core that every renderer shares.
 - **Limits:** a rate, a daily budget of tokens and a number of steps for each user, which the host changes.
 
-**The provider layer is Laravel's AI SDK where it has no bug that reaches a user, and Halogen's own elsewhere.** PHP's is `laravel/ai`. Rust and Go keep Halogen's adapters until a release of their SDK passes every provider case.
+**The provider layer is Laravel's AI SDK where it has no bug that reaches a user, and Halogen's own elsewhere.** PHP's is `laravel/ai`. Rust and Go keep Halogen's adapters until a release of their SDK passes every provider case, which has to come before 1.0.
 
 Why: one interface with the same recorded cases in both languages beats two libraries with a loop, messages and errors of their own, such as rig-core and the providers' Go SDKs. The approvals, the storage and the run stay Halogen's in every case, since the SDK asks for approval without reading the database and ends with the connection.
 
@@ -528,17 +544,23 @@ Why: they share the tools, the screens' data and the renderer's parts, so one wi
 
 Why: an agent that reads the installed version writes code that compiles. Laravel Boost works the same way.
 
-### D68: Both MCP servers use the official SDKs
+### D68: Both MCP servers run on a stable SDK of their language
 
-The panel's server and the development server run on the official SDK of their language, such as [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) and [`go-sdk`](https://github.com/modelcontextprotocol/go-sdk). The SDKs own the protocol and the transports. Halogen owns the tools, the policies and the integration. No implementation moves to a framework's own MCP server.
+The panel's server and the development server run on a maintained SDK in each language:
 
-Why: a framework's server would be a second API to follow.
+- **Rust and Go** use the protocol's official SDKs, [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) and [`go-sdk`](https://github.com/modelcontextprotocol/go-sdk). Neither moves to its framework's own MCP server.
+- **PHP** uses [`laravel/mcp`](https://github.com/laravel/mcp), Laravel's own package, for both servers. The protocol's SDK for PHP calls itself experimental until its first major version, and `laravel/mcp` is stable.
+
+The SDK owns the protocol and the transports. Halogen owns the tools, the policies and the integration.
+
+Why: 1.0 promises both servers, so what they run on has to be stable. In Rust and Go a framework's server would be a second API to follow.
 
 ## Plugins and themes
 
 ### D61: A plugin platform and free official plugins in v1
 
 - **The platform is part of 1.0:** plugins configured in code, a generator for a plugin's repository, a test harness, Tailwind for plugins, themes as packages, frozen CSS hooks and a directory (D65). Authors build on a contract that is frozen with 1.0.
+- **No generator for the repository of a theme or an icon set.** Those that exist go before 1.0. Such a package has two files, which the docs show.
 - **The official plugins are free,** in every language. Each builds on Spatie's package or port where one exists, else on Halogen's own code over Laravel's public API (D38). Its components run on every renderer.
 
 Why: core covers most of what Filament's popular plugins add. What is left is a short list, which Filament's users get for free.
@@ -605,7 +627,20 @@ Why: a renderer's bundle and a backend must agree on the contract exactly, and p
 - **What a Laravel release covers goes from Halogen** in the first minor that requires it. Halogen keeps the part that Laravel's lacks and a person sees.
 - **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on a commit of its `0.x`. From the tag on, it builds on the release. A minor on a Laravel that `main` has left is cut from a release branch.
 
-Why: a range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
+**From 1.0 on** (the maintainer, 2027-01-01):
+
+- **Rust and Go** require a minor of Laravel's 1.x by a caret. A Halogen minor raises it, and a major of Laravel starts a Halogen major.
+- **PHP** may run on two majors of Laravel at once, as in `^13.49 || ^14.0`. A Halogen minor adds the later one, and a Halogen major drops the older one.
+
+Why: a range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both. From Laravel 1.0 that holds for majors alone. Laravel PHP has a major each year, which would otherwise be a major of Halogen in every language (D8).
+
+### D105: The support terms from 1.0
+
+- **The latest minor of the latest major** gets features, bug fixes and security fixes. An older minor of that major gets none: the next one only adds.
+- **The major before** gets bug fixes for 6 months and security fixes for 12 months after its successor came out.
+- **The dates** stand on the support page from the day that a major comes out, and never move forward.
+
+Why: one person maintains three languages and three renderers, so an old line needs an end. A year of security fixes is what the support policy has promised since before 1.0.
 
 ### D83: Halogen's number doesn't follow Laravel's
 
@@ -624,8 +659,9 @@ Why: a minor of Laravel PHP doesn't break a host. Finished work doesn't wait for
 
 - **The Halogen minor on Laravel 1.0** ships as soon as Laravel tags it. It is a 0.x, whose number the [roadmap](README.md#order) has.
 - **Halogen 1.0 has its own date.** It follows a release candidate held for four weeks and an application by somebody else in each language.
+- **The maintainer reviews this on 2027-04-01.** A language that no outside application uses by then is named as one that may still change, and 1.0 ships.
 
-Why: a host on Laravel 1.0 needs a Halogen at once, which a 0.x can give. Laravel's 1.0 comes before Halogen has the users who could show that its API holds, and a 1.0 in haste would confirm what reviewers doubt first.
+Why: a host on Laravel 1.0 needs a Halogen at once, which a 0.x can give. Laravel's 1.0 comes before Halogen has the users who could show that its API holds, and a 1.0 in haste would confirm what reviewers doubt first. The review has a date because one language without a user would otherwise hold 1.0 back for all of them.
 
 ### D81: While a minor is in work, `main` is its development version
 
@@ -912,4 +948,6 @@ Why: the catalog as a page prop weighed on each first document.
 
 Core and every official plugin ship complete catalogs in English and Vietnamese. A change to a message includes both, and CI checks that neither lacks a key. English is the fallback. `halogen:doctor` lists the words of an application or a plugin that a panel's locale leaves in English.
 
-Why: a locale that nobody checks falls behind.
+Other languages come from the community, in the files of `lang`. Halogen writes the first translation, and a language counts as not reviewed until somebody who reads it has reviewed it. None becomes official. A file may lack a message, and CI checks the ones it has: their English text exists, and no placeholder or plural form is lost. The packages carry the files without embedding them, and `halogen:lang` copies what an application needs into its own `lang` file.
+
+Why: a locale that nobody checks falls behind, so each says whether anybody has reviewed it. A start still saves a team the translation of every message.

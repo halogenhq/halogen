@@ -1,0 +1,3 @@
+kind: Added
+body: The activity log keeps the first wrong answer to a login's second step, with the factor and the IP address. `SecondFactorFailed` tells whether the same login had a wrong answer before.
+time: 2027-01-01T21:20:00.000000+07:00

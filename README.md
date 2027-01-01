@@ -7,7 +7,7 @@
 
 **Open-source admin panels for Laravel.**
 
-Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them.
+Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them. There is no frontend to build: the panel brings its own, drawn with React, Vue or Svelte.
 
 [Documentation](https://halogenhq.dev/docs) · [Demo](https://demo.halogenhq.dev) · [Plugins](https://halogenhq.dev/plugins) · [Discussions](https://github.com/halogenhq/halogen/discussions)
 
@@ -68,7 +68,7 @@ The model's policy decides who can open the list and who can save. See a resourc
 | Go | `go get halogenhq.dev/halogen@latest` | [Installation](https://halogenhq.dev/go/docs/0.x/getting-started/installation) |
 | PHP | `composer require halogen/halogen` | [Installation](https://halogenhq.dev/php/docs/0.x/getting-started/installation) |
 
-The guide takes you to your first login. The panel ships its own frontend, drawn with React, Vue or Svelte, so you don't need a build step.
+The guide takes you to your first login.
 
 ## Help and contributing
 
