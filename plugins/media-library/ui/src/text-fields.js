@@ -87,7 +87,7 @@ export function textsLine(fields, texts, languages, t) {
  *     describedBy?: string,
  *     isInvalid?: boolean,
  *     after?: (field: Field) => unknown,
- *     onChange: (texts: Texts) => void,
+ *     onChange: (change: (texts: Texts) => Texts) => void,
  * }} options
  */
 export function textFields({
@@ -110,13 +110,13 @@ export function textFields({
         const isOff = disabled || isLocked || Boolean(decorative && texts.decorative);
         const notes = [helperText && `${at}-help`, isLocked && `${at}-locked`].filter(Boolean);
         const change = (code, text) =>
-            onChange({
+            onChange((texts) => ({
                 ...texts,
                 properties: {
                     ...texts.properties,
-                    [key]: code ? { ...value, [code]: text || null } : text || null,
+                    [key]: code ? { ...texts.properties[key], [code]: text || null } : text || null,
                 },
-            });
+            }));
         const input = ({ code, label: language }, line) => {
             const isFirst = place === 0 && line === 0;
             const controlOf = isFirst && controlId ? controlId : `${at}${code && `-${code}`}`;
@@ -126,7 +126,7 @@ export function textFields({
             const typed = (event) => change(code, event.target.value);
             return html`
                 <div class="flex flex-col gap-1.5">
-                    <label id="${controlOf}-label" for=${controlOf} class="text-sm leading-snug font-medium">
+                    <label for=${controlOf} class="text-sm leading-snug font-medium">
                         ${code ? `${label} (${language})` : label}${
                             isRequired ? html`<span class="text-destructive" aria-hidden="true"> *</span>` : nothing
                         }
@@ -139,7 +139,6 @@ export function textFields({
                                   rows="2"
                                   lang=${code || nothing}
                                   maxlength=${maxLength}
-                                  aria-labelledby="${controlOf}-label"
                                   aria-describedby=${described || nothing}
                                   aria-required=${isRequired ? 'true' : nothing}
                                   aria-invalid=${isFirst && isInvalid ? 'true' : nothing}
@@ -154,7 +153,6 @@ export function textFields({
                                   class="halogen-input"
                                   lang=${code || nothing}
                                   maxlength=${maxLength}
-                                  aria-labelledby="${controlOf}-label"
                                   aria-describedby=${described || nothing}
                                   aria-required=${isRequired ? 'true' : nothing}
                                   aria-invalid=${isFirst && isInvalid ? 'true' : nothing}
@@ -185,12 +183,16 @@ export function textFields({
                               <input
                                   type="checkbox"
                                   class="size-4 shrink-0 accent-primary"
+                                  aria-labelledby="${at}-decorative-label"
                                   aria-describedby="${at}-decorative"
                                   ?disabled=${disabled}
                                   .checked=${live(Boolean(texts.decorative))}
-                                  @change=${(event) => onChange({ ...texts, decorative: event.target.checked })}
+                                  @change=${(event) => {
+                                      const decorative = event.target.checked;
+                                      onChange((texts) => ({ ...texts, decorative }));
+                                  }}
                               />
-                              <span>${t('decorative')}</span>
+                              <span id="${at}-decorative-label">${t('decorative')}</span>
                               <span id="${at}-decorative" class="text-xs text-muted-foreground"
                                   >${t('decorativeHelp')}</span
                               >
