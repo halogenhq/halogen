@@ -69,10 +69,7 @@ func (s SendTest[U]) Handle(ctx context.Context, text *LanguageText, _ *U, input
 
 // ResetText takes the team's text of a language away, so that the default goes
 // out.
-type ResetText[U User] struct {
-	plugin *Plugin[U]
-	email  *declaration
-}
+type ResetText[U User] struct{ plugin *Plugin[U] }
 
 // Definition asks before the action runs.
 func (ResetText[U]) Definition(d *action.Definition[LanguageText, struct{}]) *action.Definition[LanguageText, struct{}] {
