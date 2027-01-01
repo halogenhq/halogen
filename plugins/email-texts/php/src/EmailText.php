@@ -15,11 +15,11 @@ use LogicException;
 /**
  * What the code says of an email that the team words:
  *
- *     return $text->name('order-shipped')->label(__('Order shipped'))
- *         ->tags(['customer_name' => __('Customer name'), 'track_button' => __('Track button')])
+ *     return $text->name('order-shipped')->label('Order shipped')
+ *         ->tags(['customer_name' => 'Customer name', 'track_button' => 'Track button'])
  *         ->htmlTags('track_button')
  *         ->requiredTags('track_button')
- *         ->defaultUsing(fn (): DefaultText => new DefaultText(__('emails.shipped.subject'), __('emails.shipped.body')));
+ *         ->defaultUsing(fn (): DefaultText => new DefaultText('Your order is on its way', '<p>{{ track_button }}</p>'));
  */
 final class EmailText
 {
