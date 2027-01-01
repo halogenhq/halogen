@@ -19,10 +19,15 @@ function zoneOffset(at: number, zone?: string): number {
     return Date.parse(`${wallTime(second, zone)}Z`) - second;
 }
 
-// The instant when the clocks of `zone`, or else the browser's, show the wall time `wall`. The offset is read again at
-// the instant first found, so that a wall time across a daylight saving change lands on the zone's offset there.
+const DAY = 86_400_000;
+
+// The instant when the clocks of `zone`, or else the browser's, show the wall time `wall`, as the servers read it: the
+// first of two where a change of the clocks repeats it, and as much later where one skips it.
 export function instant(wall: string, zone?: string): number {
     const asUtc = Date.parse(`${wall}Z`);
     if (Number.isNaN(asUtc)) return Number.NaN;
-    return asUtc - zoneOffset(asUtc - zoneOffset(asUtc, zone), zone);
+    const before = zoneOffset(asUtc - DAY, zone);
+    const after = zoneOffset(asUtc + DAY, zone);
+    const isShown = (offset: number) => zoneOffset(asUtc - offset, zone) === offset;
+    return asUtc - (isShown(before) || !isShown(after) ? before : after);
 }
