@@ -58,13 +58,20 @@ final class DocumentDefinition
 
     public private(set) bool $isQueued = false;
 
+    // Its name is looked up where the document sets no label alone, as the doctor lists each word without a translation.
+    public string $label {
+        get => $this->ownLabel ?? __($this->name);
+    }
+
+    private ?string $ownLabel = null;
+
     /** @internal */
-    public function __construct(public private(set) string $label) {}
+    public function __construct(private readonly string $name) {}
 
     /** Names the document on its button and on the Documents page, such as "Invoice". */
     public function label(string $label): static
     {
-        $this->label = $label;
+        $this->ownLabel = $label;
 
         return $this;
     }

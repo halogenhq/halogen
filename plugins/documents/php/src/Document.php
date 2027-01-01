@@ -56,7 +56,7 @@ abstract class Document
     {
         $id = $this->id();
         /** @var DocumentDefinition<TModel> $blank */
-        $blank = new DocumentDefinition(__(ucfirst(str_replace('-', ' ', $id))));
+        $blank = new DocumentDefinition(ucfirst(str_replace('-', ' ', $id)));
         $defined = $this->definition($blank);
         $problems = [
             'needs an id() of 1 to 48 lowercase letters, digits and hyphens.' => strlen($id) > 48 || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $id) !== 1,
