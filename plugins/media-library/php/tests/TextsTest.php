@@ -127,7 +127,7 @@ final class TextsTest extends TestCase
 
         $this->save('photos', $this->kept($boat), ['existing' => $boat->uuid, 'name' => 'Again', 'properties' => ['credit' => 'Minh']])->assertValid();
         $this->assertSame([['alt' => 'A red boat', 'credit' => 'Minh', 'focus' => 'left'], ['alt' => 'A red boat', 'credit' => 'Lan', 'focus' => 'left']], [
-            $this->album->refresh()->getMedia('photos')[1]?->custom_properties, $boat->refresh()->custom_properties,
+            $this->album->refresh()->getMedia('photos')[1]->custom_properties, $boat->refresh()->custom_properties,
         ]);
     }
 

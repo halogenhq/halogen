@@ -2843,6 +2843,7 @@ dependencies = [
  "halogen-backup",
  "halogen-barcodes",
  "halogen-documents",
+ "halogen-email-texts",
  "halogen-forge-theme",
  "halogen-headline-notice",
  "halogen-health",
@@ -2883,6 +2884,17 @@ dependencies = [
  "serde_json",
  "spatie-laravel-pdf",
  "tokio",
+]
+
+[[package]]
+name = "halogen-email-texts"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

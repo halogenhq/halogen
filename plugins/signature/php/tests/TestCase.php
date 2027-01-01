@@ -101,6 +101,6 @@ abstract class TestCase extends Testbench
     /** @return list<string> */
     protected function pictures(): array
     {
-        return array_values(Storage::disk('local')->allFiles('signatures'));
+        return Storage::disk('local')->allFiles('signatures');
     }
 }

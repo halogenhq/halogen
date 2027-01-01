@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a05f31654fb5e19d7d73b20013da6f59",
+    "content-hash": "25a1bb3f76205f6d1397fbefaf01eb29",
     "packages": [
         {
             "name": "brick/math",
@@ -1784,6 +1784,50 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-documents"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/email-texts",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/email-texts"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\EmailTexts\\EmailTextsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\EmailTexts\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Lets your team word the emails that an application sends, in each language, from a Halogen panel.",
+            "keywords": [
+                "email",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "mail",
+                "templates"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-email-texts"
             },
             "transport-options": {
                 "relative": true
@@ -15368,6 +15412,7 @@
         "halogen/backup": 20,
         "halogen/barcodes": 20,
         "halogen/documents": 20,
+        "halogen/email-texts": 20,
         "halogen/halogen": 20,
         "halogen/headline-notice": 20,
         "halogen/health": 20,

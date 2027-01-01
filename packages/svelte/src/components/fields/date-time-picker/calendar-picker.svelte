@@ -6,6 +6,7 @@
     import { InsideLabel } from '@/components/fields/field-label';
     import Icon from '@/components/icon.svelte';
     import CalendarMonths from '@/components/patterns/calendar-months.svelte';
+    import { useComboboxAnchor } from '@/components/ui/combobox';
     import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
     import { useFormattingLocale } from '@/lib/format';
     import { useTranslator } from '@/lib/i18n';
@@ -39,6 +40,7 @@
     } = $props();
     const t = useTranslator();
     const locale = useFormattingLocale();
+    const group = useComboboxAnchor();
 </script>
 
 <DatePicker
@@ -49,7 +51,7 @@
     {disabled}
     readOnly={component.readOnly ?? undefined}
 >
-    <InputGroup class={INPUT_WIDTH} style={inputWidth(component)}>
+    <InputGroup {...group.props} class={INPUT_WIDTH} style={inputWidth(component)}>
         {#if labelInside}<InsideLabel {id} {label} />{/if}
         <DateInput {id} required={component.required} aria-invalid={invalid} {describedBy} onblur={onBlur} />
         {#if component.prefixIcon}
@@ -68,5 +70,5 @@
             </DatePickerTrigger>
         </InputGroupAddon>
     </InputGroup>
-    <DatePickerContent class={POPUP}><CalendarMonths /></DatePickerContent>
+    <DatePickerContent anchor={group.current ?? undefined} class={POPUP}><CalendarMonths /></DatePickerContent>
 </DatePicker>

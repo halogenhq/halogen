@@ -149,7 +149,7 @@ describe('the camera of BarcodesInput', () => {
         withCamera(() => Promise.resolve(media));
         const element = await input();
         press(element);
-        const light = await waitFor(() => getByRole(element, 'button', { name: 'Light' }));
+        const light = await waitFor(() => getByRole(element, 'button', { name: 'Flashlight' }));
         for (const isLit of [true, false]) {
             fireEvent.click(light);
             await waitFor(() => expect(light.getAttribute('aria-pressed')).toBe(String(isLit)));

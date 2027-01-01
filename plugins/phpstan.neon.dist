@@ -7,6 +7,8 @@ parameters:
         - barcodes/php/tests
         - documents/php/src
         - documents/php/tests
+        - email-texts/php/src
+        - email-texts/php/tests
         - feature-flags/php/src
         - feature-flags/php/tests
         - health/php/src

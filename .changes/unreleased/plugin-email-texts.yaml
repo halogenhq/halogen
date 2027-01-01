@@ -1,0 +1,5 @@
+kind: Feature
+body: The [Email texts plugin](https://halogenhq.dev/plugins/email-texts) lets your team word the emails that your application sends, in each language. Your code names an email, its tags and its default text, and the team writes the subject and the body in the panel. They see the whole email as they type, send a test and go back to the default with one button. A text can't leave out a tag that the email needs, such as its link, and each tenant can have texts of its own.
+custom:
+  Title: Email texts plugin
+time: 2027-01-01T21:45:00+07:00

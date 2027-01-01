@@ -9,6 +9,7 @@ import {
     type TableWidgetData,
     type Widget,
     type Breakpoint,
+    widgetNames,
     widgetProp,
     showsTable,
 } from '@halogenhq/core';
@@ -111,8 +112,8 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
     const locale = useFormattingLocale();
     const { shown, toggle } = useFold();
     const id = useId();
-    const headings = widgets.flatMap((widget) => widget.heading ?? []);
-    const named = { headings: new Intl.ListFormat(locale).format(headings) };
+    const names = widgetNames(widgets, usePage().props);
+    const named = { headings: new Intl.ListFormat(locale).format(names) };
     return (
         <div className="flex flex-col gap-2">
             <Button
@@ -124,7 +125,7 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
             >
                 <ChevronDownIcon aria-hidden className={shown ? 'rotate-180' : undefined} />
                 <span className="truncate">
-                    {headings.length > 0
+                    {names.length > 0
                         ? t(shown ? 'widgets.hide' : 'widgets.show', named)
                         : t(shown ? 'widgets.hide_unnamed' : 'widgets.show_unnamed')}
                 </span>
