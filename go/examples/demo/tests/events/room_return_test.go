@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -23,13 +24,16 @@ import (
 // case covers what the page shows and who clears the signature, and the
 // module's own tests the rest of it.
 
-// held returns a meetup that began hours ago, at a venue.
+// held returns a meetup that began hours ago, at a venue, on the quarter hour
+// that venues book by.
 func held(t *testing.T, client *laraveltest.Client, hours int, changes ...func(*models.Meetup)) *models.Meetup {
 	t.Helper()
 	loft := room(t, client, "The loft", 40)
 	meetup := night(t, client, "Rust night", map[string]string{})
 	meetup.VenueID = &loft.ID
-	meetup.StartsAt = time.Now().Add(-time.Duration(hours) * time.Hour)
+	meetup.StartsAt = time.Now().UTC().Add(-time.Duration(hours) * time.Hour).Truncate(15 * time.Minute)
+	meetup.EndsAt = new(meetup.StartsAt.Add(2 * time.Hour))
+	meetup.Languages = db.NewJSON([]string{"vi"})
 	for _, change := range changes {
 		change(meetup)
 	}
