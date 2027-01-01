@@ -82,7 +82,7 @@ it("binds each action that a header shows by its button's label, with a shortcut
     );
     expect(bindings.map(({ id, label, keys }) => [id, label, keys])).toEqual([
         ['publish', 'Publish now', 'p'],
-        ['sync', 'Sync', ''],
+        ['header:sync', 'Sync', ''],
     ]);
     bindings[1].run();
     expect(shown.run.mock.calls[0][0].name).toBe('sync');

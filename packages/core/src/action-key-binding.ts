@@ -40,7 +40,8 @@ export function actionKeyBinding(
     };
 }
 
-// The actions that a page's header shows, named as on its buttons, one without a shortcut too.
+// The actions that a page's header shows, named as on its buttons, one without a shortcut too. That one has an id of its
+// own, as a list on the page may bind a shortcut to an action of the same name.
 export function headerKeyBindings(
     actions: Action[],
     shown: () => ActionRun,
@@ -51,7 +52,8 @@ export function headerKeyBindings(
         const state = shown().states[action.name];
         if (!state) return [];
         const label = actionLabel(onRecord(action, state), t);
-        return [{ ...actionKeyBinding(action, shown, panelPath, t), label }];
+        const binding = actionKeyBinding(action, shown, panelPath, t);
+        return [{ ...binding, id: binding.keys ? binding.id : `header:${binding.id}`, label }];
     });
 }
 
