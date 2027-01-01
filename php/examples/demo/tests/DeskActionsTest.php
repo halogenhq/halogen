@@ -15,7 +15,6 @@ use Halogen\Operations\TaskResource;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Tests\TestCase;
