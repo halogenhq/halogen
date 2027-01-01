@@ -12,7 +12,9 @@ use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\FormTree;
 use Halogen\Form\IconPicker;
+use Halogen\Form\ItemForm;
 use Halogen\Form\Layout;
+use Halogen\Form\ListField;
 use Halogen\Form\OptionSettings;
 use Halogen\Form\Select;
 use Halogen\Form\Step;
@@ -178,9 +180,9 @@ final readonly class BoundAction
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
             'runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
                 && $own !== null && ! $own->isOfForm(),
-            'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.' => $this->kind === ActionKind::Form
+            'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, as an editor with attachments does, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.' => $this->kind === ActionKind::Form
                 && (array_any(iterator_to_array(FormTree::declared($this->fields)), self::asksServer(...))
-                    || array_any($this->form?->layouts() ?? [], fn (Layout $layout): bool => $layout->shown->abilities !== [] || $layout instanceof Step && $layout->afterValidation !== null)),
+                    || array_any($this->form?->layouts() ?? [], self::layoutAsksServer(...))),
             'patches each row by its record with optimisticUsing(), which a bulk action can\'t: call optimistic().' => $this->kind !== ActionKind::Record && $own?->optimisticOf !== null,
         ];
         $messages = array_keys(array_filter($problems));
@@ -207,7 +209,13 @@ final readonly class BoundAction
             || $field instanceof Select && $field->findsOptions()
             || $field instanceof IconPicker
             || $field instanceof TagsInput && $field->newTagsAbility !== null
-            || OptionSettings::of($field) !== [];
+            || OptionSettings::of($field) !== []
+            || $field instanceof ListField && array_any($field->itemForms(), fn (ItemForm $item): bool => array_any($item->form->layouts(), self::layoutAsksServer(...)));
+    }
+
+    private static function layoutAsksServer(Layout $layout): bool
+    {
+        return $layout->shown->abilities !== [] || $layout instanceof Step && $layout->afterValidation !== null;
     }
 
     /** The badge that an action on no record reads once its page shows. */

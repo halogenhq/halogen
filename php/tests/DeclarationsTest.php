@@ -897,6 +897,7 @@ it("lists what keeps the modal of a form's action from working in the browser al
                     Desk\QuoteFee::using(fn (Definition $action): Definition => $action->slideOver()->schema(Desk\QuoteFeeInput::class, fn (Columns $input): array => [
                         TextInput::make($input->hours)->integer()->required()->afterStateUpdated(fn (): null => null),
                     ])),
+                    Agenda\InviteSpeakers::class,
                 ]),
             ]);
         }
@@ -908,9 +909,11 @@ it("lists what keeps the modal of a form's action from working in the browser al
     };
     $problems = array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), problems(fn (Declarations $declarations) => $declarations->check([$talks])));
 
+    $browserAlone = 'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, as an editor with attachments does, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.';
+
     expect($problems)
         ->toContain('form(): [quote-fee] runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.')
-        ->toContain('form(): [quote-fee] runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.');
+        ->toContain("form(): [quote-fee] {$browserAlone}", "form(): [invite-speakers] {$browserAlone}");
 });
 
 it('refuses an action of a page that a simple resource lacks', function () {

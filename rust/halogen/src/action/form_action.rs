@@ -13,7 +13,7 @@ use super::run::{RunInput, check_modal, validated};
 use super::trigger::{Trigger, trigger_methods};
 use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
 use crate::form::state::Reach;
-use crate::form::{Derive, Field, FieldAccess, FormSpec, FormState, Operation, item_form_fields, uploads};
+use crate::form::{Derive, Field, FieldAccess, FormSpec, FormState, Items, Operation, uploads};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
@@ -540,30 +540,41 @@ pub(crate) fn problems<U: 'static>(owner: &str, actions: &[&FormActionEntry]) ->
 
 // A form action's modal has no routes of its own, so a field that asks the server or a policy for something wouldn't work.
 fn browser_problem(form: &FormSpec, owner: &str) -> Option<String> {
-    let items = item_form_fields(form.fields());
-    let names: Vec<String> = form
-        .fields()
-        .map(|field| (field.name().to_owned(), field))
-        .chain(items)
-        .filter(|(_, field)| {
-            field.loads_options()
-                || uploads(field)
-                || field.state_hook().is_some()
-                || field.own_abilities().next().is_some()
-                || form.is_restricted(field.name())
-        })
-        .map(|(path, _)| format!("`{path}`"))
-        .collect();
+    let mut names = Vec::new();
+    collect_server_fields(form, "", &mut names);
     if !names.is_empty() {
         return Some(format!(
             "{owner} can't have the fields {}: they work in the browser alone, so none searches its options, uploads \
-             files, has an `after_state_updated` or asks a policy. Ask for them on the form itself",
+             files, as an editor with attachments does, has an `after_state_updated` or asks a policy. Ask for them on \
+             the form itself",
             names.join(", ")
         ));
     }
     form.steps()
         .any(|step| step.after_validation_hook().is_some())
         .then(|| format!("{owner} is validated as the action runs: remove the `after_validation` of its steps"))
+}
+
+// The fields of `form` and of its lists' items that ask the server or a policy for something.
+fn collect_server_fields(form: &FormSpec, path: &str, names: &mut Vec<String>) {
+    for field in form.fields() {
+        let place = format!("{path}{}", field.name());
+        if field.loads_options()
+            || uploads(field)
+            || field.state_hook().is_some()
+            || field.own_abilities().next().is_some()
+            || form.is_restricted(field.name())
+        {
+            names.push(format!("`{place}`"));
+        }
+        for kind in field.items().into_iter().flat_map(Items::kinds) {
+            let inside = match kind.block {
+                Some(block) => format!("{place}.{block}."),
+                None => format!("{place}."),
+            };
+            collect_server_fields(kind.form, &inside, names);
+        }
+    }
 }
 
 /// Why nothing would run the server's form actions of `form`, `owner`'s, such as "the action
@@ -586,11 +597,12 @@ pub fn form_actions_problem(form: &FormSpec, owner: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use laravel::db::Json;
     use serde_json::json;
 
     use super::*;
     use crate::action::InputField;
-    use crate::form::{Fieldset, Form, FormActions, FormComponent, TextInput};
+    use crate::form::{Fieldset, Form, FormActions, FormComponent, FormValue, Repeater, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
     use crate::schema::Derive;
@@ -820,6 +832,28 @@ mod tests {
 
     impl Input for NoteInput {}
 
+    impl FormValue for NoteInput {
+        type Input = Self;
+
+        fn decode(value: Value) -> Option<Self> {
+            serde_json::from_value(value).ok()
+        }
+
+        fn encode(input: Self) -> Value {
+            serde_json::to_value(input).unwrap()
+        }
+    }
+
+    struct Notes;
+
+    impl ModelColumn<NoteInput> for Notes {
+        type Value = Json<Vec<NoteInput>>;
+
+        fn name(&self) -> &'static str {
+            "notes"
+        }
+    }
+
     struct AddNote;
 
     impl ActionName for AddNote {
@@ -870,13 +904,20 @@ mod tests {
             None
         );
         let live = TextInput::new(NoteInput::NOTE).after_state_updated(copy);
-        let hidden = Fieldset::new("Note")
-            .visible_for(never)
-            .schema((TextInput::new(NoteInput::NOTE),));
-        for form in [Form::new().components((live,)), Form::new().components((hidden,))] {
+        let hidden = || {
+            Fieldset::new("Note")
+                .visible_for(never)
+                .schema((TextInput::new(NoteInput::NOTE),))
+        };
+        let list = Repeater::new(Notes).schema(|item| item.components((hidden(),)));
+        for (form, field) in [
+            (Form::new().components((live,)), "note"),
+            (Form::new().components((hidden(),)), "note"),
+            (Form::new().components((list,)), "notes.note"),
+        ] {
             let problem = problem(form).expect("a field that asks the server");
             assert!(
-                problem.starts_with("the modal can't have the fields `note`"),
+                problem.starts_with(&format!("the modal can't have the fields `{field}`")),
                 "{problem}"
             );
         }

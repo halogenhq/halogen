@@ -108,7 +108,7 @@ Some actions need an answer first. For example, your team may write a product co
 The fields work in the browser alone. You may use layouts, [conditions](conditional-fields.md) and [validation rules](validation.md), and a select with options that you list. The panel doesn't start if a field needs more:
 
 - A select that finds its options in the database or in another field, and an icon picker.
-- A file upload.
+- A file upload, a rich editor, and a Markdown editor whose toolbar attaches files.
 - A field with :rust[`after_state_updated`]:go[`AfterStateUpdated`]:php[`afterStateUpdated`], or a wizard step with :rust[`after_validation`]:go[`AfterValidation`]:php[`afterValidation`].
 - A field or a layout that a policy shows, using :rust[`visible_for` or `editable_for`]:go[`VisibleFor` or `EditableFor`]:php[`visibleFor` or `editableFor`].
 
