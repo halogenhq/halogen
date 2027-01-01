@@ -41,6 +41,7 @@ use Halogen\Schema\ActivityOriginKind;
 use Halogen\Schema\AiScope;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -250,11 +251,14 @@ it('answers a program with the reference of a pickup, and cancels an order', fun
 });
 
 it('tells the team of an app that reached many orders at once', function () {
-    $log = Log::spy();
+    $logged = [];
+    Log::listen(function (MessageLogged $message) use (&$logged): void {
+        $logged[] = [$message->level, $message->message, $message->context];
+    });
     $read = fn (int $records): AiToolCalled => new AiToolCalled('admin', 1, new Origin(ActivityOriginKind::Mcp, 'Claude', '7'), null, 'list-records', 'orders', $records, AiToolOutcome::Answered);
 
     (new ReportLargeRead)->handle($read(20));
     (new ReportLargeRead)->handle($read(50));
 
-    $log->shouldHaveReceived('warning')->once()->with('An AI app reached many orders.', ['app' => 'Claude', 'user' => 1, 'records' => 50]);
+    expect($logged)->toBe([['warning', 'An AI app reached many orders.', ['app' => 'Claude', 'user' => 1, 'records' => 50]]]);
 });

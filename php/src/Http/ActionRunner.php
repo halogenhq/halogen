@@ -132,11 +132,12 @@ final readonly class ActionRunner
      * @param  array<string>  $versions  Those of the records as the list showed them, by key.
      * @param  UndoLog|null  $undo  Takes what each record held before.
      * @param  BulkOutcome|null  $outcome  Takes what the run did with each record, for a caller that tells it beside the action's own answer.
+     * @param  bool  $isLink  Whether a one-time link asks for the file, which has every record of the toast that the click showed, or isn't made.
      */
-    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?UndoLog $undo = null, ?QueuedChunk $chunk = null, ?BulkOutcome $outcome = null): BulkOutcome|ActionResult
+    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?UndoLog $undo = null, ?QueuedChunk $chunk = null, ?BulkOutcome $outcome = null, bool $isLink = false): BulkOutcome|ActionResult
     {
         $outcome ??= $chunk->outcome ?? BulkOutcome::of($action);
-        $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo);
+        $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo, $isLink);
         $connection = StoredRecord::connection($resource);
 
         return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
@@ -303,7 +304,7 @@ final readonly class ActionRunner
                     $this->writer->hold($run->resource);
                 }
                 [$records, $titles] = $this->records($run, $keys, $outcome);
-                if ($run->isDownload() && $outcome->leftAny()) {
+                if ($run->isLink && $outcome->leftAny()) {
                     // The toast of the click named the records of the file, so it has all of them or none.
                     foreach (array_keys($records) as $key) {
                         $outcome->succeed((string) $key, $titles[$key]);

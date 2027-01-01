@@ -54,6 +54,8 @@ abstract class ServedPosts extends Resource
 
     protected string $field = 'title';
 
+    protected ?string $searched = null;
+
     public function slug(): string
     {
         return 'posts';
@@ -66,7 +68,9 @@ abstract class ServedPosts extends Resource
 
     public function table(Columns $post): Table
     {
-        return Table::make([TextColumn::make($this->named($this->column))]);
+        $table = Table::make([TextColumn::make($this->named($this->column))]);
+
+        return $this->searched === null ? $table : $table->searchable([$this->named($this->searched)]);
     }
 
     /** @return ModelColumn<Post, string> */
@@ -90,6 +94,10 @@ it('fails on the page of a resource whose list or form misspells a column', func
     {
         protected string $field = 'featurd';
     }, 'TextInput [featurd]: the table [posts] has no column [featurd]. Did you mean [featured]?'],
+    'a search in a JSON column' => [fn () => new class extends ServedPosts
+    {
+        protected ?string $searched = 'setting->en';
+    }, 'searchable() [setting->en]: the table [posts] has no column [setting]. Did you mean [settings]?'],
 ]);
 
 it('serves a page whose names something else than the table may give', function (Resource $served) {
@@ -100,6 +108,10 @@ it('serves a page whose names something else than the table may give', function 
     'a name like no column' => [fn () => new class extends ServedPosts
     {
         protected string $column = 'byline';
+    }],
+    'a search at a path of a JSON column' => [fn () => new class extends ServedPosts
+    {
+        protected ?string $searched = 'settings->en';
     }],
     'an accessor' => [fn () => new class extends ServedPosts
     {

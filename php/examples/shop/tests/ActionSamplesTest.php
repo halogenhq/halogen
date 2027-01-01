@@ -49,6 +49,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\ActionSampleResource;
 
 use function Pest\Laravel\actingAs;
@@ -167,6 +168,7 @@ it('declares what a resource can place', function (string $action) {
     Actions\DownloadPackingSlip::class,
     Actions\DownloadPickingList::class,
     Actions\DownloadStockList::class,
+    Actions\OpenInvoice::class,
     Actions\ResendConfirmation::class,
     Actions\Shared\CancelOrder::class,
     Actions\ShipOrder::class,
@@ -278,6 +280,15 @@ it('writes the packing slip of an order', function () {
     expect((string) ob_get_clean())->toContain("Order,{$order->number}")->toContain('Quantity,SKU');
 });
 
+it('opens the invoice of an order, or says that there is none', function () {
+    Storage::fake('local');
+    $order = Order::query()->firstOrFail();
+    expect((new Actions\OpenInvoice)->handle($order)->notification?->toSchema()->title)->toBe('This order has no invoice yet.');
+
+    Storage::disk('local')->put("invoices/{$order->number}.pdf", '%PDF-1.7');
+    expect((new Actions\OpenInvoice)->handle($order)->download?->headers->get('Content-Disposition'))->toContain("invoice-{$order->number}.pdf");
+});
+
 it('writes one picking list of the selected orders, and the stock list of every product', function () {
     $order = Order::query()->has('items')->firstOrFail();
     $sent = function (ActionResult $result): string {
@@ -307,9 +318,10 @@ it('cancels the stale orders and archives what sold out', function () {
         ->and(User::query()->where('name', 'Olivia M.')->exists())->toBeTrue();
 });
 
-it('hands an action the file that its component uploads', function () {
-    $resource = ActionSampleResource::of(SignForDelivery::class);
+it('hands an action the file that its component uploads', function (string $action) {
+    /** @var class-string<HasDefinition<Model, *>> $action */
+    $resource = ActionSampleResource::of($action);
     checkActions($resource);
 
     expect(data_get(actionsOf($resource), '0.schema.0.upload'))->toEqual(['image' => true, 'maxSize' => 512]);
-});
+})->with([SignForDelivery::class]);

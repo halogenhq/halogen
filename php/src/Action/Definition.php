@@ -69,6 +69,9 @@ final class Definition extends Modal
 
     public private(set) bool $isDownload = false;
 
+    /** @internal */
+    public private(set) bool $isOpenable = false;
+
     public private(set) bool $isUndoable = false;
 
     public private(set) bool $isAtomic = false;
@@ -305,6 +308,17 @@ final class Definition extends Modal
         return $this;
     }
 
+    /**
+     * Opens the file that the action answers with over the page, which previews what it can and offers the download. It does
+     * what `downloads()` does.
+     */
+    public function openable(): static
+    {
+        $this->isOpenable = true;
+
+        return $this->downloads();
+    }
+
     /** Writes every record of a bulk action's run or none, once one of them fails. */
     public function atomic(): static
     {
@@ -315,7 +329,7 @@ final class Definition extends Modal
 
     /**
      * Runs the action on the queue: the request answers at once, the pages show how far it is, and a message under the bell
-     * tells how it ended. A selection runs in jobs of 100 records.
+     * tells how it ended, with the file of an action that `downloads()`. A selection runs in jobs of 100 records.
      */
     public function queued(): static
     {

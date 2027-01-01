@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{Seek, SeekFrom};
 
@@ -12,15 +12,16 @@ use laravel::stream::TryStreamExt;
 use laravel::validation::{Field, InputValue, InvalidInput, Message, Rule, RuleError, ValidationRule};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use spatie_medialibrary::{Error, ExactFileRemover, FileRemover, Manipulation, Media, MediaLibrary, ModelRef};
 use tokio::io::AsyncWriteExt;
 
-use crate::MediaCollection;
 use crate::links::Links;
+use crate::texts::{MediaLanguage, MediaPropertyProps, Sent, Texts, properties_schema, shown};
+use crate::{MediaCollection, MediaProperty};
 
 /// The field of one collection of a record's media, a custom element of the plugin's module: it uploads files through
-/// the panel's upload route, and reorders, renames, crops and deletes the media.
+/// the panel's upload route, and reorders, renames, describes, crops and deletes the media.
 ///
 /// ```ignore
 /// MediaUpload::related("photos", MediaCollection::new(photos()).preview("thumb").reorderable())
@@ -39,19 +40,20 @@ impl MediaUpload {
     /// its uploads' rules come from the collection, and it has every setter of a field.
     #[track_caller]
     pub fn related<M: Model>(name: &'static str, collection: MediaCollection<M>) -> HostField<M, Vec<MediaItem>> {
-        let props = collection.props();
+        let props = collection.props(&Texts::new(collection.properties.clone(), Vec::new()));
         let rules = collection.rules();
         let limit = collection.limit();
-        let offering = collection.existing.then(|| collection.clone());
+        // Whether the user may choose, and the panel's content languages, come with each request.
+        let asking = (collection.existing || !collection.properties.is_empty()).then(|| collection.clone());
         let mut field = <Self as CustomField>::related(name, props, collection).uploads(rules);
-        if let Some(collection) = offering {
+        if let Some(collection) = asking {
             field = field.props_with(move || {
                 let collection = collection.clone();
                 async move {
                     let existing = collection.may_choose().await?;
                     Ok(MediaUploadProps {
                         existing,
-                        ..collection.props()
+                        ..collection.props(&collection.texts().await?)
                     })
                 }
             });
@@ -103,13 +105,17 @@ pub struct MediaUploadProps {
     pub editable: bool,
     /// Whether the user may choose among the files of every record.
     pub existing: bool,
+    /// The texts that the user gives each media, in their order.
+    pub properties: Vec<MediaPropertyProps>,
+    /// The languages of a text that has several, the main one first.
+    pub languages: Vec<MediaLanguage>,
     /// The field's words.
     pub labels: MediaUploadLabels,
 }
 
 /// The words that `MediaUpload` shows, labels that read in each request's locale. The element fills `:name`, `:size`,
-/// `:position` and `:count`, and picks the form of the count of `too_many`, `existing_newest` and `existing_too_many`,
-/// whose forms a `|` separates.
+/// `:position`, `:count` and `:property`, and picks the form of the count of `too_many`, `existing_newest` and
+/// `existing_too_many`, whose forms a `|` separates.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaUploadLabels {
@@ -152,6 +158,20 @@ pub struct MediaUploadLabels {
     pub existing_add: Label,
     pub existing_cancel: Label,
     pub existing_added: Label,
+    pub decorative: Label,
+    pub decorative_help: Label,
+    pub not_editable: Label,
+    pub details: Label,
+    pub details_place: Label,
+    pub details_previous: Label,
+    pub details_next: Label,
+    pub details_done: Label,
+    pub details_cancel: Label,
+    pub details_name: Label,
+    pub details_for_all: Label,
+    pub details_used_for_all: Label,
+    pub no_alternative_text: Label,
+    pub text_missing: Label,
 }
 
 impl MediaUploadLabels {
@@ -203,6 +223,20 @@ impl MediaUploadLabels {
             existing_add: "Add".into(),
             existing_cancel: "Cancel".into(),
             existing_added: ":name added.".into(),
+            decorative: "Decorative image".into(),
+            decorative_help: "A screen reader skips it.".into(),
+            not_editable: "The application keeps this text in another form, so it can't be edited here.".into(),
+            details: "Edit details of :name".into(),
+            details_place: ":name, file :position of :count".into(),
+            details_previous: "Previous".into(),
+            details_next: "Next".into(),
+            details_done: "Done".into(),
+            details_cancel: "Cancel".into(),
+            details_name: "Name".into(),
+            details_for_all: "Use for all :count files".into(),
+            details_used_for_all: ":property used for all :count files.".into(),
+            no_alternative_text: "No alternative text".into(),
+            text_missing: ":property is missing".into(),
         }
     }
 }
@@ -236,25 +270,34 @@ impl MediaItem {
             Self::Existing(media) => media.crop,
         }
     }
-}
 
-impl From<MediaItem> for NamedImage {
-    fn from(item: MediaItem) -> Self {
-        let (name, url) = match item {
-            MediaItem::Kept(media) => (media.name, media.url),
-            MediaItem::New(media) => (media.name, None),
-            MediaItem::Existing(media) => (media.name, None),
+    fn texts(&self) -> Sent<'_> {
+        let (properties, decorative) = match self {
+            Self::Kept(media) => (&media.properties, media.decorative),
+            Self::New(media) => (&media.properties, media.decorative),
+            Self::Existing(media) => (&media.properties, media.decorative),
         };
-        Self {
-            name,
-            url,
-            ..Self::default()
+        Sent {
+            properties: properties.as_ref(),
+            decorative,
         }
     }
 }
 
-/// A media that the collection keeps. A save reads its UUID, its name and its crop, and ignores what the field loads
-/// for showing it.
+impl From<MediaItem> for NamedImage {
+    fn from(item: MediaItem) -> Self {
+        let sent = item.texts();
+        let (name, caption) = shown(item.name(), sent.properties, sent.decorative);
+        let url = match item {
+            MediaItem::Kept(media) => media.url,
+            MediaItem::New(_) | MediaItem::Existing(_) => None,
+        };
+        Self { name, url, caption }
+    }
+}
+
+/// A media that the collection keeps. A save reads its UUID, its name, its crop and its texts, and ignores what the
+/// field loads for showing it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct KeptMedia {
@@ -281,6 +324,13 @@ pub struct KeptMedia {
     /// The part of the original that the media's conversions show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<Crop>,
+    /// The media's texts by their keys. One that a write leaves out stays, and null removes one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(schema_with = "properties_schema")]
+    pub properties: Option<Map<String, Value>>,
+    /// Whether the image needs no alternative text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decorative: Option<bool>,
 }
 
 /// A file that the collection adds.
@@ -294,6 +344,13 @@ pub struct NewMedia {
     /// The part of the image that its conversions show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<Crop>,
+    /// The media's texts by their keys. One that a write leaves out stays, and null removes one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(schema_with = "properties_schema")]
+    pub properties: Option<Map<String, Value>>,
+    /// Whether the image needs no alternative text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decorative: Option<bool>,
 }
 
 /// A file that the collection copies from a media of any record.
@@ -307,6 +364,13 @@ pub struct ExistingMedia {
     /// The part of the image that the copy's conversions show, or else the part that the media's show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<Crop>,
+    /// The media's texts by their keys. One that a write leaves out stays, and null removes one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(schema_with = "properties_schema")]
+    pub properties: Option<Map<String, Value>>,
+    /// Whether the image needs no alternative text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decorative: Option<bool>,
 }
 
 /// The part of an image that its conversions show, in pixels of the original, which Spatie keeps as the media's own
@@ -376,10 +440,12 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
             .collect::<Result<Vec<_>, _>>()?;
         let found = library.get_media_for_owners(&owners, self.name()).await?;
         let links = Links::new(&library, self.visibility_setting());
+        let texts = self.texts().await?;
         let mut values = Vec::with_capacity(found.len());
         for media in found {
             let mut items = Vec::with_capacity(media.len());
             for media in media {
+                let (properties, decorative) = texts.of(&media.custom_properties, &media.mime_type);
                 items.push(MediaItem::Kept(KeptMedia {
                     url: links.preview(&media, self.preview.as_deref()).await?,
                     original: links.original(&media).await?,
@@ -389,6 +455,8 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
                     mime_type: Some(media.mime_type),
                     size: Some(media.size),
                     name: media.name,
+                    properties,
+                    decorative,
                 }));
             }
             values.push(items);
@@ -405,6 +473,7 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
             errors.add(field, problem);
             return Err(errors.into());
         }
+        let texts = self.texts().await?;
         let owned = self.owned(record, items).await?;
         let sources = self.sources(items).await?;
         let (mut kept, mut chosen) = (HashSet::new(), HashSet::new());
@@ -416,22 +485,39 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
             }
             match item {
                 MediaItem::Kept(media) => {
-                    let known =
-                        uuid::Uuid::parse_str(&media.uuid).is_ok_and(|uuid| owned.contains(&uuid) && kept.insert(uuid));
-                    if !known {
-                        errors.add(at, lang::get!("The media isn't one of this record's collection."));
+                    let found = uuid::Uuid::parse_str(&media.uuid)
+                        .ok()
+                        .and_then(|uuid| owned.get(&uuid));
+                    match found.filter(|found| kept.insert(found.uuid)) {
+                        Some(found) => {
+                            if let Some(problem) = text_problem(&texts, found, item) {
+                                errors.add(at, problem);
+                            }
+                        }
+                        None => {
+                            errors.add(at, lang::get!("The media isn't one of this record's collection."));
+                        }
                     }
                 }
-                MediaItem::New(media) => {
-                    if check.upload(&media.upload).await?.is_none() {
+                MediaItem::New(media) => match check.upload(&media.upload).await? {
+                    Some(upload) if !texts.is_empty() => {
+                        let mime_type = mime_type(&upload).await?;
+                        let name = media.name.trim();
+                        if let Some(problem) = texts.problem(&json!({}), &mime_type, item.texts(), name) {
+                            errors.add(at, problem);
+                        }
+                    }
+                    Some(_) => {}
+                    None => {
                         errors.add(at, lang::get!("The file's upload is gone. Upload it again."));
                     }
-                }
+                },
                 MediaItem::Existing(media) => {
                     let uuid = uuid::Uuid::parse_str(&media.existing).ok();
+                    let source = uuid.and_then(|uuid| sources.get(&uuid));
                     if uuid.is_some_and(|uuid| !chosen.insert(uuid)) {
                         errors.add(at, lang::get!("The file is chosen twice."));
-                    } else if let Some(problem) = self.refusal(uuid.and_then(|uuid| sources.get(&uuid))) {
+                    } else if let Some(problem) = self.refusal(source).or_else(|| text_problem(&texts, source?, item)) {
                         errors.add(at, problem);
                     }
                 }
@@ -444,12 +530,14 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
     fn version(&self, items: &Vec<MediaItem>) -> Value {
         items
             .iter()
-            .map(|item| match item {
-                MediaItem::Kept(media) => json!({ "uuid": media.uuid, "name": media.name, "crop": media.crop }),
-                MediaItem::New(media) => json!({ "upload": media.upload, "name": media.name, "crop": media.crop }),
-                MediaItem::Existing(media) => {
-                    json!({ "existing": media.existing, "name": media.name, "crop": media.crop })
-                }
+            .map(|item| {
+                let file = match item {
+                    MediaItem::Kept(media) => json!({ "uuid": media.uuid }),
+                    MediaItem::New(media) => json!({ "upload": media.upload }),
+                    MediaItem::Existing(media) => json!({ "existing": media.existing }),
+                };
+                let Sent { properties, decorative } = item.texts();
+                json!([file, item.name(), item.crop(), properties, decorative])
             })
             .collect()
     }
@@ -463,7 +551,9 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
         let kept = kept_media(field, &items, &existing)?;
         // Before the deletions, since a chosen file may be one that this save takes out of the collection.
         let sources = self.sources(&items).await?;
-        let before: Vec<&str> = existing.iter().map(|media| media.name.as_str()).collect();
+        let texts = self.texts().await?;
+        let mut before: BTreeMap<uuid::Uuid, String> = BTreeMap::new();
+        let mut after = Vec::with_capacity(items.len());
         let mut changed = false;
         // Deleted first, so that Spatie's own limit of the collection never takes a media that the value keeps.
         for media in existing.iter().filter(|media| !kept.contains_key(&media.uuid)) {
@@ -474,11 +564,18 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
             let order = i64::try_from(place)? + 1;
             match item {
                 MediaItem::Kept(_) => {
-                    let mut media = kept[&parse(item)?].clone();
-                    if arrange(&mut media, item, order) {
+                    let old = &kept[&parse(item)?];
+                    let mut media = old.clone();
+                    if !texts.is_empty() {
+                        media.custom_properties = texts.apply(&old.custom_properties, &old.mime_type, item.texts());
+                    }
+                    if arrange(&mut media, item, order) || media.custom_properties != old.custom_properties {
                         library.save(&mut media).await?;
                         changed = true;
                     }
+                    before.insert(old.uuid, logged(old, &media, &texts));
+                    after.push(logged(&media, old, &texts));
+                    continue;
                 }
                 MediaItem::New(new) => {
                     let upload = save.upload(&new.upload).await?;
@@ -499,12 +596,20 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
                     changed = true;
                 }
             }
+            after.push(item.name().to_owned());
         }
         if !changed {
             return Ok(None);
         }
-        let after: Vec<&str> = items.iter().map(MediaItem::name).collect();
+        let before: Vec<String> = existing
+            .iter()
+            .map(|media| before.remove(&media.uuid).unwrap_or_else(|| media.name.clone()))
+            .collect();
         Change::new(before, after).map(Some)
+    }
+
+    fn problems(&self) -> Vec<String> {
+        MediaProperty::problems(&self.properties)
     }
 
     const SEARCHES: bool = true;
@@ -529,21 +634,21 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
 }
 
 impl<M: Model> MediaCollection<M> {
-    /// The UUIDs of `record`'s media in the collection, none on a create, read only when `items` keep a media.
-    async fn owned(&self, record: Option<&M>, items: &[MediaItem]) -> laravel::Result<HashSet<uuid::Uuid>> {
+    /// `record`'s media in the collection by their UUIDs, none on a create, read only when `items` keep a media.
+    async fn owned(&self, record: Option<&M>, items: &[MediaItem]) -> laravel::Result<HashMap<uuid::Uuid, Media>> {
         let Some(record) = record else {
-            return Ok(HashSet::new());
+            return Ok(HashMap::new());
         };
         if !items.iter().any(|item| matches!(item, MediaItem::Kept(_))) {
-            return Ok(HashSet::new());
+            return Ok(HashMap::new());
         }
         let library = self.library().await?;
         let media = library.get_media(&ModelRef::from_model(record)?, self.name()).await?;
-        Ok(media.iter().map(|media| media.uuid).collect())
+        Ok(media.into_iter().map(|media| (media.uuid, media)).collect())
     }
 
-    /// Adds `upload` to the collection as Spatie stores a stream, with its name, its place and its crop, and names a
-    /// file that the collection refuses at `at`.
+    /// Adds `upload` to the collection as Spatie stores a stream, with its name, its place, its crop and its texts, and
+    /// names a file that the collection refuses at `at`.
     async fn add(
         &self,
         library: &MediaLibrary,
@@ -563,6 +668,14 @@ impl<M: Model> MediaCollection<M> {
         };
         if let Some(crop) = new.crop {
             adder = adder.with_manipulations(EVERY_CONVERSION, vec![crop.manipulation()]);
+        }
+        let texts = self.texts().await?;
+        if !texts.is_empty() {
+            let sent = Sent {
+                properties: new.properties.as_ref(),
+                decorative: new.decorative,
+            };
+            adder = adder.with_custom_properties(texts.apply(&json!({}), &mime_type(upload).await?, sent));
         }
         adder
             .to_media_collection(self.name(), None)
@@ -587,6 +700,36 @@ fn item_problem(item: &MediaItem) -> Option<String> {
         return Some(lang::get!("The crop has no width or no height."));
     }
     None
+}
+
+fn text_problem(texts: &Texts, media: &Media, item: &MediaItem) -> Option<String> {
+    texts.problem(
+        &media.custom_properties,
+        &media.mime_type,
+        item.texts(),
+        item.name().trim(),
+    )
+}
+
+/// The MIME type of an upload, whose file has the extension of its contents.
+async fn mime_type(upload: &Upload) -> laravel::Result<String> {
+    Ok(upload.read().await?.metadata.content_type.unwrap_or_default())
+}
+
+/// `media` in the activity log, with its texts and its crop that `other` doesn't have.
+fn logged(media: &Media, other: &Media, texts: &Texts) -> String {
+    let mut changes = texts.changed(&media.custom_properties, &other.custom_properties, &media.mime_type);
+    let crop = Crop::of(media);
+    if let Some(Crop { x, y, width, height }) = crop
+        && crop != Crop::of(other)
+    {
+        changes.push(format!("{}: {width} × {height}, {x}, {y}", lang::get!("Cropped")));
+    }
+    if changes.is_empty() {
+        media.name.clone()
+    } else {
+        format!("{} ({})", media.name, changes.join("; "))
+    }
 }
 
 fn parse(item: &MediaItem) -> laravel::Result<uuid::Uuid> {

@@ -117,7 +117,9 @@ A button on the page runs an action with one of these:
 
 A bulk action takes the form of its modal in `input`, and the rows in one of two ways. Name them in `keys`, with their [`versions`](#versions) if the action has `requiresVersion`. Or send `all: true` for every row that matches the list, with the ones to leave out in `except`, if there are any. If you send both, the answer is `400`. The user sees one toast for all the rows.
 
-An action may make a file. The answer then sends the browser to a signed link that works once. Follow the address that the server gives, and don't build it yourself.
+An action may make a file. The answer then sends the browser to a signed link that works once. Follow the address that the server gives, and don't build it yourself. If the server has kept the file instead, it returns to the page with the [`file`](#flash-and-errors) in the flash.
+
+The notification of an action on the queue opens its file with `POST queued-runs/files?file={token}` under the panel's path, which returns with the same `file`. The address is the `runUrl` of the notification's button.
 
 The first three endpoints have two more under them, for the form in the modal. `POST form-state` works out the form after a change, and `GET fields/{field}/options` finds options for a select. `form-actions` has neither. It takes the values of the page's form in `state` and those of its modal in `input`.
 
@@ -269,6 +271,7 @@ Most requests that write answer with a redirect, and Inertia loads the page agai
 | `toasts` | The messages to show, in their order. |
 | `iconNodes` | The drawings of the icons in those messages. |
 | `openUrl` | A URL to open in another tab. |
+| `file` | The [details of the file](records-and-queries.md#files) that an action made. If it has a `viewer`, open it over the page. Otherwise, go to its `downloadUrl`. |
 | `option` | The option that a user just created or edited, for its select. |
 | `recoveryCodes` | The codes for two-factor authentication. The user sees them only this once. |
 | `conflict` | What another user saved in the meantime. |

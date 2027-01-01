@@ -89,7 +89,8 @@ type Action struct {
 	// `recordVersions`.
 	RequiresVersion *bool `json:"requiresVersion,omitzero"`
 	// RunURL is the endpoint that a notification's action posts to, which runs a record action there
-	// under its authorization and rate limit, instead of opening a URL.
+	// under its authorization and rate limit, or fetches the file that a queued run made, instead of
+	// opening a URL.
 	RunURL *string `json:"runUrl,omitzero"`
 	// Schema is the components of the modal that collects the action's input before it runs.
 	Schema []Component `json:"schema,omitzero"`

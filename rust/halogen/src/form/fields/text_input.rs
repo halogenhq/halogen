@@ -206,17 +206,8 @@ impl<M, V> TextInput<M, V, Unmasked> {
             .field
             .rules_mut()
             .replace(RuleKind::MergeTags, Rule::custom(KnownMergeTags(names)));
-        self.assert_merge_tags_fit();
+        self.spec.assert_merge_tags_fit();
         self
-    }
-
-    #[track_caller]
-    fn assert_merge_tags_fit(&self) {
-        assert!(
-            self.spec.merge_tags.is_empty() || self.spec.input_type != Some(TextInputType::Email),
-            "the `{}` field takes an email address, which no merge tag is: drop `email` or `merge_tags`",
-            self.spec.field.name(),
-        );
     }
 }
 
@@ -345,13 +336,18 @@ impl<M, V, S> TextInput<M, V, S> {
     }
 
     /// Requires an email address, and asks the browser for one.
+    ///
+    /// # Panics
+    ///
+    /// When the input has [merge tags](TextInput::merge_tags).
+    #[track_caller]
     pub fn email(mut self) -> Self
     where
         V: Text,
     {
         self.spec.input_type = Some(TextInputType::Email);
         self.spec.field.rules_mut().add(RuleKind::Email, Rule::email());
-        self.assert_merge_tags_fit();
+        self.spec.assert_merge_tags_fit();
         self
     }
 
@@ -633,6 +629,15 @@ impl<M, V, S> TextInput<M, V, S> {
 }
 
 impl TextInputSpec {
+    #[track_caller]
+    fn assert_merge_tags_fit(&self) {
+        assert!(
+            self.merge_tags.is_empty() || self.input_type != Some(TextInputType::Email),
+            "the `{}` field takes an email address, which no merge tag is: drop `email` or `merge_tags`",
+            self.field.name(),
+        );
+    }
+
     fn to_builtin(&self) -> schema::TextInput {
         let rules = self.field.field_rules();
         schema::TextInput {

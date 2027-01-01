@@ -25,6 +25,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/console"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -109,7 +110,7 @@ func newStaffApp(t *testing.T, plugin *operations.Plugin[staffer]) *laraveltest.
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages: []laravel.Package{staffPanel(plugin)},
+		Packages: []laravel.Package{staffPanel(plugin), console.New[staffer]()},
 		Jobs:     []any{sendReminder{}, countView{}, sendReset{}},
 		Migrations: append([]db.Migration{
 			{Name: "0001_01_01_000000_create_users_table", Run: func(ctx context.Context) error {

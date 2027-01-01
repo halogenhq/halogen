@@ -1,0 +1,94 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "SignatureEntryProps",
+    "description": "What the `SignatureEntry` entry receives as its props, and under `$defs` the `SignatureEntryValue` that it shows.",
+    "type": "object",
+    "properties": {
+        "locale": {
+            "description": "The language that the dates are written in, such as `vi`.",
+            "type": "string"
+        },
+        "timeZone": {
+            "description": "The panel's time zone, such as `Asia/Ho_Chi_Minh`.",
+            "type": "string"
+        },
+        "labels": {
+            "$ref": "#/$defs/SignatureLabels"
+        }
+    },
+    "required": ["locale", "timeZone", "labels"],
+    "additionalProperties": false,
+    "$defs": {
+        "SignatureLabels": {
+            "description": "The words of the entry, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "none": {
+                    "description": "What stands in for a signature that nobody gave.",
+                    "type": "string"
+                },
+                "picture": {
+                    "description": "The picture's text, with `:name` in it.",
+                    "type": "string"
+                },
+                "signed": {
+                    "description": "When a drawn signature was saved, with `:date` in it.",
+                    "type": "string"
+                },
+                "signedTyped": {
+                    "description": "When a typed signature was saved, with `:date` in it.",
+                    "type": "string"
+                }
+            },
+            "required": ["none", "picture", "signed", "signedTyped"],
+            "additionalProperties": false
+        },
+        "SavedSignature": {
+            "description": "A signature that the record holds.",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "The signature's own key.",
+                    "type": "integer"
+                },
+                "signer": {
+                    "description": "The name of the person who signed.",
+                    "type": "string"
+                },
+                "method": {
+                    "description": "Whether the signer drew it, or had the name stand as the signature.",
+                    "enum": ["drawn", "typed"]
+                },
+                "statement": {
+                    "description": "What the signer agreed to, in the words that they read, or null.",
+                    "type": ["string", "null"]
+                },
+                "signedAt": {
+                    "description": "When the server saved it, in RFC 3339.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The address of the picture, which ends after a while.",
+                    "type": "string"
+                },
+                "clearable": {
+                    "description": "Whether the user may take the signature off the record.",
+                    "type": "boolean"
+                }
+            },
+            "required": ["id", "signer", "method", "signedAt"],
+            "additionalProperties": false
+        },
+        "SignatureEntryValue": {
+            "description": "The record's signature, or null.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/SavedSignature"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        }
+    }
+}

@@ -180,39 +180,6 @@ func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
 	}
 }
 
-// Only the resource's own rows run a download.
-type receipt struct{}
-
-func (receipt) Definition(d *action.Definition[book, struct{}]) *action.Definition[book, struct{}] {
-	return d.Downloads()
-}
-
-func (receipt) Authorize(context.Context, *user, *book) error { return nil }
-
-func (receipt) Handle(context.Context, *book, *user, struct{}) (*action.Result, error) {
-	return nil, nil
-}
-
-type receipts struct{ receipt }
-
-func (receipts) Handle(context.Context, []*book, *user, struct{}) (*action.Result, error) {
-	return nil, nil
-}
-
-func TestAPanelRefusesADownloadInAManager(t *testing.T) {
-	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
-		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
-		RecordActions(action.NewRecordAction(receipt{})).
-		ToolbarActions(action.NewBulkCollectionAction(receipts{}))
-
-	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
-	for _, name := range []string{"receipt", "receipts"} {
-		if want := "its " + name + " action downloads a file, which a relation manager's can't: run it from the related resource's own pages"; !strings.Contains(message, want) {
-			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
-		}
-	}
-}
-
 func TestAPanelRefusesAReorderableManager(t *testing.T) {
 	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table {

@@ -12,6 +12,7 @@ use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Form\OptionSettings;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\Http\ActionDownloads;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\PanelActionsPage;
@@ -126,14 +127,13 @@ final readonly class ActionProblems
         $this->check->colors($at, $action->definition);
         if ($action->definition instanceof BuiltinAction) {
             $this->builtin($resource, $at, $action->definition);
-        } elseif ($resource instanceof ManagedResource && $action->own()?->isDownload) {
-            $this->check->problems[] = "{$at} downloads a file, which an action of a relation manager can't. Place it on the related resource's own pages.";
         }
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
         $own = $action->own();
         if ($own?->isDownload && $resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
             $this->check->problems[] = "{$at} downloads a file, which an action of a menu can't.";
         }
+        $this->check->keepsActionFiles = $this->check->keepsActionFiles || $own?->isDownload && ! ActionDownloads::isLink($resource, $action);
         if ($own !== null && $own->isQueued) {
             $this->check->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
             if ($resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
