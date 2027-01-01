@@ -141,7 +141,7 @@ it("opens an option form from a relation manager's form", function () {
     expect(Tag::query()->count())->toBe(1);
 });
 
-it('keeps the stored Markdown of a field where it shows, and renders the entry of its column elsewhere', function () {
+it('renders the entry of a column with Markdown, beside the stored text of a field that shows', function () {
     app()->bind(IssueResource::class, fn () => new class extends IssueResource
     {
         public function form(Columns $issue): Form
@@ -161,7 +161,8 @@ it('keeps the stored Markdown of a field where it shows, and renders the entry o
     $option = getJson("/newsroom/forge/articles/{$article->id}/actions/move/fields/issue_id/option-form/{$issue->id}")->assertOk()->json('record');
     $viewed = getJson("/newsroom/forge/issues/{$issue->id}/record-view")->assertOk()->json('record');
 
-    expect($edited)->toMatchArray(['title' => 'Spring *fair*', 'note' => 'Print <em>twice</em>'])
-        ->and($option)->toMatchArray(['title' => 'Spring *fair*', 'note' => 'Print <em>twice</em>'])
-        ->and($viewed)->toMatchArray(['title' => 'Spring <em>fair</em>', 'note' => 'Print <em>twice</em>']);
+    expect($edited)->toMatchArray(['title' => 'Spring *fair*', 'note' => 'Print <em>twice</em>', '$html' => ['title' => 'Spring <em>fair</em>']])
+        ->and($option)->toMatchArray(['title' => 'Spring *fair*', 'note' => 'Print <em>twice</em>', '$html' => ['title' => 'Spring <em>fair</em>']])
+        ->and($viewed)->toMatchArray(['title' => 'Spring <em>fair</em>', 'note' => 'Print <em>twice</em>'])
+        ->and($viewed)->not->toHaveKey('$html');
 });

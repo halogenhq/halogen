@@ -162,8 +162,8 @@ type Submission = {
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
     const shown = keepLast(shownFields);
-    const drawn = keepLast((components: Component[], page?: Operation) =>
-        page ? entriesBesideFields(components, page) : entriesAsText(components),
+    const drawn = keepLast((components: Component[], page?: Operation, ...rendered: string[]) =>
+        page ? entriesBesideFields(components, page, rendered) : entriesAsText(components),
     );
     const fieldsOf = () => shown(options.components, options.operation);
 
@@ -1151,7 +1151,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const { components, operation, record, entryStatesOn, endpoint, t } = options;
         const { states, unsettled, values: submitted } = displayed();
         return {
-            components: drawn(components, entryStatesOn),
+            components: drawn(components, entryStatesOn, ...Object.keys(record?.$html ?? {})),
             operation,
             record,
             siblings: [],

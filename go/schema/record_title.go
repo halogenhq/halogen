@@ -12,6 +12,11 @@ const RecordTitle = "$title"
 // none and the translation driver fell back to another.
 const RecordLocales = "$locales"
 
+// RecordHTML is the key under which a record of a create or edit page carries
+// the HTML of each text entry beside a field of its name, by name. The record
+// holds the field's own value under the name.
+const RecordHTML = "$html"
+
 // RecordVersionKey is the key under which a record carries its [RecordVersion],
 // where its resource checks versions.
 const RecordVersionKey = "$version"

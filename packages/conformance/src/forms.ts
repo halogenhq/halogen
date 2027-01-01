@@ -204,6 +204,41 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(typed.querySelector('b')).toBeNull();
             });
 
+            it('with the HTML that the server rendered of a field beside the entry, and the text in the field', async () => {
+                const summary = { component: 'TextEntry', name: 'summary', label: 'As shown', html: true };
+                await form.show([text('summary', 'Summary'), summary], {
+                    record: { summary: 'Wash *cold*', $html: { summary: 'Wash <em>cold</em>' } },
+                });
+                const shown = await get('group', 'As shown');
+                await waitFor(() => expect(shown.querySelector('em')?.textContent).toBe('cold'));
+                expect(await value('Summary')).toBe('Wash *cold*');
+                expect(await form.saved()).toEqual({ summary: 'Wash *cold*' });
+            });
+
+            it("with the label of an item's entry, beside an entry of the same name", async () => {
+                const bio = { component: 'TextEntry', name: 'bio', label: 'Bio' };
+                const speakers = {
+                    component: 'Repeater',
+                    name: 'speakers',
+                    label: 'Speakers',
+                    required: false,
+                    default: [],
+                    columns: {},
+                    children: [text('name', 'Name'), { ...bio, label: 'About' }],
+                };
+                await form.show([bio, speakers], {
+                    record: {
+                        bio: 'Ada',
+                        speakers: [
+                            { name: 'Grace', bio: 'Admiral' },
+                            { name: 'Alan', bio: 'Runner' },
+                        ],
+                    },
+                });
+                expect(said(await get('group', 'Bio'))).toMatch(/Ada$/);
+                await waitFor(() => expect(screen.getAllByRole('group', { name: 'About' })).toHaveLength(2));
+            });
+
             it('as values on the View page', async () => {
                 const repeater = {
                     component: 'Repeater',

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::cell::{Cells, Refusal, boolean};
+use super::cell::{Cells, Refusal, boolean, pairs};
 use crate::ModelColumn;
 use crate::action::Input;
 use crate::dialog_options::{FromOptions, Options, Setting};
@@ -237,6 +237,9 @@ impl Column {
                 Value::String(cell)
             });
         }
+        if cells.holds_pairs(self.name) {
+            return Ok(pairs(&cell));
+        }
         if (self.decode)(Value::String("true".to_owned())).is_boolean() {
             return cells.read(self.name, &cell).map(|text| boolean(&text));
         }
@@ -289,6 +292,27 @@ mod tests {
         let column = ImportColumn::<Post>::new(Post::PUBLISHED).column;
         for (cell, expected) in [("live", json!(true)), ("Draft", json!(false)), ("no", json!(false))] {
             assert_eq!(column.value(cell, None, &cells), Ok(expected));
+        }
+    }
+
+    #[test]
+    fn a_key_value_field_reads_the_pairs_that_every_language_reads() {
+        let vectors = include_str!("../../../../conformance/vectors/imports.json");
+        let vectors: Value = serde_json::from_str(vectors).unwrap();
+        for case in vectors["pairs"].as_array().unwrap() {
+            let column = if case["field"]["reorderable"] == true {
+                ImportColumn::<Post>::new(Post::LINKS).column
+            } else {
+                ImportColumn::<Post>::new(Post::DETAILS).column
+            };
+            let mut field = case["field"].clone();
+            field["name"] = json!(column.name);
+            let cells = Cells::of(Form {
+                components: vec![serde_json::from_value(field).unwrap()],
+                ..Form::default()
+            });
+            let read = column.value(case["cell"].as_str().unwrap(), None, &cells);
+            assert_eq!(read, Ok(case["reads"].clone()), "{}", case["name"]);
         }
     }
 

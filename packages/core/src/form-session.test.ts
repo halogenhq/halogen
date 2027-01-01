@@ -423,6 +423,23 @@ describe('an entry with HTML', () => {
         expect(drawn(hidden, 'edit', entry({ html: true, ...hidden }))).toEqual(entry(hidden));
     });
 
+    it('keeps it beside a field of its name where the server rendered it', () => {
+        const components = [text('bio'), html];
+        const shown = (rendered: Record<string, string>) =>
+            open({ components, record: { ...record, $html: rendered }, entryStatesOn: 'edit' }).form().components;
+        expect(shown({ bio: 'Ada' })).toBe(components);
+        expect(shown({ title: 'Ada' })).toEqual([text('bio'), entry()]);
+    });
+
+    it('sends what the field holds, not what the entry shows', () => {
+        const { form } = open({
+            components: [text('bio'), html],
+            record: { bio: '*Ada*', $html: { bio: '<em>Ada</em>' } },
+            entryStatesOn: 'edit',
+        });
+        expect(form().submitted).toEqual({ bio: '*Ada*' });
+    });
+
     it('shows text in an item and in a related record, whatever the form holds', () => {
         const holding = (children: Component[]) =>
             [

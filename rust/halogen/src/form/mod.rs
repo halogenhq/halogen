@@ -986,7 +986,10 @@ mod tests {
                 None => ready(form.spec.guest_access()).unwrap(),
             };
             let record = ErasedRecord::new("posts", &Post);
-            let shown = form.spec.entry_states(Operation::Edit, &record, &Map::new(), &access);
+            let shown = ready(
+                form.spec
+                    .entry_states(Operation::Edit, &record, &Map::new(), &access, true),
+            );
             let mut values = object(json!({ "title": "Own", "fee": 300 }));
             access.unseen().leave_out_of(&mut values);
             (serde_json::to_value(shown.unwrap()).unwrap(), Value::Object(values))

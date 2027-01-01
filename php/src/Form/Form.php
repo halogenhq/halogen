@@ -174,23 +174,35 @@ final class Form
     }
 
     /**
-     * The names whose HTML the operation's page shows. A field that shows on create or edit keeps its own value, which
-     * the page saves, and the client shows the entry of its name as text.
+     * The HTML that the operation's page shows, of the states of its entries. A field that shows on create or edit keeps
+     * its own value, which the page saves, so the HTML of the entry of its name is under `$html`.
      *
      * @internal
      *
      * @param  list<Field>  $fields  Those that the user sees.
-     * @return list<string>
+     * @param  array<mixed>  $states
+     * @return array<mixed>
      */
-    public function rendered(Operation $operation, array $fields): array
+    public function rendered(Operation $operation, array $fields, array $states): array
     {
-        $entries = array_filter($this->entries(), fn (Entry $entry): bool => $entry->renderer($operation) !== null);
-        $shown = $operation === Operation::View ? [] : array_filter($fields, fn (Field $field): bool => $field->showsOn($operation));
+        $names = array_map(
+            fn (Entry $entry): string => $entry->name(),
+            array_filter($this->entries(), fn (Entry $entry): bool => $entry->renderer($operation) !== null),
+        );
+        $html = array_intersect_key($states, array_flip($names));
+        $beside = [];
+        foreach ($operation === Operation::View ? [] : $fields as $field) {
+            $name = $field->name();
+            if (! $field->showsOn($operation)) {
+                continue;
+            }
+            if (is_string($html[$name] ?? null) && ! $field->isTranslatable()) {
+                $beside[$name] = $html[$name];
+            }
+            unset($html[$name]);
+        }
 
-        return array_values(array_diff(
-            array_map(fn (Entry $entry): string => $entry->name(), $entries),
-            array_map(fn (Field $field): string => $field->name(), $shown),
-        ));
+        return $beside === [] ? $html : [...$html, '$html' => new Map($beside)];
     }
 
     /**

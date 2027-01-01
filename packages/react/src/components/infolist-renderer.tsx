@@ -72,6 +72,8 @@ type Context = {
     renderHeaderAction?: RenderSuffixAction;
     // Inside a card, a section is drawn flat rather than as a card of its own.
     nested?: boolean;
+    // Of a repeated item, such as `comments.0.`, which starts the ids of its entries.
+    idPrefix?: string;
     after?: ReactNode;
 };
 
@@ -167,6 +169,7 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        idPrefix={context.idPrefix}
                     />
                 </div>
             );
@@ -228,7 +231,8 @@ function Items({
                         fallback={fallbackLocale(context.values, component.name)}
                         renderSuffixAction={context.renderSuffixAction}
                         nested={context.nested}
-                        renderSchema={(children, columns, states, fits) => (
+                        idPrefix={context.idPrefix}
+                        renderSchema={(children, columns, states, index, fits) => (
                             <GridLayout columns={columns} fits={fits}>
                                 <Items
                                     components={children}
@@ -238,6 +242,7 @@ function Items({
                                         ...context,
                                         values: states.values,
                                         urls: states.urls,
+                                        idPrefix: `${context.idPrefix ?? ''}${component.name}.${index}.`,
                                         renderSuffixAction: undefined,
                                     }}
                                 />

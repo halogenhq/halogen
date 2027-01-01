@@ -165,7 +165,16 @@ export {
     backCrumb,
     countTone,
 } from './navigation';
-export { listUrl, recordUrl, breadcrumbItems, inCurrency, ownCurrency, peekUrl, createPageProps } from './record';
+export {
+    listUrl,
+    recordUrl,
+    breadcrumbItems,
+    entryValue,
+    inCurrency,
+    ownCurrency,
+    peekUrl,
+    createPageProps,
+} from './record';
 export { listOf, withList } from './record-navigation';
 export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';

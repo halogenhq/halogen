@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\TextEntry;
 use Halogen\Events\PageActionRan;
 use Halogen\Events\PageSaved;
 use Halogen\Form\Form;
@@ -54,7 +55,7 @@ it('shows widgets around the form to those who may see them', function () {
 /**
  * Binds a page of the settings that offers a tagline by the field of each operation, which names it.
  *
- * @param  Closure(Closure(string): Select): list<Select>  $taglines
+ * @param  Closure(Closure(string): Select): list<Select|TextInput|TextEntry>  $taglines
  */
 function settingsOf(?SettingsData $mounted, Closure $taglines): void
 {
@@ -62,7 +63,7 @@ function settingsOf(?SettingsData $mounted, Closure $taglines): void
     {
         protected string $data = SettingsData::class;
 
-        /** @param Closure(Closure(string): Select): list<Select> $taglines */
+        /** @param Closure(Closure(string): Select): list<Select|TextInput|TextEntry> $taglines */
         public function __construct(private readonly ?SettingsData $mounted, private readonly Closure $taglines) {}
 
         public function ability(): string
@@ -111,6 +112,19 @@ it('searches the field that a page shows, of two on one column, by whether it mo
     'nothing' => [null, 'Iron, at first'],
     'its data' => [new SettingsData('The Forge', 'iron'), 'Iron, since'],
 ]);
+
+it('renders an entry with Markdown beside the field that holds its text', function () {
+    $tagline = (new Columns(SettingsData::class))->tagline;
+    settingsOf(new SettingsData('The Forge', 'Written *well*'), fn (): array => [TextInput::make($tagline), TextEntry::make($tagline)->markdown()]);
+
+    actingAs(user('admin'));
+    expect(get('/studio/site/settings')->assertOk()->inertiaProps('record'))->toMatchArray(['tagline' => 'Written *well*', '$html' => ['tagline' => 'Written <em>well</em>']]);
+
+    Session::flush();
+    actingAs(user('editor', 'editor@example.com'));
+    $read = (array) get('/studio/site/settings')->assertOk()->inertiaProps('record');
+    expect($read)->toMatchArray(['tagline' => 'Written <em>well</em>'])->and($read)->not->toHaveKey('$html');
+});
 
 it('labels what a page holds by the field that it shows, of two on one column, by whether the user may save it', function (string $role, string $label) {
     settingsOf(new SettingsData('The Forge', 'iron'), fn (Closure $tagline): array => [$tagline('Iron, to change')->hiddenOn(Operation::View), $tagline('Iron, to read')->visibleOn(Operation::View)]);
