@@ -369,7 +369,7 @@ it('exports the entries that the page shows to those whom the panel lets', funct
     actingAs($ada);
     patch("/ledger/posts/{$post->id}", ['title' => '=1+1', 'fee' => '120', 'status' => 'in_review', 'published_at' => null])->assertSessionHasNoErrors();
     patch("/ledger/staff/{$ada->id}", ['name' => 'Ada Lovelace', 'password' => 'another-password'])->assertSessionHasNoErrors();
-    $time = now()->format('Y-m-d\TH:i:sp');
+    $time = logged()[0]->created_at->format('Y-m-d\TH:i:sp');
 
     expect(data_get(activity(), 'resource.table.exporter.columns.*.name'))->toBe(['time', 'actor', 'event', 'resource', 'record', 'record_key', 'field', 'before', 'after']);
     $of = ['User', 'Event', 'Resource', 'Record', 'Record ID', 'Field', 'Before', 'After'];
