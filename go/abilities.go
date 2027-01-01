@@ -310,7 +310,7 @@ func (p *panel) listAbilities() *abilityList {
 		subject: AbilitySubjectPanel, label: func(context.Context) string { return p.brandName },
 		declared: map[string]*ability.Declaration{}, reported: map[*ability.Declaration]bool{}, resourceOf: p.resourceOf,
 	}
-	list.add(p.access, p.activity.page)
+	list.add(p.access, p.activity.page, p.activity.export)
 	if p.accountDeletion != nil {
 		list.add(p.accountDeletion.ability)
 	}

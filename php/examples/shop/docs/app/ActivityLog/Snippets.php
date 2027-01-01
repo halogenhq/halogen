@@ -44,6 +44,18 @@ final class Snippets
         // #endregion resources/activity-log/4
     }
 
+    public static function export(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region resources/activity-log/export
+            ->activityLog()
+            ->activityLogPageFor('view-activity')
+            ->activityLogExportFor('export-activity');
+        // #endregion resources/activity-log/export
+    }
+
     public static function own(): Panel
     {
         return Panel::make('admin')

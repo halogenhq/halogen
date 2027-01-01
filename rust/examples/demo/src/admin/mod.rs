@@ -204,6 +204,7 @@ pub fn panel() -> Panel<User> {
         // The magazine keeps a year of it, which the schedule's `halogen:prune` holds to.
         .activity_log::<ActivityEntry>()
         .activity_log_page(ability!(AdminPolicy::view_activity))
+        .activity_log_export(ability!(AdminPolicy::export_activity))
         .activity_log_retention(1.year())
         // Staff let AI clients such as Claude Code work in the newsroom as them, with personal access tokens that
         // they create on their profile, read-only or narrowed to a few resources, for at most 90 days; an admin

@@ -134,6 +134,38 @@ pub mod expose_activity_page {
     //#endregion resources/activity-log/4
 }
 
+pub mod export_activity_page {
+    //#region resources/activity-log/export
+    use halogen::Panel;
+    use halogen_react::React;
+    use laravel::auth::policy;
+
+    use crate::models::{ActivityEntry, User};
+    use crate::policies::AdminPolicy;
+
+    pub struct ActivityPolicy;
+
+    #[policy]
+    impl ActivityPolicy {
+        pub fn view_activity(user: &User) -> bool {
+            user.is_admin()
+        }
+
+        pub fn export_activity(user: &User) -> bool {
+            user.is_admin()
+        }
+    }
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .activity_log::<ActivityEntry>()
+            .activity_log_page(ActivityPolicy::view_activity)
+            .activity_log_export(ActivityPolicy::export_activity)
+    }
+    //#endregion resources/activity-log/export
+}
+
 pub mod link_one_members_entries {
     //#region resources/activity-log/6
     use halogen::activity_log::ActivityUrl;

@@ -624,6 +624,21 @@ it('asks a tenant to pay for what is nested under a resource that it pays for', 
         ->and([$logged('forge'), $logged('anvil')])->toBe([['counted'], []]);
 });
 
+it("exports a tenant's entries from a panel that lets its readers", function () {
+    tenantPanel(fn (Panel $panel) => $panel->activityLog()->activityLogPageFor('open-admin')->activityLogExportFor('open-admin'));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    actingAs($editor = editor($forge, $anvil));
+    foreach ([[$forge, 'Spring'], [$anvil, 'Autumn']] as [$publication, $title]) {
+        app(ActivityLog::class)->record('counted', IssueResource::class, issue($publication, $title), $editor->id, $publication, 'desk');
+    }
+
+    $asked = ['query' => 'filter[resource][]=issues', 'columns' => ['record']];
+    $link = (string) postJson('/desk/forge/activity/exports', $asked, ['X-Inertia' => 'true'])->assertConflict()->headers->get('X-Inertia-Location');
+    expect(get($link)->assertOk()->streamedContent())->toBe("\u{FEFF}Record\r\nSpring\r\n");
+    $events = fn (string $in): mixed => data_get(wire(propsOf(get("/desk/{$in}/activity"), 'ActivityIndexProps')), 'records.data.*.event');
+    expect([$events('forge'), $events('anvil')])->toBe([['export_downloaded', 'counted'], ['counted']]);
+});
+
 it('leaves out a tenant whose key no host can name', function () {
     tenantPanel(fn (Panel $panel) => $panel->tenantDomain('{tenant}.press.test')->domain('press.test')->path('desk'));
     $audio = publication('Audio');

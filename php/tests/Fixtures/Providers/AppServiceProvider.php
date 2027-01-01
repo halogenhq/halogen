@@ -21,6 +21,7 @@ final class AppServiceProvider extends ServiceProvider
             File::ensureDirectoryExists("{$bootstrap}/cache");
             app()->useBootstrapPath($bootstrap);
         });
+        Gate::define('export-ledger', fn (User $user): bool => in_array($user->role, ['admin', 'owner'], true));
         Gate::define('see-stock', fn (User $user): bool => $user->role === 'admin');
         Gate::define('open-admin', fn (User $user): Response => $user->role === 'reader' ? Response::deny('Readers stay on the site.') : Response::allow());
     }

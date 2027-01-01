@@ -26,9 +26,10 @@ final readonly class ActivityProblems
                 $problems[] = "{$class}::isRestorable() puts back what the activity log keeps, and nothing logs the resource: call activityLog() on the panel.";
             }
         }
-        $ability = $panel->activityLog?->ability;
-        if ($ability !== null && ! $this->gate->has($ability)) {
-            $problems[] = "activityLogPageFor(): no gate has the ability [{$ability}].";
+        foreach (['activityLogPageFor' => $panel->activityLog?->ability, 'activityLogExportFor' => $panel->activityLog?->exportAbility] as $setter => $ability) {
+            if ($ability !== null && ! $this->gate->has($ability)) {
+                $problems[] = "{$setter}(): no gate has the ability [{$ability}].";
+            }
         }
 
         return $problems;
