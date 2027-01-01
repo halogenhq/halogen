@@ -205,7 +205,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 ### What an argument takes
 
 - **Words for a person** take `impl Into<Label>` in Rust or `T i18n.Words` in Go. Keep the label until the request resolves it. This applies to constructors as well as setters, including layout headings, tabs, descriptions, placeholders, hints, tooltips, prefixes, suffixes, validation messages, option groups, action and modal labels, chart datasets, stats and assistant suggestions. Markdown in helper text, hints and text slots takes `Text::markdown(label)` through `impl Into<form::Text>`, or `form.Markdown(label)` in Go.
-- **Words for the model** take `impl Into<String>` or `string`. This includes assistant `instructions` and a resource's or action tool's AI `description`. The assistant's own `description` is a label for the user.
+- **Words for the model** take `impl Into<String>` or `string`. This includes the `instructions` of the assistant and the MCP server and a resource's or action tool's AI `description`. The assistant's own `description` is a label for the user.
 - **Data and identities** such as option values, storage names, URLs, CSS lengths and formats stay strings. Keep the identity of a translated control stable across locales.
 - **Lengths of time** take `impl Into<laravel::time::ZonedDateTimeArithmetic>`, including a `Span` such as `30.days()` or a `std::time::Duration`, and `time.Duration` in Go. Use `code_expiry` and `CodeExpiry`, `retention` and `Retention`. Leave units out of names.
 - **Other units** belong in the argument too. `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`. `daily_token_budget` and `DailyTokenBudget` count tokens.

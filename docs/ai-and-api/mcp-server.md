@@ -86,6 +86,18 @@ The assistant inside your panel still builds its [screens](assistant-screens.md)
 
 ## Customizing the server
 
+### Explaining your business to the apps
+
+An app can read your orders, but it doesn't know what "running low" means in your store. To explain such things, use the :rust[`instructions`]:go[`Instructions`]:php[`instructions`] method:
+
+::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/instructions]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/mcp-server/admin/instructions.go#integrations/mcp-server/instructions]{meta='title="admin/server.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/instructions]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The server sends your text when an app connects, after Halogen's own sentences. Each app decides how its model uses it. Instructions guide the model, but they don't protect your data. To keep an app away from a field or an action, use [resource access](resource-access.md).
+
 ### Limiting how often apps may call
 
 By default, each user may make 120 calls per minute, and 30 of those may write or run an action. All of a user's apps share these limits. To change them, use the :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`] methods:
@@ -313,6 +325,7 @@ You may check all of this in a [test](../testing/plugins-and-apis.md).
 | Server | `Panel::mcp`, `Mcp::new` | `Panel.MCP`, `mcp.New` | `Panel::mcp`, `Mcp::make` | Adds the MCP server to the panel. |
 | Calls | `rate_limit` | `RateLimit` | `rateLimit` | Limits the calls of each user, 120 per minute by default. |
 | Writes | `write_rate_limit` | `WriteRateLimit` | `writeRateLimit` | Limits writes and actions, 30 per minute by default. |
+| Instructions | `instructions` | `Instructions` | `instructions` | Explains your business to the apps. |
 | Cards | `without_screens` | `WithoutScreens` | `withoutScreens` | Leaves out `show-screen`, the tool that draws a card in the chat. |
 | Websites | `allowed_origins` | `AllowedOrigins` | `allowedOrigins` | Accepts calls from the pages of other websites. |
 | Actions | `action` | `Action` | `action` | Opens an action of a page or the panel. |

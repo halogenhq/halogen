@@ -71,6 +71,9 @@ use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
 {
+    /** What the assistant and the staff's AI clients read of how the newsroom works. */
+    private const string WORKFLOW = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.";
+
     public function panel(): Panel
     {
         $renderer = ForgeRenderer::chosen();
@@ -137,13 +140,13 @@ final class AdminPanelProvider extends PanelProvider
             // A script on a colleague's machine has no metadata document.
             ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->api(Api::make())
-            ->mcp(Mcp::make()->action(PurgeCache::class))
+            ->mcp(Mcp::make()->instructions(self::WORKFLOW)->action(PurgeCache::class))
             // Staff ask it about the newsroom in their own words, and approve each write that it proposes. Without a provider, the
             // script answers its few questions, so local runs and CI need no key.
             ->assistant(Assistant::make()
                 ->providerUsing(fn (User $user): TextProvider => is_string($name = config('services.assistant.provider')) ? Ai::textProvider($name) : ScriptGateway::provider($user->role))
                 ->suggestionsUsing(fn (User $user): array => array_map(__(...), Script::read()->suggestions($user->role)))
-                ->instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.")
+                ->instructions(self::WORKFLOW)
                 ->widget(PostsPerWeek::class)
                 // A screen shows the fees to the staff who may read them, as the dashboard does.
                 ->widget(WriterFees::make()->visibleFor('viewFee', Post::class), DashboardFilters::class)

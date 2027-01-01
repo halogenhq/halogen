@@ -63,6 +63,7 @@ it('boots', function (Panel $panel) {
     fn (): Panel => Snippets::apiSettings(Snippets::api()),
     fn (): Panel => Snippets::mcp(),
     fn (): Panel => Snippets::mcpLimits(Snippets::mcp()),
+    fn (): Panel => Snippets::mcpInstructions(Snippets::mcp()),
     fn (): Panel => Snippets::mcpWithoutScreens(Snippets::mcp()),
     fn (): Panel => Snippets::mcpOrigins(Snippets::mcp()),
     fn (): Panel => Snippets::tokens(),

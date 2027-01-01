@@ -48,6 +48,15 @@ func (m *MCP) AllowedOrigins(origins ...string) *MCP {
 	return m
 }
 
+// Instructions sets what a client's model reads about the application as it
+// connects, after Halogen's own sentences, such as how an order ships. It
+// widens nothing that a call may do.
+func (m *MCP) Instructions(instructions string) *MCP {
+	m.settings.Instructions = instructions
+
+	return m
+}
+
 // RateLimit sets how many tools a user calls a minute, across their tokens and
 // clients, 120 unless set. A call over it is an error that says when
 // to try again.
