@@ -433,7 +433,7 @@ func TestTheDialogsOfAnExportAndAnImportNameTheChoicesThatTheirOptionsStartWith(
 		return []form.Component{form.NewSelect(&in.Timezone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels).Default("Europe/Berlin")}
 	}
 	tags := lister("tags", anyone).
-		Form(func(p *tag) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+		Form(func(p *tag) *form.Form { return form.New(form.NewTextInput(&p.Name).Required()) }).
 		Export(func(p *tag) *export.Exporter { return export.New(export.NewColumn(&p.Name)).Options(zone) }).
 		Import(func(p *tag) *imports.Importer { return imports.New(imports.NewColumn(&p.Name)).Options(zone) }).
 		IndexHeaderActions(action.NewImportAction(), action.NewExportAction())
