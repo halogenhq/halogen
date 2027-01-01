@@ -68,6 +68,7 @@ final class SetupTest extends TestCase
     private function boot(string $id, Redirects $plugin): void
     {
         $panel = Panel::make($id)->renderer(React::class)->accessFor('open-admin')->tenant(Publication::class)->resources([PostResource::class])->plugins([$plugin]);
+        // Each has the anonymous class's name, which Laravel registers once unless it is told to.
         app()->register(new class(app(), $panel) extends PanelProvider
         {
             public function __construct(mixed $app, private readonly Panel $panel)
@@ -79,6 +80,6 @@ final class SetupTest extends TestCase
             {
                 return $this->panel;
             }
-        });
+        }, force: true);
     }
 }
