@@ -523,9 +523,8 @@ async fn the_documents_page_lists_opens_emails_and_deletes_the_kept_files(app: A
         .equals("records.data.0.label", "Invoice")
         .equals("records.data.0.record", "1001");
     for (range, total) in [("today", 1), ("yesterday", 0)] {
-        panel
-            .index::<DocumentResource<Member>>()
-            .query([("filter[made_at]", range)])
+        let list = panel.index_url::<DocumentResource<Member>>();
+        app.get(format!("{list}?filter[made_at]={range}"))
             .acting_as(&bao())
             .await
             .assert_halogen()

@@ -591,7 +591,7 @@ async fn a_missing_page_is_kept_with_the_page_that_links_to_it(app: Application)
 #[laravel::test(app = create)]
 async fn a_minute_keeps_ten_missing_pages(app: Application) -> laravel::Result<()> {
     for page in 0..12 {
-        app.get(&format!("/nowhere-{page}")).await.assert_not_found();
+        app.get(format!("/nowhere-{page}")).await.assert_not_found();
     }
     app.assert_database_count("halogen_missing_pages", 10).await;
     app.travel(61.seconds());
