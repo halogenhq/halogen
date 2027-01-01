@@ -25,7 +25,7 @@ type shelf struct {
 	Books  []book `json:"books,omitzero" model:"has_many"`
 	Lent   []book `json:"lent,omitzero" model:"belongs_to_many"`
 	Pins   []pin  `json:"pins,omitzero" model:"has_many"`
-	Plaque *pin   `json:"pennant,omitzero" model:"has_one"`
+	Plaque *pin   `json:"plaque,omitzero" model:"has_one"`
 }
 
 // A loan is the join row that lends a book from a shelf.
@@ -72,15 +72,15 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 	pins := panels.NewRelationManager(func(s *shelf) *[]pin { return &s.Pins }).
 		RecordActions(action.NewDissociateAction())
 
-	pennant := panels.NewHasOneRelationManager(func(s *shelf) **pin { return &s.Plaque }).
+	plaque := panels.NewHasOneRelationManager(func(s *shelf) **pin { return &s.Plaque }).
 		RecordActions(action.NewDetachAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf, pins, pennant), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf, pins, plaque), books()))
 	for _, want := range []string{
 		"its attach action links through a join table, which the books relation, a has_many, has none of: use action.NewAssociateAction",
 		"its detach action links through a join table, which the books relation, a has_many, has none of: use action.NewDissociateAction",
 		"it can't dissociate a record: its foreign key shelf_id holds no NULL",
-		"its detach action links through a join table, which the pennant relation, a has_one, has none of: use action.NewDissociateAction",
+		"its detach action links through a join table, which the plaque relation, a has_one, has none of: use action.NewDissociateAction",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
