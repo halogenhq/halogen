@@ -19,6 +19,8 @@ import (
 type Access struct {
 	hidden   map[string]bool
 	readOnly map[string]bool
+	// leftOut are the columns that only a write of the others locks, whose values the conditions still read.
+	leftOut map[string]bool
 	// A JSON list is written whole, so one with an item's field that the user may not see or change is read-only.
 	items map[string]Access
 	// confirmed are the columns hidden because they ask for a password that the panel doesn't take of the user.

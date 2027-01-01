@@ -41,6 +41,8 @@ func (c Conditions) state(values map[string]any) (hidden, required, disabled boo
 type States struct {
 	excluded map[string]bool
 	required map[string]bool
+	// leftOut are the columns that the write leaves out, which the conditions read.
+	leftOut map[string]bool
 }
 
 // ResolveStates evaluates the conditions of inputs over values, the
@@ -48,7 +50,8 @@ type States struct {
 // operation, or that access locks, submits nothing, and so does one whose
 // input an expression hides, unless it is dehydrated when hidden, or
 // disables, which can change the other inputs' expressions, so this repeats
-// until no input's state changes, as the browser does before it submits.
+// until no input's state changes, as the browser does before it submits. One
+// that access leaves out submits nothing either, and the conditions read it.
 // Expressions that read one another in a cycle may never settle: when a
 // round per input, and one more, leave some input's state still changing,
 // ResolveStates returns the columns whose state the last round changed, in
@@ -58,11 +61,11 @@ func ResolveStates(all []Input, values map[string]any, operation schema.Operatio
 	locked := map[string]bool{}
 	for _, input := range all {
 		if !slices.ContainsFunc(inputs, func(writes Input) bool { return writes.Field.Column == input.Field.Column }) ||
-			access.IsLocked(input.Field.Column) {
+			access.IsLocked(input.Field.Column) && !access.leftOut[input.Field.Column] {
 			locked[input.Field.Column] = true
 		}
 	}
-	states := States{excluded: maps.Clone(locked), required: map[string]bool{}}
+	states := States{excluded: maps.Clone(locked), required: map[string]bool{}, leftOut: access.leftOut}
 	if !slices.ContainsFunc(inputs, func(input Input) bool { return input.Conditions.isSet() }) {
 		return states, nil, true
 	}
@@ -119,7 +122,7 @@ func ResolveStates(all []Input, values map[string]any, operation schema.Operatio
 // IsExcluded reports whether the input of column submits nothing, so that
 // it is neither validated nor written.
 func (s States) IsExcluded(column string) bool {
-	return s.excluded[column]
+	return s.excluded[column] || s.leftOut[column]
 }
 
 // IsRequired reports whether the input's required-when expression holds.

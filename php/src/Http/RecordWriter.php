@@ -214,7 +214,7 @@ final readonly class RecordWriter
                 try {
                     $cell->validate($fields, $values);
                     $attributes = $read();
-                    $cell->refuse($record, $attributes);
+                    $cell->refuse($record, $values, $attributes);
                 } catch (ValidationException $invalid) {
                 }
             }
