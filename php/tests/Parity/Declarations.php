@@ -486,7 +486,7 @@ final class Declarations
                     TextInput::make($post->fee)->nullable()->moneyMask()->prefix('$'),
                     TextInput::make($post->slug)->mask('99-aaaa'),
                     TextInput::make($post->category)->nullable()->datalist('Rust', 'Laravel')->autocapitalize(Autocapitalize::Words),
-                    TextInput::make($post->title)->copyable(),
+                    TextInput::make($post->title)->copyable()->mergeTags(['first_name' => 'First name']),
                 ]),
                 Form::make([
                     Toggle::make($post->sponsored)->accepted(),

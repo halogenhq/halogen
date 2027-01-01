@@ -7,5 +7,5 @@
 </script>
 
 <div class={cn('flex text-sm', NARROW_VALUES)}>
-    <ImageValue format={component} {value} size={128} placeholder={component.placeholder} />
+    <ImageValue format={component} {value} size={128} captions placeholder={component.placeholder} />
 </div>

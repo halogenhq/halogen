@@ -80,9 +80,14 @@ async fn a_code_passes_once_and_an_older_one_never(app: Application) -> laravel:
             .await
             .assert_invalid(&["code"]);
     }
-    assert_security_event::<SecondFactorFailed>(&events, |event| {
-        event.panel == "/admin" && event.actor == json!(editor.id) && event.factor == "app"
-    });
+    for repeated in [false, true] {
+        assert_security_event::<SecondFactorFailed>(&events, |event| {
+            event.panel == "/admin"
+                && event.actor == json!(editor.id)
+                && event.factor == "app"
+                && event.repeated == repeated
+        });
+    }
     // The next period's code passes, once the clock reaches it or a period before.
     answer(&app, &login, json!({ "provider": "app", "code": code_at(&editor, 30) }))
         .await

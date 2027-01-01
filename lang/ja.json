@@ -57,6 +57,12 @@
     ":count files added": {
         "other": "ファイルを:count件追加しました"
     },
+    ":count items added to :label": {
+        "other": ":labelに:count件の項目を追加しました"
+    },
+    ":count items removed from :label": {
+        "other": ":labelから:count件の項目を削除しました"
+    },
     ":count messages": {
         "other": "メッセージ:count件"
     },
@@ -179,6 +185,8 @@
     ":name via the API": ":name（API経由）",
     ":name via the assistant": ":name（アシスタント経由）",
     ":name, :current of :total": ":name、:current / :total",
+    ":name, by :impersonator": ":name（:impersonatorが操作）",
+    ":name, by another user": ":name（別のユーザーが操作）",
     ":names weren't notified, because they can't see this": {
         "other": ":namesには、これを閲覧する権限がないため通知されませんでした"
     },
@@ -211,8 +219,9 @@
     ":type Tags": ":typeタグ",
     ":type tags": ":typeタグ",
     ":value of :max": ":value / :max",
+    ":width by :height pixels": "幅:widthピクセル、高さ:heightピクセル",
+    ":width by :height pixels, :x from the left and :y from the top": "幅:widthピクセル、高さ:heightピクセル、左から:x、上から:y",
     "`:language` isn't a language tag, such as `en` or `pt-BR`.": "`:language`は、`en`や`pt-BR`のような言語タグではありません。",
-    "A field creates the tags, and the page renames them.": "タグはフォームの項目で作成し、このページで名前を変更します。",
     "A flag shows here once the application defines it.": "アプリケーションで定義すると、フラグがここに表示されます。",
     "a former user": "以前のユーザー",
     "A job comes here once it has used up its tries.": "試行回数を使い切ったジョブがここに表示されます。",
@@ -416,6 +425,7 @@
     "Close": "閉じる",
     "Code": "コード",
     "Code block": "コードブロック",
+    "Collapse all": "すべて折りたたむ",
     "Collapse the section": "セクションを折りたたむ",
     "Collapsible section": "折りたたみセクション",
     "Collection": "コレクション",
@@ -491,6 +501,7 @@
     "Crop": "切り抜き範囲",
     "Crop :label": ":labelを切り抜く",
     "Crop :name": ":nameを切り抜く",
+    "crop area": "切り抜き範囲",
     "Cropped": "切り抜き済み",
     "Cropping :label": ":labelを切り抜き中",
     "CSV or Excel (.xlsx), up to :max rows": "CSVまたはExcel（.xlsx）、最大:max行",
@@ -639,6 +650,7 @@
     "Everything you can open": "自分が開けるものすべて",
     "Everywhere": "すべてのページ",
     "Expand": "展開",
+    "Expand all": "すべて展開",
     "Expand the section": "セクションを展開",
     "Expired": "期限切れ",
     "Expires :date": "有効期限：:date",
@@ -654,6 +666,7 @@
     "failed job": "失敗したジョブ",
     "Failed jobs": "失敗したジョブ",
     "failed jobs": "失敗したジョブ",
+    "Failed the second step of a login": "ログインの2段階目の認証に失敗しました",
     "Failing": "異常あり",
     "feature flag": "機能フラグ",
     "Feature flags": "機能フラグ",
@@ -864,6 +877,7 @@
     "Log out your other devices?": "ほかのデバイスからログアウトしますか？",
     "Logged in": "ログインしました",
     "Logged out": "ログアウトしました",
+    "Logged out at the time limit of their login": "セッションの制限時間に達したためログアウトしました",
     "Logged out because they weren't active": "操作がなかったためログアウトしました",
     "Logged out their other devices": "ほかのデバイスからログアウトしました",
     "Login cancelled": "ログインをキャンセルしました",
@@ -1216,6 +1230,7 @@
     "Reset their password": "パスワードをリセットしました",
     "Reset this dashboard?": "このダッシュボードをリセットしますか？",
     "Reset your password": "パスワードをリセット",
+    "resize handle": "サイズ変更ハンドル",
     "Resize the side panel": "サイドパネルの幅を変更",
     "Resource": "リソース",
     "Restore": "復元",
@@ -1258,6 +1273,7 @@
     "Running in the background": "バックグラウンドで実行中",
     "Runs": "スケジュール",
     "Save": "保存",
+    "Save a cell and go to the one below or above": "セルを保存して下または上のセルに移動",
     "Save a copy": "コピーを保存",
     "Save a copy of :name": ":nameのコピーを保存",
     "Save a copy…": "コピーを保存…",
@@ -1432,6 +1448,7 @@
     "The :attribute field and :other must be different.": ":attributeと:otherには異なる値を指定してください。",
     "The :attribute field can't be worked out. Tell an admin.": ":attributeの状態を判定できません。管理者に連絡してください。",
     "The :attribute field confirmation does not match.": ":attributeと確認用の入力が一致しません。",
+    "The :attribute field doesn't take the merge tag :tag.": ":attributeには差し込みタグ:tagを使用できません。",
     "The :attribute field doesn't take phone numbers from this country.": ":attributeにはこの国の電話番号を使用できません。",
     "The :attribute field format is invalid.": ":attributeの形式が正しくありません。",
     "The :attribute field has a duplicate value.": ":attributeの値が重複しています。",
@@ -1635,6 +1652,7 @@
     "The notifications couldn't be updated. Try again.": "通知を更新できませんでした。もう一度お試しください。",
     "The oldest backup is too recent.": "最も古いバックアップが新しすぎます。",
     "The oldest was queued :oldest.": "最も古いジョブは:oldestにキューに入りました。",
+    "The page changes a tag's names alone.": "このページで変更できるのはタグの名前だけです。",
     "The page couldn't load. Check your connection and try again.": "ページを読み込めませんでした。接続を確認して、もう一度お試しください。",
     "The page expired, so nothing was saved. Try again.": "ページの有効期限が切れたため、何も保存されませんでした。もう一度お試しください。",
     "The panel couldn't read the app's details at :host. Ask the people who make the app.": ":hostにあるアプリの情報を読み取れませんでした。アプリの提供元に問い合わせてください。",
@@ -1660,6 +1678,7 @@
     "The selected :attribute is invalid.": "選択された:attributeは正しくありません。",
     "The selected record is invalid.": "選択されたレコードは正しくありません。",
     "The server didn't answer. Check whether it was saved before you try again.": "サーバーから応答がありませんでした。保存されたかどうかを確認してから、もう一度お試しください。",
+    "The server didn't answer. Try again in a moment.": "サーバーから応答がありませんでした。しばらくしてからもう一度お試しください。",
     "The setup key didn't load. Try again.": "セットアップキーを読み込めませんでした。もう一度お試しください。",
     "The token couldn't be created. Try again.": "トークンを作成できませんでした。もう一度お試しください。",
     "The user stopped it": "ユーザーが停止しました",
@@ -1703,6 +1722,7 @@
     "This page": "このページ",
     "This page didn't load": "ページを読み込めませんでした",
     "This page is hidden from you.": "このページは、現在のユーザーには表示されません。",
+    "This page is out of date, so nothing was changed. Reload it and try again.": "このページは最新ではないため、何も変更されませんでした。再読み込みして、もう一度お試しください。",
     "This page stopped working": "ページが動作を停止しました",
     "This part didn't load. Check your connection and try again.": "この部分を読み込めませんでした。接続を確認して、もう一度お試しください。",
     "This part didn't load. Reload the page.": "この部分を読み込めませんでした。ページを再読み込みしてください。",
@@ -1905,6 +1925,7 @@
     "You were logged out because you weren't active for :count minutes.": {
         "other": ":count分間操作がなかったため、ログアウトしました。"
     },
+    "You were logged out because your login reached its time limit.": "セッションの制限時間に達したため、ログアウトしました。",
     "You'll be logged out everywhere, and your access tokens and passkeys stop working. This can't be undone.": "すべてのデバイスからログアウトし、アクセストークンとパスキーは使用できなくなります。この操作は元に戻せません。",
     "You'll be logged out in :count seconds.": {
         "other": ":count秒後にログアウトします。"
@@ -1928,6 +1949,7 @@
     "Your login code": "ログインコード",
     "Your login details are wrong. Check them and try again.": "ログイン情報が正しくありません。確認して、もう一度お試しください。",
     "Your login has expired. Log in again.": "ログインの有効期限が切れました。もう一度ログインしてください。",
+    "Your login is about to end": "まもなくセッションが終了します",
     "Your other devices were logged out": "ほかのデバイスからログアウトしました",
     "Your password has been reset. You can log in with it now.": "パスワードをリセットしました。新しいパスワードでログインできます。",
     "Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password.": "パスワードは正しいものの、管理画面のアクセスルールによって拒否されました。デバッグモード以外では、パスワードの誤りとして表示されます。",

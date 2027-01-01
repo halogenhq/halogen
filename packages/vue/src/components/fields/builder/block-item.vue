@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type Builder, type BuilderBlock, type FormValues, errorId } from '@halogenhq/core';
-import type { ListAbilities, ListEdits } from '@halogenhq/core/list-fields';
+import type { Fold, ListAbilities, ListEdits } from '@halogenhq/core/list-fields';
 import { PencilIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import ItemButton from '@/components/fields/item-button.vue';
@@ -26,6 +26,7 @@ const { component, context, block, id, index, editing } = defineProps<{
     // Those of the list's handles, in a list that reorders.
     instructions?: string;
     collapsed: boolean;
+    fold?: Fold;
     // Shows the block's form rather than its preview.
     editing: boolean;
     editable: boolean;
@@ -58,6 +59,7 @@ const inner = useItemContext(
         :heading="heading"
         :collapsible="!!component.collapsible"
         :collapsed="collapsed"
+        :fold="fold"
         :invalid="invalid"
         :error="error"
         :error-id="errorId(id)"

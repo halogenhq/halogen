@@ -30,17 +30,14 @@ func (NewSubscribers) Heading(ctx context.Context, _ *widgets.Context[models.Use
 	return lang.Get(ctx, "New subscribers")
 }
 
-// Content counts the readers per day, over the trend's own days unless the
-// filters set some.
+// Content counts the readers per day.
 func (w NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
-	days := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed).Per(schema.IntervalDay).
+	from, to := c.Filters().Days(ctx)
+	trend, err := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed).Per(schema.IntervalDay).Between(from, to).
 		URLFunc(func(_ context.Context, day string) (*widgets.ListURL[models.Subscriber], error) {
 			return widgets.NewListURL(w.Subscribers).Filter(subscribed, day), nil
-		})
-	if filters := c.Filters(); filters.From != nil || filters.To != nil {
-		days = days.Between(filters.Days(ctx))
-	}
-	trend, err := days.Count(ctx)
+		}).
+		Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +125,24 @@ func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[mod
 	}
 
 	return widgets.NewPieChart().Partition(lang.Get(ctx, "Subscribers"), groups), nil
+}
+
+// SignUps is above the subscribers list: the readers who subscribed in the
+// last 30 days against the 30 before them, or in the days, the month or the
+// quarter so far that the community team reports to a sponsor.
+type SignUps struct{}
+
+// Content counts the readers who confirmed their subscription.
+func (SignUps) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
+	readers := c.Scope(model.Query[models.Subscriber]()).WhereEq("status", models.SubscriberStatusSubscribed)
+	stat, err := widgets.NewStatAggregate(readers).ComparePrevious(subscribed, 30).
+		Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeDays(90), schema.StatRangeMonthToDate, schema.StatRangeQuarterToDate).
+		Label("New subscribers").Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(stat.Icon(schema.IconUsers)), nil
 }
 
 // IssueReach is how a sent issue does above its page: the readers whom its

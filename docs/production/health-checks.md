@@ -381,10 +381,12 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `LoggedIn` | A user logs in. `remembered` is true when a cookie from an earlier login let them in without a password. |
 | `LoggedOut` | A user logs out. |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout). |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime). |
 | `PasswordResetRequested`, `PasswordReset` | Somebody asks for a reset link, or uses it. The first is sent even if no account has the address. |
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
 | `ImportStarted`, `ImportEnded` | An import starts, or ends with its count of written and refused rows. |
+| `AiToolCalled` | An AI app or the assistant calls a [tool](../ai-and-api/mcp-server.md#following-what-apps-do). |
 :::
 
 :::go
@@ -396,10 +398,12 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `LoggedIn` | A user logs in. `Remembered` is true when a cookie from an earlier login let them in without a password. |
 | `LoggedOut` | A user logs out. |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout). |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime). |
 | `PasswordResetRequested`, `PasswordReset` | Somebody asks for a reset link, or uses it. The first is sent even if no account has the address. |
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
 | `ImportStarted`, `ImportEnded` | An import starts, or ends with its count of written and refused rows. |
+| `AIToolCalled` | An AI app or the assistant calls a [tool](../ai-and-api/mcp-server.md#following-what-apps-do). |
 :::
 
 :::php
@@ -409,12 +413,14 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `Lockout` | Too many attempts stopped a login. |
 | `Login`, `Logout` | A user logs in or out. |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout). |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime). |
 | `PasswordResetLinkSent`, `PasswordReset` | Somebody asks for a reset link, or uses it. The first is sent only if an account has the address. |
 | `SecondFactorFailed` | Somebody knows a password but gives a wrong code or passkey. |
 | `PasswordConfirmationFailed` | A user gives a wrong password where a page asks for it again. |
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
 | `ImportStarted`, `ImportEnded` | An import starts, or ends with its count of written and refused rows. |
+| `AiToolCalled` | An AI app or the assistant calls a [tool](../ai-and-api/mcp-server.md#following-what-apps-do). |
 
 The events of the first four rows are Laravel's own, in `Illuminate\Auth\Events`. The others are in `Halogen\Events`.
 :::

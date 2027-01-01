@@ -167,6 +167,7 @@ fn is_special_use_v6(ip: Ipv6Addr) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use laravel::Application;
     use laravel::http::client::Client;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
@@ -242,8 +243,14 @@ mod tests {
         }
     }
 
-    #[laravel::test]
-    async fn a_request_reaches_a_private_host_only_when_it_is_allowed() {
+    fn application() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_request_reaches_a_private_host_only_when_it_is_allowed(_app: Application) {
         let server = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let url = format!("http://localhost:{}", server.local_addr().unwrap().port());
         tokio::spawn(async move {

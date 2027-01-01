@@ -19,10 +19,38 @@ use crate::models::{
     Category, CategoryPolicy, Comment, PostPolicy, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User,
 };
 
-/// What the dashboards' widgets count, from the query string, as `filters[from]=2026-11-01`: the
-/// days, and on the home dashboard the section.
+/// The days up to today that the home dashboard covers. The browser keeps its name, so that the same
+/// choice covers other days the next morning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions)]
+#[serde(rename_all = "snake_case")]
+pub enum Period {
+    /// Today and the 6 days before.
+    #[label("Last 7 days")]
+    Week,
+    /// Today and the 29 days before.
+    #[label("Last 30 days")]
+    Month,
+    /// Today and the 89 days before.
+    #[label("Last 90 days")]
+    Quarter,
+}
+
+impl Period {
+    const fn days(self) -> i64 {
+        match self {
+            Self::Week => 7,
+            Self::Month => 30,
+            Self::Quarter => 90,
+        }
+    }
+}
+
+/// What the dashboards' widgets count, from the query string, as `filters[period]=week`: on the home
+/// dashboard a period and the section, and on the audience's the days.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct DashboardFilters {
+    /// The days up to today: the last 30, unless set.
+    pub period: Option<Period>,
     /// The first day: 29 days before the last, unless set.
     pub from: Option<civil::Date>,
     /// The last day: today in the reader's time zone, unless set.
@@ -39,9 +67,14 @@ impl DashboardFilters {
             .unwrap_or_else(|| laravel::now().with_time_zone(timezone()).date());
         let from = match self.from {
             Some(from) => from.min(to),
-            None => to.checked_sub(29.days())?,
+            None => to.checked_sub((self.period.map_or(30, Period::days) - 1).days())?,
         };
         Ok((from, to))
+    }
+
+    /// Whether the filters name any days.
+    pub const fn has_days(&self) -> bool {
+        self.period.is_some() || self.from.is_some() || self.to.is_some()
     }
 }
 
@@ -69,13 +102,13 @@ impl PanelPage for AdminDashboard {
 impl Dashboard for AdminDashboard {
     type Filters = DashboardFilters;
 
-    // The editor-in-chief looks at the same days and section each morning, from wherever they open the panel.
+    // The editor-in-chief looks at the same period and section each morning, from wherever they open the panel.
     const SHOULD_PERSIST_FILTERS: bool = true;
 
-    /// The days, and the section whose posts the chart counts by subsection, among those the user may list.
+    /// The period, and the section whose posts the chart counts by subsection, among those the user may list.
     fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
         form.columns(2).components((
-            days(),
+            Select::new(DashboardFilters::period).enum_options().label("Period"),
             Select::relationship(DashboardFilters::category_id, Category::name)
                 .label("Section")
                 .placeholder("Every section")

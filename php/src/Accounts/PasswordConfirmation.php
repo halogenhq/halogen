@@ -41,7 +41,7 @@ final readonly class PasswordConfirmation
 
     public function isRecent(Request $request): bool
     {
-        return $this->isWithinTimeout($request, self::CONFIRMED) || $this->hasNothingToShow() && $this->isWithinTimeout($request, self::LOGGED_IN);
+        return $this->isWithinTimeout($request, self::CONFIRMED) || $this->hasNothingToShow() && $this->isWithinTimeout($request, self::loggedIn($this->panel->guard));
     }
 
     /**
@@ -52,7 +52,7 @@ final readonly class PasswordConfirmation
     {
         $user = Auth::user();
 
-        return $user !== null && ($this->isRecent($request) || $this->factors->awaitsSetUp($user) && $this->isWithinTimeout($request, self::LOGGED_IN));
+        return $user !== null && ($this->isRecent($request) || $this->factors->awaitsSetUp($user) && $this->isWithinTimeout($request, self::loggedIn($this->panel->guard)));
     }
 
     /** Whether the panel takes the user's password. One without a password login takes nobody's, even where the model has one. */
@@ -93,15 +93,21 @@ final readonly class PasswordConfirmation
 
     public static function recordLogin(Request $request, string $guard, mixed $id): void
     {
-        self::record($request, self::LOGGED_IN, $guard, $id);
+        self::record($request, self::loggedIn($guard), $guard, $id);
     }
 
     /** Null for a user whom a "Remember me" cookie logged in. */
     public static function loggedInAt(Request $request, string $guard, mixed $id): ?int
     {
-        $login = $request->session()->get(self::LOGGED_IN);
+        $login = $request->session()->get(self::loggedIn($guard));
 
         return is_array($login) && ($login['user'] ?? null) === self::user($guard, $id) && is_int($login['at'] ?? null) ? $login['at'] : null;
+    }
+
+    // A login on another guard leaves this one's in place.
+    private static function loggedIn(string $guard): string
+    {
+        return self::LOGGED_IN.".{$guard}";
     }
 
     private static function record(Request $request, string $key, string $guard, mixed $id): void

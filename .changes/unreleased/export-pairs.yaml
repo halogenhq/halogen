@@ -1,0 +1,3 @@
+kind: Fixed
+body: An export writes the ordered pairs of a key-value field as JSON, so the file imports back.
+time: 2027-01-01T20:50:00+07:00

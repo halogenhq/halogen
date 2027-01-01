@@ -420,7 +420,7 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			if err != nil || e.rules == nil {
 				return source, err
 			}
-			return richtext.ReplaceNodes(ctx, source, e.rules, nil)
+			return richtext.ReplaceNodes(ctx, source, e.rules, richtext.MergeTagValues{})
 		}
 	}
 

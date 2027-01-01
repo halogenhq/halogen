@@ -189,9 +189,10 @@ mod tests {
     use super::testing::assert_takes;
     use super::*;
     use crate::action::{Input, InputField};
+    use crate::custom::CustomField;
     use crate::form::{
-        DateTimePicker, FieldAccess, FileUpload, Form, FormComponent, FormValue, Hidden, Operation, Repeater, Select,
-        Slider, TextInput,
+        DateTimePicker, FieldAccess, FileRules, FileUpload, Form, FormComponent, FormValue, Hidden, Operation,
+        Repeater, Select, Slider, TextInput,
     };
     use crate::model_column::ModelColumn;
     use crate::model_column::fixtures::{Post, User};
@@ -481,6 +482,25 @@ mod tests {
             edit.get("properties").unwrap().get("price").is_some(),
             "the edit page shows the price"
         );
+    }
+
+    struct ScanInput;
+
+    impl CustomField for ScanInput {
+        const COMPONENT: &'static str = "ScanInput";
+        type Props = ();
+        type Value = String;
+    }
+
+    #[test]
+    fn a_custom_fields_upload_is_no_input_of_a_client() {
+        let scan = || ScanInput::new(Post::TITLE, ()).uploads(FileRules::new());
+        let access = FieldAccess::default();
+        let form: Form<Post> = Form::new().components((scan().required(),));
+        let schema = form.json_schema(Operation::Create, &access);
+        assert_eq!(schema.get("properties"), Some(&json!({})));
+        assert!(form.spec.requires_file(&access));
+        assert!(!Form::<Post>::new().components((scan(),)).spec.requires_file(&access));
     }
 
     #[derive(Debug, Serialize, Deserialize)]

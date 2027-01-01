@@ -10,6 +10,7 @@ use Halogen\Collaboration\Document;
 use Halogen\Collaboration\Documents;
 use Halogen\Collaboration\DraftFiles;
 use Halogen\Events\FilesNotDeleted;
+use Halogen\Form\CustomField;
 use Halogen\Form\Field;
 use Halogen\Form\FieldAt;
 use Halogen\Form\FileUpload;
@@ -53,6 +54,7 @@ final readonly class FileSaves
         private Documents $documents,
         private DraftFiles $drafts,
         private PanelDefinition $panel,
+        private ModalUploads $modal,
     ) {}
 
     /**
@@ -202,9 +204,13 @@ final readonly class FileSaves
         });
         try {
             $held = $this->namesHeld($fields, null);
-            $result = $run(FormTree::map($fields, $values, function (FieldAt $at) use ($resource, $action, $held, &$stored, &$taken): array {
+            $named = FormTree::map($fields, $values, function (FieldAt $at) use ($resource, $action, $held, &$stored, &$taken): array {
                 return $this->take($resource, $at, $held[$at->place] ?? [], $action, $stored, $taken)[0];
-            }));
+            });
+            $handed = array_filter(iterator_to_array(FormTree::declared($fields)), fn (Field $field): bool => $field instanceof CustomField && $field->takesFiles());
+            $result = $handed === [] ? $run($named) : $this->modal->during(function (string $token) use ($resource, $action, $handed, $values, &$taken): WaitingUpload {
+                return $taken[$token] = $this->handed($resource, $action, $handed, $values, $token);
+            }, fn (): mixed => $run($named));
         } catch (Throwable $failure) {
             if ($transaction === null) {
                 self::discard($stored);
@@ -215,6 +221,29 @@ final readonly class FileSaves
         $transaction === null ? self::release($taken) : $transaction->afterCommit(fn () => self::release($taken));
 
         return $result;
+    }
+
+    /**
+     * The upload of a modal's custom field, which the action stores itself.
+     *
+     * @param  Resource<*>  $resource
+     * @param  non-empty-array<string, CustomField>  $fields  By their places.
+     * @param  array<string, mixed>  $values  What the modal submitted.
+     *
+     * @throws ValidationException
+     */
+    private function handed(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $values, string $token): WaitingUpload
+    {
+        foreach ($fields as $place => $field) {
+            $upload = $this->uploads->waiting($token, Uploads::target($resource->path(), $place, $action));
+            if ($upload !== null && ! $this->validator->make(['file' => $upload->file()], ['file' => ['bail', ...$field->fileRules()]])->fails()) {
+                return $upload;
+            }
+        }
+        $top = fn (string $place): string => explode('.', $place)[0];
+        $place = array_find_key($fields, fn (CustomField $field, string $place): bool => str_contains(json_encode($values[$top($place)] ?? null, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), $token)) ?? array_key_first($fields);
+
+        throw ValidationException::withMessages([$top($place) => $this->refusal($fields[$place])]);
     }
 
     /**

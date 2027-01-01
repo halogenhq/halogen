@@ -639,6 +639,21 @@ final class Panel
     }
 
     /**
+     * Logs out a user whose login has lasted for so long, whatever they do. The panel warns them a minute before, and doesn't
+     * offer "Remember me".
+     */
+    public function loginLifetime(int $seconds): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        if ($seconds < 120) {
+            throw new InvalidArgumentException('loginLifetime() takes at least 120 seconds, since the panel warns the user a minute before.');
+        }
+        $this->accounts['lifetimeSeconds'] = $seconds;
+
+        return $this;
+    }
+
+    /**
      * Leaves the devices that a user is logged in on out of the profile, such as for an account that several people share: each
      * would see the others' addresses, and could log them out.
      */
@@ -1553,6 +1568,17 @@ final class Panel
             $this->plugins->hostSets('contentSecurityPolicy(Directive::FrameAncestors)');
         }
         $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allow($directive, $sources);
+
+        return $this;
+    }
+
+    /**
+     * Allows the addresses that serve the files of a disk to the panel's images, audio and video: its public URL's and, for a
+     * private bucket, the one that signs its temporary URLs. A local disk needs no call, since the application serves its files.
+     */
+    public function contentSecurityPolicyDisk(string $disk): self
+    {
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allowDisk($disk);
 
         return $this;
     }

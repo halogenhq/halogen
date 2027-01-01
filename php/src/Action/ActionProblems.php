@@ -175,7 +175,9 @@ final readonly class ActionProblems
             if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensTable) && ! $resource instanceof PageResource) {
                 $this->check->problems[] = "{$at}: [{$field->name()}] opens a table of its options, which only a field of a resource's form or of a relation manager's does. Drop tableSelect().";
             }
+            $this->check->isOfAction = true;
             $this->check->fields->input($resource, "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]", $action->own()->input ?? NoInput::class, $action->fields, $field);
+            $this->check->isOfAction = false;
         }
         foreach ($action->footers as $footer) {
             $this->action($resource, "{$at}: [{$footer->name}]", $footer, $footer->kind === ActionKind::Record);

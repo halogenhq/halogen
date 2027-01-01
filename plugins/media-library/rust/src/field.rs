@@ -245,7 +245,11 @@ impl From<MediaItem> for NamedImage {
             MediaItem::New(media) => (media.name, None),
             MediaItem::Existing(media) => (media.name, None),
         };
-        Self { name, url }
+        Self {
+            name,
+            url,
+            ..Self::default()
+        }
     }
 }
 

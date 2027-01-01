@@ -309,6 +309,9 @@ type Panel struct {
 	Locales []string `json:"locales,omitzero"`
 	// LoginField is the user attribute that the login form asks for, such as `email`.
 	LoginField string `json:"loginField"`
+	// LoginSecondsLeft is the seconds until the panel ends the member's login, whatever they do. The
+	// renderer warns them a minute before. Absent on a panel without such a limit.
+	LoginSecondsLeft *int64 `json:"loginSecondsLeft,omitzero"`
 	// LoginURL is where a guest logs in, which the error page links to. Only a guest receives it.
 	LoginURL *string `json:"loginUrl,omitzero"`
 	// MaxContentWidth is how wide the pages' content is at most, unless a resource or a page sets its

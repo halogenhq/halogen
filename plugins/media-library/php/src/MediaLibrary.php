@@ -107,6 +107,11 @@ final class MediaLibrary implements Plugin
                 ->components([self::UPLOAD])
                 ->stylesheets(['media-library.css']),
         ])->onBoot($this->boot(...));
+        foreach (['disk_name', 'conversions_disk_name'] as $disk) {
+            if (is_string($name = config("media-library.{$disk}"))) {
+                $panel->contentSecurityPolicyDisk($name);
+            }
+        }
         if ($this->hasMediaPage) {
             $panel->resources([MediaResource::class]);
         }

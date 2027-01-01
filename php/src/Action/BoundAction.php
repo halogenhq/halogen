@@ -7,7 +7,7 @@ namespace Halogen\Action;
 use Closure;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
-use Halogen\Files\HoldsFiles;
+use Halogen\Files\TakesUploads;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\FormTree;
@@ -160,10 +160,10 @@ final readonly class BoundAction
                 || $this->definition instanceof UrlAction && $asksRecord($this->definition->url)),
             'can\'t download a file: it runs on each record by itself. Extend BulkCollectionAction, which makes one file of the selection.' => $own?->isDownload && $this->handler instanceof BulkAction,
             'takes files, which an action on one record or on none can, and one that downloads can\'t.' => ! $this->takesUploads()
-                && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles()),
+                && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles()),
             'has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().' => $own !== null && ! $own->isQueued && ($own->timeout !== null || $own->isExclusive),
             'runs on the queue, after the request: it can\'t download a file, take an upload, change its row at once or be undoable().' => $own !== null && $own->isQueued
-                && ($own->isDownload || $own->isUndoable || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles())),
+                && ($own->isDownload || $own->isUndoable || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles())),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'is undoable(), which takes the change of a record back: it runs on none, or answers with a file.' => $own?->isUndoable && ($isRecordless || $own->isDownload),
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),

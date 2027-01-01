@@ -246,6 +246,8 @@ type MCP struct {
 	Actions []ActionRef
 	// WithoutScreens is whether no client draws the panel's screens.
 	WithoutScreens bool
+	// Instructions are the host's words for the model, which follow Halogen's.
+	Instructions string
 	// Serve answers a request with server, over the transport that only a
 	// host with an MCP server links.
 	Serve func(w http.ResponseWriter, r *http.Request, server mcpwire.Server)

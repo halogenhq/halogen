@@ -16,6 +16,7 @@ final readonly class PackageFiles
         'css' => 'text/css; charset=utf-8',
         'js' => 'text/javascript; charset=utf-8',
         'json' => 'application/json',
+        'wasm' => 'application/wasm',
         'md' => 'text/markdown; charset=utf-8',
         'woff2' => 'font/woff2',
         'woff' => 'font/woff',
@@ -26,7 +27,7 @@ final readonly class PackageFiles
         'svg' => 'image/svg+xml',
     ];
 
-    private const array COMPRESSIBLE = ['css', 'js', 'json', 'md', 'svg'];
+    private const array COMPRESSIBLE = ['css', 'js', 'json', 'md', 'svg', 'wasm'];
 
     public function __construct(private string $directory) {}
 

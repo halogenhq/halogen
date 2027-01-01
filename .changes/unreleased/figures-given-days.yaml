@@ -1,0 +1,3 @@
+kind: Added
+body: A stat covers two dates that you name and compares them with as many days before, with `compare_between` in Rust, `CompareBetween` in Go and `compareBetween` in PHP. A dashboard's filter drives a stat and its trend over the same days.
+time: 2027-01-01T20:10:00+07:00

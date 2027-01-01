@@ -20,6 +20,7 @@ import type { MenuTarget } from '@/components/actions/action-group-menu';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { TreeCell } from '@/components/table/tree-cell';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useNavigation } from '@/hooks/use-row-navigation';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -309,6 +310,7 @@ type RowLinkProps = {
 // Out of the tab order where the row takes the focus. A panel link prefetches on mousedown, which a pointer sweeping
 // across the rows never starts; any other may lead to a page that isn't Inertia's, so it is a plain link.
 function RowLink({ target, panelPath, focusable, children }: RowLinkProps) {
+    useNavigation('links');
     const tabIndex = focusable ? undefined : -1;
     if (!isPanelUrl(target.url, panelPath))
         return (

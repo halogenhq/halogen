@@ -334,7 +334,7 @@ func replicaProblem(action *bind.Action, form bind.Form) string {
 }
 
 func uploadProblem(action *bind.Action) string {
-	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
+	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, upload.TakesFiles) {
 		return "whose modal uploads files: a bulk action takes no uploads, only a record or header action does"
 	}
 
@@ -349,7 +349,7 @@ func (r *resource) managedProblems() error {
 			if action.Builtin == bind.BuiltinReplicate {
 				problems = append(problems, action.Site.At(errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages")))
 			}
-			if slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
+			if slices.ContainsFunc(action.Inputs, upload.TakesFiles) {
 				problems = append(problems, action.Site.At(fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name)))
 			}
 		}

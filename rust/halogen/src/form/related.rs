@@ -260,8 +260,8 @@ impl RelatedOptions {
     }
 }
 
-/// An option of a [`RelatedValue`]: the value that the field holds and its label, with an optional description and
-/// image, shown but not to be checked when it is [`disabled`](Self::disabled).
+/// An option of a [`RelatedValue`]: the value that the field holds and its label, with an optional description, image
+/// and props, shown but not to be checked when it is [`disabled`](Self::disabled).
 #[derive(Debug, Clone)]
 pub struct RelatedOption {
     option: SelectOption,
@@ -287,6 +287,17 @@ impl RelatedOption {
     pub fn image(mut self, url: impl Into<String>) -> Self {
         self.option.image = Some(url.into());
         self
+    }
+
+    /// Gives a component of your own `props` beside the label, such as a file's dimensions, for any user who finds the
+    /// option to read.
+    ///
+    /// # Errors
+    ///
+    /// Fails for props that don't serialize to JSON.
+    pub fn props(mut self, props: impl Serialize) -> laravel::Result<Self> {
+        self.option.props = Some(serde_json::to_value(props)?);
+        Ok(self)
     }
 
     /// Shows the option but keeps the user from changing it: a save that checks it is refused unless the record
@@ -408,12 +419,35 @@ impl Save<'_> {
     }
 }
 
-/// A file that the user uploaded for a [`RelatedValue`]'s field through the panel's upload route, which the value
-/// names by the token that the route answered.
+/// A file that the user uploaded through the panel's upload route for a [`RelatedValue`]'s field, or for a custom field
+/// of an action's modal, which the field's value names by the token that the route answered.
 #[derive(Debug, Clone)]
-pub struct Upload(KeptUpload);
+pub struct Upload(pub(crate) KeptUpload);
 
 impl Upload {
+    /// Takes the file that `token` names, which the user uploaded in the modal of the running action through a custom
+    /// field with [`uploads`](crate::custom::HostField::uploads). The field's value holds the token:
+    ///
+    /// ```ignore
+    /// async fn handle(order: &mut Order, _user: &User, input: SignInput) -> laravel::Result<ActionResult> {
+    ///     let signature = Upload::take(&input.signature).await?;
+    ///     let path = format!("signatures/{}.png", order.id);
+    ///     storage::disk("local")?.write_stream(&path, signature.read().await?.stream).await?;
+    ///     Ok(ActionResult::success("Delivery signed."))
+    /// }
+    /// ```
+    ///
+    /// Store the file elsewhere: the panel deletes its upload once the run succeeds, and keeps it when the run fails,
+    /// for the user to run the action again. A [`RelatedValue`] takes its files with [`Save::upload`].
+    ///
+    /// # Errors
+    ///
+    /// When `token` names no file that waits for a field of this modal, which is that field's error, when the upload's
+    /// disk can't be read, and outside a run whose modal has such a field.
+    pub async fn take(token: &str) -> laravel::Result<Self> {
+        crate::action::uploads::take(token).await
+    }
+
     /// The file's name on the user's device.
     pub fn name(&self) -> &str {
         &self.0.name

@@ -224,6 +224,7 @@ func (pg *resourcePages) run(r *web.Request, run actionRun) (runAnswer, error) {
 		return runAnswer{}, err
 	}
 	run.input = input
+	r, stored = takingUploads(r, run, target, stored)
 	// The action may write the stored files before it fails.
 	hold := func(r *web.Request) { stored.Hold(r) }
 	var result *bind.Result

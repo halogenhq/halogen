@@ -1,7 +1,7 @@
 <script lang="ts">
     import { errorId, type Builder, type BuilderBlock, type FormValues } from '@halogenhq/core';
     import { gridColumns } from '@halogenhq/core/grid';
-    import type { ListAbilities, ListEdits } from '@halogenhq/core/list-fields';
+    import type { Fold, ListAbilities, ListEdits } from '@halogenhq/core/list-fields';
     import PencilIcon from '@lucide/svelte/icons/pencil';
     import { untrack } from 'svelte';
     import ItemButton from '@/components/fields/item-button.svelte';
@@ -24,6 +24,7 @@
         itemKey,
         instructions,
         collapsed,
+        fold,
         editing,
         editable,
         can,
@@ -42,6 +43,7 @@
         // Those of the list's handles, in a list that reorders.
         instructions?: string;
         collapsed: boolean;
+        fold?: Fold;
         // Shows the block's form rather than its preview.
         editing: boolean;
         editable: boolean;
@@ -93,6 +95,7 @@
     {heading}
     collapsible={!!component.collapsible}
     {collapsed}
+    {fold}
     invalid={invalid.current}
     error={error.current}
     errorId={errorId(id)}

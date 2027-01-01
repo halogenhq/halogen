@@ -91,6 +91,8 @@ A [plugin](../plugins/index.md) or a [field of your own](../customization/custom
 
 :rust[The entry shows the photos to a user who may see the field. ]:go[The entry shows the photos to a user who may see the field. ]Each photo brings its own name and URL, so you don't need :rust[`alt`]:go[`Alt`]:php[`alt`] or a disk. A file without a URL, such as a PDF, shows as an icon.
 
+A photo may also have a caption, such as who took it. Set the :rust[`caption` of its `NamedImage`]:go[`Caption` of its `schema.NamedImage`]:php[`caption` of its `NamedImage`], and the entry shows it under the photo. Photos that you [stack](#showing-several-photos) show no captions.
+
 ## Sizing the photos
 
 By default, photos are 128 pixels tall and keep their proportions. You may set another height using :rust[`size`]:go[`Size`]:php[`size`]:

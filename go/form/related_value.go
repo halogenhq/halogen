@@ -199,11 +199,38 @@ func (s *Save) Upload(ctx context.Context, token string) (*Upload, error) {
 	return &Upload{token: found}, nil
 }
 
-// Upload is a file that the user uploaded for a [RelatedValue]'s field
-// through the panel's upload route, which the value names by the token that
-// the route answered. [Check.Upload] finds it, and [Save.Upload] takes it.
+// Upload is a file that the user uploaded through the panel's upload route
+// for a [RelatedValue]'s field, or for a custom field of an action's modal,
+// which the field's value names by the token that the route answered.
+// [Check.Upload] finds it, and [Save.Upload] and [TakeUpload] take it.
 type Upload struct {
 	token files.Token
+}
+
+// TakeUpload takes the file that token names, which the user uploaded in the
+// modal of the running action through a custom field with
+// [CustomField.Uploads]:
+//
+//	func (SignForDelivery) Handle(ctx context.Context, o *models.Order, _ *models.User, in SignInput) (*action.Result, error) {
+//		signature, err := form.TakeUpload(ctx, in.Signature)
+//		if err != nil {
+//			return nil, err
+//		}
+//		...
+//	}
+//
+// Store the file elsewhere: the panel deletes its upload once the run
+// succeeds, and keeps it when the run fails, for the user to run the action
+// again. A token that names no file that waits for a field of this modal,
+// such as another action's or another session's, is a web.InputError under
+// the field. Outside a run whose modal has such a field, TakeUpload fails.
+func TakeUpload(ctx context.Context, token string) (*Upload, error) {
+	found, err := bind.UploadOf(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Upload{token: found}, nil
 }
 
 // Name returns the file's name on the user's device.

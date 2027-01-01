@@ -9,7 +9,9 @@ use App\Admin\ProductResource;
 use App\Admin\TagResource;
 use App\Enums\ProductStatus;
 use App\Enums\Role;
+use App\Mail\NewsletterIssue;
 use App\Mail\OrderMessage;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use Docs\Policies\OrderPolicy;
@@ -22,6 +24,7 @@ use Halogen\Http\ActionSchema;
 use Halogen\Http\ResourceActions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Tests\ActionSampleResource;
 
 use function Pest\Laravel\actingAs;
@@ -43,6 +46,22 @@ it('fills in the merge tags of an email', function () {
     $mail = new OrderMessage($order->refresh(), $text);
 
     expect($mail->content()->htmlString)->toContain('Hi Ada, about '.$order->number);
+});
+
+it('puts the HTML of an order\'s items in place of their merge tag', function () {
+    $order = Order::query()->firstOrFail();
+    $text = '<p>Order <span data-type="mergeTag" data-id="order_number"></span>: <span data-type="mergeTag" data-id="items"></span></p>';
+
+    $html = new RichText\OrderItemsMessage()->message($order, $text, new HtmlString('<strong>2 &times; Hat</strong>'))->toHtml();
+
+    expect($html)->toContain("Order {$order->number}: <strong>2 &times; Hat</strong>");
+});
+
+it('fills in the merge tags of a subject', function () {
+    $customer = Customer::query()->firstOrFail()->forceFill(['name' => 'Ada Lovelace', 'country' => 'Canada']);
+
+    expect(new NewsletterIssue($customer, '{{first_name}}, news for {{ country }} and {{ city }}')->envelope()->subject)
+        ->toBe('Ada, news for Canada and {{ city }}');
 });
 
 it('renders a description with what its editor may write', function () {

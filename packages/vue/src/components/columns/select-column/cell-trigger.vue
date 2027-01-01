@@ -5,7 +5,7 @@ import CellButton from './cell-button.vue';
 import Swatch from './swatch.vue';
 import { ComboboxTrigger } from '@/components/ui/combobox';
 
-// The column names the button. Its current choice describes it, so a change of value doesn't rename the control.
+// The column and its current choice name the button, as a filter's name its own, so speech input finds it by either.
 const { label, value, swatch, invalid } = defineProps<{
     label: string;
     value: string;
@@ -13,18 +13,18 @@ const { label, value, swatch, invalid } = defineProps<{
     invalid: boolean;
 }>();
 
-const valueId = useId();
+const id = useId();
 </script>
 
 <template>
-    <ComboboxTrigger :aria-describedby="valueId" :aria-invalid="invalid">
+    <ComboboxTrigger :aria-labelledby="`${id}-column ${id}-value`" :aria-invalid="invalid">
         <template #render="{ props, children }">
             <CellButton v-bind="props"><component :is="children" /></CellButton>
         </template>
-        <span class="sr-only">{{ label }}</span>
+        <span :id="`${id}-column`" class="sr-only">{{ label }}</span>
         <span class="flex min-w-0 items-center gap-1.5">
             <Swatch :color="swatch" />
-            <span :id="valueId" aria-hidden="true" class="truncate">{{ value }}</span>
+            <span :id="`${id}-value`" class="truncate">{{ value }}</span>
         </span>
     </ComboboxTrigger>
 </template>

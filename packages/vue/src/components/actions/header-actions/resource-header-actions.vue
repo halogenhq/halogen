@@ -6,7 +6,7 @@ import { computed, type HTMLAttributes } from 'vue';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
-import { useActionKeyBindings } from '@/lib/use-action-key-bindings';
+import { useHeaderKeyBindings } from '@/lib/use-action-key-bindings';
 import { useActionLink } from '@/lib/use-action-link';
 import HeaderActionBar from './header-action-bar.vue';
 import { useResourceActions } from './resource-actions';
@@ -53,7 +53,11 @@ const run = (action: Action, trigger: HTMLElement | null) => {
     if (denial) return void toast({ status: 'danger', title: denial });
     resourceActions.run(action, trigger);
 };
-useActionKeyBindings(flat, () => ({ states, run, running: running.value }));
+// An empty list offers some of its header's again, which stay out.
+useHeaderKeyBindings(
+    () => (deepLinks ? flat.value : []),
+    () => ({ states, run, running: running.value }),
+);
 useActionLink((link) => {
     const action = deepLinks && linkedOnNone(link, flat.value, states);
     if (action) run(action, null);

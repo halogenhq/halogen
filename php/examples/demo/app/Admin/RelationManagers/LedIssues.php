@@ -52,7 +52,7 @@ abstract class LedIssues extends RelationManager
     {
         return Form::make([
             TextInput::make($issue->number)->required()->minValue(1)->unique()->disabledOn(Operation::Edit),
-            TextInput::make($issue->subject)->required()->maxLength(150),
+            TextInput::make($issue->subject)->required()->maxLength(150)->mergeTags(['first_name' => __('First name')]),
         ]);
     }
 

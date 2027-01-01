@@ -9,6 +9,7 @@ use App\Admin\Widgets\NextMeetup;
 use App\Admin\Widgets\PendingComments;
 use App\Admin\Widgets\PostsByCategory;
 use App\Admin\Widgets\PostsPerWeek;
+use App\Admin\Widgets\SignUps;
 use App\Admin\Widgets\SubscribersByStatus;
 use App\Admin\Widgets\WriterFees;
 use App\Enums\Role;
@@ -57,7 +58,32 @@ it('counts the posts by section, and by the subsections of one', function () {
 
     expect(array_sum(data_get($home->widgetData(PostsByCategory::class), 'datasets.0.data')))->toBe($published->count())
         ->and(array_sum(data_get($home->widgetData(PostsByCategory::class, "?filters[category_id]={$section->id}"), 'datasets.0.data')))->toBe($published->clone()->where('category_id', $section->id)->count())
-        ->and(data_get($home->widgetData(NewSubscribers::class, '?filters[from]=2026-12-01&filters[to]=2026-12-07'), 'datasets.0.data'))->toHaveCount(7);
+        ->and(data_get($home->widgetData(NewSubscribers::class, 'audience?filters[from]=2026-12-01&filters[to]=2026-12-07'), 'datasets.0.data'))->toHaveCount(7);
+});
+
+it('covers one period with the new subscribers, their line and their chart', function () {
+    /** @var TestCase $this */
+    Subscriber::query()->whereBelongsTo(title())->delete();
+    travelTo('2026-12-21 10:30:00');
+    // The editor's clock is Hanoi's, where the last 7 days start on December 15.
+    foreach (['2026-12-18 09:00', '2026-12-14 17:00', '2026-12-14 16:00', '2026-12-14 09:00', '2026-10-01 09:00'] as $i => $joined) {
+        (new Subscriber)->forceFill(['publication_id' => title()->id, 'email' => "reader{$i}@example.com", 'first_name' => 'Mai', 'status' => SubscriberStatus::Subscribed, 'created_at' => $joined])->save();
+    }
+    actingAs(persona(Role::Editor));
+    $home = $this->panel(tenant: title());
+    $covered = function (string $period) use ($home): array {
+        $stat = data_get($home->widgetData(AudienceOverview::class, "?filters[period]={$period}"), 'stats.0');
+
+        return [data_get($stat, 'value'), data_get($stat, 'comparison.change'), data_get($stat, 'comparison.days'), array_sum(data_get($stat, 'chart')), count(data_get($stat, 'chart'))];
+    };
+
+    // The days before end at the same time of their last day, so the reader of 23:00 is in neither.
+    expect($covered('week'))->toEqual([2, 1, 7, 2, 7])
+        ->and($covered(''))->toEqual([4, null, 30, 4, 30])
+        ->and($covered('quarter'))->toEqual([5, null, 90, 5, 90])
+        ->and($covered('decade'))->toEqual([4, null, 30, 4, 30])
+        ->and(data_get($home->widgetData(NewSubscribers::class, '?filters[period]=week'), 'datasets.0.data'))->toHaveCount(7)
+        ->and(data_get($this->panel(tenant: title())->widgetData(SignUps::class, 'subscribers?sign-ups[range]=mtd'), 'stats.0.range'))->toBe('mtd');
 });
 
 it('leads from the charts and the waiting comments to the lists behind them, for those who may open them', function () {
@@ -68,8 +94,8 @@ it('leads from the charts and the waiting comments to the lists behind them, for
     $section = Category::query()->whereBelongsTo(title())->whereNull('parent_id')->oldest('id')->firstOrFail();
 
     expect($sections())->toContain("http://localhost/admin/forge/posts?filter%5Bpublished%5D=true&filter%5Bcategory%5D={$section->id}")
-        ->and($sections('?filters[from]=2026-12-01&filters[to]=2026-12-02'))->toBeNull()
-        ->and(data_get($home->widgetData(NewSubscribers::class, '?filters[from]=2026-12-01&filters[to]=2026-12-02'), 'datasets.0.urls'))
+        ->and($sections('?filters[period]=week'))->toBeNull()
+        ->and(data_get($home->widgetData(NewSubscribers::class, 'audience?filters[from]=2026-12-01&filters[to]=2026-12-02'), 'datasets.0.urls'))
         ->toBe(['http://localhost/admin/forge/subscribers?filter%5Bcreated_at%5D=2026-12-01..2026-12-01', 'http://localhost/admin/forge/subscribers?filter%5Bcreated_at%5D=2026-12-02..2026-12-02'])
         ->and($home->widgetData(PendingComments::class)['listUrl'])->toBe('http://localhost/admin/forge/comments');
 

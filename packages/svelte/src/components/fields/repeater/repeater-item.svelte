@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Fold } from '@halogenhq/core/list-fields';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { untrack, type Snippet } from 'svelte';
     import { Button } from '@/components/patterns/button';
@@ -11,6 +12,7 @@
         heading,
         collapsible,
         collapsed,
+        fold,
         compact = false,
         invalid,
         error,
@@ -23,6 +25,7 @@
         heading: string;
         collapsible: boolean;
         collapsed: boolean;
+        fold?: Fold;
         compact?: boolean;
         // One of the item's fields has an error, which expands it.
         invalid: boolean;
@@ -40,6 +43,13 @@
 
     let open = $state(untrack(() => !collapsed || invalid));
     const expanded = $derived(open || !collapsible);
+    // One that the item was added after folds nothing in it.
+    let followed = untrack(() => fold);
+    $effect.pre(() => {
+        if (!fold || fold === followed) return;
+        followed = fold;
+        open = fold.open;
+    });
     $effect.pre(() => {
         if (invalid) open = true;
     });
