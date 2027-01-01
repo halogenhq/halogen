@@ -628,7 +628,12 @@ async fn may_open<U: PanelUser>(panel: &AnyPanel<U>, user: &U, resource: &str, k
     let Ok(resource) = panel.resource_at(user, &resource.replace(';', "/")).await else {
         return Ok(false);
     };
-    let Some(route_key) = resource.reads().route_key_of(user, key).await? else {
+    // A store's rows, which have no morph name, have one key, by which `owner` finds them.
+    let route_key = match resource.identity().morph_name() {
+        Some(_) => resource.reads().route_key_of(user, key).await?,
+        None => Some(key.to_owned()),
+    };
+    let Some(route_key) = route_key else {
         return Ok(false);
     };
     for page in [
