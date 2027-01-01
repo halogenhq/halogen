@@ -178,7 +178,7 @@ pub(crate) mod exports {
         let log = exported(&panel, &user).await?;
         let sent: ActivityExport = serde_json::from_str(&link.export)?;
         let columns = sent.columns(&panel)?;
-        let (_, _, asked) = asked(&panel, &user, &sent.query).await?;
+        let (_, _, asked) = asked(&panel, &user, sent.query.as_deref().unwrap_or_default()).await?;
         let source = source(&panel, log, request);
         dispatch_security(ExportDownloaded {
             panel: panel.path.to_string(),

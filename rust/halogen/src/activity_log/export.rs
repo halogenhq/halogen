@@ -32,8 +32,7 @@ const COLUMNS: [&str; 9] = [
 /// What the export's dialog sends, which the signed link to the file holds.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct ActivityExport {
-    #[serde(default)]
-    pub(crate) query: String,
+    pub(crate) query: Option<String>,
     columns: Option<Vec<String>>,
     format: Option<String>,
 }

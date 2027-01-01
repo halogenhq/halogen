@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The editor-in-chief exports the Activity page, whose ability is apart from the page's own: the file has the entries that the page's filters show, a row for each field that an entry changed, with its values as the page words them. The export has an entry of its own in the log. An unknown column or kind of file is refused, and one whose role may not open the page can neither start an export nor open the link of one.",
+    "description": "The editor-in-chief exports the Activity page, whose ability is apart from the page's own: the file has the entries that the page's filters show, a row for each field that an entry changed, with its values as the page words them. The export has an entry of its own in the log. A page without a filter exports too. An unknown column or kind of file is refused, and one whose role may not open the page can neither start an export nor open the link of one.",
     "persona": "admin",
     "steps": [
         {
@@ -90,6 +90,16 @@
                     "$etc": true
                 }
             }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/activity/exports",
+                "inertia": true,
+                "from": "/admin/forge/activity",
+                "json": { "query": "", "columns": ["event"], "format": "csv" }
+            },
+            "response": { "status": 409 }
         },
         {
             "request": {
