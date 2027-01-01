@@ -10,7 +10,6 @@ use laravel::http::client;
 use laravel::queue::{Attempt, Queueable, job};
 use laravel::str::Uuid;
 use laravel::stream::StreamExt;
-use laravel::time::ToSpan;
 use spatie_laravel_webhook_server::{
     BackoffStrategy, Config, Error, EventData, EventKind, ExponentialBackoffStrategy, PreparedWebhook, ResponseData,
 };

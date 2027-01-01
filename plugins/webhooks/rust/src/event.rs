@@ -5,7 +5,6 @@ use laravel::container::Registrar;
 use laravel::event::Event;
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::queue::{Queueable, job};
-use laravel::time::ToSpan;
 use serde::Serialize;
 use serde_json::Value;
 
