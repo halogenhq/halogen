@@ -251,10 +251,19 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 }
 
 func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {
-	err := db.Transaction(r, func(ctx context.Context) error {
+	version, err := pg.namedVersion(r, a, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
 		current, err := pg.resource.lockRecord(ctx, record)
 		if err != nil {
 			return err
+		}
+		if version != "" {
+			if err := pg.sameRun(ctx, a, current, version); err != nil {
+				return err
+			}
 		}
 		return pg.runRecovery(ctx, a, current, "")
 	})

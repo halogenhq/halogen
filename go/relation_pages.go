@@ -821,15 +821,13 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 		if err := mp.offers(r, action, current); err != nil {
 			return err
 		}
-		if action.Builtin == bind.BuiltinDelete {
-			version, err := mp.versionToDelete(r, current)
-			if err != nil {
+		version, err := mp.namedVersion(r, action, current)
+		if err != nil {
+			return err
+		}
+		if version != "" {
+			if err := mp.sameRun(r, action, current, version); err != nil {
 				return err
-			}
-			if version != "" {
-				if err := mp.sameRun(r, action, current, version); err != nil {
-					return err
-				}
 			}
 		}
 		return mp.runBuiltin(r, action, key, current)

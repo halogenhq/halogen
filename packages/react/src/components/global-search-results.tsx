@@ -29,7 +29,13 @@ export function GlobalSearchResults({
                         .map((detail) => `${detail.label}: ${detail.value}`)
                         .join(' · ');
                     return [
-                        <CommandRow key={value} value={value} label={result.title} onSelect={() => visit(result.url)}>
+                        <CommandRow
+                            key={value}
+                            value={value}
+                            label={result.title}
+                            href={result.url}
+                            onSelect={() => visit(result.url)}
+                        >
                             <FileSearchIcon />
                             <span className="flex min-w-0 flex-1 flex-col">
                                 <span className="truncate">{result.title}</span>
@@ -42,6 +48,7 @@ export function GlobalSearchResults({
                                 value={`${value}:${action.name}`}
                                 label={`${action.label}: ${result.title}`}
                                 aria-label={`${action.label}: ${result.title}`}
+                                href={action.url}
                                 onSelect={() => visit(action.url, action.openUrlInNewTab)}
                                 className="ps-10"
                             >
@@ -59,6 +66,7 @@ export function GlobalSearchResults({
                     <CommandRow
                         value={`${RECORD_VALUE}${source}:all`}
                         label={allResults}
+                        href={allResultsUrl}
                         onSelect={() => visit(allResultsUrl)}
                     >
                         <ListIcon />

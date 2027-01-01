@@ -259,7 +259,7 @@ If cancelling an order also puts its items back in stock, you may write a second
 
 ::include[../../php/examples/shop/docs/app/Undo/ReopenOrder.php#actions/results/undo-2]{meta='title="app/Admin/ReopenOrder.php"'}
 
-Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
+Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields, a download or a [required version](#requiring-the-version-the-user-saw). Halogen checks its policy before showing the button and again when someone presses it.
 
 If someone bought the items in the meantime, reopening stops with "There isn't enough stock to reopen this order." :rust[Turn on `database_transactions` so that the stock and the status change together.]:go[Turn on `DatabaseTransactions` so that the stock and the status change together.]:php[Each action runs in a transaction, so the stock and the status change together.]
 

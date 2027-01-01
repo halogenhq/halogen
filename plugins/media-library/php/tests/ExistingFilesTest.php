@@ -48,6 +48,8 @@ final class ExistingFilesTest extends TestCase
         $this->assertSame(['Boat'], $this->found('BOA'));
         $this->assertSame(['Contract'], $this->found('contract.p'));
         $this->assertSame([], $this->found('%'));
+        $contract->forceFill(['name' => 'Ảnh hợp đồng'])->save();
+        $this->assertSame(['Ảnh hợp đồng'], $this->found('Ảnh'));
         $this->assertSame($contract->uuid, $this->meetups()->options('photos', 'contract', $this->pier)->json('0.value'));
         $this->meetups()->options('papers')->assertExactJson([]);
     }

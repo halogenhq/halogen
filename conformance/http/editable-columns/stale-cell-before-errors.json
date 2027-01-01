@@ -1,0 +1,99 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator writes what a comment's status doesn't offer. From a version that the comment has left, the toast asks them to reload, since the comment's own change comes before what is wrong with theirs. Over any version, the status is refused. The comment stays pending.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/comments/1/columns/status",
+                "headers": {
+                    "if-match": "\"2020-01-01\""
+                },
+                "inertia": true,
+                "from": "/admin/forge/comments",
+                "json": {
+                    "value": "archived"
+                }
+            },
+            "response": {
+                "status": 303
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Đã có thay đổi ở bình luận. Tải lại rồi thử lại.",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/comments/1/columns/status",
+                "headers": {
+                    "if-match": "*"
+                },
+                "json": {
+                    "value": "archived"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": {
+                        "status": "$any"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "status": "pending",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

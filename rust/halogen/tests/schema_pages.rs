@@ -388,6 +388,7 @@ impl Page for Greetings {
     type Data = Greeting;
 
     const HAS_SUBMIT: bool = true;
+    const HAS_VERSION: bool = true;
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -402,6 +403,10 @@ impl Page for Greetings {
             TextInput::new(Greeting::name).after_state_updated(greet),
             TextInput::new(Greeting::message),
         ))
+    }
+
+    async fn version(_user: &User) -> laravel::Result<Option<String>> {
+        Ok(Some("1".to_owned()))
     }
 
     async fn submit(_user: &User, _data: Greeting) -> laravel::Result<ActionResult> {
@@ -596,6 +601,22 @@ async fn a_page_that_mounts_nothing_labels_its_defaults(app: Application) {
         .assert_ok()
         .assert_halogen()
         .equals("optionLabels.timezone", "Ho Chi Minh City");
+}
+
+#[laravel::test(app = create)]
+async fn a_page_that_mounts_nothing_shows_no_version_and_saves_without_one(app: Application) {
+    app.halogen()
+        .page::<Greetings>()
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .missing("record.$version");
+    app.patch("/admin/greetings")
+        .json(json!({ "name": "Ada", "message": null }))
+        .acting_as(&USER)
+        .await
+        .assert_redirect_to("/admin/greetings");
 }
 
 #[laravel::test(app = create)]

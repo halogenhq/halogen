@@ -1724,6 +1724,10 @@ export function runTable({ mount }: TableOptions): void {
                 expect(followed).not.toHaveBeenCalled();
                 await click(card);
                 expect(followed).toHaveBeenCalledOnce();
+                const open = vi.spyOn(window, 'open').mockReturnValue(null);
+                await click(card, { ctrlKey: true });
+                expect(open.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/admin/posts/1/edit']);
+                expect(followed, 'Firefox opens no tab for a click of a script').toHaveBeenCalledOnce();
                 await scene.audit();
             });
 

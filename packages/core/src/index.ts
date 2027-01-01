@@ -36,7 +36,7 @@ export { userStorageKey, storageOwnerKey, readJson, writeJson, removeStorage, fo
 export type { HostForm, HostFormSnapshot } from './host-form';
 export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
-export { isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl, restoreAddress } from './url';
+export { isBrowserClick, isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl, restoreAddress } from './url';
 export { openDatabaseNotifications } from './toast';
 export type { FormField } from './components';
 export { initials } from './derive';
@@ -70,6 +70,7 @@ export {
     isConfirmationRequired,
     errorMessage,
     fieldErrors,
+    ifMatch,
 } from './writes';
 
 // What only a renderer runs. Each has `@internal` where it is declared, which its type in `dist` keeps.
@@ -235,7 +236,6 @@ export {
     trackVisits,
     withRecordOrder,
     failed,
-    ifMatch,
     isVisitingConfirmation,
     type RecordWrite,
 } from './writes';
