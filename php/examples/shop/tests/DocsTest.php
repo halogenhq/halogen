@@ -84,7 +84,6 @@ $classes = [
     Hooks\Extra\OrderResource::class,
     Hooks\Fill\OrderResource::class,
     Hooks\OrderResource::class,
-    Hooks\Overlap\ProductResource::class,
     Hooks\ProductResource::class,
     Lenses\ProductResource::class,
     Trash\ProductResource::class,

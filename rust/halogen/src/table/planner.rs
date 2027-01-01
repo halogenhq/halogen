@@ -546,7 +546,7 @@ mod tests {
     #[test]
     fn a_planner_opens_on_the_day_and_one_of_dates_on_the_week() {
         let shows = |query: &str, planner: &schema::Planner| {
-            let mut query = TableQuery::parse(query);
+            let mut query = TableQuery::parse(&format!("{query}&date=2027-01-04"));
             shown(&mut query, planner);
             query.planner.unwrap()
         };
