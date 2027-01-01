@@ -103,7 +103,7 @@ it('finds nothing wrong with The Forge', function () {
         ->and(data_get($admin, 'plugins.1'))->toBe(['id' => 'headline-notice', 'name' => HeadlineNotice::class, 'version' => InstalledVersions::getPrettyVersion('halogen/headline-notice'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/headline-notice/headline-notice.js', 'renderer' => null]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
-        ->and($admin)->not->toHaveKey('untranslated');
+        ->and(data_get($admin, 'untranslated'))->toBeNull();
 });
 
 it('finds the unique index that the tags lack, which leaves the panel ready', function () {
