@@ -153,6 +153,10 @@ impl Notification {
         self
     }
 
+    pub(crate) fn is_danger(&self) -> bool {
+        self.toast.status == Status::Danger
+    }
+
     /// The notification as `locale` words it.
     pub(crate) fn in_locale(&self, locale: &str) -> schema::Notification {
         schema::Notification {

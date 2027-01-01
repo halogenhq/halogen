@@ -121,6 +121,7 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	broadcasts := broadcasttest.New(client)
+	events := eventtest.New(client, eventtest.Only(halogen.QueuedActionStarted{}, halogen.QueuedActionEnded{}))
 	batch := halogentest.QueuedRun(t, queue, "subscribers")
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertSucceeded()
@@ -131,6 +132,30 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	// The queue hands the job out again where its worker died at the end.
 	client.Attempt(finish, queuetest.Number(2)).AssertSucceeded()
 	notifications.AssertSentTimes[*halogen.Notification](1)
+	started, ended := events.Dispatched[halogen.QueuedActionStarted](), events.Dispatched[halogen.QueuedActionEnded]()
+	if len(started) != 1 || len(ended) != 1 {
+		t.Fatalf("a listener hears %d starts and %d ends of the run", len(started), len(ended))
+	}
+	run := halogen.QueuedActionStarted{
+		Run:      started[0].Run,
+		Panel:    "/admin",
+		Tenant:   fmt.Sprintf("Publication:%d", gone.PublicationID),
+		Resource: "subscribers",
+		Action:   "unsubscribe-selected",
+		Label:    "Unsubscribe",
+		Actor:    strconv.FormatInt(tests.Staff(t, ctx, models.RoleAdmin).ID, 10),
+		Records:  250,
+	}
+	if started[0] != run || run.Run == "" {
+		t.Errorf("a listener hears that %+v started, not %+v", started[0], run)
+	}
+	want := halogen.QueuedActionEnded{
+		Run: run.Run, Panel: run.Panel, Tenant: run.Tenant, Resource: run.Resource, Action: run.Action, Label: run.Label,
+		Actor: run.Actor, Records: 250, Succeeded: 249, End: halogen.QueuedActionEndFinished,
+	}
+	if ended[0] != want {
+		t.Errorf("a listener hears that %+v ended, not %+v", ended[0], want)
+	}
 
 	if count := unsubscribed(t, ctx); count != 250 {
 		t.Errorf("the run left %d of 250 readers unsubscribed", count)
@@ -164,10 +189,17 @@ func TestAQueuedRunStopsOnceItsMemberLeavesTheTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	events := eventtest.New(client, eventtest.Only(halogen.QueuedActionStarted{}, halogen.QueuedActionEnded{}))
 	batch := halogentest.QueuedRun(t, queue, "subscribers")
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertFailed()
 	}
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
+	events.AssertNotDispatched[halogen.QueuedActionStarted]()
+	events.AssertDispatched(func(e halogen.QueuedActionEnded) bool {
+		return e.End == halogen.QueuedActionEndFailed && e.Records == 150 && e.Succeeded == 0
+	})
 	if count := unsubscribed(t, ctx); count != 0 {
 		t.Errorf("the run unsubscribed %d readers after its moderator left", count)
 	}
@@ -205,7 +237,12 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 		AssertPropMissing("queuedRuns.0.cancelUrl").
 		AssertPropMissing("queuedRuns.0.notification")
 
+	events := eventtest.New(client, eventtest.Only(halogen.QueuedActionStarted{}, halogen.QueuedActionEnded{}))
 	client.Command("queue:work --stop-when-empty").AssertSuccessful()
+	events.AssertNotDispatched[halogen.QueuedActionStarted]()
+	events.AssertDispatched(func(e halogen.QueuedActionEnded) bool {
+		return e.Run == id && e.End == halogen.QueuedActionEndCancelled
+	})
 	if count := unsubscribed(t, ctx); count != 0 {
 		t.Errorf("the cancelled run unsubscribed %d readers", count)
 	}
