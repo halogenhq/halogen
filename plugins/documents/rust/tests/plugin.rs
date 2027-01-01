@@ -45,7 +45,7 @@ pub struct Order {
 
 /// A member of the staff: the first manages the documents, the second sees them, and the third works on orders alone.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct Member {
+pub struct Member {
     id: i64,
     name: String,
 }

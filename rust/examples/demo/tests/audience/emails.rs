@@ -101,7 +101,7 @@ async fn the_team_sends_itself_a_test(app: Application) -> laravel::Result<()> {
     let outbox = mail::fake();
     app.post(format!(
         "/admin/forge/confirm-subscription/vi/actions/{}",
-        <SendTest<User, ConfirmSubscription> as ActionName>::NAME
+        <SendTest<User> as ActionName>::NAME
     ))
     .header("if-match", "*")
     .json(json!({ "address": moderator.email }))

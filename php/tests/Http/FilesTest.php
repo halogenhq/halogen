@@ -194,7 +194,7 @@ it("guards the files of a list's items by the policy of the record that lists th
 
 it('lists the files that a call loads for the record, for whoever may view it', function (string $role, int $links) {
     $path = kept('scans', 'a', 'pdf');
-    $paper = paper(['secret' => true]);
+    $paper = paper(['scans' => [$path], 'secret' => true]);
     $entry = FileEntry::loaded('documents', fn (): array => [$paper->id => [new EntryFile($path, 'Ledger 1.pdf'), new EntryFile($path)]])->disk('local');
     expect($entry->problems())->toBe([])
         ->and(implode($entry->fileNames((new Columns(Paper::class))->scan_names)->problems()))->toContain('leave out fileNames()');
