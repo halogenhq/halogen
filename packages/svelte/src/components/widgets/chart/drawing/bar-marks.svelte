@@ -3,8 +3,8 @@
 </script>
 
 <script lang="ts">
-    import { barPlaces, widestBar, type CartesianLayout } from '@halogenhq/core/chart-layout';
-    import type { CartesianShape } from '@halogenhq/core/chart-shape';
+    import { barPlaces, type CartesianLayout } from '@halogenhq/core/chart-layout';
+    import { widestBar, type CartesianShape } from '@halogenhq/core/chart-shape';
     import { Rect } from 'layerchart/svg';
 
     let {

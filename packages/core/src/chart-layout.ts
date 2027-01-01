@@ -3,7 +3,15 @@
 // `@halogenhq/core/chart-layout`: where the marks, the ticks and the labels of a drawing go. Only a drawing whose library
 // doesn't place them imports it.
 import type { ChartFormats } from './chart';
-import { categoryRoom, progressKey, seriesKey, TOTAL, type CartesianShape, type ChartRow } from './chart-shape';
+import {
+    categoryRoom,
+    progressKey,
+    seriesKey,
+    TOTAL,
+    widestBar,
+    type CartesianShape,
+    type ChartRow,
+} from './chart-shape';
 import {
     AXIS,
     extentOf,
@@ -173,9 +181,6 @@ export function barPlaces(band: number, count: number, widest: number): BarPlace
     const slot = share > 1 ? Math.floor(share) : share;
     return { width: Math.min(slot, widest), step: slot + gap };
 }
-
-// The widest bar, in pixels. One that says its total is narrower.
-export const widestBar = (withTotals: boolean) => (withTotals ? 56 : 64);
 
 // The bar under `point`, where a library's own bars don't say it: the dataset at `index` over the label at `row`.
 export function barAt(

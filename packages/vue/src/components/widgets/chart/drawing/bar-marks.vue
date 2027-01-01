@@ -3,8 +3,8 @@ const RADIUS = 4;
 </script>
 
 <script setup lang="ts">
-import { barPlaces, widestBar, type CartesianLayout, type Size } from '@halogenhq/core/chart-layout';
-import { seriesKey, type CartesianShape, type ChartRow } from '@halogenhq/core/chart-shape';
+import { barPlaces, type CartesianLayout, type Size } from '@halogenhq/core/chart-layout';
+import { seriesKey, widestBar, type CartesianShape, type ChartRow } from '@halogenhq/core/chart-shape';
 import { Orientation } from '@unovis/ts';
 import { VisGroupedBar, VisStackedBar, VisXYContainer } from '@unovis/vue';
 import { computed } from 'vue';

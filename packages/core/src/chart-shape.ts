@@ -134,3 +134,7 @@ export function markClicks() {
         },
     };
 }
+
+// The widest bar, in pixels, so that few of them across a wide card stay bars rather than blocks. One that says its
+// total is narrower.
+export const widestBar = (withTotals: boolean) => (withTotals ? 56 : 64);
