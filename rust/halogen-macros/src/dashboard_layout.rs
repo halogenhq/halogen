@@ -141,7 +141,7 @@ mod tests {
         assert!(tokens.contains("let user_id : i64 ="), "{tokens}");
         assert_eq!(
             tokens.matches("DashboardLayout :: user_id . eq (").count(),
-            2,
+            3,
             "{tokens}"
         );
         let error = expand(quote!(model = User), model).unwrap_err();
