@@ -47,6 +47,6 @@ func TestADeniedFormActionShowsItsDenialOnlyWhereItSaysSo(t *testing.T) {
 	}
 }
 
-func nilHandle(context.Context, bind.FormState) (schema.FormStatePatch, *bind.Result, error) {
+func nilHandle(context.Context, bind.FormState, any) (schema.FormStatePatch, *bind.Result, error) {
 	return schema.FormStatePatch{}, nil, nil
 }

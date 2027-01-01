@@ -65,7 +65,7 @@ func TestTheDoctorListsTheColorsThatALookLeavesHardToRead(t *testing.T) {
 	}
 
 	command(panel().ThemePreset(halogen.NewTheme("faded-theme", 3, faded)).DefaultThemeMode(schema.ThemeModeLight).WithoutThemeSwitcher()).
-		AssertOutputContains("Colors that are hard to read").
+		AssertErrorOutputContains("Colors that are hard to read").
 		AssertOutputContains(pair).
 		AssertOutputMissing("in dark mode")
 	// Halogen's own look keeps the rules, so the renderer's stylesheet alone isn't measured.

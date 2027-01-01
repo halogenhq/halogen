@@ -247,7 +247,7 @@ var topics = [][2]string{
 
 // The meetups' topics, then five meetups past and three upcoming, the first two with their photos, and the newsroom's
 // latest post invites its readers to the next.
-func events(ctx context.Context) error {
+func gatherings(ctx context.Context) error {
 	if err := EventFiles(ctx); err != nil {
 		return err
 	}
