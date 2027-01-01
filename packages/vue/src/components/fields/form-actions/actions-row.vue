@@ -10,6 +10,6 @@ const { store, shown } = useFormActions(() => actions);
 
 <template>
     <div v-if="store && shown.length > 0" class="flex flex-wrap items-center gap-2">
-        <FormTriggers :shown="shown" :store="store" place="row" loading-class="h-8 w-24" />
+        <FormTriggers :shown="shown" :store="store" place="row" loading-class="h-7 w-24" />
     </div>
 </template>

@@ -35,6 +35,7 @@ import * as radio from '@/components/fields/radio';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
+import * as toggleButtons from '@/components/fields/toggle-buttons';
 import { chunks } from '@/components/form/form-chunks';
 import { ControlPlaceholder, FramedPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
@@ -83,7 +84,6 @@ const DateTimePickerField = lazyExport(chunks.DateTimePicker, 'DateTimePickerFie
 const SharedZoneField = lazyExport(chunks.DateTimePicker, 'SharedZoneField');
 const DateRangePickerField = lazyExport(chunks.DateRangePicker, 'DateRangePickerField');
 const TimePickerField = lazyExport(chunks.TimePicker, 'TimePickerField');
-const ToggleButtonsField = lazyExport(chunks.ToggleButtons, 'ToggleButtonsField');
 const TagsInputField = lazyExport(chunks.TagsInput, 'TagsInputField');
 const KeyValueField = lazyExport(chunks.KeyValue, 'KeyValueField');
 const ColorPickerField = lazyExport(chunks.ColorPicker, 'ColorPickerField');
@@ -302,7 +302,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'Radio':
             return <radio.RadioField component={component} {...props} />;
         case 'ToggleButtons':
-            return <ToggleButtonsField component={component} {...props} />;
+            return <toggleButtons.ToggleButtonsField component={component} {...props} />;
         case 'TagsInput':
             return (
                 <TagsInputField
