@@ -77,6 +77,7 @@ final class TabAnswers
     /** @return array<string, array<string, array<string>>> */
     private static function messages(mixed $errors): array
     {
+        /** @var array<string, array<string, array<string>>> */
         return $errors instanceof ViewErrorBag ? array_map(static fn (MessageBagContract $bag): array => $bag->getMessages(), $errors->getBags()) : [];
     }
 
