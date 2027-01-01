@@ -48,6 +48,10 @@
                         "speakers": [{ "headshot": null, "$etc": true }, { "headshot": null, "$etc": true }]
                     },
                     "$etc": true
+                },
+                "php": {
+                    "replace": { "/props/record/room_return": [] },
+                    "note": "A related value that is JSON reads as an empty list where the record has none, which the signature's field takes as unsigned."
                 }
             }
         },
