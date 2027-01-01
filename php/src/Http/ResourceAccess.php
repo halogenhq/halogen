@@ -110,7 +110,17 @@ final readonly class ResourceAccess
      */
     private function deciding(Resource $resource, string $ability): string
     {
-        return $ability === 'view' && ! $this->hasMethod($resource->model(), 'view') ? 'update' : $ability;
+        return $ability === 'view' && ! $this->declaresView($resource) ? 'update' : $ability;
+    }
+
+    /**
+     * Whether the policy itself says who views a record.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function declaresView(Resource $resource): bool
+    {
+        return $this->hasMethod($resource->model(), 'view');
     }
 
     /** Whether nobody has logged in. */

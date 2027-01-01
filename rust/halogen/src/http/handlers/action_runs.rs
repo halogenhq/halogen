@@ -7,6 +7,7 @@ use laravel::{cache, crypt, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::action::files::{RanAt, keep_files};
 use crate::action::run::RunInput;
 use crate::action::{QueuedRun, undo};
 use crate::export::owner;
@@ -96,6 +97,7 @@ async fn run<U: PanelUser, I: PanelId>(
     } else {
         ExpectedVersion::of_request(request.headers(), &key)
     };
+    keep_files(false);
     let ran = resource
         .actions()
         .run_action(user, &key, &action, input, &version, &related)
@@ -130,6 +132,8 @@ async fn run<U: PanelUser, I: PanelId>(
             }
             None => {
                 undo::reversed(panel, user, (&slug, &key, &action), request.uri().query()).await;
+                let ran_at = (RanAt::resource(&slug), &*action);
+                let mut result = result.with_file(panel, user, ran_at).await?;
                 // The run's own undo may put back more than the record's values.
                 let result = if let Some(name) = result.take_undo() {
                     let page = (&*format!("/{slug}"), &*key);

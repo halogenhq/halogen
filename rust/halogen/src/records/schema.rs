@@ -87,7 +87,8 @@ pub struct ExposedAction {
     pub requires_version: bool,
     /// Whether it runs on the queue.
     pub is_queued: bool,
-    /// Whether it answers with a file, which only the panel's pages download, so that only they run it.
+    /// Whether it answers with a file, which only the panel's pages take, so that only they run it. One on
+    /// the queue leaves its file in the user's notifications instead.
     pub is_download: bool,
     /// Whether its input requires a file, which only the panel's pages upload, so that only they run it.
     pub requires_file: bool,
@@ -320,7 +321,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
                 requires_file: action.requires_file(user).await?,
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
@@ -341,7 +342,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Some(action) = record_less {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction {
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
                 requires_file: action.requires_file(user).await?,
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
@@ -357,7 +358,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = Some(action.input_json_schema(user).await?.to_value());
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Records,

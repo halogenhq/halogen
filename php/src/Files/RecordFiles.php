@@ -23,6 +23,7 @@ use Halogen\Resource;
 use Halogen\Schema\FileDetails;
 use Halogen\Schema\FileViewer;
 use Halogen\Schema\Map;
+use Halogen\Table\Computed;
 use Halogen\Table\ImageColumn;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
@@ -210,6 +211,9 @@ final readonly class RecordFiles
         $storage = $entry->storage();
         if (! $this->shows($storage, $resource, $record)) {
             return [];
+        }
+        if ($entry->column instanceof Computed) {
+            return $of instanceof Model ? array_map(fn (EntryFile $file): FileDetails => $this->links->details($storage, $file->path, $file->name), $entry->loadedOf($of)) : [];
         }
         $paths = FileUpload::paths($value);
         $names = $this->names($entry->names, $paths, $of);

@@ -24,8 +24,17 @@ import (
 type FileEntry struct {
 	entry[*FileEntry]
 
-	storage *files.Storage
-	names   any
+	storage  *files.Storage
+	names    any
+	isLoaded bool
+}
+
+// EntryFile is a file that the load of a [NewLoadedFileEntry] answers with:
+// its Path on the entry's disk, and the Name that it shows and downloads under,
+// or "" for the path's last segment.
+type EntryFile struct {
+	Path string
+	Name string
 }
 
 // NewFileEntry returns an entry that lists the files of the column of field,
@@ -34,6 +43,20 @@ type FileEntry struct {
 func NewFileEntry[V any](field *V) *FileEntry {
 	e := &FileEntry{}
 	e.of(e, e.bindEntry, field)
+
+	return e
+}
+
+// NewLoadedFileEntry returns an entry that lists the files that load reads for
+// the record, under name, which also gives the default label: files that rows
+// of their own keep, such as an invoice's documents, newest first. load takes
+// the key that key gives the record and answers a map from it to its files, as
+// [NewLoadedTextEntry]'s does. A record whose key the map lacks shows none:
+//
+//	entries.NewLoadedFileEntry("documents", func(o *models.Order) int64 { return o.ID }, documents.OfOrders).Disk("local")
+func NewLoadedFileEntry[M any, K comparable](name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K][]EntryFile, error)) *FileEntry {
+	e := &FileEntry{isLoaded: true}
+	ofLoaded(&e.entry, e, e.bindEntry, name, key, load)
 
 	return e
 }
@@ -80,7 +103,9 @@ func (e *FileEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	}
 	problems := []error{err}
 	column := ""
-	if e.names != nil {
+	if e.isLoaded && e.names != nil {
+		problems = append(problems, fmt.Errorf("the %s entry names its files in its load: drop its FileNames", b.entry.Name))
+	} else if e.names != nil {
 		names, err := probe.Resolve(e.names)
 		switch {
 		case err != nil:
@@ -93,6 +118,8 @@ func (e *FileEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	}
 	if e.storage == nil {
 		problems = append(problems, fmt.Errorf("the %s entry lists files that it reads from no disk: call Disk", b.entry.Name))
+	} else if b.entry.State != nil && e.isLoaded {
+		b.entry.State = loadedDetails(*e.storage, b.entry.State)
 	} else if b.entry.State != nil {
 		b.entry.State = fileDetails(*e.storage, column, b.entry.State)
 	}
@@ -104,6 +131,28 @@ func (e *FileEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	problems = append(problems, e.linkProblem(b.entry.Name))
 
 	return e.finish(probe, b, schema.BuiltinComponent{FileEntry: &schema.FileEntry{EntryBase: b.base}}, errors.Join(problems...))
+}
+
+func loadedDetails(storage files.Storage, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
+	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		if shown, err := storage.IsShown(ctx); !shown || err != nil {
+			return []schema.FileDetails{}, err
+		}
+		value, err := state(ctx, record, attributes)
+		if err != nil {
+			return nil, err
+		}
+		loaded, _ := value.([]EntryFile)
+		paths, named := make([]any, len(loaded)), make([]files.Named, len(loaded))
+		for i, file := range loaded {
+			paths[i], named[i] = file.Path, files.Named{Path: file.Path, Name: file.Name}
+		}
+		if storage.IsPath(ctx) {
+			return paths, nil
+		}
+
+		return storage.AllDetails(ctx, named)
+	}
 }
 
 func fileDetails(storage files.Storage, names string, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {

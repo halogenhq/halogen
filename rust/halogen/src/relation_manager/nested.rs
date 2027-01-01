@@ -76,7 +76,7 @@ where
     }
 
     // The nested resource is a resource of the panel too, whose boot asks for what its parts need.
-    fn queued_actions(&self) -> Vec<String> {
+    fn declared_actions(&self) -> Vec<crate::schema::Action> {
         Vec::new()
     }
 

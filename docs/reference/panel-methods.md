@@ -109,14 +109,14 @@ These methods choose where uploads and exports go, and how much a user may uploa
 
 ::include[../../php/examples/shop/docs/app/Reference/Snippets.php#panels/configuration/3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-In this panel, nobody can download an export after two days, where the default is a week. The [cleanup](commands.md#halogenprune) then deletes the file.
+In this panel, nobody can download an export or the file of an action after two days, where the default is a week. The [cleanup](commands.md#halogenprune) then deletes the file.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | [Disk](../production/queues-and-files.md#files) | `files_disk` | `FilesDisk` | `filesDisk` | Keep files on another disk. |
 | [Public disk](../production/queues-and-files.md#files) | `allow_public_files_disk` | `AllowPublicFilesDisk` | `allowPublicFilesDisk` | Accept a disk whose files anyone can open. |
 | [Upload limit](../production/queues-and-files.md#limiting-uploads) | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | `maxPendingUploadBytes` | Limit the files a user uploads before saving. |
-| [Exports](../production/queues-and-files.md#keeping-exports-longer) | `exports_retention` | `ExportsRetention` | `exportsRetention` | Choose how long exports and import files stay. |
+| [Exports](../production/queues-and-files.md#keeping-exports-longer) | `exports_retention` | `ExportsRetention` | `exportsRetention` | Choose how long exports, import files and the files of actions stay. |
 | [Excel imports](../resources/importing.md#reading-excel-workbooks) | On by default | `WorkbookImports` | On by default | Read Excel files as well as CSV. |
 
 ## Logging in
@@ -385,7 +385,7 @@ When a call can't go ahead, it throws the exception that Laravel would answer th
 
 To check for a change, pass the `version` that `read` gave you to `update`, `delete` or `run`. Without it, the call goes ahead whatever another user saved in between.
 
-`UserRecords` doesn't upload files, and doesn't run an action that asks for a password or downloads a file.
+`UserRecords` doesn't upload files, and doesn't run an action that asks for a password or one that downloads a file outside the queue.
 :::
 
 ### Looking up what a panel has
@@ -417,6 +417,7 @@ The panel comes from `halogen::panel::<User>().await?`, as in [knowing which pan
 | [Scope](../users/authorization.md#reuse-the-scope-in-your-own-code) | `scoped_query` | Start a query from the records of a model that a user reaches. |
 | Address | `id`, `path`, `domain` | Tell which panel this is and where it answers. |
 | Languages | `locale`, `locales` | Read the languages of the panel. |
+| [Content languages](../forms/translatable-fields.md) | `content_locales` | Read the languages that its records are written in. |
 | Renderer | `renderer` | Read the ID of the package that draws the pages. |
 | Resources | `resources`, `has_resource` | List the resources, or look for one by its type, as in `has_resource::<OrderResource>()`. |
 | Plugins | `plugin_ids`, `has_plugin` | List the plugins, or look for one by its type, as in `has_plugin::<StockAlerts>()`. |
@@ -457,6 +458,7 @@ The value that `Info` returns also has `HasTenancy`, and finds a resource by its
 | `pages` | The classes of its pages. |
 | `locale` | The language it starts in. |
 | `locales` | The languages it has texts for. |
+| `contentLocales` | The names of the [languages that its records are written in](../forms/translatable-fields.md), by their tags. |
 
 To check that a panel starts, use `assertPanelBoots` [in a test](../testing/index.md#starting-the-panel).
 :::

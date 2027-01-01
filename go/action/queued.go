@@ -57,7 +57,7 @@ func (d *Definition[M, I]) WithoutOverlapping() *Definition[M, I] {
 	return d
 }
 
-// A run that ends after the request can't answer it with a file, or show its outcome on the row at once.
+// A run that ends after the request can't show its outcome on the row at once, or offer to undo it.
 func (d *Definition[M, I]) bindQueued(action *bind.Action) error {
 	if !d.queued {
 		if d.timeout != 0 || d.withoutOverlapping {
@@ -65,8 +65,8 @@ func (d *Definition[M, I]) bindQueued(action *bind.Action) error {
 		}
 		return nil
 	}
-	if d.downloads || d.optimistic != nil || d.optimisticFunc != nil || d.undoable {
-		return fmt.Errorf("the action %s runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo", action.Schema.Name)
+	if d.optimistic != nil || d.optimisticFunc != nil || d.undoable {
+		return fmt.Errorf("the action %s runs on the queue, after the request: it can't show its outcome at once or offer an undo", action.Schema.Name)
 	}
 	if d.timeout != 0 && (d.timeout < time.Second || d.timeout > longestTimeout) {
 		return fmt.Errorf("the action %s's Timeout of %s is shorter than a second or longer than a day, which a queued run is kept for", action.Schema.Name, d.timeout)

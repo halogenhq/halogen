@@ -210,7 +210,7 @@ func TestAnActionsWordsForEachRecordReadInTheRequestsLocale(t *testing.T) {
 
 func TestAQueuedActionOffersNoUndo(t *testing.T) {
 	_, err := NewRecordAction[comment, editor, struct{}](undoableQueued{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
-	if err == nil || !strings.Contains(err.Error(), "runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo") {
+	if err == nil || !strings.Contains(err.Error(), "runs on the queue, after the request: it can't show its outcome at once or offer an undo") {
 		t.Errorf("an undoable queued action binds with %v", err)
 	}
 }

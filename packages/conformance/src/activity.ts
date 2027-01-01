@@ -1,7 +1,7 @@
 import type { ActivityChange, ActivityEntry, Resource } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { describe, expect, it } from 'vitest';
-import { click, find, get, settle } from './harness';
+import { click, get, settle } from './harness';
 import { panelPage } from './panel-page';
 import { posts } from './posts';
 import type { Mount } from './scene';
@@ -71,7 +71,7 @@ export function runActivity({ mount }: ActivityOptions): void {
                 ...entry,
             };
             await scene.show({}, { page: 'view', props: { hasActivity: true, activity: { data: [updated] } } });
-            const [actor] = await find({ text: /^Linh Tran/ });
+            const [actor] = await screen.findAllByText(/^Linh Tran/, undefined, { timeout: 5000 });
             return within(actor.closest('li')!);
         };
         const crossed = (element: Element) => [Boolean(element.closest('del')), Boolean(element.closest('ins'))];

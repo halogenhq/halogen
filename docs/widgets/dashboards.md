@@ -223,11 +223,11 @@ File uploads don't work in filters either.
 
 Instead of two dates, you may offer a few periods in a select, such as the last 7 or 30 days. The address holds the name of the period, so a saved link always covers the days up to today. First, write :rust[an enum]:go[a type]:php[an enum] for the periods, and turn the choice into a first and a last day:
 
-::include[../../php/examples/shop/docs/app/Widgets/Period/Period.php#widgets/dashboards/period]{meta='title="app/Admin/Dashboards/Period.php"'}
-
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/period-filters]{meta='title="src/admin/widgets/sales_filters.rs"'}
 
 ::include[../../go/examples/shop/docs/widgets/dashboards/period/widgets/sales_filters.go#widgets/dashboards/period-filters]{meta='title="admin/widgets/sales_filters.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Period/Period.php#widgets/dashboards/period-filters]{meta='title="app/Admin/Dashboards/Period.php"'}
 
 ::include[../../php/examples/shop/docs/app/Widgets/Period/SalesFilters.php#widgets/dashboards/period-filters]{meta='title="app/Admin/Dashboards/SalesFilters.php"'}
 

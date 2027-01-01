@@ -199,8 +199,9 @@ it('tells who read how many records of what, and never what they read', function
     tool($token, 'search-records', ['query' => 'nobody wrote this']);
     tool($token, 'delete-record', ['resource' => 'articles', 'key' => $desk->article->id], client: FORMS);
 
-    $told = Event::dispatched(AiToolCalled::class)->map(fn (array $event): array => [$event[0]->tool, $event[0]->resource, $event[0]->records, $event[0]->outcome]);
-    expect($told->all())->toBe([
+    /** @var list<AiToolCalled> $calls */
+    $calls = Event::dispatched(AiToolCalled::class)->flatten()->all();
+    expect(array_map(fn (AiToolCalled $called): array => [$called->tool, $called->resource, $called->records, $called->outcome], $calls))->toBe([
         ['list-records', 'articles', 1, AiToolOutcome::Answered],
         ['get-record', 'articles', 1, AiToolOutcome::Answered],
         ['get-record', 'articles', 0, AiToolOutcome::Refused],

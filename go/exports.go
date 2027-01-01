@@ -526,15 +526,25 @@ func (p *panel) retention() time.Duration {
 
 // Inertia's error page shows a 410 by its reason alone, so the panel renders its own.
 func (p *panel) expired(ctx context.Context, id string) *web.Response {
-	written, err := ulid.Parse(id)
-	if err != nil || date.Now(ctx).Sub(written.Timestamp()) <= p.retention() {
+	if !p.isExpired(ctx, id) {
 		return nil
 	}
-	days := (p.retention() + 24*time.Hour - 1) / (24 * time.Hour)
-	message := p.trans(ctx, "exports.expired", map[string]string{"days": strconv.FormatInt(int64(days), 10)})
 
-	return inertia.RenderPage(pages.Error{Error: schema.PageError{Status: http.StatusGone, Message: message}}).
+	return inertia.RenderPage(pages.Error{Error: schema.PageError{Status: http.StatusGone, Message: p.expiredMessage(ctx)}}).
 		WithStatus(http.StatusGone)
+}
+
+// isExpired reports whether the panel keeps the file named id, a ULID of when it was written, no longer.
+func (p *panel) isExpired(ctx context.Context, id string) bool {
+	written, err := ulid.Parse(id)
+
+	return err == nil && date.Now(ctx).Sub(written.Timestamp()) > p.retention()
+}
+
+func (p *panel) expiredMessage(ctx context.Context) string {
+	days := (p.retention() + 24*time.Hour - 1) / (24 * time.Hour)
+
+	return p.trans(ctx, "exports.expired", map[string]string{"days": strconv.FormatInt(int64(days), 10)})
 }
 
 // Prune deletes the panel's stale files and returns how many it deleted:

@@ -1,5 +1,5 @@
 // Package medialibrary is Spatie's media library in a Halogen panel: a field
-// that uploads, orders, renames, crops and deletes the media of one
+// that uploads, orders, renames, describes, crops and deletes the media of one
 // collection of a record, their images in a record's list and on its View
 // page, and a Media page over every collection.
 //
@@ -25,8 +25,10 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path"
+	"strings"
 
 	spatie "github.com/spatie/laravel-medialibrary-go"
 	laravel "go.laravel.com"
@@ -64,6 +66,8 @@ type Plugin[U MediaUser] struct {
 	preview          string
 	withoutMediaPage bool
 	acrossTenants    bool
+	properties       []*MediaProperty
+	locales          []halogen.ContentLocale
 	panel            *halogen.Panel[U]
 }
 
@@ -123,6 +127,17 @@ func (p *Plugin[U]) AcrossTenants() *Plugin[U] {
 	return p
 }
 
+// Properties are the texts that the Media page's window edits and its search
+// finds. An alternative text among them adds a filter of the images without
+// one. Give it the properties of your fields:
+//
+//	medialibrary.New[models.User]().Properties(medialibrary.NewAlternativeText(), medialibrary.NewCredit())
+func (p *Plugin[U]) Properties(properties ...*MediaProperty) *Plugin[U] {
+	p.properties = properties
+
+	return p
+}
+
 // ID returns the plugin's ID, unique among a panel's plugins.
 func (*Plugin[U]) ID() string { return "media-library" }
 
@@ -152,7 +167,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	p.panel = panel
 	module := halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "media-library-panel", bundle, "media-library.js").
-		Components(mediaUploadComponent).
+		Components(mediaUploadComponent, mediaTextsComponent).
 		Stylesheets("media-library.css").
 		Schema(1)
 	panel.AssetModules(module)
@@ -163,11 +178,16 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 
 // Boot refuses the Media page in a panel with tenants unless AcrossTenants
 // lets it list every tenant's media: Spatie's media table keeps no tenant,
-// so the page would show one tenant's media to another's staff.
+// so the page would show one tenant's media to another's staff. It also
+// refuses two properties of one key, and a key that holds no text.
 func (p *Plugin[U]) Boot(_ *laravel.Registrar, panel halogen.PanelInfo) error {
 	if panel.HasTenancy() && !p.withoutMediaPage && !p.acrossTenants {
 		return errors.New("the panel has tenants, and the Media page lists every tenant's media, since Spatie's media table keeps no tenant: call AcrossTenants on the plugin where whoever sees the page may see them all, or WithoutMediaPage")
 	}
+	if problems := problemsOf(p.properties); len(problems) > 0 {
+		return fmt.Errorf("the media library: %s", strings.Join(problems, "; "))
+	}
+	p.locales = panel.ContentLocales
 
 	return nil
 }
@@ -179,9 +199,17 @@ type settings interface {
 	// opensMediaPage reports whether the user on ctx may see every media, as
 	// the panel answers it for the Media page, after its AuthorizeFunc hooks.
 	opensMediaPage(ctx context.Context) (bool, error)
+	// contentLocales are the panel's content languages, the main one first.
+	contentLocales() []halogen.ContentLocale
+	// pageTexts are the texts of the Media page.
+	pageTexts() mediaTexts
 }
 
 func (p *Plugin[U]) pagePreview() string { return p.preview }
+
+func (p *Plugin[U]) contentLocales() []halogen.ContentLocale { return p.locales }
+
+func (p *Plugin[U]) pageTexts() mediaTexts { return mediaTexts{p.properties, p.locales} }
 
 func (p *Plugin[U]) opensMediaPage(ctx context.Context) (bool, error) {
 	user := auth.User[U](ctx)

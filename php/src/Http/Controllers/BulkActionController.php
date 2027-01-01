@@ -78,7 +78,7 @@ final readonly class BulkActionController
         if (count($keys) > $most) {
             return $this->refused('bulk_actions.too_many', ['max' => $most]);
         }
-        if ($bound->own()->isDownload ?? false) {
+        if (ActionDownloads::isLink($this->resource, $bound)) {
             return $this->link($bound, $keys, $asked->input(), $versions);
         }
         $this->throttle->attempt($this->resource, $bound);
@@ -88,9 +88,14 @@ final readonly class BulkActionController
             return $this->toList();
         }
         $undo = $bound->undoLog();
-        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $versions, $undo);
+        $each = BulkOutcome::of($bound);
+        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $versions, $undo, outcome: $each);
         if ($outcome instanceof ActionResult) {
-            return $this->answer->of($request, $this->resource, $outcome, $undo);
+            if ($outcome->download !== null && $each->leftAny()) {
+                $each->toast()->send();
+            }
+
+            return $this->answer->ran($request, $this->resource, $bound, $outcome, $undo);
         }
         ($undo === null ? $outcome->toast() : $this->undos->offer($this->resource, $outcome->toast(), $undo))?->send();
 
@@ -102,9 +107,9 @@ final readonly class BulkActionController
         $access->authorize($this->resource, 'viewAny');
         $pending = $this->downloads->claim($request, $this->resource, ActionKind::Bulk, $token);
         $bound = $actions->onSelection($this->resource, $pending['action']);
-        abort_unless($bound->own()->isDownload ?? false, 404);
+        abort_unless(ActionDownloads::isLink($this->resource, $bound), 404);
         $this->throttle->attempt($this->resource, $bound);
-        $outcome = $this->runner->onSelection($this->resource, $bound, $pending['keys'] ?? [], $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['versions'] ?? []);
+        $outcome = $this->runner->onSelection($this->resource, $bound, $pending['keys'] ?? [], $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['versions'] ?? [], isLink: true);
         if ($outcome instanceof ActionResult || ! $outcome->leftAny()) {
             return $this->answer->file($request, $this->resource, $bound, $outcome instanceof ActionResult ? $outcome : null);
         }
