@@ -16,11 +16,11 @@ final class Receipt
         return Signature::make('receipt')->label('Received by')->statement('I received the parcels in good order.')->clearableFor('clearSignature');
     }
 
-    /** @param Columns<*> $carried */
+    /** @param Columns<Delivery>|Columns<Parcel>|Columns<Crate> $carried */
     public static function form(Columns $carried): Form
     {
         return Form::make([
-            TextInput::make($carried->title)->required(), // @phpstan-ignore argument.type
+            TextInput::make($carried->title)->required(),
             self::signature()->field($carried->input('receipt')),
         ]);
     }
