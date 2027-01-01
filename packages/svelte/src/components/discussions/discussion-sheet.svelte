@@ -41,6 +41,7 @@
     import EmptyState from '@/components/patterns/empty-state.svelte';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
+    import { toast } from '@/lib/toast';
     import { usePolling } from '@/lib/use-polling.svelte';
     import { useRememberedDraft } from '@/lib/use-remembered-draft.svelte';
     import { useSnapshot } from '@/lib/use-snapshot.svelte';
@@ -254,7 +255,11 @@
         try {
             await muteThread(discussion.url, message.id, isMuted);
             remember([{ ...message, isMuted }], false);
-            announce(t(isMuted ? 'discussions.muted' : 'discussions.unmuted'));
+            void toast({
+                status: 'success',
+                title: t(isMuted ? 'discussions.muted' : 'discussions.unmuted'),
+                body: isMuted ? t('discussions.muted.body') : undefined,
+            });
         } catch (failure) {
             status = errorMessage(failure) ?? t('network.write_failed');
         }

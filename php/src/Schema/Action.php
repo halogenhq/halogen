@@ -10,6 +10,7 @@ final readonly class Action extends WireObject implements ActionItem
     /**
      * @param  list<Action>|Absent  $extraFooterActions
      * @param  Map<mixed>|Absent  $optimistic
+     * @param  Map<Map<list<IconElement>>|list<SelectOption>|string>|Absent  $optionLabels
      * @param  list<Component>|Absent  $schema
      */
     public function __construct(
@@ -38,6 +39,7 @@ final readonly class Action extends WireObject implements ActionItem
         public Width|Absent $modalWidth = Absent::Property,
         public bool|Absent $openUrlInNewTab = Absent::Property,
         public Map|Absent $optimistic = Absent::Property,
+        public Map|Absent $optionLabels = Absent::Property,
         public bool|Absent $outlined = Absent::Property,
         public bool|Absent $queued = Absent::Property,
         public bool|Absent $recordModal = Absent::Property,

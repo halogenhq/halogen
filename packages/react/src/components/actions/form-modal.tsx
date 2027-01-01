@@ -14,7 +14,7 @@ import {
     hasWizard,
 } from '@halogenhq/core';
 import { actionLabel, modalText, alignmentOf } from '@halogenhq/core/action-items';
-import { runBody, filledValues } from '@halogenhq/core/action-run';
+import { runBody, filledValues, startingLabels } from '@halogenhq/core/action-run';
 import { uploadTarget } from '@halogenhq/core/upload';
 import { usePage } from '@inertiajs/react';
 import {
@@ -242,6 +242,7 @@ function ActionForm(props: ActionFormProps) {
     const components: Component[] = action.schema ?? NONE;
     const fill = loaded.modal?.fill;
     const record = useMemo(() => (fill ? filledValues(components, fill) : undefined), [components, fill]);
+    const optionLabels = useMemo(() => startingLabels(action, loaded.modal), [action, loaded.modal]);
     const store = useFormStore({
         components,
         operation: 'create',
@@ -456,7 +457,7 @@ function ActionForm(props: ActionFormProps) {
                                 store={store}
                                 resourceUrl={resourceUrl}
                                 optionsUrl={url}
-                                optionLabels={loaded.modal?.optionLabels}
+                                optionLabels={optionLabels}
                                 columns={{}}
                                 files={target && { target }}
                             />
