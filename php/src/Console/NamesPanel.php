@@ -6,6 +6,7 @@ namespace Halogen\Console;
 
 use Halogen\PanelDefinition;
 use Halogen\Panels;
+use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -31,16 +32,22 @@ trait NamesPanel
     /** @return list<class-string<Model>> The models whose records the panel's resources list. */
     private function listed(): array
     {
-        $models = [];
+        return array_values(array_unique(array_map(fn (Resource $resource): string => $resource->model(), $this->resources())));
+    }
+
+    /** @return list<\Halogen\Resource<Model>> The panel's resources of a model, and none of a record store. */
+    private function resources(): array
+    {
+        $resources = [];
         foreach ($this->panel()->resources ?? [] as $class) {
             /** @var \Halogen\Resource<Model> $resource */
             $resource = $this->laravel->make($class);
             if ($resource->recordStore() === null) {
-                $models[] = $resource->model();
+                $resources[] = $resource;
             }
         }
 
-        return array_values(array_unique($models));
+        return $resources;
     }
 
     /** @return class-string<Model>|null The model of the panel's users. */

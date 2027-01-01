@@ -51,7 +51,7 @@ halogen.NewPanel("admin", viewPanel).
 
 ## Run the queue
 
-**Back up now** runs on the `backups` queue, for up to six hours. Give it a worker of its own, so a long backup doesn't hold up your other jobs:
+**Back up now** runs on the `backups` queue, for up to six hours unless you set a [`Timeout`](#options). Give it a worker of its own, so a long backup doesn't hold up your other jobs:
 
 ```shell
 laravel queue:work --queue=backups
@@ -87,6 +87,7 @@ The sidebar shows the number of unhealthy destinations. The page reads the disks
 |---|---|
 | `NavigationGroup("Administration")` | Puts the page in this sidebar group |
 | `Cluster(cluster)` | Puts it in your cluster instead |
+| `Timeout(30 * time.Minute)` | Stops a **Back up now** that takes longer, in place of six hours |
 
 If you make a disk with `cfg.ResolveDisk`, it needs the `ReadStream` method of Laravel's `*storage.Disk` for downloads to work.
 

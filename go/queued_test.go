@@ -74,6 +74,18 @@ func TestAQueuedRunKeepsItsOptionsThroughTheJobsPayload(t *testing.T) {
 	}
 }
 
+func TestTheEventsOfAQueuedRunNameItsPlace(t *testing.T) {
+	p := &panel{id: "admin", path: "/admin"}
+	page := queuedRun{ID: "01J", Origin: origin{Resource: "reports/traffic", Owner: "31"}, Action: "rebuild", Kind: queuedPage, Chunk: queuedChunk}
+	if got := page.started(t.Context(), p); got.Page != "reports/traffic" || got.Resource != "" || got.Records != 0 {
+		t.Errorf("the run of a page's action starts as %+v", got)
+	}
+	related := queuedRun{ID: "01J", Origin: origin{Resource: "staff", Record: "7", Relation: "posts"}, Kind: queuedBulk, Keys: make([]string, 150), Chunk: queuedChunk}.part(1)
+	if got := related.started(t.Context(), p); got.Resource != "staff/7/relations/posts" || got.Page != "" || got.Records != 150 {
+		t.Errorf("the run of a relation manager's action starts as %+v", got)
+	}
+}
+
 func TestAnImportIsKeyedByItsUserPanelTenantAndList(t *testing.T) {
 	list := origin{Panel: "admin", Resource: "subscribers", Owner: "31"}
 	related := origin{Panel: "admin", TenantKey: "1", Resource: "staff", Record: "7", Relation: "posts", Owner: "31"}

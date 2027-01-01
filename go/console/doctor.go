@@ -20,10 +20,10 @@ import (
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
 // its plugins, themes and icon sets, and the words that each of its languages
-// lacks a translation of. With --advisories it fetches the plugin
-// directory's advisories, and warns about each plugin whose version one
-// names. It reports, and fails only with --strict, or when the advisories
-// can't be fetched.
+// lacks a translation of. With --advisories it fetches the advisories of
+// Halogen and of the plugin directory, and warns about each that names an
+// installed version. It reports, and fails only with --strict, or when the
+// advisories can't be fetched.
 type doctorCommand struct {
 	advisories bool
 	strict     bool
@@ -38,11 +38,11 @@ func (*doctorCommand) Description() string {
 	return "Check the panels' resources against the database and the panels' settings"
 }
 
-// Flags declares --advisories, which checks the plugins' versions against
-// the directory's advisories, --strict, which fails on a problem, and
+// Flags declares --advisories, which checks the versions of Halogen and the
+// plugins against their advisories, --strict, which fails on a problem, and
 // --json, which prints the report as JSON.
 func (d *doctorCommand) Flags(flags *flag.FlagSet) {
-	flags.BoolVar(&d.advisories, "advisories", false, "Fetch the plugin directory's advisories, and warn about each plugin whose version one names")
+	flags.BoolVar(&d.advisories, "advisories", false, "Fetch the advisories of Halogen and of the plugin directory, and warn about each that names an installed version")
 	flags.BoolVar(&d.strict, "strict", false, "Exit with a failure when there is a problem")
 	flags.BoolVar(&d.json, "json", false, "Print the report as JSON on the standard output, rather than for a person")
 }
@@ -54,14 +54,23 @@ func (d *doctorCommand) Run(ctx context.Context, c *console.Console) error {
 		return console.Usagef("no panel to check: list the application's panels among its packages in bootstrap/app.go")
 	}
 	var directory *advisories.Advisories
+	var reports doctor.Reports
 	if d.advisories {
+		halogens, err := advisories.FetchHalogens(ctx)
+		if err != nil {
+			return err
+		}
+		found, err := halogens.Of(halogenVersion())
+		if err != nil {
+			return err
+		}
+		reports.Advise(found)
 		fetched, err := advisories.Fetch(ctx)
 		if err != nil {
 			return err
 		}
 		directory = fetched
 	}
-	var reports doctor.Reports
 	for _, panel := range panels {
 		report, err := panel.Checkup(ctx)
 		if err != nil {
@@ -82,6 +91,14 @@ func (d *doctorCommand) Run(ctx context.Context, c *console.Console) error {
 		c.Line(string(output))
 	} else {
 		printReports(c, reports.Panels)
+		for _, advisory := range reports.Advisories {
+			c.Warn(advisoryLine("Halogen "+halogenVersion(), advisory))
+		}
+		if d.advisories && reports.Advisories == nil {
+			c.Warn("The version of Halogen is unknown, so its advisories weren't checked.")
+		} else if d.advisories && len(reports.Advisories) == 0 {
+			c.Line("No advisories name Halogen's version.")
+		}
 		switch reports.Problems {
 		case 0:
 			c.Success("No problems found.")
@@ -187,7 +204,7 @@ func pluginAdvisories(c *console.Console, plugins []doctor.Plugin) {
 		checked = checked || plugin.Advisories != nil
 		for _, advisory := range plugin.Advisories {
 			named = true
-			c.Warnf("%s", advisoryLine(plugin, advisory))
+			c.Warn(advisoryLine(fmt.Sprintf("The `%s` plugin %s", plugin.ID, *plugin.Version), advisory))
 		}
 	}
 	if checked && !named {
@@ -195,13 +212,14 @@ func pluginAdvisories(c *console.Console, plugins []doctor.Plugin) {
 	}
 }
 
-func advisoryLine(plugin doctor.Plugin, advisory doctor.Advisory) string {
+// subject is what the advisory names, such as "Halogen v0.9.0".
+func advisoryLine(subject string, advisory doctor.Advisory) string {
 	fix := "No version fixes it yet"
 	if advisory.Fixed != nil {
 		fix = "Update it to " + *advisory.Fixed
 	}
 
-	return fmt.Sprintf("The `%s` plugin %s has a %s severity advisory, %s: %s. %s: %s", plugin.ID, *plugin.Version, advisory.Severity, advisory.ID, strings.TrimSuffix(advisory.Summary, "."), fix, advisory.URL)
+	return fmt.Sprintf("%s has a %s severity advisory, %s: %s. %s: %s", subject, advisory.Severity, advisory.ID, strings.TrimSuffix(advisory.Summary, "."), fix, advisory.URL)
 }
 
 func findings(c *console.Console, found []doctor.Finding) {

@@ -62,7 +62,7 @@ make:halogen-widget SalesOverview
 make:halogen-widget SalesChart --chart
 make:halogen-widget UsersOverview --model User
 make:halogen-widget UsersChart --chart --model User
-make:halogen-widget RecentUsers --table --resource UserResource
+make:halogen-widget RecentUsers --table --model User
 make:halogen-page Reports
 make:halogen-page Newsletter --form
 make:halogen-page Usage --read-only

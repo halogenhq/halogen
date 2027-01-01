@@ -83,9 +83,8 @@ func (m *makeRelationManagerCommand) Run(ctx context.Context, c *console.Console
 	if err := manager.write(c, base, module, m.dir); err != nil {
 		return err
 	}
-	c.Infof("List it with `.RelationManagers(%s())` on the %s resource.", manager.function, strings.ToLower(str.Headline(owner)))
 
-	return nil
+	return line{method: "RelationManagers", item: manager.function + "()"}.addToResource(c, base, m.dir, owner)
 }
 
 type relationManagerStub struct {

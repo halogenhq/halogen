@@ -9,6 +9,7 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Table\Table;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Spatie\Tags\Tag;
 
 /**
@@ -27,7 +29,7 @@ use Spatie\Tags\Tag;
  *         protected ?string $type = 'topic';
  *     }
  *
- * The policy of the tag's model decides who opens it, and who renames, orders and deletes the tags. A field creates them.
+ * The policy of the tag's model decides who opens it, and who adds, renames, orders and deletes the tags.
  *
  * @extends \Halogen\Resource<Tag>
  */
@@ -68,9 +70,9 @@ abstract class TagResource extends Resource
         return false;
     }
 
-    public function hasCreatePage(): bool
+    public function isSimple(): bool
     {
-        return false;
+        return true;
     }
 
     public function hasEditPage(): bool
@@ -95,7 +97,21 @@ abstract class TagResource extends Resource
 
     public function form(Columns $tag): Form
     {
-        return Form::make([]);
+        return Form::make([TextInput::make($tag->input('tag_name'))->label(__('Name'))->required()->maxLength(255)]);
+    }
+
+    /** In the reader's language, as a field does. `RenameTag` names it in the others. */
+    public function createRecord(Model $record, array $inputs): Model
+    {
+        $name = is_string($inputs['tag_name'] ?? null) ? $inputs['tag_name'] : '';
+        [$locale, $type] = [$record::getLocale(), TagNames::stored($this->type)];
+        if ($record::findManyFromString([$name], $type, $locale)->isNotEmpty()) {
+            throw ValidationException::withMessages(['tag_name' => __('Another tag of this type is named :name in `:language`.', ['name' => $name, 'language' => $locale])]);
+        }
+        $record->setTranslation('name', $locale, $name)->setAttribute('type', $type);
+        $record->saveOrFail();
+
+        return $record;
     }
 
     public function table(Columns $tag): Table

@@ -39,6 +39,7 @@ vi.mock('@halogenhq/core', async (original) => {
             boot.push('followVersion'),
             core.followVersion(show)
         ),
+        followGateway: () => (boot.push('followGateway'), core.followGateway()),
     };
 });
 
@@ -115,7 +116,14 @@ afterEach(() => {
 
 describe('the app', () => {
     it('counts the visits and follows the page and the session before Inertia starts', () => {
-        expect(boot).toEqual(['trackVisits', 'followPage', 'followSession', 'followVersion', 'createInertiaApp']);
+        expect(boot).toEqual([
+            'trackVisits',
+            'followPage',
+            'followSession',
+            'followVersion',
+            'followGateway',
+            'createInertiaApp',
+        ]);
     });
 
     it("sends core's headers with each visit", () => {

@@ -10,8 +10,7 @@ import (
 )
 
 // {{.Function}} is a {{.OwnerLabel}}'s {{.Label}}, under the {{.OwnerLabel}}'s edit page,
-// within the scope and the policy of the panel's {{.RelatedLabel}} resource. List it with
-// `.RelationManagers({{.Function}}())` on the {{.OwnerLabel}} resource.
+// within the scope and the policy of the panel's {{.RelatedLabel}} resource.
 func {{.Function}}() *halogen.RelationManager[models.{{.Owner}}, models.{{.Related}}, models.User] {
 	return panels.NewRelationManager(func(o *models.{{.Owner}}) *[]models.{{.Related}} { return &o.{{.Relation}} }).{{if .Title}}
 		RecordTitleAttribute(func(r *models.{{.Related}}) *string { return &r.{{.Title}} }).{{end}}

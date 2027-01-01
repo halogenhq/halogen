@@ -109,7 +109,16 @@ describe('floatingOptions', () => {
         expect(table.placement).toBe('bottom-start');
         expect(table.flip()).toMatchObject({ fallbackPlacements: ['right-start'], padding });
         expect(table.shift?.()).toMatchObject({ crossAxis: true, padding });
-        expect(floatingOptions(editor, box, 'paragraph').placement).toBe('top-start');
+        expect(table.hide()).toMatchObject({ padding });
+        const text = floatingOptions(editor, box, 'paragraph');
+        expect(text.placement).toBe('top-start');
+        expect(text.hide()).toMatchObject({ padding: { top: 100, bottom: 90 } });
+
+        // A main toolbar that doesn't stick scrolls away, and the page's header stays.
+        place('[data-editor-toolbar]', new DOMRect(0, -200, 300, 40));
+        document.documentElement.style.scrollPaddingTop = '64px';
+        expect(text.hide()).toMatchObject({ padding: { top: 64, bottom: 90 } });
+        document.documentElement.style.scrollPaddingTop = '';
     });
 
     it("keeps a tall table's toolbar on its rows, clear of the one that holds the cursor", () => {

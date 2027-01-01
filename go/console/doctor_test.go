@@ -60,6 +60,15 @@ func TestTheDoctorNamesALanguageWithoutMessages(t *testing.T) {
 		AssertErrorOutputContains("The panel's locale pt-BR has no messages: add them to lang/pt_BR.json with halogen:lang pt_BR")
 }
 
+func TestTheDoctorNamesATranslationThatLostAPlaceholder(t *testing.T) {
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).
+		Translations("es", []byte(`{"layout.back": "Volver"}`))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
+
+	client.Command("halogen:doctor").AssertSuccessful().
+		AssertErrorOutputContains("The `es` translation of \"Back to :title\" lacks `:title`: \"Volver\".")
+}
+
 func TestAChoiceThatTheCodeStatesStopsNoRelease(t *testing.T) {
 	chosen := func() *halogen.Panel[operator] {
 		return halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).
@@ -85,11 +94,13 @@ func TestAResourcesChoiceCountsAsNoProblem(t *testing.T) {
 	}
 }
 
-func TestTheDoctorReadsTheDirectorysAdvisoriesOnlyWhenAsked(t *testing.T) {
+func TestTheDoctorReadsTheAdvisoriesOnlyWhenAsked(t *testing.T) {
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
 	directory := httpclienttest.New(client).
 		Respond(advisories.URL, httpclienttest.Text("")).
+		Respond(advisories.HalogensURL, httpclienttest.JSON([]any{}).WithHeader("Link", `<https://api.github.com/repos/halogenhq/halogen/security-advisories?after=1>; rel="next"`)).
+		Respond("api.github.com/repos/halogenhq/halogen/security-advisories?after=1", httpclienttest.JSON([]any{})).
 		PreventStrayRequests()
 
 	client.Command("halogen:doctor").AssertSuccessful()
@@ -97,21 +108,24 @@ func TestTheDoctorReadsTheDirectorysAdvisoriesOnlyWhenAsked(t *testing.T) {
 
 	// The test's own module has no version, which no advisory names.
 	client.Command("halogen:doctor --advisories").AssertSuccessful().
-		AssertOutputContains("No advisories name the plugins' versions.")
+		AssertOutputContains("No advisories name the plugins' versions.").
+		AssertErrorOutputContains("The version of Halogen is unknown, so its advisories weren't checked.")
+	directory.AssertSent(func(request *httpclienttest.Request) bool { return strings.HasSuffix(request.URL, "?after=1") })
 	client.Command("halogen:doctor --advisories --json").AssertSuccessful().
-		AssertOutputContains(`"advisories": []`)
+		AssertOutputContains(`"advisories": []`).
+		AssertOutputMissing("\n  \"advisories\"")
 }
 
 func TestAnAdvisorysWarningNamesTheVersionThatFixesIt(t *testing.T) {
-	plugin := doctor.Plugin{ID: "redirects", Version: new("v0.2.0")}
+	subject := "The `redirects` plugin v0.2.0"
 	advisory := doctor.Advisory{ID: "HALOGEN-2026-0001", Severity: "high", Summary: "An old link redirects to another origin", URL: "https://github.com/halogenhq/plugins/issues/1", Fixed: new("v0.3.4")}
 
 	want := "The `redirects` plugin v0.2.0 has a high severity advisory, HALOGEN-2026-0001: An old link redirects to another origin. Update it to v0.3.4: https://github.com/halogenhq/plugins/issues/1"
-	if line := advisoryLine(plugin, advisory); line != want {
+	if line := advisoryLine(subject, advisory); line != want {
 		t.Errorf("the warning is %q", line)
 	}
 	advisory.Fixed = nil
-	if line := advisoryLine(plugin, advisory); !strings.Contains(line, ". No version fixes it yet: https://") {
+	if line := advisoryLine(subject, advisory); !strings.Contains(line, ". No version fixes it yet: https://") {
 		t.Errorf("the warning is %q", line)
 	}
 }
@@ -119,10 +133,27 @@ func TestAnAdvisorysWarningNamesTheVersionThatFixesIt(t *testing.T) {
 func TestTheDoctorFailsWithoutTheAdvisoriesItWasAskedFor(t *testing.T) {
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
-	httpclienttest.New(client).Respond(advisories.URL, httpclienttest.Status(404))
+	httpclienttest.New(client).
+		Respond(advisories.URL, httpclienttest.Status(404)).
+		Respond(advisories.HalogensURL, httpclienttest.NewSequence(
+			httpclienttest.JSON([]any{}),
+			httpclienttest.JSON(map[string]any{"message": "API rate limit exceeded for 192.0.2.1."}).WithStatus(403),
+		))
 
 	client.Command("halogen:doctor --advisories").AssertExitCode(1).
 		AssertErrorOutputContains("the plugin directory's advisories couldn't be fetched from " + advisories.URL)
+	client.Command("halogen:doctor --advisories").AssertExitCode(1).
+		AssertErrorOutputContains("the advisories of Halogen couldn't be fetched from GitHub").
+		AssertErrorOutputContains("API rate limit exceeded")
+}
+
+func TestHalogensAdvisoriesCountAsProblems(t *testing.T) {
+	reports := doctor.Reports{}
+	reports.Add("admin", doctor.Report{Findings: []doctor.Finding{doctor.Advice("unsafe")}})
+	reports.Advise([]doctor.Advisory{{ID: "GHSA-aaaa-aaaa-aaaa"}})
+	if reports.Problems != 2 {
+		t.Errorf("the reports count %d problems, not 2", reports.Problems)
+	}
 }
 
 type customer struct{ operator }

@@ -125,7 +125,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 ## Limits
 
-- The panel can't put a failed job back on the queue. Run the command that it shows.
+- The panel can't retry the failed jobs of a batch together. Run the command that it shows.
 - Failed jobs show only if your application keeps them in the database.
 - Workflow runs older than the newest 500 aren't listed. Run `laravel workflow:list` to see them.
 
