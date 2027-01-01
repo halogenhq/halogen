@@ -140,6 +140,8 @@ export type FormStore = {
     // `Infinity` as `flushState` asks.
     updateState: (name: string, wait?: number) => void;
     flushState: (name: string) => void;
+    // In the form of an item, as the user leaves one of its fields or changes its lists.
+    leaveItem?: () => void;
     // The list's item at each index `i` was at `from[i]`, or is new at `-1`, once `write` has written the list.
     moveItems: (list: string, from: number[], write: () => void) => void;
     // Runs `onValid` once the server finds no error in the fields, or at once in a form that saves nowhere.
@@ -258,8 +260,14 @@ function isSearchedFrom(field: FormField, name: string): field is Extract<FormFi
     );
 }
 
-export function leaveField(store: FormStore, field: FormField, operation: Operation) {
+// Sends the change that waited for the user to be done with `field`, or with the lists around it.
+export function flushField(store: FormStore, field: FormField) {
     if (field.live?.onBlur) store.flushState(field.name);
+    store.leaveItem?.();
+}
+
+export function leaveField(store: FormStore, field: FormField, operation: Operation) {
+    flushField(store, field);
     if (validatesOnBlur(field, operation)) store.validateField(field.name);
 }
 

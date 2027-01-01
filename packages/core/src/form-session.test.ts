@@ -15,6 +15,7 @@ import type { Component, FormAction, Operation, SaveButton } from './contract.ge
 import { optionParent } from './form-around';
 import { isHidden } from './form-layout';
 import { createFormSession, type FormSessionOptions } from './form-session';
+import { changeField, leaveField } from './form-store';
 import { translator } from './i18n';
 import { itemKeys, listEdits } from './list-fields';
 import { endSession } from './session-ended';
@@ -815,6 +816,25 @@ describe("a session's live fields", () => {
             expect(form().values).toEqual({ speakers: mine, notes: 'Checked' });
             expect(form().patches).toEqual({});
         });
+    });
+
+    it('asks the hook of a list that waits for a field of an item once the user leaves it, or changes the items', async () => {
+        const list = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            live: { onBlur: true },
+            children: [text('name')],
+        } as unknown as Component;
+        const { session } = open({ components: [list], record: { speakers: [{ name: 'Ada' }] }, live });
+        const ada = session.item('speakers', 0);
+        changeField(ada, text('name') as never, 'Ada L');
+        expect(asked).toHaveLength(0);
+        leaveField(ada, text('name') as never, 'create');
+        await asked[0].answer({});
+        listEdits(session, () => list as never).insert(1, { name: '' });
+        expect(asked.map(({ config }) => (config.data as { field: string }).field)).toEqual(['speakers', 'speakers']);
     });
 
     it('tells of an edit of a list once its items and their keys are both there', () => {

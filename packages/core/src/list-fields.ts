@@ -7,7 +7,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { shownFields, type FormField } from './components';
 import type { Alignment, BuilderBlock, Repeater, RepeaterColumn } from './contract.gen';
 import { valueText } from './field-text';
-import { changeField, type FormSnapshot, type FormStore } from './form-store';
+import { changeField, flushField, type FormSnapshot, type FormStore } from './form-store';
 import type { FormValues } from './form-values';
 import type { Locale, Translator } from './i18n';
 import { isObject } from './json';
@@ -123,8 +123,10 @@ export function listEdits<T extends FormDataConvertible>(
     const items = () => itemsOf(store.getSnapshot(), field().name) as T[];
     const keys = () => itemKeys(store.getSnapshot(), field().name);
     const places = () => items().map((_, place) => place);
-    const write = (from: number[], next: T[]) =>
+    const write = (from: number[], next: T[]) => {
         store.moveItems(field().name, from, () => changeField(store, field(), next));
+        flushField(store, field());
+    };
     return {
         insert: (index, item) => {
             const at = Math.min(index, items().length);
