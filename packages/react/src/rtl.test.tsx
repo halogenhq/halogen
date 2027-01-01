@@ -24,6 +24,7 @@ beforeEach(() => {
     document.documentElement.dir = 'rtl';
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/posts',
+        flash: {},
         props: {
             panel: {
                 path: '/admin',

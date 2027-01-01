@@ -21,6 +21,7 @@ function open(url: string) {
     vi.mocked(usePage).mockReturnValue({
         component: 'Halogen/Resources/Index',
         url,
+        flash: {},
         props: {
             panel: {
                 path: '/admin',

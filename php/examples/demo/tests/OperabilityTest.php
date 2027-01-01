@@ -99,7 +99,7 @@ it('finds nothing wrong with The Forge', function () {
     $admin = data_get($report, 'panels.0');
 
     expect(data_get($report, 'problems'))->toBe(0)
-        ->and(array_column(data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'headline-notice', 'health', 'backup', 'operations', 'webhooks', 'permissions', 'media-library', 'email-texts', 'maps', 'barcodes', 'tags', 'translatable'])
+        ->and(array_column(data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'headline-notice', 'health', 'backup', 'operations', 'webhooks', 'permissions', 'documents', 'media-library', 'email-texts', 'maps', 'barcodes', 'tags', 'translatable'])
         ->and(data_get($admin, 'plugins.1'))->toBe(['id' => 'headline-notice', 'name' => HeadlineNotice::class, 'version' => InstalledVersions::getPrettyVersion('halogen/headline-notice'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/headline-notice/headline-notice.js', 'renderer' => null]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
