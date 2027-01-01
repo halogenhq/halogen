@@ -9,7 +9,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Ada runs the office and clears signatures, Dan drives, and Bao reads.
+ * Ada and Cleo run the office and clear signatures, Dan and Eve drive, and Bao reads.
  *
  * @property int $id
  * @property string $name

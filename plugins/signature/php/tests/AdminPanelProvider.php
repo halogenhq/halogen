@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Signature\Tests;
 
+use Halogen\Authorization\PolicyAbility;
 use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -23,6 +24,12 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('open-admin')
+            // As a roles plugin answers: Eve's role holds the ability to clear, and Cleo's lacks it.
+            ->authorizeUsing(fn (Member $user, PolicyAbility $ability): ?bool => $ability->name !== 'CarriedPolicy::clear_signature' ? null : match ($user->name) {
+                'Cleo' => false,
+                'Eve' => true,
+                default => null,
+            })
             ->localeUsing(fn (): string => app()->getLocale())
             ->timezone('Asia/Ho_Chi_Minh')
             ->impersonation()
