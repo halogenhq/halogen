@@ -131,7 +131,7 @@ function RecordRow({ record }: { record: HomeRecord }) {
     const opened = formatDate(record.openedAt, { format: 'since', locale, timeZone });
     return (
         <Item
-            className="flex-nowrap rounded-none border-0 px-4 focus-visible:ring-inset pointer-coarse:min-h-11"
+            className="flex-nowrap rounded-none border-0 px-4 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11"
             render={<PanelLink href={record.url} />}
         >
             <ItemMedia variant="icon" className="text-muted-foreground">
