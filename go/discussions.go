@@ -115,6 +115,7 @@ type panelDiscussions struct {
 	store discussionStore
 	// The store as the host gave it, which may be a package of the application.
 	given       any
+	mutes       DiscussionMuteStore
 	mailed      []DiscussionReason
 	mailProblem error
 }
@@ -170,6 +171,9 @@ func (p *panel) discussionProblems(booted map[*resource]bool) []error {
 	if len(p.discussions.mailed) > 0 && p.discussions.store == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel's DiscussionMail mails the discussions' notifications: add Discussions to the panel", p.id))
 	}
+	if p.discussions.mutes != nil && p.discussions.store == nil {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel's DiscussionMutes keeps what users mute in its discussions: add Discussions to the panel", p.id))
+	}
 	if p.discussions.mailProblem != nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, p.discussions.mailProblem))
 	}
@@ -210,6 +214,9 @@ func (p *panel) discussionFindings(ctx context.Context) []doctor.Finding {
 			missing = p.answerColumnFinding(ctx)
 		}
 		findings = append(findings, missing...)
+	}
+	if mutes := p.discussions.mutes; mutes != nil {
+		findings = append(findings, tableFinding(ctx, mutes.HasTable, "muted discussions", "every discussion reads")...)
 	}
 	if drafts := p.collaboration.drafts; drafts != nil {
 		findings = append(findings, tableFinding(ctx, drafts.HasTable, "collaborative drafts", "the collaborative editors sync")...)
@@ -344,7 +351,7 @@ func (p *panel) reached(ctx context.Context, key string, d discussion.Delivery) 
 		return nil, nil, schema.Notification{}, err
 	}
 	reading := recipientContext(lang.WithLocale(req, p.languages.panelLocale), recipient)
-	reached, err := p.reach(reading, recipient, d.ContextType, d.ContextKey, optional.Value(d.Tenant))
+	reading, reached, err := p.enterDiscussion(reading, recipient, d.ContextType, d.ContextKey, optional.Value(d.Tenant))
 	if err != nil || reached == nil {
 		return nil, nil, schema.Notification{}, err
 	}
@@ -416,12 +423,23 @@ func (j SendDiscussionEmail[U]) Handle(ctx context.Context) error {
 	if err != nil || recipient == nil {
 		return err
 	}
+	muted, err := p.isMuted(reading, j.User, "")
+	if err != nil || muted {
+		return err
+	}
 	to, ok := recipient.(mail.Recipient)
 	if !ok {
 		return errors.New("halogen: the discussions' email goes to a mail.Recipient: give the panel's user type a MailAddress method")
 	}
 
-	return mail.To(to).Locale(i18n.Locale(reading)).Send(reading, discussionEmail(p.viewNamespace(), toast))
+	email := discussionEmail(p.viewNamespace(), toast)
+	if p.profile != nil && p.discussions.switchesMail() {
+		if email.profile, err = panelURL(reading, p.profile.path(), "show"); err != nil {
+			return err
+		}
+	}
+
+	return mail.To(to).Locale(i18n.Locale(reading)).Send(reading, email)
 }
 
 // DiscussionEmail is a discussion's notification by email, which a panel
@@ -436,18 +454,22 @@ type DiscussionEmail struct {
 	// Action is the link's label.
 	Action string
 	// URL is the page that the user reaches the discussion on.
-	URL  string
-	view string
+	URL string
+	// Where the user turns the emails off.
+	profile string
+	view    string
 }
 
 // Build returns the email.
 func (e DiscussionEmail) Build(ctx context.Context) mail.Message {
 	return mail.Message{Subject: e.Title, View: e.view, Data: struct {
 		DiscussionEmail
-		Reason, LinkHint string
+		Reason, Profile, TurnOff, LinkHint string
 	}{
 		DiscussionEmail: e,
 		Reason:          localize.Replace(messages.Message(ctx, "mail.discussion.reason"), map[string]string{"app": config.From(ctx).App.Name}),
+		Profile:         e.profile,
+		TurnOff:         messages.Message(ctx, "mail.discussion.turn_off"),
 		LinkHint:        messages.Message(ctx, "mail.link"),
 	}}
 }

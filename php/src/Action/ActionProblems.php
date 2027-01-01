@@ -96,13 +96,13 @@ final readonly class ActionProblems
         $save = ['mod+s' => 'saves the form'];
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['indexHeaderActions()'] ?? []);
         foreach (isset($bound['table() recordActions']) ? array_diff($resource->resolveTable()->emptyStateActions, $handlers) : [] as $class) {
-            $this->check->problems[] = DeclarationCheck::at($resource)."::table() emptyStateActions(): {$class} isn't among the list's header actions.";
+            $this->check->problems[] = DeclarationCheck::at($resource)."::table() emptyStateActions(): {$class} isn't among the list's header actions. Add it to indexHeaderActions() too.";
         }
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['table() recordActions'] ?? []);
         foreach (isset($bound['table() recordActions']) ? $resource->resolveTable()->columns : [] as $column) {
             $class = $column instanceof TextColumn ? $column->clickAction() : null;
             if ($class !== null && ! in_array($class, $handlers, true)) {
-                $this->check->problems[] = DeclarationCheck::at($resource)."::table(): [{$column->name()}] runs {$class}, which isn't among recordActions().";
+                $this->check->problems[] = DeclarationCheck::at($resource)."::table(): [{$column->name()}] runs {$class}, which isn't among recordActions(). Add it there too.";
             }
         }
         $this->keys(DeclarationCheck::at($resource).": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);

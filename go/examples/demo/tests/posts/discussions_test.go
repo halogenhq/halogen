@@ -443,3 +443,69 @@ func TestTheEditorsPlanAnIssueInItsThread(t *testing.T) {
 		t.Errorf("the planning thread ends with %+v", last)
 	}
 }
+
+func TestAReplyLeavesOutWhoMutedTheThreadAndAMentionStillTellsThem(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	writer, reviewer, post := inReview(t, ctx)
+	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post), halogentest.NewMessageInput("Can I cut the benchmarks?")).AssertCreated())
+	if muted := asked.Message.IsMuted; muted == nil || *muted {
+		t.Errorf("a thread starts muted: %v", muted)
+	}
+	notifications := notificationtest.New(client)
+	mute := pageOf(post) + "/discussion/" + asked.Message.ID + "/mute"
+	rows := func() int {
+		count, err := db.Table("halogen_discussion_mutes").Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+
+	for range 2 {
+		tests.AsUser(client, &writer).PostJSON(mute, nil).AssertNoContent()
+	}
+	if rows() != 1 {
+		t.Errorf("muting twice kept %d rows", rows())
+	}
+	thread := halogentest.ReadDiscussionThread(t, halogentest.Discussion(tests.AsUser(client, &writer), pageOf(post)))
+	if muted := thread.Messages[0].IsMuted; muted == nil || !*muted {
+		t.Errorf("the thread reads as %v", muted)
+	}
+
+	reply := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(tests.AsUser(client, &reviewer), pageOf(post), halogentest.NewMessageInput("Keep them.").ReplyTo(asked.Message.ID)).AssertCreated())
+	halogentest.AssertDiscussionNotNotified(t, notifications, writer)
+	if reply.Message.IsMuted != nil {
+		t.Errorf("a reply has a mute of its own: %v", *reply.Message.IsMuted)
+	}
+	tests.AsUser(client, &writer).PostJSON(pageOf(post)+"/discussion/"+reply.Message.ID+"/mute", nil).AssertNotFound()
+
+	halogentest.PostMessage(tests.AsUser(client, &reviewer), pageOf(post),
+		halogentest.NewMessageInput("@Bao, one more thing.").ReplyTo(asked.Message.ID).Mention(writer)).AssertCreated()
+	halogentest.AssertDiscussionNotified(t, notifications, writer)
+
+	tests.AsUser(client, &writer).DeleteJSON(mute, nil).AssertNoContent()
+	if rows() != 0 {
+		t.Errorf("the mute stays after it's taken back: %d rows", rows())
+	}
+}
+
+func TestWhoTurnedTheEmailsOffStillFindsTheMentionInTheBell(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	writer, reviewer, post := inReview(t, ctx)
+	tests.AsUser(client, &reviewer).PutJSON("/admin/forge/profile/discussion-mail", map[string]any{"enabled": false})
+	tests.AsUser(client, &reviewer).Get("/admin/forge/profile").AssertOK().AssertInertia("Halogen/Pages/Show").AssertProp("discussionMail.enabled", false)
+	notifications := notificationtest.New(client)
+	emails := mailtest.New(client)
+
+	halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post), halogentest.NewMessageInput("@Reviewer, can I cut the intro?").Mention(reviewer)).AssertCreated()
+	if err := halogentest.DeliverDiscussionNotification(t, ctx, notifications, &reviewer); err != nil {
+		t.Fatal(err)
+	}
+
+	halogentest.AssertDiscussionNotMailed(t, emails, &reviewer)
+	if stored := delivered(t, ctx, reviewer); len(stored) != 1 {
+		t.Errorf("the reviewer's bell holds %+v", stored)
+	}
+}

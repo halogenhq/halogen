@@ -7,6 +7,7 @@ namespace Halogen\Collaboration;
 use Halogen\Discussions\DiscussionFieldProblems;
 use Halogen\Discussions\DiscussionUsers;
 use Halogen\Discussions\Messages;
+use Halogen\Discussions\Mutes;
 use Halogen\Form\Field;
 use Halogen\Form\RichEditor;
 use Halogen\Http\PageResource;
@@ -30,6 +31,7 @@ final class CollaborationProblems
     {
         $needed = array_filter([
             Messages::TABLE => $panel->collaboration->discussions === null ? null : 'discussions',
+            Mutes::TABLE => $panel->collaboration->keepsMutes ? 'discussion-mutes' : null,
             Drafts::TABLE => $panel->collaboration->keepsDrafts ? 'collaboration' : null,
         ]);
         $problems = [];
@@ -62,6 +64,9 @@ final class CollaborationProblems
         }
         if ($panel->collaboration->discussionMail !== [] && $panel->collaboration->discussions === null) {
             $problems[] = "discussionMail() emails what a discussion tells: add discussions() to the [{$panel->id}] panel.";
+        }
+        if ($panel->collaboration->keepsMutes && $panel->collaboration->discussions === null) {
+            $problems[] = "discussionMutes() keeps what users mute in the discussions: add discussions() to the [{$panel->id}] panel.";
         }
         foreach ($resources as $class => $resource) {
             if ($resource->lens() !== null) {

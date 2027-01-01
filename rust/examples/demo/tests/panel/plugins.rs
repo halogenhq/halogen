@@ -176,11 +176,12 @@ async fn writers_read_the_banner_on_post_edit_pages_and_guests_get_none(app: App
     assert!(
         matches!(
             listed[..],
-            [(extensions, 0), (notice, 1), (photos, 1..), (maps, 2)]
+            [(extensions, 0), (notice, 1), (photos, 1..), (maps, 2), (barcodes, 3)]
                 if extensions.starts_with("/build/halogen-extensions/extensions.js?id=")
                     && notice.starts_with("http://localhost/vendor/headline-notice/headline-notice.js?id=")
                     && photos.starts_with("http://localhost/vendor/media-library-panel/media-library.js?id=")
                     && maps.starts_with("http://localhost/vendor/maps-panel/maps.js?id=")
+                    && barcodes.starts_with("http://localhost/vendor/barcodes-panel/barcodes.js?id=")
         ),
         "{listed:?}"
     );

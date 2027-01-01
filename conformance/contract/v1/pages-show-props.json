@@ -109,6 +109,22 @@
             }
         },
         {
+            "field": "discussionMail",
+            "state": "absent"
+        },
+        {
+            "field": "discussionMail",
+            "state": "null"
+        },
+        {
+            "field": "discussionMail",
+            "state": "value",
+            "value": {
+                "enabled": false,
+                "url": ""
+            }
+        },
+        {
             "field": "multiFactorAuthentication",
             "state": "absent"
         },

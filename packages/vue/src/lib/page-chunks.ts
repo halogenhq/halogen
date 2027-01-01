@@ -26,6 +26,8 @@ export const chunks = {
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.vue'),
     // The profile's section of the devices that the user is logged in on.
     devices: () => import('@/components/devices.vue'),
+    // The profile's switch of the discussions' emails.
+    discussionMail: () => import('@/components/discussion-mail.vue'),
     // The profile's section that deletes the account, with its confirmation.
     accountDeletion: () => import('@/components/account-deletion.vue'),
     // A record page's managers, whose tabs import the form's group, which an Edit or View page without one leaves out.

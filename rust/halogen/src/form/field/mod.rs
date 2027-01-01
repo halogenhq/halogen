@@ -35,6 +35,7 @@ use crate::model_type::ModelType;
 use crate::resource::engine::related_values::RelatedValue;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
+use crate::site::Site;
 
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
 
@@ -67,6 +68,7 @@ impl fmt::Debug for PivotData {
 #[derive(Debug, Clone)]
 pub struct Field {
     name: &'static str,
+    site: Site,
     label: Option<Label>,
     hidden_on: Vec<Operation>,
     visible_on: Vec<Operation>,
@@ -161,9 +163,11 @@ struct FieldActions {
 }
 
 impl Field {
+    #[track_caller]
     pub(crate) fn new(name: &'static str, nullable: bool) -> Self {
         Self {
             name,
+            site: Site::here(),
             label: None,
             hidden_on: Vec::new(),
             visible_on: Vec::new(),
@@ -243,6 +247,7 @@ impl Field {
         }
     }
 
+    #[track_caller]
     pub(crate) fn of<M, C: ModelColumn<M>>(column: &C, nullable: bool) -> Self {
         let mut field = Self::new(column.name(), nullable);
         field.value_type = Some(type_name::<C::Value>());
@@ -251,6 +256,10 @@ impl Field {
             field.hide_on(Operation::View);
         }
         field
+    }
+
+    pub(crate) fn site(&self) -> Site {
+        self.site
     }
 
     /// The column's name, which is also the input's key.

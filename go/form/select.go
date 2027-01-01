@@ -430,7 +430,7 @@ func (s *Select) Relationship[R, V any](relation **R, title *V) *Select {
 			return selectSource{}, fmt.Errorf("the %s relationship is a %s, which a select of the %s column can't write: Relationship takes a belongs_to", found.Name, found.Kind, column.Column)
 		}
 		if found.ForeignKey != column.Column {
-			return selectSource{}, fmt.Errorf("the %s relationship's foreign key is %s, not the select's %s column", found.Name, found.ForeignKey, column.Column)
+			return selectSource{}, fmt.Errorf("the %s relationship's foreign key is %s, not the select's %s column: choose the column that holds the key", found.Name, found.ForeignKey, column.Column)
 		}
 		choices, err := s.choices(probe, rows.ModelOf[R](), titleColumn)
 		if err != nil {

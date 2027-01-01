@@ -18,6 +18,7 @@ use halogen::table::{
     ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
 use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation, ability};
+use halogen_barcodes::{Barcode, BarcodeFormat};
 use halogen_maps::Coordinates;
 use halogen_media_library::{MediaCollection, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
@@ -418,6 +419,13 @@ impl halogen::ResourceHooks for MeetupResource {
                 .boolean()
                 .labels([(true, "Streamed"), (false, "In the room only")]),
             TextEntry::new(Meetup::capacity).numeric(0).placeholder("Unlimited"),
+            // The desk prints this page for the room's door, where a guest's phone opens the stream.
+            Barcode::computed(|meetup: &Meetup| meetup.stream_url.clone().unwrap_or_default())
+                .format(BarcodeFormat::QrCode)
+                .label("Watch the stream")
+                .without_text()
+                .entry("stream_code")
+                .visible_with(|meetup: &Meetup| meetup.online && meetup.stream_url.is_some()),
             ProgressEntry::new(Meetup::reserved_seats)
                 .max(Meetup::capacity)
                 .thresholds([(50, Color::Warning), (100, Color::Danger)]),

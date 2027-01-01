@@ -538,7 +538,7 @@ final class TextInput extends Field
             'has a merge tag without a name.' => array_key_exists('', $this->mergeTags),
             'is a number, which `mask()` can\'t shape: use `moneyMask()`.' => $this->mask !== null && $this->isNumber(),
             'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),
-            "has the currency [{$this->currency}], which isn't an ISO 4217 code." => $this->currency !== null && ! Codes::isCurrency($this->currency),
+            "has the currency [{$this->currency}], which isn't an ISO 4217 code. Use its three letters, such as EUR." => $this->currency !== null && ! Codes::isCurrency($this->currency),
             'has minorUnits() without a currency, whose digits the amount needs: call `money()` too.' => $this->isInMinorUnits && $this->currency === null,
             'bounds an amount in minor units whose currency another field holds, and 1000 is 10.00 in US dollars and 1,000 in yen. Keep a bound of zero alone, and check any other in a rule.' => $this->isInMinorUnits && $this->currencyFrom !== null
                 && ((float) $this->minValue !== 0.0 || (float) $this->maxValue !== 0.0 || $this->multipleOf !== null || $this->compared !== []),

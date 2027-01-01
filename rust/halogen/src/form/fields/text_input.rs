@@ -93,6 +93,7 @@ const TEL_PATTERN: &str = r"[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*";
 
 impl<M, V> TextInput<M, V> {
     /// A text input that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

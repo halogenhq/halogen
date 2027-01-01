@@ -155,6 +155,7 @@ impl<M, I> std::fmt::Debug for Repeater<M, I> {
 impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
     /// Repeats the item form of [`schema`](Self::schema) for each item of `column`, a `Json<Vec<I>>`
     /// column. It starts without any item.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
@@ -165,6 +166,7 @@ impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
 }
 
 impl<M, I: 'static> Repeater<M, I> {
+    #[track_caller]
     pub(super) fn list(name: &'static str, nullable: bool) -> Self {
         Self::with_field(Field::new(name, nullable))
     }

@@ -1455,6 +1455,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Lets each user mute a thread they wrote in, with a button on its first message, and turn the emails of
+     * `discussionMail()` off on their profile. A mention tells a user in a muted thread too, and the bell shows what the
+     * emails leave out.
+     */
+    public function discussionMutes(): self
+    {
+        $this->collaboration->keepsMutes = true;
+
+        return $this;
+    }
+
     /** Leaves the records out of the command palette, which then finds the panel's pages alone. */
     public function withoutGlobalSearch(): self
     {
@@ -1673,7 +1685,7 @@ final class Panel
         }
 
         if ($this->rendersOnServer && $this->hasUi && $this->renderer?->bundle()->serverModule === null) {
-            throw new LogicException("The [{$this->id}] panel's renderer has no module that ssr() renders its pages with.");
+            throw new LogicException("The [{$this->id}] panel's renderer has no module that ssr() renders its pages with. Remove ssr(), or choose a renderer that draws on the server.");
         }
 
         return new PanelDefinition(

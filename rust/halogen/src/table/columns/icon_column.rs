@@ -82,6 +82,7 @@ impl<L: ListItems> ListItems for Option<L> {
 
 impl<M, V> IconColumn<M, V> {
     /// A column of icons that shows `column`, headed by the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(Column::new(column.name()))
     }
@@ -123,6 +124,7 @@ impl<M, V> IconColumn<M, V, Listed> {
     /// A column that shows an icon for each item of the list that `column` holds, as in
     /// `IconColumn::list(Meetup::audiences).icons([(Audience::Students, Icon::GraduationCap)])`,
     /// whose icons and colors are keyed by the items. The table can't sort by it.
+    #[track_caller]
     pub fn list<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
@@ -143,6 +145,7 @@ impl<M> IconColumn<M, bool, Existence> {
     /// `IconColumn::exists(Meetup::agenda_items)`. The column is [`boolean`](Self::boolean), and the
     /// `table()` of a `#[halogen::resource]` names it after the relation, as in
     /// `agenda_items_exists`. The list loads each page's answers with one more query.
+    #[track_caller]
     pub fn exists<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -156,6 +159,7 @@ impl<M, V> IconColumn<M, V, Joined> {
     /// Shows `column` of the join row that links each record to the owner of the relation manager
     /// whose table holds the column, as in `IconColumn::join_row(Beat::lead_editor).boolean()`, as
     /// [`TextColumn::join_row`](crate::table::TextColumn::join_row) does.
+    #[track_caller]
     pub fn join_row<J: 'static>(column: laravel::model::Column<J, V>) -> Self {
         Self::of(Column::join_row::<J>(column.name()))
     }

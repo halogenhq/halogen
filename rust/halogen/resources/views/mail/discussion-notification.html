@@ -8,7 +8,7 @@
 
     {{ mail.button(action, url) }}
 
-    <p>{{ reason }}</p>
+    <p>{{ reason }}{% if profile %} <a href="{{ profile }}">{{ turn_off }}</a>{% endif %}</p>
 {% endblock %}
 
 {% block subcopy %}

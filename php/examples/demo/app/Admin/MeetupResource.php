@@ -27,6 +27,8 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Attributes\Navigation;
+use Halogen\Barcodes\Barcode;
+use Halogen\Barcodes\BarcodeFormat;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
@@ -312,6 +314,13 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->peekUsing(Venue::class, fn (Columns $venue): array => [$venue->address, $venue->city, $venue->capacity, $venue->phone]),
             IconEntry::boolean($meetup->online)->labels([true => __('Streamed'), false => __('In the room only')]),
             TextEntry::make($meetup->capacity)->numeric(0)->placeholder(__('Unlimited')),
+            // The desk prints this page for the room's door, where a guest's phone opens the stream.
+            Barcode::computed(fn (Meetup $meetup): ?string => $meetup->stream_url)
+                ->format(BarcodeFormat::QrCode)
+                ->label(__('Watch the stream'))
+                ->withoutText()
+                ->entry('stream_code')
+                ->visibleUsing(fn (Meetup $meetup): bool => $meetup->online && $meetup->stream_url !== null),
             ProgressEntry::make($meetup->reserved_seats)->max($meetup->capacity)->thresholds([50 => Color::Warning, 100 => Color::Danger]),
             self::topics()->entry('topic_names')->label(__('Topics'))->placeholder(__('No topics')),
             TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),

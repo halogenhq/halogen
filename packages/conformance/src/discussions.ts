@@ -78,6 +78,7 @@ export function runDiscussions({ mount }: DiscussionsOptions): void {
                     ...(older.length > perPage && { before: shown[0].id }),
                 };
             }
+            if (at.endsWith('/mute')) return undefined;
             const named = messages.find((each) => at.startsWith(`${url}/${each.id}`));
             if (method === 'delete') messages = messages.filter((each) => each !== named);
             return method === 'delete' ? undefined : { message: named, unnotified: [] };
@@ -197,6 +198,31 @@ export function runDiscussions({ mount }: DiscussionsOptions): void {
             expect(messages).toEqual([]);
             expect(said(shown)).toContain('This message was deleted');
             await waitFor(() => expect(announced()).toContain('This message was deleted'));
+        });
+
+        it('mutes the threads that the reader wrote in, and keeps the focus on the button', async () => {
+            messages = [
+                message(1, 'Cut the intro?', { isMuted: false }),
+                message(2, 'Yes', { ...mine, parentId: id(1) }),
+                message(3, 'Who takes the cover?', { isMuted: false }),
+                message(4, 'Ship it', { isMuted: true }),
+            ];
+            await open();
+            await find({ text: 'Ship it' });
+            await get('button', 'Unmute thread');
+            const button = await get('button', 'Mute thread');
+            await focus(button);
+            await click(button);
+            await waitFor(() => expect(button.textContent).toContain('Unmute thread'));
+            expect(requests.at(-1)).toMatchObject({ method: 'post', url: `${url}/${id(1)}/mute` });
+            await waitFor(() =>
+                expect(announced()).toContain("Thread muted. You're still notified when someone mentions you."),
+            );
+            expect(document.activeElement).toBe(button);
+            await click(button);
+            await waitFor(() => expect(button.textContent).not.toContain('Unmute'));
+            expect(requests.at(-1)).toMatchObject({ method: 'delete', url: `${url}/${id(1)}/mute` });
+            await scene.audit();
         });
 
         it('shows what changed as it reloads, on an older page too, and reads out who wrote', async () => {

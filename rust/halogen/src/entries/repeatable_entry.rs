@@ -102,6 +102,7 @@ pub struct TableColumn {
 
 impl TableColumn {
     /// A column headed `label`.
+    #[track_caller]
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),
@@ -142,6 +143,7 @@ impl TableColumn {
 }
 
 impl<M, N: Serialize + Send + Sync + 'static> RepeatableEntry<M, N> {
+    #[track_caller]
     fn of(name: &'static str, source: Source) -> Self {
         Self {
             spec: RepeatableEntrySpec {
@@ -161,6 +163,7 @@ impl<M, N: Serialize + Send + Sync + 'static> RepeatableEntry<M, N> {
 
     /// Repeats the [`schema`](Self::schema) for each item of the list in `column`, a `Json<Vec<T>>`
     /// column whose items' fields its entries show, as in `TextEntry::new(Speaker::name)`.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
@@ -180,6 +183,7 @@ impl<M, N: Serialize + Send + Sync + 'static> RepeatableEntry<M, N> {
     }
 
     /// Repeats the [`schema`](Self::schema) for each record that `relation` relates to the record.
+    #[track_caller]
     pub fn relationship<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -440,7 +444,7 @@ impl EntrySpec for RepeatableEntrySpec {
                 self.components.len(),
             ));
         }
-        problems.extend(self.item_entries().into_iter().flat_map(EntrySpec::problems));
+        problems.extend(self.item_entries().into_iter().flat_map(EntrySpec::placed_problems));
         if layouts_of(&self.components).any(|layout| layout.asks_record || layout.has_form_actions) {
             problems.push(format!(
                 "the `{}` entry's items hold a component with `visible_when`, `hidden_when` or form actions, which an \

@@ -11,6 +11,7 @@ use crate::page::PanelPage;
 use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{self, Color, Icon};
+use crate::site::Site;
 use crate::{Cluster, PanelUser, Resource};
 
 pub(crate) type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
@@ -114,6 +115,7 @@ type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + S
 /// ```
 pub struct NavigationItem<U> {
     pub(crate) label: Label,
+    pub(super) site: Site,
     pub(super) target: Target<U>,
     pub(super) icon: Option<Icon>,
     pub(super) active_icon: Option<Icon>,
@@ -145,9 +147,11 @@ impl<U: PanelUser> NavigationItem<U> {
     /// An item that the panel needs a [`url`](Self::url) or [`url_with`](Self::url_with) for, with
     /// `label`, which resolves in the
     /// request's locale.
+    #[track_caller]
     pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),
+            site: Site::here(),
             target: Target::None,
             icon: None,
             active_icon: None,
@@ -165,6 +169,7 @@ impl<U: PanelUser> NavigationItem<U> {
     /// policy's `view_any` allows. The panel registers `R` with [`Panel::resource`].
     ///
     /// [`Panel::resource`]: crate::Panel::resource
+    #[track_caller]
     pub fn resource<R: Resource<U> + 'static>() -> Self {
         Self {
             target: Target::Registered(Registered::of::<R>()),
@@ -176,6 +181,7 @@ impl<U: PanelUser> NavigationItem<U> {
     /// label, icon, group, sort and badge unless the item sets its own, and shown only to the users
     /// whom its policy allows. A page without a navigation item of its own (`navigation = false`)
     /// has none to show.
+    #[track_caller]
     pub fn page<P: PanelPage<User = U>>() -> Self {
         Self {
             target: Target::Registered(Registered::of::<P>()),
@@ -200,6 +206,7 @@ impl<U: PanelUser> NavigationItem<U> {
     /// ```
     ///
     /// The panel registers the cluster when one of its resources or pages joins it.
+    #[track_caller]
     pub fn cluster<C: Cluster>() -> Self {
         Self {
             target: Target::Registered(Registered {
@@ -216,6 +223,7 @@ impl<U: PanelUser> NavigationItem<U> {
     /// the panel's other items, in the group without a label.
     ///
     /// [`Panel::activity_log_page`]: crate::Panel::activity_log_page
+    #[track_caller]
     pub fn activity() -> Self {
         Self {
             target: Target::Activity,

@@ -91,7 +91,7 @@ func (f itemForm) bind(outer *bind.Probe, list, what string) (boundItems, error)
 	for _, input := range inputs {
 		switch {
 		case input.Unique && !f.one:
-			problems = append(problems, fmt.Errorf("the %s field of %s can't be unique, which only a model's column can be", input.Field.Column, what))
+			problems = append(problems, fmt.Errorf("the %s field of %s can't be unique, which only a model's column can be: use Distinct, which compares the items", input.Field.Column, what))
 		case input.FillOnCreate != nil:
 			problems = append(problems, fmt.Errorf("the %s field of %s can't fill on create, which only a form's own fields do", input.Field.Column, what))
 		case input.Link != nil:

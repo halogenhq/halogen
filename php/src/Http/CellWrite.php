@@ -86,11 +86,12 @@ final readonly class CellWrite
      * Refuses a move that the board does, and a write that the form's conditions leave out.
      *
      * @param  Model  $record  The locked row as it is stored.
-     * @param  array<string, mixed>  $attributes  What the form took.
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $attributes  What the form took of them.
      */
-    public function refuse(Model $record, array $attributes): void
+    public function refuse(Model $record, array $values, array $attributes): void
     {
-        abort_unless(array_key_exists($this->name, $attributes), 403);
+        abort_unless(array_diff_key($values, $attributes) === [], 403);
         if ($this->board === null) {
             return;
         }

@@ -44,7 +44,7 @@ func (p *Panel[U]) TenantBillingProvider[T any](provider tenancy.BillingProvider
 func (p *Panel[U]) TenantBillingRouteSlug(slug string) *Panel[U] {
 	p.engine.checks.sets("TenantBillingRouteSlug")
 	if !isSegment(slug) {
-		p.engine.checks.problem(fmt.Errorf("the tenants' billing route slug %q isn't one path segment of letters, digits, - and _", slug))
+		p.engine.checks.problem(fmt.Errorf("the tenants' billing route slug %q isn't one path segment of letters, digits, - and _: choose one, such as billing", slug))
 	}
 	p.engine.tenantOptions.billingSlug = slug
 

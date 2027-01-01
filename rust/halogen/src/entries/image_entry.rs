@@ -49,6 +49,7 @@ impl<M, V, A> std::fmt::Debug for ImageEntry<M, V, A> {
 
 impl<M, V> ImageEntry<M, V> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -93,6 +94,7 @@ impl<M> ImageEntry<M, Vec<String>, Loaded> {
     /// field does, such as the media of a collection: `ImageEntry::related::<MediaCollection<Meetup>>("photos")`. The
     /// View page loads them through the field, for a user who sees the field. Each image's name is its text
     /// alternative, and a file without a picture shows as an icon.
+    #[track_caller]
     pub fn related<R>(name: &'static str) -> Self
     where
         R: RelatedValue<M>,

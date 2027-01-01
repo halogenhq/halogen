@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3acc843543a9241b939852a8fe10154b",
+    "content-hash": "0c622476801a83c6830b90f5d59f8096",
     "packages": [
         {
             "name": "brick/math",
@@ -1554,6 +1554,50 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-backup"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/barcodes",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/barcodes"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Barcodes\\BarcodesServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Barcodes\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Barcodes and QR codes in a Halogen panel: shown, scanned into a field or to open a record, and printed on labels.",
+            "keywords": [
+                "barcode",
+                "halogen",
+                "halogen-plugin",
+                "labels",
+                "laravel",
+                "qr-code"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-barcodes"
             },
             "transport-options": {
                 "relative": true
@@ -14852,6 +14896,7 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "halogen/backup": 20,
+        "halogen/barcodes": 20,
         "halogen/halogen": 20,
         "halogen/headline-notice": 20,
         "halogen/health": 20,

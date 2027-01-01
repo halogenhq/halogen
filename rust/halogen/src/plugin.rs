@@ -701,6 +701,15 @@ impl Stylesheet {
         }
     }
 
+    // None for one on another origin, which only the browser loads.
+    pub(crate) fn css(&self) -> Option<String> {
+        match self {
+            Self::Public(file) => String::from_utf8(file.contents()?.plain.to_vec()).ok(),
+            Self::External(_) => None,
+            Self::Embedded { files, path, .. } => std::str::from_utf8(files.get(path)?).ok().map(str::to_owned),
+        }
+    }
+
     pub(crate) fn version(&self) -> Option<String> {
         match self {
             Self::Public(file) => file.hash(),
