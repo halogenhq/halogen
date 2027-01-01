@@ -111,9 +111,11 @@
         pending = run;
         open = false;
     }
+    // A list opens as the user left it.
+    const addressOf = (url: string) => (isPanelUrl(url, panel.path) ? rememberedUrl(owner, url) : url);
     function go(url: string, newTab = false) {
         if (newTab) window.open(url, '_blank', 'noopener,noreferrer');
-        else if (isPanelUrl(url, panel.path)) router.visit(rememberedUrl(owner, url));
+        else if (isPanelUrl(url, panel.path)) router.visit(addressOf(url));
         else window.location.assign(url);
     }
     const visit = (url: string, newTab?: boolean) => select(() => go(url, newTab));
@@ -159,6 +161,7 @@
         value={`page:${item.url}`}
         label={item.label}
         keywords={place ? [place] : undefined}
+        href={addressOf(item.url)}
         onSelect={() => visit(item.url, item.openUrlInNewTab)}
     >
         {#if item.icon}<Icon name={item.icon} />{:else}<FileTextIcon />{/if}
@@ -211,6 +214,7 @@
                             value={`recent:${record.slug}/${record.key}`}
                             label={record.title}
                             keywords={[record.label]}
+                            href={recentRecordUrl(panel.path, record)}
                             onSelect={() => visit(recentRecordUrl(panel.path, record))}
                         >
                             <HistoryIcon />
@@ -224,6 +228,7 @@
                     <CommandRow
                         value={`page:${panel.path}`}
                         label={homeLabel}
+                        href={addressOf(panel.path || '/')}
                         onSelect={() => visit(panel.path || '/')}
                     >
                         <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
@@ -259,7 +264,12 @@
                 <CommandGroup heading={t('command_palette.actions')}>
                     {#each creatable as resource (resource.url)}
                         {@const label = t('command_palette.create', { label: resource.modelLabel })}
-                        <CommandRow value={`create:${resource.url}`} {label} onSelect={() => create(resource.url)}>
+                        <CommandRow
+                            value={`create:${resource.url}`}
+                            {label}
+                            href={resource.url}
+                            onSelect={() => create(resource.url)}
+                        >
                             <PlusIcon />
                             <RowText title={label} />
                         </CommandRow>

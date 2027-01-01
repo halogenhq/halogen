@@ -19,7 +19,7 @@ If a resource does, or if you add a [provider](#searching-somewhere-else), you m
 
 ## Using the palette
 
-Type the name of a page or of its group in the sidebar, and press `Enter` to open it. The palette also offers:
+Type the name of a page or of its group in the sidebar, and press `Enter` to open it. To open a page or a record in another tab, hold `Ctrl`, or `Cmd` on a Mac, and click it. The palette also offers:
 
 - **Records** that match, from each resource that allows global search. The closest match comes first. If there are more than the palette shows, a link opens [all of them in the list](../resources/global-search.md#opening-every-match-in-the-list).
 - **Saved views**, once the user types: the [views](../tables/tabs-and-saved-views.md#saved-views) that they saved, and those that the team shares. The palette finds a view by its name or by the name of its list, and opens the list as the view keeps it.
