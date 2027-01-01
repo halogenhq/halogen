@@ -15,16 +15,6 @@ import (
 
 var unlimited = bind.ImportLimits{Rows: 100, Columns: 10, CellBytes: 64}
 
-func rows(t *testing.T, data string, offset int) [][]string {
-	t.Helper()
-	read, err := read([]byte(data), nil, offset, unlimited, maxBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return read
-}
-
 func refusal(t *testing.T, data string, limits bind.ImportLimits) *bind.ImportRefusal {
 	t.Helper()
 	_, err := read([]byte(data), nil, 0, limits, maxBytes, nil)

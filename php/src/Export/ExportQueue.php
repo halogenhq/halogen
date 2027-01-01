@@ -73,7 +73,7 @@ final readonly class ExportQueue
                 rewind($parts);
                 $files->put($run->keys(), $parts);
             }
-            LazyCollection::make(fn (): Generator => self::lines($files->read($run->keys())))
+            LazyCollection::make(fn (): Generator => self::lines($files, $run->keys()))
                 ->skip($added)
                 ->map(function (string $line, int $at) use ($run): WriteExportPart {
                     /** @var list<int|string> $keys */
@@ -161,7 +161,7 @@ final readonly class ExportQueue
         $parts = $files->disk()->files($run->parts());
         sort($parts);
         foreach ($parts as $part) {
-            foreach (self::lines($files->read($part)) as $line) {
+            foreach (self::lines($files, $part) as $line) {
                 /** @var list<array{string, bool}> $cells */
                 $cells = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
                 $written++;
@@ -170,12 +170,10 @@ final readonly class ExportQueue
         }
     }
 
-    /**
-     * @param  resource  $file
-     * @return Generator<int, string>
-     */
-    private static function lines(mixed $file): Generator
+    /** @return Generator<int, string> */
+    private static function lines(TransferFiles $files, string $path): Generator
     {
+        $file = $files->read($path);
         while (($line = fgets($file)) !== false) {
             yield $line;
         }

@@ -276,12 +276,13 @@ it('finds the category and the tags by their names', function () {
     transfers(new Imports\Categories\ProductResource);
     $none = Category::query()->forceCreate(['name' => 'Uncategorized', 'slug' => 'uncategorized']);
     $category = Category::query()->whereKeyNot($none->id)->firstOrFail();
-    [$first, $second] = Tag::query()->orderBy('id')->limit(2)->get()->all();
-    upload('products', "Name,Category,Tags\nCopper pan,{$category->name},\"{$first->name}, {$second->name}\"\nTin pan,Tinware,");
+    $kitchen = Tag::query()->forceCreate(['name' => 'Kitchen', 'slug' => 'kitchen']);
+    $gifts = Tag::query()->forceCreate(['name' => 'Gifts, wrapped', 'slug' => 'gifts-wrapped']);
+    upload('products', "Name,Category,Tags\nCopper pan,{$category->name},\"Kitchen, \"\"Gifts, wrapped\"\"\"\nTin pan,Tinware,");
 
     $pan = Product::query()->where('name', 'Copper pan')->sole();
     expect($pan->category_id)->toBe($category->id)
-        ->and($pan->tags()->allRelatedIds()->sort()->values()->all())->toBe([$first->id, $second->id])
+        ->and($pan->tags()->allRelatedIds()->sort()->values()->all())->toBe([$kitchen->id, $gifts->id])
         ->and(Product::query()->where('name', 'Tin pan')->sole()->category_id)->toBe($none->id);
 });
 

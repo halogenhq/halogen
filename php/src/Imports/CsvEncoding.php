@@ -40,6 +40,8 @@ final readonly class CsvEncoding
         }
 
         // It writes a letter's tone mark apart from the letter, which not every iconv joins.
-        return $name === 'windows-1258' ? Normalizer::normalize($text) ?: $text : $text;
+        $joined = $name === 'windows-1258' ? Normalizer::normalize($text) : $text;
+
+        return is_string($joined) ? $joined : $text;
     }
 }

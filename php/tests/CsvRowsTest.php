@@ -65,5 +65,6 @@ it('knows no other encoding', function () {
 /** @return array{encodings: non-empty-list<array{name: string, bytes: string, text: string}>, refused: non-empty-list<string>, files: non-empty-list<array{name: string, csvEncoding?: string, bytes: string, text: string|null}>} */
 function csvEncodings(): array
 {
+    /** @var array{encodings: non-empty-list<array{name: string, bytes: string, text: string}>, refused: non-empty-list<string>, files: non-empty-list<array{name: string, csvEncoding?: string, bytes: string, text: string|null}>} */
     return json_decode((string) file_get_contents(dirname(__DIR__, 2).'/conformance/vectors/csv-encodings.json'), true, flags: JSON_THROW_ON_ERROR);
 }

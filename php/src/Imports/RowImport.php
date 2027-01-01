@@ -246,8 +246,9 @@ final readonly class RowImport
      */
     private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): string
     {
-        $records = $offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null;
-        foreach ($records === null ? [] : array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
+        $unmatched = new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $header, 'value' => $text]));
+        $records = ($offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null) ?? throw $unmatched;
+        foreach (array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
             $query = $this->related->offered($records, null);
             $found = $query->where($query->qualifyColumn($title->name()), $name)->limit(2)->get();
             if ($found->count() > 1) {
@@ -259,7 +260,7 @@ final readonly class RowImport
             }
         }
 
-        throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $header, 'value' => $text]));
+        throw $unmatched;
     }
 
     /**
