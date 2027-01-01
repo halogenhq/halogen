@@ -14,6 +14,7 @@ pub struct PublishNow;
 
 impl FormAction<Post> for PublishNow {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition.label("Publish now").past_label("Published")
@@ -23,7 +24,7 @@ impl FormAction<Post> for PublishNow {
         Ok(PostPolicy::publish_posts(user))
     }
 
-    async fn handle(state: &mut FormState<Post>, _user: &User) -> laravel::Result<ActionResult> {
+    async fn handle(state: &mut FormState<Post>, _user: &User, _: ()) -> laravel::Result<ActionResult> {
         state.set(Post::published, true);
         state.set(Post::published_at, Some(Timestamp::now()));
         Ok(ActionResult::none())

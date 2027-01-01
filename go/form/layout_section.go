@@ -258,27 +258,37 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		words = actionWords{}
 	}
 	maps.Copy(words, footerWords)
-	props := map[string]func(ctx context.Context) any{}
+	props := map[string]func(ctx context.Context) (any, error){}
 	if len(headerActions) > 0 {
-		props["headerActions"] = func(ctx context.Context) any {
+		props["headerActions"] = func(ctx context.Context) (any, error) {
 			worded := slices.Clone(headerActions)
 			for i, action := range worded {
-				if action.Form != nil {
-					worded[i].Form = new(words.word(ctx, *action.Form))
+				if action.Form == nil {
+					continue
 				}
+				shown, err := words.word(ctx, *action.Form)
+				if err != nil {
+					return nil, err
+				}
+				worded[i].Form = &shown
 			}
-			return worded
+			return worded, nil
 		}
 	}
 	if len(footerActions) > 0 {
-		props["footerActions"] = func(ctx context.Context) any {
+		props["footerActions"] = func(ctx context.Context) (any, error) {
 			worded := slices.Clone(footerActions)
 			for i, action := range worded {
-				if action.Form != nil {
-					worded[i].Form = new(words.word(ctx, *action.Form))
+				if action.Form == nil {
+					continue
 				}
+				shown, err := words.word(ctx, *action.Form)
+				if err != nil {
+					return nil, err
+				}
+				worded[i].Form = &shown
 			}
-			return worded
+			return worded, nil
 		}
 	}
 	words.mark(&component, outer, props)

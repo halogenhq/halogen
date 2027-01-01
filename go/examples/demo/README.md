@@ -28,6 +28,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 - **Another renderer.** `FORGE_RENDERER=vue laravel serve`, or `svelte`. Set it in the environment: the application builds its panels before it reads `.env`.
 - **Queued work.** `laravel queue:work --queue=default,mail,search,backups,media` runs the exports, imports, actions, mail, search index, backups and photo thumbnails. A thumbnail needs ImageMagick 7's `magick`.
 - **Scheduled work.** `laravel schedule:work` runs the health checks each minute, the cleanup each hour and the backup each night, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `laravel schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
+- **Fee statements.** An admin opens a writer's from the Staff list. Chromium prints them, or the browser that `LARAVEL_PDF_CHROME_BINARY` names.
 - **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration), then run `laravel reverb:start`. Without Reverb the lists poll.
 - **Log in with GitHub.** Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to an OAuth app whose callback URL is `http://localhost:8001/admin/auth/github/callback`. It signs in a member of staff whose verified GitHub address is theirs.
 - **The Headline notice plugin** reads the two variables that [its README](plugins/headline-notice/README.md#configuration) lists.

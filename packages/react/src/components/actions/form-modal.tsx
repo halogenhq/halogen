@@ -57,6 +57,7 @@ import { HostFormProvider } from '@/hooks/use-form-context';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -104,6 +105,8 @@ export function FormModal(props: ModalProps) {
         onOpenChange: close,
         onOpenChangeComplete: (next: boolean) => !next && onClosed(),
         closeOnOutsidePress: action.withoutClosingByClickingAway !== true,
+        // A dialog renders in place, so the page's form would hold a form action's: the body holds it instead.
+        ...(options.form && { container: body }),
     };
     const discard = (
         <DiscardDialog
@@ -243,13 +246,16 @@ function ActionForm(props: ActionFormProps) {
         components,
         operation: 'create',
         record,
-        endpoint: {
-            method: 'post',
-            url,
-            ...((options.selection || options.input) && {
-                wrap: (input) => runBody(options.selection, { ...input, ...options.input }),
-            }),
-        },
+        // A form action's fields work in the browser alone.
+        endpoint: options.form
+            ? undefined
+            : {
+                  method: 'post',
+                  url,
+                  ...((options.selection || options.input) && {
+                      wrap: (input) => runBody(options.selection, { ...input, ...options.input }),
+                  }),
+              },
         live: { url: `${url}/form-state` },
         runs: action,
         signal: loaded.signal,
@@ -262,7 +268,8 @@ function ActionForm(props: ActionFormProps) {
     const busy = useFormSelector(store, (form) => form.processing || form.validating);
     const isDirty = useFormSelector(store, (form) => form.isDirty);
     const target = uploads && uploadTarget(uploads, name, options.key);
-    useUnsavedChanges(isDirty);
+    // The page that a form action leads to is no reason to keep what it has just run with.
+    useUnsavedChanges(isDirty && !(options.form && processing));
     // The modal asks before it closes by the form as it is then, not as it was last drawn.
     useImperativeHandle(storeRef, () => store, [store]);
     const shown = useEffectEvent(onShown);
@@ -394,6 +401,15 @@ function ActionForm(props: ActionFormProps) {
                 noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
+                    if (options.form) {
+                        // React carries the submit through its own tree to the page's form around the action.
+                        event.stopPropagation();
+                        return options.form.runAction(action, {
+                            form: store,
+                            signal: loaded.signal,
+                            onDone: () => succeeded(props),
+                        });
+                    }
                     if (loading) return;
                     if (options.optimistic) return optimistically(props, t);
                     store.submit(

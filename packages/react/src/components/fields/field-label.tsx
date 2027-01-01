@@ -189,13 +189,15 @@ export function RequiredMark() {
     );
 }
 
+type CountedField = FieldBase & { component?: string; maxLength?: number | null };
+
 // Under the id that `descriptionId` gives, so that the control is described by it. The character count ends its row.
 export function FieldHelperText({
     component,
     id,
     value,
 }: {
-    component: FieldBase & { maxLength?: number | null };
+    component: CountedField;
     id: string;
     value?: FormDataConvertible;
 }) {
@@ -212,7 +214,7 @@ export function FieldHelperText({
             {helper && counts ? (
                 <div className="flex items-baseline gap-3 text-sm text-muted-foreground">
                     {helper}
-                    <CharacterCount value={value} max={component.maxLength} />
+                    <CharacterCount component={component} value={value} />
                 </div>
             ) : (
                 helper
@@ -221,7 +223,7 @@ export function FieldHelperText({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     {below.map((slot, index) =>
                         slot.type === 'characterCount' ? (
-                            <CharacterCount key={index} value={value} max={component.maxLength} />
+                            <CharacterCount key={index} component={component} value={value} />
                         ) : (
                             <Slot key={index} slot={slot} />
                         ),
@@ -246,10 +248,11 @@ function Slot({ slot }: { slot: Exclude<FieldSlot, { type: 'characterCount' }> }
     );
 }
 
-// Turns red past `max`.
-function CharacterCount({ value, max }: { value?: FormDataConvertible; max?: number | null }) {
+// Turns red past the field's length.
+function CharacterCount({ component, value }: { component: CountedField; value?: FormDataConvertible }) {
     const t = useTranslator();
-    const count = characterCount(value);
+    const { maxLength: max } = component;
+    const count = characterCount(component, value);
     return (
         <span
             dir={max == null ? undefined : 'ltr'}

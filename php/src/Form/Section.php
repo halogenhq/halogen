@@ -41,10 +41,10 @@ final class Section extends Layout
 
     private ?string $key = null;
 
-    /** @var list<Item|class-string<FormAction<*>|Action<*, *>>> */
+    /** @var list<Item|class-string<FormAction<*, *>|Action<*, *>>> */
     private array $headerActions = [];
 
-    /** @var list<Item|class-string<FormAction<*>>> */
+    /** @var list<Item|class-string<FormAction<*, *>>> */
     private array $footerActions = [];
 
     private function __construct(private readonly string $heading) {}
@@ -145,7 +145,7 @@ final class Section extends Layout
         return $this;
     }
 
-    /** @param list<Item|class-string<FormAction<*>|Action<*, *>>> $actions Beside the heading. An infolist's section takes the resource's record actions. */
+    /** @param list<Item|class-string<FormAction<*, *>|Action<*, *>>> $actions Beside the heading. An infolist's section takes the resource's record actions. */
     public function headerActions(array $actions): self
     {
         $this->headerActions = $actions;
@@ -153,7 +153,7 @@ final class Section extends Layout
         return $this;
     }
 
-    /** @param list<Item|class-string<FormAction<*>>> $actions Under the fields, such as `SaveSectionAction::make()`. */
+    /** @param list<Item|class-string<FormAction<*, *>>> $actions Under the fields, such as `SaveSectionAction::make()`. */
     public function footerActions(array $actions): self
     {
         $this->footerActions = $actions;

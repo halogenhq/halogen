@@ -4,6 +4,8 @@ pub mod auth;
 pub mod backup;
 pub mod blocks;
 pub mod dashboard;
+pub mod documents;
+pub mod emails;
 pub mod health;
 pub mod navigation;
 pub mod operations;
@@ -315,6 +317,8 @@ pub fn panel() -> Panel<User> {
         .plugin_with(operations::operations())
         // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
         .plugin_with(permissions::permissions())
+        // The writers' fee statements that the admins opened or sent, each as the writer got it.
+        .plugin_with(documents::documents())
         // Their assistant and AI clients say who may do what. Every other plugin's records stay closed to AI.
         .resources_with(|resource, additions| match resource.slug() {
             "roles" => additions.open_to_ai(),
@@ -325,6 +329,8 @@ pub fn panel() -> Panel<User> {
         // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events
         // desk.
         .plugin_with(photos::plugin())
+        // The email that confirms a reader's address, which the community team words for each title at the Audience desk.
+        .plugin_with(emails::emails())
         // The venues on OpenStreetMap, where organisers pin them.
         .plugin::<Maps>()
         // The QR code on a meetup's page.

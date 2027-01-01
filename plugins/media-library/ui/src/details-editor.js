@@ -110,7 +110,7 @@ class DetailsEditor extends LitElement {
                             languages: this.languages,
                             t,
                             after: (field) => this.#forAll(field),
-                            onChange: (texts) => this.#change({ texts }),
+                            onChange: (change) => this.#change({ texts: change(this._drafts[this.at].texts) }),
                         })}
                     </div>
                 </div>

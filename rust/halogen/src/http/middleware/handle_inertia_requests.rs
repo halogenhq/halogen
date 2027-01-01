@@ -56,6 +56,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let url = |file| Html::raw(attribute(&renderer.url(file)));
         let chunks = renderer.chunks(&page.page().component);
         let shown = Shown::of(&page.page().component, &page.page().props);
+        let painted = Painted::of(&page.page().component, &page.page().props);
         // Beside the bundle, since the app renders no page before it has the messages.
         let preloads: Vec<String> = std::iter::once(self.0.catalog_url()).chain(chunks.preloads).collect();
         SHELL_MESSAGES
@@ -64,9 +65,12 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 view.with_html(name, Html::raw(attribute(&self.0.trans(key, &[]))))
             })
             .with_html("login_idle", Html::raw(attribute(&self.idle_reason(page))))
+            .with_html("page_title", Html::raw(attribute(&painted.title)))
+            .with_html("page_width", Html::raw(attribute(painted.width)))
+            .with_html("form_width", Html::raw(attribute(painted.form_width)))
             .with_html(
-                "page_title",
-                Html::raw(attribute(title(&page.page().component, &page.page().props))),
+                "hangs_on_form",
+                Html::raw(if painted.hangs_on_form { "true" } else { "" }),
             )
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
@@ -518,26 +522,126 @@ fn shell(component: &str) -> &'static str {
     }
 }
 
-// The page's title, from the first of its props that holds it. Empty where the renderer words it, and on a page that
-// the renderer narrows to its form, where the title would move.
-fn title<'a>(component: &str, props: &'a Map<String, Value>) -> &'a str {
-    let places: &[(&str, &str)] = match component {
-        "Halogen/Dashboard" => &[("dashboard", "/title")],
-        "Halogen/Screens/Show" => &[("view", "/title")],
-        "Halogen/Activity/Index" => &[("resource", "/navigationLabel")],
-        "Halogen/Resources/Related" => &[("title", "")],
-        "Halogen/Resources/Index" => &[
-            ("heading", "/heading"),
-            ("heading", "/title"),
-            ("resource", "/navigationLabel"),
-        ],
-        _ => &[],
-    };
-    places
-        .iter()
-        .filter_map(|(prop, path)| props.get(*prop)?.pointer(path)?.as_str())
-        .find(|title| !title.is_empty())
-        .unwrap_or_default()
+// What the shell paints of a page: its title, empty where the renderer words it, and how wide the page is.
+#[derive(Debug, Default, PartialEq)]
+struct Painted<'a> {
+    title: String,
+    // The page's own width, or the panel's, by its name.
+    width: &'a str,
+    // The width of the form that narrows the page.
+    form_width: &'a str,
+    // The renderer alone knows whether the form narrows the page, which then moves its title on a wide screen.
+    hangs_on_form: bool,
+}
+
+// From the narrowest.
+const WIDTHS: [&str; 11] = ["sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "full"];
+
+impl<'a> Painted<'a> {
+    fn of(component: &str, props: &'a Map<String, Value>) -> Self {
+        let places: &[(&str, &str)] = match component {
+            "Halogen/Dashboard" => &[("dashboard", "/title")],
+            "Halogen/Screens/Show" => &[("view", "/title")],
+            "Halogen/Activity/Index" => &[("resource", "/navigationLabel")],
+            "Halogen/Resources/Related" => &[("title", "")],
+            "Halogen/Resources/Index" => &[
+                ("heading", "/heading"),
+                ("heading", "/title"),
+                ("resource", "/navigationLabel"),
+            ],
+            "Halogen/Resources/Edit" | "Halogen/Resources/View" => &[("heading", "/heading"), ("heading", "/title")],
+            "Halogen/Pages/Show" => &[("page", "/title")],
+            _ => &[],
+        };
+        let shown = props.get(if component == "Halogen/Pages/Show" {
+            "page"
+        } else {
+            "resource"
+        });
+        let width_of = |value: Option<&'a Value>| value.and_then(|value| value.get("maxContentWidth")?.as_str());
+        let painted = Self {
+            title: places
+                .iter()
+                .filter_map(|(prop, path)| props.get(*prop)?.pointer(path)?.as_str())
+                .find(|title| !title.is_empty())
+                .unwrap_or_default()
+                .to_owned(),
+            width: width_of(shown)
+                .or_else(|| width_of(props.get("panel")))
+                .unwrap_or_default(),
+            ..Self::default()
+        };
+        match (beside_form(component), shown) {
+            (Some(beside), Some(shown)) => painted.narrowed(shown, props, beside),
+            _ => painted,
+        }
+    }
+
+    fn narrowed(mut self, shown: &'a Value, props: &Map<String, Value>, beside: &[&str]) -> Self {
+        if self.title.is_empty()
+            && let Some(record) = props.get("record")
+        {
+            self.title = record_title(shown, record);
+        }
+        let form = shown.get("form");
+        let lists_sections = form.and_then(|form| form.get("tableOfContents")?.as_bool()) == Some(true);
+        if lists_sections || beside.iter().any(|prop| props.get(*prop).is_some_and(holds)) {
+            return self;
+        }
+        let place = |width: &str| WIDTHS.iter().position(|name| *name == width);
+        match form.and_then(|form| form.get("maxWidth")?.as_str()) {
+            None => self.hangs_on_form = true,
+            // The renderer leaves the width of an infolist that holds a list or an editor to the page.
+            Some(_) if shown.get("infolist").is_some_and(Value::is_object) => self.title.clear(),
+            Some(width) if place(width) < place(if self.width.is_empty() { "7xl" } else { self.width }) => {
+                self.form_width = width;
+            }
+            Some(_) => {}
+        }
+        self
+    }
+}
+
+// The pages that the renderer narrows to their form, unless one of these props holds something beside it.
+fn beside_form(component: &str) -> Option<&'static [&'static str]> {
+    match component {
+        "Halogen/Resources/Edit" | "Halogen/Resources/View" => {
+            Some(&["relationManagers", "headerWidgets", "footerWidgets", "subNavigation"])
+        }
+        "Halogen/Pages/Show" => Some(&[
+            "isProfile",
+            "aiAccess",
+            "table",
+            "headerWidgets",
+            "footerWidgets",
+            "subNavigation",
+        ]),
+        _ => None,
+    }
+}
+
+fn holds(prop: &Value) -> bool {
+    match prop {
+        Value::Null => false,
+        Value::Bool(holds) => *holds,
+        Value::Array(items) => !items.is_empty(),
+        Value::String(text) => !text.is_empty(),
+        Value::Number(_) | Value::Object(_) => true,
+    }
+}
+
+fn record_title(resource: &Value, record: &Value) -> String {
+    let named = |name: &str| record.get(resource.get(name)?.as_str()?);
+    let title = record
+        .get("$title")
+        .filter(|title| !title.is_null())
+        .or_else(|| named("recordTitleAttribute"))
+        .or_else(|| named("recordRouteKeyName"));
+    match title {
+        Some(Value::String(title)) => title.clone(),
+        Some(Value::Number(number)) => number.to_string(),
+        _ => String::new(),
+    }
 }
 
 fn links(kind: &str, urls: &[String]) -> Html {
@@ -605,9 +709,19 @@ mod tests {
         assert_eq!(shell("Halogen/Error"), "");
     }
 
+    fn painted(component: &str, props: &Value) -> (String, String, String, bool) {
+        let painted = Painted::of(component, props.as_object().unwrap());
+        (
+            painted.title,
+            painted.width.to_owned(),
+            painted.form_width.to_owned(),
+            painted.hangs_on_form,
+        )
+    }
+
     #[test]
     fn a_page_is_titled_by_the_prop_that_holds_its_title() {
-        let titled = |component: &str, props: Value| title(component, props.as_object().unwrap()).to_owned();
+        let titled = |component: &str, props: Value| painted(component, &props).0;
         let resource = json!({ "navigationLabel": "Posts", "modelLabel": "post" });
 
         assert_eq!(
@@ -628,5 +742,78 @@ mod tests {
         );
         assert_eq!(titled("Halogen/Resources/Create", json!({ "resource": resource })), "");
         assert_eq!(titled("Reports/Show", json!({ "title": "Reports" })), "");
+    }
+
+    #[test]
+    fn a_record_page_is_titled_by_its_record() {
+        let titled = |record: Value, heading: Value| {
+            let resource = json!({ "recordTitleAttribute": "title", "recordRouteKeyName": "id" });
+            painted(
+                "Halogen/Resources/Edit",
+                &json!({ "resource": resource, "record": record, "heading": heading }),
+            )
+            .0
+        };
+        assert_eq!(titled(json!({ "id": 7, "title": "Phở" }), Value::Null), "Phở");
+        assert_eq!(
+            titled(
+                json!({ "id": 7, "title": "Phở", "$title": "Phở, the post" }),
+                Value::Null
+            ),
+            "Phở, the post"
+        );
+        assert_eq!(titled(json!({ "id": 7 }), Value::Null), "7");
+        assert_eq!(titled(json!({ "id": 7, "title": null }), Value::Null), "");
+        assert_eq!(titled(json!({ "id": 7 }), json!({ "title": "The cover" })), "The cover");
+    }
+
+    #[test]
+    fn a_page_takes_the_width_of_a_form_that_stands_alone() {
+        let page = |resource: Value, beside: Value| {
+            let mut props = json!({
+                "panel": { "maxContentWidth": "6xl" },
+                "resource": resource,
+                "record": { "$title": "Phở" },
+            });
+            props
+                .as_object_mut()
+                .unwrap()
+                .extend(beside.as_object().unwrap().clone());
+            painted("Halogen/Resources/View", &props)
+        };
+        let as_painted =
+            |title: &str, form: &str, hangs: bool| (title.to_owned(), "6xl".to_owned(), form.to_owned(), hangs);
+
+        // Its cards, which the renderer reads, say whether it fills the page.
+        assert_eq!(page(json!({ "form": {} }), json!({})), as_painted("Phở", "", true));
+        assert_eq!(
+            page(json!({ "form": { "maxWidth": "xl" } }), json!({})),
+            as_painted("Phở", "xl", false)
+        );
+        assert_eq!(
+            page(json!({ "form": { "maxWidth": "7xl" } }), json!({})),
+            as_painted("Phở", "", false),
+            "a form wider than the page"
+        );
+        assert_eq!(
+            page(
+                json!({ "form": { "maxWidth": "xl" } }),
+                json!({ "relationManagers": [{}] })
+            ),
+            as_painted("Phở", "", false),
+            "a table beside the form"
+        );
+        assert_eq!(
+            page(
+                json!({ "form": { "maxWidth": "xl" }, "infolist": { "components": [] } }),
+                json!({})
+            ),
+            as_painted("", "", false)
+        );
+        let custom = json!({ "page": { "title": "Reports", "maxContentWidth": "full", "form": {} }, "table": {} });
+        assert_eq!(
+            painted("Halogen/Pages/Show", &custom),
+            ("Reports".to_owned(), "full".to_owned(), String::new(), false)
+        );
     }
 }

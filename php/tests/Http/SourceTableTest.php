@@ -89,6 +89,18 @@ it('asks the source for what the table offers to the user alone', function () {
     expect($asked)->toEqual(new SourceQuery(null, ['service'], ['price' => SortDirection::Ascending, 'service' => SortDirection::Ascending], [], 1, 2));
 });
 
+it('tells a source the first and the last moment that a date filter asks for', function (mixed $value, ?string $from, ?string $until) {
+    $period = new SourceQuery(null, [], [], ['taken_at' => $value], 1, 25)->period('taken_at');
+
+    expect(array_map(fn (?DateTimeImmutable $at): ?string => $at?->format('Y-m-d H:i:s.u'), $period))->toBe([$from, $until]);
+})->with([
+    ['2026-01-01..2026-01-31', '2026-01-01 00:00:00.000000', '2026-01-31 23:59:59.999999'],
+    ['2026-01-01T09:00..', '2026-01-01 09:00:00.000000', null],
+    ['..2026-01-31', null, '2026-01-31 23:59:59.999999'],
+    ['whenever', null, null],
+    [['1'], null, null],
+]);
+
 it('sums up every row that a page holds', function () {
     RateSource::$answer = fn (): SourcePage => new SourcePage([new Rate(['service' => 'Air', 'price' => '0.10']), new Rate(['service' => 'Sea', 'price' => '0.20']), new Rate(['service' => 'Rail'])]);
 

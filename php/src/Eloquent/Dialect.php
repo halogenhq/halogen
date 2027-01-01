@@ -212,7 +212,7 @@ final class Dialect
         $language ??= 'english';
         $nodes = $query->getModel()->getConnection()->query();
         foreach ($words as $at => $word) {
-            $nodes->addSelect(new Sql("numnode(websearch_to_tsquery('{$language}', ?)) as word_{$at}"))->addBinding('"'.$word.'"', 'select');
+            $nodes->addSelect(new Sql("numnode(to_tsquery('{$language}', ?)) as word_{$at}"))->addBinding(self::tsquery([$word]), 'select');
         }
         $counts = (array) $nodes->first();
         $kept = array_values(array_filter($words, fn (int $at): bool => (int) (is_numeric($counts["word_{$at}"] ?? null) ? $counts["word_{$at}"] : 0) > 0, ARRAY_FILTER_USE_KEY));
@@ -256,14 +256,30 @@ final class Dialect
     private static function fullText(Builder $query, array $columns, array $words, ?string $language, ?string $vector): array
     {
         $names = array_map(fn (string $column): string => $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column)), $vector !== null && self::engine($query) === 'pgsql' ? [$vector] : $columns);
-        $quoted = array_map(fn (string $word): string => '"'.$word.'"', $words);
         if (self::engine($query) !== 'pgsql') {
-            return ['match ('.implode(', ', $names).')', 'against (? in boolean mode)', implode(' ', array_map(fn (string $word): string => "+{$word}", $quoted))];
+            return ['match ('.implode(', ', $names).')', 'against (? in boolean mode)', implode(' ', array_map(fn (string $word): string => self::isWord($word) ? "+{$word}*" : '+"'.str_replace('"', '', $word).'"', $words))];
         }
         $language ??= 'english';
         $document = $vector === null ? implode(' || ', array_map(fn (string $name): string => "to_tsvector('{$language}', {$name})", $names)) : $names[0];
 
-        return ["({$document})", "websearch_to_tsquery('{$language}', ?)", implode(' ', $quoted)];
+        return ["({$document})", "to_tsquery('{$language}', ?)", self::tsquery($words)];
+    }
+
+    /**
+     * The words as PostgreSQL's `to_tsquery` reads them: the start of a longer word matches each, and a phrase is whole.
+     *
+     * @param  list<string>  $words
+     */
+    private static function tsquery(array $words): string
+    {
+        return implode(' & ', array_map(fn (string $word): string => "'".str_replace(['\\', "'"], ['\\\\', "''"], $word)."'".(self::isWord($word) ? ':*' : ''), $words));
+    }
+
+    // The engines split any other word, such as `node.js`, into words that stand side by side, where MySQL's and
+    // MariaDB's match no prefix.
+    private static function isWord(string $word): bool
+    {
+        return preg_match('/^[\p{L}\p{N}_]+$/Du', $word) === 1;
     }
 
     /**

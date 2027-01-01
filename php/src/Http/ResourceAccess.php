@@ -267,7 +267,7 @@ final readonly class ResourceAccess
     /**
      * @param  Resource<*>  $resource
      * @param  list<Field>  $fields  Those that the user sees.
-     * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions
+     * @param  (Closure(list<Item|class-string<FormAction<*, *>>>): list<Schema|SectionAction>)|null  $actions
      */
     public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null, bool $isLocked = false, ?string $lockReason = null): ShownForm
     {

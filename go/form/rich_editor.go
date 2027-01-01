@@ -10,7 +10,10 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
+
+	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -142,6 +145,8 @@ type RichEditor struct {
 	withoutSticky   bool
 	minHeight       string
 	maxHeight       string
+	minLength       *int
+	maxLength       *int
 	resizableImages bool
 	collaborative   bool
 	linkProtocols   []string
@@ -330,6 +335,23 @@ func (e *RichEditor) MinHeight(height string) *RichEditor {
 func (e *RichEditor) MaxHeight(height string) *RichEditor {
 	e.maxHeight = height
 	e.problems = append(e.problems, checkLength(height))
+
+	return e
+}
+
+// MaxLength allows at most length characters of text. The markup, the images
+// and the line ends don't count. The editor takes a longer text and the save
+// refuses it, so show the count with BelowContent(form.NewCharacterCountSlot()).
+func (e *RichEditor) MaxLength(length int) *RichEditor {
+	e.maxLength = new(length)
+
+	return e
+}
+
+// MinLength requires at least length characters of text, when the editor
+// isn't empty.
+func (e *RichEditor) MinLength(length int) *RichEditor {
+	e.minLength = new(length)
 
 	return e
 }
@@ -590,6 +612,11 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: label, Icon: block.BlockIcon()})
 	}
 	input := resolved.input
+	if e.minLength != nil || e.maxLength != nil {
+		editor.MinLength, editor.MaxLength = wireLength(e.minLength), wireLength(e.maxLength)
+		input.Rules = append([]validation.Rule{textLength{min: e.minLength, max: e.maxLength, rules: rules}}, input.Rules...)
+		input.Describes = describedLength(e.minLength, e.maxLength)
+	}
 	input.Upload = new(e.upload)
 	input.Content = &bind.Content{Format: richtext.FormatHTML, Rules: rules, Mentions: e.mentions, Collaborative: e.collaborative}
 	switch inner, isJSON := bind.JSONValue(valueType(column.Type)); {
@@ -622,6 +649,66 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	component, err := schema.ComponentOf(schema.BuiltinComponent{RichEditor: editor})
 
 	return component, []bind.Input{input}, err
+}
+
+// textLength limits the characters of a content's text, as a save keeps it. An editor that holds no text is blank,
+// which only Required refuses.
+type textLength struct {
+	min, max *int
+	rules    *richtext.Rules
+}
+
+func (l textLength) Validate(ctx context.Context, field validation.Field) error {
+	length, ok := l.of(reflect.ValueOf(field.Value))
+	switch {
+	case !ok:
+		return nil
+	case l.min != nil && length < *l.min:
+		return &validation.Failure{Rule: string(RuleKindMinLength), Message: messages.Message(ctx, "validation.min.string"), Replace: map[string]string{"min": strconv.Itoa(*l.min)}}
+	case l.max != nil && length > *l.max:
+		return &validation.Failure{Rule: string(RuleKindMaxLength), Message: messages.Message(ctx, "validation.max.string"), Replace: map[string]string{"max": strconv.Itoa(*l.max)}}
+	}
+
+	return nil
+}
+
+func (l textLength) of(value reflect.Value) (length int, ok bool) {
+	for value.Kind() == reflect.Pointer {
+		value = value.Elem()
+	}
+	switch value.Kind() {
+	case reflect.String:
+		content := richtext.SanitizeHTML(value.String(), l.rules)
+		return richtext.HTMLLength(content), !richtext.IsBlankHTML(content)
+	case reflect.Map:
+		document, _ := value.Interface().(map[string]any)
+		document = richtext.SanitizeDocument(document, l.rules)
+		return richtext.DocumentLength(document), !richtext.IsBlankDocument(document)
+	}
+
+	return 0, false
+}
+
+func wireLength(length *int) *int64 {
+	if length == nil {
+		return nil
+	}
+
+	return new(int64(*length))
+}
+
+func describedLength(least, most *int) string {
+	limits := ""
+	switch {
+	case least == nil:
+		limits = fmt.Sprintf("At most %d", *most)
+	case most == nil:
+		limits = fmt.Sprintf("At least %d", *least)
+	default:
+		limits = fmt.Sprintf("Between %d and %d", *least, *most)
+	}
+
+	return limits + " characters of text, without the markup."
 }
 
 // cleaned is a stored content as a save that didn't change it would write it, which leaves the stored one as it is.

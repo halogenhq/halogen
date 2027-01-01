@@ -22,6 +22,8 @@
                 "versions": {
                     "halogen/backup": "dev-main",
                     "halogen/barcodes": "dev-main",
+                    "halogen/documents": "dev-main",
+                    "halogen/email-texts": "dev-main",
                     "halogen/health": "dev-main",
                     "halogen/maps": "dev-main",
                     "halogen/media-library": "dev-main",
@@ -37,9 +39,12 @@
     ],
     "require": {
         "php": "^8.4",
+        "chrome-php/chrome": "^1.17.1",
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/backup": "dev-main",
         "halogen/barcodes": "dev-main",
+        "halogen/documents": "dev-main",
+        "halogen/email-texts": "dev-main",
         "halogen/halogen": "dev-main",
         "halogen/headline-notice": "dev-main",
         "halogen/health": "dev-main",

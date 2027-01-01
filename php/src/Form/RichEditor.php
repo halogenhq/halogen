@@ -53,6 +53,10 @@ final class RichEditor extends Field implements HoldsFiles
     /** @var list<TextColor>|null */
     private ?array $textColors = null;
 
+    private ?int $minLength = null;
+
+    private ?int $maxLength = null;
+
     private bool $hasStickyToolbar = true;
 
     private bool $hasResizableImages = false;
@@ -133,6 +137,25 @@ final class RichEditor extends Field implements HoldsFiles
     public function withoutStickyToolbar(): self
     {
         $this->hasStickyToolbar = false;
+
+        return $this;
+    }
+
+    /** Takes at least this many characters of text, where the editor isn't empty. */
+    public function minLength(int $length): self
+    {
+        $this->minLength = $length;
+
+        return $this;
+    }
+
+    /**
+     * Takes at most this many characters of text. The markup, the images and the line ends don't count. The editor takes
+     * a longer text and the save refuses it, so show the count with `belowContent(Slot::characterCount())`.
+     */
+    public function maxLength(int $length): self
+    {
+        $this->maxLength = $length;
 
         return $this;
     }
@@ -281,7 +304,33 @@ final class RichEditor extends Field implements HoldsFiles
     /** @internal */
     public function validationRules(): array
     {
-        return [$this->isDocument() ? 'array' : 'string'];
+        $bounds = array_filter(['min' => $this->minLength, 'max' => $this->maxLength], is_int(...));
+
+        return [$this->isDocument() ? 'array' : 'string', ...($bounds === [] ? [] : [function (string $attribute, mixed $value, Closure $fail) use ($bounds): void {
+            $kept = $this->clean($value);
+            if ($kept === null) {
+                return;
+            }
+            $length = is_array($kept) ? ContentDocument::length($kept) : ContentHtml::length(is_string($kept) ? $kept : '');
+            foreach ($bounds as $rule => $bound) {
+                if ($rule === 'min' ? $length < $bound : $length > $bound) {
+                    $fail($this->refusal(RuleKind::from($rule), [$rule => $bound], '.string'));
+                }
+            }
+        }])];
+    }
+
+    /** @internal */
+    public function valueDescription(): ?string
+    {
+        $limits = match (true) {
+            $this->minLength !== null && $this->maxLength !== null => "Between {$this->minLength} and {$this->maxLength}",
+            $this->minLength !== null => "At least {$this->minLength}",
+            $this->maxLength !== null => "At most {$this->maxLength}",
+            default => null,
+        };
+
+        return $limits === null ? null : "{$limits} characters of text, without the markup.";
     }
 
     public function storage(): FileStorage
@@ -367,9 +416,11 @@ final class RichEditor extends Field implements HoldsFiles
             json: $this->isDocument() ?: Absent::Property,
             linkProtocols: $this->linkProtocols ?: Absent::Property,
             maxHeight: $this->maxHeight ?? Absent::Property,
+            maxLength: $this->maxLength ?? Absent::Property,
             mentions: $this->mentioned !== null ?: Absent::Property,
             mergeTags: array_map(fn (string $label, string|int $name): MergeTag => new MergeTag($label, (string) $name), array_values($this->mergeTags), array_keys($this->mergeTags)) ?: Absent::Property,
             minHeight: $this->minHeight ?? Absent::Property,
+            minLength: $this->minLength ?? Absent::Property,
             nullable: $this->isNullable ?: Absent::Property,
             resizableImages: $this->hasResizableImages ?: Absent::Property,
             textColors: $colors ?: Absent::Property,

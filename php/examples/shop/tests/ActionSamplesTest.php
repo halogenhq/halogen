@@ -12,7 +12,6 @@ use App\Admin\TagResource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Enums\Role;
-use App\Jobs\RequestPickup;
 use App\Mail\Announcement;
 use App\Mail\OrderConfirmation;
 use App\Models\Category;
@@ -47,8 +46,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\ActionSampleResource;
 
@@ -259,7 +258,7 @@ it('copies a category to the products of the selection', function () {
 
 it('sends what a sample sends', function () {
     Mail::fake();
-    Queue::fake();
+    Http::fake(['carrier.example/pickups' => Http::response('PU-1')]);
     $order = Order::query()->whereHas('customer')->firstOrFail();
 
     (new Actions\ResendConfirmation)->handle($order);
@@ -268,7 +267,7 @@ it('sends what a sample sends', function () {
 
     Mail::assertQueued(OrderConfirmation::class);
     Mail::assertQueued(Announcement::class, fn (Announcement $mail): bool => count($mail->bcc) === 2);
-    Queue::assertPushed(RequestPickup::class);
+    expect($order->refresh()->notes)->toBe('Pickup PU-1');
 });
 
 it('writes the packing slip of an order', function () {

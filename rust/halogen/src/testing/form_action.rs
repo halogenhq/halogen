@@ -29,6 +29,7 @@ pub struct TestFormAction<M> {
     request: TestRequest,
     key: Option<String>,
     state: Map<String, Value>,
+    input: Map<String, Value>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -47,8 +48,16 @@ impl<M> TestFormAction<M> {
             request,
             key: None,
             state: input.into_values(),
+            input: Map::new(),
             model: PhantomData,
         }
+    }
+
+    /// Fills in the action's modal, whose input is `I`:
+    /// `input(FormData::new().set(PasteAgendaInput::lines, "19:00 Doors open"))`.
+    pub fn input<I>(mut self, input: FormData<I>) -> Self {
+        self.input = input.into_values();
+        self
     }
 
     /// Runs the action on the edit page of the record whose route key is `key`, which the policy
@@ -82,6 +91,7 @@ impl<M: 'static> IntoFuture for TestFormAction<M> {
             "action": action,
             "key": self.key,
             "state": self.state,
+            "input": self.input,
         }));
         Box::pin(async move { FormStateResponse::new(request.await) })
     }

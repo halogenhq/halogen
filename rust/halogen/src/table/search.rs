@@ -415,16 +415,26 @@ pub(crate) fn fts_table(table: &str) -> String {
     format!("{table}_fts")
 }
 
-/// The search's `terms` as a Postgres `websearch_to_tsquery` reads them: each a quoted phrase, all of
-/// which a record must hold. The configuration leaves out its stop words.
+/// The search's `terms` as a Postgres `to_tsquery` reads them, all of which a record must hold: a word,
+/// which the start of a longer one matches, or a phrase. The configuration leaves out its stop words.
 pub(crate) fn postgres_full_text_query(terms: &[String]) -> String {
-    quoted_terms(terms)
+    terms
+        .iter()
+        .map(|term| unquoted(term))
+        .filter(|term| !term.is_empty())
+        .map(|term| {
+            let prefix = if is_word(&term) { ":*" } else { "" };
+            format!("'{}'{prefix}", term.replace('\\', r"\\").replace('\'', "''"))
+        })
+        .collect::<Vec<_>>()
+        .join(" & ")
 }
 
 /// What a search of MySQL's and MariaDB's full-text index asks for (see [`mysql_full_text`]).
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct MySqlFullText {
-    /// The terms as the boolean mode reads them, each a quoted phrase that a record must hold.
+    /// The terms as the boolean mode reads them, all of which a record must hold: a word, which the start of a longer one
+    /// matches, or a quoted phrase.
     pub(crate) query: String,
     /// The terms that InnoDB's index holds no word of, which a record's text must contain instead,
     /// since a required phrase without an indexed word matches nothing.
@@ -434,25 +444,29 @@ pub(crate) struct MySqlFullText {
 /// The search's `terms` for MySQL's and MariaDB's index. A term of stop words alone is left out
 /// beside other terms, as Postgres leaves it out.
 pub(crate) fn mysql_full_text(terms: &[String]) -> MySqlFullText {
-    let (mut phrases, mut unindexed, mut stopped) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut indexed, mut unindexed, mut stopped) = (Vec::new(), Vec::new(), Vec::new());
     for term in terms {
         let term = unquoted(term);
         if term.is_empty() {
             continue;
         }
         if innodb_words(&term).any(is_indexed) {
-            phrases.push(format!("+\"{term}\""));
+            indexed.push(if is_word(&term) {
+                format!("+{term}*")
+            } else {
+                format!("+\"{term}\"")
+            });
         } else if innodb_words(&term).next().is_some() && innodb_words(&term).all(is_stopword) {
             stopped.push(term);
         } else {
             unindexed.push(term);
         }
     }
-    if phrases.is_empty() && unindexed.is_empty() {
+    if indexed.is_empty() && unindexed.is_empty() {
         unindexed = stopped;
     }
     MySqlFullText {
-        query: phrases.join(" "),
+        query: indexed.join(" "),
         unindexed,
     }
 }
@@ -472,25 +486,28 @@ fn is_stopword(word: &str) -> bool {
 }
 
 /// The search's `terms` as an FTS5 query in `columns` of the FTS5 table alone, which are named after
-/// the model's: each a quoted phrase, all of which a record must hold in those columns. A column of
-/// the index that the user may not search, such as one withheld from them, matches nothing. Empty
-/// without a column or a term.
+/// the model's, all of which a record must hold in those columns: a word, which the start of a longer
+/// one matches, or a phrase. A column of the index that the user may not search, such as one withheld
+/// from them, matches nothing. Empty without a column or a term.
 pub(crate) fn fts5_query(columns: &[&str], terms: &[String]) -> String {
-    let phrases = quoted_terms(terms);
-    if columns.is_empty() || phrases.is_empty() {
-        return String::new();
-    }
-    format!("{{{}}} : ({phrases})", columns.join(" "))
-}
-
-fn quoted_terms(terms: &[String]) -> String {
-    terms
+    let terms = terms
         .iter()
         .map(|term| unquoted(term))
         .filter(|term| !term.is_empty())
-        .map(|term| format!("\"{term}\""))
+        .map(|term| format!("\"{term}\"{}", if is_word(&term) { " *" } else { "" }))
         .collect::<Vec<_>>()
-        .join(" ")
+        .join(" ");
+    if columns.is_empty() || terms.is_empty() {
+        return String::new();
+    }
+    format!("{{{}}} : ({terms})", columns.join(" "))
+}
+
+// The engines split any other term, such as `node.js`, into words that stand side by side, where MySQL's and MariaDB's
+// match no prefix.
+fn is_word(term: &str) -> bool {
+    term.chars()
+        .all(|character| character.is_alphanumeric() || character == '_')
 }
 
 fn unquoted(term: &str) -> String {
@@ -547,17 +564,20 @@ mod tests {
     }
 
     #[test]
-    fn a_full_text_query_requires_each_term_as_a_phrase() {
-        let search = terms(&["rust release", "notes", r#"say "hi""#, "\"\""]);
-        assert_eq!(postgres_full_text_query(&search), r#""rust release" "notes" "say hi""#);
+    fn a_full_text_query_requires_the_start_of_each_word_and_each_phrase() {
+        let search = terms(&["rust release", "phở", r#"say "hi""#, "\"\"", r"o'clock\"]);
+        assert_eq!(
+            postgres_full_text_query(&search),
+            r"'rust release' & 'phở':* & 'say hi' & 'o''clock\\'"
+        );
         assert_eq!(
             fts5_query(&["title", "content"], &search),
-            r#"{title content} : ("rust release" "notes" "say hi")"#
+            r#"{title content} : ("rust release" "phở" * "say hi" "o'clock\")"#
         );
         assert_eq!(
             mysql_full_text(&search),
             MySqlFullText {
-                query: r#"+"rust release" +"notes" +"say hi""#.into(),
+                query: r#"+"rust release" +phở* +"say hi" +"o'clock\""#.into(),
                 unindexed: Vec::new(),
             }
         );
@@ -565,7 +585,7 @@ mod tests {
 
     #[test]
     fn an_fts5_query_searches_the_columns_that_the_user_may_search_alone() {
-        assert_eq!(fts5_query(&["title"], &terms(&["rust"])), r#"{title} : ("rust")"#);
+        assert_eq!(fts5_query(&["title"], &terms(&["rust"])), r#"{title} : ("rust" *)"#);
         assert_eq!(fts5_query(&[], &terms(&["rust"])), "", "no column, no match");
         assert_eq!(fts5_query(&["title"], &terms(&["\"\""])), "", "no word, no match");
     }
@@ -574,9 +594,9 @@ mod tests {
     fn mysql_looks_for_the_terms_that_its_index_leaves_out_in_the_text() {
         let long = "a".repeat(85);
         let cases: [(&[&str], &str, &[&str]); 10] = [
-            (&["The", "phở", "release"], r#"+"phở" +"release""#, &[]),
-            (&["ha", "noi"], r#"+"noi""#, &["ha"]),
-            (&["rust", "1.92"], r#"+"rust""#, &["1.92"]),
+            (&["The", "phở", "release"], "+phở* +release*", &[]),
+            (&["ha", "noi"], "+noi*", &["ha"]),
+            (&["rust", "1.92"], "+rust*", &["1.92"]),
             (&["in practice", "node.js"], r#"+"in practice" +"node.js""#, &[]),
             (&["c++"], "", &["c++"]),
             (&["1.92"], "", &["1.92"]),

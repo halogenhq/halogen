@@ -219,7 +219,7 @@ func (retitle) Definition(d *action.Definition[book, struct{}]) *action.Definiti
 
 func (retitle) Authorize(context.Context, *user, *book) error { return nil }
 
-func (retitle) Handle(context.Context, *form.State, *book, *user) (*action.Result, error) {
+func (retitle) Handle(context.Context, *form.State, *book, *user, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 
@@ -231,7 +231,7 @@ func (guess) Definition(d *action.Definition[photo, struct{}]) *action.Definitio
 
 func (guess) Authorize(context.Context, *user, *photo) error { return nil }
 
-func (guess) Handle(context.Context, *form.State, *photo, *user) (*action.Result, error) {
+func (guess) Handle(context.Context, *form.State, *photo, *user, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 

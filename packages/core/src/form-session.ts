@@ -29,6 +29,7 @@ import {
     fieldReader,
     type AutosaveStatus,
     type FieldSuggestion,
+    type FormActionModal,
     type FormSnapshot,
     type FormStore,
     type HeldUpload,
@@ -58,6 +59,7 @@ import type { PendingUpload } from './upload';
 import {
     errorMessage,
     failed,
+    fieldErrors,
     ifMatch,
     isConfirmationRequired,
     isUnauthenticated,
@@ -217,6 +219,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let following = followers(fieldsOf(), values);
     // A save that waits for the save it merged, or for the live changes, validations, actions and visits before it.
     let resubmit: Submission | null = null;
+    // The run of a modal that its user submitted while the page was saving, until the save lands.
+    let heldRun: (() => void) | null = null;
     let last: Submission | null = null;
     let defaultsSet = false;
     let validator: Validator | undefined;
@@ -268,6 +272,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             const submission = resubmit;
             resubmit = null;
             send(submission);
+        } else if (heldRun && !resubmit && !processing && runningAction === null && !isWriting()) {
+            const run = heldRun;
+            heldRun = null;
+            run();
         }
     };
 
@@ -630,7 +638,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 getField: fieldReader(getAt),
                 setValue: (name, value) => writeValue(name, value, code),
                 validateField: (name) => validateIn(name, code),
-                runAction: (action) => runActionIn(action, code),
+                runAction: (action, modal) => runActionIn(action, code, modal),
                 acceptSuggestion: (name) => acceptAt(pathIn(name, code)),
                 dismissSuggestion: (name) => dismissAt(pathIn(name, code)),
             };
@@ -657,9 +665,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             : options.actions?.states[action.name];
     };
 
-    const runAction = (action: FormAction) => runActionIn(action, locale);
+    const runAction: FormStore['runAction'] = (action, modal) => runActionIn(action, locale, modal);
 
-    const runActionIn = (action: FormAction, shown: string | null) => {
+    const runActionIn = (action: FormAction, shown: string | null, modal?: FormActionModal) => {
         const { actions, notify, t } = options;
         if (action.transform) {
             const fields = fieldsOf();
@@ -675,37 +683,67 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             });
             return;
         }
+        if (!actions || runningAction) return;
         // The record that a running save lands with would replace the values that the action sets.
-        if (!actions || runningAction || isWriting() || processing) return;
+        if (isWriting() || processing) {
+            if (!modal) return;
+            heldRun = () => {
+                modal.form.setProcessing(false);
+                if (!modal.signal.aborted) runActionIn(action, shown, modal);
+            };
+            modal.form.setProcessing(true);
+            return;
+        }
         const state = actions.states[action.name];
         if (!state || state.disabled) return;
         // It runs until its answer has applied, so that a save meanwhile waits for the values it sets.
         const onWaiting = (waiting: boolean) => {
             runningAction = waiting ? action.name : null;
+            modal?.form.setProcessing(waiting);
             emit();
         };
-        confirmFirst(action, () => sendAction(action, actions), { onWaiting, signal: askSignal() });
+        confirmFirst(action, () => sendAction(action, actions, modal), {
+            onWaiting,
+            signal: modal?.signal ?? askSignal(),
+        });
     };
 
-    const sendAction = (action: FormAction, actions: ActionsEndpoint) => {
+    const sendAction = (action: FormAction, actions: ActionsEndpoint, modal?: FormActionModal) => {
         const sent = edits.count;
+        const collected = modal?.form.getSnapshot();
         runningAction = action.name;
+        modal?.form.setProcessing(true);
         emit();
         const url = `${actions.url}/${action.name}`;
-        const data = { action: actions.action, key: actions.key, state: values };
+        const data = {
+            action: actions.action,
+            key: actions.key,
+            state: values,
+            ...(collected && { input: collected.submitted }),
+        };
         requestJson<FormActionResult>({ method: 'post', url, data })
             .then((result) => {
                 applyPatch(result, sent);
+                modal?.onDone();
                 if (result.notification) options.notify(result.notification);
                 if (result.redirect) router.visit(result.redirect);
             })
             .catch((failure: unknown) => {
-                if (isConfirmationRequired(failure)) visitConfirmation(url, data);
-                else tellFailure(failure);
+                if (isConfirmationRequired(failure)) return visitConfirmation(url, data);
+                const isOfModal = ([path]: [string, string]) =>
+                    collected?.fields.some(({ name }) => path === name || path.startsWith(`${name}.`));
+                const errors = Object.entries(fieldErrors(failure) ?? {});
+                const own = errors.filter(isOfModal);
+                if (!modal || modal.signal.aborted || own.length === 0) return tellFailure(failure);
+                modal.form.setErrors(Object.fromEntries(own));
+                // The modal has no field for the errors of the page's own.
+                const others = errors.filter((error) => !isOfModal(error)).map(([, message]) => message);
+                if (others.length > 0) options.notify({ status: 'danger', title: others.join(' ') });
             })
             .finally(() => {
                 // The patch has applied, so a save that waited for the action sends the values it set.
                 runningAction = null;
+                modal?.form.setProcessing(false);
                 emit();
             });
     };
@@ -774,8 +812,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // A form in no modal gives up the question as it leaves the page.
     const askSignal = () => options.signal ?? leaving.signal;
 
-    const onWaiting = (waiting: boolean) => {
-        processing = waiting;
+    const setProcessing = (next: boolean) => {
+        processing = next;
         emit();
     };
 
@@ -797,7 +835,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 send({ ...submission, confirmed: true });
                 emit();
             };
-            return confirmFirst(options.runs, run, { onWaiting, signal: askSignal() });
+            return confirmFirst(options.runs, run, { onWaiting: setProcessing, signal: askSignal() });
         }
         // The save takes every change so far. A later one sets off a delay of its own.
         if (!only) clearTimeout(autosaveTimer);
@@ -1214,6 +1252,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             leaving.abort();
             clearTimeout(waiting?.timer);
             waiting = null;
+            heldRun = null;
             clearTimeout(draftTimer);
             draftTimer = undefined;
             clearTimeout(autosaveTimer);
@@ -1286,6 +1325,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         trackUpload,
         actionState,
         runAction,
+        setProcessing,
         resolveConflicts,
         dismissConflicts,
         mergeRecord,

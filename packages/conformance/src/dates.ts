@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formPage } from './form-page';
-import { blur, click, described, find, get, labelled, press, said, type } from './harness';
+import { blur, click, described, find, get, labelled, layOutInputGroups, press, said, type } from './harness';
 import type { Mount } from './scene';
 
 const picker = { component: 'DateTimePicker', inputWidth: '10rem' };
@@ -145,6 +145,14 @@ export function runDates({ mount }: DatesOptions): void {
                 await form.audit();
                 await pick(/December 4, 2026/);
                 expect(await form.written()).toBe('2026-12-04');
+            });
+
+            it('opens its calendar on its whole box', async () => {
+                await form.field({ ...picker, withoutTime: true }, '2026-12-02');
+                const width = layOutInputGroups();
+                await click(await get('button', 'Choose a date for Title'));
+                const calendar = (await get('grid')).closest<HTMLElement>('[data-slot=date-picker-content]')!;
+                expect(calendar.style.getPropertyValue('--anchor-width')).toBe(width);
             });
 
             it('says the format of a date, and goes to a birthday by its month and year', async () => {

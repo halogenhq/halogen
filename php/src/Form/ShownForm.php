@@ -30,7 +30,7 @@ readonly class ShownForm
     /**
      * @param  list<Field>  $fields
      * @param  Closure(string): bool  $allows  Whether the policy's method lets the user see what asks for it.
-     * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions  How the wire describes a layout's actions, in a form that runs them.
+     * @param  (Closure(list<Item|class-string<FormAction<*, *>>>): list<Schema|SectionAction>)|null  $actions  How the wire describes a layout's actions, in a form that runs them.
      * @param  bool  $isLocked  Whether nobody may save the form.
      * @param  string|null  $lockReason  Why, which the form shows above the fields.
      */
@@ -66,7 +66,7 @@ readonly class ShownForm
     }
 
     /**
-     * @param  list<Item|class-string<FormAction<*>>>  $actions
+     * @param  list<Item|class-string<FormAction<*, *>>>  $actions
      * @return list<Schema|SectionAction>|Absent
      */
     public function actions(array $actions): array|Absent
@@ -77,7 +77,7 @@ readonly class ShownForm
     /**
      * Those of a place that saves nothing.
      *
-     * @param  list<Item|class-string<FormAction<*>>>  $actions
+     * @param  list<Item|class-string<FormAction<*, *>>>  $actions
      * @return list<Schema>|Absent
      */
     public function formActions(array $actions): array|Absent
@@ -90,7 +90,7 @@ readonly class ShownForm
     /**
      * Those of a section's header.
      *
-     * @param  list<Item|class-string<FormAction<*>|Action<*, *>>>  $actions
+     * @param  list<Item|class-string<FormAction<*, *>|Action<*, *>>>  $actions
      * @return list<SectionHeaderAction>|Absent
      */
     public function headerActions(array $actions): array|Absent

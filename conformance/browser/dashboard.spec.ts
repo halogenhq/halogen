@@ -170,6 +170,11 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     const filters = page.getByRole('form', { name: 'Filters' });
     const period = filters.getByRole('combobox', { name: 'Period' });
     await period.click();
+    await expect(async () => {
+        const [field, list] = [(await period.boundingBox())!, (await page.getByRole('listbox').boundingBox())!];
+        expect(Math.abs(list.x - field.x), 'its options line up with it').toBeLessThanOrEqual(1);
+        expect(Math.abs(list.width - field.width), 'and are as wide').toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 5000 });
     await page.getByRole('option', { name: 'Last 7 days' }).click();
     await filters.getByRole('button', { name: 'Apply' }).click();
     await page.waitForURL((url) => url.searchParams.get('filters[period]') === 'week');

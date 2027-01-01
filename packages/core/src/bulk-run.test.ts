@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bulkExport, bulkRun, offeredBulkActions, selectionWords } from './bulk-run';
+import { bulkActionState, bulkExport, bulkRun, offeredBulkActions, selectionWords } from './bulk-run';
 import type { Action, Records, Resource } from './contract.gen';
 import type { Translator } from './i18n';
 import type { Selection, SelectionSnapshot } from './table-selection';
@@ -115,13 +115,17 @@ describe("a bulk action's run", () => {
 describe("a selection's bar", () => {
     const words = (
         shown: SelectionSnapshot,
-        changes: { offersPage?: boolean; table?: object; total?: number } = {},
+        changes: { offersPage?: boolean; table?: object; total?: number; actions?: Partial<Action>[] } = {},
     ) => {
         const { offersPage, table, total = 40 } = changes;
+        const actions = (changes.actions ?? []) as Action[];
         const held = selection();
         const records = { data: [{ id: 1 }, { id: 2 }], total } as unknown as Records;
         const own = { ...resource, table: { ...resource.table, ...table } };
-        return { held, ...selectionWords(held, shown, { resource: own, records, offersPage, t, locale: 'en' }) };
+        return {
+            held,
+            ...selectionWords(held, shown, { resource: own, records, actions, offersPage, t, locale: 'en' }),
+        };
     };
 
     it('counts the selection', () => {
@@ -140,6 +144,29 @@ describe("a selection's bar", () => {
         expect(words(page, { total: 101 }).selectAll).toBeUndefined();
         expect(words(page, { table: { selectCurrentPageOnly: true } }).selectAll).toBeUndefined();
         expect(words(every).selectAll).toBeUndefined();
+    });
+
+    it('offers as many records as an action of the bar takes, and says which of the others take fewer', () => {
+        const page = chosen({ page: 'all' });
+        const archive = { name: 'archive', label: 'Archive', queued: true };
+        expect(words(page, { total: 8000, actions: [archive] }).selectAll!.label).toContain('8000');
+        expect(words(page, { total: 100_001, actions: [archive] }).selectAll).toBeUndefined();
+        expect(
+            words(page, { total: 8000, actions: [{ ...archive, requiresVersion: true }] }).selectAll,
+        ).toBeUndefined();
+
+        const all = { ...every, except: [] };
+        const state = (action: Partial<Action>, shown = all, total = 8000) =>
+            bulkActionState(action as Action, shown, { resource, total, t });
+        expect(state(archive)).toEqual({});
+        expect(state({ name: 'export' })).toEqual({});
+        expect(state({ name: 'publish' })).toEqual({ disabled: true, tooltip: 'table.selection.over_limit|100' });
+        expect(state({ name: 'publish' }, all, 100)).toEqual({});
+        expect(state({ name: 'publish' }, chosen())).toEqual({});
+        expect(state({ ...archive, requiresVersion: true })).toEqual({
+            disabled: true,
+            tooltip: 'table.selection.rows_only',
+        });
     });
 
     it("offers the page's records where no checkbox selects them", () => {

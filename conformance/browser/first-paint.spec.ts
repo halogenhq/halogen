@@ -38,6 +38,8 @@ for (const width of [390, 1920]) {
         for (const [path, title] of [
             ['/admin/forge', 'Dashboard'],
             ['/admin/forge/posts', 'Posts'],
+            ['/admin/forge/posts/1', 'Rust 1.92 in practice'],
+            ['/admin/forge/posts/1/edit', 'Rust 1.92 in practice'],
         ]) {
             const release = await hold(page, new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
             await page.goto(path, { waitUntil: 'commit' });

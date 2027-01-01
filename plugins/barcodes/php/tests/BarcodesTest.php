@@ -8,7 +8,7 @@ use Halogen\Schema\Status;
 use Halogen\Testing\ContractValidator;
 use Halogen\Testing\ResourceTester;
 use Illuminate\Support\Facades\Gate;
-use PHPUnit\Framework\AssertionFailedError;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class BarcodesTest extends TestCase
@@ -28,11 +28,10 @@ final class BarcodesTest extends TestCase
     public function test_a_panel_refuses_a_column_that_no_scan_can_open(string $column, bool $hasResource, string $problem): void
     {
         [StrayPanelProvider::$column, StrayPanelProvider::$hasResource] = [$column, $hasResource];
-        app()->register(StrayPanelProvider::class);
 
-        $this->expectException(AssertionFailedError::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessage($problem);
-        $this->assertPanelBoots('stray');
+        app()->register(StrayPanelProvider::class);
     }
 
     /** @return array<string, array{string, bool, string}> */

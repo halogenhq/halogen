@@ -53,6 +53,12 @@ final class ContentHtml
             && self::elements($document, 'img, hr, div[data-type="customBlock"]') === [];
     }
 
+    /** The characters of its text, as `conformance/vectors/rich-text-lengths.json` counts them. */
+    public static function length(string $html): int
+    {
+        return mb_strlen((string) self::parse($html)->body?->textContent);
+    }
+
     /** @return list<string> What each image names as its file: an upload's token, or a path. */
     public static function attachments(string $html): array
     {

@@ -3,10 +3,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::pagination::Paginator;
+use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::columns::image_column::resolve_image_urls;
+use super::filters::date_filter;
 use super::{FilterValue, LazyStates, SortDirection, Table, TableSpec};
 use crate::entries::PrivateFiles;
 use crate::model_column::ModelColumn;
@@ -136,6 +138,17 @@ impl Default for SourceQuery {
 }
 
 impl SourceQuery {
+    /// The first and the last moment that the [`DateFilter`](super::DateFilter) named `filter` asks for, for a source
+    /// of rows with a timestamp: `let (from, until) = query.period("taken_at");`. The days are those of the panel's
+    /// [time zone](crate::Panel::timezone), a range such as the last seven days is counted from today, and an open end
+    /// is `None`, as both are while the filter asks for nothing.
+    pub fn period(&self, filter: &str) -> (Option<Timestamp>, Option<Timestamp>) {
+        self.filters
+            .get(filter)
+            .and_then(FilterValue::as_str)
+            .map_or((None, None), date_filter::period)
+    }
+
     /// The query that `table`, whose rows `key` tells apart, reads from the list's `query`: the levels
     /// of its sort by the columns that the table sorts by, else the table's default sort, followed by
     /// the key, which a table over pages sorts by even with neither; its search when it searches; the
