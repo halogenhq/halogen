@@ -86,10 +86,10 @@ final readonly class BroadcastingController
         }
         try {
             $resource = $this->nested->at($slug);
-            $query = $resource?->scopedQuery();
-            if ($resource === null || $query === null || ! $this->subscription->opens($resource)) {
+            if ($resource === null || ! $this->subscription->opens($resource)) {
                 return false;
             }
+            $query = $resource->scopedQuery();
             $this->documents->join($resource, RecordQuery::whereKeyIs($query, $query->getModel()->getKeyName(), $key), $field);
 
             return true;
