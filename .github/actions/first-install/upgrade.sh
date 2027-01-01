@@ -49,6 +49,8 @@ minor() {
 }
 
 # The steps of the guide that this application needs. A patch has no guide, and a minor has one once something asks for it.
+# A migration that only some applications need has a sample without a title. If a needed one lacks its title, the
+# comparison of the tables fails.
 follow_guide() {
   local guide name file
   guide=prologue/upgrade/$(minor "$UPGRADE")
@@ -56,13 +58,14 @@ follow_guide() {
   if [ "$(minor "$UPGRADE/released")" = "$(minor "$UPGRADE")" ] || [ ! -f "$PAGES/$guide.md" ]; then return; fi
   page "$guide" >"$scratch/guide.md"
   while read -r name; do
+    if ! sample "$name" "$guide" >"$scratch/migration"; then continue; fi
     artisan make:migration "$name"
     file=$(ls database/migrations/*_"$name".*)
     case "$APP_LANGUAGE" in
       go) printf 'package migrations\n\n' ;;
       php) printf '<?php\n\n' ;;
     esac >"$file"
-    sample "$name" "$guide" >>"$file"
+    cat "$scratch/migration" >>"$file"
   done < <(sed -nE 's/^(laravel|php artisan) make:migration ([a-z0-9_]+)$/\2/p' "$scratch/guide.md")
 }
 
