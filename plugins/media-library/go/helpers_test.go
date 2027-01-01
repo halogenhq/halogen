@@ -226,15 +226,19 @@ func panel(plugin *medialibrary.Plugin[user]) *halogen.Panel[user] {
 var database = laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")})
 
 // newApp returns an application with the panel and Spatie's package, with
-// the meetups' table.
+// the meetups' and the albums' tables.
 func newApp(t *testing.T, plugin *medialibrary.Plugin[user], with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	private := t.TempDir()
 
 	return laraveltest.New(t, laravel.Options{
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages:   []laravel.Package{library(), panel(plugin)},
-		Migrations: []db.Migration{{Name: "2026_12_17_000001_create_meetups_table", Run: createMeetups}},
+		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
+		Packages: []laravel.Package{library(), panel(plugin)},
+		// RefreshDatabase migrates once for the whole package, so each application has every table.
+		Migrations: []db.Migration{
+			{Name: "2026_12_17_000001_create_meetups_table", Run: createMeetups},
+			{Name: "2027_01_01_000001_create_albums_table", Run: createAlbums},
+		},
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["private"] = config.LocalDisk{Root: private}
 		},
