@@ -253,7 +253,7 @@ async fn spread_addresses(state: &mut FormState<InviteStaffInput>, _user: &User)
         return Ok(());
     };
     staff.retain(|row| !email(row).is_empty() || !name(row).is_empty());
-    let room = INVITED_TOGETHER.saturating_sub(staff.len());
+    let room = (INVITED_TOGETHER as usize).saturating_sub(staff.len());
     let mut addresses = pasted
         .splitn(room + 1, [',', ';'])
         .map(str::trim)
@@ -304,7 +304,7 @@ pub struct InviteStaffInput {
 #[derive(Action)]
 pub struct InviteStaff;
 
-const INVITED_TOGETHER: usize = 10;
+const INVITED_TOGETHER: u32 = 10;
 
 impl PageAction<SettingsPage> for InviteStaff {
     type Input = InviteStaffInput;
