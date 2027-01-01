@@ -46,6 +46,7 @@
 /plugins/*/*/resources/js/** linguist-generated
 /plugins/*/ui/** -linguist-generated
 /plugins/backup/go/lang/** linguist-generated
+/plugins/documents/go/lang/** linguist-generated
 /plugins/feature-flags/go/lang/** linguist-generated
 /plugins/maps/go/lang/** linguist-generated
 /plugins/maps/php/lang/** linguist-generated

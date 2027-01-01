@@ -334,6 +334,11 @@
         "writer": "author"
     },
     {
+        "source": "plugins/documents/rust/lang/vi.json",
+        "targets": { "go": "plugins/documents/go/lang/vi.json" },
+        "writer": "author"
+    },
+    {
         "source": "plugins/feature-flags/rust/lang/vi.json",
         "targets": { "go": "plugins/feature-flags/go/lang/vi.json" },
         "writer": "author"
