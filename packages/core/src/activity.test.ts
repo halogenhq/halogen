@@ -16,12 +16,15 @@ describe('activityLabel', () => {
 });
 
 describe('actorName', () => {
-    it('names the client that acted as the actor', () => {
+    it('names who or what acted as the actor', () => {
         const entry = { actor: { name: 'Minh' } } as ActivityEntry;
         expect(actorName(entry, t)).toBe('Minh');
         expect(actorName({ ...entry, origin: { kind: 'mcp', client: 'Claude' } }, t)).toBe('activity.via Minh Claude');
         expect(actorName({ ...entry, origin: { kind: 'api', client: 'Zapier' } }, t)).toBe('activity.via_api Minh');
         expect(actorName({ ...entry, origin: { kind: 'assistant' } }, t)).toBe('activity.via_assistant Minh');
+        const acting = { kind: 'impersonation', impersonator: 'Linh' } as const;
+        expect(actorName({ ...entry, origin: acting }, t)).toBe('activity.by Minh Linh');
+        expect(actorName({ ...entry, origin: { kind: 'impersonation' } }, t)).toBe('activity.by_someone_else Minh');
         expect(actorName({} as ActivityEntry, t)).toBe('activity.system');
     });
 });

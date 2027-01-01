@@ -1,9 +1,9 @@
 {
     "name": "{{ package }}",
-    "description": "The {{ title }} {{ kind }} of Halogen panels.",
+    "description": "The {{ title }} plugin of Halogen panels.",
     "license": "MIT",
     "type": "library",
-    "keywords": ["laravel", "halogen", "halogen-{{ keyword }}"],
+    "keywords": ["laravel", "halogen", "halogen-plugin"],
     "support": {
         "source": "{{ repository }}"
     },{{ repositories }}
@@ -27,7 +27,14 @@
         "psr-4": {
             "{{ json_namespace }}\\Tests\\": "php/tests/"
         }
-    },{{ extra }}
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "{{ json_namespace }}\\{{ class }}ServiceProvider"
+            ]
+        }
+    },
     "config": {
         "allow-plugins": {
             "phpstan/extension-installer": true

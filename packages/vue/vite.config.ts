@@ -69,7 +69,7 @@ const groups = [
             '/@ui-sdk/core/dist/foundation/drag-and-drop/pointer\\.js$',
             '/vue/src/components/(brand-logo|environment-indicator|patterns/button|fields/grid|form/field-placeholder)/',
             '/vue/src/components/(icon|patterns/(spinner|status-badge))\\.vue',
-            '/vue/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|input-group|separator|skeleton|textarea|tooltip)/',
+            '/vue/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|input-group|separator|skeleton|textarea|toggle-group|tooltip)/',
             '/vue/src/lib/(clipboard|format|use-snapshot|writes)\\.ts$',
         ),
     },

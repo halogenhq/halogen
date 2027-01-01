@@ -29,7 +29,7 @@ final class PruneCommand extends Command
 {
     protected $signature = 'halogen:prune';
 
-    protected $description = 'Delete the uploads that no form saved within a day, the files of exports and imports, the drafts and the entries of the activity log past their retention, the messages about records that are gone, the conversations with the assistant past theirs, and the tokens that stopped working over a day ago';
+    protected $description = 'Delete the uploads that no form saved within a day, the files of exports and imports, the drafts and the entries of the activity log past their retention, the messages about records that are gone, the conversations with the assistant past theirs, the tokens that stopped working over a day ago, and what the panels\' plugins no longer keep';
 
     private bool $hasFailed = false;
 
@@ -49,6 +49,9 @@ final class PruneCommand extends Command
                 $this->pruneTransfers($panel, $transfers, $container);
             }
             $this->pruneRows($panel, $panels, $messages, $drafts, $container);
+            foreach ($panel->extensions->prune as [$name, $prune]) {
+                $this->part("The {$name} of the [{$panel->id}] panel", fn (): string => sprintf('Deleted %d %s of the [%s] panel.', $prune(), $name, $panel->id));
+            }
         }
 
         $programs = array_map(fn (PanelDefinition $panel): ProgramSettings => $panel->programs, $panels->all());

@@ -26,9 +26,9 @@ import (
 
 // Page is the page of one type's tags, which Plugin.Page adds to the panel:
 // the tags with how many records carry them, in the order that Spatie
-// keeps, where the users whom User.CanManageTags lets rename a tag in each
-// language, put the tags in order and delete one, which takes it off every
-// record. Under a tenant it lists the tenant's own tags of the type, unless
+// keeps, where the users whom User.CanManageTags lets add a tag, rename one in
+// each language, put the tags in order and delete one, which takes it off
+// every record. Under a tenant it lists the tenant's own tags of the type, unless
 // the plugin shares the type.
 type Page struct {
 	tagType          *string
@@ -126,14 +126,14 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 		NavigationIcon(schema.IconTags).
 		Placement(&p.placement).
 		WithoutTenantScope().
-		WithoutCreatePage().
+		Simple().
 		WithoutEditPage().
 		WithoutViewPage().
 		// One Owner for every Tags page, which share their grants.
 		Policy(halogen.Policy[spatie.Tag, U]{
 			Owner:   "TagPolicy",
 			ViewAny: func() auth.Ability[U] { return manages[U] },
-			Create:  func() auth.Ability[U] { return nobody[U] },
+			Create:  func() auth.Ability[U] { return manages[U] },
 			Update:  func(*spatie.Tag) auth.Ability[U] { return nobody[U] },
 			Delete:  func(*spatie.Tag) auth.Ability[U] { return manages[U] },
 			Reorder: func() auth.Ability[U] { return manages[U] },
@@ -142,6 +142,12 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 			return query.WhereNotDistinctFrom("type", stored(ctx, tagType, shared)), nil
 		}).
 		RecordTitleFunc(func(ctx context.Context, tag *spatie.Tag) string { return nameOf(*tag, i18n.Locale(ctx)) }).
+		FormWithExtra(func(_ *spatie.Tag, in *newTag) *form.Form {
+			return form.New(form.NewTextInput(&in.TagName).Label("Name").Required().MaxLength(255))
+		}).
+		CreateRecordFunc(func(ctx context.Context, _ *spatie.Tag) (*spatie.Tag, error) {
+			return addTag(ctx, form.Extra[newTag](ctx).TagName, stored(ctx, tagType, shared))
+		}).
 		Table(func(t *spatie.Tag) *table.Table {
 			return table.New(
 				table.NewComputedTextColumn("name", func(ctx context.Context, tag *spatie.Tag) string {
@@ -163,6 +169,33 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 	return resource
 }
 
+// A column of the tag has the name "name".
+type newTag struct {
+	TagName string `json:"tag_name"`
+}
+
+// Adds a tag in the reader's language, as a field does. RenameTag names it in
+// the others.
+func addTag(ctx context.Context, name string, tagType *string) (*spatie.Tag, error) {
+	locale := i18n.Locale(ctx)
+	taken, err := spatie.From(ctx).Matching([]string{name}, spatie.Selection{Type: tagType, Locale: locale}).Exists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if taken {
+		var invalid validation.Errors
+		invalid.Add("tag_name", lang.Get(ctx, "Another tag of this type is named :name in `:language`.", "name", name, "language", locale))
+
+		return nil, &web.InputError{Fields: invalid}
+	}
+	tag, err := spatie.From(ctx).Create(ctx, map[string]string{locale: name}, tagType)
+	if err != nil {
+		return nil, err
+	}
+
+	return &tag, nil
+}
+
 func manages[U User](ctx context.Context, user *U) error {
 	if user != nil && (*user).CanManageTags() {
 		return nil
@@ -172,7 +205,7 @@ func manages[U User](ctx context.Context, user *U) error {
 }
 
 func nobody[U User](ctx context.Context, _ *U) error {
-	return auth.Deny(lang.Get(ctx, "A field creates the tags, and the page renames them."))
+	return auth.Deny(lang.Get(ctx, "The page changes a tag's names alone."))
 }
 
 func tagKey(tag *spatie.Tag) int64 { return tag.ID }

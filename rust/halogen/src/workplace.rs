@@ -75,6 +75,14 @@ impl Workplace {
         format!("{}/{tenant}", self.panel.as_deref().unwrap_or_default())
     }
 
+    pub(crate) fn tenant_id(&self) -> Option<String> {
+        self.tenant.as_ref().map(|tenant| tenant.id())
+    }
+
+    pub(crate) fn origin(&self) -> &Origin {
+        &self.origin
+    }
+
     fn tenant_key(&self) -> String {
         self.tenant
             .as_ref()

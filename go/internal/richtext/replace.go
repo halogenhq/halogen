@@ -10,11 +10,31 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
+// MergeTagValues gives each merge tag its value by its name: HTML that the
+// application trusts, or else text, which the content escapes.
+type MergeTagValues struct {
+	Text, HTML func(name string) (string, bool)
+}
+
+func (v MergeTagValues) html(name string) string {
+	if v.HTML != nil {
+		if html, ok := v.HTML(name); ok {
+			return html
+		}
+	}
+	if v.Text != nil {
+		if text, ok := v.Text(name); ok {
+			return EscapeText(text)
+		}
+	}
+
+	return EscapeText("{{ " + name + " }}")
+}
+
 // ReplaceNodes returns content, HTML that SanitizeHTML kept under rules, with
-// each custom block replaced by its Render, and each merge tag by what
-// mergeTag returns for its name, which the HTML escapes. A tag that a nil
-// mergeTag or mergeTag itself doesn't know shows as {{ name }}.
-func ReplaceNodes(ctx context.Context, content string, rules *Rules, mergeTag func(name string) (string, bool)) (string, error) {
+// each custom block replaced by its Render, and each merge tag by its value. A
+// tag that the values don't know shows as {{ name }}.
+func ReplaceNodes(ctx context.Context, content string, rules *Rules, mergeTags MergeTagValues) (string, error) {
 	var rendered strings.Builder
 	tokens := html.NewTokenizer(strings.NewReader(content))
 	var skipping atom.Atom
@@ -51,15 +71,7 @@ func ReplaceNodes(ctx context.Context, content string, rules *Rules, mergeTag fu
 			}
 			skipping, depth = atom.Div, 1
 		case "mergeTag":
-			name := Attribute(token, "data-id")
-			value, ok := "", false
-			if mergeTag != nil {
-				value, ok = mergeTag(name)
-			}
-			if !ok {
-				value = "{{ " + name + " }}"
-			}
-			rendered.WriteString(EscapeText(value))
+			rendered.WriteString(mergeTags.html(Attribute(token, "data-id")))
 			skipping, depth = atom.Span, 1
 		default:
 			rendered.WriteString(raw)

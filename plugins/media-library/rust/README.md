@@ -181,6 +181,7 @@ The Media page, at `/admin/media-library`, lists the files of every collection, 
 | `navigation_label(label)` | Names the page in the sidebar, "Media" by default |
 | `cluster::<C>()` | Puts the page in a cluster instead of a group |
 | `preview(conversion)` | Chooses the conversion that the page shows |
+| `without_media_page()` | Leaves the page out. A field with `existing_media` then offers no files |
 | `across_tenants()` | Allows the page in a panel with tenants |
 
 Spatie's own settings, such as `MEDIA_DISK`, `MEDIA_MAX_FILE_SIZE` and `MEDIA_QUEUE`, are in [its documentation](https://github.com/spatie/laravel-medialibrary-rust/tree/main/docs).
@@ -189,7 +190,7 @@ Spatie's own settings, such as `MEDIA_DISK`, `MEDIA_MAX_FILE_SIZE` and `MEDIA_QU
 
 A record's files follow the record, so the field, the column and the entry are safe in a panel with tenants.
 
-The Media page isn't split by tenant. A panel with tenants doesn't start until you accept this with `across_tenants()`. Use it only where everyone who can open the page may see the files of every tenant:
+The Media page isn't split by tenant. A panel with tenants doesn't start until you accept this with `across_tenants()`, or leave the page out with `without_media_page()`. Accept it only where everyone who can open the page may see the files of every tenant:
 
 ```rust
 Panel::new(PlatformPolicy::view_panel)

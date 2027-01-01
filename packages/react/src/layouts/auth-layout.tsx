@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Brand } from '@/components/brand-logo';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
+import { NetworkStatus } from '@/components/network-status';
 import { PageFailed } from '@/components/page-failed';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,43 +28,46 @@ function Shell({ title, description, children }: Props) {
     const panel = usePanel();
 
     return (
-        <main
-            data-halogen-density={panel.density}
-            data-halogen-auth-page=""
-            className="flex min-h-svh flex-col items-center gap-6 bg-background px-5 pt-12 pb-6 sm:bg-sidebar sm:px-6 sm:pt-[13svh]"
-        >
-            <Head title={`${title} · ${panel.brandName}`} />
-            <RenderHook hook="headEnd" />
-            <div
-                className={cn(
-                    'flex w-full flex-col items-start gap-6',
-                    MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm'],
-                )}
+        <>
+            <NetworkStatus writeFailed="network.request_failed" />
+            <main
+                data-halogen-density={panel.density}
+                data-halogen-auth-page=""
+                className="flex min-h-svh flex-col items-center gap-6 bg-background px-5 pt-12 pb-6 sm:bg-sidebar sm:px-6 sm:pt-[13svh]"
             >
-                <div className="flex w-full items-center justify-between gap-2">
-                    <Brand panel={panel} />
-                    <EnvironmentBadge className="shrink-0" />
-                </div>
-                <Card
-                    data-halogen-card=""
-                    data-halogen-auth-card=""
-                    className="w-full overflow-visible [--card-spacing:0px] max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:[--card-spacing:--spacing(6)]"
+                <Head title={`${title} · ${panel.brandName}`} />
+                <RenderHook hook="headEnd" />
+                <div
+                    className={cn(
+                        'flex w-full flex-col items-start gap-6',
+                        MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm'],
+                    )}
                 >
-                    <CardHeader className="max-sm:mt-4 max-sm:mb-6">
-                        <CardTitle>
-                            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-                        </CardTitle>
-                        {description && <CardDescription>{description}</CardDescription>}
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-5">
-                        <ErrorBoundary resetKey={title} fallback={(retry) => <PageFailed retry={retry} />}>
-                            {children}
-                        </ErrorBoundary>
-                    </CardContent>
-                </Card>
-            </div>
-            <EnvironmentLine />
-            <RenderHook hook="bodyEnd" />
-        </main>
+                    <div className="flex w-full items-center justify-between gap-2">
+                        <Brand panel={panel} />
+                        <EnvironmentBadge className="shrink-0" />
+                    </div>
+                    <Card
+                        data-halogen-card=""
+                        data-halogen-auth-card=""
+                        className="w-full overflow-visible [--card-spacing:0px] max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:[--card-spacing:--spacing(6)]"
+                    >
+                        <CardHeader className="max-sm:mt-4 max-sm:mb-6">
+                            <CardTitle>
+                                <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+                            </CardTitle>
+                            {description && <CardDescription>{description}</CardDescription>}
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-5">
+                            <ErrorBoundary resetKey={title} fallback={(retry) => <PageFailed retry={retry} />}>
+                                {children}
+                            </ErrorBoundary>
+                        </CardContent>
+                    </Card>
+                </div>
+                <EnvironmentLine />
+                <RenderHook hook="bodyEnd" />
+            </main>
+        </>
     );
 }

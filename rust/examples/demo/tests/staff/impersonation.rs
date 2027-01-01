@@ -1,18 +1,18 @@
 //! An admin's "Impersonate" on the Staff list, which shows them the panel as a writer sees it, with a
 //! banner that takes them back to their own session.
 
-use app::admin::resources::StaffResource;
-use app::models::{Role, User};
+use app::admin::resources::{PostResource, StaffResource};
+use app::models::{Post, Role, User};
 use halogen::action::ImpersonateAction;
-use halogen::events::{ImpersonationStarted, ImpersonationStopped};
-use halogen::testing::assert_security_event;
+use halogen::events::{ImpersonationStarted, ImpersonationStopped, Origin};
 use halogen::testing::prelude::*;
+use halogen::testing::{ActivityEvent, assert_security_event};
 use laravel::event;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::support::{forge, staff};
+use crate::support::{draft, edit_of, forge, staff};
 
 #[laravel::test]
 async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -> laravel::Result<()> {
@@ -150,6 +150,52 @@ async fn impersonate(app: &Application, admin: &User, writer: &User) -> laravel:
         .await;
     started.assert_redirect_to("/admin").assert_impersonated_by(admin);
     Ok(started)
+}
+
+#[laravel::test]
+async fn what_an_admin_writes_as_a_writer_names_them_both(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (admin, writer) = (staff(Role::Admin).await?, staff(Role::Author).await?);
+    let post = draft(&writer, "Notes on borrowing").await?;
+    app.halogen()
+        .tenant(&forge)
+        .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Notes on lending"))
+        .acting_as_past_challenge(&writer)
+        .impersonated_by(&admin)
+        .await
+        .assert_redirect();
+    app.halogen()
+        .tenant(&forge)
+        .assert_activity_logged::<PostResource>(&post.id, |entry| {
+            entry.event == ActivityEvent::Updated
+                && entry.actor.as_ref().is_some_and(|actor| actor.id == writer.id)
+                && entry.origin
+                    == Origin::Impersonation {
+                        impersonator: json!(admin.id),
+                    }
+        })
+        .await;
+
+    let timeline = app
+        .halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen()
+        .reload_only(&["activity"])
+        .await;
+    let updated = timeline
+        .prop("activity.data")
+        .and_then(Value::as_array)
+        .and_then(|entries| entries.iter().find(|entry| entry["event"] == "updated"))
+        .expect("the timeline holds the change");
+    assert_eq!(updated["actor"]["id"], json!(writer.id));
+    assert_eq!(
+        updated["origin"],
+        json!({ "kind": "impersonation", "impersonator": format!("{} (Admin)", admin.name) })
+    );
+    Ok(())
 }
 
 #[laravel::test]

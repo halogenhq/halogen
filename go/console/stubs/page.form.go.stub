@@ -17,7 +17,7 @@ type {{.Name}} struct {
 // {{.Page}} returns the {{.Title}} page, a schema page whose form its mount
 // fills and its submit saves, which needs no Node. Add the page's fields to
 // {{.Name}} and the form, read them in the mount and write them in the
-// submit. List it with `.Pages({{.Page}}())` on the panel.
+// submit.
 func {{.Page}}() *halogen.Page[{{.Name}}, models.User] {
 	return halogen.NewPage[{{.Name}}]("{{.Title}}", viewPanel).
 		Form(func(p *{{.Name}}) *form.Form {

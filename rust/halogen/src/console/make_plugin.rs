@@ -13,7 +13,7 @@ use super::unreleased::Unreleased;
 use crate::renderer::PanelRenderer;
 
 /// The minor version of Halogen that a crate is written for, such as `0.3`.
-pub(super) const HALOGEN_MINOR: &str = concat!(env!("CARGO_PKG_VERSION_MAJOR"), ".", env!("CARGO_PKG_VERSION_MINOR"));
+const HALOGEN_MINOR: &str = concat!(env!("CARGO_PKG_VERSION_MAJOR"), ".", env!("CARGO_PKG_VERSION_MINOR"));
 
 /// The packages that a plugin's element cases run on, as `@halogenhq/conformance`'s plugin entry
 /// documents them.
@@ -75,7 +75,7 @@ pub(crate) struct CrateOptions<'a> {
 impl CrateOptions<'_> {
     /// What the README's and SECURITY.md's links start with: the repository's URL, or the way to it from a file of
     /// its root on GitHub.
-    pub(super) fn repository_url(&self) -> &str {
+    fn repository_url(&self) -> &str {
         self.repository.map_or("../..", |url| {
             let url = url.trim_end_matches('/');
             url.strip_suffix(".git").unwrap_or(url)
@@ -232,12 +232,12 @@ struct ModuleFiles<'a> {
 }
 
 /// The template `name` without its last line break, for a place whose line goes on.
-pub(super) fn part(project: &Project, name: &str, values: &[(&str, &str)]) -> String {
+fn part(project: &Project, name: &str, values: &[(&str, &str)]) -> String {
     project.render(name, values).trim_end().to_owned()
 }
 
 /// The type that a path such as `my_renderer::Renderer` names.
-pub(super) fn last_segment(path: &str) -> &str {
+fn last_segment(path: &str) -> &str {
     path.rsplit("::").next().unwrap_or(path)
 }
 
@@ -364,9 +364,20 @@ fn make_crate(
     let (vite, entry_file) = (path("ui/vite.config.ts"), path(&format!("ui/{entry}")));
     let kept = ["ui", "rust"].map(|directory| path(&format!("{directory}/resources/js/halogen/.gitkeep")));
 
-    let mut templates = repository_files(&root);
-    templates.extend(ui_files(&root));
-    templates.extend([
+    let mut templates = vec![
+        (path("README.md"), "plugin/readme.md.stub"),
+        (path("CHANGELOG.md"), "plugin/changelog.md.stub"),
+        (path("CONTRIBUTING.md"), "plugin/contributing.md.stub"),
+        (path("SECURITY.md"), "plugin/security.md.stub"),
+        (path("LICENSE"), "plugin/license.stub"),
+        (path("stylelint.config.mjs"), "plugin/stylelint.config.mjs.stub"),
+        (path(".github/dependabot.yml"), "plugin/dependabot.yml.stub"),
+        (path(".github/workflows/release.yml"), "plugin/release.yml.stub"),
+        (path(".github/workflows/zizmor.yml"), "plugin/zizmor.yml.stub"),
+        // crates.io's archive holds the crate's directory alone.
+        (path("rust/LICENSE"), "plugin/license.stub"),
+        (path("rust/.gitignore"), "plugin.crate.gitignore.stub"),
+        (path("rust/deny.toml"), "plugin.crate.deny.toml.stub"),
         (path("rust/Cargo.toml"), "plugin.crate.toml.stub"),
         (path("rust/src/lib.rs"), "plugin.crate.rs.stub"),
         (path("rust/tests/plugin.rs"), "plugin.crate.test.rs.stub"),
@@ -377,7 +388,8 @@ fn make_crate(
             path(".github/workflows/compatibility.yml"),
             "plugin/compatibility.yml.stub",
         ),
-    ]);
+        (path("ui/.gitignore"), "plugin/gitignore.stub"),
+    ];
     if element {
         templates.push((path("ui/package.json"), "plugin/package.element.json.stub"));
         templates.push((path("ui/tests/elements.test.ts"), "plugin/elements.test.ts.stub"));
@@ -447,7 +459,6 @@ fn make_crate(
             ("register", &register),
             ("components", &components),
             ("name", &crate_name),
-            ("kind", "plugin"),
             ("lib", &lib),
             ("table", snake),
             ("halogen", env!("CARGO_PKG_VERSION")),
@@ -469,7 +480,6 @@ fn make_crate(
             ("bundle", if element { "src" } else { "dist" }),
             ("bundle_files", &bundle_files),
             ("renderers", &renderers),
-            ("mode", ""),
             ("test_job", &database.test_job),
             ("include_note", database.include_note),
             ("include_database", database.include),
@@ -518,7 +528,14 @@ fn make_crate(
             "advisory_languages",
             part(project, "plugin.crate.security.md.stub", &values),
         ),
-        ("dependabot_languages", dependabot_with_ui(project, &values)),
+        (
+            "dependabot_languages",
+            format!(
+                "{}\n{}",
+                part(project, "plugin.crate.dependabot.yml.stub", &values),
+                part(project, "plugin/dependabot.ui.yml.stub", &values)
+            ),
+        ),
         (
             "compatibility_languages",
             part(project, "plugin.crate.compatibility.yml.stub", &values),
@@ -540,7 +557,11 @@ fn make_crate(
         project.write(file, &project.render(stub, &values))?;
         notes.push(Note::Done(format!("Created {file}.")));
     }
-    copy_rustfmt(project, &root, &mut notes)?;
+    if project.exists("rustfmt.toml") {
+        let file = path("rust/rustfmt.toml");
+        project.write(&file, &project.read("rustfmt.toml")?)?;
+        notes.push(Note::Done(format!("Created {file}.")));
+    }
     if element {
         plugin.write_module(project, &source, &mut notes)?;
     } else {
@@ -551,12 +572,7 @@ fn make_crate(
     plugin.write_module(project, &embedded, &mut notes)?;
     let renderer_name = last_segment(renderer.path);
     let manifest = path("rust/Cargo.toml");
-    unreleased.notes(
-        &manifest,
-        renderer_crate,
-        "which the plugin's tests check it on",
-        &mut notes,
-    );
+    unreleased.notes(&manifest, renderer_crate, &mut notes);
     if element {
         notes.push(Note::Snippet(
             "Install the packages of the element cases, then run them".into(),
@@ -613,56 +629,6 @@ fn make_crate(
          releases the next ones."
     )));
     Ok(notes)
-}
-
-/// The files of a repository that a plugin and a theme have the same, whichever languages it holds, but
-/// for the parts that each language adds to them.
-pub(super) fn repository_files(root: &str) -> Vec<(String, &'static str)> {
-    [
-        ("README.md", "plugin/readme.md.stub"),
-        ("CHANGELOG.md", "plugin/changelog.md.stub"),
-        ("CONTRIBUTING.md", "plugin/contributing.md.stub"),
-        ("SECURITY.md", "plugin/security.md.stub"),
-        ("LICENSE", "plugin/license.stub"),
-        (".github/dependabot.yml", "plugin/dependabot.yml.stub"),
-        (".github/workflows/release.yml", "plugin/release.yml.stub"),
-        (".github/workflows/zizmor.yml", "plugin/zizmor.yml.stub"),
-        // crates.io's archive holds the crate's directory alone.
-        ("rust/LICENSE", "plugin/license.stub"),
-        ("rust/.gitignore", "plugin.crate.gitignore.stub"),
-        ("rust/deny.toml", "plugin.crate.deny.toml.stub"),
-    ]
-    .map(|(file, stub)| (format!("{root}/{file}"), stub))
-    .into()
-}
-
-/// The files of a repository whose frontend `ui` builds, a plugin's or a theme's.
-pub(super) fn ui_files(root: &str) -> Vec<(String, &'static str)> {
-    [
-        ("stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"),
-        ("ui/.gitignore", "plugin/gitignore.stub"),
-    ]
-    .map(|(file, stub)| (format!("{root}/{file}"), stub))
-    .into()
-}
-
-/// The updates of the crate's dependencies and of the frontend's in `ui`.
-pub(super) fn dependabot_with_ui(project: &Project, values: &[(&str, &str)]) -> String {
-    format!(
-        "{}\n{}",
-        part(project, "plugin.crate.dependabot.yml.stub", values),
-        part(project, "plugin/dependabot.ui.yml.stub", values)
-    )
-}
-
-/// Writes the application's `rustfmt.toml` beside the crate, whose source is formatted with it.
-pub(super) fn copy_rustfmt(project: &Project, root: &str, notes: &mut Vec<Note>) -> Result<(), String> {
-    if project.exists("rustfmt.toml") {
-        let file = format!("{root}/rust/rustfmt.toml");
-        project.write(&file, &project.read("rustfmt.toml")?)?;
-        notes.push(Note::Done(format!("Created {file}.")));
-    }
-    Ok(())
 }
 
 /// Where a crate's migration of its own table goes: the one that a run with `--force` wrote, or a new

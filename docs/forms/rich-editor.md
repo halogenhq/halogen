@@ -363,7 +363,21 @@ If the text has merge tags, fill them in using :rust[`merge_tags_with`]:go[`Merg
 
 ::include[../../php/examples/shop/docs/mail/OrderMessage.php#forms/rich-editor/16]{meta='title="app/Mail/OrderMessage.php"'}
 
-The renderer checks the HTML again before it returns it, and escapes the values. A tag without a value shows its name in braces. :go[For a JSON document, call `Document` instead of `HTML`.]:php[The method takes a JSON document too.]
+The renderer checks the HTML again before it returns it, and escapes the text of each tag. A tag without a value shows its name in braces. :go[For a JSON document, call `Document` instead of `HTML`.]:php[The method takes a JSON document too.]
+
+A tag may also stand for HTML of your own, such as a table of the items in an order. :rust[Return it as `Html`. If some tags are text, return a `MergeTagValue` for each:]:go[Return it from `MergeTagsHTMLFunc`. `MergeTagsFunc` then fills in the other tags:]:php[Return an `Htmlable`, such as a view:]
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/html-merge-tag]{meta='title="src/mail/order_items.rs"'}
+
+::include[../../go/examples/shop/docs/forms/rich-editor/emails/order_items.go#forms/rich-editor/html-merge-tag]{meta='title="emails/order_items.go"'}
+
+::include[../../php/examples/shop/docs/app/RichText/OrderItemsMessage.php#forms/rich-editor/html-merge-tag]{meta='title="app/Mail/OrderItemsMessage.php"'}
+
+The renderer doesn't check or escape this HTML, so escape what you put in it, as a :rust[view]:go[template]:php[view] does.
+
+:::rust
+Use `to_html_sync` where your code can't wait, such as in the `build` method of a `Mailable`. It returns an error if a custom block reads the database, or if an image needs a signed URL from its disk. Call `to_html` for those.
+:::
 
 Give the renderer the same options as the editor that wrote the text, such as its blocks, colors and disk. It leaves out anything it doesn't know:
 
@@ -403,5 +417,5 @@ A rich editor also has the [methods fields share](fields.md).
 | Merge tags | `merge_tags` | `MergeTags` | `mergeTags` | Insert values to fill in later. |
 | Collaboration | `collaborative` | `Collaborative` | `collaborative` | Write together. |
 | Extension | `extension`, `RichEditorExtension` | `Extension` | `extensions`, `RichContentExtension::make` | Add a TipTap extension. |
-| Rendering | `rich_content::render`, `to_html` | `NewRenderer`, `HTML`, `Document` | `RichContentRenderer::make`, `toHtml` | Turn stored text into HTML. |
-| Tag values | `merge_tags_with` | `MergeTagsFunc` | `mergeTagsUsing` | Fill in the merge tags. |
+| Rendering | `rich_content::render`, `to_html`, `to_html_sync` | `NewRenderer`, `HTML`, `Document` | `RichContentRenderer::make`, `toHtml` | Turn stored text into HTML. |
+| Tag values | `merge_tags_with`, `MergeTagValue` | `MergeTagsFunc`, `MergeTagsHTMLFunc` | `mergeTagsUsing` | Fill in the merge tags. |

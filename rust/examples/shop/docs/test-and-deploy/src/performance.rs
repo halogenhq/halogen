@@ -104,3 +104,17 @@ pub mod panel_on_the_server {
         //#endregion test-and-deploy/performance/server-rendering-panel
     }
 }
+
+pub mod online_index {
+    //#region test-and-deploy/performance/online-index
+    use laravel::db::Connection;
+
+    pub async fn migrate(db: &Connection) -> laravel::Result<()> {
+        db.schema()
+            .alter("orders", |table| {
+                table.index(["user_id", "placed_at"]).online();
+            })
+            .await
+    }
+    //#endregion test-and-deploy/performance/online-index
+}

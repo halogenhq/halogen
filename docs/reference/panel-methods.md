@@ -40,6 +40,7 @@ These methods name the panel and choose where it answers:
 | [Domain](../production/deployment.md#giving-the-panel-its-own-domain) | `domain` | `Domain` | `domain` | Answer on one host only. |
 | [No pages](../panels/index.md#serving-a-panel-without-pages) | `without_ui` | `WithoutUI` | `withoutUi` | Serve only the API, the MCP server and the ready check. |
 | [At the start](../panels/index.md#running-code-when-the-panel-starts) | `on_boot` | `OnBoot` | `onBoot` | Run your code when the panel starts. |
+| [At the cleanup](../plugins/build-a-plugin.md#deleting-old-rows) | `on_prune` | `OnPrune` | `onPrune` | Delete old rows of your own. |
 
 ## Adding resources and pages
 
@@ -131,6 +132,7 @@ These methods change the login page and the pages around it:
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | `timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Idle logout](../users/login.md#idle-timeout) | `idle_timeout` | `IdleTimeout` | `idleTimeout` | Log out a user who does nothing for this long. There is no limit by default. |
+| [Login lifetime](../users/login.md#login-lifetime) | `login_lifetime` | `LoginLifetime` | `loginLifetime` | End a login after this long, however busy the user is. There is no limit by default. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `without_revealable_passwords` | `WithoutRevealablePasswords` | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | `passwordReset` | Send a link to users who forgot theirs. A reset [ends their tokens and connected apps](../users/password-reset.md#access-tokens-and-connected-apps). |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `password_reset_pages` | `PasswordResetPages` | `passwordResetPages` | Use forms of your own. |
@@ -447,10 +449,13 @@ The value that `Info` returns also has `HasTenancy`, and finds a resource by its
 |---|---|
 | `id` | The ID of the panel. |
 | `path` | Its path, without slashes around it. |
+| `domain` | The host it answers on, or `null` if it answers on every host. |
 | `guard` | The guard its users log in with. |
 | `tenant` | The model of its tenants, or `null`. |
 | `resources` | The classes of its resources, with those of its plugins. |
 | `pages` | The classes of its pages. |
+| `locale` | The language it starts in. |
+| `locales` | The languages it has texts for. |
 
 To check that a panel starts, use `assertPanelBoots` [in a test](../testing/index.md#starting-the-panel).
 :::

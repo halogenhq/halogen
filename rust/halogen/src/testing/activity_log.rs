@@ -71,7 +71,7 @@ pub struct LoggedActivity<U> {
     pub event: ActivityEvent,
     /// The user who did it, while their account exists.
     pub actor: Option<U>,
-    /// Where it comes from: the panel's pages, or a client that acted as the user.
+    /// Where it comes from: the panel's pages, or a client or another user that acted as the user.
     pub origin: Origin,
     /// The bulk run that the entry belongs to, which the entries of its other records share.
     pub batch: Option<String>,

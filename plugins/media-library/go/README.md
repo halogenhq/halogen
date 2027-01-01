@@ -181,6 +181,7 @@ The Media page, at `/admin/media-library`, lists the files of every collection, 
 | `NavigationLabel(label)` | Names the page in the sidebar, "Media" by default |
 | `Cluster(cluster)` | Puts the page in a cluster instead of a group |
 | `Preview(conversion)` | Chooses the conversion that the page shows |
+| `WithoutMediaPage()` | Leaves the page out. A field with `ExistingMedia` then offers no files |
 | `AcrossTenants()` | Allows the page in a panel with tenants |
 
 Spatie's own settings, such as `MEDIA_DISK`, `MEDIA_MAX_FILE_SIZE` and `MEDIA_QUEUE`, are in [its documentation](https://github.com/spatie/laravel-medialibrary-go/tree/main/docs).
@@ -189,7 +190,7 @@ Spatie's own settings, such as `MEDIA_DISK`, `MEDIA_MAX_FILE_SIZE` and `MEDIA_QU
 
 A record's files follow the record, so the field, the column and the entry are safe in a panel with tenants.
 
-The Media page isn't split by tenant. A panel with tenants doesn't start until you accept this with `AcrossTenants()`. Use it only where everyone who can open the page may see the files of every tenant:
+The Media page isn't split by tenant. A panel with tenants doesn't start until you accept this with `AcrossTenants()`, or leave the page out with `WithoutMediaPage()`. Accept it only where everyone who can open the page may see the files of every tenant:
 
 ```go
 halogen.NewPanel("platform", policies.ViewPlatform).

@@ -22,8 +22,6 @@ mod make_dashboard;
 #[cfg(feature = "generators")]
 mod make_exporter;
 #[cfg(feature = "generators")]
-mod make_icon_set;
-#[cfg(feature = "generators")]
 mod make_importer;
 #[cfg(feature = "generators")]
 mod make_page;

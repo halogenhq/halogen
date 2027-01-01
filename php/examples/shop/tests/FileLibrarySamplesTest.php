@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\Folder;
 use Docs\Library\AssetPolicy;
 use Docs\Library\AssetResource;
+use Docs\Library\AtOnce;
 use Docs\Library\CampaignResource;
 use Docs\Library\FolderResource;
 use Docs\Policies\StorePolicy;
@@ -44,4 +45,23 @@ it('uploads a picture from a campaign that others choose and no one deletes', fu
     post('/admin/assets/1/actions/delete')->assertConflict();
     expect(Asset::query()->count())->toBe(1);
     Storage::disk('public')->assertExists($asset->file);
+});
+
+it('adds several pictures at once under the names of their files', function () {
+    Storage::fake('public');
+    Gate::policy(Asset::class, AssetPolicy::class);
+    Gate::policy(Folder::class, StorePolicy::class);
+    ServesPanel::serve(ServesPanel::panel()->resources([AtOnce\AssetResource::class, FolderResource::class]));
+    ServesPanel::signIn(Role::Staff);
+
+    $tokens = array_map(
+        fn (string $name) => post('/admin/uploads?resource=assets&action=upload-pictures&field=pictures', ['file' => UploadedFile::fake()->image($name, 32, 24)], ['Accept' => 'application/json'])->assertOk()->json('token'),
+        ['Summer sale.png', 'Winter sale.png'],
+    );
+    post('/admin/assets/actions/upload-pictures', ['pictures' => $tokens])->assertSessionHasNoErrors()->assertRedirect();
+
+    $added = Asset::query()->orderBy('title')->get();
+    expect($added->pluck('title')->all())->toBe(['Summer sale', 'Winter sale'])
+        ->and($added->pluck('file')->all())->each->toStartWith('library/');
+    Storage::disk('public')->assertExists($added->pluck('file')->all());
 });

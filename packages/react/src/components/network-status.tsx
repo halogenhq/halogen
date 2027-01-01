@@ -1,4 +1,4 @@
-import { toastTranslator, requestUrl } from '@halogenhq/core';
+import { toastTranslator, requestUrl, type MessageKey } from '@halogenhq/core';
 import { HttpNetworkError, type PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { WifiOffIcon } from 'lucide-react';
@@ -30,7 +30,11 @@ function isWrite({ method }: PendingVisit): boolean {
 // A write that the network fails offers no Retry, since repeating one isn't always safe; a form handles its own save's
 // failure. A background reload, such as a poll's, fails quietly under the banner, and a prefetch is left to Inertia.
 // The toasts' code loads ahead, while the network is there.
-export const NetworkStatus = memo(function NetworkStatus() {
+export const NetworkStatus = memo(function NetworkStatus({
+    writeFailed = 'network.write_failed',
+}: {
+    writeFailed?: MessageKey;
+}) {
     const t = useTranslator();
     const online = useOnline();
 
@@ -53,7 +57,7 @@ export const NetworkStatus = memo(function NetworkStatus() {
                 const t = toastTranslator();
                 // Inertia sends an optimistic write as an async visit too.
                 if (isWrite(visit)) {
-                    void toast({ status: 'danger', title: t('network.write_failed') });
+                    void toast({ status: 'danger', title: t(writeFailed) });
                     return false;
                 }
                 if (visit.async) return false;
@@ -77,7 +81,7 @@ export const NetworkStatus = memo(function NetworkStatus() {
             }),
         ];
         return () => stops.forEach((stop) => stop());
-    }, []);
+    }, [writeFailed]);
 
     return (
         // Under the sticky top bar, by its height's token, so that it stays in view as the page scrolls.

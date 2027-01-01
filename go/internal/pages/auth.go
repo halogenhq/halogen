@@ -33,6 +33,7 @@ func (AuthEmailVerificationPrompt) Component() string {
 // AuthLogin is the props of the login page, Halogen/Auth/Login.
 type AuthLogin struct {
 	Form                    *schema.Form                 `json:"form,omitzero"`
+	HasExpired              bool                         `json:"hasExpired,omitzero"`
 	IconNodes               *inertia.Prop                `json:"iconNodes,omitzero"`
 	IdleTimeout             *int64                       `json:"idleTimeout,omitzero"`
 	PasskeyLoginURL         schema.Nullable[string]      `json:"passkeyLoginUrl,omitzero"`

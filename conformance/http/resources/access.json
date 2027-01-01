@@ -206,6 +206,7 @@
                         "/props/record/abilities/The Forge · ClearMyDrafts::authorize": "$absent",
                         "/props/record/abilities/The Forge · HealthPolicy::view": "$absent",
                         "/props/record/abilities/The Forge · PortalPolicy::view_portal": "$absent",
+                        "/props/record/abilities/topics · TopicPolicy::create": "Denied",
                         "/props/record/abilities/topics · TopicPolicy::delete": "Depends on the record",
                         "/props/record/abilities/topics · TopicPolicy::reorder": "Denied",
                         "/props/record/abilities/topics · TopicPolicy::update": "Depends on the record",
