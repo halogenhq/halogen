@@ -259,10 +259,11 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/2",
+                "headers": { "if-match": "*" },
                 "persona": "editor",
                 "inertia": true,
                 "from": "/admin/forge/posts/2/edit",
-                "json": { "title": "Laravel for Rust, in practice", "version": 0 }
+                "json": { "title": "Laravel for Rust, in practice" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/2/edit" }
         },
@@ -394,7 +395,7 @@
                                 "method": "elicitation/create",
                                 "params": {
                                     "mode": "url",
-                                    "url": "http://localhost/admin/forge/posts?action=publish&record=10&version=0",
+                                    "url": "$any",
                                     "$etc": true
                                 },
                                 "$etc": true

@@ -1,0 +1,3 @@
+kind: Changed
+body: "A write names the version of its record in the `If-Match` header, as in the HTTP API, and the page shows it as `record.$version`. A form of your own that saves to the panel must send it: a save without one answers a `428` and writes nothing."
+time: 2027-01-01T14:10:00+07:00

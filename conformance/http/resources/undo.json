@@ -4,7 +4,13 @@
     "persona": "moderator",
     "steps": [
         {
-            "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/approve", "from": "/admin/forge/comments", "json": {} },
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/approve",
+                "headers": { "if-match": "*" },
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
             "response": { "status": 302, "redirect": "/admin/forge/comments" }
         },
         {

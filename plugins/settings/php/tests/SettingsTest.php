@@ -94,11 +94,12 @@ final class SettingsTest extends TestCase
     public function test_a_save_that_another_overtook_writes_nothing(): void
     {
         $this->actingAs(Member::named('Manager'));
-        $version = $this->version();
+        $version = $this->shown();
         $this->save(['provider' => 'stripe', 'mode' => 'test', 'note' => 'First']);
-        $stale = $this->patch('/admin/payments', ['provider' => 'adyen', 'mode' => 'test', 'version' => $version]);
+        $current = $this->shown();
+        $stale = $this->patch('/admin/payments', ['provider' => 'adyen', 'mode' => 'test'], ['If-Match' => $version]);
 
-        $stale->assertInertiaFlash('conflict.version', $this->version());
+        $stale->assertInertiaFlash('conflict.version', $current);
         $this->assertStringNotContainsString('sk_live_', (string) json_encode(session()->all()));
         $this->assertSame(['stripe', 'First'], [(new PaymentSettings)->provider, (new PaymentSettings)->note]);
     }
@@ -130,7 +131,7 @@ final class SettingsTest extends TestCase
     {
         $this->actingAs(Member::named('Viewer'));
 
-        $this->panel()->get('payments')->assertMissingProp('page.submit')->assertProp('record.provider', 'stripe')->assertMissingProp('record.version');
+        $this->panel()->get('payments')->assertMissingProp('page.submit')->assertProp('record.provider', 'stripe')->assertMissingProp('record.$version');
         $this->patch('/admin/payments', ['provider' => 'adyen', 'mode' => 'test', 'api_key' => self::NEW])->assertForbidden()->assertDontSee('sk_live_');
 
         $this->assertSame('stripe', $this->settings()->provider);
@@ -196,7 +197,7 @@ final class SettingsTest extends TestCase
         [$first, $second] = [Store::query()->create(['name' => 'First']), Store::query()->create(['name' => 'Second'])];
         $this->actingAs(Member::named('Manager'));
 
-        $this->patch("/stores/{$first->id}/store", ['theme' => 'dark', 'token' => self::NEW])->assertSessionHasNoErrors();
+        $this->patch("/stores/{$first->id}/store", ['theme' => 'dark', 'token' => self::NEW], ['If-Match' => '*'])->assertSessionHasNoErrors();
 
         $this->assertSame('dark', $this->panel('stores', $first)->get('store')->prop('record.theme'));
         $this->assertSame('light', $this->panel('stores', $second)->get('store')->prop('record.theme'));
@@ -232,9 +233,13 @@ final class SettingsTest extends TestCase
         return app(PaymentSettings::class);
     }
 
-    private function version(): string
+    /** The version that the page sends with a save. */
+    private function shown(): string
     {
-        return app(PaymentsPage::class)->version();
+        $version = $this->panel()->get('payments')->prop('record.$version');
+        $this->assertIsString($version);
+
+        return $version;
     }
 
     /**
@@ -243,7 +248,7 @@ final class SettingsTest extends TestCase
      */
     private function save(array $values): TestResponse
     {
-        return $this->patch('/admin/payments', [...$values, 'version' => $this->version()]);
+        return $this->patch('/admin/payments', $values, ['If-Match' => '*']);
     }
 
     /** @param TestResponse<Response> $response */

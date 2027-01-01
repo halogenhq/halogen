@@ -114,8 +114,8 @@ func TestAPanelRestoresTheChangesOfItsOwnRowsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	browser.GetJSON(writersHost + restore.Path).AssertNotFound()
-	preview := browser.GetJSON(staffHost + restore.Path).AssertOK().JSON[map[string]any]()
-	browser.PostJSON(staffHost+restore.Path, map[string]any{"fields": []string{"title"}, "version": preview["version"]}).AssertFound()
+	preview := browser.GetJSON(staffHost + restore.Path).AssertOK().JSON[schema.ActivityRestorePreview]()
+	browser.WithHeader("If-Match", string(*preview.Version)).PostJSON(staffHost+restore.Path, map[string]any{"fields": []string{"title"}}).AssertFound()
 	if restored := client.Find[models.Post](1).Title; restored != title {
 		t.Errorf("the restore left the title %q", restored)
 	}

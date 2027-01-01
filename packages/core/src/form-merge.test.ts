@@ -99,7 +99,7 @@ describe('keepEdits', () => {
 
     it("starts the saved fields from the record, and keeps the user's changes to the others", () => {
         const mine = { name: 'Tessa', bio: 'Writes', password: 'correct horse' };
-        const saved = { id: 1, name: 'Tess', bio: 'Writes about Rust', version: 2 };
+        const saved = { id: 1, name: 'Tess', bio: 'Writes about Rust', $version: '"v2"' };
         const values = initialValues(fields, saved);
         expect(keepEdits({ fields, base, mine, latest: mine, saved, values, only: ['password'], moves: [] })).toEqual({
             name: 'Tessa',
@@ -111,7 +111,7 @@ describe('keepEdits', () => {
     it('keeps what the user typed in any field while the save ran', () => {
         const mine = { name: 'Tess', bio: 'Writes', password: 'correct horse' };
         const latest = { name: 'Tessa', bio: 'Writes', password: 'correct horse battery' };
-        const saved = { id: 1, name: 'Tess', bio: 'Writes', version: 2 };
+        const saved = { id: 1, name: 'Tess', bio: 'Writes', $version: '"v2"' };
         const values = initialValues(fields, saved);
         expect(keepEdits({ fields, base, mine, latest, saved, values, only: ['password'], moves: [] })).toEqual({
             name: 'Tessa',
@@ -123,7 +123,7 @@ describe('keepEdits', () => {
     it('keeps a field that the user set back while the save ran', () => {
         const mine = { name: 'Tessa', bio: 'Writes', password: '' };
         const latest = { ...base };
-        const saved = { id: 1, name: 'Tessa', bio: 'Writes', version: 2 };
+        const saved = { id: 1, name: 'Tessa', bio: 'Writes', $version: '"v2"' };
         const values = initialValues(fields, saved);
         expect(keepEdits({ fields, base, mine, latest, saved, values, only: ['name'], moves: [] })).toEqual(base);
     });

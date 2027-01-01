@@ -695,7 +695,7 @@ mod tests {
             &form.spec,
             Operation::Edit,
             reader,
-            Write::new(WriteKind::Form, input, None),
+            Write::unversioned(WriteKind::Form, input),
             None,
             Rules::new(),
             &[],

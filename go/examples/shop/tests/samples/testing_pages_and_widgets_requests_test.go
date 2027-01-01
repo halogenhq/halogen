@@ -171,7 +171,7 @@ func TestARecordPageLoadsOptionsAndKeepsItsUpload(t *testing.T) {
 		AssertProp("breadcrumbs.2.title", "Shelf")
 	// The staff open every product, and only the admins save one.
 	staff.Get(page).AssertOK().AssertPropMissing("page.submit")
-	staff.PatchJSON(page, map[string]any{"sku": product.SKU}).AssertForbidden()
+	staff.WithHeader("If-Match", "*").PatchJSON(page, map[string]any{"sku": product.SKU}).AssertForbidden()
 	admin.Get("/admin/products/no-such-product/shelf").AssertNotFound()
 	admin.Get(record + "/no-such-page").AssertNotFound()
 
@@ -187,7 +187,7 @@ func TestARecordPageLoadsOptionsAndKeepsItsUpload(t *testing.T) {
 	upload(staff, place, "manual", pdf("manual.pdf")).AssertForbidden()
 	token := upload(admin, place, "manual", pdf("manual.pdf")).AssertOK().JSON[map[string]string]()["token"]
 	admin.WithoutRedirects().
-		PatchJSON(page, map[string]any{"sku": product.SKU, "category_id": product.CategoryID, "manual": token}).
+		WithHeader("If-Match", "*").PatchJSON(page, map[string]any{"sku": product.SKU, "category_id": product.CategoryID, "manual": token}).
 		AssertRedirect(page)
 	saved := client.Find[models.Product](product.ID)
 	if saved.Manual == nil || !strings.HasPrefix(*saved.Manual, "manuals/") {

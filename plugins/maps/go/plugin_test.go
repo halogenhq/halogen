@@ -176,7 +176,7 @@ func TestASaveWritesBothColumnsAndRefusesHalfAPlace(t *testing.T) {
 	ctx := client.Context()
 	loft := newVenue(t, ctx, venue{Name: "Loft", Latitude: new(21.0245), Longitude: new(105.8532)})
 	save := func(latitude, longitude any) *webtest.Response {
-		return client.ActingAs(&ada).WithoutRedirects().PatchJSON("/admin/venues/"+key(loft.ID), map[string]any{
+		return client.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/venues/"+key(loft.ID), map[string]any{
 			"name": "Loft", "latitude": latitude, "longitude": longitude, "gate_latitude": nil, "gate_longitude": nil,
 		})
 	}
@@ -201,7 +201,7 @@ func TestAnAbilityKeepsThePlaceOfThoseWhoLackIt(t *testing.T) {
 		user *user
 		want string
 	}{{&bao, ""}, {&ada, "21.024500"}} {
-		client.ActingAs(test.user).WithoutRedirects().PatchJSON("/admin/venues/"+key(loft.ID), map[string]any{
+		client.ActingAs(test.user).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/venues/"+key(loft.ID), map[string]any{
 			"name": "Loft", "latitude": nil, "longitude": nil, "gate_latitude": "21.024500", "gate_longitude": "105.853200",
 		})
 		saved, err := model.Find[venue](ctx, loft.ID)

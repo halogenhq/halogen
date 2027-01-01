@@ -94,7 +94,7 @@ func TestAModeratorReadsTheProgrammeButTheEditorsSetIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	organiser.From(base+"/"+itoa(slot.ID)+"/edit").
-		PatchJSON(base+"/"+itoa(slot.ID), map[string]any{"title": "Renamed"}).
+		WithHeader("If-Match", "*").PatchJSON(base+"/"+itoa(slot.ID), map[string]any{"title": "Renamed"}).
 		AssertForbidden()
 }
 

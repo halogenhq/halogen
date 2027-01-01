@@ -30,7 +30,7 @@
                 "path": "/admin/anvil/categories/reorderings",
                 "inertia": true,
                 "from": "/admin/anvil/categories",
-                "json": { "key": "firmware", "parent": "repairs", "before": null }
+                "json": { "key": "firmware", "parent": "repairs", "before": null, "version": "*" }
             },
             "response": { "status": 302, "redirect": "/admin/anvil/categories" }
         },
@@ -60,7 +60,7 @@
                 "path": "/admin/anvil/categories/reorderings",
                 "inertia": true,
                 "from": "/admin/anvil/categories",
-                "json": { "key": "repairs", "parent": null, "before": "firmware" }
+                "json": { "key": "repairs", "parent": null, "before": "firmware", "version": "*" }
             },
             "response": { "status": 302, "redirect": "/admin/anvil/categories" }
         },

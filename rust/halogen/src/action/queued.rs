@@ -26,6 +26,7 @@ use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::schema::{self, RunState, RunStatus, Status};
+use crate::version::ExpectedVersion;
 use crate::workplace::Workplace;
 use crate::{ActionResult, Database, Notification, PanelUser, Resource};
 
@@ -146,8 +147,8 @@ pub(crate) async fn queue<U: PanelUser>(
 pub enum QueuedKind {
     /// A record action, on the record of the run's one key, with the version that the page showed.
     Record {
-        /// The record's version as the page showed it, for an action that requires it.
-        version: Option<String>,
+        /// The record's version that the run is for.
+        version: ExpectedVersion,
     },
     /// A bulk action or a bulk collection action, on the run's keys.
     Bulk,
@@ -168,7 +169,7 @@ pub struct QueuedRun {
     owner: String,
     kind: QueuedKind,
     keys: Vec<String>,
-    versions: BTreeMap<String, String>,
+    versions: BTreeMap<String, ExpectedVersion>,
     input: Map<String, Value>,
     chunk: usize,
     success_title: Option<String>,
@@ -262,7 +263,7 @@ impl QueuedRun {
         user: &U,
         (resource, action, label): (&str, &str, &str),
         key: String,
-        version: Option<String>,
+        version: ExpectedVersion,
         input: Map<String, Value>,
     ) -> Self {
         Self::new(
@@ -278,7 +279,7 @@ impl QueuedRun {
         user: &U,
         (resource, action, label): (&str, &str, &str),
         keys: Vec<String>,
-        versions: BTreeMap<String, String>,
+        versions: BTreeMap<String, ExpectedVersion>,
         input: Map<String, Value>,
     ) -> Self {
         let run = Self::new(user, (resource, action, label), QueuedKind::Bulk, keys, input);
@@ -664,9 +665,6 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     let panel = run.workplace.authorize(user).await?;
     laravel::context::add_hidden(RUNNING, true);
     crate::activity_log::runs::enter_batch(run.id.clone());
-    if cache::add(&format!("halogen.queued-run.{}.running", run.id), true, LIFETIME).await? {
-        dispatch_reported(run.started(&panel.path)).await;
-    }
     // laravel-rust sets a job's timeout by its type alone (laravel/rust-framework#1292), so each run keeps its action's.
     let timeout = run.options.timeout.unwrap_or(DEFAULT_TIMEOUT);
     let ended = Arc::new(Ended {
@@ -692,15 +690,21 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
 }
 
 async fn outcomes_of<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun) -> laravel::Result<Outcomes> {
-    if run.kind == QueuedKind::Page {
+    let resource = match run.kind {
+        QueuedKind::Page => None,
+        _ => Some(reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?),
+    };
+    if cache::add(&format!("halogen.queued-run.{}.running", run.id), true, LIFETIME).await? {
+        dispatch_reported(run.started(&panel.path)).await;
+    }
+    let Some(resource) = resource else {
         let (_, toast) = ran_once(panel, run_on_page(panel, user, run).await)?;
         return Ok(Outcomes {
             records: Vec::new(),
             toast: toast.map(Into::into),
             running: None,
         });
-    }
-    let resource = reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?;
+    };
     let resource: &dyn Resource<U> = &*resource;
     run_on_resource(panel, user, resource, run, &run.kind).await
 }
@@ -775,7 +779,7 @@ async fn run_on_resource<U: PanelUser>(
             let related = panel.related_resources(resource);
             let input = RunInput::new(run.input.clone());
             let ran = actions
-                .run_action(user, &key, &run.action, input, version.as_deref(), &related)
+                .run_action(user, &key, &run.action, input, version, &related)
                 .await;
             let (outcome, toast) = ran_once(panel, ran)?;
             Outcomes {
@@ -1055,9 +1059,10 @@ mod tests {
         assert_eq!(planned.chunk_keys(0).len(), 100);
         assert_eq!(planned.chunk_keys(2), &planned.keys()[200..]);
         assert_eq!(planned.chunk_keys(3), &[] as &[String]);
+        let read = |version: &str| ExpectedVersion::of_program(Some(version.into()));
         let versioned = QueuedRun {
-            versions: [("7", "a"), ("240", "b")]
-                .map(|(key, version)| (key.into(), version.into()))
+            versions: [("7", read("a")), ("240", read("b"))]
+                .map(|(key, version)| (key.into(), version))
                 .into(),
             ..planned
                 .clone()
@@ -1066,7 +1071,7 @@ mod tests {
         };
         let last = QueuedRun {
             keys: versioned.keys()[200..].to_vec(),
-            versions: [("240".to_owned(), "b".to_owned())].into(),
+            versions: [("240".to_owned(), read("b"))].into(),
             chunk: usize::MAX,
             ..versioned.clone()
         };
@@ -1098,7 +1103,9 @@ mod tests {
             ..EndedRecords::default()
         };
         assert_eq!(outcomes(QueuedKind::Bulk, &together), [failed, failed]);
-        let on_a_record = QueuedKind::Record { version: None };
+        let on_a_record = QueuedKind::Record {
+            version: ExpectedVersion::Any,
+        };
         assert_eq!(outcomes(on_a_record, &EndedRecords::default()), [failed, failed]);
     }
 

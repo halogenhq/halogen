@@ -1,0 +1,74 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A release's form has a field for its version, a column like any other. It loads and saves its own value beside the version that the save checks, a conflict holds it among the values to merge, and a save that has the field alone names no version.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/releases/releases/1/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "name": "Halogen",
+                        "version": "1.0",
+                        "$version": { "$capture": "read" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/releases/releases/1",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/releases/releases/1/edit",
+                "json": { "name": "Halogen", "version": "2.0" }
+            },
+            "response": { "status": 303, "redirect": "/releases/releases/1/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/releases/releases/1/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 1, "version": "2.0", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/releases/releases/1",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/releases/releases/1/edit",
+                "json": { "name": "Halogen", "version": "3.0" }
+            },
+            "response": { "status": 303, "redirect": "/releases/releases/1/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/releases/releases/1/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "conflict": { "version": "$any", "theirs": { "version": "2.0", "$etc": true } } },
+                "props": { "record": { "id": 1, "version": "2.0", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/releases/releases/1",
+                "json": { "name": "Halogen", "version": "3.0" }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        }
+    ]
+}

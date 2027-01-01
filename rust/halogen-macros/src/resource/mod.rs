@@ -59,7 +59,7 @@ use self::database::database;
 use self::engine::{EngineParts, engine, model_facts, named_relations};
 use self::export::Exchange;
 use self::finders::finders;
-use self::form_records::{FormRecords, current_version, form_records};
+use self::form_records::{FormRecords, form_records};
 use self::generics::Parameters;
 pub(crate) use self::generics::declared_user;
 use self::has_many::{has_many_code, has_many_repeaters, preceding};
@@ -563,7 +563,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         database(),
         form_records,
         lifecycle.extra_input_columns.unwrap_or_default(),
-        current_version(resource, user),
         trash_items,
         children.items,
         finders(&saving.creates_itself, user),

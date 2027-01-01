@@ -365,6 +365,7 @@ async fn a_page_shows_its_saves_to_who_may_open_it(app: Application) -> laravel:
     let staff = Masthead::hire().await?;
     let settings = app.halogen().tenant(&forge).page_url::<SettingsPage>();
     app.patch(&settings)
+        .header("if-match", "*")
         .json(json!({
             "site_name": "The Forge Weekly",
             "tagline": null,
@@ -377,6 +378,7 @@ async fn a_page_shows_its_saves_to_who_may_open_it(app: Application) -> laravel:
         .assert_redirect();
     let profile = app.halogen().tenant(&forge).page_url::<ProfilePage>();
     app.patch(&profile)
+        .header("if-match", "*")
         .json(json!({
             "name": "Minh Tran", "email": staff.admin.email, "bio": "Edits the magazine.", "locale": "en",
         }))

@@ -155,7 +155,7 @@ func ExampleAssertNotified() {
 	halogentest.AssertHeaderActionVisible(t, page, "publish")
 	halogentest.AssertRecordActionEnabled(t, page, "publish")
 
-	saved := editor.From("/admin/posts/58/edit").PatchJSON("/admin/posts/58", map[string]any{"title": "Rust in 2027"}).AssertOK()
+	saved := halogentest.ResourceAt("/admin/posts").SubmittedFrom(t, page).Update(t, editor.Client, 58, map[string]any{"title": "Rust in 2027"}).AssertOK()
 	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Post saved")
 
 	fmt.Println(t.Failed())

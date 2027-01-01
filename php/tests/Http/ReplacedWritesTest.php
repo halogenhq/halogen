@@ -113,7 +113,7 @@ it('saves through the write of the resource, between the hooks, and tells what i
     [$issue] = twoIssues();
     rewrite($save);
 
-    relate("issues/{$issue->id}", ['title' => 'Summer', 'version' => 0], 'patch')->assertRedirect("/newsroom/forge/issues/{$issue->id}/edit");
+    relate("issues/{$issue->id}", ['title' => 'Summer'], 'patch', etag($issue, 0))->assertRedirect("/newsroom/forge/issues/{$issue->id}/edit");
 
     expect($issue->refresh()->only('title', 'note', 'revision'))->toBe(['title' => 'Summer', 'note' => 'summer', 'revision' => 1])
         ->and(calls())->toBe(['beforeSave', 'saveRecord', 'afterSave Summer']);
@@ -131,7 +131,7 @@ it('saves through the write of the resource, between the hooks, and tells what i
 
 it('keeps the policy, the lock, the version and the tenant around a save of the host\'s', function () {
     [$issue, $theirs, $editor, $forge] = twoIssues();
-    $save = fn (string $title = 'Mine', ?Issue $of = null, ?int $version = null) => relate('issues/'.($of ?? $issue)->id, ['title' => $title, 'version' => $version], 'patch');
+    $save = fn (string $title = 'Mine', ?Issue $of = null, ?int $version = null) => relate('issues/'.($of ?? $issue)->id, ['title' => $title], 'patch', $version === null ? '*' : etag($issue, $version));
     rewrite(fn (Issue $issue) => $issue->saveOrFail());
 
     $save(of: $theirs)->assertNotFound();

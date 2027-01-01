@@ -20,6 +20,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/categories/news",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/categories",
                 "json": {

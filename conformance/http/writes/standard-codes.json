@@ -39,6 +39,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "json": { "email": "author@example.com", "timezone": "Mars/Olympus" }
             },
             "response": {
@@ -50,6 +51,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "json": { "email": "author@example.com", "timezone": "asia/ho_chi_minh" }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "timezone": "$any" } } }
@@ -58,6 +60,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "json": { "email": "author@example.com", "timezone": "+07:00" }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "timezone": "$any" } } }
@@ -66,6 +69,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "json": { "email": "author@example.com", "timezone": "Local" }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "timezone": "$any" } } }
@@ -74,6 +78,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "json": { "email": "author@example.com", "timezone": "Etc/GMT+5" }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "timezone": "$any" } } }
@@ -82,6 +87,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/staff/3/contact-details",
                 "json": { "email": "author@example.com", "timezone": "Asia/Saigon" }
@@ -100,6 +106,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/staff/3/contact-details",
                 "json": { "email": "author@example.com", "timezone": "   " }
@@ -118,6 +125,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/staff/3/contact-details",
                 "json": { "email": "author@example.com", "timezone": "Asia/Saigon" }
@@ -136,6 +144,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/staff/3/contact-details",
                 "json": { "email": "author@example.com", "timezone": "" }
@@ -154,6 +163,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/venues/1",
+                "headers": { "if-match": "*" },
                 "persona": "moderator",
                 "json": {
                     "name": "The Forge Loft",
@@ -174,6 +184,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/venues/1",
+                "headers": { "if-match": "*" },
                 "persona": "moderator",
                 "json": {
                     "name": "The Forge Loft",

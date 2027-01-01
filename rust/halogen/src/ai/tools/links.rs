@@ -1,11 +1,11 @@
 // The panel's pages that open an action's modal from their address, where the user of a client that takes no form
 // confirms its run. Core's `actionLink` reads what an address names.
 
-use crate::action::version_text;
 use crate::panel::AnyPanel;
 use crate::panel::ai::OpenAction;
 use crate::records::{ExposedAction, RunTarget};
 use crate::resource::{RunsOn, key_segment};
+use crate::version::etag;
 use crate::{PanelUser, Resource, ResourcePage};
 
 // An address holds so many records' keys.
@@ -24,7 +24,7 @@ pub(super) fn of_run<U: PanelUser>(
         RunTarget::Record { key, version } => {
             let version = version
                 .as_ref()
-                .map(|version| ("version".to_owned(), version_text(version)));
+                .map(|version| ("version".to_owned(), etag(key, version)));
             let names = std::iter::once(("record".to_owned(), key.clone())).chain(version);
             (RunsOn::Record(key), names.collect())
         }
@@ -36,7 +36,7 @@ pub(super) fn of_run<U: PanelUser>(
             let versions = keys
                 .iter()
                 .filter(|_| action.requires_version)
-                .filter_map(|key| Some((format!("versions[{key}]"), version_text(versions.get(key)?))));
+                .filter_map(|key| Some((format!("versions[{key}]"), etag(key, versions.get(key)?))));
             (RunsOn::Selection, records.chain(versions).collect())
         }
         RunTarget::Resource => (RunsOn::NoRecord, Vec::new()),

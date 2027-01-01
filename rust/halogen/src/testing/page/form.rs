@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use super::{AssertableHalogenPage, PageOf};
 use crate::form::{FormData, OUTER};
-use crate::schema::{Expr, Operation};
+use crate::schema::{Expr, Operation, RECORD_VERSION};
 use crate::testing::IntoFieldPath;
 use crate::{IntoModelColumns, ModelResource, Page};
 
@@ -136,7 +136,11 @@ impl<R: ModelResource> AssertableHalogenPage<R> {
     /// the browser does: `update::<PostResource>(post.id, edit.submitted().set(Post::title, "Fresh"))`.
     #[track_caller]
     pub fn submitted(&self) -> FormData<R::Model> {
-        FormData::from_values(self.submitted_values())
+        let data = FormData::from_values(self.submitted_values());
+        match self.record_version() {
+            Some(version) => data.version(version),
+            None => data,
+        }
     }
 }
 
@@ -167,11 +171,12 @@ impl<R> AssertableHalogenPage<R> {
 
     #[track_caller]
     pub(in crate::testing) fn submitted_values(&self) -> Map<String, Value> {
-        let mut values = self.submitted_form(self.operation());
-        if let Some(version) = self.form_record().and_then(|record| record.get("version")) {
-            values.insert("version".to_owned(), version.clone());
-        }
-        values
+        self.submitted_form(self.operation())
+    }
+
+    /// The version that the page's record carries, which a save of its form is over.
+    pub(in crate::testing) fn record_version(&self) -> Option<&str> {
+        self.form_record()?.get(RECORD_VERSION)?.as_str()
     }
 }
 

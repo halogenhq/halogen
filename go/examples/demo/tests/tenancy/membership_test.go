@@ -56,7 +56,7 @@ func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 		case http.MethodGet:
 			response = browser.Get(request.path)
 		case http.MethodPatch:
-			response = browser.PatchJSON(request.path, map[string]any{"title": "Ours now"})
+			response = browser.WithHeader("If-Match", "*").PatchJSON(request.path, map[string]any{"title": "Ours now"})
 		default:
 			response = browser.PostJSON(request.path, map[string]any{})
 		}

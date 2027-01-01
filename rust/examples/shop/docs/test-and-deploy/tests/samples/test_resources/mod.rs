@@ -225,9 +225,10 @@ mod catch_stale_save {
             .acting_as(&staff)
             .await
             .assert_halogen()
-            .prop("record.version")
-            .cloned()
-            .expect("the order's version");
+            .prop("record.$version")
+            .and_then(|version| version.as_str())
+            .expect("the order's version")
+            .to_owned();
         order.clone().update().shipping_country("Japan").await?;
 
         let mine = FormData::new()

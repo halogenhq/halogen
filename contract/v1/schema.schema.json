@@ -7319,7 +7319,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The record that the form edits, by field, without the fields that the user may not see, or\nnone for a create."
+                    "description": "The record that the form edits, by field, without the fields that the user may not see, and its version as `$version`, or\nnone for a create."
                 },
                 "recordKey": {
                     "description": "The route key of the record that the form edits, which its file fields upload for, or none\nfor a create.",
@@ -8078,7 +8078,7 @@
                 },
                 "version": {
                     "$ref": "./records.schema.json#/$defs/RecordVersion",
-                    "description": "The record's version as the page or the row shows it, which the run of an action that\nrequires one sends back as `?version=`: an integer, or text."
+                    "description": "The record's version as the page or the row shows it, which the action's run sends in `If-Match`: for an action that requires one, and for the Delete of an Edit page."
                 }
             },
             "type": "object",
@@ -10347,7 +10347,7 @@
                     "description": "What a click on a row does: it opens the row's URL without one."
                 },
                 "reorderable": {
-                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and\n`key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null\nfor the top, and `before`, the sibling that it goes before, null for the last place, beside the record's\n`version` when the page has it.",
+                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and\n`key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null\nfor the top, and `before`, the sibling that it goes before, null for the last place, beside the record's\n`version`, which a move to another parent needs.",
                     "type": "boolean"
                 },
                 "searchDebounce": {

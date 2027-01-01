@@ -117,7 +117,7 @@ it('tells a plugin the address and the languages of its panel', function () {
     $info = fn (Panel $panel): PanelInfo => $panel->renderer(PlainRenderer::class)->accessFor('open-admin')->definition()->info();
 
     expect($info(Panel::make('press')->domain('press.example')->locale('pt_BR')))
-        ->toMatchObject(['domain' => 'press.example', 'locale' => 'pt_BR', 'locales' => ['en', 'vi', 'pt-BR']])
+        ->toMatchObject(['domain' => 'press.example', 'locale' => 'pt-BR', 'locales' => ['en', 'vi', 'pt-BR']])
         ->and($info(Panel::make('press')))->toMatchObject(['domain' => null, 'locale' => 'en', 'locales' => ['en', 'vi']]);
 });
 

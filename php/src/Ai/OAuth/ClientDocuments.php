@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Ai\OAuth;
 
-use Halogen\Network\PublicNetwork;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 
@@ -30,7 +29,7 @@ final readonly class ClientDocuments
         $parts = parse_url($clientId);
         $path = $parts['path'] ?? '';
 
-        return ($parts['scheme'] ?? '') === 'https' && PublicNetwork::isName($parts['host'] ?? '') && ! isset($parts['user'], $parts['pass']) && ! isset($parts['user'])
+        return ($parts['scheme'] ?? '') === 'https' && PublicFetch::isName($parts['host'] ?? '') && ! isset($parts['user'], $parts['pass']) && ! isset($parts['user'])
             && ! str_contains($clientId, '#') && preg_match('/[\s\\\\\x00-\x1f\x7f]/', $clientId) === 0
             && strlen($path) > 1 && array_intersect(['.', '..'], explode('/', $path)) === [];
     }

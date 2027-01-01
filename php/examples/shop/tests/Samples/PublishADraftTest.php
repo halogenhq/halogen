@@ -20,7 +20,7 @@ it('needs a description to publish a draft', function () {
         'name' => $product->name,
         'description' => $description,
         'status' => ProductStatus::Draft,
-    ]);
+    ], ['If-Match' => '*']);
 
     $publish('')->assertUnprocessable()->assertJsonValidationErrors('description');
     $publish('Closed-back, 40 hours a charge.')->assertRedirect("/admin/products/{$product->slug}/edit");

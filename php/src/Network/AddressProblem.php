@@ -7,7 +7,7 @@ namespace Halogen\Network;
 /** Why `PublicNetwork` refuses an address. */
 enum AddressProblem
 {
-    /** It isn't a URL with a plain host name, such as `shop.example`, or an IP address. */
+    /** It isn't a URL with a host. */
     case NotUrl;
 
     case NotHttps;

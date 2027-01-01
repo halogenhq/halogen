@@ -345,6 +345,7 @@ async fn a_record_pages_save_is_its_records_update_which_each_reader_sees_as_its
         .equals("page.submitLabel", "Caption hanoi.png");
     for name in ["hanoi.png", "hue.png"] {
         app.patch(format!("/admin/clippings/{name}/caption"))
+            .header("if-match", "*")
             .json(json!({ "note": format!("{name} at dusk"), "credit": "Lan" }))
             .acting_as(&EDITOR)
             .await
@@ -386,6 +387,7 @@ async fn the_activity_page_leaves_out_a_record_whose_history_the_policy_withhold
         .to_vec();
     for name in ["dalat.png", "saigon.png"] {
         app.patch(format!("/admin/clippings/{name}/caption"))
+            .header("if-match", "*")
             .json(json!({ "note": "At dusk", "credit": "Lan" }))
             .acting_as(&EDITOR)
             .await
@@ -419,6 +421,7 @@ async fn an_entry_names_its_record_to_whoever_sees_the_title_alone(app: Applicat
         note: "The bridge".to_owned(),
     });
     app.patch("/admin/clippings/danang.png/caption")
+        .header("if-match", "*")
         .json(json!({ "note": "The dragon at dusk", "credit": "Lan" }))
         .acting_as(&EDITOR)
         .await

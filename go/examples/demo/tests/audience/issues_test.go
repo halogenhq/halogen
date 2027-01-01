@@ -95,7 +95,7 @@ func TestASentIssueChangesNoMore(t *testing.T) {
 	// A save forced through all the same meets the lock, which the page then
 	// shows as a toast.
 	writer.WithoutRedirects().From(edit+"/edit").
-		PatchJSON(edit, map[string]any{"subject": "Changed", "status": "draft", "track_opens": false}).
+		WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"subject": "Changed", "status": "draft", "track_opens": false}).
 		AssertRedirect(edit + "/edit")
 	halogentest.AssertNotified(t, writer.Get(edit+"/edit"), schema.StatusDanger, "Số bản tin này đã được gửi, nên không thể thay đổi")
 	if issue := client.Find[models.Issue](sent.ID); issue.Subject != "Sent" {
@@ -129,7 +129,7 @@ func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
 
 	edit := "/desk/forge/contested-issues/" + strconv.FormatInt(draft.ID, 10)
 	editor.From(edit+"/edit").
-		PatchJSON(edit, map[string]any{"subject": "Changed"}).
+		WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"subject": "Changed"}).
 		AssertFlash("toasts.0.title", "Số bản tin này đã được gửi, nên không thể thay đổi")
 	issue := client.Find[models.Issue](draft.ID)
 	if issue.Subject != "Draft" || issue.Status != models.IssueStatusSent {
@@ -292,7 +292,7 @@ func TestAnIssueOpensItsEmailWithWhatItLeadsWith(t *testing.T) {
 	minh := tests.As(t, client, models.RoleEditor)
 	view := "/admin/forge/issues/" + strconv.FormatInt(issue.ID, 10)
 	save := func(kind string, id int64) *webtest.Response {
-		return minh.From(view+"/edit").PatchJSON(view, map[string]any{
+		return minh.From(view+"/edit").WithHeader("If-Match", "*").PatchJSON(view, map[string]any{
 			"subject": "This week", "status": "draft", "track_opens": false, "lead_type": kind, "lead_id": id,
 		})
 	}
@@ -343,7 +343,7 @@ func TestThePreheaderKeepsALineInEachLanguageAndTheDeskFindsWhatWaitsForOne(t *t
 	// A blank Vietnamese line is removed, and a language that the panel
 	// doesn't offer keeps its line.
 	edit := "/admin/forge/issues/" + strconv.FormatInt(draft.ID, 10)
-	editor.WithoutRedirects().From(edit+"/edit").PatchJSON(edit, map[string]any{
+	editor.WithoutRedirects().From(edit+"/edit").WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{
 		"subject": "Admin panels, type-safe", "status": "draft", "track_opens": false,
 		"preheader": map[string]any{"en": "Watch the stream again", "vi": " "},
 	}).AssertRedirect(edit + "/edit")

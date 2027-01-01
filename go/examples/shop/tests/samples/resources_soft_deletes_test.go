@@ -122,7 +122,7 @@ func TestWhatLivesUnderACustomerInTheTrashOpensOnceTheyAreRestored(t *testing.T)
 		if !isKept {
 			given = 90
 		}
-		submitted := browser.From(base+"/discount").PatchJSON(base+"/discount", map[string]any{"discount": given})
+		submitted := browser.From(base+"/discount").WithHeader("If-Match", "*").PatchJSON(base+"/discount", map[string]any{"discount": given})
 		if !isKept {
 			submitted.AssertNotFound()
 		}

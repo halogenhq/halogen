@@ -1460,7 +1460,7 @@ mod tests {
                 &form.spec,
                 Operation::Edit,
                 &Editor,
-                Write::new(kind, values, None),
+                Write::unversioned(kind, values),
                 Some(&record),
                 Rules::new(),
                 &[],

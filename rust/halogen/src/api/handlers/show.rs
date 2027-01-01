@@ -5,9 +5,9 @@ use serde_json::Value;
 use super::{Call, Place, RouteParams};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::api::etag::{etag, none_match_fails};
 use crate::panel::AnyPanel;
 use crate::records::RecordValues;
+use crate::version::{etag, none_match_fails};
 
 // An `If-None-Match` that names the version is a `304` (RFC 9110, section 13.1.2).
 pub(crate) async fn show<U: PanelUser>(

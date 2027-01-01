@@ -65,10 +65,13 @@ final class RelationManagerTester
         return $this->panel->fetch($this->path(WireNames::segment($record)));
     }
 
-    /** @param array<string, mixed> $values */
-    public function update(Model|int|string $record, array $values): PanelResponse
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  string  $version  The version of the record that the user opened, which the modal's `record` holds as `$version`. Any by default.
+     */
+    public function update(Model|int|string $record, array $values, string $version = '*'): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)), $values, $this->from());
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)), $values, $this->from(), $version);
     }
 
     /**
@@ -114,10 +117,11 @@ final class RelationManagerTester
     /**
      * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action  Detach and Dissociate too.
      * @param  array<string, mixed>  $input
+     * @param  string  $version  The version of the record that the user saw, which the action's state in `recordActions` holds. Any by default.
      */
-    public function callAction(string $action, Model|int|string $record, array $input = []): PanelResponse
+    public function callAction(string $action, Model|int|string $record, array $input = [], string $version = '*'): PanelResponse
     {
-        $answer = $this->panel->write('POST', $this->path(WireNames::segment($record).'/actions/'.WireNames::action($action)), $input, $this->from());
+        $answer = $this->panel->write('POST', $this->path(WireNames::segment($record).'/actions/'.WireNames::action($action)), $input, $this->from(), $version);
 
         return $this->ran($answer, $action, ActionKind::Record, 'on a record: add it to recordActions()');
     }
@@ -126,10 +130,11 @@ final class RelationManagerTester
      * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
      * @param  array<Model|int|string>  $records
      * @param  array<string, mixed>  $input
+     * @param  array<string>  $versions  Those of the records that the table showed, by key, which `recordVersions` holds. Any for the others.
      */
-    public function callBulkAction(string $action, array $records, array $input = []): PanelResponse
+    public function callBulkAction(string $action, array $records, array $input = [], array $versions = []): PanelResponse
     {
-        $answer = $this->panel->write('POST', $this->path('bulk-actions/'.WireNames::action($action)), ['keys' => WireNames::keys($records), 'input' => (object) $input], $this->from());
+        $answer = $this->panel->write('POST', $this->path('bulk-actions/'.WireNames::action($action)), WireNames::selection($records, $versions, $input), $this->from());
 
         return $this->ran($answer, $action, ActionKind::Bulk, 'on a selection: add it to toolbarActions()');
     }

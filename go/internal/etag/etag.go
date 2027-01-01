@@ -1,7 +1,7 @@
-// Package httpapi holds what the panel's HTTP API answers with that needs no
-// panel: its records' entity tags, the If-Match and If-None-Match headers that
-// compare them, and the problem documents of RFC 9457 that it fails with.
-package httpapi
+// Package etag writes the entity tag of a record's version, which the panel's
+// pages and its HTTP API carry, and reads the If-Match and If-None-Match that
+// compare it.
+package etag
 
 import (
 	"encoding/base64"
@@ -12,10 +12,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// ETag returns the strong entity tag of the record whose key is key at
-// version: the URL-safe base64 of the JSON pair [key, version], quoted, so
-// that a tag names its record and a tag of another record never matches.
-func ETag(key string, version schema.RecordVersion) (string, error) {
+// Of returns the strong entity tag of the record whose key is key at version:
+// the URL-safe base64 of the JSON pair [key, version], quoted, so that a tag
+// names its record and a tag of another record never matches.
+func Of(key string, version schema.StoredVersion) (string, error) {
 	pair, err := json.Marshal([]any{key, version})
 	if err != nil {
 		return "", err
@@ -33,11 +33,11 @@ type IfMatch struct {
 
 type tagged struct {
 	key     string
-	version schema.RecordVersion
+	version schema.StoredVersion
 }
 
-// ParseIfMatch reads an If-Match header. A weak tag, and one that no ETag
-// wrote, names nothing.
+// ParseIfMatch reads an If-Match header. A weak tag, and one that Of
+// didn't write, names nothing.
 func ParseIfMatch(header string) IfMatch {
 	if strings.TrimSpace(header) == "*" {
 		return IfMatch{Any: true}
@@ -57,7 +57,7 @@ func ParseIfMatch(header string) IfMatch {
 
 // VersionOf returns the version that the header names for the record whose
 // key is key, and current for *.
-func (m IfMatch) VersionOf(key string, current schema.RecordVersion) (schema.RecordVersion, bool) {
+func (m IfMatch) VersionOf(key string, current schema.StoredVersion) (schema.StoredVersion, bool) {
 	if m.Any {
 		return current, true
 	}
@@ -67,7 +67,7 @@ func (m IfMatch) VersionOf(key string, current schema.RecordVersion) (schema.Rec
 		}
 	}
 
-	return schema.RecordVersion{}, false
+	return schema.StoredVersion{}, false
 }
 
 // NoneMatchFails reports whether an If-None-Match header matches etag, which
@@ -119,19 +119,19 @@ func tags(header string) []tag {
 	}
 }
 
-func decode(opaque string) (string, schema.RecordVersion, bool) {
+func decode(opaque string) (string, schema.StoredVersion, bool) {
 	pair, err := base64.RawURLEncoding.DecodeString(opaque)
 	if err != nil {
-		return "", schema.RecordVersion{}, false
+		return "", schema.StoredVersion{}, false
 	}
 	var parts []jsontext.Value
 	if json.Unmarshal(pair, &parts) != nil || len(parts) != 2 {
-		return "", schema.RecordVersion{}, false
+		return "", schema.StoredVersion{}, false
 	}
 	var key string
-	var version schema.RecordVersion
+	var version schema.StoredVersion
 	if json.Unmarshal(parts[0], &key) != nil || json.Unmarshal(parts[1], &version) != nil {
-		return "", schema.RecordVersion{}, false
+		return "", schema.StoredVersion{}, false
 	}
 
 	return key, version, true

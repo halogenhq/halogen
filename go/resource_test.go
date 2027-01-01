@@ -333,6 +333,22 @@ func TestAResourceRefusesAVersionWithoutItsCheckAndASimpleResourcesPageHeaders(t
 	}
 }
 
+func TestAResourceRefusesAFieldOfTheColumnThatItsSavesCountUp(t *testing.T) {
+	resource := func() *halogen.Resource[entry, user] {
+		return panels.NewResource[entry]().
+			Policy(open[entry]()).
+			Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.ID).Numeric()) }).
+			Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) })
+	}
+	refused := "its form has a field for id, the column that its Version names, which each save counts up: remove the field"
+	if err := hooks(resource().Version(func(e *entry) *int64 { return &e.ID })).Boot(); err == nil || !strings.Contains(err.Error(), refused) {
+		t.Errorf("the boot error doesn't say %q:\n%v", refused, err)
+	}
+	if err := hooks(resource()).Boot(); err != nil && strings.Contains(err.Error(), refused) {
+		t.Errorf("a resource without the counter refuses the field: %v", err)
+	}
+}
+
 func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
 	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).

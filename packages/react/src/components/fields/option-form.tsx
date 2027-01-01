@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,6 +13,10 @@ import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+
+// Loaded with the first save that another overtook.
+const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
 
 // Keeps the option form's errors off the fields of the page's own form.
 const ERROR_BAG = 'optionForm';
@@ -117,6 +122,7 @@ function OptionFormBody({
         draft: filled,
     });
     const processing = useFormSelector(store, (form) => form.processing);
+    const conflicts = useFormSelector(store, (form) => form.conflicts);
     useEffect(() => onBusy(processing), [processing, onBusy]);
     const element = useRef<HTMLFormElement>(null);
     const focusField = useEffectEvent(() => {
@@ -177,6 +183,15 @@ function OptionFormBody({
                     {t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
             </DialogFooter>
+            {conflicts.length > 0 && (
+                <Suspense>
+                    <ConflictDialog
+                        conflicts={conflicts}
+                        onResolve={store.resolveConflicts}
+                        onDismiss={store.dismissConflicts}
+                    />
+                </Suspense>
+            )}
         </form>
     );
 }

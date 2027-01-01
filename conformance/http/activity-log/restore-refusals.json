@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/staff/3/edit",
                 "json": { "name": "An Pham Nguyen", "email": "author@example.com" }
@@ -45,7 +46,12 @@
             }
         },
         {
-            "request": { "method": "POST", "path": "{restore}", "json": { "fields": ["password", "avatar", "categories", "bio"] } },
+            "request": {
+                "method": "POST",
+                "path": "{restore}",
+                "headers": { "if-match": "*" },
+                "json": { "fields": ["password", "avatar", "categories", "bio"] }
+            },
             "response": {
                 "status": 422,
                 "json": {
@@ -70,10 +76,11 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "persona": "author",
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 at work", "version": 0 }
+                "json": { "title": "TypeScript 6 at work" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -101,7 +108,13 @@
             }
         },
         {
-            "request": { "method": "POST", "path": "{own}", "persona": "author", "json": { "fields": ["reviewer_id"], "version": 1 } },
+            "request": {
+                "method": "POST",
+                "path": "{own}",
+                "headers": { "if-match": "*" },
+                "persona": "author",
+                "json": { "fields": ["reviewer_id"] }
+            },
             "response": {
                 "status": 422,
                 "json": { "errors": { "reviewer_id": ["You can't change Reviewer"] }, "$etc": true }

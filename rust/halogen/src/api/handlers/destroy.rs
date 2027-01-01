@@ -4,9 +4,9 @@ use laravel::prelude::*;
 use super::{Call, Place, RouteParams};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::api::etag::IfMatch;
 use crate::panel::AnyPanel;
 use crate::records::ResourceError;
+use crate::version::IfMatch;
 
 // The delete checks `If-Match`'s version again on the record it locks, unless it is `*`.
 pub(crate) async fn destroy<U: PanelUser>(

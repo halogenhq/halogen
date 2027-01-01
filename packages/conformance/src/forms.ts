@@ -743,7 +743,7 @@ export function runForms({ mount }: FormsOptions): void {
                 await form.show(fields, { record });
                 await find({ text: 'Restored unsaved changes' });
                 const { options } = form.visits.at(-1)!;
-                expect(options.only).toEqual(['record']);
+                expect(options.only).toEqual(['record', 'actionStates']);
                 options.onStart?.({} as never);
                 const saved = { ...record, title: 'Async in Rust', code: 'B2' };
                 await options.onSuccess?.({ props: { record: saved } } as never, {} as never);
@@ -828,7 +828,7 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(document.activeElement).toBe(await labelled('Kicker'));
             });
 
-            const versioned = { ...record, version: 1 };
+            const versioned = { ...record, $version: '"v1"' };
 
             // Saves the form, whose answer never comes.
             const lose = async () => {
@@ -939,13 +939,16 @@ export function runForms({ mount }: FormsOptions): void {
                 codes('country', 'Country', 'country', 'JP', 'VN', 'SG'),
                 codes('spoken', 'Language', 'language', 'en', 'ak', 'tw'),
             ];
-            await form.show(fields, { record: { title: 'Async', country: 'JP', spoken: 'en', version: 1 } });
+            await form.show(fields, { record: { title: 'Async', country: 'JP', spoken: 'en', $version: '"v1"' } });
             await choose('Country', 'Vietnam');
             await choose('Language', 'Akan (ak)');
             const { options } = await form.save();
             options.onStart?.({} as never);
             const theirs = { title: 'Async traits', country: 'SG', spoken: 'tw' };
-            await options.onSuccess?.({ props: {}, flash: { conflict: { version: 2, theirs } } } as never, {} as never);
+            await options.onSuccess?.(
+                { props: {}, flash: { conflict: { version: '"v2"', theirs } } } as never,
+                {} as never,
+            );
             options.onFinish?.({} as never);
             const dialog = within(await get('alertdialog', 'Someone else saved changes first'));
             for (const name of ['Vietnam', 'Singapore', 'Akan (ak)', 'Akan (tw)']) dialog.getByText(name);
@@ -954,7 +957,8 @@ export function runForms({ mount }: FormsOptions): void {
             await click(country.getByRole('radio', { name: 'Use theirs' }));
             await click(dialog.getByRole('button', { name: 'Save' }));
             await waitFor(() => expect(form.visits).toHaveLength(2));
-            expect(form.visits[1].data).toEqual({ title: 'Async traits', country: 'SG', spoken: 'ak', version: 2 });
+            expect(form.visits[1].data).toEqual({ title: 'Async traits', country: 'SG', spoken: 'ak' });
+            expect(form.visits[1].options.headers).toEqual({ 'If-Match': '"v2"' });
         });
 
         it('saves with what a save button sets, which it offers until the form holds it', async () => {
@@ -1040,18 +1044,19 @@ export function runForms({ mount }: FormsOptions): void {
 
         it('keeps what the user types while it saves, as an unsaved change', async () => {
             const fields = [text('title', 'Title'), text('excerpt', 'Excerpt')];
-            await form.show(fields, { record: { title: 'Async', excerpt: 'Short', version: 1 } });
+            await form.show(fields, { record: { title: 'Async', excerpt: 'Short', $version: '"v1"' } });
             await write('Title', 'Async traits');
             const { options } = await form.save();
             options.onStart?.({} as never);
             await write('Title', 'Async traits, explained');
-            const record = { id: 1, title: 'Async traits', excerpt: 'Short', version: 2 };
+            const record = { id: 1, title: 'Async traits', excerpt: 'Short', $version: '"v2"' };
             await options.onSuccess?.({ props: { record }, flash: {} } as never, {} as never);
             options.onFinish?.({} as never);
             await settle();
             expect(await value('Title')).toBe('Async traits, explained');
             await find({ text: 'Unsaved changes' });
-            expect(await form.saved()).toMatchObject({ title: 'Async traits, explained', version: 2 });
+            expect(await form.saved()).toMatchObject({ title: 'Async traits, explained' });
+            expect(form.visits.at(-1)!.options.headers).toEqual({ 'If-Match': '"v2"' });
         });
 
         describe('with live validation', () => {

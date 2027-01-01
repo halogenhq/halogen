@@ -29,10 +29,10 @@ func sent[T any](t *testing.T, body any) T {
 
 func TestABulkRunReadsTheContractsBody(t *testing.T) {
 	run := sent[bulkRun](t, schema.BulkActionRun{
-		BulkSelection: schema.BulkSelection{Keys: []string{"4", "7"}, Versions: schema.RecordVersions{"4": schema.IntVersion(2)}},
+		BulkSelection: schema.BulkSelection{Keys: []string{"4", "7"}, Versions: schema.RecordVersions{"4": `"WyI0IiwyXQ"`}},
 		Input:         map[string]jsontext.Value{"reason": jsontext.Value(`"spam"`)},
 	})
-	if !reflect.DeepEqual(run.Keys, []string{"4", "7"}) || run.All || run.Versions["4"] != 2.0 {
+	if !reflect.DeepEqual(run.Keys, []string{"4", "7"}) || run.All || run.Versions["4"] != `"WyI0IiwyXQ"` {
 		t.Errorf("the run reads %+v", run)
 	}
 	all := sent[bulkRun](t, schema.BulkActionRun{BulkSelection: schema.BulkSelection{All: true, Except: []string{"3"}}, Input: map[string]jsontext.Value{}})
@@ -49,7 +49,7 @@ func TestABulkRunOnSomeRecordsAndEveryOneIsRefused(t *testing.T) {
 		`{"keys": ["4"], "all": true, "except": ["3"]}`,
 		`{"keys": [], "all": true, "except": []}`,
 		`{"keys": ["4"], "except": ["3"]}`,
-		`{"all": true, "except": [], "versions": {"4": 2}}`,
+		`{"all": true, "except": [], "versions": {"4": "*"}}`,
 	} {
 		if err := sent[bulkRun](t, jsontext.Value(body)).check(); web.StatusOf(err) != http.StatusBadRequest {
 			t.Errorf("%s answers %v, not a 400", body, err)

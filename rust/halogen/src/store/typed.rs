@@ -103,9 +103,9 @@ impl<R: StoreResource> StoreTyped<R> {
         let hooks = R::hooks();
         let (mut shown, entries, infolist, lazy_sections) = match (operation, &resource.infolist) {
             (Operation::View, Some(infolist)) => {
-                let version = resource.edit_form().current_version(record).await?;
+                let version = resource.edit_form().version_tag(record).await?;
                 let actions = [&resource.record_actions, &resource.view_actions];
-                let access = infolist.access_on(user, record, &actions, version.as_ref()).await?;
+                let access = infolist.access_on(user, record, &actions, version.as_deref()).await?;
                 let keys = [Some(resource.record.route_key), resource.facts.title_attribute];
                 let shown: Map<String, Value> = keys
                     .into_iter()

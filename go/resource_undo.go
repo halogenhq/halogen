@@ -99,7 +99,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 }
 
 // An undo of the record's own columns holds though a related record changed since.
-func (r *resource) undoVersion(ctx context.Context, record any, previous schema.ResourceRecord) (schema.RecordVersion, error) {
+func (r *resource) undoVersion(ctx context.Context, record any, previous schema.ResourceRecord) (schema.StoredVersion, error) {
 	if r.writesHashed(previous) {
 		return r.formVersion(ctx, record)
 	}
@@ -179,7 +179,7 @@ func (pg *resourcePages) offerReversal(r *web.Request, toast *Notification, key 
 		if !ok {
 			continue
 		}
-		if a.Kind != bind.ActionRecord || a.Downloads || len(a.Schema.Schema) > 0 {
+		if a.Kind != bind.ActionRecord || a.Downloads || len(a.Schema.Schema) > 0 || requiresVersion(a) {
 			return fmt.Errorf("the %s action cannot run from a toast", a.Schema.Name)
 		}
 		record, err := pg.resource.find(r, key)

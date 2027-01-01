@@ -22,6 +22,7 @@ abstract class AcademyTestCase extends PanelTestCase
         parent::setUp();
         Storage::fake('local');
         CourseResource::$table = CourseResource::$lens = LessonResource::$table = CourseLessons::$table = null;
+        CourseResource::$checksVersions = true;
     }
 
     protected function defineEnvironment($app): void

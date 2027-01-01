@@ -60,7 +60,7 @@ final readonly class ActivityRestoreController
         $values = $restore->values($source, is_string($field) && $field !== '' ? [$field] : null);
 
         $changes = $this->changes($found, $values);
-        $preview = new ActivityRestorePreview($changes, IconDrawings::in($changes) ?? Absent::Property, RecordVersion::of($this->resource, $found) ?? Absent::Property);
+        $preview = new ActivityRestorePreview($changes, IconDrawings::in($changes) ?? Absent::Property, RecordVersion::shown($this->resource, $found) ?? Absent::Property);
 
         return response()->json($preview)->header('Cache-Control', 'no-store');
     }
@@ -68,18 +68,17 @@ final readonly class ActivityRestoreController
     public function store(Request $request, RecordWriter $writer, string $record, string $entry): RedirectResponse
     {
         [$found, $restore, $source] = $this->open($record, $entry);
-        $asked = $request->input('fields');
+        $version = RecordVersion::seen($this->resource, $found, $request->headers->get('If-Match'));
+        $asked = $request->request->all()['fields'] ?? null;
         if (! is_array($asked) || $asked === []) {
             throw ValidationException::withMessages(['fields' => Catalog::current()->message('activity.restore.none')]);
         }
         $values = $restore->values($source, $asked);
-        $version = $request->input('version');
-        $isCurrent = $version === null || ! RecordVersion::isStale($this->resource, $found, is_scalar($version) ? (string) $version : '');
-        if ($isCurrent && $this->changes($found, $values) === []) {
+        if (! RecordVersion::isStale($this->resource, $found, $version) && $this->changes($found, $values) === []) {
             return $this->back($found, 'nothing', Status::Info);
         }
         try {
-            $writer->update($this->resource, $found, [...$values, ...($this->resource->hasVersionCheck() ? ['version' => $version] : [])], restoredFrom: $source->id);
+            $writer->update($this->resource, $found, $values, fn (): ?string => $version, restoredFrom: $source->id);
         } catch (StaleRecord) {
             return $this->back($found, 'stale', Status::Danger);
         }

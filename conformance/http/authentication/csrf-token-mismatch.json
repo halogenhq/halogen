@@ -13,7 +13,7 @@
                 "path": "/admin/forge/categories/news",
                 "inertia": true,
                 "from": "/admin/forge/categories",
-                "headers": { "sec-fetch-site": "cross-site" },
+                "headers": { "if-match": "*", "sec-fetch-site": "cross-site" },
                 "json": { "name": "Changed", "slug": "news" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/categories" }
