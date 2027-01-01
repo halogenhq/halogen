@@ -647,7 +647,6 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 'existingAdded' => __(':name added.'),
                 ...MediaTexts::labels(),
                 'details' => __('Edit details of :name'),
-                'detailsTitle' => __('Details'),
                 'detailsPlace' => __(':name, file :position of :count'),
                 'detailsPrevious' => __('Previous'),
                 'detailsNext' => __('Next'),
@@ -656,8 +655,8 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 'detailsName' => __('Name'),
                 'detailsForAll' => __('Use for all :count files'),
                 'detailsUsedForAll' => __(':property used for all :count files.'),
-                'textMissing' => __('No :property'),
-                'textRequired' => __(':property is required'),
+                'noAlternativeText' => __('No alternative text'),
+                'textMissing' => __(':property is missing'),
             ],
         ];
     }

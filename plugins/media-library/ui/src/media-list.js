@@ -1,4 +1,5 @@
 import { errorMessage, fieldErrors, HALOGEN_CHANGE } from '@halogenhq/core';
+import { fieldsOf, textsOf } from './text-fields.js';
 import { formatSize } from './words.js';
 
 /**
@@ -6,7 +7,7 @@ import { formatSize } from './words.js';
  * @typedef {import('../resources/js/halogen/media-upload.schema').MediaUploadKept} Kept
  * @typedef {import('../resources/js/halogen/media-upload.schema').MediaCrop} Crop
  * @typedef {import('@halogenhq/core').SelectOption} SelectOption
- * @typedef {{ name: string, label: string, crop?: Crop, source?: Kept, file?: File, token?: string, existing?: string, option?: SelectOption, progress?: number, error?: string, controller?: AbortController, preview?: string }} Entry
+ * @typedef {{ name: string, label: string, crop?: Crop, texts?: Partial<import('./text-fields.js').Texts>, source?: Kept, file?: File, token?: string, existing?: string, option?: SelectOption, progress?: number, error?: string, controller?: AbortController, preview?: string }} Entry
  */
 
 // A file whose type the browser doesn't know is left to the server, which reads its content.
@@ -23,6 +24,11 @@ function mediaName(fileName) {
 
 function isImage(type) {
     return typeof type === 'string' && type.startsWith('image/') && type !== 'image/svg+xml';
+}
+
+// What a value holds of the texts, which a write without them keeps.
+function textsIn({ properties, decorative }) {
+    return { ...(properties && { properties }), ...(typeof decorative === 'boolean' && { decorative }) };
 }
 
 /** The media of the field, in their order: those that the record holds, the copies to make and the uploads. */
@@ -57,14 +63,15 @@ export class MediaList {
     /** @returns {Value} */
     get value() {
         return this.entries.flatMap((entry) => {
-            const crop = entry.crop ? { crop: entry.crop } : {};
+            // In the server's order, since the form compares the value with the one that it loaded.
+            const own = { ...(entry.crop && { crop: entry.crop }), ...entry.texts };
             if (entry.source) {
                 const kept = { ...entry.source, name: entry.name };
-                delete kept.crop;
-                return [{ ...kept, ...crop }];
+                for (const member of ['crop', 'properties', 'decorative']) delete kept[member];
+                return [{ ...kept, ...own }];
             }
-            if (entry.existing) return [{ existing: entry.existing, name: entry.name, ...crop }];
-            return entry.token ? [{ upload: entry.token, name: entry.name, ...crop }] : [];
+            if (entry.existing) return [{ existing: entry.existing, name: entry.name, ...own }];
+            return entry.token ? [{ upload: entry.token, name: entry.name, ...own }] : [];
         });
     }
 
@@ -86,7 +93,11 @@ export class MediaList {
                     : 'existing' in item
                       ? [existing.get(item.existing), { existing: item.existing }]
                       : [uploaded.get(item.upload), { token: item.upload }];
-            return Object.assign(entry ?? { label }, id, { name: item.name, crop: item.crop ?? undefined });
+            return Object.assign(entry ?? { label }, id, {
+                name: item.name,
+                crop: item.crop ?? undefined,
+                texts: textsIn(item),
+            });
         });
         for (const entry of this.entries) {
             if (!entries.includes(entry) && !waiting.includes(entry)) this.#discard(entry);
@@ -144,6 +155,12 @@ export class MediaList {
         this.#changed();
     }
 
+    /** @param {import('./details-editor.js').Draft[]} drafts */
+    describe(drafts) {
+        for (const { entry, name, texts } of drafts) Object.assign(entry, { name, texts });
+        this.#changed();
+    }
+
     /** @param {Entry} entry */
     remove(entry) {
         this.#discard(entry);
@@ -168,6 +185,19 @@ export class MediaList {
         if (!this.#host.props?.editable || entry.error) return false;
         if (entry.file) return isImage(entry.file.type);
         return isImage(entry.source?.mimeType) && Boolean(entry.source?.original);
+    }
+
+    /**
+     * The texts of the media that the user may edit, and their fields.
+     * @param {Entry} entry
+     */
+    details(entry) {
+        const { image = false, properties = [] } = this.#host.props ?? {};
+        const held = entry.source ?? entry.option?.props;
+        const type = entry.file?.type ?? held?.mimeType;
+        const fields = fieldsOf(properties, held, typeof type === 'string' ? type.startsWith('image/') : image);
+        const texts = { ...held, ...entry.texts, properties: { ...held?.properties, ...entry.texts?.properties } };
+        return { fields, texts: textsOf(fields, texts) };
     }
 
     /** @param {Entry} entry */
