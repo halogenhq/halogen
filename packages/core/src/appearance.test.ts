@@ -28,7 +28,7 @@ it("starts from the page's appearance, or the system's while the page names none
     initializeAppearance();
     expect([getAppearance(), root.classList.contains('dark'), color()]).toEqual(['dark', true, 'black']);
 
-    root.dataset.appearance = 'sepia';
+    root.dataset.appearance = 'unknown';
     initializeAppearance();
     expect([getAppearance(), root.classList.contains('dark'), color()]).toEqual(['system', false, 'white']);
 });
