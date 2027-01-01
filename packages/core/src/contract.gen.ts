@@ -12179,6 +12179,11 @@ export interface Action {
         [k: string]: unknown;
     };
     /**
+     * The labels of the choices that the modal's selects start with by their defaults, which a field of
+     * the modal's `fill` has no use for.
+     */
+    optionLabels?: OptionLabels;
+    /**
      * Whether a button shows its color as an outline on the card, rather than filled.
      */
     outlined?: boolean;
@@ -13519,6 +13524,17 @@ export interface ContentLocale {
     label: string;
 }
 /**
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabels".
+ */
+export interface OptionLabels {
+    [k: string]: OptionLabel;
+}
+/**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
  * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
  * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
@@ -13661,17 +13677,6 @@ export interface EntryStates {
     values: {
         [k: string]: unknown;
     };
-}
-/**
- * The labels of the records that a record's relationship fields have chosen, by field, or for a
- * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
- * preload.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "OptionLabels".
- */
-export interface OptionLabels {
-    [k: string]: OptionLabel;
 }
 /**
  * A layout that groups a table's records into the columns of a board, by the value of a column. A move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a select column's cell does, and the page's `boardColumns` counts the records of each column.

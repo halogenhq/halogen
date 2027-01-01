@@ -14,8 +14,8 @@ use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Wo
 use super::files::makes_file;
 use super::result::Answers;
 use super::run::{
-    ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, requires_file,
-    throttle, validated, validated_with_files,
+    ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, requires_file, throttle, validated,
+    validated_with_files,
 };
 use super::uploads::Taking;
 use super::url::{ResourceUrlAction, UserUrlFn};
@@ -315,11 +315,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     pub(super) async fn access(&self, user: &U) -> laravel::Result<ModalAccess> {
-        Ok(ModalAccess {
-            form: modal_access(self.form.as_ref(), user).await?,
-            content: None,
-            footers: Vec::new(),
-        })
+        ModalAccess::of(self.form.as_ref(), user).await
     }
 
     /// Its schema as `user` sees it, with the modal's fields that they may change.
@@ -329,7 +325,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
-        schema.schema = modal_with(self.form.as_ref(), &access.form);
+        access.apply(&mut schema, self.form.as_ref());
         schema
     }
 

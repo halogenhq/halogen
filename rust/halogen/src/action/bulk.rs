@@ -17,7 +17,7 @@ use super::record_less::{RecordLessAction, ResourceAction};
 use super::result::Answers;
 use super::run::{
     ActionsAccess, ModalAccess, RunInput, assert_no_uploads, blank_passwords, check_modal, failed, input_json_schema,
-    modal_access, modal_with, throttle, validated,
+    throttle, validated,
 };
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_same_panel, overlaps, shows_in};
@@ -1310,11 +1310,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
     }
 
     async fn access(&self, user: &U) -> laravel::Result<ModalAccess> {
-        Ok(ModalAccess {
-            form: modal_access(self.form.as_ref(), user).await?,
-            content: None,
-            footers: Vec::new(),
-        })
+        ModalAccess::of(self.form.as_ref(), user).await
     }
 
     /// Its schema as `user` sees it, with the modal's fields that they may change.
@@ -1324,7 +1320,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
 
     fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
-        schema.schema = modal_with(self.form.as_ref(), &access.form);
+        access.apply(&mut schema, self.form.as_ref());
         schema
     }
 
