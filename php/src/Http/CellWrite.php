@@ -106,8 +106,8 @@ final readonly class CellWrite
         if ($column === null || ! array_key_exists($column, $attributes)) {
             return;
         }
-        $to = (clone $record)->forceFill([$column => $attributes[$column]])->getAttribute($column);
-        if ($to !== $record->getAttribute($column)) {
+        $to = $this->board->valueOf((clone $record)->forceFill([$column => $attributes[$column]]));
+        if ($to !== $this->board->valueOf($record)) {
             $this->board->answer($record, $to, Auth::user())->authorize();
         }
     }

@@ -234,7 +234,7 @@ final class Planner
         // As Eloquent compares a moment, in the application's time zone.
         $zone = config()->string('app.timezone');
         $at = fn (DateTimeImmutable $at): CarbonImmutable => $this->span->isOfDays() ? new CarbonImmutable($at->format('Y-m-d'), $zone) : CarbonImmutable::instance($at)->setTimezone($zone);
-        $rows = $this->row->holder()->getKeyType() === 'int' ? array_map(intval(...), $keys) : $keys;
+        $rows = array_map($this->row->key(...), $keys);
         /** @var iterable<array{int|string, DateTimeInterface, DateTimeInterface}> $found */
         $found = ($this->unavailable)($rows, $at($from), $at($this->span->isOfDays() ? $until->modify('-1 day') : $until));
         $stretches = [];

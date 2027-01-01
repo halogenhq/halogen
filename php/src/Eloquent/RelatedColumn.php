@@ -89,6 +89,14 @@ final readonly class RelatedColumn
         };
     }
 
+    /** @internal A key as the related model has it, which a request sends as a string. */
+    public function key(mixed $key): mixed
+    {
+        $related = $this->holder();
+
+        return is_numeric($key) && $related->getKeyType() === 'int' && $this->keyName() === $related->getKeyName() ? (int) $key : $key;
+    }
+
     /**
      * @internal
      *

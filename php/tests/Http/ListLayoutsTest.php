@@ -185,11 +185,12 @@ describe('the planner', function () {
 
     it('shows a row for each related record, with its records and the time that it is not free', function () use ($keyOf) {
         [$ada, $bob, $asked] = [$keyOf('Ada'), $keyOf('Bob'), []];
-        repairs(fn (Columns $repair): Table => rota($repair, function (array $rows, CarbonImmutable $from, CarbonImmutable $until) use ($ada, &$asked): array {
+        $unavailable = function (array $rows, CarbonImmutable $from, CarbonImmutable $until) use ($ada, &$asked): array {
             $asked[] = [$rows, $from->toIso8601ZuluString(), $until->toIso8601ZuluString()];
 
             return [[$ada, $from->addHours(12), $from->addHours(13)], [999, $from, $until]];
-        }));
+        };
+        repairs(fn (Columns $repair): Table => rota($repair, $unavailable));
         $planner = bench('layout=planner&date=2031-03-05');
 
         expect($planner['query'])->toMatchArray(['layout' => 'planner', 'planner' => 'day', 'date' => '2031-03-05'])
@@ -242,7 +243,7 @@ describe('the planner', function () {
 
 it("asks the board's rule for a move to another row of the planner by the same column", function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->planner(Planner::make($repair->due_at)->relationship($repair->mechanic->name)->nullable())
-        ->board(Board::relationship($repair->mechanic->name)->canMoveUsing(fn (Repair $repair, ?int $to): bool => $to !== null)));
+        ->board(Board::relationship($repair->mechanic->name)->canMoveUsing(fn (Repair $repair, ?int $to): bool => $to !== null && $to !== $repair->mechanic_id)));
     $ada = mechanic('Ada');
     $repair = repair(['mechanic_id' => $ada->id, 'due_at' => '2031-03-05 02:00:00']);
     $move = fn (array $sent) => patchJson("/workshop/repairs/{$repair->id}/columns/due_at", ['value' => '2031-03-06T02:00:00Z', ...$sent]);

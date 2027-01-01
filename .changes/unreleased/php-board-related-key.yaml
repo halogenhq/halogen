@@ -1,0 +1,3 @@
+kind: Fixed
+body: In PHP, `canMoveUsing` on a board by a relation receives the related record's key as its model has it. It got a string for an integer key.
+time: 2027-01-02T00:20:06.661746+07:00

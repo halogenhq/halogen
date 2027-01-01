@@ -174,6 +174,14 @@ final class Board
         return $answer instanceof Response ? $answer : ($answer === true ? Response::allow() : Response::deny());
     }
 
+    /** @internal The value of the record's column. */
+    public function valueOf(Model $record): mixed
+    {
+        $value = $record->getAttribute($this->column->name());
+
+        return $this->title === null ? $value : $this->title->key($value);
+    }
+
     /** @internal */
     public function takes(mixed $value): bool
     {
