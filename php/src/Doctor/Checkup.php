@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Doctor;
 
 use Halogen\Ai\ServerAddress;
+use Halogen\Appearance\ThemeCheck;
 use Halogen\AssetModule;
 use Halogen\Assistant\AssistantProblems;
 use Halogen\Files\Uploads;
@@ -34,7 +35,7 @@ use Throwable;
  *
  * @phpstan-type PluginReport array{id: string, name: class-string<Plugin>, version: string|null, schema: int, assetModules: list<array{module: string, renderer: string|null}>}
  * @phpstan-type ResourceReport array{slug: string, policy: list<array{ability: string, method: string}>, findings: list<Finding>, growth?: non-empty-list<string>}
- * @phpstan-type PanelReport array{id: string, findings: list<Finding>, plugins: list<PluginReport>, themes: list<array{id: string, contract: int}>, iconSets: list<array{id: string}>, resources: list<ResourceReport>, untranslated?: non-empty-list<array{locale: string, words: non-empty-list<string>}>}
+ * @phpstan-type PanelReport array{id: string, findings: list<Finding>, plugins: list<PluginReport>, themes: list<array{id: string, contract: int}>, iconSets: list<array{id: string}>, contrast?: non-empty-list<string>, resources: list<ResourceReport>, untranslated?: non-empty-list<array{locale: string, words: non-empty-list<string>}>}
  *
  * @internal
  */
@@ -64,6 +65,7 @@ final readonly class Checkup
     {
         $resources = PanelResources::build($panel, $this->app);
         $untranslated = $this->words->of($panel);
+        $contrast = ThemeCheck::ofPanel($panel);
 
         return [
             'id' => $panel->id,
@@ -71,6 +73,7 @@ final readonly class Checkup
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
+            ...($contrast === [] ? [] : ['contrast' => $contrast]),
             'resources' => $this->resources($resources, $panel->tenant),
             ...($untranslated === [] ? [] : ['untranslated' => $untranslated]),
         ];

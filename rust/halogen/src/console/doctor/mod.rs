@@ -27,6 +27,7 @@ use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
 use crate::PanelUser;
 use crate::assistant::Assistant;
+use crate::contrast;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::{AnyPanel, Panels, unnamed};
 use crate::plugin::{PluginSection, Target};
@@ -398,6 +399,10 @@ pub(crate) struct Report {
     plugins: Vec<PluginReport>,
     themes: Vec<ThemeReport>,
     icon_sets: Vec<IconSetReport>,
+    /// The pairs of tokens that the panel's stylesheets and colors leave hard to read. It may mean to, so each counts as
+    /// no problem.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    contrast: Vec<String>,
     resources: Vec<ResourceReport>,
     /// What runs its `authorize` without the panel's `authorize_with` hooks, for want of an `OWNER`. It may mean to, so
     /// it counts as no problem.
@@ -455,6 +460,7 @@ impl PanelDoctor {
             let panel = Arc::clone(&panel);
             Box::pin(async move {
                 let mut report = checkup(&panel, Depth::Doctor).await?;
+                report.contrast = contrast::of_panel(&panel);
                 report.untranslated = panel
                     .untranslated()
                     .into_iter()
@@ -479,6 +485,7 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> laravel::Re
         plugins: plugins(panel),
         themes: themes(panel),
         icon_sets: icon_sets(panel),
+        contrast: Vec::new(),
         resources: Vec::new(),
         unnamed: unnamed(panel),
         untranslated: Vec::new(),
@@ -923,7 +930,7 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
 
 /// Check each panel: each resource against its model's table, with the policy method of each
 /// ability, and the panel's defaults that are unsafe outside local development, and list its
-/// plugins, its themes and the words that each of its locales lacks a translation of. It reports and fails only with `--strict`.
+/// plugins, its themes, the colors that are hard to read and the words that each of its locales lacks a translation of. It reports and fails only with `--strict`.
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
@@ -1037,6 +1044,13 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
             console.new_line();
             console.info("Icon sets");
             console.table(["Icon set"], report.icon_sets.iter().map(|set| [set.id]));
+        }
+        if !report.contrast.is_empty() {
+            console.new_line();
+            console.info("Colors that are hard to read");
+            for pair in &report.contrast {
+                console.line(pair);
+            }
         }
         for resource in &report.resources {
             console.new_line();

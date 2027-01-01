@@ -47,10 +47,13 @@ func (f Finding) MarshalText() ([]byte, error) {
 // plugins, themes and icon sets, each resource's problems, and the words that
 // its languages read in English.
 type Report struct {
-	Findings  []Finding  `json:"findings"`
-	Plugins   []Plugin   `json:"plugins"`
-	Themes    []Theme    `json:"themes"`
-	IconSets  []IconSet  `json:"iconSets"`
+	Findings []Finding `json:"findings"`
+	Plugins  []Plugin  `json:"plugins"`
+	Themes   []Theme   `json:"themes"`
+	IconSets []IconSet `json:"iconSets"`
+	// Contrast is the pairs of tokens that the panel's stylesheets and colors
+	// leave hard to read. It may mean to, so each counts as no problem.
+	Contrast  []string   `json:"contrast,omitempty"`
 	Resources []Resource `json:"resources"`
 	// Untranslated are advice, which counts as no problem.
 	Untranslated []Locale `json:"untranslated,omitempty"`

@@ -47,6 +47,7 @@ pub mod cluster;
 mod codes;
 pub mod collaboration;
 mod console;
+mod contrast;
 pub mod csp;
 pub mod custom;
 mod custom_elements;

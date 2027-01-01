@@ -19,7 +19,7 @@ import (
 // each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
-// its plugins, themes and icon sets, and the words that each of its languages
+// its plugins, themes and icon sets, the colors that are hard to read, and the words that each of its languages
 // lacks a translation of. With --advisories it fetches the plugin
 // directory's advisories, and warns about each plugin whose version one
 // names. It reports, and fails only with --strict, or when the advisories
@@ -133,6 +133,13 @@ func printReports(c *console.Console, reports []doctor.PanelReport) {
 				rows = append(rows, []string{set.ID})
 			}
 			c.Table([]string{"Icon set"}, rows)
+		}
+		if len(report.Contrast) > 0 {
+			c.NewLine()
+			c.Info("Colors that are hard to read")
+			for _, pair := range report.Contrast {
+				c.Line(pair)
+			}
 		}
 		for _, resource := range report.Resources {
 			c.NewLine()

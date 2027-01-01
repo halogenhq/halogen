@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Appearance\ThemeCheck;
 use Halogen\AssetModule;
 use Halogen\Colors;
 use Halogen\Declarations;
@@ -151,4 +152,17 @@ it('refuses a color that the panel does not have', function () {
 
     expect($check(Colors::make()))->toThrow(InvalidDeclarations::class, "TealResource::form() names the color [teal], which the panel doesn't have.")
         ->and($check(Colors::make()->register('teal', '#0d9488')))->not->toThrow(InvalidDeclarations::class);
+});
+
+it('measures the colors of a look, in the modes that the panel shows', function () {
+    $file = public_path('build/faded.css');
+    File::ensureDirectoryExists(dirname($file));
+    File::put($file, ':root { --background: #fafaf9; --muted-foreground: #a3a6ad; }');
+    $pairs = ThemeCheck::ofPanel(look()->stylesheet('/build/faded.css')->defaultThemeMode(ThemeMode::Light)->withoutThemeSwitcher()->definition());
+    File::delete($file);
+
+    expect(array_filter($pairs, fn (string $pair): bool => str_starts_with($pair, '--muted-foreground on --background is ')))->toHaveCount(1)
+        ->and(implode($pairs))->not->toContain('in dark mode')
+        // Halogen's own look keeps the rules, so the renderer's stylesheet alone isn't measured.
+        ->and(ThemeCheck::ofPanel(look()->definition()))->toBe([]);
 });

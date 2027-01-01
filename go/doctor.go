@@ -47,6 +47,7 @@ func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	if err != nil {
 		return doctor.Report{}, err
 	}
+	report.Contrast = p.hardToRead(ctx)
 	report.Untranslated, err = p.untranslated(ctx)
 
 	return report, err

@@ -52,6 +52,26 @@ func TestTheDoctorPrintsThePanelsPluginsThemesAndIconSets(t *testing.T) {
 		AssertOutputContains(`"id": "doctor-icons"`)
 }
 
+func TestTheDoctorListsTheColorsThatALookLeavesHardToRead(t *testing.T) {
+	panel := func() *halogen.Panel[operator] {
+		return halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
+	}
+	faded := fstest.MapFS{"theme.css": {Data: []byte(":root { --muted-foreground: #a3a6ad; }")}}
+	const pair = "--muted-foreground on --background is "
+	command := func(panel *halogen.Panel[operator]) *laraveltest.CommandResult {
+		client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
+
+		return client.Command("halogen:doctor").AssertSuccessful()
+	}
+
+	command(panel().ThemePreset(halogen.NewTheme("faded-theme", 3, faded)).DefaultThemeMode(schema.ThemeModeLight).WithoutThemeSwitcher()).
+		AssertOutputContains("Colors that are hard to read").
+		AssertOutputContains(pair).
+		AssertOutputMissing("in dark mode")
+	// Halogen's own look keeps the rules, so the renderer's stylesheet alone isn't measured.
+	command(panel()).AssertOutputMissing(pair)
+}
+
 func TestTheDoctorNamesALanguageWithoutMessages(t *testing.T) {
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Locale("pt_BR")
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))

@@ -188,6 +188,10 @@ Some features need tables of their own, such as [notifications](../panels/notifi
 
 If the panel speaks more than one language, the command lists the texts that a language leaves in English, such as a label you added last week. Add them to that language's [file](../panels/languages.md#translating-your-own-texts):php[, such as `lang/vi.json`]. This is advice only: `--strict` still succeeds.
 
+### Colors that are hard to read
+
+If you changed the look of the panel, the command measures its [colors](../customization/design-tokens.md#checking-the-contrast) and lists each pair that is hard to read. This is advice only: `--strict` still succeeds.
+
 ## Reading the report as JSON
 
 If a script reads the result, ask for JSON:
@@ -220,6 +224,7 @@ The report has `problems` and `panels` at the top.:php[ On your own machine, `an
 | `panels[].resources[].growth[]` | The advice for a resource whose table is large. It is missing when there is none. |
 | `panels[].plugins[]` | The `id`, `name`, `version`, `schema` and `assetModules` of each plugin:rust[, and its `configSection`]:go[, and its `settings`]. |
 | `panels[].themes`, `panels[].iconSets` | The themes and icon sets the panel uses. |
+| `panels[].contrast[]` | Each pair of colors that is hard to read. It is missing when there is none. |
 | `panels[].untranslated[]` | The `locale` and the `words` that it leaves in English. |
 
 A plugin's `version` is `null` when it isn't known:php[, as for one inside your own application].
