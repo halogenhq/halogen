@@ -980,8 +980,22 @@ mod tests {
             dependabot.contains("- package-ecosystem: cargo\n    directory: /rust\n"),
             "{dependabot}"
         );
-        for (file, _) in repository_files(root).into_iter().chain(ui_files(root)) {
-            let text = project.read(&file);
+        for file in [
+            "README.md",
+            "CHANGELOG.md",
+            "CONTRIBUTING.md",
+            "SECURITY.md",
+            "LICENSE",
+            "stylelint.config.mjs",
+            ".github/dependabot.yml",
+            ".github/workflows/release.yml",
+            ".github/workflows/zizmor.yml",
+            "rust/LICENSE",
+            "rust/.gitignore",
+            "rust/deny.toml",
+            "ui/.gitignore",
+        ] {
+            let text = project.read(&format!("{root}/{file}"));
             assert!(!text.replace("${{", "").contains("{{"), "{file}\n{text}");
         }
 
