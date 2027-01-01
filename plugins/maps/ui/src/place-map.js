@@ -1,5 +1,5 @@
 import { circleMarker, Control, DomEvent, map as leafletMap, tileLayer } from 'leaflet/dist/leaflet-src.esm.js';
-import { icon } from './icons.js';
+import { Minus, Plus } from 'lucide-static';
 
 /**
  * @typedef {import('../resources/js/halogen/maps-picker.schema').MapSettings} Settings
@@ -7,7 +7,7 @@ import { icon } from './icons.js';
  */
 
 const BUTTON =
-    'flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-9';
+    'flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-9 *:size-4';
 
 // Without a center, a map that has no place shows the world.
 const WORLD = { center: [20, 0], zoom: 1 };
@@ -172,7 +172,7 @@ export class PlaceMap {
         DomEvent.disableClickPropagation(element);
         // Around the pin, so that zooming out, a click and zooming in reach every place without a drag.
         const by = (levels) => () => map.setView(this.#place ?? map.getCenter(), map.getZoom() + levels, { animate });
-        element.append(this.#button('plus', labels.zoomIn, by(1)), this.#button('minus', labels.zoomOut, by(-1)));
+        element.append(this.#button(Plus, labels.zoomIn, by(1)), this.#button(Minus, labels.zoomOut, by(-1)));
         const Zoom = Control.extend({ onAdd: () => element });
         new Zoom({ position: 'topleft' }).addTo(map);
     }
@@ -183,7 +183,7 @@ export class PlaceMap {
         button.className = BUTTON;
         button.title = label;
         button.setAttribute('aria-label', label);
-        button.append(icon(drawing));
+        button.innerHTML = drawing;
         button.addEventListener('click', onClick);
         return button;
     }
