@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/feature"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 
@@ -302,6 +303,24 @@ func (u User) CanViewWebhooks() bool {
 // it again and processes a call again.
 func (u User) CanManageWebhooks() bool {
 	return u.Role.CanEdit()
+}
+
+// FeatureScope returns the key that Laravel stores the staff member's feature
+// flags under.
+func (u *User) FeatureScope() string {
+	return feature.KeyOf("User", u.ID)
+}
+
+// CanViewFeatureFlags reports whether the staff member sees the Feature flags
+// plugin's page, which says who has what: the editors and the admins.
+func (u User) CanViewFeatureFlags() bool {
+	return u.Role.CanEdit()
+}
+
+// CanManageFeatureFlags reports whether the staff member opens a feature to a
+// colleague: the admins.
+func (u User) CanManageFeatureFlags() bool {
+	return u.IsAdmin()
 }
 
 // CanManageOperations reports whether the staff member retries or forgets

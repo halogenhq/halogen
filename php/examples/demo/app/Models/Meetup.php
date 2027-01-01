@@ -51,6 +51,12 @@ final class Meetup extends Model implements HasMedia
         return $this->morphMany(Issue::class, 'lead');
     }
 
+    /** Whether the evening took place in a venue's room, which the organisers hand back. */
+    public function hasUsedItsRoom(): bool
+    {
+        return $this->venue_id !== null && $this->cancelled_at === null && $this->starts_at->lessThanOrEqualTo(now());
+    }
+
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('photos')->useDisk('public')->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);

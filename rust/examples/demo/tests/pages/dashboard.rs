@@ -44,7 +44,7 @@ async fn reload(app: &Application, user: &User, query: &str, props: &str) -> Tes
 /// Reloads the dashboard at `url` for the props named in `props` alone.
 async fn reload_at(app: &Application, user: &User, url: &str, props: &str) -> TestResponse {
     let version = version(app, user).await;
-    app.get(url.to_owned())
+    app.get(url)
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Dashboard")

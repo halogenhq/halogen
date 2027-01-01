@@ -1,10 +1,12 @@
 use halogen::accounts::AppAuthentication;
 use halogen::ai::{Grant, Scope};
 use laravel::db::seeder;
+use laravel::feature::HasFeatures;
 use laravel::model::create;
 use laravel::storage;
 
 use super::{at, ulid_at};
+use crate::admin::feature_flags::shared_previews;
 use crate::models::{AccessToken, Role, User};
 
 /// The SHA-256 of the secret of the token that Bao Le forgot, a secret that the seed never knew, so
@@ -126,7 +128,7 @@ const STAFF: [Member; 7] = [
     },
 ];
 
-/// The magazine's staff, and their portraits on the `public` disk.
+/// The magazine's staff, their portraits on the `public` disk, and the writer who shares previews.
 #[seeder]
 pub async fn staff() -> laravel::Result<()> {
     let public = storage::disk("public")?;
@@ -157,6 +159,12 @@ pub async fn staff() -> laravel::Result<()> {
         }
     }
     forgotten_token().await?;
+    // The editor-in-chief opened the preview links to one writer so far.
+    member("author@example.com")
+        .await?
+        .features()
+        .activate(shared_previews)
+        .await?;
 
     Ok(())
 }

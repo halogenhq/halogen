@@ -25,8 +25,8 @@ pub struct WebsiteCluster;
 
 /// The work that the website and the newsletter do outside a request, under one item of the
 /// Administration desk and a sub-navigation, at `/admin/operations`: the Operations plugin's queues,
-/// failed and finished jobs, batches, workflows' runs, the schedule's tasks and the editors' own, and the Webhooks
-/// plugin's partners, deliveries and received calls, which the panel files here.
+/// failed and finished jobs, batches, workflows' runs, the schedule's tasks and the editors' own, the Webhooks
+/// plugin's partners, deliveries and received calls, and the Feature flags plugin's flags, which the panel files here.
 #[derive(halogen::Cluster)]
 #[cluster(title = "Operations", navigation_icon = Icon::ServerCog, navigation_group = Desk::Administration)]
 pub struct OperationsCluster;

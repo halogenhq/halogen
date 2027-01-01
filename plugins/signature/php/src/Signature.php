@@ -57,6 +57,9 @@ final class Signature extends RelatedValue
 
     private ?string $clearableFor = null;
 
+    /** @var class-string<Model>|null The model that the field is of. */
+    private ?string $model = null;
+
     private function __construct(private readonly string $name) {}
 
     /** @param string $name Tells the signature from the record's others, and is the name of its column, its entry and its filter. */
@@ -96,6 +99,8 @@ final class Signature extends RelatedValue
      */
     public function field(Column $column): CustomField
     {
+        $this->model = $column->model();
+
         return $this->pad(CustomField::related($column, $this, Signatures::PAD));
     }
 
@@ -259,6 +264,12 @@ final class Signature extends RelatedValue
             'statement' => $schema->string()->description('What the signer agreed to.'),
             'signedAt' => $schema->string()->format('date-time'),
         ])->description('The record\'s signature. Only a form of the panel signs a record or clears its signature, so send it back as it is, or leave it out.');
+    }
+
+    /** @internal */
+    public function abilities(): array
+    {
+        return $this->clearableFor === null || $this->model === null ? [] : [[$this->clearableFor, $this->model]];
     }
 
     private function pad(CustomField $field): CustomField

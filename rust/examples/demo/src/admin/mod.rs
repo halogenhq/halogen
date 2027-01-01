@@ -6,6 +6,7 @@ pub mod blocks;
 pub mod dashboard;
 pub mod documents;
 pub mod emails;
+pub mod feature_flags;
 pub mod health;
 pub mod navigation;
 pub mod operations;
@@ -16,6 +17,7 @@ pub mod profile;
 pub mod redirects;
 pub mod relation_managers;
 pub mod resources;
+pub mod room_return;
 pub mod topics;
 pub mod webhooks;
 pub mod widgets;
@@ -35,6 +37,7 @@ use halogen_barcodes::Barcodes;
 use halogen_forge_theme::Forge;
 use halogen_headline_notice::HeadlineNotice;
 use halogen_maps::Maps;
+use halogen_signature::Signatures;
 use halogen_translatable::Translatable;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
@@ -48,7 +51,7 @@ use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, Conversation, DashboardLayout, DatabaseNotification,
-    DiscussionMessage, DiscussionMute, Issue, OauthClient, PostPolicy, Publication, SavedView, Screen, User,
+    DiscussionMessage, DiscussionMute, Issue, Meetup, OauthClient, PostPolicy, Publication, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::renderer::ForgeRenderer;
@@ -318,6 +321,8 @@ pub fn panel() -> Panel<User> {
         .plugin_with(operations::operations())
         // The syndication partners that hear of each post, and the calls of the newsletter's provider, beside them.
         .plugin_with(webhooks::webhooks())
+        // What the editor-in-chief opens to the writers one at a time, in the same cluster.
+        .plugin_with(feature_flags::feature_flags())
         // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
         .plugin_with(permissions::permissions())
         // The writers' fee statements that the admins opened or sent, each as the writer got it.
@@ -338,6 +343,9 @@ pub fn panel() -> Panel<User> {
         .plugin::<Maps>()
         // The QR code on a meetup's page.
         .plugin::<Barcodes>()
+        // The venue's caretaker signs on the organiser's tablet that the room is back in good order, and the picture
+        // stays on the private disk.
+        .plugin_with(Signatures::new().disk("local").owner::<Meetup>())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.

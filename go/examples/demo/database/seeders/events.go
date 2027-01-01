@@ -3,6 +3,7 @@ package seeders
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 
+	signature "github.com/halogenhq/halogen-signature/go"
 	medialibrary "github.com/spatie/laravel-medialibrary-go"
 	spatie "github.com/spatie/laravel-tags-go"
 
@@ -322,15 +324,19 @@ var meetupPhotos = map[int][]photo{
 	1: {{"Tuning at the tables", "workshop.jpg", map[string]any{"alt": "Three people tune a database on their laptops", "credit": "An Pham"}}},
 }
 
+// roomReturn is the signature of The Forge Loft's caretaker, Quang Dinh, on
+// the organiser's tablet.
+const roomReturn = "signatures/quang-dinh.png"
+
 // EventFiles puts the venues' photos and the past meetup's slides on the
-// public disk.
+// public disk, and its caretaker's signature on the private one.
 func EventFiles(ctx context.Context) error {
 	for _, p := range venues {
 		if err := store(ctx, "public", p.photos...); err != nil {
 			return err
 		}
 	}
-	return store(ctx, "public", slides)
+	return errors.Join(store(ctx, "public", slides), store(ctx, "local", roomReturn))
 }
 
 // MeetupPhotos puts the meetups' photos on their disk, where their rows
@@ -418,6 +424,11 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, top
 			return err
 		}
 	}
+	if index == 0 {
+		if err := handBack(ctx, &meetup); err != nil {
+			return err
+		}
+	}
 
 	for i, s := range e.agenda {
 		position := int32(i + 1)
@@ -435,6 +446,28 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, top
 	}
 
 	return nil
+}
+
+// The caretaker signs at the end of the evening, as the Signature plugin
+// stores it. EventFiles puts the picture on its disk.
+func handBack(ctx context.Context, meetup *models.Meetup) error {
+	organiser, err := member(ctx, "moderator@example.com")
+	if err != nil {
+		return err
+	}
+
+	return model.Create(ctx, &signature.Signed{
+		RecordType:  model.MorphName[models.Meetup](),
+		RecordID:    fmt.Sprint(meetup.ID),
+		Name:        "room_return",
+		Signer:      "Quang Dinh",
+		Method:      signature.Drawn,
+		Statement:   new("The room was returned in good order."),
+		Disk:        "local",
+		Path:        roomReturn,
+		CollectedBy: new(organiser.AuthIdentifier()),
+		SignedAt:    *meetup.EndsAt,
+	})
 }
 
 // TipTap's JSON, as the meetup form's rich editor writes it.
