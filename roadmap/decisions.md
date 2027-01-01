@@ -915,6 +915,16 @@ Why: a rule that callers repeat by hand drifts.
 
 Why: a bar in the toolbar's row takes the search and the filters away and is far from the checkboxes. The cost is that the names and sorting are out of sight while records are selected.
 
+### D108: The planner is a layout of a list, drawn by Event Calendar
+
+- **A layout of a list, in the core.** Its rows are the records of one belongs-to relation, and it keeps the list's search, filters, tabs and saved views.
+- **One write for a move.** The start, the end and the row go in one request, through the form's fields.
+- **The shade informs and refuses nothing.** Refusing a record that overlaps another is the application's rule, in its save hooks.
+- **Event Calendar 5.25 draws it** in the three renderers, behind core's `DrawPlanner`, in a chunk that only a planner loads. Version 6 is an ordinary upgrade once it is stable (D76).
+- **The calendar keeps FullCalendar.**
+
+Why: FullCalendar's views with a row for each resource aren't MIT. Event Calendar 5 brings Svelte's runtime into React's and Vue's chunk, which D87 allows, and version 6 leaves it out.
+
 ### D78: The brand is a lit corner, in ink and chlorine
 
 - **The symbol** is a panel whose top corner is lit. The corner joins the panel on a light ground, and stands apart by a gap on a dark one and in one colour. It isn't an H, which beside the name reads as "H Halogen".
