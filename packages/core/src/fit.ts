@@ -26,6 +26,16 @@ export function takenWidth(widths: number[], room: number, gap: number, more: nu
     return Math.max(0, taken + (isAlwaysMore || count < widths.length ? menu : 0) - gap);
 }
 
+// What the main action of `toolbar` takes with its whole label, where a phone's bar stretches or cuts it.
+export function primaryWidth(toolbar: HTMLElement): number {
+    const primary = toolbar.querySelector<HTMLElement>(':scope > [data-toolbar-primary]');
+    if (!primary) return 0;
+    primary.style.flex = 'none';
+    const { width } = primary.getBoundingClientRect();
+    primary.style.flex = '';
+    return width;
+}
+
 // The share of the title's line that the actions keep beside a long title.
 const ACTIONS_SHARE = 0.3;
 // The most of the line that the header's grid gives them.
