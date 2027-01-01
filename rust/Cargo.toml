@@ -76,5 +76,5 @@ laravel-rust = "laravel"
 
 # Laravel 1.0 until its tag, and the macros of its models, which Spatie's ports name.
 [patch.crates-io]
-laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "46a112facd94ee6130e5c372091155fc20725854" }
-laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "46a112facd94ee6130e5c372091155fc20725854" }
+laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "76694b87f3d04602effab054b7eec40593ab2786" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "76694b87f3d04602effab054b7eec40593ab2786" }

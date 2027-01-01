@@ -27,10 +27,10 @@ type panelJobs interface {
 	user(ctx context.Context, id string) (auth.Authenticatable, error)
 
 	runChunk(run queuedRun, chunk int, user auth.Authenticatable) queue.Job
-	runFinished(run queuedRun, user auth.Authenticatable) queue.Job
+	runFinished(run queuedRun, user auth.Authenticatable) any
 	exportPlan(export queuedExport, user auth.Authenticatable) queue.Job
 	exportRange(export queuedExport, index int, user auth.Authenticatable) queue.Job
-	exportDone(export queuedExport, user auth.Authenticatable) queue.Job
+	exportDone(export queuedExport, user auth.Authenticatable) any
 	importWorkflow(run queuedImport) any
 	importChunk(run queuedImport, chunk int, id workflow.RunID, user auth.Authenticatable) queue.Job
 	discussionEmail(user string, delivery discussion.Delivery) queue.Job
@@ -65,7 +65,7 @@ func (jobsOf[U]) runChunk(run queuedRun, chunk int, user auth.Authenticatable) q
 	return queuedRunChunk[U]{Run: run, Chunk: chunk, User: users.As[U](user)}
 }
 
-func (jobsOf[U]) runFinished(run queuedRun, user auth.Authenticatable) queue.Job {
+func (jobsOf[U]) runFinished(run queuedRun, user auth.Authenticatable) any {
 	return queuedRunFinished[U]{Run: run, User: users.As[U](user)}
 }
 
@@ -77,7 +77,7 @@ func (jobsOf[U]) exportRange(export queuedExport, index int, user auth.Authentic
 	return exportRange[U]{Export: export, Range: index, User: users.As[U](user)}
 }
 
-func (jobsOf[U]) exportDone(export queuedExport, user auth.Authenticatable) queue.Job {
+func (jobsOf[U]) exportDone(export queuedExport, user auth.Authenticatable) any {
 	return exportDone[U]{Export: export, User: users.As[U](user)}
 }
 
