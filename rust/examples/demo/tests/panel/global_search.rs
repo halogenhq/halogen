@@ -8,7 +8,6 @@ use app::admin::resources::{
 use app::models::{AgendaItem, Category, Meetup, Post, Role, Subscriber, User, Venue};
 use halogen::ResourcePage;
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -296,7 +295,7 @@ async fn the_sixty_first_search_in_a_minute_is_throttled(app: Application) -> la
 fn searching_for_phrases() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().without_split_global_search_terms());
             providers.add(app::write::panel());
         })

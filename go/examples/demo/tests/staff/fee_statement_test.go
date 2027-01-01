@@ -20,6 +20,9 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"github.com/halogenhq/halogen-documents/go/documentstest"
+
+	"demo/admin"
 	"demo/bootstrap"
 	"demo/models"
 	"demo/tests"
@@ -94,6 +97,7 @@ func TestAnAdminOpensAndEmailsAWritersStatementOfAMonthAsItWasFirstMade(t *testi
 	}
 
 	record := "/admin/forge/staff/" + strconv.FormatInt(contributor.ID, 10)
+	statement := admin.FeeStatement{}
 	admin := tests.As(t, client, models.RoleAdmin).From("/admin/forge/staff")
 	month := map[string]any{"key": first.Format("2006-01")}
 	open := func() schema.FileDetails {
@@ -118,6 +122,7 @@ func TestAnAdminOpensAndEmailsAWritersStatementOfAMonthAsItWasFirstMade(t *testi
 	emails := mailtest.New(client)
 	halogentest.CallAction(admin, record, "email-fee-statement", map[string]any{"key": month["key"], "to": contributor.Email}).AssertRedirect("/admin/forge/staff")
 	emails.AssertQueued(func(_ mail.Message, email mail.QueuedEmail) bool { return email.HasTo(contributor.Email) })
+	documentstest.AssertDocumentSent(t, ctx, statement, contributor, first.Format("2006-01"), contributor.Email)
 	admin.Get("/admin/forge/generated-documents").AssertOK()
 
 	editor := tests.As(t, client, models.RoleEditor).From("/admin/forge/staff")

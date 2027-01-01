@@ -15,7 +15,6 @@ use app::models::{Post, Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::{Badge, NavigationItem};
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -338,7 +337,7 @@ async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Appl
 fn with_a_count_that_is_down() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .navigation_item(

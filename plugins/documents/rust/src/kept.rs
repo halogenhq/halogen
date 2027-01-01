@@ -346,7 +346,15 @@ fn decode<K: DeserializeOwned>(key: &str) -> Option<K> {
 }
 
 fn versions<D: Document>(record: &D::Model, key: &str) -> laravel::Result<Builder<KeptDocument>> {
-    Ok(in_tenant()
+    of_record::<D>(in_tenant(), record, key)
+}
+
+pub(crate) fn of_record<D: Document>(
+    kept: Builder<KeptDocument>,
+    record: &D::Model,
+    key: &str,
+) -> laravel::Result<Builder<KeptDocument>> {
+    Ok(kept
         .filter(KeptDocument::document.eq(D::ID))
         .filter(KeptDocument::record_type.eq(D::Model::META.morph))
         .filter(KeptDocument::record_key.eq(key_of(record)?))

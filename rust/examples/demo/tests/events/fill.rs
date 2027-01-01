@@ -7,7 +7,6 @@ use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -57,7 +56,7 @@ impl halogen::ResourceHooks for BoxOfficeResource {
 fn with_box_offices() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<BoxOfficeResource>());
             providers.add(app::write::panel());
         })

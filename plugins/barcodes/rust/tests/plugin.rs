@@ -145,7 +145,7 @@ impl halogen::ResourceHooks for ProductResource {
                 .format(BarcodeFormat::Ean13)
                 .input()
                 .unique(),
-            TextInput::new(Product::sku),
+            TextInput::new(Product::sku).required(),
             TextInput::new(Product::stock),
         ))
     }

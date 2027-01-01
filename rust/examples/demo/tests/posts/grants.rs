@@ -8,7 +8,6 @@ use app::models::{Post, Role, User};
 use halogen::testing::SavedViewChoice;
 use halogen::testing::prelude::*;
 use halogen::{AbilitySubject, Panel, PolicyAbility};
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -26,7 +25,7 @@ async fn grants(user: &User, ability: PolicyAbility) -> laravel::Result<Option<b
 fn granting() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().authorize_with(grants));
             providers.add(app::write::panel());
         })
