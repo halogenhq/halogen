@@ -178,6 +178,6 @@ func (u *UserRecords) described(r *web.Request, action *bind.Action, target runT
 		Name: action.Schema.Name, Label: label, RunsOn: target.String(),
 		IsDestructive: action.Destructive, IsUndoable: action.Undoable,
 		RequiresConfirmation: action.Schema.RequiresConfirmation, RequiresPasswordConfirmation: confirms != nil && *confirms,
-		RequiresVersion: u.of.requiresVersions(action), IsQueued: isQueued(action), IsDownload: action.Downloads, Input: input,
+		RequiresVersion: u.of.requiresVersions(action), IsQueued: isQueued(action), IsDownload: action.Downloads && !isQueued(action), Input: input,
 	}, nil
 }

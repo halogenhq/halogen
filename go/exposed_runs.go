@@ -283,7 +283,7 @@ func refuseProgramRun(action *bind.Action) error {
 	if confirms := action.Schema.RequiresPasswordConfirmation; confirms != nil && *confirms {
 		return web.Errorf(http.StatusLocked, "%s", "This action asks for the user's password, which only the panel's pages take: run it there.")
 	}
-	if action.Downloads {
+	if action.Downloads && !isQueued(action) {
 		return web.Errorf(http.StatusNotAcceptable, "%s", "This action answers with a file, which only the panel's pages download: run it there.")
 	}
 

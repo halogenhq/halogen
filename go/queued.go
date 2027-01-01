@@ -170,8 +170,11 @@ func (run *queuedRun) outcomeKey(chunk int) string {
 type queuedOutcomes struct {
 	Records []schema.RecordOutcome `json:"records"`
 	Toast   *schema.Notification   `json:"toast,omitzero"`
+	File    *keptFile              `json:"file,omitzero"`
 	// Running is the key of the record that a job which hasn't ended, or was killed, runs on.
 	Running string `json:"running,omitzero"`
+	// result is what the job's run answered, whose file it keeps.
+	result *bind.Result
 	// settled is whether Records tell what the job wrote, though it ran out of time.
 	settled bool
 	// together is whether the job began to write its records in one transaction.
@@ -434,6 +437,9 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 		}
 	}
 	outcomes, err := pg.runQueued(req.WithContext(gathered), run, keep)
+	if err == nil {
+		outcomes.File, err = run.keepFile(req, pg.panel, outcomes.result)
+	}
 	switch {
 	case isTimedOut(ctx):
 		if err != nil || !outcomes.settled {
@@ -494,37 +500,49 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 	if run.Kind == queuedPage {
 		return &resourcePages{panel: p}, req, nil
 	}
+	pages, err := p.pagesOf(req, run)
+	if err != nil {
+		return nil, nil, err
+	}
+	pages.namesViewed = run.NamesViewed
+
+	return pages, req, nil
+}
+
+// pagesOf returns the pages of the resource that the run ran at, or of its relation manager, whose owner is the record
+// of r.
+func (p *panel) pagesOf(r *web.Request, run *queuedRun) (*resourcePages, error) {
 	pages := &resourcePages{panel: p, resource: p.resourceBySlug(run.Origin.Resource)}
 	if run.Parent != "" {
 		parent := p.resourceBySlug(run.Parent)
 		if parent == nil {
-			return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
+			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
 		nested := p.nestedChild(parent, run.Nested)
 		if nested == nil {
-			return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
+			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
-		if pages.resource, err = nested.nestUnder(req, p.base(req), run.ParentKey); err != nil {
-			return nil, nil, err
+		var err error
+		if pages.resource, err = nested.nestUnder(r, p.base(r), run.ParentKey); err != nil {
+			return nil, err
 		}
 	}
 	if pages.resource == nil {
-		return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
+		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	if run.Origin.Relation != "" {
 		offered := offersRecordAction(run.Action)
 		if run.Kind == queuedBulk {
 			offered = offersBulkAction(run.Action)
 		}
-		mp, err := pages.bindOffering(req, run.Origin.Relation, offered)
+		mp, err := pages.bindOffering(r, run.Origin.Relation, offered)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		pages = mp.resourcePages
 	}
-	pages.namesViewed = run.NamesViewed
 
-	return pages, req, nil
+	return pages, nil
 }
 
 // The input is validated again, but the request already counted the run against the throttle.
@@ -574,7 +592,7 @@ func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun, keep func(
 		return outcome.Outcome == schema.OutcomeSucceeded
 	})
 
-	return queuedOutcomes{Records: ran.outcomes, Toast: pg.queuedToast(r, ran.result), settled: settled, together: together}, nil
+	return queuedOutcomes{Records: ran.outcomes, Toast: pg.queuedToast(r, ran.result), result: ran.result, settled: settled, together: together}, nil
 }
 
 func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key string) (queuedOutcomes, error) {
@@ -601,7 +619,7 @@ func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key stri
 		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, reason
 	}
 
-	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast, settled: reason == nil}, nil
+	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast, result: result, settled: reason == nil}, nil
 }
 
 // runQueuedAlone runs an action on no record of a resource's or a page's header, as the request would have.
@@ -619,7 +637,7 @@ func (pg *resourcePages) runQueuedAlone(r *web.Request, run actionRun, place run
 	}()
 	toast, reason, err := pg.ranOnce(r, result, err)
 
-	return queuedOutcomes{Records: []schema.RecordOutcome{}, Toast: toast, settled: reason == nil}, err
+	return queuedOutcomes{Records: []schema.RecordOutcome{}, Toast: toast, result: result, settled: reason == nil}, err
 }
 
 // A refusal is the run's outcome, as its toast during the request would say, with its reason.
@@ -675,6 +693,9 @@ func (run *queuedRun) finish(ctx context.Context, cancelled bool, user auth.Auth
 	if err != nil {
 		return err
 	}
+	if err := p.offerFile(req, run, notification); err != nil {
+		return err
+	}
 	if run.WithoutTitles {
 		untitle(records)
 	}
@@ -697,6 +718,23 @@ func (run *queuedRun) finish(ctx context.Context, cancelled bool, user auth.Auth
 			laravel.Report(req, err)
 		}
 	}
+
+	return nil
+}
+
+// offerFile has the notification of the run offer the file that it made, if any. The run on a selection that makes one
+// is a single job's.
+func (p *panel) offerFile(ctx context.Context, run *queuedRun, notification *Notification) error {
+	outcomes, _, err := cache.Get[queuedOutcomes](ctx, run.outcomeKey(0))
+	if err != nil || outcomes.File == nil {
+		return err
+	}
+	offer, err := outcomes.File.action(ctx, p)
+	if err != nil {
+		return err
+	}
+	// The toast of the action's own result holds its actions in words.
+	notification.toast.Actions = append(notification.toast.Actions, offer.action)
 
 	return nil
 }
@@ -1042,6 +1080,7 @@ func (p *panel) shareQueuedRuns(r *web.Request, props inertia.Props, user auth.A
 // The router takes /queued-runs/{run} and /{tenant}/database-notifications as equally specific.
 func (p *panel) queuedRunRoutes(route *routing.Router) {
 	route.Delete("/queued-runs/{run}", p.cancelQueuedRun).Name("queued-runs.destroy")
+	route.Post("/queued-runs/files", p.openKeptFile).Name("queued-runs.files")
 }
 
 func (p *panel) cancelQueuedRun(r *web.Request) *web.Response {
