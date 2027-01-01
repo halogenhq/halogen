@@ -16,7 +16,6 @@ use halogen::testing::prelude::*;
 use halogen::testing::{ImportMapping, ImportOutcome, assert_security_event};
 use halogen::{Notification, Status};
 use laravel::db::DatabaseError;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -100,7 +99,7 @@ static WAITED: AtomicBool = AtomicBool::new(false);
 fn with_sheet_tags() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<SheetTagResource>()

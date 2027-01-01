@@ -51,7 +51,6 @@ use std::time::Instant;
 
 use app::models::User;
 use halogen::PolicyAbility;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 
 use crate::plans::Planner;
@@ -130,7 +129,7 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
             ("QUEUE_CONNECTION", "sync"),
         ])
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().authorize_with(count_policy_call));
             providers.add(app::write::panel());
         })

@@ -11,7 +11,6 @@ use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::{Access, policy};
-use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::model::create;
 use laravel::storage;
@@ -121,7 +120,7 @@ impl Action for Announce {
 fn with_press_kits() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<PressKitResource>());
             providers.add(app::write::panel());
         })

@@ -12,7 +12,6 @@ use halogen::table::{Group, SelectFilter, Table, TextColumn};
 use halogen::testing::Reply;
 use halogen::testing::prelude::*;
 use laravel::db::Builder;
-use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -75,7 +74,7 @@ impl halogen::ResourceHooks for BlindPostResource {
 fn with_blind_posts() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<BlindPostResource>());
             providers.add(app::write::panel());
         })

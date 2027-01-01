@@ -16,4 +16,4 @@ pub mod stores;
 pub mod testing;
 pub mod write;
 
-pub use app::{configure, create};
+pub use app::{configure, create, providers};

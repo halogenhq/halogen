@@ -11,7 +11,6 @@ use halogen::table::{Tab, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Badge, ResourceHooks};
 use laravel::db::QueryError;
-use laravel::foundation::Providers;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -80,7 +79,7 @@ impl ResourceHooks for CountedDispatchResource {
 fn with_counts() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<CountedSectionResource>()

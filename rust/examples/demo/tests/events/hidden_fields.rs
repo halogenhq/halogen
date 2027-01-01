@@ -16,7 +16,6 @@ use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, Lens, Panel, PanelColumn};
 use laravel::auth::Access;
 use laravel::db::Builder;
-use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -373,7 +372,7 @@ impl halogen::ResourceHooks for OpenHouseResource {
 fn serving(panel: Panel<User>) -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(panel);
             providers.add(app::write::panel());
         })

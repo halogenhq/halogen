@@ -6,7 +6,6 @@ use std::sync::Mutex;
 use app::models::{Comment, CommentStatus, Role, User};
 use halogen::PolicyAbility;
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -167,7 +166,7 @@ async fn refuse_neighbours(_user: &User, ability: PolicyAbility) -> laravel::Res
 fn refusing_neighbours() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().authorize_with(refuse_neighbours));
             providers.add(app::write::panel());
         })
