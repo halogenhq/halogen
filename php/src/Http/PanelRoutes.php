@@ -94,6 +94,7 @@ use Halogen\Http\Middleware\EndRefusedImpersonation;
 use Halogen\Http\Middleware\HandlePanelRequests;
 use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
+use Halogen\Http\Middleware\NameImpersonator;
 use Halogen\Http\Middleware\PreventRequestForgery;
 use Halogen\Http\Middleware\RedirectMember;
 use Halogen\Http\Middleware\RefuseCutForm;
@@ -145,6 +146,8 @@ final readonly class PanelRoutes
         AuthenticateSession::class,
         EndRefusedImpersonation::class,
         EndIdleLogin::class,
+        // Around the answer to a refusal, which the activity log keeps.
+        NameImpersonator::class,
         UseLocale::class,
         KeepPageOfEndedSession::class,
         // Outside the checks after it, whose refusals it answers.

@@ -1106,6 +1106,7 @@ mod tests {
             keys: versioned.keys()[200..].to_vec(),
             versions: [("240".to_owned(), read("b"))].into(),
             chunk: usize::MAX,
+            records: 250,
             ..versioned.clone()
         };
         assert_eq!(

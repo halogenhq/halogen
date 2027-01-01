@@ -13,8 +13,8 @@ use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
 use super::files::makes_file;
 use super::run::{
-    ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, throttle,
-    validated, validated_with_files,
+    ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, requires_file,
+    throttle, validated, validated_with_files,
 };
 use super::uploads::Taking;
 use super::url::{ResourceUrlAction, UserUrlFn};
@@ -282,6 +282,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             )),
             None => Ok(None),
         }
+    }
+
+    /// Whether its modal requires a file, which only the panel's pages upload.
+    pub(crate) async fn requires_file(&self, user: &U) -> laravel::Result<bool> {
+        requires_file(self.form.as_ref(), user).await
     }
 
     #[cfg(feature = "dev-mcp")]

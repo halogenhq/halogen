@@ -5,6 +5,7 @@ import {
     directionOf,
     followDownloads,
     followElementVisits,
+    followGateway,
     followPage,
     followSession,
     followVersion,
@@ -58,6 +59,7 @@ trackVisits();
 followPage();
 followSession({ show: toast, dismiss: dismissToast });
 followVersion(toast);
+followGateway();
 followDownloads();
 followElementVisits();
 router.on('navigate', followLocale);

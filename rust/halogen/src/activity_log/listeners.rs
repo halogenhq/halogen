@@ -18,9 +18,9 @@ use crate::events::{
     AccessTokenCreated, AccessTokenRevoked, AccountDeleted, ActionChange, ActionRan, AiClientAuthorized,
     AiClientRevoked, AiScopeElevated, AuthorizationDenied, BulkActionRan, EmailChangeRequested, EmailChangeReverted,
     EmailChanged, ExportDownloaded, FieldChange, FilesNotDeleted, ImpersonationStarted, ImpersonationStopped,
-    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, LoggedOutForInactivity, Origin, OtherDevicesLoggedOut,
-    PageActionRan, PageSaved, PanelActionRan, PasswordChanged, PasswordReset, RecordCreated, RecordDeleted,
-    RecordUpdated, RecoveryCodesRegenerated, ResourceActionRan, SecondFactorChanged,
+    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, LoggedOutForInactivity, LoginExpired, Origin,
+    OtherDevicesLoggedOut, PageActionRan, PageSaved, PanelActionRan, PasswordChanged, PasswordReset, RecordCreated,
+    RecordDeleted, RecordUpdated, RecoveryCodesRegenerated, ResourceActionRan, SecondFactorChanged, SecondFactorFailed,
 };
 use crate::panel::{AnyPanel, RowsPlace};
 use crate::schema::BuiltinActionName;
@@ -159,12 +159,15 @@ pub(crate) fn listen<U: PanelUser>(
     }
 
     macro_rules! security {
-        ($($event:ty => |$e:ident| $name:expr, $resource:expr, $origin:expr, $details:expr;)*) => {
+        ($($event:ty => |$e:ident| $name:expr, $resource:expr, $details:expr $(, unless $left_out:expr)?;)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen(move |$e: Event<$event>| {
                     let log = Arc::clone(&log);
                     async move {
+                        $(if $left_out {
+                            return Ok(());
+                        })?
                         let path: Option<String> = $resource;
                         let resource = path.map(|path| log.names.name(&path));
                         if !log.records(&$e.panel, resource.as_deref()) || $e.actor.is_null() {
@@ -172,7 +175,7 @@ pub(crate) fn listen<U: PanelUser>(
                         }
                         let activity = NewActivity {
                             user: $e.actor.clone(),
-                            origin: $origin,
+                            origin: Origin::current(),
                             panel: log.place.key().to_owned(),
                             resource,
                             record_key: None,
@@ -190,41 +193,44 @@ pub(crate) fn listen<U: PanelUser>(
         };
     }
     security! {
-        LoggedIn => |event| "logged_in", None, Origin::Panel, [detail("ip", json!(event.ip))];
-        LoggedOut => |event| "logged_out", None, Origin::Panel, [];
-        LoggedOutForInactivity => |event| "logged_out_for_inactivity", None, Origin::Panel,
+        LoggedIn => |event| "logged_in", None, [detail("ip", json!(event.ip))];
+        LoggedOut => |event| "logged_out", None, [];
+        LoggedOutForInactivity => |event| "logged_out_for_inactivity", None,
             [detail("ip", json!(event.ip))];
-        PasswordReset => |event| "password_reset", None, Origin::Panel, [detail("ip", json!(event.ip))];
-        PasswordChanged => |event| "password_changed", None, Origin::Panel, [detail("ip", json!(event.ip))];
-        OtherDevicesLoggedOut => |event| "other_devices_logged_out", None, Origin::Panel,
+        LoginExpired => |event| "login_expired", None, [detail("ip", json!(event.ip))];
+        PasswordReset => |event| "password_reset", None, [detail("ip", json!(event.ip))];
+        PasswordChanged => |event| "password_changed", None, [detail("ip", json!(event.ip))];
+        OtherDevicesLoggedOut => |event| "other_devices_logged_out", None,
             [detail("ip", json!(event.ip))];
-        SecondFactorChanged => |event| factor_changed(&event), None, Origin::Panel, factor_details(&event);
-        RecoveryCodesRegenerated => |event| "recovery_codes_regenerated", None, Origin::Panel,
+        SecondFactorFailed => |event| "second_factor_failed", None,
+            [factor(&event.factor), vec![detail("ip", json!(event.ip))]].concat(), unless event.repeated;
+        SecondFactorChanged => |event| factor_changed(&event), None, factor_details(&event);
+        RecoveryCodesRegenerated => |event| "recovery_codes_regenerated", None,
             [detail("ip", json!(event.ip))];
-        EmailChangeRequested => |event| "email_change_requested", None, Origin::Panel, address(event.ip.as_deref());
-        EmailChanged => |event| "email_changed", None, Origin::Panel, [detail("ip", json!(event.ip))];
-        EmailChangeReverted => |event| "email_change_reverted", None, Origin::Panel, [detail("ip", json!(event.ip))];
-        ImpersonationStarted => |event| "impersonation_started", None, Origin::Panel,
+        EmailChangeRequested => |event| "email_change_requested", None, address(event.ip.as_deref());
+        EmailChanged => |event| "email_changed", None, [detail("ip", json!(event.ip))];
+        EmailChangeReverted => |event| "email_change_reverted", None, [detail("ip", json!(event.ip))];
+        ImpersonationStarted => |event| "impersonation_started", None,
             [detail("account", json!(key_text(&event.impersonated))), detail("ip", json!(event.ip))];
-        ImpersonationStopped => |event| "impersonation_stopped", None, Origin::Panel,
+        ImpersonationStopped => |event| "impersonation_stopped", None,
             [detail("account", json!(key_text(&event.impersonated))), detail("ip", json!(event.ip))];
-        AccessTokenCreated => |event| "access_token_created", None, Origin::Panel,
+        AccessTokenCreated => |event| "access_token_created", None,
             [vec![detail("token", json!(event.name)), detail("scopes", json!(event.grant.to_string()))], address(event.ip.as_deref())].concat();
-        AccessTokenRevoked => |event| "access_token_revoked", None, Origin::Panel,
+        AccessTokenRevoked => |event| "access_token_revoked", None,
             [vec![detail("token", json!(event.name))], another(&event.actor, &event.user), address(event.ip.as_deref())].concat();
-        AiClientAuthorized => |event| "ai_client_authorized", None, Origin::Panel,
+        AiClientAuthorized => |event| "ai_client_authorized", None,
             [client(&event.name, &event.client), vec![detail("scopes", json!(event.grant.to_string()))], issuer(event.issuer.as_deref()), address(event.ip.as_deref())].concat();
-        AiClientRevoked => |event| "ai_client_revoked", None, Origin::Panel,
+        AiClientRevoked => |event| "ai_client_revoked", None,
             [client(&event.name, &event.client), another(&event.actor, &event.user), address(event.ip.as_deref())].concat();
-        AiScopeElevated => |event| "ai_scope_elevated", None, Origin::Panel,
+        AiScopeElevated => |event| "ai_scope_elevated", None,
             [client(&event.name, &event.client), vec![detail("scopes", json!(event.added.to_string()))], address(event.ip.as_deref())].concat();
-        AuthorizationDenied => |event| "authorization_denied", None, event.origin.clone(),
+        AuthorizationDenied => |event| "authorization_denied", None,
             [detail("method", json!(event.method)), detail("path", json!(event.path))];
-        ExportDownloaded => |event| "export_downloaded", Some(event.resource.clone()), Origin::current(),
+        ExportDownloaded => |event| "export_downloaded", Some(event.resource.clone()),
             [detail("file", json!(event.file))];
-        ImportStarted => |event| "import_started", Some(event.resource.clone()), Origin::current(),
+        ImportStarted => |event| "import_started", Some(event.resource.clone()),
             [detail("rows", json!(event.rows))];
-        ImportEnded => |event| ended(event.end), Some(event.resource.clone()), Origin::current(),
+        ImportEnded => |event| ended(event.end), Some(event.resource.clone()),
             [detail("written", json!(event.written)), detail("refused", json!(event.refused))];
     }
 
@@ -237,7 +243,7 @@ pub(crate) fn listen<U: PanelUser>(
             }
             let activity = NewActivity {
                 user: event.actor.clone(),
-                origin: Origin::Panel,
+                origin: Origin::current(),
                 panel: log.place.key().to_owned(),
                 resource: None,
                 record_key: None,
@@ -276,6 +282,14 @@ fn factor_changed(event: &SecondFactorChanged) -> &'static str {
 fn factor_details(event: &SecondFactorChanged) -> Vec<FieldChange> {
     let factor = (event.factor != "passkey").then(|| detail("factor", json!(event.factor)));
     factor.into_iter().chain([detail("ip", json!(event.ip))]).collect()
+}
+
+// A wrong answer may be to a factor that the user hasn't turned on.
+fn factor(id: &str) -> Vec<FieldChange> {
+    (!id.is_empty())
+        .then(|| detail("factor", json!(id)))
+        .into_iter()
+        .collect()
 }
 
 fn address(ip: Option<&str>) -> Vec<FieldChange> {

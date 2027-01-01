@@ -293,6 +293,15 @@ describe('a file that a component uploads', function () {
         expect(Storage::disk('public')->allFiles('prints'))->toBe(['prints/harbour.png'])->and(Storage::disk('local')->allFiles())->toHaveCount(1)
             ->and(fn () => Upload::take($token))->toThrow(LogicException::class, 'no such action runs here');
     });
+
+    it('comes through the pages alone, so no program runs the action', function () {
+        [, $editor, $article] = gazette();
+        $token = WireTestCase::token($editor, 'gazette');
+        foreach ([[], ['print' => 'a-token', 'sealed' => false]] as $input) {
+            WireTestCase::wire($token, 'POST', '/gazette/forge/api/articles/actions/file-print', ['selection' => ['keys' => [$article->id]], 'input' => $input])
+                ->assertStatus(406);
+        }
+    });
 });
 
 it('imports what the class reads from a cell', function () {

@@ -12,6 +12,7 @@ const style = computed(() => ({ height: panel.brandLogoHeight ?? '1.5rem' }));
         :src="panel.brandLogo ?? undefined"
         :alt="panel.brandName"
         :style="style"
+        :data-halogen-brand-logo="panel.darkModeBrandLogo ? 'light' : undefined"
         :class="cn('w-auto', panel.darkModeBrandLogo && 'dark:hidden', className)"
     />
     <img
@@ -19,6 +20,7 @@ const style = computed(() => ({ height: panel.brandLogoHeight ?? '1.5rem' }));
         :src="panel.darkModeBrandLogo"
         :alt="panel.brandName"
         :style="style"
+        data-halogen-brand-logo="dark"
         :class="cn('hidden w-auto dark:block', className)"
     />
 </template>

@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	failedKey   = "halogen.multi_factor_challenge_failed"
 	passedKey   = "halogen.multi_factor_challenge_passed"
 	pendingKey  = "halogen.multi_factor_challenge"
 	preparedKey = "halogen.multi_factor_prepared"
@@ -59,7 +60,7 @@ func Pass(r *web.Request, user auth.Authenticatable) {
 
 // Forget clears the state of a second step that is under way.
 func Forget(r *web.Request) {
-	r.Session().Forget(pendingKey, preparedKey, setupKey)
+	r.Session().Forget(pendingKey, preparedKey, failedKey, setupKey)
 }
 
 // ForgetPassed clears the second step's state as a user of user's type logs
@@ -96,8 +97,20 @@ func markPrepared(r *web.Request, user auth.Authenticatable, id string, codeSent
 	r.Session().Put(preparedKey, factors)
 }
 
+// NoteFailed notes that the panel refused an answer to user's challenge, and
+// reports whether it had refused one before.
+func NoteFailed(r *web.Request, user auth.Authenticatable) bool {
+	mark := accountsession.Mark(r, user)
+	failed, _ := r.Session().Value[string](failedKey)
+	r.Session().Put(failedKey, mark)
+
+	return failed == mark
+}
+
 // Begin remembers a passed password without logging the user in.
 func Begin(r *web.Request, panel string, user auth.Authenticatable, remember bool) error {
+	r.Session().Forget(failedKey)
+
 	return store(r, pendingKey, pending{ID: user.AuthIdentifier(), Panel: panel, Password: user.AuthPassword(), Remember: remember})
 }
 

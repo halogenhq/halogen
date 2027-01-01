@@ -808,6 +808,14 @@ export function runShell({ mount }: ShellOptions): void {
             expect([state(item('Categories')), state(item('Articles'))]).toEqual(['active', 'inactive']);
             await click(await toggle());
             expect(state(sidebar)).toBe('collapsed');
+            await show({ brandLogo: '/logo.svg', darkModeBrandLogo: '/logo-dark.svg' });
+            const logos = [...(await get('complementary', 'Sidebar')).querySelectorAll('[data-halogen-brand-logo]')];
+            expect(
+                logos.map((logo) => [logo.getAttribute('data-halogen-brand-logo'), logo.getAttribute('src')]),
+            ).toEqual([
+                ['light', '/logo.svg'],
+                ['dark', '/logo-dark.svg'],
+            ]);
         });
 
         describe('has a sheet of its shortcuts, which', () => {

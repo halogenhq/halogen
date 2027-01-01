@@ -441,6 +441,32 @@ export const withPage = (html: string, change: (json: string) => string) =>
         (_, open: string, json: string, close: string) => open + change(json).replaceAll('<', '\\u003c') + close,
     );
 
+type Props = Record<string, unknown>;
+
+/** Changes the props of each page and partial reload that the panel answers. */
+export async function changeProps(page: Page, change: (props: Props) => void) {
+    // Chrome lets no document that Playwright answers reach the loopback address, where Pusher's connection to Reverb goes,
+    // so a socket that answers nothing stands in for it.
+    await page.routeWebSocket(
+        (url) => url.pathname.startsWith('/app/'),
+        () => {},
+    );
+    await page.route(
+        ({ pathname }) => pathname.startsWith('/admin/forge'),
+        async (route) => {
+            const response = await route.fetch();
+            const text = await response.text();
+            const changed = (json: string) => {
+                const answer = JSON.parse(json) as { props: Props };
+                change(answer.props);
+                return JSON.stringify(answer);
+            };
+            if (response.headers()['x-inertia']) return route.fulfill({ response, body: changed(text) });
+            return route.fulfill({ response, body: withPage(text, changed) });
+        },
+    );
+}
+
 /** Fills the login form with `email` and `password` and sends it, without waiting for where it leads. */
 export async function submitLogin(page: Page, email: string, password = 'password') {
     await page.goto('/admin/login');

@@ -210,7 +210,7 @@ An app gets the error `confirmation_unavailable` in these cases:
 - It can only open a page, and the panel has none for this change.
 - It uses a version of MCP older than `2026-07-28`.
 
-A few actions can't run from an app at all. An action that asks for the user's [password](../actions/modals.md) gives `password_confirmation_required`, and one that returns a download without running on the queue gives `unsupported`. Run those in the panel.
+A few actions can't run from an app at all. An action that asks for the user's [password](../actions/modals.md) gives `password_confirmation_required`. One that needs a file, or that returns a download without running on the queue, gives `unsupported`. Run those in the panel.
 
 ### Following a long action
 

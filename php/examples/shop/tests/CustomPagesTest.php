@@ -26,14 +26,17 @@ use Docs\CustomPages\Widgets;
 use Docs\Policies\OrderPolicy;
 use Halogen\AssetModule;
 use Halogen\PanelPage;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia;
 use Tests\ServesPanel;
 
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 /** @param class-string<PanelPage> $page */
@@ -180,4 +183,15 @@ it('reads how far back the list goes from the address', function () {
     $numbers = fn (string $query): array => array_column(get("/admin/scan-to-ship{$query}")->assertOk()->inertiaProps('props.shipped'), 'number');
 
     expect($numbers(''))->not->toContain($order->number)->and($numbers('?hours=24'))->toContain($order->number);
+});
+
+it('opens a page of HTML beside the panel for who logged in to the panel', function () {
+    ServesPanel::serve(ServesPanel::panel());
+    Route::middleware('web')->group(base_path('docs/routes/web.php'));
+    Authenticate::redirectUsing(fn (): string => route('halogen.admin.login'));
+    $staff = member(Role::Staff);
+
+    get('/packing-board')->assertRedirect('/admin/login');
+    post('/admin/login', ['email' => $staff->email, 'password' => 'password'])->assertRedirect();
+    get('/packing-board')->assertOk()->assertSee('Packing board')->assertHeaderMissing('Content-Security-Policy');
 });

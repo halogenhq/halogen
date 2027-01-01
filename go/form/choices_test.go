@@ -662,25 +662,64 @@ func TestMarkdownFromACatalogRendersInEachRequestAsSafely(t *testing.T) {
 }
 
 func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
-	bound := mustBindIssue(t, func(i *issue) *form.Form {
-		return form.New(form.NewRichEditor(&i.Slug).MergeTags(form.Option("channel", i18n.LabelOf("Email")), form.Option("first_name", "First name")))
-	})
-	tags := func(components []schema.Component) []schema.MergeTag {
-		var tags []schema.MergeTag
-		if err := json.Unmarshal(components[0].Props["mergeTags"], &tags); err != nil {
+	offered := []form.SelectOption{form.Option("channel", i18n.LabelOf("Email")), form.Option("first_name", "First name")}
+	for name, build := range map[string]func(i *issue) *form.Form{
+		"rich editor": func(i *issue) *form.Form { return form.New(form.NewRichEditor(&i.Slug).MergeTags(offered...)) },
+		"text input":  func(i *issue) *form.Form { return form.New(form.NewTextInput(&i.Slug).MergeTags(offered...)) },
+	} {
+		bound := mustBindIssue(t, build)
+		tags := func(components []schema.Component) []schema.MergeTag {
+			var tags []schema.MergeTag
+			if err := json.Unmarshal(components[0].Props["mergeTags"], &tags); err != nil {
+				t.Fatal(err)
+			}
+			return tags
+		}
+		if got, want := tags(bound.Schema.Components), []schema.MergeTag{{Name: "channel", Label: "Email"}, {Name: "first_name", Label: "First name"}}; !slices.Equal(got, want) {
+			t.Errorf("the merge tags of the %s at boot are %+v, not %+v", name, got, want)
+		}
+		adjusted, err := bind.Adjust(channels.In(t, "vi"), bound.Adjustments, bound.Schema)
+		if err != nil {
 			t.Fatal(err)
 		}
-		return tags
+		if got, want := tags(adjusted.Components), []schema.MergeTag{{Name: "channel", Label: "Thư điện tử"}, {Name: "first_name", Label: "First name"}}; !slices.Equal(got, want) {
+			t.Errorf("the merge tags of the %s in vi are %+v, not %+v", name, got, want)
+		}
 	}
-	if got, want := tags(bound.Schema.Components), []schema.MergeTag{{Name: "channel", Label: "Email"}, {Name: "first_name", Label: "First name"}}; !slices.Equal(got, want) {
-		t.Errorf("the merge tags at boot are %+v, not %+v", got, want)
+}
+
+func TestATextInputRefusesAMergeTagThatItDoesNotOffer(t *testing.T) {
+	input := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewTextInput(&i.Slug).MergeTags(form.Option("first_name", "First name")))
+	}).Inputs[0]
+	for text, want := range map[string][]string{
+		"Hi {{ first_name }}, {{first_name}}": nil,
+		"Braces {{ }} and { old }":            nil,
+		"Hi {{first_name}}, {{old}}":          {"The value field doesn't take the merge tag {{ old }}."},
+	} {
+		if got := messages(t, input, text); !slices.Equal(got, want) {
+			t.Errorf("%s: the input answers %v, not %v", text, got, want)
+		}
 	}
-	adjusted, err := bind.Adjust(channels.In(t, "vi"), bound.Adjustments, bound.Schema)
-	if err != nil {
-		t.Fatal(err)
+}
+
+func TestMergeTagsThatAnInputCannotHoldFailTheBoot(t *testing.T) {
+	type contact struct {
+		ID     int64  `json:"id"`
+		Serial int64  `json:"serial"`
+		Email  string `json:"email"`
 	}
-	if got, want := tags(adjusted.Components), []schema.MergeTag{{Name: "channel", Label: "Thư điện tử"}, {Name: "first_name", Label: "First name"}}; !slices.Equal(got, want) {
-		t.Errorf("the merge tags in vi are %+v, not %+v", got, want)
+	firstName, unnamed := form.Option("first_name", "First name"), form.Option("", "First name")
+	for want, build := range map[string]func(c *contact) form.Component{
+		"the serial field is a number, which MergeTags can't fill":      func(c *contact) form.Component { return form.NewTextInput(&c.Serial).MergeTags(firstName) },
+		"the email field takes an email address, which no merge tag is": func(c *contact) form.Component { return form.NewTextInput(&c.Email).Email().MergeTags(firstName) },
+		"the email field has a merge tag without a name":                func(c *contact) form.Component { return form.NewTextInput(&c.Email).MergeTags(unnamed) },
+	} {
+		probe, c := bind.NewProbe[contact]()
+		_, err := form.New(build(c)).BindForm(probe)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the merge tags boot with %v, not %q", err, want)
+		}
 	}
 }
 

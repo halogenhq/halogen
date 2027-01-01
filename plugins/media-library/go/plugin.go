@@ -58,12 +58,13 @@ var bundle, _ = fs.Sub(dist, "dist")
 // field's element and the Media page. Its setters hold
 // what an application decides in code for one panel.
 type Plugin[U MediaUser] struct {
-	cluster       *halogen.Cluster
-	group         *i18n.Label
-	label         *i18n.Label
-	preview       string
-	acrossTenants bool
-	panel         *halogen.Panel[U]
+	cluster          *halogen.Cluster
+	group            *i18n.Label
+	label            *i18n.Label
+	preview          string
+	withoutMediaPage bool
+	acrossTenants    bool
+	panel            *halogen.Panel[U]
 }
 
 // New returns the plugin, which a panel lists with Plugins.
@@ -99,6 +100,15 @@ func (p *Plugin[U]) NavigationLabel[T i18n.Words](label T) *Plugin[U] {
 // exists, in place of the original.
 func (p *Plugin[U]) Preview(conversion string) *Plugin[U] {
 	p.preview = conversion
+
+	return p
+}
+
+// WithoutMediaPage keeps the field, the image column and the entry alone, as
+// for a panel whose users see only their own records' media. A field with
+// ExistingMedia then offers no files, which are the page's.
+func (p *Plugin[U]) WithoutMediaPage() *Plugin[U] {
+	p.withoutMediaPage = true
 
 	return p
 }
@@ -145,15 +155,18 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		Components(mediaUploadComponent).
 		Stylesheets("media-library.css").
 		Schema(1)
-	panel.AssetModules(module).Resources(mediaResource[U](p))
+	panel.AssetModules(module)
+	if !p.withoutMediaPage {
+		panel.Resources(mediaResource[U](p))
+	}
 }
 
 // Boot refuses the Media page in a panel with tenants unless AcrossTenants
 // lets it list every tenant's media: Spatie's media table keeps no tenant,
 // so the page would show one tenant's media to another's staff.
 func (p *Plugin[U]) Boot(_ *laravel.Registrar, panel halogen.PanelInfo) error {
-	if panel.HasTenancy() && !p.acrossTenants {
-		return errors.New("the panel has tenants, and the Media page lists every tenant's media, since Spatie's media table keeps no tenant: call AcrossTenants on the plugin where whoever sees the page may see them all, or leave it off this panel")
+	if panel.HasTenancy() && !p.withoutMediaPage && !p.acrossTenants {
+		return errors.New("the panel has tenants, and the Media page lists every tenant's media, since Spatie's media table keeps no tenant: call AcrossTenants on the plugin where whoever sees the page may see them all, or WithoutMediaPage")
 	}
 
 	return nil

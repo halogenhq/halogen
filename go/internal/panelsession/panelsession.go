@@ -215,13 +215,13 @@ func (m Ended) Handle(r *web.Request, next web.Next) *web.Response {
 type idleLogoutKey struct{}
 
 // WithIdleLogout marks ctx as that of a request which came too late for its
-// idle login.
+// login.
 func WithIdleLogout(ctx context.Context) context.Context {
 	return context.WithValue(ctx, idleLogoutKey{}, true)
 }
 
 // Unauthenticated is the 401 of a request whose page stays, with the reason
-// where the login was idle for too long.
+// where a limit of the panel ended the login.
 func Unauthenticated(ctx context.Context) *web.Response {
 	message := map[string]string{"message": "Unauthenticated."}
 	if ctx.Value(idleLogoutKey{}) != nil {

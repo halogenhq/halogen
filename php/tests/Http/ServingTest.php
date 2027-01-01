@@ -22,8 +22,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 
@@ -115,6 +117,25 @@ it('speaks English in a language without messages, which the doctor names', func
     expect(array_values(array_filter(array_map(fn (Finding $finding): string => $finding->text, $report['findings'] ?? []), fn (string $text): bool => str_contains($text, 'no messages'))))->toBe([
         "The panel's locale [de] has no messages: add them to `lang/de.json` with `halogen:lang de`, or with `translations('de', ...)`.",
         "The panel's locale [pt-BR] has no messages: add them to `lang/pt_BR.json` with `halogen:lang pt_BR`, or with `translations('pt-BR', ...)`.",
+    ]);
+});
+
+it('names a translation that lost a placeholder in the doctor', function () {
+    $path = Storage::fake('local')->path('es.json');
+    File::put($path, (string) json_encode([
+        'layout.back' => 'Volver a :titulo',
+        'layout.environment' => 'Entorno: :name',
+        'controls.results.one' => 'Un resultado',
+        'controls.results.many' => 'Muchos resultados',
+        'validation.unique' => ':Attribute ya existe.',
+        'validation.attributes.name' => 'nombre',
+    ]));
+    glossary(fn (Panel $panel) => $panel->translations('es', $path));
+
+    $report = array_find(app(Checkup::class)->reports()['panels'], fn (array $report): bool => $report['id'] === 'glossary');
+    expect(array_values(array_filter(array_map(fn (Finding $finding): string => $finding->text, $report['findings'] ?? []), fn (string $text): bool => str_contains($text, 'translation of'))))->toBe([
+        'The [es] translation of ":count results" lacks `:count`: "Muchos resultados".',
+        'The [es] translation of "Back to :title" lacks `:title`: "Volver a :titulo".',
     ]);
 });
 
