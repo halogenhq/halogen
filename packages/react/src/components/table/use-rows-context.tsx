@@ -20,6 +20,7 @@ import {
 } from '@halogenhq/core/action-items';
 import { actionUrl, actionsOf } from '@halogenhq/core/action-run';
 import {
+    forwardToRowLink,
     isRowClick,
     ROW_PROPS,
     rowTint,
@@ -33,7 +34,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type Ref
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { RowActions, RowMenuItems } from '@/components/actions/record-actions';
 import { RenderHook } from '@/components/render-hook';
-import { forwardToRowLink, WithSelected, type RowsContextValue } from '@/components/table/data-table-cells';
+import { WithSelected, type RowsContextValue } from '@/components/table/data-table-cells';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowKeyBindings } from '@/hooks/use-key-bindings';
@@ -281,7 +282,8 @@ export function useRowsContext({
             tint: (record, index, surface) =>
                 rowTint(record, index, { striped: resource.table.striped === true, surface }),
             click: (event, row) => {
-                if (recordClick === 'page' && row.opens === null) return forwardToRowLink(event);
+                if (recordClick === 'page' && row.opens === null)
+                    return forwardToRowLink(event.currentTarget, event.nativeEvent);
                 if (event.type !== 'click' || !isRowClick(event.currentTarget, event) || !row.clicks) return;
                 if (row.opens !== null) columnAction(row, row.opens)?.run(event.currentTarget);
                 else if (recordClick === 'select') selection.toggleRow(row.key);

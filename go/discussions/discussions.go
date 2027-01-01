@@ -35,7 +35,8 @@
 //		table.Timestamp("edited_at").Nullable()
 //		table.Timestamp("deleted_at").Nullable()
 //		table.Timestamp("created_at")
-//		table.Index("panel", "context_type", "context_key", "id")
+//		table.Index("panel", "context_type", "context_key", "id").
+//			Name("halogen_discussion_messages_context_index")
 //		table.Index("parent_id")
 //	})
 package discussions

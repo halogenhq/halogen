@@ -2,6 +2,22 @@
 // nothing, and the infolist that lays them out on a resource's View page.
 // An entry is also a component of a form, beside its fields, and of the
 // form's and the infolist's layouts.
+//
+// The entries and what goes with them, by what they are for:
+//
+//   - Text: [NewTextEntry], [NewComputedTextEntry] for what no column holds, and [NewLoadedTextEntry] for what
+//     another service holds.
+//   - Code, and keys with their values: [NewCodeEntry] and [NewKeyValueEntry].
+//   - Icons, images, colors and files: [NewIconEntry], [NewImageEntry], [NewColorEntry] and [NewFileEntry].
+//   - Progress and trends: [NewProgressEntry], [NewCountProgressEntry], [NewSumProgressEntry], [NewSparklineEntry]
+//     and [NewLoadedSparklineEntry].
+//   - Relations: [NewRelationshipTextEntry], [NewCountTextEntry], [NewExistsTextEntry], [NewSumTextEntry],
+//     [NewAvgTextEntry], [NewMaxTextEntry] and [NewMinTextEntry].
+//   - Lists of items: [NewRepeatableEntry] and [NewRelationshipRepeatableEntry], with [NewTableColumn] for a table.
+//   - Values that a plugin keeps in rows of its own: [NewRelatedTextEntry], [NewRelatedImageEntry] and
+//     [NewRelatedCustomEntry].
+//   - Of the application's own: [NewCustomEntry] and [NewComputedCustomEntry].
+//   - A card of a related record, over the link to it: [NewPeek].
 package entries
 
 import (

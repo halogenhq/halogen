@@ -18,7 +18,7 @@ What is particular to the Rust implementation. The [root guide](../AGENTS.md) ho
 
 | Area | Command |
 |---|---|
-| Format and lints | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres`, `cargo machete . ../plugins`, `cargo deny check` |
+| Format and lints | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react -p halogen-vue -p halogen-svelte --features halogen/search,halogen/testing,laravel-rust/database-postgres`, `cargo machete . ../plugins`, `cargo deny check` |
 | Tests | `cargo test -p halogen --test parity`, `cargo test -p halogen-schema --test contract` for the contract, or any crate's. CI runs them with cargo-nextest. The compile-fail cases expect the errors of the toolchain that `rust-toolchain.toml` pins |
 | The Forge | `DATABASE_URL=postgres://.. cargo test -p halogen-demo --test posts`, one test crate for each area, and `--test conformance` for the HTTP cases. Another engine takes its feature (`--no-default-features --features mysql` or `sqlite`) |
 | A plugin | `cargo test -p halogen-tags`, on SQLite or on `DATABASE_URL` |

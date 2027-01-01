@@ -45,7 +45,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `src/models`, `src/policies` | The records with their enums and factories, and what each role may do |
 | `src/admin/mod.rs` | The staff's panel |
 | `src/admin/resources`, `relation_managers`, `actions`, `pages`, `widgets`, `dashboard.rs` | Its resources, their related tables, actions, pages and dashboards |
-| `src/admin/components`, `blocks.rs` | The Rust half of the application's own field, column, entry and editor block |
+| `src/admin/blocks.rs` | The card that a post shows of a meetup |
 | `src/admin/assistant.rs` | The assistant, its script and its provider |
 | `src/admin/auth`, `profile.rs`, `navigation.rs` | The login page, the profile, and the sidebar's desks and clusters |
 | `src/admin/redirects.rs`, `health.rs`, `backup.rs`, `operations.rs`, `permissions.rs`, `topics.rs`, `photos.rs` | The magazine's side of each plugin |

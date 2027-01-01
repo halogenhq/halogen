@@ -1,6 +1,6 @@
 # P56: The assistant and its screens
 
-- **Status:** in progress: T56.15's three Rust pages keep `roadmap: [P56]` until the commit that marks the phase done, and T56.16's VoiceOver pass, the phase's verification, waits for a person (#883). The security table was read against the code (#878, #880, #881, #882), axe checks each of the assistant's states in the browser suite, and CI measures the budgets. No provider ran live on a real model, by the maintainer's decision of 2026-12-19: there are no paid keys for Anthropic and OpenAI, and no local model host for Ollama
+- **Status:** in progress: every task is done. Left is T56.16's VoiceOver pass, the phase's verification, which a person runs by the script of #883. The security table was read against the code (#878, #880, #881, #882), axe checks each of the assistant's states in the browser suite, and CI measures the budgets. No provider ran live on a real model, by the maintainer's decision of 2026-12-19: there are no paid keys for Anthropic and OpenAI, and no local model host for Ollama
 - **Size:** 18 tasks: seven large, nine medium and two small
 - **Source:** D46, D47, D49 to D51, D53, D55, D60, D62, D68, D75 and D80; the sources that the [design notes](#design-notes) cite, read on 2026-12-17
 - **Milestone:** M6, wave Y6, before P66 and P71 (D80)

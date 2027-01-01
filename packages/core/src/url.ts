@@ -35,6 +35,11 @@ export function isPanelUrl(url: string, panelPath: string): boolean {
     );
 }
 
+// Whether a click on a link asks the browser for a tab, a window or a download, which a visit would take from it.
+export function isBrowserClick(event: Event): boolean {
+    return event instanceof MouseEvent && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
+}
+
 // The path and the query of `url`, without the origin that the application's own URL builds.
 export function pathOf(url: string): string {
     const target = resolveUrl(url);

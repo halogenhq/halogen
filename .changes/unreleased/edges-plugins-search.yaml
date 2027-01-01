@@ -1,0 +1,3 @@
+kind: Fixed
+body: In PHP, the Tags and Media library plugins find a name that starts with an accented capital on SQLite.
+time: 2027-01-01T15:10:00+07:00

@@ -180,7 +180,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | An input that the model doesn't store | "Send confirmation email" on a subscriber, off for a reader who confirmed at a meetup's desk. | [Add inputs the record doesn't store](../../docs/forms/fields.md) |
 | A resource over a record store | Media: the images that writers attach to their articles, files on a disk with no table. A rename follows the image into its articles, and only an image that no article shows can be deleted, which the activity log keeps. An editor's AI client lists them. An editor clearing the library reads what the images that her search finds weigh together. The list and the edit page show each picture to whoever may open it. Cases `lists/media`, `lists/source-summaries`, `media-library.spec.ts`. | [Build a resource over other data](../../docs/resources/custom-data-sources.md) |
 | A form locked for a reason | A sent issue has reached its readers, so its edit page is read-only and a save gets a `409`. | [Customize the Edit page](../../docs/resources/listing-records.md) |
-| The sticky form actions and the save shortcut | The post form is longer than the window, and its Save stays within reach. Every form without a wizard. `form-width.spec.ts`. | [Customize the Edit page](../../docs/resources/listing-records.md) |
+| The sticky form actions and the save shortcut | The post form is longer than the window, and its Save stays within reach. Every form without a wizard. `shell-layers.spec.ts`. | [Customize the Edit page](../../docs/resources/listing-records.md) |
 | Autosave | A closed tab never costs a writer the post they are drafting, and an editor's save in the meantime still asks. `autosave.spec.ts`. | [Customize the Edit page](../../docs/resources/listing-records.md) |
 | A save's own toast | Whoever saves a live post reads that the readers see it at once. | [Customize the Edit page](../../docs/resources/listing-records.md) |
 | The page that follows a create | The community team adds readers one after another, so a create returns to the list. | [Customize the Create page](../../docs/resources/listing-records.md) |
@@ -329,7 +329,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | A section with an icon and an action in its header | An editor publishes from the aside where the post's state shows. | [Section, Fieldset and Group](../../docs/forms/sections.md) |
 | Content beside an aside, once there is room | A writer writes in a column of a readable measure, with when and where the post runs in view. `responsive-grid.spec.ts`. | [Grid, Flex and container sizes](../../docs/forms/layout.md) |
 | A table of contents | An article's and a meetup's forms are long, and their sections are a click away. | [Compose sections, columns and tabs](../../docs/forms/layout.md) |
-| Sections beside their headings, folded, or compact | The settings and the profile read down their headings, with a switch as a row of its card, and writers seldom open "Search engines". `form-layout.spec.ts`. | [Section, Fieldset and Group](../../docs/forms/sections.md) |
+| Sections beside their headings, folded, or compact | The settings and the profile read down their headings, with a switch as a row of its card, and writers seldom open "Search engines". | [Section, Fieldset and Group](../../docs/forms/sections.md) |
 | One section that saves on its own | A changed password saves while the profile's other changes wait. Staff → Security. | [Section, Fieldset and Group](../../docs/forms/sections.md) |
 | A button that saves the form with a field set | A writer finishes a draft and hands it to the editors in one click. Post `stage`, on the create page. Case `writes/save-button`. | [Drafts and publishing](../../docs/resources/drafts-and-publishing.md) |
 | Two columns by the container's width | A writer sets the stage beside the tags, and a phone stacks them. | [Grid, Flex and container sizes](../../docs/forms/layout.md) |
@@ -378,7 +378,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | A toggle, a checkbox and a number in the cell | The front page's pins, a post's comments closed when it draws abuse, and a corrected reading time. Cases `editable-columns/reading-time-of-a-writer` and `editable-columns/stale-cell`. | [Edit records in the table](../../docs/tables/editable-columns.md) |
 | A toggle under a parent record | The editors confirm a slot as each speaker agrees. Case `nested/cell-write`. | [ToggleColumn](../../docs/tables/editable-columns.md) |
 | Columns under one heading | Posts → Publishing: published, its date and its last day. | [Lay out a table on every screen](../../docs/tables/layout.md) |
-| Rows as cards on a grid, with a folded panel | An organiser picks a venue by its photos and opens its map when needed. `list-layout.spec.ts`. | [Lay out a table on every screen](../../docs/tables/layout.md) |
+| Rows as cards on a grid, with a folded panel | An organiser picks a venue by its photos and opens its map when needed. | [Lay out a table on every screen](../../docs/tables/layout.md) |
 
 ## Filters
 
@@ -448,7 +448,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | Infinite scrolling, grouped by day | Moderators read the queue top-down, on a phone too. Case `lists/scroll`. | [Paginate and count](../../docs/tables/searching.md) |
 | Pages by cursor, and pages without a count | A reviewer's queue, which they sort by author, and a writer's posts, whose tabs already count them. Case `lists/cursor`. | [Paginate and count](../../docs/tables/searching.md) |
 | A list that loads after its page | The audience desk sees the header, widgets and filters at once, and its readers right after. `first-paint.spec.ts`. | [Keep large tables fast](../../docs/production/performance.md#large-tables) |
-| A list that the browser holds whole | A handful of sections and a few dozen venues sort and search with no request. The browser also adds up the seats of the venues that a search finds, as the server does for an AI client. Cases `lists/client-side-search` and `lists/client-side-summaries`, `client-side-summaries.spec.ts`. | [Search and sort loaded records in the browser](../../docs/tables/custom-data.md) |
+| A list that the browser holds whole | A handful of sections and a few dozen venues sort and search with no request. The browser also adds up the seats of the venues that a search finds, as the server does for an AI client. Cases `lists/client-side-search` and `lists/client-side-summaries`. | [Search and sort loaded records in the browser](../../docs/tables/custom-data.md) |
 
 ## Rows, selection and the list's look
 

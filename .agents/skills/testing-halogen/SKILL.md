@@ -123,11 +123,11 @@ A corpus file that a language neither builds nor lists fails the run. When a bui
 - The suites of `@halogenhq/conformance` run every scenario in each renderer. A behaviour that a user sees goes there, written once. [references/renderer-scenarios.md](references/renderer-scenarios.md) lists the suites, the helpers and the rules.
 - `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements. `frontend` runs the Redirects plugin's cases on the packed packages, and `nightly.yml` the generated plugin's.
 - A panel's neutral tests use the fixture renderers: `rust/halogen/tests/support/renderer/` and `halogentest.NewFixtureRenderer()`.
-- A renderer's own Vitest tests hold what its framework alone does: a hook, a store, a chunk, a count of renders or a class name. `halogen-frontend` describes their setup.
+- A renderer's own Vitest tests hold what its framework alone does: a hook, a store, a chunk or a count of renders. `halogen-frontend` describes their setup.
 - Query by role, label and text. Use a `data-halogen-*` hook only to test the hook.
 - Wait for lazy chunks before you query: `vi.dynamicImportSettled()` in `act`.
 
-`packages/core/src/tokens.test.ts` holds the tokens to their contrast and target sizes in both themes and densities (D45). When it fails, fix the token.
+`packages/core/src/tokens.test.ts` holds the tokens to their contrast in both themes, and text entries to the 16 pixels under which iOS zooms in. When it fails, fix the token.
 
 ## Before you finish
 

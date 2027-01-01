@@ -16,7 +16,7 @@
 //! # Versions
 //!
 //! Every [`Resource`] and [`Page`] carries [`VERSION`] as `v`. Schema v1 stays open until
-//! Halogen 1.0. Its corpus in `conformance/corpus/v1` pins the wire across both implementations.
+//! Halogen 1.0. Its corpus in `conformance/corpus/v1` pins the wire for every language.
 //! After 1.0, optional additions keep the schema version. Breaking changes increment it,
 //! and renderers must still accept the preceding version.
 //!

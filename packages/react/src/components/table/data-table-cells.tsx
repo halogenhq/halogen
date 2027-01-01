@@ -3,7 +3,6 @@ import type { SelectedRecords } from '@halogenhq/core/action-items';
 import {
     cellUrl,
     isEditableColumn,
-    isRowClick,
     isWithoutClick,
     leadsToRecord,
     recordLinkColumn,
@@ -298,13 +297,6 @@ function CellLink({ url, newTab, children }: { url: string; newTab: boolean; chi
             {children}
         </a>
     );
-}
-
-// The whole row is a pointer's target while assistive technology lists one link (Inclusive Components' redundant
-// click): the press prefetches, and the release follows an Inertia link, as Inertia's `prefetch="click"` does.
-export function forwardToRowLink(event: ReactMouseEvent<HTMLElement>) {
-    if (!isRowClick(event.currentTarget, event)) return;
-    event.currentTarget.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event.nativeEvent));
 }
 
 type RowLinkProps = {

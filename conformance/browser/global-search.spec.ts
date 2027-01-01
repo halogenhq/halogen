@@ -1,6 +1,7 @@
 // The global search in the command palette, opened from the top bar's search field: typing searches the magazine's
 // records, posts first with their author and category, under the pages that match; the open palette with its records
-// passes axe; and the arrow keys and Enter open a post. It searches the seeded posts and changes nothing.
+// passes axe; and the arrow keys and Enter open a post, which a click with Ctrl or Cmd opens in a tab. It searches the
+// seeded posts and changes nothing.
 import type { Page } from '@playwright/test';
 
 import { audit, expect, openDashboard, staff, test } from './support';
@@ -35,6 +36,20 @@ test('the top bar opens the palette, which finds a post by its title, and Enter 
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('React 19 in practice');
+});
+
+test('a click with Ctrl or Cmd opens a result in a tab, and leaves the palette open', async ({ page, context }) => {
+    await page.goto('/admin/forge/posts');
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    await page.keyboard.press('ControlOrMeta+k');
+    await palette(page).getByRole('combobox').fill('React 19');
+    const opened = context.waitForEvent('page');
+    await palette(page)
+        .getByRole('option', { name: /^React 19 in practice/ })
+        .click({ modifiers: ['ControlOrMeta'] });
+    await expect(await opened).toHaveURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+    await expect(palette(page)).toBeVisible();
+    await expect(page).toHaveURL('/admin/forge/posts');
 });
 
 test('the first word typed after the shortcut reaches the palette whole', async ({ page }) => {
