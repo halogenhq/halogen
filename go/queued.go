@@ -723,10 +723,10 @@ func (run *queuedRun) finish(ctx context.Context, cancelled bool, user auth.Auth
 }
 
 // offerFile has the notification of the run offer the file that it made, if any. The run on a selection that makes one
-// is a single job's.
+// is a single job's. A panel without UI has no page to open it on.
 func (p *panel) offerFile(ctx context.Context, run *queuedRun, notification *Notification) error {
 	outcomes, _, err := cache.Get[queuedOutcomes](ctx, run.outcomeKey(0))
-	if err != nil || outcomes.File == nil {
+	if err != nil || outcomes.File == nil || p.withoutUI {
 		return err
 	}
 	offer, err := outcomes.File.action(ctx, p)

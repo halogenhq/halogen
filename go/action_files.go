@@ -1,11 +1,13 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -26,7 +28,7 @@ const (
 )
 
 // A keptFile is the file that a queued run made, on the panel's files disk. Encrypted, it is the token of the
-// notification's action. Run is where it ran.
+// notification's action. Run is where it ran, and its Keys the record that it ran on alone.
 type keptFile struct {
 	Purpose    string    `json:"purpose"`
 	Run        queuedRun `json:"run"`
@@ -39,7 +41,51 @@ type keptFile struct {
 // run has no request to answer with a file, a relation manager's has no route of its own for the link, and a file that
 // opens over the page is read and then downloaded, so the panel keeps those.
 func (pg *resourcePages) waitsForLink(action *bind.Action) bool {
-	return action.Downloads && !isQueued(action) && !action.Openable && pg.manager == nil
+	return action.Downloads && !keepsFile(action, pg.manager != nil)
+}
+
+func keepsFile(action *bind.Action, inManager bool) bool {
+	return action.Downloads && (isQueued(action) || action.Openable || inManager)
+}
+
+// keptFileAction returns the name of an action of the panel whose file the panel keeps, or "" without one.
+func (p *panel) keptFileAction() string {
+	var own, managed []bind.ActionItem
+	for _, r := range p.resources {
+		own = append(own, slices.Concat(r.resolved.actions.bound[:]...)...)
+		if added := p.addedTo(r); added != nil {
+			own = append(own, slices.Concat(added.actions[:]...)...)
+		}
+		for _, entry := range r.managers {
+			for _, inner := range entry.manager.bound {
+				managed = append(managed, slices.Concat(inner.resolved.actions.bound[:]...)...)
+			}
+		}
+	}
+	for _, page := range p.pages {
+		own = append(own, page.boundHeader...)
+	}
+	for _, page := range p.customPages {
+		own = append(own, page.bound...)
+	}
+	for _, dashboard := range p.dashboards {
+		own = append(own, dashboard.boundActions...)
+	}
+
+	return cmp.Or(firstKept(bind.Actions(own), false), firstKept(bind.Actions(managed), true))
+}
+
+func firstKept(actions []*bind.Action, inManager bool) string {
+	for _, action := range actions {
+		if keepsFile(action, inManager) {
+			return action.Schema.Name
+		}
+		if name := firstKept(action.Footers, inManager); name != "" {
+			return name
+		}
+	}
+
+	return ""
 }
 
 // The file lies apart from those of the place's exports, whose own route serves them.
@@ -104,6 +150,9 @@ func (run *queuedRun) keepFile(ctx context.Context, p *panel, result *bind.Resul
 		return nil, err
 	}
 	at := queuedRun{Origin: run.Origin, Parent: run.Parent, ParentKey: run.ParentKey, Nested: run.Nested, Action: run.Action, Kind: run.Kind}
+	if run.Kind == queuedRecord {
+		at.Keys = run.Keys
+	}
 
 	return &keptFile{Purpose: keptFilePurpose, Run: at, File: stored, Name: file.Name, IsOpenable: file.IsOpenable}, nil
 }
@@ -152,8 +201,9 @@ func (p *panel) openKeptFile(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// reachesFile checks the user's access to the place where the run ran. The action itself isn't asked again: a run often
-// leaves its record in a state that the action doesn't take.
+// reachesFile checks the user's access to what the run ran on: the record that they ran it on alone, where the policy has
+// a View, or else the place. The action itself isn't asked again: a run often leaves its record in a state that the
+// action doesn't take, and so does Update, which stands for a View that the policy lacks.
 func (p *panel) reachesFile(r *web.Request, run *queuedRun) error {
 	if run.Kind == queuedPage {
 		_, allows, _, ok := p.headerAction(run.Origin.Resource, run.Action)
@@ -168,8 +218,15 @@ func (p *panel) reachesFile(r *web.Request, run *queuedRun) error {
 	if err != nil || run.Origin.Relation != "" {
 		return err
 	}
+	if policy := pages.resource.policy; run.Kind != queuedRecord || policy.view == nil && policy.guestView == nil {
+		return pages.resource.authorizeViewAny(r)
+	}
+	record, err := pages.resource.find(r, run.Keys[0])
+	if err != nil {
+		return err
+	}
 
-	return pages.resource.authorizeViewAny(r)
+	return pages.resource.authorize(r, schema.RecordAbilityView, record)
 }
 
 var errUndeclaredDownload = errors.New("the action answered with a download: set Downloads in its definition")
