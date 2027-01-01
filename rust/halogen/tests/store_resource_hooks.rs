@@ -424,6 +424,14 @@ impl halogen::StoreHooks for FiledTicketResource {
     fn table(table: Table<Ticket>) -> Table<Ticket> {
         table.columns((TextColumn::new(Ticket::reference),))
     }
+
+    // Support reads what each ticket is about.
+    fn configured_table(table: Table<Ticket>, place: &Place) -> Table<Ticket> {
+        match place {
+            Place::InSupport => table.columns((TextColumn::new(Ticket::reference), TextColumn::new(Ticket::subject))),
+            _ => Self::table(table),
+        }
+    }
 }
 
 /// The tickets that a plugin files where the application's placement says.
@@ -957,7 +965,8 @@ async fn a_registration_in_a_cluster_serves_its_pages_under_the_clusters_path(ap
         .await
         .assert_ok()
         .assert_halogen()
-        .component("Halogen/Resources/Index");
+        .component("Halogen/Resources/Index")
+        .equals("records.data.0.subject", "A missing issue");
     let delete = app
         .post("/admin/support/filed-tickets/T-2/actions/delete")
         .json(json!({}))

@@ -1,0 +1,3 @@
+kind: Added
+body: In Rust, a resource over a record store may give each registration its own table with `configured_table`, as a model's resource does.
+time: 2027-01-01T21:31:10+07:00
