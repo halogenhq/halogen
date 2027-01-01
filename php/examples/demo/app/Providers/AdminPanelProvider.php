@@ -61,7 +61,7 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Table\TextColumn;
 use Halogen\Tags\TagsPlugin;
 use Halogen\ThemeColor;
-use Halogen\Translatable\TranslatableDriver;
+use Halogen\Translatable\Translatable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -126,7 +126,6 @@ final class AdminPanelProvider extends PanelProvider
             // The newsletter goes out in both.
             ->contentLocale('en', 'English')
             ->contentLocale('vi', 'Vietnamese')
-            ->translationDriver(TranslatableDriver::class)
             // A link to a post opens this list and not the archive's, so it comes before what the directory holds.
             ->resources([PostResource::class])
             ->discover(app_path('Admin'))
@@ -212,6 +211,7 @@ final class AdminPanelProvider extends PanelProvider
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
                 Maps::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
+                Translatable::make(),
             ])
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => match (true) {
                 // Only the magazine reads its posts, so it gives the plugin's list their column.
