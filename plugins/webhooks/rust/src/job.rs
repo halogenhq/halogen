@@ -16,7 +16,7 @@ use spatie_laravel_webhook_server::{
 };
 use tokio::time::timeout;
 
-use crate::delivery::Delivery;
+use crate::delivery::{self, Calls, Delivery};
 use crate::endpoint::Endpoint;
 use crate::record;
 use crate::settings;
@@ -36,16 +36,31 @@ impl CallWebhook {
     }
 }
 
-// The call counts its own tries. What fails before the address is called, such as the database, is tried again.
-#[job(name = "halogen.webhooks.call", tries = 4294967295, backoff = 10.seconds())]
+// The call counts its own tries. An error comes from before the address is called, such as from the database.
+#[job(
+    name = "halogen.webhooks.call",
+    tries = 4294967295,
+    max_errors = 5,
+    backoff = [10.seconds(), 1.minutes(), 10.minutes()]
+)]
 impl CallWebhook {
     async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
-        let webhook = self.webhook;
         // A webhook's deliveries go with it, and their calls with them.
-        let Some(endpoint) = endpoint_of(&webhook).await? else {
+        let Some((endpoint, delivery)) = subject_of(&self.webhook).await? else {
             attempt.delete();
             return Ok(());
         };
+        let calls = Calls {
+            tries: self.webhook.tries,
+            is_asked: self.webhook.meta["is_asked"] == true,
+        };
+        if !endpoint.is_active && !calls.is_asked {
+            delivery::settle(delivery.id, delivery::unsent()).await?;
+            attempt.delete();
+            return Ok(());
+        }
+        // The address and the secret may have changed since the last try.
+        let webhook = delivery::call_of(&endpoint, &delivery, calls).prepare()?;
         let hosts = settings::of(endpoint.tenant.as_deref()).await?.private_hosts;
         let application = laravel::config();
         let config = application.section::<Config>();
@@ -99,16 +114,21 @@ impl CallWebhook {
         }
         Ok(())
     }
+
+    async fn failed(self, _error: &laravel::Error) -> laravel::Result<()> {
+        delivery::settle(self.webhook.uuid.parse()?, delivery::unsent()).await
+    }
 }
 
-async fn endpoint_of(webhook: &PreparedWebhook) -> laravel::Result<Option<Endpoint>> {
+async fn subject_of(webhook: &PreparedWebhook) -> laravel::Result<Option<(Endpoint, Delivery)>> {
     let Ok(id) = webhook.uuid.parse::<Uuid>() else {
         return Ok(None);
     };
     let Some(delivery) = Delivery::find(id).await? else {
         return Ok(None);
     };
-    Endpoint::find(delivery.endpoint_id).await
+    let endpoint = Endpoint::find(delivery.endpoint_id).await?;
+    Ok(endpoint.map(|endpoint| (endpoint, delivery)))
 }
 
 async fn call(webhook: &PreparedWebhook, private_hosts: &[String]) -> Result<ResponseData, String> {

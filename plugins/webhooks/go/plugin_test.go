@@ -327,6 +327,65 @@ func TestACallOfADeletedWebhookStops(t *testing.T) {
 	fake.AssertNothingSent()
 }
 
+func TestAWaitingTryTakesTheWebhookAsItIsAndStopsWhenItGoesOff(t *testing.T) {
+	client := newApp(t, panel(plugin()), laraveltest.Queue("database"))
+	ctx := client.Context()
+	fake := answers(client, httpclienttest.Status(500))
+	stored := endpoint(t, ctx, nil, partner, "post.published")
+	call := queuedCall(t, client)
+	client.Attempt(call, queuetest.Number(1)).AssertReleased()
+
+	must(t, model.Update(ctx, &stored, db.Values{"url": partner + "/moved", "secret": crypt.NewEncrypted("another-secret")}))
+	client.Attempt(call, queuetest.Number(2)).AssertReleased()
+	sent := fake.Sent()
+	if sent[1].URL != partner+"/moved" || string(sent[0].Body) != string(sent[1].Body) ||
+		sent[0].Header.Get("Webhook-Id") != sent[1].Header.Get("Webhook-Id") || sent[0].Header.Get("Signature") == sent[1].Header.Get("Signature") {
+		t.Errorf("the calls are %+v", sent)
+	}
+
+	must(t, model.Update(ctx, &stored, db.Values{"is_active": false}))
+	client.Attempt(call, queuetest.Number(3)).AssertDeleted()
+	fake.AssertSentCount(2)
+	if ended := deliveries(t, ctx)[0]; ended.Status != webhooks.DeliveryFailed || ended.Attempts != 2 || ended.FinishedAt == nil {
+		t.Errorf("the delivery is %+v", ended)
+	}
+}
+
+func TestACallThatTheQueueGivesUpOnEndsItsDelivery(t *testing.T) {
+	client := newApp(t, panel(plugin()), laraveltest.Queue("database"))
+	ctx := client.Context()
+	endpoint(t, ctx, nil, partner, "post.published")
+	must(t, queuedCall(t, client).Failed(ctx, errors.New("the worker stopped")))
+	if ended := deliveries(t, ctx)[0]; ended.Status != webhooks.DeliveryFailed || ended.FinishedAt == nil {
+		t.Errorf("the delivery is %+v", ended)
+	}
+}
+
+func TestADeliveryThatIsntQueuedKeepsItsOutcome(t *testing.T) {
+	// The webhook server names a queue connection that isn't there, which refuses each call.
+	client := newApp(t, panel(plugin()), laraveltest.Env(map[string]string{"WEBHOOK_SERVER_CONNECTION": "gone"}))
+	ctx := client.Context()
+	stored := endpoint(t, ctx, nil, partner, "post.published")
+	again := webhooks.Delivery{
+		EndpointID: stored.ID, Event: "post.published", Payload: "{}", Status: webhooks.DeliveryDelivered, CreatedAt: time.Now(), FinishedAt: new(time.Now()),
+	}
+	must(t, model.Create(ctx, &again))
+	browser := client.ActingAs(&ada).From("/admin/webhook-deliveries").Client
+	ran := halogentest.CallAction(browser, "/admin/webhook-deliveries/"+again.ID.String(), "send-again", nil)
+	halogentest.AssertNotified(t, ran, schema.StatusDanger, "It wasn't queued. The log has the error.")
+	if kept, err := model.Find[webhooks.Delivery](ctx, again.ID); err != nil || kept.Status != webhooks.DeliveryDelivered || kept.FinishedAt == nil {
+		t.Errorf("the delivery is %+v, %v", kept, err)
+	}
+
+	record := "/admin/webhooks/" + strconv.FormatInt(stored.ID, 10)
+	ran = halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-test", nil)
+	halogentest.AssertNotified(t, ran, schema.StatusDanger, "The test wasn't queued. The log has the error.")
+	test, err := model.Query[webhooks.Delivery]().WhereEq("event", "ping").First(ctx)
+	if err != nil || test.Status != webhooks.DeliveryFailed || test.Attempts != 0 || test.FinishedAt == nil {
+		t.Errorf("the test is %+v, %v", test, err)
+	}
+}
+
 func TestAPrivateAddressIsNeverCalled(t *testing.T) {
 	client := newApp(t, panel(plugin()))
 	ctx := client.Context()
@@ -463,7 +522,9 @@ func TestATestShowsItsAnswerAndCountsNoFailure(t *testing.T) {
 	client := newApp(t, panel(plugin()))
 	ctx := client.Context()
 	answers(client, httpclienttest.Status(404))
-	record := "/admin/webhooks/" + strconv.FormatInt(endpoint(t, ctx, nil, partner, "post.published").ID, 10)
+	off := endpoint(t, ctx, nil, partner, "post.published")
+	must(t, model.Update(ctx, &off, db.Values{"is_active": false}))
+	record := "/admin/webhooks/" + strconv.FormatInt(off.ID, 10)
 	ran := halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-test", nil)
 	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The test is on its way. Its answer shows below.")
 	if sent := deliveries(t, ctx); len(sent) != 1 || sent[0].Event != "ping" || *sent[0].ResponseStatus != 404 {
@@ -472,6 +533,7 @@ func TestATestShowsItsAnswerAndCountsNoFailure(t *testing.T) {
 	if stored := firstEndpoint(t, ctx); stored.Failures != 0 {
 		t.Errorf("the webhook has %d failures", stored.Failures)
 	}
+	client.ActingAs(&ada).Get("/admin/webhook-deliveries?filter[event]=ping").AssertOK().AssertProp("records.total", 1)
 }
 
 func TestSendAgainKeepsTheBodyAndTheID(t *testing.T) {

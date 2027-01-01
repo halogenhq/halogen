@@ -24,7 +24,7 @@ use laravel::time::{Dates, Timestamp};
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::delivery::{self, DeliveriesRelationManager, Delivery};
+use crate::delivery::{self, Calls, DeliveriesRelationManager, Delivery};
 use crate::event::{self, PING};
 use crate::{WebhookPolicy, Webhooks, WebhooksUser};
 
@@ -407,7 +407,12 @@ impl<U: WebhooksUser> Action for SendTest<U> {
     async fn handle(endpoint: &mut Endpoint, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
         let body = event::body(PING, &serde_json::json!({}))?;
         let delivery = delivery::store(endpoint, PING, &body).await?;
-        Ok(match delivery::queue(endpoint, &delivery, 1).await {
+        let calls = Calls {
+            tries: 1,
+            is_asked: true,
+        };
+        let queued = delivery::queue(endpoint, &delivery, calls, delivery::unsent()).await;
+        Ok(match queued {
             Ok(()) => ActionResult::success(lang::get!("The test is on its way. Its answer shows below.")),
             Err(error) => {
                 laravel::report(error);

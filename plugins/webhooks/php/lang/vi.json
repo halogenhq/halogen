@@ -44,6 +44,7 @@
     "received calls": "lệnh gọi đã nhận",
     "Search by delivery ID": "Tìm theo ID lượt gửi",
     "Search what the calls carry": "Tìm trong nội dung lệnh gọi",
+    "Secret": "Khóa bí mật",
     "Send a test, or wait for one of its events.": "Hãy gửi thử, hoặc chờ một sự kiện của webhook.",
     "Send again": "Gửi lại",
     "Send test": "Gửi thử",

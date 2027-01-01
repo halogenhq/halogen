@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Webhooks;
 
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Dialect;
 use Halogen\Stores\FindsRecords;
 use Halogen\Stores\RecordStore;
 use Halogen\Table\SourcePage;
@@ -81,7 +82,9 @@ final class ReceivedCalls extends RecordStore implements FindsRecords
         $calls->where(function (Builder $places) use ($senders, $search): void {
             foreach ($senders as $sender) {
                 foreach ($sender->searchableAt as $path) {
-                    $places->orWhere(fn (Builder $call): Builder => $call->where('name', $sender->name)->whereLike('payload->'.str_replace('.', '->', $path), "%{$search}%"));
+                    $places->orWhere(function (Builder $call) use ($sender, $path, $search): void {
+                        Dialect::whereContains($call->where('name', $sender->name), 'payload->'.str_replace('.', '->', $path), $search);
+                    });
                 }
             }
         });

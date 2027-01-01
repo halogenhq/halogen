@@ -31,6 +31,6 @@ final class SendTest extends Action
     {
         $delivery = $webhook->deliver(Webhooks::TEST, Delivery::bodyOf(Webhooks::TEST, new stdClass));
 
-        return AfterCommit::tell(fn () => $delivery->queue(1), __('The test is on its way. Its answer shows below.'), __("The test wasn't queued. The log has the error."));
+        return AfterCommit::tell(fn () => $delivery->queue(1, isAsked: true), __('The test is on its way. Its answer shows below.'), __("The test wasn't queued. The log has the error."));
     }
 }

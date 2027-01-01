@@ -10,6 +10,7 @@ use halogen_react::React;
 use halogen_webhooks::spatie_laravel_webhook_client::{
     DatabaseWebhookCallModel, QueuedJob, WebhookCall, WebhookConfig, WebhookProcessor,
 };
+use halogen_webhooks::spatie_laravel_webhook_server::Config as ServerConfig;
 use halogen_webhooks::{
     CallWebhook, ChangeSecret, CheckUser, Delivery, DeliveryAttempt, DeliveryResource, DeliveryStatus, Endpoint,
     EndpointResource, EndpointStatus, ProcessAgain, ReceivedCallResource, SendAgain, SendEvent, SendTest, Sender,
@@ -22,7 +23,7 @@ use laravel::event::{self, Event};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use laravel::http::client::{self, HttpFake};
-use laravel::model::{create, model};
+use laravel::model::{create, model, update};
 use laravel::queue::{self, Queueable, job};
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -180,6 +181,18 @@ fn create_with_a_worker() -> Application {
         .create()
 }
 
+/// The application whose webhook server names a queue connection that isn't there, which refuses each call.
+fn create_with_a_queue_that_is_down() -> Application {
+    configure(panel(webhooks()))
+        .with_config(|config, _| {
+            config.set(ServerConfig {
+                connection: Some("gone".to_owned()),
+                ..ServerConfig::default()
+            });
+        })
+        .create()
+}
+
 fn create_with_two_failures() -> Application {
     configure(panel(webhooks().disable_after(2))).create()
 }
@@ -290,7 +303,7 @@ async fn a_test_of_the_application_asserts_what_it_sends(_app: Application) -> l
 async fn a_webhook_that_is_off_receives_nothing(_app: Application) -> laravel::Result<()> {
     let http = answers(200);
     let partner = endpoint(None, &["post.published"]).await?;
-    laravel::model::update!(Endpoint::query().filter(Endpoint::id.eq(partner.id)) { is_active: false }).await?;
+    update!(Endpoint::query().filter(Endpoint::id.eq(partner.id)) { is_active: false }).await?;
     published(None).dispatch().await?;
     http.assert_nothing_sent();
     assert!(deliveries().await?.is_empty());
@@ -351,6 +364,42 @@ async fn a_call_of_a_deleted_webhook_stops(app: Application) -> laravel::Result<
     partner.delete().await?;
     app.job(call).await.assert_deleted();
     http.assert_nothing_sent();
+    Ok(())
+}
+
+#[laravel::test(app = create_with_a_worker)]
+async fn a_waiting_try_takes_the_webhook_as_it_is_and_stops_when_it_goes_off(app: Application) -> laravel::Result<()> {
+    let http = answers(500);
+    let queue = queue::fake();
+    let mut partner = endpoint(None, &["post.published"]).await?;
+    app.job(SendEvent {
+        event: "post.published".to_owned(),
+        tenant: None,
+        body: "{}".to_owned(),
+    })
+    .await
+    .assert_succeeded();
+    let call: CallWebhook = (*queue.pushed::<CallWebhook>()[0]).clone();
+    app.job(call.clone()).attempt(1).await.assert_released();
+
+    update!(partner {
+        url: "https://partner.example/moved",
+        secret: "another-secret",
+    })
+    .await?;
+    app.job(call.clone()).attempt(2).await.assert_released();
+    let sent = http.sent();
+    assert_eq!(sent[1].url(), "https://partner.example/moved");
+    assert_eq!(sent[0].body(), sent[1].body());
+    assert_eq!(sent[0].header("webhook-id"), sent[1].header("webhook-id"));
+    assert_ne!(sent[0].header("signature"), sent[1].header("signature"));
+
+    update!(partner { is_active: false }).await?;
+    app.job(call).attempt(3).await.assert_deleted();
+    http.assert_sent_count(2);
+    let delivery = deliveries().await?.remove(0);
+    assert_eq!((delivery.status, delivery.attempts), (DeliveryStatus::Failed, 2));
+    assert!(delivery.finished_at.is_some());
     Ok(())
 }
 
@@ -527,7 +576,8 @@ async fn the_secret_shows_to_who_confirms_their_password_alone(app: Application)
 #[laravel::test(app = create)]
 async fn a_test_shows_its_answer_and_counts_no_failure(app: Application) -> laravel::Result<()> {
     let _http = answers(404);
-    let partner = endpoint(None, &["post.published"]).await?;
+    let mut partner = endpoint(None, &["post.published"]).await?;
+    update!(partner { is_active: false }).await?;
     app.halogen::<Member>()
         .call_action::<EndpointResource<Member>, SendTest<Member>>(partner.id, ())
         .acting_as(&ADA)
@@ -539,6 +589,47 @@ async fn a_test_shows_its_answer_and_counts_no_failure(app: Application) -> lara
     let delivery = deliveries().await?.remove(0);
     assert_eq!((delivery.event.as_str(), delivery.response_status), ("ping", Some(404)));
     assert_eq!(Endpoint::query().first_or_fail().await?.failures, 0);
+    app.get("/admin/webhook-deliveries?filter[event]=ping")
+        .acting_as(&BAO)
+        .await
+        .assert_halogen()
+        .equals("records.total", 1);
+    Ok(())
+}
+
+#[laravel::test(app = create_with_a_queue_that_is_down)]
+async fn a_delivery_that_isnt_queued_keeps_its_outcome(app: Application) -> laravel::Result<()> {
+    let partner = endpoint(None, &["post.published"]).await?;
+    let again = create!(Delivery {
+        endpoint_id: partner.id,
+        event: "post.published",
+        payload: "{}",
+        status: DeliveryStatus::Delivered,
+        created_at: laravel::now(),
+        finished_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+    app.halogen::<Member>()
+        .call_action::<DeliveryResource<Member>, SendAgain<Member>>(again.id, ())
+        .acting_as(&ADA)
+        .from("/admin/webhook-deliveries")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "It wasn't queued. The log has the error.");
+    let kept = Delivery::find_or_fail(again.id).await?;
+    assert_eq!(kept.status, DeliveryStatus::Delivered);
+    assert!(kept.finished_at.is_some());
+
+    app.halogen::<Member>()
+        .call_action::<EndpointResource<Member>, SendTest<Member>>(partner.id, ())
+        .acting_as(&ADA)
+        .await;
+    let test = Delivery::query()
+        .filter(Delivery::event.eq("ping"))
+        .first_or_fail()
+        .await?;
+    assert_eq!((test.status, test.attempts), (DeliveryStatus::Failed, 0));
     Ok(())
 }
 

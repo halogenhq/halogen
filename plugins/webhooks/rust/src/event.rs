@@ -9,7 +9,7 @@ use laravel::time::ToSpan;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::delivery::{self, Delivery};
+use crate::delivery::{self, Calls, Delivery};
 use crate::endpoint::Endpoint;
 use crate::settings::{self, Installed};
 
@@ -129,7 +129,8 @@ impl SendEvent {
         })
         .await?;
         for (endpoint, delivery) in &deliveries {
-            if let Err(error) = delivery::queue(endpoint, delivery, tries).await {
+            let calls = Calls { tries, is_asked: false };
+            if let Err(error) = delivery::queue(endpoint, delivery, calls, delivery::unsent()).await {
                 laravel::report(error);
             }
         }

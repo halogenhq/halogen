@@ -24,14 +24,16 @@ mod settings;
 mod testing;
 
 use std::collections::HashSet;
+use std::sync::OnceLock;
 
 use halogen::i18n::Label;
-use halogen::{AnyPanel, Cluster, Panel, PanelId, Placement, Plugin};
+use halogen::{AnyPanel, Cluster, Panel, PanelId, Placement, Plugin, ResourcePage};
 use laravel::auth::Authenticatable;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::hash::PasswordHash;
+use laravel::str::Uuid;
 use laravel::time::{ExactDuration, ToSpan};
 use serde::{Deserialize, Serialize};
 pub use spatie_laravel_webhook_client;
@@ -55,6 +57,8 @@ pub use self::testing::assert_webhook_sent;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
+type DeliveryUrl = fn(&Placement, ResourcePage<'_, Uuid>) -> laravel::Result<String>;
+
 /// The webhooks of the panel, under the sidebar group Webhooks.
 #[derive(Clone)]
 pub struct Webhooks {
@@ -66,6 +70,8 @@ pub struct Webhooks {
     pub(crate) disable_after: Option<u32>,
     retention: ExactDuration,
     across_tenants: bool,
+    // The pages of the deliveries in the panel that added this value.
+    delivery_url: OnceLock<DeliveryUrl>,
 }
 
 impl Default for Webhooks {
@@ -79,6 +85,7 @@ impl Default for Webhooks {
             disable_after: Some(10),
             retention: 30.days().into(),
             across_tenants: false,
+            delivery_url: OnceLock::new(),
         }
     }
 }
@@ -180,6 +187,12 @@ impl Webhooks {
         Some((declared.label)().text())
     }
 
+    /// The page of the delivery in the request's panel and tenant.
+    pub(crate) fn delivery_url(&self, id: &Uuid) -> Option<String> {
+        let url = self.delivery_url.get()?;
+        url(&self.placement, ResourcePage::View(id)).ok()
+    }
+
     pub(crate) fn sender_named(&self, name: &str) -> Option<&Sender> {
         self.senders.iter().find(|sender| sender.name == name)
     }
@@ -219,6 +232,8 @@ impl<U: WebhooksUser, P: PanelId> Plugin<U, P> for Webhooks {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+        self.delivery_url
+            .get_or_init(|| DeliveryResource::<U>::configured_url_in::<P>);
         let retention = *self.retention;
         let panel = panel
             .configured_resource(EndpointResource::<U>::with_configuration(self.placement.clone()))

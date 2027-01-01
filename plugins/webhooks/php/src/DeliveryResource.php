@@ -96,7 +96,8 @@ final class DeliveryResource extends Resource
         ])
             ->filters([
                 SelectFilter::relationship($delivery->endpoint->name)->label(__('Webhook')),
-                SelectFilter::make($delivery->event)->label(__('Event'))->options(array_map(fn (string $event): string => $event::webhookLabel(), $this->plugin->events)),
+                SelectFilter::make($delivery->event)->label(__('Event'))
+                    ->options([...array_map(fn (string $event): string => $event::webhookLabel(), $this->plugin->events), Webhooks::TEST => __('A test')]),
                 SelectFilter::enum($delivery->status)->label(__('Status')),
                 DateFilter::make($delivery->created_at)->label(__('Time')),
             ])

@@ -32,7 +32,6 @@ final class SendSelectedAgain extends BulkAction
 
     public function handle(Delivery $delivery): void
     {
-        $delivery->update(['status' => DeliveryStatus::Pending, 'finished_at' => null]);
-        AfterCommit::run(fn () => $delivery->queue($this->plugin->tries));
+        AfterCommit::run($delivery->sendAgain($this->plugin->tries));
     }
 }

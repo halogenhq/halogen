@@ -7,9 +7,7 @@ use halogen::entries::{CodeEntry, Infolist, RepeatableEntry, TableColumn, TextEn
 use halogen::form::Form;
 use halogen::schema::Language;
 use halogen::table::{DateFilter, SelectFilter, SortDirection, Table, TextColumn};
-use halogen::{
-    Action, ActionDefinition, ActionResult, BulkAction, HasColor, HasLabel, HasOptions, Icon, Placement, ResourcePage,
-};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, HasColor, HasLabel, HasOptions, Icon, Placement};
 use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::lang;
@@ -21,6 +19,7 @@ use serde_json::{Value, json};
 use spatie_laravel_webhook_server::{LaravelDispatcher, WebhookCall};
 
 use crate::endpoint::Endpoint;
+use crate::event::PING;
 use crate::job::CallWebhook;
 use crate::{WebhookCallPolicy, Webhooks, WebhooksUser, settings};
 
@@ -96,8 +95,16 @@ pub(crate) async fn store(endpoint: &Endpoint, event: &str, body: &str) -> larav
     .await
 }
 
-/// Signs the delivery's body with the webhook's secret and queues the call.
-pub(crate) async fn queue(endpoint: &Endpoint, delivery: &Delivery, tries: u32) -> laravel::Result<()> {
+/// How a delivery is called.
+#[derive(Clone, Copy)]
+pub(crate) struct Calls {
+    pub(crate) tries: u32,
+    /// Whether a user asked for it, who may send to a webhook that is off.
+    pub(crate) is_asked: bool,
+}
+
+/// Signs the delivery's body for the webhook as it is.
+pub(crate) fn call_of(endpoint: &Endpoint, delivery: &Delivery, calls: Calls) -> WebhookCall {
     WebhookCall::create()
         .url(endpoint.url.as_str())
         .use_http_verb("POST")
@@ -105,11 +112,43 @@ pub(crate) async fn queue(endpoint: &Endpoint, delivery: &Delivery, tries: u32) 
         .send_raw_body(delivery.payload.as_bytes())
         .use_secret(endpoint.secret.as_bytes())
         .uuid(delivery.id.to_string())
-        .meta(json!({ "event": delivery.event }))
-        .maximum_tries(tries)
+        .meta(json!({ "event": delivery.event, "is_asked": calls.is_asked }))
+        .maximum_tries(calls.tries)
         .use_job(Arc::new(LaravelDispatcher::new(CallWebhook::new)))
-        .dispatch()
-        .await
+}
+
+/// Queues the delivery's call. One that the queue refuses gets the outcome `refused`, since no call is on its way.
+pub(crate) async fn queue(
+    endpoint: &Endpoint,
+    delivery: &Delivery,
+    calls: Calls,
+    refused: (DeliveryStatus, Option<Timestamp>),
+) -> laravel::Result<()> {
+    let queued = call_of(endpoint, delivery, calls).dispatch().await;
+    if queued.is_err()
+        && let Err(error) = settle(delivery.id, refused).await
+    {
+        laravel::report(error);
+    }
+    queued
+}
+
+/// The outcome of a delivery that is over without a call.
+pub(crate) fn unsent() -> (DeliveryStatus, Option<Timestamp>) {
+    (DeliveryStatus::Failed, Some(laravel::now().timestamp()))
+}
+
+/// Ends a delivery that waits for a call. The outcome of one that was called stands.
+pub(crate) async fn settle(
+    id: Uuid,
+    (status, finished_at): (DeliveryStatus, Option<Timestamp>),
+) -> laravel::Result<()> {
+    update!(Delivery::query().filter(Delivery::id.eq(id) & Delivery::status.eq(DeliveryStatus::Pending)) {
+        status,
+        finished_at,
+    })
+    .await?;
+    Ok(())
 }
 
 async fn send_again(delivery: &mut Delivery) -> laravel::Result<()> {
@@ -117,12 +156,13 @@ async fn send_again(delivery: &mut Delivery) -> laravel::Result<()> {
         .await?
         .ok_or_else(|| laravel::Error::msg("the delivery's webhook is gone"))?;
     let tries = settings::of(endpoint.tenant.as_deref()).await?.tries;
+    let before = (delivery.status, delivery.finished_at);
     update!(delivery {
         status: DeliveryStatus::Pending,
         finished_at: None,
     })
     .await?;
-    queue(&endpoint, delivery, tries).await
+    queue(&endpoint, delivery, Calls { tries, is_asked: true }, before).await
 }
 
 fn event_label(delivery: &Delivery) -> Option<String> {
@@ -134,10 +174,9 @@ fn event_filter<U: WebhooksUser>() -> SelectFilter<Delivery, String> {
         .label("Event")
         .options_with(|_user: U| async {
             let webhooks = halogen::plugin::<Webhooks>().await?;
-            Ok(webhooks
-                .events
-                .iter()
-                .map(|event| (event.name, (event.label)().text()))
+            let names = webhooks.events.iter().map(|event| event.name).chain([PING]);
+            Ok(names
+                .filter_map(|name| Some((name, webhooks.label_of(name)?)))
                 .collect::<Vec<_>>())
         })
 }
@@ -294,7 +333,7 @@ impl<U: WebhooksUser> halogen::RelationManagerHooks for DeliveriesRelationManage
                     .sortable(),
             ))
             .filters((SelectFilter::new(Delivery::status).label("Status").enum_options(),))
-            .record_url_with(|delivery: &Delivery| DeliveryResource::<U>::url(ResourcePage::View(&delivery.id)).ok())
+            .record_url_with(|delivery: &Delivery| halogen::plugin_now::<Webhooks>()?.delivery_url(&delivery.id))
             .default_sort(Delivery::created_at, SortDirection::Desc)
             .poll(10.seconds())
             .empty_state_heading("No deliveries")

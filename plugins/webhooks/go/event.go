@@ -133,7 +133,7 @@ func (j SendEvent) Handle(ctx context.Context) error {
 		return err
 	}
 	for i := range deliveries {
-		if err := queueCall(ctx, &endpoints[i], &deliveries[i], settings.tries); err != nil {
+		if err := queueCall(ctx, &endpoints[i], &deliveries[i], calls{tries: settings.tries}, unsent(ctx)); err != nil {
 			laravel.Report(ctx, err)
 		}
 	}

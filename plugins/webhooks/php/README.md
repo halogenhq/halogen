@@ -100,6 +100,7 @@ Spatie's [webhook client](https://github.com/spatie/laravel-webhook-client) chec
 
 - Any `2xx` answer is a success. A redirect is a failure.
 - A failed delivery is tried 5 times, after 10 seconds, 100 seconds, 17 minutes and 3 hours.
+- Each try uses the webhook's address and secret at that time. A delivery that still waits when the webhook goes off ends as failed.
 - A webhook goes off when 10 deliveries in a row have failed over at least a day. Its events aren't kept while it is off.
 - **Send test** sends the event `ping` once, and works while the webhook is off.
 - The address must use `https` and be a public one.
@@ -206,6 +207,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 - A webhook has one secret. Until the receiver has the changed one, it refuses what you send.
 - Your code sends the events. A record saved in the panel sends none by itself.
 - On the `sync` queue connection, a delivery is tried once.
+- When two panels have the plugin, deliveries use the tries, the private hosts and the failure limit of the first.
 - The assistant and the MCP server can't read the deliveries or the received calls.
 
 ## Help

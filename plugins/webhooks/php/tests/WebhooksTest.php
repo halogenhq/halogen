@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Webhooks\Tests;
 
+use Halogen\Action\ActionChange;
+use Halogen\Events\ActionRan;
 use Halogen\Network\Dns;
 use Halogen\Panel;
 use Halogen\React\React;
 use Halogen\Schema\Status;
 use Halogen\Testing\ResourceTester;
+use Halogen\Webhooks\CallWebhook;
 use Halogen\Webhooks\ChangeSecret;
 use Halogen\Webhooks\Delivery;
 use Halogen\Webhooks\DeliveryAttempt;
@@ -54,6 +57,12 @@ final class WebhooksTest extends TestCase
         $this->assertRefused('[post.published] is taken', fn () => Webhooks::make()->events([PostPublished::class, PostPublished::class]));
         $this->assertRefused('Two senders are named [mailer]', fn () => Webhooks::make()->senders([Sender::make('mailer'), Sender::make('mailer')]));
         $this->assertRefused('names no sender [shop]', fn () => $this->boot(Webhooks::make()->senders([Sender::make('shop')])));
+        config(['webhook-client.configs.0.webhook_model' => get_class(new class extends WebhookCall
+        {
+            protected $table = 'mailer_calls';
+        })]);
+        $this->assertRefused('a table of its own', fn () => $this->boot(Webhooks::make()->senders([Sender::make('mailer')])));
+        config(['webhook-client.configs.0.webhook_model' => WebhookCall::class]);
         $this->assertRefused('Call acrossTenants()', fn () => $this->boot(Webhooks::make()->senders([Sender::make('mailer')]), hasTenants: true));
     }
 
@@ -147,6 +156,70 @@ final class WebhooksTest extends TestCase
         $this->assertDatabaseEmpty('jobs');
     }
 
+    public function test_a_waiting_try_takes_the_webhook_as_it_is_and_stops_when_it_goes_off(): void
+    {
+        config(['queue.default' => 'database']);
+        Http::fake(['*' => Http::response('', 500)]);
+        $webhook = $this->webhook();
+        PostPublished::dispatch(7, 'Hello');
+        $this->work();
+        $this->work();
+
+        $webhook->update(['url' => 'https://partner.example/moved', 'secret' => 'another-secret']);
+        $this->workAgain();
+        [$first, $second] = Http::recorded()->map(fn (array $call): Request => $call[0])->all();
+        $this->assertSame('https://partner.example/moved', $second->url());
+        $this->assertSame([$first->body(), $first->header('Webhook-Id')], [$second->body(), $second->header('Webhook-Id')]);
+        $this->assertTrue($second->hasHeader('Signature', hash_hmac('sha256', $second->body(), 'another-secret')));
+
+        $webhook->update(['is_active' => false]);
+        $this->workAgain();
+        Http::assertSentCount(2);
+        $this->assertDatabaseEmpty('jobs');
+        $delivery = Delivery::query()->sole();
+        $this->assertSame([DeliveryStatus::Failed, 2], [$delivery->status, $delivery->attempts]);
+        $this->assertNotNull($delivery->finished_at);
+    }
+
+    public function test_the_sync_queue_ends_a_delivery_with_its_one_try(): void
+    {
+        Http::fake(['*' => Http::response('', 500)]);
+        $webhook = $this->webhook();
+
+        PostPublished::dispatch(7, 'Hello');
+
+        Http::assertSentCount(1);
+        $this->assertSame([DeliveryStatus::Failed, 1], [Delivery::query()->sole()->status, $webhook->refresh()->failures]);
+    }
+
+    public function test_a_call_that_the_queue_gives_up_on_ends_its_delivery(): void
+    {
+        $delivery = $this->webhook()->deliver('post.published', '{}');
+        $job = new CallWebhook;
+        $job->uuid = $delivery->id;
+
+        $job->failed(new LogicException('The worker stopped.'));
+
+        $this->assertSame(DeliveryStatus::Failed, $delivery->refresh()->status);
+        $this->assertNotNull($delivery->finished_at);
+    }
+
+    public function test_a_delivery_that_isnt_queued_keeps_its_outcome(): void
+    {
+        config(['webhook-server.connection' => 'gone']);
+        $webhook = $this->webhook();
+        $again = $webhook->deliver('post.published', '{}');
+        $again->update(['status' => DeliveryStatus::Delivered, 'finished_at' => now()]);
+
+        $this->deliveries()->callAction(SendAgain::class, $again)->assertNotified(Status::Danger, "It wasn't queued. The log has the error.");
+        $this->assertSame(DeliveryStatus::Delivered, $again->refresh()->status);
+        $this->assertNotNull($again->finished_at);
+        $this->webhooks()->callAction(SendTest::class, $webhook)->assertNotified(Status::Danger, "The test wasn't queued. The log has the error.");
+
+        $test = Delivery::query()->where('event', 'ping')->sole();
+        $this->assertSame([DeliveryStatus::Failed, 0], [$test->status, $test->attempts]);
+    }
+
     public function test_a_private_address_is_never_called(): void
     {
         Http::fake();
@@ -238,7 +311,9 @@ final class WebhooksTest extends TestCase
         $user = Member::who(sees: true, manages: true);
         $this->actingAs($user)->withPasswordConfirmed($user);
         $this->webhooks()->callAction(ShowSecret::class, $webhook)->assertInertiaFlash('toasts.0.body', self::SECRET);
+        Event::fake([ActionRan::class]);
         $this->webhooks()->callAction(ChangeSecret::class, $webhook)->assertNotified(Status::Info);
+        Event::assertDispatched(ActionRan::class, fn (ActionRan $ran): bool => array_map(fn (ActionChange $change): array => [$change->name, $change->isSecret], $ran->actionChanges) === [['secret', true]]);
         $this->assertNotSame(self::SECRET, $webhook->refresh()->secret);
 
         $viewer = Member::who(sees: true, manages: false);
@@ -255,6 +330,7 @@ final class WebhooksTest extends TestCase
 
         $delivery = Delivery::query()->sole();
         $this->assertSame(['ping', 404, 0], [$delivery->event, $delivery->response_status, $webhook->refresh()->failures]);
+        $this->panel()->list('webhook-deliveries?filter[event]=ping')->assertProp('records.total', 1);
     }
 
     public function test_send_again_keeps_the_body_and_the_id(): void
@@ -307,6 +383,9 @@ final class WebhooksTest extends TestCase
                 ->assertProp('records.total', 1)
                 ->assertProp('records.data.0.event', 'bounce')
                 ->assertProp('records.data.0.sender', 'Mailer');
+        }
+        foreach (['%25', 'reader_example'] as $wildcard) {
+            $this->panel()->list("received-webhooks?search={$wildcard}")->assertProp('records.total', 0);
         }
         $this->panel()->list('received-webhooks?filter[status]=failed')->assertProp('records.total', 1)->assertProp('records.data.0.sender', 'shop');
         $this->received()->show($bounce->id)->assertProp('record.payload.message.id', 'm-7')->assertProp('record.headers.x-mailer', 'a, b');
@@ -366,9 +445,14 @@ final class WebhooksTest extends TestCase
     private function workToTheEnd(): void
     {
         while (DB::table('jobs')->exists()) {
-            DB::table('jobs')->update(['available_at' => 0]);
-            $this->work();
+            $this->workAgain();
         }
+    }
+
+    private function workAgain(): void
+    {
+        DB::table('jobs')->update(['available_at' => 0]);
+        $this->work();
     }
 
     /** @param array<string, mixed> $payload */

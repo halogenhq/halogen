@@ -33,8 +33,6 @@ final class SendAgain extends Action
 
     public function handle(Delivery $delivery): ActionResult
     {
-        $delivery->update(['status' => DeliveryStatus::Pending, 'finished_at' => null]);
-
-        return AfterCommit::tell(fn () => $delivery->queue($this->plugin->tries), __('It is on its way again.'), __("It wasn't queued. The log has the error."));
+        return AfterCommit::tell($delivery->sendAgain($this->plugin->tries), __('It is on its way again.'), __("It wasn't queued. The log has the error."));
     }
 }

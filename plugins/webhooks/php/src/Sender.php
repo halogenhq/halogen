@@ -69,7 +69,10 @@ final class Sender
     /** @internal */
     public function checkConfig(): void
     {
-        $this->config();
+        $model = $this->config()['webhook_model'];
+        if ((new $model)->getTable() !== (new WebhookCall)->getTable()) {
+            throw new LogicException("The sender [{$this->name}] keeps its calls in a table of its own, and the plugin lists those of Spatie's.");
+        }
     }
 
     /** @internal */

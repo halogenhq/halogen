@@ -398,7 +398,7 @@ func (SendTest[U]) Handle(ctx context.Context, endpoint *Endpoint, _ *U, _ struc
 	if err != nil {
 		return nil, err
 	}
-	if !queued(ctx, queueCall(ctx, endpoint, &delivery, 1)) {
+	if !queued(ctx, queueCall(ctx, endpoint, &delivery, calls{tries: 1, isAsked: true}, unsent(ctx))) {
 		return action.Danger(lang.Get(ctx, "The test wasn't queued. The log has the error.")), nil
 	}
 

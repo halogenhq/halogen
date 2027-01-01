@@ -18,7 +18,6 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -145,12 +144,12 @@ func (p *Plugin[U]) deliveriesResource() *halogen.Resource[Delivery, U] {
 				Filters(
 					table.NewRelationshipSelectFilter(&d.Endpoint, &d.Endpoint.Name).Label("Webhook"),
 					table.NewSelectFilter(&d.Event).Label("Event").OptionsFunc(func(ctx context.Context, _ *U) ([]schema.SelectOption, error) {
-						options := make([]schema.SelectOption, len(p.settings.events))
-						for i, event := range p.settings.events {
-							options[i] = schema.SelectOption{Value: event.name, Label: i18n.LabelOf(event.label).Message(ctx)}
+						options := make([]schema.SelectOption, 0, len(p.settings.events)+1)
+						for _, event := range p.settings.events {
+							options = append(options, schema.SelectOption{Value: event.name, Label: p.settings.labelOf(ctx, event.name)})
 						}
 
-						return options, nil
+						return append(options, schema.SelectOption{Value: ping, Label: p.settings.labelOf(ctx, ping)}), nil
 					}),
 					table.NewSelectFilter(&d.Status).Label("Status").EnumOptions(deliveryStatuses...),
 					table.NewDateFilter(&d.CreatedAt).Label("Time"),
@@ -267,11 +266,12 @@ func sendAgain(ctx context.Context, delivery *Delivery) error {
 	if err != nil {
 		return err
 	}
+	before := outcome{delivery.Status, delivery.FinishedAt}
 	if err := model.Update(ctx, delivery, db.Values{"status": DeliveryPending, "finished_at": nil}); err != nil {
 		return err
 	}
 
-	return queueCall(ctx, &endpoint, delivery, settings.tries)
+	return queueCall(ctx, &endpoint, delivery, calls{settings.tries, true}, before)
 }
 
 // SendAgain sends a delivery again, with the same body and the same ID.

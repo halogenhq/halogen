@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Webhooks;
 
 use Halogen\Action\Action;
+use Halogen\Action\ActionChange;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Schema\Icon;
@@ -34,7 +35,9 @@ final class ChangeSecret extends Action
 
     public function handle(Endpoint $webhook): ActionResult
     {
+        $old = $webhook->secret;
         $webhook->update(['secret' => self::newSecret()]);
+        $this->changed(ActionChange::make('secret', __('Secret'), $old, $webhook->secret)->secret());
 
         return ShowSecret::show($webhook);
     }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Webhooks;
 
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +15,7 @@ use JsonSerializable;
 use Spatie\WebhookServer\BackoffStrategy\ExponentialBackoffStrategy;
 use Spatie\WebhookServer\WebhookCall;
 use stdClass;
+use Throwable;
 
 /**
  * An event that was sent to a webhook.
@@ -59,8 +62,48 @@ final class Delivery extends Model
         return $this->hasMany(DeliveryAttempt::class)->orderBy('number');
     }
 
-    /** Signs the body with the webhook's secret and queues the call, outside a transaction, whose writes the job reads. */
-    public function queue(int $tries): void
+    /**
+     * Has the delivery wait for a call that a user asks for, which the returned function queues.
+     *
+     * @return Closure(): void
+     */
+    public function sendAgain(int $tries): Closure
+    {
+        $before = clone $this;
+        $this->update(['status' => DeliveryStatus::Pending, 'finished_at' => null]);
+
+        return fn () => $this->queue($tries, isAsked: true, before: $before);
+    }
+
+    /**
+     * Queues the call, outside a transaction, whose writes the job reads. Where the queue refuses it, the delivery gets its
+     * outcome from before, or ends as failed without one.
+     *
+     * @param  bool  $isAsked  Whether a user asked for it, who may send to a webhook that is off.
+     */
+    public function queue(int $tries, bool $isAsked = false, ?self $before = null): void
+    {
+        try {
+            $this->call($tries, $isAsked);
+        } catch (Throwable $error) {
+            rescue(fn () => $this->settle($before->status ?? DeliveryStatus::Failed, $before === null ? now() : $before->finished_at));
+
+            throw $error;
+        }
+    }
+
+    /** Ends the delivery as failed if it still waits for a call. */
+    public function endUnsent(): void
+    {
+        $this->settle(DeliveryStatus::Failed, now());
+    }
+
+    private function settle(DeliveryStatus $status, ?CarbonInterface $finishedAt): void
+    {
+        self::query()->whereKey($this->id)->where('status', DeliveryStatus::Pending)->update(['status' => $status, 'finished_at' => $finishedAt]);
+    }
+
+    private function call(int $tries, bool $isAsked): void
     {
         $webhook = $this->endpoint()->sole();
         $body = $this->getAttributes()['payload'];
@@ -73,7 +116,7 @@ final class Delivery extends Model
             ->signUsing(config('webhook-server.signer'))
             ->withHeaders(config('webhook-server.headers'))
             ->withWebhookIdHeader(config('webhook-server.webhook_id_header_name'))
-            ->meta(['halogen.webhooks' => $this->event])
+            ->meta(['halogen.webhooks' => $this->event, 'is_asked' => $isAsked])
             ->withTags(config('webhook-server.tags'))
             ->onConnection(config('webhook-server.connection'))
             ->onQueue(config('webhook-server.queue'))

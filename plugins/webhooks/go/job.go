@@ -2,12 +2,16 @@ package webhooks
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 	"uuid"
 
 	webhookserver "github.com/spatie/laravel-webhook-server-go"
+	laravel "go.laravel.com"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
@@ -60,7 +64,17 @@ type CallWebhook struct{ webhookserver.CallWebhookJob }
 // JobName names the job on the queue.
 func (CallWebhook) JobName() string { return "halogen.webhooks.call" }
 
-// Handle calls the address, unless the webhook is gone with its deliveries.
+// JobOptions waits before it tries again what failed before the call, such as
+// a read of the database.
+func (j CallWebhook) JobOptions() queue.Options {
+	options := j.CallWebhookJob.JobOptions()
+	options.Backoff = []time.Duration{10 * time.Second, time.Minute, 10 * time.Minute}
+
+	return options
+}
+
+// Handle calls the address, unless the webhook is gone with its deliveries or
+// was turned off.
 func (j CallWebhook) Handle(ctx context.Context) error {
 	id, err := uuid.Parse(j.Delivery.ID)
 	if err != nil {
@@ -73,7 +87,23 @@ func (j CallWebhook) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var meta callMeta
+	if err := json.Unmarshal(j.Delivery.Meta, &meta); err != nil {
+		return err
+	}
+	if !delivery.Endpoint.IsActive && !meta.IsAsked {
+		if err := settle(ctx, id, unsent(ctx)); err != nil {
+			return err
+		}
+
+		return queue.Delete()
+	}
 	settings, err := installedIn(ctx).of(delivery.Endpoint.tenant())
+	if err != nil {
+		return err
+	}
+	// The address and the secret may have changed since the last try.
+	j.Delivery, err = callOf(ctx, delivery.Endpoint, &delivery, calls{j.Delivery.Tries, meta.IsAsked}).Prepare()
 	if err != nil {
 		return err
 	}
@@ -81,27 +111,77 @@ func (j CallWebhook) Handle(ctx context.Context) error {
 	return j.CallWebhookJob.Handle(context.WithValue(ctx, callKey{}, settings))
 }
 
-// Signs the delivery's body with the webhook's secret and queues the call.
-func queueCall(ctx context.Context, endpoint *Endpoint, delivery *Delivery, tries int) error {
-	call := webhookserver.From(ctx).Call(endpoint.URL).
+// Failed ends a delivery that still waits for a call.
+func (j CallWebhook) Failed(ctx context.Context, _ error) error {
+	id, err := uuid.Parse(j.Delivery.ID)
+	if err != nil {
+		return err
+	}
+
+	return settle(ctx, id, unsent(ctx))
+}
+
+// How a delivery is called.
+type calls struct {
+	tries int
+	// Whether a user asked for it, who may send to a webhook that is off.
+	isAsked bool
+}
+
+type callMeta struct {
+	Event   string `json:"event"`
+	IsAsked bool   `json:"is_asked"`
+}
+
+type outcome struct {
+	status     DeliveryStatus
+	finishedAt *time.Time
+}
+
+// The outcome of a delivery that is over without a call.
+func unsent(ctx context.Context) outcome { return outcome{DeliveryFailed, new(date.Now(ctx))} }
+
+// Ends a delivery that waits for a call. The outcome of one that was called stands.
+func settle(ctx context.Context, id uuid.UUID, ended outcome) error {
+	_, err := model.Query[Delivery]().WhereEq("id", id).WhereEq("status", DeliveryPending).
+		Update(ctx, db.Values{"status": ended.status, "finished_at": ended.finishedAt})
+
+	return err
+}
+
+// Queues the delivery's call. One that the queue refuses gets the outcome refused, since no call is on its way.
+func queueCall(ctx context.Context, endpoint *Endpoint, delivery *Delivery, how calls, refused outcome) error {
+	call := callOf(ctx, endpoint, delivery, how)
+	_, err := call.Prepare()
+	if err != nil {
+		err = fmt.Errorf("webhooks: the delivery isn't queued, which an application that lists webhookserver.New itself needs webhooks.Configure for: %w", err)
+	} else {
+		_, err = call.Dispatch(ctx)
+	}
+	if err != nil {
+		if err := settle(ctx, delivery.ID, refused); err != nil {
+			laravel.Report(ctx, err)
+		}
+	}
+
+	return err
+}
+
+// Signs the delivery's body for the webhook as it is.
+func callOf(ctx context.Context, endpoint *Endpoint, delivery *Delivery, how calls) *webhookserver.Call {
+	return webhookserver.From(ctx).Call(endpoint.URL).
 		Header("Content-Type", "application/json").
 		RawBody([]byte(delivery.Payload)).
 		Secret(endpoint.Secret.Value).
 		WithID(delivery.ID.String()).
-		Meta(map[string]string{"event": delivery.Event}).
+		Meta(callMeta{delivery.Event, how.isAsked}).
 		UseJob(jobName).
 		Configure(func(o *webhookserver.Options) {
 			o.Method = http.MethodPost
-			o.Tries = tries
+			o.Tries = how.tries
 			o.UseTimestamp, o.Jitter, o.RespectRetryAfter, o.ThrowOnFailure = false, false, false, false
 			o.RetryableStatuses = nil
 		})
-	if _, err := call.Prepare(); err != nil {
-		return fmt.Errorf("webhooks: the delivery isn't queued, which an application that lists webhookserver.New itself needs webhooks.Configure for: %w", err)
-	}
-	_, err := call.Dispatch(ctx)
-
-	return err
 }
 
 // firstBytes reads the start of each answer alone. The status decides, so an
