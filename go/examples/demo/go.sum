@@ -144,6 +144,10 @@ github.com/spatie/laravel-tags-go v0.1.3 h1:lRlfkxhlxPEoAmkyMggiXy0c0Psu445965Cu
 github.com/spatie/laravel-tags-go v0.1.3/go.mod h1:6L6ms7Ouxqi1NA2PnYFESCsL7NeHUuV9repp8pC3oMw=
 github.com/spatie/laravel-translatable-go v0.1.3 h1:yfTJJinuhD/ukvW3CPSrla8xTfcLDv/UgNoonUP78fE=
 github.com/spatie/laravel-translatable-go v0.1.3/go.mod h1:ukW1TMYPcr0OUjKxcbp5xqKkFhlj8uLD0rIOPpNHEts=
+github.com/spatie/laravel-webhook-client-go v0.1.4 h1:91SSzwOJLjziM7lnwhm1QNb88BwSr0yf/dEM7eKQfjg=
+github.com/spatie/laravel-webhook-client-go v0.1.4/go.mod h1:+yLBfpNyiBrI255YY48DTCzYEsIwVlj0nJ9aeqFj4wA=
+github.com/spatie/laravel-webhook-server-go v0.1.4 h1:Kwecc5Go491Elv0VuGQYbHv3ccNA6md/qcpq1oGGhDE=
+github.com/spatie/laravel-webhook-server-go v0.1.4/go.mod h1:9cctex49x3XOCbkiBp31lpZfcdr74BjAh6ulMv9K+Lw=
 github.com/spatie/temporary-directory-go v0.1.0 h1:lR5EPDXqbyyhtJHcwqiN6cm0t6xwgeoZ64XQU22uiKI=
 github.com/spatie/temporary-directory-go v0.1.0/go.mod h1:bnHAQ/yO6CWYnEOShMFQC5TmjWmg4Oxiq8pVBqLOZjk=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=

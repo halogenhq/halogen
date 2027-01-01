@@ -14,6 +14,7 @@ require (
 	github.com/halogenhq/halogen-settings/go v0.3.0
 	github.com/halogenhq/halogen-tags/go v0.3.0
 	github.com/halogenhq/halogen-translatable/go v0.3.0
+	github.com/halogenhq/halogen-webhooks/go v0.0.0
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.63.0
 	github.com/spatie/laravel-backup-go v0.1.6
@@ -23,6 +24,7 @@ require (
 	github.com/spatie/laravel-schedule-monitor-go v0.1.3
 	github.com/spatie/laravel-tags-go v0.1.3
 	github.com/spatie/laravel-translatable-go v0.1.3
+	github.com/spatie/laravel-webhook-client-go v0.1.4
 	github.com/xuri/excelize/v2 v2.11.1
 	go.laravel.com v0.7.0
 	go.opentelemetry.io/otel v1.48.0
@@ -85,6 +87,7 @@ require (
 	github.com/spatie/db-dumper-go v0.1.1 // indirect
 	github.com/spatie/image-go v0.1.1 // indirect
 	github.com/spatie/image-optimizer-go v0.1.0 // indirect
+	github.com/spatie/laravel-webhook-server-go v0.1.4 // indirect
 	github.com/spatie/temporary-directory-go v0.1.0 // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tiendc/go-deepcopy v1.7.2 // indirect
@@ -136,4 +139,5 @@ replace (
 	github.com/halogenhq/halogen-settings/go => ../../../plugins/settings/go
 	github.com/halogenhq/halogen-tags/go => ../../../plugins/tags/go
 	github.com/halogenhq/halogen-translatable/go => ../../../plugins/translatable/go
+	github.com/halogenhq/halogen-webhooks/go => ../../../plugins/webhooks/go
 )
