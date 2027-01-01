@@ -12,12 +12,10 @@
 
 use std::error::Error as StdError;
 use std::fmt;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::LazyLock;
 
 use laravel::cache;
-use laravel::http::client::reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use laravel::http::client::reqwest::{Url, redirect};
+use laravel::http::client::reqwest::Url;
 use laravel::http::client::{self, Client};
 use laravel::stream::TryStreamExt;
 use laravel::time::ToSpan;
@@ -26,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::hash::sha256_hex;
+use crate::public_network::{self, AddressError};
 
 /// The most a Client ID Metadata Document may weigh, as the draft's section 10.11 recommends.
 pub const MAX_DOCUMENT_BYTES: usize = 5 * 1024;
@@ -263,18 +262,11 @@ impl FetchError {
     }
 }
 
-// No redirects, no proxy, HTTPS alone, and a resolver that refuses special-use addresses.
 static CLIENT: LazyLock<Client> = LazyLock::new(|| {
     Client::new()
         .timeout(FETCH_SECONDS.seconds())
         .connect_timeout(FETCH_SECONDS.seconds())
-        .configure_transport(|transport| {
-            transport
-                .redirect(redirect::Policy::none())
-                .no_proxy()
-                .https_only(true)
-                .dns_resolver(PublicResolver)
-        })
+        .configure_transport(public_network::transport(&[]))
 });
 
 pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> Result<Fetched<T>, FetchError> {
@@ -282,16 +274,11 @@ pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> R
     if parsed.scheme() != "https" {
         return Err(FetchError::Refused(format!("`{url}` isn't an HTTPS URL")));
     }
-    // An address in the URL never reaches the resolver, so it is checked here.
-    let Some(host) = parsed.host_str() else {
+    if parsed.host_str().is_none() {
         return Err(FetchError::Refused(format!("`{url}` has no host")));
-    };
-    if host
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .parse()
-        .is_ok_and(is_special_use)
-    {
+    }
+    // An address in the URL never reaches the resolver, so it is checked here.
+    if public_network::check(url, &[]) == Err(AddressError::NotPublic) {
         return Err(FetchError::Refused(format!("`{url}` is a special-use address")));
     }
     let read = async {
@@ -346,7 +333,7 @@ pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> R
 fn classify(url: &str, error: client::Error) -> FetchError {
     let mut source: Option<&(dyn StdError + 'static)> = Some(&error);
     while let Some(cause) = source {
-        if cause.is::<SpecialUseAddress>() {
+        if cause.is::<AddressError>() {
             return FetchError::Refused(format!("`{url}` resolves to a special-use address"));
         }
         source = cause.source();
@@ -370,86 +357,6 @@ fn cache_control(header: &str) -> (Option<i64>, bool) {
         }
     }
     (max_age, no_store)
-}
-
-#[derive(Debug)]
-struct SpecialUseAddress(String);
-
-impl fmt::Display for SpecialUseAddress {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "`{}` resolves to a special-use address", self.0)
-    }
-}
-
-impl StdError for SpecialUseAddress {}
-
-// A host is refused when any of its addresses is special-use, so that an answer that mixes a public and a private one
-// can't reach the private one.
-struct PublicResolver;
-
-impl Resolve for PublicResolver {
-    fn resolve(&self, name: Name) -> Resolving {
-        let host = name.as_str().to_owned();
-        Box::pin(async move {
-            let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
-            if addresses.is_empty() || addresses.iter().any(|address| is_special_use(address.ip())) {
-                return Err(Box::new(SpecialUseAddress(host)) as Box<dyn StdError + Send + Sync>);
-            }
-            Ok(Box::new(addresses.into_iter()) as Addrs)
-        })
-    }
-}
-
-// RFC 6890's, and the IPv6 ranges that embed an IPv4 address or translate to one.
-pub(crate) fn is_special_use(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(ip) => is_special_use_v4(ip),
-        IpAddr::V6(ip) => match ip.to_ipv4_mapped() {
-            Some(mapped) => is_special_use_v4(mapped),
-            None => is_special_use_v6(ip),
-        },
-    }
-}
-
-fn is_special_use_v4(ip: Ipv4Addr) -> bool {
-    let [first, second, third, _] = ip.octets();
-    first == 0
-        || ip.is_private()
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || ip.is_documentation()
-        || ip.is_multicast()
-        || ip.is_broadcast()
-        // Shared address space, 100.64.0.0/10.
-        || (first == 100 && (64..128).contains(&second))
-        // IETF protocol assignments, 192.0.0.0/24, and the 6to4 relay, 192.88.99.0/24.
-        || (first == 192 && second == 0 && third == 0)
-        || (first == 192 && second == 88 && third == 99)
-        // Benchmarking, 198.18.0.0/15.
-        || (first == 198 && (second == 18 || second == 19))
-        // Reserved, 240.0.0.0/4.
-        || first >= 240
-}
-
-fn is_special_use_v6(ip: Ipv6Addr) -> bool {
-    let segments = ip.segments();
-    ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        || ip.is_unique_local()
-        || ip.is_unicast_link_local()
-        // IPv4-compatible addresses, ::/96.
-        || segments[..6] == [0; 6]
-        // NAT64, 64:ff9b::/96 and 64:ff9b:1::/48.
-        || (segments[0] == 0x64 && segments[1] == 0xff9b)
-        // Discard-only, 100::/64.
-        || (segments[0] == 0x100 && segments[1..4] == [0; 3])
-        // IETF protocol assignments with Teredo, 2001::/23, and documentation, 2001:db8::/32.
-        || (segments[0] == 0x2001 && (segments[1] < 0x200 || segments[1] == 0xdb8))
-        // 6to4, 2002::/16.
-        || segments[0] == 0x2002
-        // Site-local, fec0::/10, which RFC 3879 deprecated.
-        || (segments[0] & 0xffc0) == 0xfec0
 }
 
 #[cfg(test)]
@@ -488,51 +395,6 @@ mod tests {
         assert!(!is_client_id_url("https://example.com/./client"));
         assert!(!is_client_id_url("https://example.com/client#top"));
         assert!(!is_client_id_url("forge-cli"));
-    }
-
-    #[test]
-    fn special_use_addresses_are_refused_and_public_ones_allowed() {
-        for special in [
-            "0.0.0.0",
-            "10.1.2.3",
-            "100.64.0.1",
-            "127.0.0.1",
-            "169.254.169.254",
-            "172.16.0.1",
-            "192.0.0.8",
-            "192.0.2.1",
-            "192.168.1.1",
-            "198.18.0.1",
-            "224.0.0.1",
-            "240.0.0.1",
-            "255.255.255.255",
-            "::",
-            "::1",
-            "::127.0.0.1",
-            "::ffff:127.0.0.1",
-            "::ffff:10.0.0.1",
-            "64:ff9b::a00:1",
-            "100::1",
-            "2001::1",
-            "2001:db8::1",
-            "2002:a00:1::1",
-            "fc00::1",
-            "fd12:3456::1",
-            "fe80::1",
-            "fec0::1",
-            "ff02::1",
-        ] {
-            assert!(is_special_use(special.parse().unwrap()), "{special}");
-        }
-        for public in [
-            "1.1.1.1",
-            "8.8.8.8",
-            "160.79.104.10",
-            "2606:4700:4700::1111",
-            "::ffff:1.1.1.1",
-        ] {
-            assert!(!is_special_use(public.parse().unwrap()), "{public}");
-        }
     }
 
     #[test]
@@ -655,10 +517,9 @@ mod tests {
         http.assert_nothing_sent();
     }
 
-    #[laravel::test]
-    async fn the_resolver_refuses_a_host_with_a_special_use_address() {
-        let refused = PublicResolver.resolve("localhost".parse().unwrap()).await;
-        let error = refused.err().expect("localhost resolves to a loopback address");
-        assert!(error.is::<SpecialUseAddress>());
+    #[laravel::test(app = application)]
+    async fn a_host_that_resolves_to_a_special_use_address_is_never_fetched(_app: Application) {
+        let fetched = fetch::<Value>("https://localhost/client", MAX_DOCUMENT_BYTES).await;
+        assert!(matches!(fetched, Err(FetchError::Refused(_))));
     }
 }

@@ -16,6 +16,7 @@ use crate::discussions::PruneDiscussions;
 use crate::export::{DIRECTORY, panel_url};
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, delete_paths, disk, is_older_than};
 use crate::import::import_of;
+use crate::panel::files::PrunePart;
 use crate::panel::{AnyPanel, Panels, RowsPlace};
 use crate::relation_manager::RelationManager;
 use crate::resource::BoxFuture;
@@ -57,6 +58,8 @@ pub(crate) struct PanelFiles {
     access_tokens: Option<Arc<dyn PruneAccessTokens>>,
     /// The OAuth server's codes and tokens, whose expired and revoked ones go a day later.
     oauth: Option<Arc<dyn PruneAccessTokens>>,
+    /// What the host and the plugins added with [`Panel::on_prune`](crate::Panel::on_prune).
+    added: Vec<PrunePart>,
 }
 
 /// A panel's [`AccessTokens::prune`] or [`Oauth::prune`], for any panel's user.
@@ -196,6 +199,7 @@ impl PanelFiles {
                 .oauth
                 .clone()
                 .map(|oauth| Arc::new(oauth) as Arc<dyn PruneAccessTokens>),
+            added: panel.files.prune.clone(),
         }
     }
 }
@@ -221,8 +225,8 @@ impl Pruned {
 /// records that no longer exist, the collaborative drafts that no edit changed within the
 /// panel's `collaboration_draft_retention`, 30 days unless set, the conversations with the assistant
 /// whose last message is older than its `retention`, 90 days unless set, and the personal access tokens and
-/// the OAuth server's codes and tokens that expired or were revoked more than a day ago. Schedule it, as in
-/// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
+/// the OAuth server's codes and tokens that expired or were revoked more than a day ago, and what the panel's
+/// `on_prune` deletes. Schedule it, as in `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails. One run goes at a time, on
 /// every server that shares the application's cache store: another says that it is already running and stops.
 // The lock outlasts the longest prune, so that a run which a crash stopped keeps the next one off for a few hours at most.
@@ -406,6 +410,20 @@ async fn prune_panel(
             }
         }
     }
+    let at = if files.place.is_empty() { "/" } else { &files.place };
+    for part in &files.added {
+        match (part.run)().await {
+            Ok(deleted) => console.success(format!("Deleted {deleted} {} of the panel at `{at}`.", part.name)),
+            Err(error) => {
+                laravel::report(error);
+                console.error(format!(
+                    "The {} of the panel at `{at}` couldn't be deleted, as the error log reports.",
+                    part.name
+                ));
+                failed = true;
+            }
+        }
+    }
     failed
 }
 
@@ -475,6 +493,7 @@ mod tests {
             conversations: None,
             access_tokens: None,
             oauth: None,
+            added: Vec::new(),
         }
     }
 
