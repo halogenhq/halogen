@@ -19,6 +19,7 @@ use Halogen\Console\ComponentMakeCommand;
 use Halogen\Console\DashboardMakeCommand;
 use Halogen\Console\DoctorCommand;
 use Halogen\Console\ExporterMakeCommand;
+use Halogen\Console\ForgetUserCommand;
 use Halogen\Console\IconSetMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
@@ -89,7 +90,7 @@ final class HalogenServiceProvider extends ServiceProvider
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, LangCommand::class, OpenApiCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, SsrCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, ForgetUserCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, LangCommand::class, OpenApiCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, SsrCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->optimizes('halogen:cache', 'halogen:clear', 'halogen');
             AboutCommand::add('Halogen', $this->about(...));
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');

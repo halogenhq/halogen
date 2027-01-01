@@ -236,6 +236,36 @@ func (c *Conversations) Delete(ctx context.Context, user, place, id string) (boo
 	return deleted > 0, err
 }
 
+// ForgetUser deletes user's conversations in every place, with their messages
+// and the count of the tokens that they spent, and returns how many rows.
+func (c *Conversations) ForgetUser(ctx context.Context, user string) (int64, error) {
+	var deleted int64
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		ids, err := db.Table(c.conversations).WhereEq("user_id", user).Pluck[string](ctx, "id")
+		if err != nil {
+			return err
+		}
+		for chunk := range slices.Chunk(ids, 500) {
+			messages, err := db.Table(c.messages).WhereIn("conversation_id", chunk).Delete(ctx)
+			if err != nil {
+				return err
+			}
+			deleted += messages
+		}
+		for _, table := range []string{c.tokens, c.conversations} {
+			rows, err := db.Table(table).WhereEq("user_id", user).Delete(ctx)
+			if err != nil {
+				return err
+			}
+			deleted += rows
+		}
+
+		return nil
+	})
+
+	return deleted, err
+}
+
 // Prune deletes the conversations of the panel at path, after its domain when
 // it has one, whose last message is older than before, with their messages,
 // and returns how many. With tenants, the conversations of each of the

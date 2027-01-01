@@ -55,6 +55,12 @@ func (m *Mutes) Unmute(ctx context.Context, user, panel, thread string) error {
 	return err
 }
 
+// ForgetUser deletes what user muted in every panel, and returns how many
+// rows.
+func (m *Mutes) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return db.Table(m.table).WhereEq("user_id", user).Delete(ctx)
+}
+
 // IsMuted reports whether user muted thread, or the emails when thread is "".
 func (m *Mutes) IsMuted(ctx context.Context, user, panel, thread string) (bool, error) {
 	return m.of(user, panel, thread).Exists(ctx)

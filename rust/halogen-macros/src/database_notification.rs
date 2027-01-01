@@ -50,6 +50,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         job_name("queued.finish"),
     );
 
+    let forget_user = crate::forget::forget_user(&user, &[crate::forget::delete(ident)]);
+
     Ok(quote! {
         impl ::halogen::action::QueuedActions for #ident {
             type Job = #queued_job;
@@ -206,6 +208,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 ::laravel::model::update!(#mine.filter(#ident::read_at.is_null()) { read_at: ::laravel::now() }).await?;
                 ::core::result::Result::Ok(())
             }
+
+            #forget_user
 
             async fn clear(user: &#user) -> ::laravel::Result<()> {
                 #mine.delete().await?;

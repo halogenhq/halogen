@@ -37,6 +37,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         }
     };
 
+    let forget_user = crate::forget::forget_user(&user, &[crate::forget::delete(ident)]);
+
     Ok(quote! {
         impl ::halogen::store::DiscussionMuteStore<#user> for #ident {
             async fn mute(
@@ -66,6 +68,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 }
                 created.map(|_| ())
             }
+
+            #forget_user
 
             async fn unmute(
                 user: &#user,

@@ -189,6 +189,10 @@ impl IntoResponse for OauthError {
 }
 
 impl<U> Oauth<U> {
+    pub(crate) async fn forget_user(&self, user: &serde_json::Value) -> laravel::Result<Option<u64>> {
+        self.store.forget_user(user).await
+    }
+
     /// Deletes the codes and tokens that expired or were revoked more than a day ago, as
     /// `halogen:prune` does, and returns how many.
     ///

@@ -8,6 +8,7 @@
 //! stability promise of the rest of the crate.
 
 pub use crate::accounts::app_authentication::remaining_recovery_codes;
+pub use crate::accounts::forget::user_key;
 pub use crate::action::actions::ActionsSpec;
 pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
 pub use crate::action::followed::{FollowedRun, RETRY_AFTER, end_run};

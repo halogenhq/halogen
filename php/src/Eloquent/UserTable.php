@@ -67,7 +67,22 @@ enum UserTable: string
         return $problems;
     }
 
-    private function isKeptBy(PanelDefinition $panel): bool
+    /** @internal */
+    public function holds(): string
+    {
+        return match ($this) {
+            self::SavedViews => 'saved views',
+            self::DashboardLayouts => 'dashboard layouts',
+            self::Conversations => 'conversations with the assistant',
+            self::ConversationTokens => 'token counts of the assistant',
+            self::Screens => 'saved screens',
+            self::DiscussionMutes => 'muted discussions',
+            self::Discussions => 'discussion messages',
+        };
+    }
+
+    /** @internal */
+    public function isKeptBy(PanelDefinition $panel): bool
     {
         return match ($this) {
             self::SavedViews => $panel->savesViews,

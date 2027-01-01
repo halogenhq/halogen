@@ -512,6 +512,10 @@ mod tests {
             unreachable!()
         }
 
+        fn forget_user<'a>(&self, _user: &'a serde_json::Value) -> crate::resource::BoxFuture<'a, Option<u64>> {
+            unreachable!()
+        }
+
         fn has_table(&self) -> crate::resource::BoxFuture<'static, bool> {
             unreachable!()
         }

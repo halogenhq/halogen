@@ -2,6 +2,8 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use serde_json::Value;
+
 use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
@@ -29,6 +31,13 @@ pub trait DiscussionMuteStore<U>: Send + Sync + 'static {
     /// Those of `threads` that the user muted.
     fn muted(user: &U, panel: &str, threads: &[String]) -> impl Future<Output = laravel::Result<Vec<String>>> + Send;
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their mutes. It returns how many rows it deleted, or
+    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
     where
@@ -53,6 +62,8 @@ pub(crate) trait UserDiscussionMutes<U>: Send + Sync {
 
     fn muted<'a>(&self, user: &'a U, panel: &'a str, threads: &'a [String]) -> BoxFuture<'a, Vec<String>>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
@@ -73,6 +84,10 @@ impl<S: DiscussionMuteStore<U> + laravel::model::Model, U: Sync + 'static> UserD
 
     fn muted<'a>(&self, user: &'a U, panel: &'a str, threads: &'a [String]) -> BoxFuture<'a, Vec<String>> {
         Box::pin(S::muted(user, panel, threads))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {

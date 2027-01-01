@@ -262,8 +262,10 @@ Your user model does the deleting. Implement `HasAccountDeletion`:
 ::::
 
 :::warning
-Deleting a user also deletes every record whose foreign key cascades. :rust[Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications.]:go[Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications.]:php[Among Halogen's own tables, that is their conversations, saved screens and saved views.] Check your own tables before you turn this on.
+Deleting a user also deletes every record whose foreign key cascades. Check your own tables before you turn this on.
 :::
+
+Halogen [erases the user from its own tables](../production/personal-data.md#removing-a-user): it deletes what is theirs, such as their notifications and access tokens, empties their messages in the discussions, and takes their ID out of the activity log.
 
 If a foreign key refuses the deletion, the account stays and the user reads that it is still in use.
 

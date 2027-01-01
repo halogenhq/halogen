@@ -37,6 +37,14 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
     /// The users who have an entry in `panel`'s log, whom the Activity page filters by.
     fn actors(panel: &str) -> impl Future<Output = laravel::Result<Vec<U>>> + Send;
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it clears their ID from the
+    /// entries of what they did, which stay. It returns how many rows it cleared, or
+    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
     where
@@ -323,6 +331,8 @@ pub(crate) trait UserActivity<U>: PruneActivity {
 
     fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 
     fn has_record_title(&self) -> BoxFuture<'static, bool>;
@@ -360,6 +370,10 @@ impl<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static> UserActi
 
     fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>> {
         Box::pin(S::actors(panel))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {

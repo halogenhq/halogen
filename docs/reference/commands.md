@@ -1027,6 +1027,34 @@ Run it every hour from your schedule:
 
 If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
 
+## Erasing a user [#halogenforget-user]
+
+The `halogen:forget-user` command erases a user from the tables that your panels keep, by their ID. Run it before you delete them:
+
+:::rust
+```sh
+laravel halogen:forget-user 7
+```
+:::
+
+:::go
+```sh
+laravel halogen:forget-user 7
+```
+:::
+
+:::php
+```sh
+php artisan halogen:forget-user 7
+```
+:::
+
+It prints how many rows it changed in each table. [Personal Data](../production/personal-data.md#removing-a-user) says what it deletes, what it empties and what is left for you.
+
+| Option | Does |
+|---|---|
+| `--panel` | Name a panel that the user logs in to, by its ID. You need it if your panels have users of several models. |
+
 ## Running the panel in production
 
 :::php

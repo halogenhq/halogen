@@ -39,6 +39,7 @@ mod dashboard_layout;
 mod database_notification;
 mod discussion;
 mod discussion_mute;
+mod forget;
 mod import;
 mod input;
 mod multi_factor_authentication;

@@ -73,7 +73,7 @@ final readonly class LogSecurityEvents
             $event instanceof AiClientAuthorized => $this->recorder->security($panel, LoggedEvent::AiClientAuthorized, $event->actor, self::known([...self::client($event), 'scopes' => implode(' ', $event->abilities), 'issuer' => $event->issuer, 'ip' => $event->ip])),
             $event instanceof AiClientRevoked => $this->recorder->security($panel, LoggedEvent::AiClientRevoked, $event->actor, self::known([...self::client($event), 'account' => $event->user === $event->actor ? null : $event->user, 'ip' => $event->ip])),
             $event instanceof AiScopeElevated => $this->recorder->security($panel, LoggedEvent::AiScopeElevated, $event->actor, self::known([...self::client($event), 'scopes' => implode(' ', $event->added), 'ip' => $event->ip])),
-            $event instanceof AccountDeleted => $this->recorder->security($panel, LoggedEvent::AccountDeleted, $event->actor, ['account' => (string) $event->actor, 'ip' => $event->ip]),
+            $event instanceof AccountDeleted => $this->recorder->accountDeleted($panel, (string) $event->actor, $event->ip),
             $event instanceof AuthorizationDenied => $this->recorder->security($panel, LoggedEvent::AuthorizationDenied, $event->actor, ['method' => $event->method, 'path' => '/'.ltrim($event->path, '/')]),
             $event instanceof EmailChanged => $this->recorder->security($panel, LoggedEvent::EmailChanged, $event->actor, ['ip' => $event->ip]),
             $event instanceof EmailChangeRequested => $this->recorder->security($panel, LoggedEvent::EmailChangeRequested, $event->actor, ['ip' => $event->ip]),

@@ -169,6 +169,8 @@ type activities interface {
 	list(ctx context.Context, query ActivityQuery) ([]storedActivity, error)
 	find(ctx context.Context, panel string, ids []string) ([]storedActivity, error)
 	actors(ctx context.Context, panel string) ([]auth.Authenticatable, error)
+	// given is the store as the application gave it.
+	given() any
 }
 
 type storedActivity struct {
@@ -181,6 +183,8 @@ type storedActivity struct {
 }
 
 type activitiesOf[U auth.Authenticatable] struct{ ActivityLogStore[U] }
+
+func (a activitiesOf[U]) given() any { return a.ActivityLogStore }
 
 func (a activitiesOf[U]) timeline(ctx context.Context, record ActivityRecord, page pagination.Page) (*pagination.CursorPaginator[storedActivity], error) {
 	entries, err := a.Timeline(ctx, record, page)
