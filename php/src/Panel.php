@@ -181,6 +181,8 @@ final class Panel
 
     private ?string $activityLogAbility = null;
 
+    private ?string $activityLogExportAbility = null;
+
     private ?int $activityLogRetention = null;
 
     private ?int $maxPendingUploadBytes = null;
@@ -1495,6 +1497,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Lets the users of the Activity page who have the ability too export the entries that it shows them. Nobody does, unless
+     * set.
+     */
+    public function activityLogExportFor(string $ability): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->activityLogExportAbility = $ability;
+
+        return $this;
+    }
+
     /** Has `halogen:prune` delete the entries older than this. The log keeps them all, unless set. */
     public function activityLogRetention(int $days): self
     {
@@ -1506,11 +1520,14 @@ final class Panel
 
     private function activityLogSettings(): ?ActivityLogSettings
     {
-        if ($this->activityLog === null && ($this->activityLogAbility !== null || $this->activityLogRetention !== null)) {
+        if ($this->activityLog === null && ($this->activityLogAbility !== null || $this->activityLogExportAbility !== null || $this->activityLogRetention !== null)) {
             throw new LogicException("The [{$this->id}] panel sets up the activity log and keeps none: call activityLog().");
         }
+        if ($this->activityLogAbility === null && $this->activityLogExportAbility !== null) {
+            throw new LogicException("The [{$this->id}] panel exports an Activity page that it lacks: call activityLogPageFor().");
+        }
 
-        return $this->activityLog === null ? null : new ActivityLogSettings($this->activityLog, $this->activityLogAbility, $this->activityLogRetention);
+        return $this->activityLog === null ? null : new ActivityLogSettings($this->activityLog, $this->activityLogAbility, $this->activityLogExportAbility, $this->activityLogRetention);
     }
 
     /**

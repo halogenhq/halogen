@@ -244,6 +244,76 @@ func TestTheActivityPageNamesARecordOnlyToWhoMaySeeItsTitle(t *testing.T) {
 	}
 }
 
+func TestTheActivityPagesExportHoldsWhatItsReaderSees(t *testing.T) {
+	log := &memoryLog{}
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}, versions: map[string]string{"hanoi.png": "7:1024"}}
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).
+		ActivityLog(log).ActivityLogPage(staffersOnly).ActivityLogExport(staffersOnly).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().ViewHeaderActions().
+			Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note).VisibleFor(editorsOnly)) }))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+
+	editor.From("/admin/clippings/hanoi.png/edit").WithoutRedirects().
+		PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "=1+1", "version": "7:1024"}).AssertFound()
+	// More than one read of the log holds, between them one that the page leaves out.
+	for i := range 120 {
+		key := "hanoi.png"
+		if i == 60 {
+			key = "gone.png"
+		}
+		if err := log.Record(t.Context(), halogen.Activity{Actor: "1", Panel: "/admin", Resource: "clippings", RecordKey: key, Event: "deleted"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	columns := []string{"after", "event", "field", "before", "record_key"}
+	rows := halogentest.ExportRows(t, editor.Client, "/admin/activity", halogentest.ExportChoice{Query: "filter[event][]=updated&page=2", Columns: columns})
+	if want := [][]string{{"Event", "Record ID", "Field", "Before", "After"}, {"Updated", "hanoi.png", "Note", "Old Quarter", "'=1+1"}}; !reflect.DeepEqual(rows, want) {
+		t.Errorf("the editor's file holds %q", rows)
+	}
+	if rows := halogentest.ExportRows(t, editor.Client, "/admin/activity", halogentest.ExportChoice{Query: "filter[event][]=deleted"}); len(rows) != 120 {
+		t.Errorf("the file of the deletes has %d rows", len(rows))
+	}
+	rows = halogentest.ExportRows(t, writer.Client, "/admin/activity", halogentest.ExportChoice{Query: "filter[event][]=updated", Columns: columns})
+	if strings.Contains(fmt.Sprint(rows), "Old Quarter") {
+		t.Errorf("the writer's file holds %q", rows)
+	}
+
+	newest := log.entries[len(log.entries)-1].Activity
+	if newest.Event != "export_downloaded" || newest.Resource != "activity" || newest.Actor != "2" {
+		t.Errorf("the export left %+v", newest)
+	}
+	editor.Get("/admin/activity?filter[event][]=export_downloaded").AssertOK().AssertPropCount("records.data", 3)
+}
+
+func TestThePanelKeepsTheExportOfTheLogFromWhomItDoes(t *testing.T) {
+	serve := func(set func(*halogen.Panel[staffer]) *halogen.Panel[staffer]) *laraveltest.Client {
+		panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).ActivityLog(&memoryLog{}).ActivityLogPage(staffersOnly)
+
+		return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{set(panel)}})
+	}
+	without := serve(func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] { return panel }).ActingAs(&staffer{ID: 1})
+	without.Get("/admin/activity").AssertOK().AssertPropMissing("resource.table.exporter")
+	without.PostJSON("/admin/activity/exports", nil).AssertNotFound()
+
+	client := serve(func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] {
+		return panel.ActivityLogExport(editorsOnly)
+	})
+	editor, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+	editor.Get("/admin/activity").AssertOK().AssertPropCount("resource.table.exporter.columns", 9)
+	file := editor.WithoutRedirects().PostJSON("/admin/activity/exports", nil).AssertFound().Header.Get("Location")
+	editor.Get(file + "0").AssertForbidden()
+	writer.Get("/admin/activity").AssertOK().AssertPropMissing("resource.table.exporter")
+	writer.PostJSON("/admin/activity/exports", nil).AssertForbidden()
+	writer.Get(file).AssertForbidden()
+
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).ActivityLog(&memoryLog{}).ActivityLogExport(staffersOnly)
+	if _, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}}); err == nil || !strings.Contains(err.Error(), "ActivityLogExport needs ActivityLogPage") {
+		t.Errorf("the boot takes an export without the page: %v", err)
+	}
+}
+
 // A store that tells a record that is gone from one that the user may not see.
 type heldClippings struct {
 	editableClippings

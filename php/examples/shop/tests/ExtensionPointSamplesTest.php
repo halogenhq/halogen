@@ -147,6 +147,15 @@ it('gives the admins a page of every entry, and each a link to their own', funct
     [fn (): Panel => ActivityLog\Snippets::own(), 'My changes', '/admin/activity?'.rawurlencode('filter[user_id][0]').'={id}'],
 ]);
 
+it('lets the admins export the page of every entry', function () {
+    Gate::define('view-activity', fn (User $user): bool => $user->isAdmin());
+    Gate::define('export-activity', fn (User $user): bool => $user->isAdmin());
+    History::serve(ActivityLog\Snippets::export());
+    ServesPanel::signIn(Role::Admin);
+
+    expect(get('/admin/activity')->assertOk()->inertiaProps('resource.table.exporter.formats'))->toBe(['csv']);
+});
+
 it('keeps the log for a year', function () {
     Gate::define('view-activity', fn (User $user): bool => $user->isAdmin());
     History::serve(ActivityLog\Snippets::log());

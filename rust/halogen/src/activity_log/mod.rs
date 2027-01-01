@@ -114,6 +114,7 @@
 //! [`ImportStarted`]: crate::events::ImportStarted
 //! [`Origin`]: crate::events::Origin
 
+pub(crate) mod export;
 pub(crate) mod items;
 pub(crate) mod links;
 pub(crate) mod listeners;
@@ -140,6 +141,7 @@ pub(crate) const PAGE_SAVED: &str = "page_saved";
 pub(crate) struct ActivityLog<U> {
     pub(crate) store: Arc<dyn store::UserActivity<U>>,
     pub(crate) page: Option<BoxAbility<U>>,
+    pub(crate) export: Option<BoxAbility<U>>,
     pub(crate) retention: Option<ZonedDateTimeArithmetic>,
 }
 
@@ -148,6 +150,7 @@ impl<U> Clone for ActivityLog<U> {
         Self {
             store: Arc::clone(&self.store),
             page: self.page.clone(),
+            export: self.export.clone(),
             retention: self.retention,
         }
     }

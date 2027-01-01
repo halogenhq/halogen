@@ -102,14 +102,15 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// else its `view`, allows. A resource that `without_activity_log` leaves out records nothing.
     pub fn activity_log<S: ActivityLogStore<U> + laravel::model::Model>(mut self) -> Self {
         self.checks.sets("activity_log");
-        let (page, retention) = self
+        let (page, export, retention) = self
             .features
             .activity_log
             .take()
-            .map_or((None, None), |log| (log.page, log.retention));
+            .map_or((None, None, None), |log| (log.page, log.export, log.retention));
         self.features.activity_log = Some(ActivityLog {
             store: crate::activity_log::store::of::<S, U>(),
             page,
+            export,
             retention,
         });
         self
@@ -134,6 +135,25 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             Some(log) => log.page = Some(BoxAbility::new(ability)),
             None => self.checks.problem(
                 "the Activity page lists the panel's activity log: call `activity_log::<S>()` first".to_owned(),
+            ),
+        }
+        self
+    }
+
+    /// Lets the users of the [Activity page](Self::activity_log_page) whom `ability`, a policy method
+    /// without a record such as `AdminPolicy::export_activity`, allows export the entries that it shows
+    /// them, as a CSV file. Nobody does without it. The panel fails to boot when it has no Activity
+    /// page.
+    pub fn activity_log_export<F, M>(mut self, ability: F) -> Self
+    where
+        F: crate::IntoAbility<U, (), M>,
+        M: 'static,
+    {
+        self.checks.sets("activity_log_export");
+        match &mut self.features.activity_log {
+            Some(log) if log.page.is_some() => log.export = Some(BoxAbility::new(ability)),
+            _ => self.checks.problem(
+                "`activity_log_export` exports the Activity page: open it with `activity_log_page` first".to_owned(),
             ),
         }
         self
