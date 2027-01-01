@@ -27,6 +27,8 @@ php artisan halogen:doctor
 
 It also checks your production settings. To test the panel's private disk, it writes a small file there and deletes it again.
 
+The command looks at the panel alone. For checks of your whole application on a page of the panel, such as free disk space, use the [Health plugin](https://halogenhq.dev/plugins/health).
+
 ## Running the checks in a release
 
 Run the command after you migrate, with the settings of your production server. Add `--strict`, so that the release stops when there is something to fix:

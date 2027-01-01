@@ -279,7 +279,6 @@ The rules for a plain element apply here too, and Lit adds these:
 - Give a property of your own its first value in the constructor. A class field would hide the property from Lit.
 - Return `this` from `createRenderRoot`. Lit otherwise uses a shadow root, where neither the label nor the panel's styles reach your input.
 - Wrap the value of an input in `live`. Lit then compares it with what the user typed, and not with what it drew last.
-- Set a style through the property, as in `.style=${'width: 50%'}`. The panel's [content security policy](../production/security.md#csp) blocks `style` attributes, which `styleMap` also writes.
 
 An element with a library needs a build, because the panel doesn't share Lit with you. See [bundling a library](../plugins/build-a-plugin.md#bundling-a-library).
 
@@ -288,5 +287,7 @@ An element with a library needs a build, because the panel doesn't share Lit wit
 The panel's stylesheet applies to your element. Give a text input, such as one for a name, a number or a time, the `halogen-input` class, and it looks like the panel's own on every screen size.
 
 For everything else, you may use the [design tokens](design-tokens.md), such as `var(--border)`, which also follow dark mode.
+
+For a style that depends on a value, such as the width of a bar, set the `style` attribute. Lit's `styleMap` writes one too. The panel's [content security policy](../production/security.md#csp) allows it, but refuses a `<style>` element without the [page's nonce](../production/security.md#adding-a-script-or-style-of-your-own).
 
 To use Tailwind classes, [compile a stylesheet](themes.md#compiling-your-own-stylesheet) that reads your files. In a plugin, [ship your own CSS](../plugins/build-a-plugin.md#styling-the-plugin) with the module.

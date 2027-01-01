@@ -44,6 +44,7 @@ Check signatures against the module, for example with `go doc halogenhq.dev/halo
 | Install a panel, or update this skill | `getting-started/installation.md`, `getting-started/ai-coding-agents.md` |
 | See a whole application built | `tutorial/catalog.md` |
 | Declare a resource and its pages | `resources/index.md` |
+| Run code around a write, or replace it | `resources/lifecycle-hooks.md` |
 | Build a form and validate it | `forms/index.md`, `forms/layout.md` |
 | List, search, sort and filter | `tables/index.md` |
 | Show a record | `infolists/index.md` |
@@ -53,11 +54,12 @@ Check signatures against the module, for example with `go doc halogenhq.dev/halo
 | Decide who may do what, and how they log in | `users/index.md` |
 | Keep each tenant's records apart | `users/tenancy.md` |
 | Notify users, or show changes live | `panels/notifications.md`, `panels/realtime.md` |
+| Open the panel to an API or to AI clients | `ai-and-api/index.md` |
 | Write a component, a theme or a plugin | `customization/index.md`, `plugins/index.md`, `plugins/build-a-plugin.md` |
 | Test it | `testing/index.md` |
 | Read an error | `reference/error-messages.md` |
 | Release, or upgrade | `production/deployment.md`, `prologue/upgrade/index.md` |
-| Port Filament code | `getting-started/coming-from-filament.md` |
+| Port Filament code | `getting-started/coming-from-filament.md`, `reference/filament-map.md` |
 
 ## Declare over a model's fields
 

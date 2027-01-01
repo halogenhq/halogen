@@ -93,14 +93,15 @@ Why: people judge an admin panel by the first thing that they miss in it.
 
 ### D53: AI is in v1
 
-All of Halogen's AI is in 1.0: AI access, the MCP server, the assistant with its screens, and the development server. Every part is stable then. Only Go's provider layer may be experimental, until it moves onto Laravel Go's AI SDK (D51, D60).
+All of Halogen's AI is in 1.0: AI access, the MCP server, the assistant with its screens, and the development server. Every part is stable then (D60).
 
 Why: AI in core is one of the four things that Halogen competes on (D46).
 
 ### D60: What 1.0 promises
 
-- **Stable at 1.0:** AI access, both MCP servers, the assistant and its screens, and the HTTP API, on the same compatibility terms in every language.
-- **The one exception** is Go's provider layer. It may change in a minor until it is on Laravel Go's AI SDK, before or after 1.0.
+- **Everything,** on the same compatibility terms in every language: the panel, AI access, both MCP servers, the assistant and its screens, and the HTTP API. No part is experimental.
+- **A language that D91's review names** may still change after 1.0, and the support policy names it.
+- **The assistant's provider layer** may change in a minor until it is on Laravel's AI SDKs in Rust and Go. That happens before 1.0, so 1.0 waits for it (D51).
 - **The schema is frozen last,** after everything that writes to the wire.
 
 Why: a feature that 1.0 leaves out of its promise is one that a host can't build on.
@@ -526,7 +527,7 @@ The assistant is in core, free, and off until the host configures a provider, a 
 - **A standard stream, and a client of our own:** the AI SDK's UI message stream, read by a small client in core that every renderer shares.
 - **Limits:** a rate, a daily budget of tokens and a number of steps for each user, which the host changes.
 
-**The provider layer is Laravel's AI SDK where it has no bug that reaches a user, and Halogen's own elsewhere.** PHP's is `laravel/ai`. Rust and Go keep Halogen's adapters until a release of their SDK passes every provider case.
+**The provider layer is Laravel's AI SDK where it has no bug that reaches a user, and Halogen's own elsewhere.** PHP's is `laravel/ai`. Rust and Go keep Halogen's adapters until a release of their SDK passes every provider case, which has to come before 1.0.
 
 Why: one interface with the same recorded cases in both languages beats two libraries with a loop, messages and errors of their own, such as rig-core and the providers' Go SDKs. The approvals, the storage and the run stay Halogen's in every case, since the SDK asks for approval without reading the database and ends with the connection.
 
@@ -542,17 +543,23 @@ Why: they share the tools, the screens' data and the renderer's parts, so one wi
 
 Why: an agent that reads the installed version writes code that compiles. Laravel Boost works the same way.
 
-### D68: Both MCP servers use the official SDKs
+### D68: Both MCP servers run on a stable SDK of their language
 
-The panel's server and the development server run on the official SDK of their language, such as [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) and [`go-sdk`](https://github.com/modelcontextprotocol/go-sdk). The SDKs own the protocol and the transports. Halogen owns the tools, the policies and the integration. No implementation moves to a framework's own MCP server.
+The panel's server and the development server run on a maintained SDK in each language:
 
-Why: a framework's server would be a second API to follow.
+- **Rust and Go** use the protocol's official SDKs, [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) and [`go-sdk`](https://github.com/modelcontextprotocol/go-sdk). Neither moves to its framework's own MCP server.
+- **PHP** uses [`laravel/mcp`](https://github.com/laravel/mcp), Laravel's own package, for both servers. The protocol's SDK for PHP calls itself experimental until its first major version, and `laravel/mcp` is stable.
+
+The SDK owns the protocol and the transports. Halogen owns the tools, the policies and the integration.
+
+Why: 1.0 promises both servers, so what they run on has to be stable. In Rust and Go a framework's server would be a second API to follow.
 
 ## Plugins and themes
 
 ### D61: A plugin platform and free official plugins in v1
 
 - **The platform is part of 1.0:** plugins configured in code, a generator for a plugin's repository, a test harness, Tailwind for plugins, themes as packages, frozen CSS hooks and a directory (D65). Authors build on a contract that is frozen with 1.0.
+- **No generator for the repository of a theme or an icon set.** Those that exist go before 1.0. Such a package has two files, which the docs show.
 - **The official plugins are free,** in every language. Each builds on Spatie's package or port where one exists, else on Halogen's own code over Laravel's public API (D38). Its components run on every renderer.
 
 Why: core covers most of what Filament's popular plugins add. What is left is a short list, which Filament's users get for free.
@@ -638,8 +645,9 @@ Why: a minor of Laravel PHP doesn't break a host. Finished work doesn't wait for
 
 - **The Halogen minor on Laravel 1.0** ships as soon as Laravel tags it. It is a 0.x, whose number the [roadmap](README.md#order) has.
 - **Halogen 1.0 has its own date.** It follows a release candidate held for four weeks and an application by somebody else in each language.
+- **The maintainer reviews this on 2027-04-01.** A language that no outside application uses by then is named as one that may still change, and 1.0 ships.
 
-Why: a host on Laravel 1.0 needs a Halogen at once, which a 0.x can give. Laravel's 1.0 comes before Halogen has the users who could show that its API holds, and a 1.0 in haste would confirm what reviewers doubt first.
+Why: a host on Laravel 1.0 needs a Halogen at once, which a 0.x can give. Laravel's 1.0 comes before Halogen has the users who could show that its API holds, and a 1.0 in haste would confirm what reviewers doubt first. The review has a date because one language without a user would otherwise hold 1.0 back for all of them.
 
 ### D81: While a minor is in work, `main` is its development version
 
@@ -926,4 +934,9 @@ Why: the catalog as a page prop weighed on each first document.
 
 Core and every official plugin ship complete catalogs in English and Vietnamese. A change to a message includes both, and CI checks that neither lacks a key. English is the fallback. `halogen:doctor` lists the words of an application or a plugin that a panel's locale leaves in English.
 
-Why: a locale that nobody checks falls behind.
+**Community languages** are welcome beside the two, and none of them becomes official:
+
+- They are kept apart from core, which doesn't embed them. `halogen:lang` fills the application's file from one.
+- Each is marked as not reviewed until somebody who reads the language has reviewed it.
+
+Why: a locale that nobody checks falls behind, so the mark says which ones nobody has. A start still saves a team the translation of every message.
