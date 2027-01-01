@@ -7587,6 +7587,12 @@ export interface ResourceRecord {
         [k: string]: string;
     };
     /**
+     * The HTML that the server rendered and sanitized for each text entry with `html` beside a field of its name, by name, on a create or edit page, where the record holds the field's own value under the name. An entry without a text isn't among them, nor one of a translatable field, which holds a text for each locale: it shows the field's value as text.
+     */
+    $html?: {
+        [k: string]: string;
+    };
+    /**
      * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
      */
     $locales?: {

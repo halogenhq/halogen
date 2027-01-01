@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import type { CustomEntry, EntryComponent } from '@halogenhq/core';
+    import { entryValue, type CustomEntry, type EntryComponent } from '@halogenhq/core';
     import { untrack } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
     import { Skeleton } from '@/components/ui/skeleton';
@@ -25,7 +25,7 @@
     <Suspense>
         <EntryView
             {component}
-            value={record.current?.[component.name]}
+            value={entryValue(record.current, component)}
             values={record.current}
             url={context.entryUrls[component.name]}
             idPrefix={context.idPrefix}

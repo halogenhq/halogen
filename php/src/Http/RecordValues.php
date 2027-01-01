@@ -148,7 +148,7 @@ final readonly class RecordValues
     {
         $values = $resource->mutateBeforeFill($record, $this->held($record, $fields));
 
-        $rendered = array_intersect_key($entries, array_flip($resource->resolveForm()->rendered($operation, $fields)));
+        $rendered = $resource->resolveForm()->rendered($operation, $fields, $entries);
 
         return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...$rendered], isForm: true, version: RecordVersion::shown($resource, $record));
     }
