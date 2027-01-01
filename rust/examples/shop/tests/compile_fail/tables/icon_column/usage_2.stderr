@@ -21,6 +21,6 @@ note: required by a bound in `halogen::table::ProgressColumn::<M, V>::new`
   |
   | impl<M, V: Numeric> ProgressColumn<M, V> {
   |            ^^^^^^^ required by this bound in `ProgressColumn::<M, V>::new`
-  |     /// A bar of `column`'s value, headed by the column's name unless `label` sets another.
+...
   |     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
   |

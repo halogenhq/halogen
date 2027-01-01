@@ -499,7 +499,7 @@ it('reports a model without a policy, and a policy that leaves out what the page
             return true;
         }
     })::class);
-    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('lacks create(), update(), delete().');
+    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('lacks create(), update(), delete(). Add the methods.');
 });
 
 it('reports what a field asks for that its column cannot give', function () {

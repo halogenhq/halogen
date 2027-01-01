@@ -22,7 +22,7 @@ note: required by a bound in `halogen::form::TextInput::<M, V>::new`
  --> src/form/fields/text_input.rs
   |
   | impl<M, V> TextInput<M, V> {
-  |     /// A text input that writes `column`, labelled from the column's name unless `label` sets another.
+...
   |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: TextInputValue + FormValue,
@@ -53,7 +53,7 @@ note: required by a bound in `halogen::form::Textarea::<M>::new`
   --> src/form/fields/textarea.rs
    |
    | impl<M> Textarea<M> {
-   |     /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
+...
    |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Text,
@@ -78,7 +78,7 @@ note: required by a bound in `halogen::form::Textarea::<M>::new`
   --> src/form/fields/textarea.rs
    |
    | impl<M> Textarea<M> {
-   |     /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
+...
    |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Text,
@@ -109,7 +109,7 @@ note: required by a bound in `halogen::form::ColorPicker::<M>::new`
   --> src/form/fields/color_picker.rs
    |
    | impl<M> ColorPicker<M> {
-   |     /// A color picker that writes `column`, labelled from the column's name unless `label` sets another.
+...
    |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Text,
@@ -140,7 +140,7 @@ note: required by a bound in `halogen::form::IconPicker::<M>::new`
   --> src/form/fields/icon_picker.rs
    |
    | impl<M> IconPicker<M> {
-   |     /// An icon picker that writes `column`, labelled from the column's name unless `label` sets another.
+...
    |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Text,
@@ -171,7 +171,7 @@ note: required by a bound in `halogen::form::PhoneInput::<M>::new`
   --> src/form/fields/phone_input.rs
    |
    | impl<M> PhoneInput<M> {
-   |     /// A phone number input that writes `column`, labelled from the column's name unless `label` sets another.
+...
    |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Text,

@@ -11,6 +11,7 @@ use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
+use Halogen\Notification as PanelNotification;
 use Halogen\Schema\AiScope;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\DatabaseNotification;
@@ -78,7 +79,7 @@ it('hands a freelance writer\'s posts over and erases the writer from the panels
         'created_at' => now(),
     ]);
     app(AccessTokens::class)->create('write', $bao, 'Drafting', Grant::make(AiScope::Read));
-    $bao->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'App\Notifications\DraftReturned', 'data' => ['title' => 'Your draft came back']]);
+    $bao->notifications()->create(['id' => (string) Str::uuid(), 'type' => PanelNotification::TYPE, 'data' => ['title' => 'Your draft came back']]);
     actingAs($bao);
     post('/write/confirm-password', ['password' => 'password']);
     delete('/write/forge/profile')->assertRedirect('/write');
