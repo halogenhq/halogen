@@ -230,6 +230,7 @@ pub(crate) async fn table<U: PanelUser>(
                 .card_description(),
             TextColumn::new(ActivityRow::actor)
                 .label(trans("activity.column.actor"))
+                .wrap()
                 .card_meta(),
             TextColumn::new(ActivityRow::created_at)
                 .label(trans("activity.column.time"))

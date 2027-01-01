@@ -29,7 +29,7 @@ final class PruneCommand extends Command
 {
     protected $signature = 'halogen:prune';
 
-    protected $description = 'Delete the uploads that no form saved within a day, the files of exports and imports, the drafts and the entries of the activity log past their retention, the messages about records that are gone, the conversations with the assistant past theirs, the tokens that stopped working over a day ago, and what the panels\' plugins no longer keep';
+    protected $description = 'Delete the uploads that no form saved within a day, the files of exports, imports and actions, the drafts and the entries of the activity log past their retention, the messages about records that are gone, the conversations with the assistant past theirs, the tokens that stopped working over a day ago, and what the panels\' plugins no longer keep';
 
     private bool $hasFailed = false;
 
@@ -68,11 +68,14 @@ final class PruneCommand extends Command
     private function pruneTransfers(PanelDefinition $panel, TransferProblems $transfers, Container $container): void
     {
         $disks = [];
-        $this->part("The disks of the [{$panel->id}] panel's exports and imports", function () use (&$disks, $panel, $transfers, $container): void {
+        $this->part("The disks of the [{$panel->id}] panel's exports, imports and actions", function () use (&$disks, $panel, $transfers, $container): void {
             $disks = $transfers->disks($panel, PanelResources::build($panel, $container));
+            if (! in_array($panel->filesDisk, $disks, true) && TransferFiles::hasAny($panel)) {
+                $disks[] = $panel->filesDisk;
+            }
         });
         foreach ($disks as $disk) {
-            $this->part("The files of the [{$panel->id}] panel's exports and imports on the disk [{$disk}]", fn (): string => sprintf("Deleted %d files of the [%s] panel's exports and imports from the disk [%s].", TransferFiles::prune($panel, $disk), $panel->id, $disk));
+            $this->part("The files of the [{$panel->id}] panel's exports, imports and actions on the disk [{$disk}]", fn (): string => sprintf("Deleted %d files of the [%s] panel's exports, imports and actions from the disk [%s].", TransferFiles::prune($panel, $disk), $panel->id, $disk));
         }
     }
 

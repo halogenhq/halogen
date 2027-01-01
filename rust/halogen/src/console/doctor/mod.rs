@@ -638,7 +638,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     }
     if panel.files.allows_public_disk {
         findings.push(Finding::Choice(
-            "`allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows."
+            "`allow_public_files_disk` lets anyone with a link download the uploads, exports, failed import rows and actions' files."
                 .to_owned(),
         ));
     }

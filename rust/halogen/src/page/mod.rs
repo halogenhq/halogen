@@ -213,8 +213,8 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     // Reads the text of every label that the page declares, for `halogen:doctor`.
     fn read_labels(&self) {}
 
-    // The names of its header actions that run on the queue, which the panel's database notifications run.
-    fn queued_actions(&self) -> Vec<String> {
+    // Its header actions, whose queue and files the boot checks.
+    fn declared_actions(&self) -> Vec<crate::schema::Action> {
         Vec::new()
     }
 

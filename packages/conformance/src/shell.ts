@@ -791,6 +791,24 @@ export function runShell({ mount }: ShellOptions): void {
             });
         });
 
+        it("opens the file that an action's run answers with over the page, and closes it", async () => {
+            await show();
+            const file = {
+                name: 'fees-2026.pdf',
+                type: 'application/pdf',
+                viewer: 'pdf',
+                url: '/admin/uploads/pdf?file=a',
+                downloadUrl: '/storage/fees-2026.pdf?signature=a',
+            };
+            document.dispatchEvent(new CustomEvent('inertia:flash', { detail: { flash: { file } } }));
+            const dialog = await get('dialog', 'fees-2026.pdf');
+            expect((await within(dialog).findByTitle('fees-2026.pdf')).getAttribute('src')).toBe(file.url);
+            const download = within(dialog).getByRole<HTMLAnchorElement>('link', { name: 'Download' });
+            expect(download.getAttribute('href')).toBe(file.downloadUrl);
+            await press(dialog, 'Escape');
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        });
+
         it('marks its parts for a theme, with the state of each', async () => {
             const state = (part: Element | null | undefined) => part?.getAttribute('data-halogen-state');
             await show({ density: 'compact' }, { page: 'view', url: '/admin/categories/1' });
