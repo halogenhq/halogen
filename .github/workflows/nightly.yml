@@ -2,7 +2,8 @@ name: nightly
 
 # An ordinary night on main tests what the pushes to it don't: the oldest version of each engine, the frameworks' other
 # versions, the browser suite, the first installs and the packages. A push to `release/X.Y.Z`, and a run by hand with
-# `full`, add ci.yml's jobs, the newest engines and the browser suite on every Forge with every renderer (D97).
+# `full`, add ci.yml's jobs, the newest engines, what breaks an application and the browser suite on every Forge with
+# every renderer (D97).
 # A release waits for `ci`, which joins the jobs but a report's: WebKit, the frameworks' next minor, the upgrade from the
 # last release and the links on the web. A red job of the report leaves the run green, but for WebKit's, since a job that
 # calls a workflow takes no `continue-on-error`.
@@ -417,6 +418,7 @@ jobs:
   breaking:
     name: breaking changes (${{ matrix.api }})
     needs: copies
+    if: startsWith(github.ref, 'refs/heads/release/') || inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -754,4 +756,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) && 'checks, newest-engines' || '' }}
+          allowed-skips: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) && 'checks, newest-engines, breaking' || '' }}
