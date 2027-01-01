@@ -5,6 +5,8 @@ import {
     categoryRoom,
     chartSlices,
     isListed,
+    markClicks,
+    markUrl,
     progressKey,
     radarRows,
     seriesKey,
@@ -12,7 +14,7 @@ import {
     type ChartRow,
     type ChartSlice,
 } from '@halogenhq/core/chart-shape';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
 import {
     Area,
     AreaChart,
@@ -31,6 +33,7 @@ import {
     PolarGrid,
     Radar,
     RadarChart,
+    Rectangle,
     Scatter,
     ScatterChart,
     Text,
@@ -38,6 +41,7 @@ import {
     XAxis,
     YAxis,
     ZAxis,
+    type BarShapeProps,
     type DotItemDotProps,
     type PieLabelRenderProps,
     type TooltipContentProps,
@@ -77,10 +81,19 @@ export function ChartDrawing(props: Props) {
 }
 
 // The registry takes the outline off the drawing, which the keyboard reaches.
-function Container({ config, children }: { config: ChartConfig; children: ReactElement }) {
+function Container({
+    config,
+    onPointerDown,
+    children,
+}: {
+    config: ChartConfig;
+    onPointerDown?: (event: PointerEvent) => void;
+    children: ReactElement;
+}) {
     return (
         <ChartContainer
             config={config}
+            onPointerDown={onPointerDown}
             className="aspect-auto size-full rounded-md has-focus-visible:ring-2 has-focus-visible:ring-ring"
         >
             {children}
@@ -159,12 +172,26 @@ function CategoryLabel({ text, fitted = false, ...props }: BaseTickContentProps 
     );
 }
 
+// What opens the records behind a bar or a slice, for the dataset at `index` over the label at `row`.
+function useMarks(data: ChartData) {
+    const [clicks] = useState(markClicks);
+    return {
+        onPointerDown: (event: PointerEvent) => clicks.press(event.pointerType),
+        cursorOf: (index: number, row: number) => (markUrl(data, index, row) ? 'pointer' : undefined),
+        open: (index: number) => (_: unknown, row: number, event: MouseEvent) => {
+            const url = markUrl(data, index, row);
+            if (url) clicks.open(url, row, event.nativeEvent);
+        },
+    };
+}
+
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
 // its first label on the right. The line that leads to the bucket still in progress is dashed, to a hollow dot, over no
 // fill.
 function Cartesian({ data, name, groups, marks, format, partial, withTotals = false }: Props) {
     const t = useTranslator();
     const rtl = useDirection() === 'rtl';
+    const { onPointerDown, cursorOf, open } = useMarks(data);
     const bars = data.type === 'bar';
     const last = data.labels.length - 1;
     const { rows, horizontal, stacked, splits, tickCount } = cartesianShape(data, {
@@ -227,15 +254,20 @@ function Cartesian({ data, name, groups, marks, format, partial, withTotals = fa
             />
         </>
     );
+    const linked = (index: number) => ({
+        onClick: open(index),
+        shape: (props: BarShapeProps) => <Rectangle {...props} cursor={cursorOf(index, props.originalDataIndex)} />,
+    });
     const chart = { ...LTR, data: rows, 'aria-label': name, margin: marginOf(rtl) };
     if (withTotals) {
         return (
-            <Container config={seriesConfig(data)}>
+            <Container config={seriesConfig(data)} onPointerDown={onPointerDown}>
                 <ComposedChart {...chart} margin={{ top: 20 }}>
                     {frame}
                     {data.datasets.map((_, index) => (
                         <Bar
                             key={index}
+                            {...linked(index)}
                             dataKey={seriesKey(index)}
                             stackId="totals"
                             fill={marks[index]}
@@ -271,6 +303,7 @@ function Cartesian({ data, name, groups, marks, format, partial, withTotals = fa
         const drawn = data.datasets.map((_, index) => (
             <Bar
                 key={index}
+                {...linked(index)}
                 dataKey={seriesKey(index)}
                 fill={marks[index]}
                 radius={stacked ? 0 : 4}
@@ -279,7 +312,7 @@ function Cartesian({ data, name, groups, marks, format, partial, withTotals = fa
             />
         ));
         return (
-            <Container config={seriesConfig(data)}>
+            <Container config={seriesConfig(data)} onPointerDown={onPointerDown}>
                 <BarChart {...chart} layout={horizontal ? 'vertical' : 'horizontal'} stackOffset="sign">
                     {frame}
                     {stacked ? <BarStack radius={4}>{drawn}</BarStack> : drawn}
@@ -380,12 +413,13 @@ function Spokes({ data, name, marks, format }: Props) {
 }
 
 function Sliced({ data, name, marks, format }: Props) {
+    const { onPointerDown, cursorOf, open } = useMarks(data);
     const slices = chartSlices(data, marks);
     const config = Object.fromEntries(
         slices.map(({ slice, row }) => [slice, { label: format.longLabel(data.labels[row]) }]),
     );
     return (
-        <Container config={config}>
+        <Container config={config} onPointerDown={onPointerDown}>
             <PieChart {...PICTURE} aria-label={name} margin={SLICES_MARGIN}>
                 <ChartTooltip
                     isAnimationActive={false}
@@ -398,7 +432,8 @@ function Sliced({ data, name, marks, format }: Props) {
                     )}
                 />
                 <Pie
-                    data={slices}
+                    data={slices.map((slice) => ({ ...slice, cursor: cursorOf(0, slice.row) }))}
+                    onClick={open(0)}
                     dataKey="size"
                     nameKey="slice"
                     rootTabIndex={-1}

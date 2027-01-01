@@ -238,7 +238,9 @@ These groups are sorted by name, and there is no limit to their number, so narro
 
 ## Opening the records behind a value [#links]
 
-A figure often raises the next question: which records are these? You may answer it with a link to the list of the records, which the user finds in **Show the data**. For a trend, use the :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] method. It gives you the days of each step, ready for a [date filter](../tables/filters.md) of the list:
+A figure often raises the next question: which records are these? You may answer it with a link to the list of the records. The user opens it with a click on the bar or the slice. On a touch screen, the first tap shows the value and the second one opens the list. Every kind of chart also has the links in **Show the data**, where the keyboard reaches them. For a line or a point, that is the only place.
+
+For a trend, use the :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] method. It gives you the days of each step, ready for a [date filter](../tables/filters.md) of the list:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/trend-links]
 

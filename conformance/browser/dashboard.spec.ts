@@ -1,11 +1,11 @@
 // The dashboard, the editor-in-chief's morning: the audience figures show with the page, against the 30 days before,
 // the new subscribers cover the range that the user picks, which a reload keeps, and the pending comments lead to the
-// moderation queue; the other widgets load after it, from skeletons, and the charts once they scroll into view; the
-// new subscribers' chart with its table of values, which the days narrow; the posts of a section behind its count; the
-// pending comments in the moderation queue's own table, which opens the queue, and whose pages keep apart from the
-// page's query; the next meetup with its place on the map; the writer fees and the subscribers' chart, which only
-// those allowed see; an invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle;
-// and axe finds no violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
+// moderation queue; the other widgets load after it, from skeletons, and the charts once they scroll into view; the new
+// subscribers' chart with its table of values, which the days narrow; the posts of a section behind its count and its
+// slice; the pending comments in the moderation queue's own table, which opens the queue, and whose pages keep apart
+// from the page's query; the next meetup with its place on the map; the writer fees and the subscribers' chart, which
+// only those allowed see; an invalid filter shows its error; the posts' weekly chart follows the list's "My posts"
+// toggle; and axe finds no violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
 import type { Locator, Page } from '@playwright/test';
 
 import { audit, dashboardReady, expect, openDashboard, signIn, test } from './support';
@@ -62,6 +62,20 @@ test('the new subscribers cover the range that the user picks, which a reload ke
     await page.reload();
     await dashboardReady(page);
     await expect(picker, 'a reload keeps the pick').toHaveText('Month to date');
+});
+
+test("a click on a section's slice opens its published posts", async ({ page }) => {
+    await signIn(page, 'admin');
+    await openDashboard(page);
+    await drawCharts(page);
+    const doughnut = drawing(page.getByRole('region', { name: 'Published posts by section' }));
+    await doughnut.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = (await doughnut.boundingBox())!;
+    // The middle of the ring, just past the top, where the first slice starts.
+    const ring = 0.8 * (Math.min(width, height) / 2 - 28);
+    await page.mouse.click(x + width / 2 + 0.2 * ring, y + height / 2 - 0.98 * ring);
+    await page.waitForURL(/\/admin\/forge\/posts\?filter%5Bpublished%5D=true&filter%5Bcategory%5D=\d+$/);
+    await page.getByRole('table', { name: 'Posts', exact: true }).waitFor();
 });
 
 test("the dashboard's widgets and filters", async ({ page, browser }) => {

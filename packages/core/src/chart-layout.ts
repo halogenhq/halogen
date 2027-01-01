@@ -174,4 +174,30 @@ export function barPlaces(band: number, count: number, widest: number): BarPlace
     return { width: Math.min(slot, widest), step: slot + gap };
 }
 
+// The widest bar, in pixels. One that says its total is narrower.
+export const widestBar = (withTotals: boolean) => (withTotals ? 56 : 64);
+
+// The bar under `point`, where a library's own bars don't say it: the dataset at `index` over the label at `row`.
+export function barAt(
+    layout: CartesianLayout,
+    { horizontal, stacked }: CartesianShape,
+    withTotals: boolean,
+    point: Point,
+): { index: number; row: number } | undefined {
+    const row = layout.rowAt(point);
+    if (row === undefined) return undefined;
+    const isStacked = stacked || withTotals;
+    const count = isStacked ? 1 : layout.series.length;
+    const { width, step } = barPlaces(layout.band, count, widestBar(withTotals));
+    const [across, along] = horizontal ? [point.y, point.x] : [point.x, point.y];
+    const bar = layout.series.find(({ index, spans }) => {
+        const span = spans[row];
+        if (!span) return false;
+        const middle = layout.categoryAt(row) + (isStacked ? 0 : (index - (count - 1) / 2) * step);
+        const [from, to] = [layout.valueAt(span.from), layout.valueAt(span.to)];
+        return Math.abs(across - middle) <= width / 2 && along >= Math.min(from, to) && along <= Math.max(from, to);
+    });
+    return bar && { index: bar.index, row };
+}
+
 export const totalOf = (row: ChartRow) => figure(row, TOTAL) ?? 0;

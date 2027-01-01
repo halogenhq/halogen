@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { TICK_GAP, cartesianLayout, totalOf, type Point } from '@halogenhq/core/chart-layout';
-    import { cartesianShape, isListed } from '@halogenhq/core/chart-shape';
+    import { TICK_GAP, barAt, cartesianLayout, totalOf, type Point } from '@halogenhq/core/chart-layout';
+    import { cartesianShape, isListed, markUrl } from '@halogenhq/core/chart-shape';
     import { useDirection, useTranslator } from '@/lib/i18n';
     import AreaMarks from './area-marks.svelte';
     import AxisLabel from './axis-label.svelte';
@@ -71,9 +71,11 @@
             ? { row, x: point?.x ?? plot.left + plot.width / 2, y: at }
             : { row, x: at, y: point?.y ?? plot.top + plot.height / 2 };
     }
-    function locate(point: Point) {
+    function locate(point: Point): Hover | undefined {
         const row = layout.rowAt(point);
-        return row === undefined ? undefined : hoverOf(row, point);
+        if (row === undefined) return undefined;
+        const bar = isBars ? barAt(layout, shape, withTotals, point) : undefined;
+        return { ...hoverOf(row, point), url: bar && markUrl(data, bar.index, row) };
     }
 
     const active = $derived.by(() => {
