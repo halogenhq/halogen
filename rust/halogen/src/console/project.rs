@@ -74,7 +74,8 @@ impl PanelModule {
         match found.as_slice() {
             [resource] => Ok(*resource),
             [] => Err(format!(
-                "The panel has no resource of `{model}`: create it first, with `{} {model}`.",
+                "The panel has no resource of `{model}`: create it first, with `{} {model}`, or name another panel's with \
+                 --resource.",
                 self.command("halogen-resource")
             )),
             several => {

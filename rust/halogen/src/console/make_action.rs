@@ -567,7 +567,8 @@ mod tests {
         );
         assert_eq!(
             refused(&record(None), &of("Tag")),
-            "The panel has no resource of `Tag`: create it first, with `laravel make:halogen-resource Tag`."
+            "The panel has no resource of `Tag`: create it first, with `laravel make:halogen-resource Tag`, or name \
+             another panel's with --resource."
         );
         assert_eq!(
             refused(&record(Some("PostResource")), &Flags::default()),

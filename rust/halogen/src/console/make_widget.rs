@@ -816,7 +816,8 @@ mod tests {
         );
         assert_eq!(
             make(&project.0, "Tags", &table("Tag", None)).unwrap_err(),
-            "The panel has no resource of `Tag`: create it first, with `laravel make:halogen-resource Tag`."
+            "The panel has no resource of `Tag`: create it first, with `laravel make:halogen-resource Tag`, or name \
+             another panel's with --resource."
         );
     }
 
