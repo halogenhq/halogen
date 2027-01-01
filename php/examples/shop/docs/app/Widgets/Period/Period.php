@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Widgets\Period;
 
-// #region widgets/dashboards/period
+// #region widgets/dashboards/period-filters
 use Halogen\HasLabel;
 
 enum Period: string implements HasLabel
@@ -31,4 +31,4 @@ enum Period: string implements HasLabel
         };
     }
 }
-// #endregion widgets/dashboards/period
+// #endregion widgets/dashboards/period-filters
