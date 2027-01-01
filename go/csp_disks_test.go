@@ -35,6 +35,7 @@ func TestADiskAllowsItsPublicAndItsSignedAddress(t *testing.T) {
 		"moving": {"https://forge-drafts.s3.eu-west-1.amazonaws.com", "https://account.r2.example.com"},
 		"itself": nil,
 		"unset":  {"https://unset.example.com"},
+		"s3":     nil,
 	} {
 		if got := diskOrigins(policyDisks(), []string{disk}); !slices.Equal(got, want) {
 			t.Errorf("the %s disk allows %v, want %v", disk, got, want)
@@ -48,9 +49,6 @@ func TestAPanelsDisksJoinItsImagesAndItsMedia(t *testing.T) {
 		ContentSecurityPolicyDisk("drafts").
 		ContentSecurityPolicyDisk("cloud").
 		ContentSecurityPolicyDisk("drafts")
-	if problems := panel.engine.policyDiskProblems(policyDisks()); len(problems) > 0 {
-		t.Fatalf("the configuration's disks fail the boot: %v", problems)
-	}
 
 	policy := csp.Header(panel.engine.csp.withDisks(policyDisks())(), "abc", "")
 	for _, want := range []string{
@@ -60,10 +58,5 @@ func TestAPanelsDisksJoinItsImagesAndItsMedia(t *testing.T) {
 		if !strings.Contains(policy, want) {
 			t.Errorf("the policy doesn't hold %q:\n%s", want, policy)
 		}
-	}
-
-	problems := panel.ContentSecurityPolicyDisk("archive").engine.policyDiskProblems(policyDisks())
-	if len(problems) != 1 || !strings.Contains(problems[0].Error(), "the admin panel's ContentSecurityPolicyDisk is archive") {
-		t.Errorf("the problems are %v", problems)
 	}
 }

@@ -197,6 +197,10 @@ The policy allows the address of the disk's public URLs and the one that signs i
 
 You don't need this for a local disk, since your application serves its files.
 
+:::go
+Laravel adds the `s3` disk only where `AWS_BUCKET` is set. Without it, the panel still starts, and logs a warning that the disk is missing. Set `AWS_DEFAULT_REGION` too, because the address of an S3 disk's private files holds its region.
+:::
+
 ### Adding a script or style of your own
 
 The browser runs an inline script or style only if it carries the page's nonce. :rust[In your middleware]:go[In your middleware]:php[In your middleware or a Blade view], read it with :rust[`laravel::view::csp_nonce()`]:go[`vite.CSPNonce(ctx)`]:php[`Vite::cspNonce()`].

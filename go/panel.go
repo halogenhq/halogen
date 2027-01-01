@@ -360,9 +360,6 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
-	if err := errors.Join(p.policyDiskProblems(app.Config().Filesystems)...); err != nil {
-		return err
-	}
 	if err := p.idleTimeoutProblem(app.Config().Session.Lifetime); err != nil {
 		return err
 	}

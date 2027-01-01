@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"slices"
@@ -20,23 +19,13 @@ import (
 //	panel.ContentSecurityPolicyDisk("media")
 //
 // A read-through disk allows those of both its disks. A local disk needs no
-// call, since the application serves its files. Each call adds a disk. The
-// panel fails to boot when the configuration has no disk of that name.
+// call, since the application serves its files. Each call adds a disk. One
+// that the configuration lacks is logged as a warning, since the environment
+// decides which disks there are: s3 needs its AWS_BUCKET.
 func (p *Panel[U]) ContentSecurityPolicyDisk(disk string) *Panel[U] {
 	p.engine.csp.disks = append(p.engine.csp.disks, disk)
 
 	return p
-}
-
-func (p *panel) policyDiskProblems(filesystems config.Filesystems) []error {
-	var problems []error
-	for _, name := range p.csp.disks {
-		if _, ok := filesystems.Disks[name]; !ok {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's ContentSecurityPolicyDisk is %s, which the configuration's Filesystems.Disks doesn't have: add the disk, or name another", p.id, name))
-		}
-	}
-
-	return problems
 }
 
 // The sources are read at the first response, so that a command looks no bucket's region up.
@@ -62,11 +51,16 @@ func diskOrigins(filesystems config.Filesystems, disks []string) []string {
 			continue
 		}
 		seen = append(seen, name)
-		if through, ok := filesystems.Disks[name].(config.ReadThroughDisk); ok {
+		disk, ok := filesystems.Disks[name]
+		if !ok {
+			slog.Warn("halogen: the panel's Content Security Policy allows no address of a disk that the configuration doesn't have", "disk", name)
+			continue
+		}
+		if through, ok := disk.(config.ReadThroughDisk); ok {
 			queue = append(queue, through.Primary, through.Fallback)
 			continue
 		}
-		public, signed, err := bucketURLs(filesystems.Disks[name])
+		public, signed, err := bucketURLs(disk)
 		if err != nil {
 			slog.Warn("halogen: the panel's Content Security Policy can't tell the address of the disk's signed URLs", "disk", name, "error", err)
 		}
@@ -81,7 +75,8 @@ func diskOrigins(filesystems config.Filesystems, disks []string) []string {
 }
 
 // The public URL of a bucket and one that it signs, or neither for a local disk, whose files the application serves. The
-// link is signed on the machine, with keys of no account, since only its address counts.
+// link is signed with keys of no account, since only its address counts. Only a bucket without a region asks the network,
+// for the region of the machine.
 func bucketURLs(disk config.Disk) (public, signed string, err error) {
 	keys := config.AWSCredentials{AccessKeyID: "halogen", SecretAccessKey: "halogen"}
 	switch bucket := disk.(type) {
