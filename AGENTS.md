@@ -89,7 +89,7 @@ The only required check is `ci`, whose jobs follow the paths that a pull request
 
 ## The official plugins
 
-Backup, Feature flags, Health, Maps, Media library, Operations, Permissions, Settings, Tags and Translatable live in `plugins/<name>`, and a change to Halogen goes in with the change that a plugin needs (D99).
+Backup, Email texts, Feature flags, Health, Maps, Media library, Operations, Permissions, Settings, Tags and Translatable live in `plugins/<name>`, and a change to Halogen goes in with the change that a plugin needs (D99).
 
 | Path in `plugins/` | Contents |
 |---|---|

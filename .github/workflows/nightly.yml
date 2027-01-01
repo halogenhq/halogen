@@ -139,8 +139,9 @@ jobs:
         env:
           FEATURE: ${{ matrix.feature }}
           PLUGINS: >-
-            -p halogen-backup -p halogen-feature-flags -p halogen-health -p halogen-maps -p halogen-media-library
-            -p halogen-operations -p halogen-permissions -p halogen-settings -p halogen-tags -p halogen-translatable
+            -p halogen-backup -p halogen-email-texts -p halogen-feature-flags -p halogen-health -p halogen-maps
+            -p halogen-media-library -p halogen-operations -p halogen-permissions -p halogen-settings -p halogen-tags
+            -p halogen-translatable
           DATABASE_URL: ${{ matrix.engine == 'SQLite' && 'sqlite:///tmp/halogen.sqlite?mode=rwc' || matrix.url }}
 
       - if: matrix.language == 'go'

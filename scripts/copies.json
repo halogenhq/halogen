@@ -113,6 +113,33 @@
         "build": "npm run build --workspace halogen-forge"
     },
     {
+        "source": "plugins/email-texts/ui/dist",
+        "targets": {
+            "rust": "plugins/email-texts/rust/dist",
+            "go": "plugins/email-texts/go/dist",
+            "php": "plugins/email-texts/php/dist"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/email-texts/ui/lang",
+        "targets": {
+            "rust": "plugins/email-texts/rust/lang",
+            "go": "plugins/email-texts/go/lang",
+            "php": "plugins/email-texts/php/lang"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/email-texts/ui/resources/js",
+        "targets": {
+            "rust": "plugins/email-texts/rust/resources/js",
+            "go": "plugins/email-texts/go/resources/js",
+            "php": "plugins/email-texts/php/resources/js"
+        },
+        "writer": "ci"
+    },
+    {
         "source": "plugins/maps/ui/dist",
         "targets": {
             "rust": "plugins/maps/rust/dist",
