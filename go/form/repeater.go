@@ -491,7 +491,9 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 			props["table"] = columns
 		}
 		if len(extraWords) > 0 {
-			props["extraItemActions"] = extraWords.in(ctx, extra)
+			if props["extraItemActions"], err = extraWords.in(ctx, extra); err != nil {
+				return nil, err
+			}
 		}
 		return props, nil
 	}

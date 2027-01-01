@@ -247,6 +247,7 @@ A few things differ from the panel:
 - An action that asks for the user's password answers with a `423`.
 - An action that returns a download answers with a `406`, unless it runs on the queue.
 - An action that needs a file from the user answers with a `406`.
+- An action that [shows a value once](../actions/results-and-undo.md#revealing-values) answers with a `406`.
 
 A [queued action](../actions/queued-actions.md) answers with a `202`. Its `Location` header gives an address, such as `/runs/{id}`, which you read from time to time. The `status` is `queued` until it becomes `finished` or `cancelled`, and `progress` is the percentage that is done. If the action makes a file, its user finds it in the panel's bell.
 

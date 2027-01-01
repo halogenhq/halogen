@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use DateTimeImmutable;
 use SortDirection;
 
 /** What a table asks its source for, without what it withholds from the user. */

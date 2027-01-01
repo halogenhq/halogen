@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Parity\Actions;
 
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -19,7 +18,8 @@ final class CheckLinks extends FormAction
         return $action->requiresConfirmation();
     }
 
-    public function handle(FormState $state, Columns $columns): ?ActionResult
+    /** @param Columns<Post> $columns */
+    public function handle(FormState $state, Columns $columns): null
     {
         return null;
     }

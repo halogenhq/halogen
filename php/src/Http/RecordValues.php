@@ -22,6 +22,7 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CellState;
 use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
@@ -57,7 +58,7 @@ final readonly class RecordValues
      * @param  array<string, mixed>  $loaded  The values that one call loaded for all the page's records.
      * @param  list<string>  $carried  The columns that the list's layouts read, beside those that it shows.
      */
-    public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null, array $carried = [], array $loaded = []): ResourceRecord
+    public function row(Resource $resource, Model $record, array $columns, array $links = [], Color|CustomColor|null $color = null, array $carried = [], array $loaded = [], Color|CustomColor|null $layoutColor = null): ResourceRecord
     {
         $sources = $descriptions = [];
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
@@ -95,7 +96,7 @@ final readonly class RecordValues
             }
         }
 
-        return $this->record($resource, $record, $values, $cells, $color, $locales, array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null));
+        return $this->record($resource, $record, $values, $cells, $color, $locales, array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null), layoutColor: $layoutColor);
     }
 
     /**
@@ -241,7 +242,7 @@ final readonly class RecordValues
      * @param  array<string, string>  $locales  Of the values that fell back to another language.
      * @param  array<string, int|float|string>  $maximums
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = [], bool $isForm = false, ?string $version = null): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], Color|CustomColor|null $color = null, array $locales = [], array $maximums = [], bool $isForm = false, ?string $version = null, Color|CustomColor|null $layoutColor = null): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $name = (string) $resource->resolveRecordTitle()?->name();
@@ -264,6 +265,7 @@ final readonly class RecordValues
             cells: $cells === [] ? Absent::Property : new Map($cells),
             maxValues: $maximums === [] ? Absent::Property : new Map($maximums),
             color: $color ?? Absent::Property,
+            layoutColor: $layoutColor ?? Absent::Property,
             locales: $locales === [] ? Absent::Property : new Map($locales),
             version: $version ?? Absent::Property,
         );

@@ -4,10 +4,12 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/model"
@@ -183,6 +185,30 @@ func TestThePagesHeadersOfferThePostsActions(t *testing.T) {
 	page := tests.AsUser(client, &writer).Get("/admin/forge/posts/" + strconv.FormatInt(own.ID, 10)).AssertOK()
 	halogentest.AssertHeaderActionHidden(t, page, "add-comment")
 	halogentest.AssertHeaderActionVisible(t, page, "preview")
+}
+
+func TestASharedPreviewIsOnThePageThatTheRunLeadsToAndKeptNowhere(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.As(t, client, models.RoleEditor)
+	page := "/admin/forge/posts/5"
+	halogentest.AssertRecordActionVisible(t, editor.Get(page).AssertOK(), "share-preview")
+	kept, err := db.Table("notifications").Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	halogentest.CallAction(editor.From(page), page, "share-preview", nil).AssertRedirect(page).
+		AssertFlash("revealedValues.title", "Liên kết xem trước").
+		AssertFlash("revealedValues.values.0.label", "Liên kết")
+
+	changes, err := db.Table("activity_log").WhereEq("event", "share-preview").Pluck[string](ctx, "changes")
+	if err != nil || len(changes) != 1 || strings.Contains(changes[0], "signature") {
+		t.Errorf("the log holds the changes %v, %v", changes, err)
+	}
+	if after, err := db.Table("notifications").Count(ctx); err != nil || after != kept {
+		t.Errorf("the run left %d notifications of %d, %v", after, kept, err)
+	}
 }
 
 func TestAPartnerFeedThatDoesntAnswerFilesNothingAndSaysSo(t *testing.T) {

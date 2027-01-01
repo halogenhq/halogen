@@ -12,6 +12,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Icon;
 use Halogen\UserNames;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
 
@@ -41,6 +42,7 @@ final class EmailKeptDocument extends Action
 
     public function handle(KeptDocument $keptDocument, EmailInput $input): ActionResult
     {
+        /** @var Document<Model>|null $document */
         $document = $this->plugin->document($keptDocument->document);
         $record = $keptDocument->record;
         if ($document === null || $record === null) {

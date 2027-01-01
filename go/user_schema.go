@@ -80,6 +80,9 @@ type ExposedAction struct {
 	// IsDownload is whether it answers with a file, which only the panel's
 	// pages download, so that only they run it.
 	IsDownload bool
+	// Reveals is whether it answers with values that only the panel's pages
+	// show, and once, so that only they run it.
+	Reveals bool
 	// Input is the JSON Schema of its modal's values.
 	Input map[string]any
 }
@@ -178,6 +181,6 @@ func (u *UserRecords) described(r *web.Request, action *bind.Action, target runT
 		Name: action.Schema.Name, Label: label, RunsOn: target.String(),
 		IsDestructive: action.Destructive, IsUndoable: action.Undoable,
 		RequiresConfirmation: action.Schema.RequiresConfirmation, RequiresPasswordConfirmation: confirms != nil && *confirms,
-		RequiresVersion: u.of.requiresVersions(action), IsQueued: isQueued(action), IsDownload: action.Downloads && !isQueued(action), Input: input,
+		RequiresVersion: u.of.requiresVersions(action), IsQueued: isQueued(action), IsDownload: action.Downloads && !isQueued(action), Reveals: action.Reveals, Input: input,
 	}, nil
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Admin\Actions\Publish;
 use App\Admin\Actions\PublishSelected;
+use App\Admin\Actions\SharePreview;
 use App\Admin\Actions\SyncPartnerFeed;
 use App\Admin\Actions\UnsubscribeSelected;
 use App\Admin\AgendaItemResource;
@@ -30,9 +31,11 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\actingAs;
 
@@ -209,4 +212,14 @@ it("leaves the caller's own user, panel and tenant as they were", function () {
         ->and(CurrentPanel::id())->toBeNull()
         ->and(app(CurrentTenant::class)->get())->toBeNull()
         ->and(fn () => UserRecords::of(PostResource::class, $reader))->toThrow(LogicException::class, 'Outside a panel, name the one');
+});
+
+it('runs an action that reveals a value on the pages alone', function () {
+    $draft = Post::query()->findOrFail(5);
+
+    foreach (['checkRun', 'run'] as $call) {
+        expect(fn () => inTheMagazine(fn () => postsOf(Role::Editor)->{$call}(SharePreview::class, [$draft])))
+            ->toThrow(HttpException::class, "This action answers with values that only the panel's pages show: run it there.");
+    }
+    expect(DB::table('halogen_activity_log')->where('event', 'share-preview')->count())->toBe(0);
 });

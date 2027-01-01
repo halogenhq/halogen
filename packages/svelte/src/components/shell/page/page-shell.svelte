@@ -18,6 +18,7 @@
     import { EnvironmentLine } from '@/components/environment-indicator';
     import ErrorBoundary from '@/components/error-boundary.svelte';
     import ActionFile from '@/components/files/action-file.svelte';
+    import RevealedValues from '@/components/actions/revealed-values.svelte';
     import ImpersonationBanner from '@/components/impersonation-banner.svelte';
     import NetworkStatus from '@/components/network-status.svelte';
     import { QueuedRuns } from '@/components/queued-runs';
@@ -191,6 +192,7 @@
             <NetworkStatus />
             <QueuedRuns />
             <ActionFile />
+            <RevealedValues />
             <SidePanelDock>
                 <div
                     class={cn(

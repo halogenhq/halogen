@@ -103,7 +103,7 @@ it("prints, keeps and emails a writer's fee statement of a month", function () {
     postJson("/admin/forge/staff/{$writer->id}/actions/email-fee-statement", ['key' => $key, 'to' => $writer->email])->assertRedirect()->assertSessionHasNoErrors();
     Mail::assertQueued(FeeStatementMail::class, fn (FeeStatementMail $mail): bool => $mail->hasTo($writer->email));
     $kept = KeptDocument::query()->sole();
-    expect($kept->version)->toBe(1)->and($kept->made_by)->toStartWith($admin->name);
+    expect($kept->version)->toBe(1)->and(str_starts_with((string) $kept->made_by, $admin->name))->toBeTrue();
 
     actAs(Role::Editor);
     postJson("/admin/forge/staff/{$writer->id}/actions/open-fee-statement", ['key' => $key])->assertForbidden();
@@ -151,7 +151,7 @@ it("rebuilds a title's search index on the search worker, and nobody else's", fu
     $reindexed = ActivityLogEntry::query()->where('event', 'reindexed')->pluck('record_key');
     expect($reindexed->sort()->values()->all())->toBe(Post::query()->whereBelongsTo(magazine())->pluck('id')->map(strval(...))->sort()->values()->all());
     $task = get('/admin/forge/operations/operations-tasks')->assertOk()->inertiaProps('records.data.0');
-    expect($task)->toMatchArray(['outcome' => 'succeeded', 'started_by' => $editor->name])
+    expect($task)->toMatchArray(['outcome' => 'succeeded', 'started_by' => "{$editor->name} (Editor)"])
         ->and(FinishedJob::query()->where('name', 'rebuild-search-index')->count())->toBe(2);
 
     Bus::fake();

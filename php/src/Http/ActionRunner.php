@@ -84,7 +84,7 @@ final readonly class ActionRunner
             : $handler->handle($record, $input), $action->name, null, $undo,
             fn (array $changes, array $reported): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes, $reported));
 
-        return $this->onLocked($resource, $action, $found, $run, $version);
+        return $action->answered($this->onLocked($resource, $action, $found, $run, $version));
     }
 
     /**
@@ -122,7 +122,7 @@ final readonly class ActionRunner
         $this->log->ran($resource, $action->name);
         Dispatch::event(PageResource::ran($this->panel->id, $resource, $action->name));
 
-        return $result;
+        return $action->answered($result);
     }
 
     /**
@@ -139,7 +139,7 @@ final readonly class ActionRunner
         $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo, $isLink);
         $connection = StoredRecord::connection($resource);
 
-        return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
+        return $action->answered($this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk)));
     }
 
     /**

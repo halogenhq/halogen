@@ -43,8 +43,12 @@ type CellState struct {
 const CellStates = "$cells"
 
 // RecordColor is the key of a list's row that holds the [Color] that its table's RecordColorFunc
-// gives the record, which tints the row. No model column can be named so.
+// gives the record, which tints the row and the card. No model column can be named so.
 const RecordColor = "$color"
+
+// LayoutColor is the key of a row of a list laid out as a calendar that holds the [Color] that the
+// calendar gives the record. No model column can be named so.
+const LayoutColor = "$layoutColor"
 
 // Checkbox is a box that the user checks or unchecks, which writes `true` or `false`.
 type Checkbox struct {

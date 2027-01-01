@@ -39,6 +39,7 @@ final class SendTestEmail extends FormAction
                 ->status(Status::Warning));
     }
 
+    /** @param Columns<PublicationSettings> $columns */
     public function handle(FormState $state, Columns $columns): ActionResult
     {
         $user = Auth::user();

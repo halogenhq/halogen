@@ -6,7 +6,6 @@ namespace Docs\Forms;
 
 // #region forms/form-actions/input
 use App\Models\Product;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -35,7 +34,8 @@ final class ComposeSku extends FormAction
             ]);
     }
 
-    public function handle(FormState $state, Columns $product, ComposeSkuInput $input): ?ActionResult
+    /** @param Columns<Product> $product */
+    public function handle(FormState $state, Columns $product, ComposeSkuInput $input): null
     {
         $state->set($product->sku, sprintf('%s-%04d', Str::upper($input->department), $input->number));
 

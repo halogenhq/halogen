@@ -548,6 +548,7 @@
     "Copy": "Kopieren",
     "Copy :label": ":label kopieren",
     "Copy the token now: it won't be shown again": "Kopieren Sie das Token jetzt: Es wird nicht noch einmal angezeigt",
+    "Copy this now: it won't be shown again": "Kopieren Sie dies jetzt: Es wird nicht noch einmal angezeigt",
     "Couldn't check this passkey. Try again.": "Dieser Passkey konnte nicht geprüft werden. Versuchen Sie es erneut.",
     "Couldn't connect to Redis.": "Die Verbindung zu Redis ist fehlgeschlagen.",
     "Couldn't connect to the database.": "Die Verbindung zur Datenbank ist fehlgeschlagen.",

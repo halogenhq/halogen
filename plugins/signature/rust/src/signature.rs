@@ -87,7 +87,7 @@ impl<M: Model> Signature<M> {
         F: for<'r> Ability<U, &'r M, Mk> + 'static,
         Mk: 'static,
     {
-        self.clearable_for = Some(Arc::new(Rule {
+        self.clearable_for = Some(Arc::new(ClearableFor {
             ability,
             types: PhantomData,
         }));
@@ -534,12 +534,12 @@ trait MayClear<M>: Send + Sync {
     fn allows<'r>(&'r self, record: &'r M) -> BoxFuture<'r, bool>;
 }
 
-struct Rule<U, F, Mk> {
+struct ClearableFor<U, F, Mk> {
     ability: F,
     types: PhantomData<fn() -> (U, Mk)>,
 }
 
-impl<M, U, F, Mk> MayClear<M> for Rule<U, F, Mk>
+impl<M, U, F, Mk> MayClear<M> for ClearableFor<U, F, Mk>
 where
     M: Sync + 'static,
     U: PanelUser,

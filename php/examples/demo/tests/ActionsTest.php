@@ -22,6 +22,7 @@ use App\Models\Tag;
 use App\Notifications\TestEmail;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Tests\TestCase;
@@ -185,4 +186,18 @@ it('tells a test that names an action which its page doesn\'t place where to add
 
     $posts->callAction(Publish::class, 0)->assertNotFound();
     $posts->callAction('mark-as-spam', $post)->assertNotFound();
+});
+
+it("shows a shared preview's link on the page that the run leads to, and keeps it nowhere", function () {
+    actAs(Role::Editor);
+    $draft = Post::query()->findOrFail(5);
+    $kept = DB::table('notifications')->count();
+
+    postJson("/admin/forge/posts/{$draft->id}/actions/share-preview")->assertRedirect();
+
+    expect(session('inertia.flash_data.revealedValues.values.0'))->toMatchArray(['label' => 'Link'])
+        ->and(session('inertia.flash_data.toasts'))->toBeNull();
+    $logged = DB::table('halogen_activity_log')->where('event', 'share-preview')->get();
+    expect($logged)->toHaveCount(1)->and(json_encode($logged))->not->toContain('signature')
+        ->and(DB::table('notifications')->count())->toBe($kept);
 });

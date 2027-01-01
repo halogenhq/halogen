@@ -54,6 +54,12 @@ final readonly class ActionAnswer
         if ($url !== null && ! SafeUrl::isSafe($url)) {
             throw new LogicException("An action can't lead to [{$url}]: only to a relative URL, or one whose scheme is http, https, mailto or tel.");
         }
+        if ($result?->revealed !== null) {
+            if ($result->isExternal && ! $result->opensInNewTab) {
+                throw new LogicException('An action can\'t reveal values and leave the panel, whose page shows them: call openInNewTab().');
+            }
+            Inertia::flash('revealedValues', json_decode(json_encode($result->revealed->toSchema(), JSON_THROW_ON_ERROR), true));
+        }
         $toast = $undo === null ? $result?->notification : $this->undos->offer($resource, $result?->notification, $undo, isOfOne: $record !== null);
         if ($result?->undo !== null) {
             $toast = $this->undos->offerAction($resource, $toast, $result->undo, $record ?? throw new LogicException("{$result->undo} undoes a run on one record, and this one ran on none, or on many."));

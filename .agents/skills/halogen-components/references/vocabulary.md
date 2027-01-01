@@ -68,6 +68,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | board | A layout with a column of cards for each value of an enum or each related record | kanban, pipeline |
 | tree | A table whose rows stand under their parents, records of the same list | hierarchy, nested set, outline |
 | calendar | A layout that places records on the days and hours they take | schedule, timeline |
+| layout color | The color that a calendar gives one record, in place of its own. A row's tint, which a board's card takes too, is the record color | event color, category color |
 | lens | Another list at `{resource}/lenses/{lens}` with its own table and query | view, report, segment |
 | summary | A column's result over a page, a group or the whole list, also shown under cards and in a table widget's footer | footer row, subtotal |
 | icon counts | The number of records for each value an icon column draws, beside the total count | icon badges, icon totals |
@@ -243,6 +244,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Chart groups from column values | `Partition::of` takes a boolean or a column with options | `widgets.NewValuesPartition` takes a boolean or a column with `Options` or `EnumOptions` |
 | Card image | `ImageColumn::card_image()` | `CardImage()` |
 | Kept file | What a run made that the panel stores for a while: an openable action's, a relation manager's and a queued one's. `downloads()` alone elsewhere streams through a one-time link | The same |
+| Revealed values | What an action shows once, in a dialog that copies each: `reveals()` declares it and `ActionResult::reveal(RevealedValues::new(title).value(label, value))` answers with it. Not a secret, which is a value that a form or an `ActionChange` hides | `Reveals()`, and `action.Reveal(action.NewRevealedValues(title).Value(label, value))` |
 | File viewer | The dialog that shows a stored image, PDF, audio or video over the page. `openable()` turns it on for a `FileUpload`, an `ImageEntry`, an `ImageColumn` or the file that an action answers with, and a `FileEntry` always has it. A file's `viewer` on the wire comes from its first bytes. Not a preview, which is a write's or the docs' | `Openable()` and `entries.NewFileEntry` |
 | Icon counts | `IconColumn::summarize` takes `Count::new().icons()`. `Count::icons` splits the count by boolean value or the column's named icons | `Summarize(table.NewCount().Icons())`. The column's own `Icons` maps values to drawings |
 | Progress bar | `ProgressColumn` and `ProgressEntry` over a number, a `count` or a `sum`. `max` takes the column that fills the bar, `max_value` a number and `max_with` a closure. `Stat::target` is the same bar toward a goal or a limit | `table.NewProgressColumn`, `NewCountProgressColumn` and `NewSumProgressColumn`, with `Max`, `MaxValue` and `MaxFunc`. The entries follow. `Stat.Target` |

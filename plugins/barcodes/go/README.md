@@ -126,10 +126,10 @@ The field gets a camera button, and the window of Scan gets "Use the camera". Th
 
 ## Print labels
 
-Add the action to the table and say what a label holds:
+Add the action to the toolbar of the resource's table and say what a label holds:
 
 ```go
-table.New(…).ToolbarActions(
+resource.ToolbarActions(
 	barcodes.NewPrintLabels(policies.ViewProduct, barcodes.NewLabels(barcode).
 		TextFunc(func(p *models.Product) string { return p.Name }).
 		CopiesFunc(func(p *models.Product) int { return p.Stock })),

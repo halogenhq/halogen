@@ -33,6 +33,7 @@ final class LocateOnMap extends FormAction
         return $action->label(__('Locate on map'))->rateLimit(Limit::perMinute(10));
     }
 
+    /** @param Columns<Venue> $columns */
     public function handle(FormState $state, Columns $columns): ?ActionResult
     {
         $street = trim((string) $state->get($columns->address));

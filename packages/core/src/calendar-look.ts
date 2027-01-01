@@ -6,6 +6,9 @@ const line = 'border border-border';
 
 const joined = (...classes: (string | false)[]) => classes.filter(Boolean).join(' ');
 
+// An event of `calendarRows`, with its record's own color.
+type ColoredEvent = { event: { extendedProps: { color?: Color } } };
+
 // The grid's look, on the panel's tokens over the calendar's structural stylesheet, and what every calendar sets of its
 // behaviour, by FullCalendar's names.
 const COMMON = {
@@ -47,7 +50,11 @@ const COMMON = {
         'grid w-28 shrink-0 content-center px-4 py-3 text-xs text-muted-foreground @2xl/calendar:w-52 @2xl/calendar:grid-cols-[auto_1fr] @2xl/calendar:gap-x-3',
     listDayHeaderInnerClass: 'contents',
     listDayBodyClass: 'flex min-w-0 flex-1 flex-col justify-center py-1',
-    listItemEventClass: 'px-4 py-2 hover:bg-accent',
+    listItemEventClass: 'relative px-4 py-2 hover:bg-accent',
+    // A dot in the padding, for a record with a color of its own.
+    listItemEventBeforeClass: ({ event }: ColoredEvent) =>
+        event.extendedProps.color &&
+        joined('absolute start-1 top-3.5 size-2 rounded-full', colorClass(event.extendedProps.color, 'mark')),
     listItemEventInnerClass:
         'flex min-w-0 flex-col gap-x-6 gap-y-0.5 text-sm @2xl/calendar:flex-row @2xl/calendar:items-baseline',
     listItemEventTimeClass: 'order-first w-40 shrink-0 text-muted-foreground tabular-nums',
@@ -94,10 +101,12 @@ export function calendarOptions(view: CalendarView, { timed, narrow, color }: Ca
         dayMaxEvents: isMonth ? 3 : false,
         dayHeaderFormat: { weekday: 'short', ...(!isMonth && { day: 'numeric' as const }) },
         dayHeaderAlign: isMonth && !narrow ? 'start' : 'center',
-        blockEventClass: joined(
-            'border text-foreground hover:brightness-97 dark:hover:brightness-110',
-            colorClass(color, 'event'),
-        ),
+        // A time that the user selects has no record, and so the calendar's color.
+        blockEventClass: ({ event }: ColoredEvent) =>
+            joined(
+                'border text-foreground hover:brightness-97 dark:hover:brightness-110',
+                colorClass(event.extendedProps.color ?? color, 'event'),
+            ),
         // The sizes that the calendar sets once it has measured itself, given to the browser from the first paint: a week
         // of the month is a sixth of its ratio of 1.35, and a day's head stacks in a column of up to 80 px.
         dayRowClass: joined(line, isMonth && 'min-h-[calc(100cqw/8.1)]'),

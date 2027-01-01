@@ -11,10 +11,10 @@ import {
 import { confirmFirst } from '@halogenhq/core/password-confirmation';
 import { grantText, scopeText } from '@halogenhq/core/ai-access';
 import { router, usePage } from '@inertiajs/react';
-import { CopyIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { CopyOnce } from '@/components/copy-once';
 import { CredentialRow, useDay } from '@/components/credential-row';
 import { RequiredMark } from '@/components/fields/field-label';
 import { Narrowing, RadioChoice, toggled } from '@/components/narrowing';
@@ -22,7 +22,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     Field,
     FieldDescription,
@@ -35,7 +35,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { body } from '@/lib/body';
-import { copyText } from '@/lib/clipboard';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -324,36 +323,15 @@ function NewToken({ url, options, pending, onPending, onDone }: NewTokenProps) {
 // Shown once, with the panel's MCP URL that a client connects to, which a panel that serves its HTTP API alone has none of.
 function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone: () => void }) {
     const t = useTranslator();
-    const id = useId();
-    const copyable = (field: string, label: string, value: string) => (
-        <Field>
-            <FieldLabel htmlFor={`${id}-${field}`}>{label}</FieldLabel>
-            <div className="flex gap-2">
-                <Input id={`${id}-${field}`} value={value} readOnly className="font-mono" />
-                <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={`${t('ai.copy')} ${label}`}
-                    onClick={() => void copyText(value, t)}
-                >
-                    <CopyIcon aria-hidden />
-                </Button>
-            </div>
-        </Field>
-    );
     return (
-        <>
-            <DialogHeader>
-                <DialogTitle>{t('ai.tokens.created')}</DialogTitle>
-                <DialogDescription>{t('ai.tokens.copy_once')}</DialogDescription>
-            </DialogHeader>
-            <FieldGroup>
-                {copyable('token', t('ai.tokens.token'), created.plainText)}
-                {created.mcpUrl !== undefined && copyable('mcp', t('ai.mcp_url'), created.mcpUrl)}
-            </FieldGroup>
-            <DialogFooter>
-                <Button onClick={onDone}>{t('ai.tokens.done')}</Button>
-            </DialogFooter>
-        </>
+        <CopyOnce
+            title={t('ai.tokens.created')}
+            description={t('ai.tokens.copy_once')}
+            values={[
+                { label: t('ai.tokens.token'), value: created.plainText },
+                ...(created.mcpUrl === undefined ? [] : [{ label: t('ai.mcp_url'), value: created.mcpUrl }]),
+            ]}
+            onDone={onDone}
+        />
     );
 }

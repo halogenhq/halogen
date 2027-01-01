@@ -272,6 +272,7 @@ Most requests that write answer with a redirect, and Inertia loads the page agai
 | `iconNodes` | The drawings of the icons in those messages. |
 | `openUrl` | A URL to open in another tab. |
 | `file` | The [details of the file](records-and-queries.md#files) that an action made. If it has a `viewer`, open it over the page. Otherwise, go to its `downloadUrl`. |
+| `revealedValues` | The values that an action made, such as a key, with a `title`, an optional `description` and a `label` for each. Show them in a dialog that copies each value and stays until the user closes it with its button. The user sees them only this once. |
 | `option` | The option that a user just created or edited, for its select. |
 | `recoveryCodes` | The codes for two-factor authentication. The user sees them only this once. |
 | `conflict` | What another user saved in the meantime. |

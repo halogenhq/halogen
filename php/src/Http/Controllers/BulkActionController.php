@@ -91,7 +91,7 @@ final readonly class BulkActionController
         $each = BulkOutcome::of($bound);
         $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $versions, $undo, outcome: $each);
         if ($outcome instanceof ActionResult) {
-            if ($outcome->download !== null && $each->leftAny()) {
+            if (($outcome->download !== null || $outcome->revealed !== null && $outcome->notification === null) && $each->leftAny()) {
                 $each->toast()->send();
             }
 

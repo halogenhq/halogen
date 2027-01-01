@@ -1,8 +1,8 @@
 use laravel::http::Download;
 use serde_json::{Map, Value};
 
-use super::ActionName;
 use super::files::{KeptFile, RanAt};
+use super::{ActionName, RevealedValues};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::schema::props::FileDetails;
@@ -18,6 +18,7 @@ use crate::{Notification, NotificationAction, Panel, PanelId, PanelUser, schema}
 /// Ok(ActionResult::danger("The newsletter service refused the issue."))
 /// Ok(ActionResult::none().redirect_external(format!("https://pay.example.com/invoices/{}", invoice.id)).open_in_new_tab())
 /// Ok(ActionResult::download(Download::stream("statement.csv", rows)))
+/// Ok(ActionResult::reveal(RevealedValues::new("API key rotated").value("API key", key)))
 /// Ok(ActionResult::partial(["Emailed the readers"], [ActionStep::new("Posted to the partner feed").reason("The feed is down")]))
 /// Ok(ActionResult::success("Published.").data(Published { at: post.published_at }))
 /// ```
@@ -40,6 +41,7 @@ pub struct ActionResult {
     pending_download: Option<Map<String, Value>>,
     pending_queue: Option<PendingQueue>,
     partial: Option<Partial>,
+    revealed: Option<RevealedValues>,
     data: Option<Result<Value, String>>,
     undo: Option<&'static str>,
 }
@@ -100,6 +102,14 @@ impl From<String> for ActionStep {
     }
 }
 
+/// What an action's definition lets its run answer with.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Answers {
+    pub(super) downloads: bool,
+    pub(super) openable: bool,
+    pub(super) reveals: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Redirect {
     Visit(String),
@@ -131,6 +141,7 @@ impl ActionResult {
             pending_download: None,
             pending_queue: None,
             partial: None,
+            revealed: None,
             data: None,
             undo: None,
         }
@@ -202,6 +213,24 @@ impl ActionResult {
             download: Some(download),
             ..Self::none()
         }
+    }
+
+    /// Shows `values` once, such as a key that the run just made, in a dialog over the page that the run
+    /// leads to, with a button that copies each. Only an action whose definition
+    /// [`reveals`](super::ActionDefinition::reveals) may answer with them: the panel fails the run of any
+    /// other with a `500`, and one that leads outside the panel, where nothing shows them.
+    ///
+    /// The page's answer alone has the values. They go in no toast, notification, activity log or event,
+    /// and a program can't run the action, which would lose them.
+    pub fn reveal(values: RevealedValues) -> Self {
+        Self {
+            revealed: Some(values),
+            ..Self::none()
+        }
+    }
+
+    pub(crate) fn has_revealed(&self) -> bool {
+        self.revealed.is_some()
     }
 
     pub(crate) fn or_notify(mut self, notification: impl FnOnce() -> Notification) -> Self {
@@ -327,12 +356,17 @@ impl ActionResult {
         self.download.take()
     }
 
-    // The answer of an action whose definition says whether it `downloads`, and whether its file opens over the page.
-    pub(super) fn declared(mut self, downloads: bool, is_openable: bool) -> laravel::Result<Self> {
-        if self.download.is_some() && !downloads {
+    // The answer of an action whose definition is `answers`.
+    pub(super) fn declared(mut self, answers: Answers) -> laravel::Result<Self> {
+        if self.download.is_some() && !answers.downloads {
             return Err(undeclared_download());
         }
-        self.is_openable = is_openable;
+        if self.revealed.is_some() && !answers.reveals {
+            return Err(laravel::Error::msg(
+                "the action answered with values to reveal: declare `reveals()` in its definition",
+            ));
+        }
+        self.is_openable = answers.openable;
         Ok(self)
     }
 
@@ -381,11 +415,12 @@ impl ActionResult {
     pub(crate) fn into_visit(self, panel: &dyn Translate) -> laravel::Result<(Option<Notification>, Option<String>)> {
         self.data_value()?;
         let notification = self.toast(panel);
-        match (self.redirect, self.download.is_some()) {
+        match (self.redirect, self.download.is_some() || self.revealed.is_some()) {
             (None, false) => Ok((notification, None)),
             (Some(Redirect::Visit(url)), false) => Ok((notification, Some(url))),
             _ => Err(laravel::Error::msg(
-                "this action can only visit a page: a full page load, a new tab or a download needs a page's action",
+                "this action can only visit a page: a full page load, a new tab, a download or values to reveal need a \
+                 page's action",
             )),
         }
     }
@@ -407,6 +442,16 @@ impl ActionResult {
             Some(Redirect::NewTab(url)) => Some(Redirect::NewTab(allowed_url(url)?)),
             redirect => redirect,
         };
+        let revealed = self.revealed.as_ref().map(RevealedValues::to_schema).transpose()?;
+        if let Some(revealed) = revealed {
+            if matches!(redirect, Some(Redirect::External(_))) {
+                return Err(laravel::Error::msg(
+                    "an action can't reveal values and leave the panel, whose page shows them: open the address in a \
+                     new tab with `open_in_new_tab`",
+                ));
+            }
+            laravel::inertia::flash("revealedValues", revealed)?;
+        }
         if let Some(notification) = notification {
             notification.send()?;
         }
@@ -692,6 +737,28 @@ mod tests {
         );
         let visit = ActionResult::download(Download::new("statement.csv", "date,fee\n")).into_visit(&Keys);
         assert!(visit.is_err());
+    }
+
+    #[test]
+    fn only_an_action_that_reveals_answers_with_values_and_on_a_page_of_the_panel() {
+        let revealed = || ActionResult::reveal(RevealedValues::new("Key rotated").value("Key", "key_live_1"));
+        let reveals = Answers {
+            reveals: true,
+            ..Answers::default()
+        };
+        assert!(revealed().declared(reveals).is_ok());
+        for refused in [
+            revealed().declared(Answers::default()).map(drop),
+            revealed()
+                .redirect_external("https://pay.example.com")
+                .respond(&Keys, None)
+                .map(drop),
+            revealed().into_visit(&Keys).map(drop),
+        ] {
+            let message = refused.expect_err("a refusal").to_string();
+            assert!(!message.contains("key_live_1"), "{message}");
+        }
+        assert_eq!(revealed().toast(&Keys), None);
     }
 
     #[test]
