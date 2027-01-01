@@ -718,6 +718,10 @@ func (p *panel) mayOpen(r *web.Request) (bool, error) {
 }
 
 func (r *resource) findByKey(ctx context.Context, key string) (any, error) {
+	if store := r.stored(); store != nil {
+		return store.findRecord(ctx, r, key)
+	}
+
 	return r.scoped(ctx).FromRouteBy(ctx, key, r.resolved.keyColumn)
 }
 

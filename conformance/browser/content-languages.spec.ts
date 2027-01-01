@@ -32,12 +32,12 @@ test('an issue is translated with both languages shown', async ({ page, run }) =
     await expect(both, 'the button keeps the focus').toBeFocused();
     await expect(single).toHaveCount(0);
 
+    const subject = page
+        .locator('[data-slot="input-group"]')
+        .filter({ has: page.getByRole('textbox', { name: 'Subject' }) });
     await page.getByLabel('Subject', { exact: true }).focus();
     await page.keyboard.press('Tab');
-    await expect(
-        page.getByRole('button', { name: 'Insert a merge tag', exact: true }).first(),
-        "the subject's merge tags come after it",
-    ).toBeFocused();
+    await expect(subject.getByRole('button', { name: 'Insert a merge tag' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(preheader('English')).toBeFocused();
     await page.keyboard.type('What we read this week');

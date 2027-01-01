@@ -183,7 +183,7 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await drawCharts(page);
     await expect(
         week.getByRole('table').getByRole('row'),
-        'and the table of the chart, which the user opened above, has a row for each of them',
+        'and the chart, which still shows its values, has a row for each of them',
     ).toHaveCount(8);
     await page.goto('/admin/forge?filters[period]=decade');
     await page.getByRole('region', { name: 'New subscribers' }).waitFor();
