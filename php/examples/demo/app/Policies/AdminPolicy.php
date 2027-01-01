@@ -93,6 +93,12 @@ final class AdminPolicy
         return $user->role->canEdit();
     }
 
+    /** The editors deal with the syndication partners, and read which readers' mail came back. */
+    public function keepsTheWebhooks(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     public function viewRedirects(User $user): bool
     {
         return $user->role->canEdit() || $user->role === Role::Viewer;

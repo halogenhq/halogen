@@ -48,6 +48,8 @@ final class AppServiceProvider extends ServiceProvider
             Gate::define($ability, [AdminPolicy::class, 'keepsTheHost']);
         }
         Gate::define('viewOperations', [AdminPolicy::class, 'viewOperations']);
+        Gate::define('viewWebhooks', [AdminPolicy::class, 'keepsTheWebhooks']);
+        Gate::define('manageWebhooks', [AdminPolicy::class, 'keepsTheWebhooks']);
         Gate::define('viewRedirects', [AdminPolicy::class, 'viewRedirects']);
         Gate::define('manageRedirects', [AdminPolicy::class, 'manageRedirects']);
         Gate::policy(Tag::class, TopicPolicy::class);

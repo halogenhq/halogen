@@ -47,7 +47,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `app/Write` | The writers' portal and its sign-up |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
 | `app/Stores` | Media, a record store over the articles' images |
-| `app/Events` | What the mailing and the website tell the panel's lists |
+| `app/Events` | What the mailing and the website tell the panel's lists, and what the syndication partners hear |
 | `routes/web.php`, `app/Http`, `resources/views` | The website: its home page, a post with its readers' comments, a draft's preview, the house style, the login and the link that confirms a reader's address |
 | `plugins/headline-notice` | [The Headline notice plugin](plugins/headline-notice/README.md), a package that Composer installs from its path |
 | `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
@@ -69,7 +69,7 @@ Each test starts from the seed, on SQLite in memory. `--parallel` starts a proce
 
 - `ConformanceTest` answers the [shared HTTP cases](../../../conformance/http). A case listed in `known-missing.json` that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package.
 - With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one Octane worker, so whatever a request leaves behind reaches the next. The night runs it.
-- `HostTest`, `RolesTest`, `TopicsTest` and `MeetupPhotosTest` cover what The Forge takes from [the official plugins](../../../plugins), which Composer installs from their paths.
+- `HostTest`, `RolesTest`, `WebhooksTest`, `TopicsTest` and `MeetupPhotosTest` cover what The Forge takes from [the official plugins](../../../plugins), which Composer installs from their paths.
 - `UploadsTest` covers the magazine's files. Every test shares the seed's files, on fake disks.
 - `ActionsTest` and `DeskActionsTest` run the desks' actions, with the services that they call faked.
 - `OperabilityTest` runs `halogen:doctor` on the magazine and asks its readiness route.

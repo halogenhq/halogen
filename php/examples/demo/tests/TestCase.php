@@ -6,6 +6,7 @@ namespace Tests;
 
 use Halogen\Files\Uploads;
 use Halogen\Testing\InteractsWithPanels;
+use Halogen\Webhooks\AssertsWebhooks;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Foundation\Application;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Storage;
 /** The Forge on its seed. */
 abstract class TestCase extends BaseTestCase
 {
+    use AssertsWebhooks;
     use InteractsWithPanels;
     use RefreshDatabase;
 
