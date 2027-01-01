@@ -123,7 +123,8 @@ type handOverInput struct {
 	Late    bool             `json:"late"`
 }
 
-// handOver signs a delivery, in a transaction that a late one rolls back.
+// handOver signs a delivery, in a transaction that a late one rolls back,
+// once it wrote the delivery's title.
 type handOver struct{}
 
 func (handOver) Definition(d *action.Definition[delivery, handOverInput]) *action.Definition[delivery, handOverInput] {
@@ -137,6 +138,10 @@ func (handOver) Authorize(_ context.Context, u *user, _ *delivery) error {
 }
 
 func (handOver) Handle(ctx context.Context, d *delivery, _ *user, input handOverInput) (*action.Result, error) {
+	d.Title = "At the door"
+	if err := model.Save(ctx, d); err != nil {
+		return nil, err
+	}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := receipt().Sign(ctx, d, input.Receipt); err != nil {
 			return err

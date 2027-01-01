@@ -166,6 +166,7 @@ final class SignatureTest extends TestCase
         $target = "resource=deliveries&record={$delivery->id}&action=hand-over";
         $this->deliveries()->callAction(HandOver::class, $delivery, ['receipt' => ['signer' => 'Mai']])
             ->assertInvalid(['receipt' => 'Accept the signature before you save, or clear the name and the box.']);
+        $this->assertSame('Hanoi round', $delivery->refresh()->title);
 
         $late = $this->signature('Mai', $target);
         $this->deliveries()->callAction(HandOver::class, $delivery, ['receipt' => $late, 'late' => true])->assertInvalid('late');

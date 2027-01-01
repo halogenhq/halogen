@@ -8,6 +8,7 @@ use halogen::testing::{FieldPath, assert_custom_props, assert_plugin_conforms};
 use halogen_react::React;
 use halogen_signature::{CheckUser, Signatures};
 use laravel::Application;
+use laravel::config::filesystems::LaravelCloudDisk;
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -62,21 +63,21 @@ async fn the_boot_fails_without_the_disk(_app: Application) {
     unreachable!("the application boots before the test");
 }
 
-/// The application whose disk `s3` is a private bucket behind a CDN.
+/// The application whose disk `pictures` is a private bucket.
 fn with_a_bucket(plugin: Signatures) -> ApplicationBuilder {
-    configure(panel(plugin), integer_signatures())
-        .with_env("AWS_BUCKET", "deliveries")
-        .with_env("AWS_DEFAULT_REGION", "eu-west-1")
-        .with_env("AWS_URL", "https://cdn.example.com")
+    configure(panel(plugin), integer_signatures()).with_config(|config, _| {
+        let bucket = LaravelCloudDisk::new("pictures", "https://pictures.r2.example.com", "key", "secret");
+        config.filesystems.add_disk("pictures", bucket);
+    })
 }
 
 fn create_on_a_bucket() -> Application {
-    with_a_bucket(signatures().disk("s3")).create()
+    with_a_bucket(signatures().disk("pictures")).create()
 }
 
 fn create_on_a_bucket_by_default() -> Application {
     with_a_bucket(Signatures::new())
-        .with_env("FILESYSTEM_DISK", "s3")
+        .with_env("FILESYSTEM_DISK", "pictures")
         .create()
 }
 
@@ -87,12 +88,7 @@ async fn assert_the_browser_loads_from_the_bucket(app: &Application) {
         .split(';')
         .find(|directive| directive.trim_start().starts_with("img-src"))
         .expect("the images' sources");
-    for address in [
-        "https://cdn.example.com",
-        "https://deliveries.s3.eu-west-1.amazonaws.com",
-    ] {
-        assert!(images.contains(address), "{images}");
-    }
+    assert!(images.contains("https://pictures.r2.example.com"), "{images}");
 }
 
 #[laravel::test(app = create_on_a_bucket)]

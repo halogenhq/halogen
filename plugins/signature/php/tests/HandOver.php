@@ -30,6 +30,7 @@ final class HandOver extends Action
 
     public function handle(Delivery $delivery, HandOverInput $input): ActionResult
     {
+        $delivery->update(['title' => 'At the door']);
         DB::transaction(function () use ($delivery, $input): void {
             Receipt::signature()->sign($delivery, $input->receipt);
             if ($input->late) {
