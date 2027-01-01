@@ -200,12 +200,13 @@ type RichEditorBlock struct {
 	Label string `json:"label"`
 }
 
-// MergeTag is a merge tag, which the content stores by its name and the application replaces as it
-// renders it.
+// MergeTag is a merge tag of a rich editor or a text input, which the value holds by its name and
+// the application replaces with the tag's own value.
 type MergeTag struct {
-	// Label is what the editor shows for it, written `{{ label }}`.
+	// Label is what the menu calls it. A rich editor shows it in the content too, written
+	// `{{ label }}`.
 	Label string `json:"label"`
-	// Name is the name that the content stores.
+	// Name is the name that the value holds.
 	Name string `json:"name"`
 }
 

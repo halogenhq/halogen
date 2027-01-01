@@ -1213,6 +1213,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::text_input::copyable::form(Form::new())),
         ),
         (
+            "forms/text-input/merge-tags",
+            form_scene(forms_fields::text_input::merge_tags::form(Form::new())),
+        ),
+        (
             "forms/text-input/22",
             form_scene(forms_fields::text_input::suffix_action::form(Form::new())),
         ),

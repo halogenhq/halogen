@@ -45,6 +45,8 @@
     const isPassword = $derived(component.type === 'password');
     const symbol = $derived(component.currency ? currencyAffix(locale.current, component.currency) : undefined);
     const copies = $derived(!!component.copyable && !isPassword);
+    const offersTags = $derived(!!component.mergeTags?.length);
+    const tags = $derived(offersTags && !disabled && !component.readOnly ? component.mergeTags : undefined);
     const listId = $derived(component.datalist?.length ? `${id}-suggestions` : undefined);
     const width = $derived(fieldWidth(component));
     const labelInside = useLabelInside(() => component);
@@ -62,6 +64,7 @@
         labelInside.current ||
             !!(symbol || component.prefix || component.suffix || component.prefixIcon || component.suffixIcon) ||
             copies ||
+            offersTags ||
             hasActions.current,
     );
 
@@ -138,6 +141,7 @@
                 labelInside={labelInside.current}
                 {symbol}
                 copied={copies ? text : undefined}
+                {tags}
             />
         </InputGroup>
     {:else}

@@ -24,16 +24,16 @@ import (
 // The content is sanitized with the editor's allow-list first, whatever
 // wrote it. Each custom block that the renderer declares is replaced by its
 // Render, and any other dropped; each merge tag by its value from
-// MergeTagsFunc, or else {{ name }}; and each image without a URL, as a
-// private disk's, takes a signed URL of the attachments' disk. A mention
-// shows as the editor shows it, @ and its label.
+// MergeTagsHTMLFunc or MergeTagsFunc, or else {{ name }}; and each image
+// without a URL, as a private disk's, takes a signed URL of the attachments'
+// disk. A mention shows as the editor shows it, @ and its label.
 type Renderer struct {
 	rules      *richtext.Rules
 	colors     []*TextColor
 	blocks     []Block
 	extensions []Extension
 	schemes    []string
-	mergeTag   func(name string) (string, bool)
+	mergeTags  richtext.MergeTagValues
 	storage    files.Storage
 }
 
@@ -78,7 +78,17 @@ func (r *Renderer) LinkProtocols(protocols ...string) *Renderer {
 // name, which the HTML escapes. A tag that value doesn't know shows as
 // {{ name }}.
 func (r *Renderer) MergeTagsFunc(value func(name string) (string, bool)) *Renderer {
-	r.mergeTag = value
+	r.mergeTags.Text = value
+
+	return r
+}
+
+// MergeTagsHTMLFunc replaces each merge tag with the HTML that value returns
+// for its name, such as a template's items table, which the application
+// trusts: escape what it holds, as a template does. MergeTagsFunc gives the
+// tags that value doesn't know.
+func (r *Renderer) MergeTagsHTMLFunc(value func(name string) (string, bool)) *Renderer {
+	r.mergeTags.HTML = value
 
 	return r
 }
@@ -120,7 +130,7 @@ func (r *Renderer) rulesOf() *richtext.Rules {
 
 // HTML renders content, stored HTML.
 func (r *Renderer) HTML(ctx context.Context, content string) (string, error) {
-	rendered, err := richtext.ReplaceNodes(ctx, richtext.SanitizeHTML(content, r.rulesOf()), r.rulesOf(), r.mergeTag)
+	rendered, err := richtext.ReplaceNodes(ctx, richtext.SanitizeHTML(content, r.rulesOf()), r.rulesOf(), r.mergeTags)
 	if err != nil {
 		return "", err
 	}
@@ -317,4 +327,12 @@ func writeText(node map[string]any, colors []*TextColor, out *strings.Builder) {
 	for i := len(elements) - 1; i >= 0; i-- {
 		out.WriteString("</" + elements[i].name + ">")
 	}
+}
+
+// FillMergeTags fills the merge tags of text, plain text that a text input
+// with MergeTags wrote, such as the subject of an email. Each {{ name }} reads
+// what value returns for its name, as it is: nothing is escaped. A tag that
+// value doesn't know stays as it was written.
+func FillMergeTags(text string, value func(name string) (string, bool)) string {
+	return richtext.FillMergeTags(text, value)
 }

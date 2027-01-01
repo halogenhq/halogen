@@ -967,14 +967,7 @@ impl RichEditorSpec {
                 })
                 .collect(),
             mentions: self.rules.read().unwrap_or_else(PoisonError::into_inner).mentions,
-            merge_tags: self
-                .merge_tags
-                .iter()
-                .map(|(name, label)| schema::MergeTag {
-                    name: name.clone(),
-                    label: label.text(),
-                })
-                .collect(),
+            merge_tags: merge_tags_schema(&self.merge_tags),
             collaborative: self.rules.read().unwrap_or_else(PoisonError::into_inner).collaborative,
         }
     }
@@ -988,4 +981,13 @@ pub(crate) fn merge_tag_name<T: Serialize>(tag: &T) -> String {
         Ok(Value::String(name)) if !name.is_empty() => name,
         _ => panic!("a merge tag must serialize as a name, such as a unit variant of an enum"),
     }
+}
+
+pub(crate) fn merge_tags_schema(tags: &[(String, Label)]) -> Vec<schema::MergeTag> {
+    tags.iter()
+        .map(|(name, label)| schema::MergeTag {
+            name: name.clone(),
+            label: label.text(),
+        })
+        .collect()
 }

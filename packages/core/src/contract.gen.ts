@@ -8526,6 +8526,11 @@ export type TextInput = FieldBase & {
      */
     maxValue?: number;
     /**
+     * The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the text
+     * `{{ name }}`, which the application fills, and a value with a tag that isn't listed is invalid.
+     */
+    mergeTags?: MergeTag[];
+    /**
      * The fewest characters the value may have.
      */
     minLength?: number;
@@ -12562,6 +12567,23 @@ export interface LiveField {
     onBlur?: boolean;
 }
 /**
+ * A merge tag of a rich editor or a text input, which the value holds by its name and the application replaces
+ * with the tag's own value.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "MergeTag".
+ */
+export interface MergeTag {
+    /**
+     * What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.
+     */
+    label: string;
+    /**
+     * The name that the value holds.
+     */
+    name: string;
+}
+/**
  * Options of a `Select` or a `CheckboxList` shown under a heading.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -13164,22 +13186,6 @@ export interface RichEditorBlock {
      * What the custom blocks tool and the block's frame call it.
      */
     label: string;
-}
-/**
- * A merge tag, which the content stores by its name and the application replaces as it renders it.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "MergeTag".
- */
-export interface MergeTag {
-    /**
-     * What the editor shows for it, written `{{ label }}`.
-     */
-    label: string;
-    /**
-     * The name that the content stores.
-     */
-    name: string;
 }
 /**
  * A color of the text color tool, stored as the text's `data-color`.

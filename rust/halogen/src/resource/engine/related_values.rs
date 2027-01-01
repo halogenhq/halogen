@@ -176,8 +176,8 @@ pub(crate) struct RelatedWrite<'a> {
 }
 
 /// The files of a save's related values: where the upload route kept the uploads of the resource's form, or of an
-/// action's modal, the uploads that the values took, which go once the save commits, and the work that undoes what they wrote outside the database,
-/// once it rolls back. The save's [`StoredFiles`] end them.
+/// action's modal, the uploads that the values took, which go once the save commits, and the work that undoes what they
+/// wrote outside the database, once it rolls back. The save's [`StoredFiles`] end them.
 pub(crate) struct RelatedFiles {
     target: UploadTarget,
     left: Mutex<Left>,
