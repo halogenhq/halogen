@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
 
 use halogen::HasOptions;
+use halogen::custom::BoxFuture;
 use halogen::form::FormData;
 use halogen::i18n::Label;
 use halogen::rich_content::{self, fill_merge_tags};
@@ -12,6 +13,7 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 
+use crate::actions::send_test;
 use crate::email::{Wording, name_of};
 use crate::faults::{Faults, faults, listed};
 use crate::preview::Preview;
@@ -40,7 +42,7 @@ pub struct LanguageText {
 }
 
 /// What the pages of a [`LanguageText`] show beside it, which no list, API or tool reads.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Details {
     /// The team's text of the language, none for the default.
     pub(crate) own: Option<StoredText>,
@@ -49,6 +51,7 @@ pub struct Details {
     pub(crate) default_subject: String,
     pub(crate) default_body: String,
     pub(crate) preview: Option<Preview>,
+    pub(crate) send_test: fn(Vec<Scope>, String, String) -> BoxFuture<'static, ()>,
 }
 
 impl LanguageText {
@@ -263,6 +266,7 @@ fn row<E: EmailText>(locale: &str, language: &Label, texts: &Both) -> laravel::R
                 .to_html_sync()?
                 .into_string(),
             preview: None,
+            send_test: send_test::<E>,
             own,
         },
     })

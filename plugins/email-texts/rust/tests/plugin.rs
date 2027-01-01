@@ -254,7 +254,7 @@ async fn version(app: &Application, url: &str) -> String {
 }
 
 async fn reset(app: &Application, user: &Editor) -> TestResponse {
-    let name = <ResetText<Editor, OrderShipped> as ActionName>::NAME;
+    let name = <ResetText<Editor> as ActionName>::NAME;
     app.post(format!("{TEXT}/actions/{name}"))
         .header("if-match", "*")
         .json(json!({}))
@@ -498,10 +498,7 @@ async fn a_test_sends_the_saved_text_over_the_samples_values(app: Application) -
         .await
         .assert_redirect();
     let outbox = mail::fake();
-    let test = format!(
-        "{TEXT}/actions/{}",
-        <SendTest<Editor, OrderShipped> as ActionName>::NAME
-    );
+    let test = format!("{TEXT}/actions/{}", <SendTest<Editor> as ActionName>::NAME);
     for (user, address) in [(&BAO, "bao@example.com"), (&ADA, "ada@example.com")] {
         let sent = app
             .post(&test)
@@ -523,7 +520,7 @@ async fn a_test_sends_the_saved_text_over_the_samples_values(app: Application) -
 
 #[laravel::test(app = create)]
 async fn a_test_that_fails_points_to_the_log(app: Application) -> laravel::Result<()> {
-    let name = <SendTest<Editor, Broken> as ActionName>::NAME;
+    let name = <SendTest<Editor> as ActionName>::NAME;
     app.post(format!("/admin/email-texts/broken/en/actions/{name}"))
         .header("if-match", "*")
         .json(json!({ "address": "ada@example.com" }))
