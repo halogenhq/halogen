@@ -57,7 +57,7 @@ trait ActsOnDocument
     /**
      * The keys are read as the modal opens, and not for each page that offers the action.
      *
-     * @param  Column<covariant KeyInput|EmailInput, string>  $column
+     * @param  Column<KeyInput|EmailInput, string>  $column
      * @param  DocumentDefinition<TModel>  $document
      */
     private static function keyField(Column $column, DocumentDefinition $document): Select
@@ -71,7 +71,7 @@ trait ActsOnDocument
             ->optionLabelsUsing(fn (array $values): array => array_filter($keys(), fn (int|string $key): bool => in_array((string) $key, $values, true), ARRAY_FILTER_USE_KEY));
     }
 
-    /** @param Column<covariant EmailInput, string> $column */
+    /** @param Column<EmailInput, string> $column */
     private static function emailField(Column $column): TextInput
     {
         return TextInput::make($column)->label(__('Email address'))->email()->required()->maxLength(255);

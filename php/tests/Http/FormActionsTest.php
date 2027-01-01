@@ -50,7 +50,7 @@ it('hands an action what its modal collects, once it is valid', function () {
     actingAs(user('admin'));
 
     $action = get("/desk/dossiers/{$post->id}/edit")->assertOk()->inertiaProps('resource.form.components.1.suffixActions.1');
-    expect($action['schema'][0]['name'])->toBe('hours')->and($action['modalWidth'])->toBe('2xl');
+    expect(data_get($action, 'schema.0.name'))->toBe('hours')->and(data_get($action, 'modalWidth'))->toBe('2xl');
 
     $run([])->assertUnprocessable()->assertJsonValidationErrors('hours');
     $run(['input' => ['hours' => 0]])->assertUnprocessable()->assertJsonValidationErrors('hours');

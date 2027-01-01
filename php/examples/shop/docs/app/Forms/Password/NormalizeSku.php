@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Forms\Password;
 
 use App\Models\Product;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -24,7 +23,8 @@ final class NormalizeSku extends FormAction
     }
     // #endregion forms/form-actions/password
 
-    public function handle(FormState $state, Columns $product): ?ActionResult
+    /** @param Columns<Product> $product */
+    public function handle(FormState $state, Columns $product): null
     {
         $state->set($product->sku, Str::upper($state->get($product->sku) ?? ''));
 
