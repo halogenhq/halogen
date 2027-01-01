@@ -31,10 +31,13 @@ parameters:
         - tags/php/tests
         - translatable/php/src
         - translatable/php/tests
+        - webhooks/php/src
+        - webhooks/php/tests
         - WordsTest.php
     excludePaths:
         - documents/php/tests/migrations
         - operations/php/tests/migrations
+        - webhooks/php/tests/migrations
     ignoreErrors:
         # laravel-translatable names its methods in a trait alone, which no type says that a model uses.
         -

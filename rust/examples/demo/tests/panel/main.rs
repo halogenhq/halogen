@@ -1,6 +1,6 @@
 //! The Forge's panel itself: its routes, login and assets, the shell, the sidebar and its clusters,
 //! the languages, the history, the auth pages, the second factor and the GitHub sign-in, the bell,
-//! the plugins, Backup's and Operations' pages, the Content Security Policy, the theme and icons, enterprise-managed authorization,
+//! the plugins, Backup's, Operations' and Webhooks' pages, the Content Security Policy, the theme and icons, enterprise-managed authorization,
 //! a roles plugin's grants over the panel's own abilities,
 //! the MCP server, the development server, the HTTP API, the session, maintenance mode, and the misuse that fails at
 //! boot.
@@ -41,3 +41,4 @@ mod security_events;
 mod sessions;
 mod shell;
 mod social_login;
+mod webhooks;

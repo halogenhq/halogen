@@ -87,6 +87,7 @@ pub fn monitor() -> ScheduleMonitor {
         task("backup:run", "30 1 * * *"),
         task("backup:monitor", "0 9 * * *"),
         task("schedule-monitor:prune", "0 2 * * *"),
+        task("webhook-client:prune", "0 0 * * *"),
     ])
     .expect("each task has a name of its own")
 }

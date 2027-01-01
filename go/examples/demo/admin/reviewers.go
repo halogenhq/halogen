@@ -16,7 +16,8 @@ import (
 
 // Listeners returns the listeners of the newsroom's writes in the admin
 // panel: the staff member whom a post names as its reviewer hears of it
-// once the post is saved, with a link that opens Publish on it.
+// once the post is saved, with a link that opens Publish on it, and the
+// syndication partners hear of a post that comes out or is taken back.
 func Listeners() []laravel.Listener {
 	posts := Posts(Comments(), Tags())
 
@@ -33,6 +34,8 @@ func Listeners() []laravel.Listener {
 			}
 			return nil
 		}),
+		laravel.Listen(announceNewPost),
+		laravel.Listen(announcePost),
 	}
 }
 

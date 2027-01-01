@@ -44,6 +44,7 @@ halogen-settings = { path = "../../../plugins/settings/rust" }
 halogen-tags = { path = "../../../plugins/tags/rust" }
 halogen-svelte = { path = "../../halogen-svelte", features = ["ssr"] }
 halogen-vue = { path = "../../halogen-vue", features = ["ssr"] }
+halogen-webhooks = { path = "../../../plugins/webhooks/rust" }
 laravel-rust = { workspace = true, features = ["reverb"] }
 mimalloc = "0.1"
 # The shape that a script reads of an issue's delivery (`src/admin/resources/deliveries.rs`), and that a venue's screen

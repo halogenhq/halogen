@@ -1,8 +1,8 @@
 use laravel::auth::RedirectIfAuthenticated;
-use laravel::http::middleware::{Throttle, ValidateSignature};
+use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, comments, posts, style_guide, subscriptions, welcome};
+use crate::http::handlers::{auth, comments, newsletter, posts, style_guide, subscriptions, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -21,4 +21,7 @@ pub fn routes(route: &mut Router) {
         .post("/posts/{post}/comments", comments::store)
         .middleware(Throttle::per_minute(6));
     route.get("/read/{publication}/{slug}", posts::show);
+    route
+        .post("/webhooks/newsletter", newsletter::receive)
+        .without_middleware::<PreventRequestForgery>();
 }
