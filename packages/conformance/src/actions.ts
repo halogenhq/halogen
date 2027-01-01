@@ -507,7 +507,13 @@ export function runActions({ mount }: ActionsOptions): void {
                 const preview: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
                 const buttons = async () => {
                     await scene.clear();
-                    await onRow([{ ...handOver, extraFooterActions: [preview] }], { 'hand-over': {} });
+                    // A phone draws a card in place of the row.
+                    await index(
+                        { recordActions: [{ ...handOver, extraFooterActions: [preview] }] },
+                        { recordActions: { '1': { 'hand-over': {} } } },
+                        [],
+                        records.slice(0, 1),
+                    );
                     await push('Change author');
                     const dialog = within(await get('dialog', 'Hand the post over'));
                     return dialog.getAllByRole('button').filter((button) => !button.closest('[data-overflow]'));

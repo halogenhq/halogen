@@ -465,8 +465,11 @@ export function runTable({ mount }: TableOptions): void {
                 expect(screen.queryByText('Rust night')).toBeNull();
                 await find({ text: '1 post' });
                 await type(await search(), 'rust');
-                await row('Rust night');
-                await settle();
+                await waitFor(() =>
+                    expect(vi.mocked(router.replace).mock.lastCall?.[0]).toMatchObject({
+                        url: expect.stringContaining('search=rust'),
+                    }),
+                );
                 expect([visits, requests], 'the browser asks for nothing').toEqual([[], []]);
             });
 
