@@ -403,7 +403,8 @@ async fn a_circle_and_the_panels_own_addresses_stay_missing(app: Application) ->
     redirect("/admin/old", "/about").await?;
     redirect("/elsewhere", "https://evil.example").await?;
     for path in ["/there", "/admin/old", "/elsewhere"] {
-        app.get(path).await.assert_not_found();
+        // The panel sends a guest to its login, whatever the address.
+        app.get(path).acting_as(&editor()).await.assert_not_found();
     }
     app.assert_database_missing("halogen_missing_pages", json!({ "path": "/admin/old" }))
         .await;
@@ -535,6 +536,7 @@ async fn a_pasted_link_says_where_it_leads(app: Application) -> laravel::Result<
         app.halogen::<Staff>()
             .call_resource_action::<RedirectList, CheckLink>(CheckLinkInput { link: link.to_owned() })
             .acting_as(&viewer())
+            .from("/admin/redirects")
             .follow_redirects()
             .await
             .assert_halogen()
