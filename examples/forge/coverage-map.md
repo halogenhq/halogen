@@ -477,7 +477,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 
 | Feature | Place and why | Docs |
 |---|---|---|
-| A lens: another list of a resource, with its own columns, query and order | Staff → Top writers: the editors thank the quarter's busiest writers, and the admins see their fees. Case `lists/lens`, `lenses.spec.ts`. | [Offer another view of a resource](../../docs/resources/lenses.md) |
+| A lens: another list of a resource, with its own columns, query and order | Staff → Top writers: the editors thank the busiest writers of the last 90 days, and the admins see their fees. Case `lists/lens`, `lenses.spec.ts`. | [Offer another view of a resource](../../docs/resources/lenses.md) |
 | A list's query kept for its user, until they log out | The posts' sidebar item returns to the last search. The next editor on a shared computer sees none of it. `list-visits.spec.ts`. | [Tables, queries and filters](../../docs/tables/index.md) |
 | A list whose query is never kept | Staff search the readers by email address, which the browser forgets. | [Tables, queries and filters](../../docs/tables/index.md) |
 | Saved views: a query and a layout under a name, one of them the default | A moderator lands on "My spam sweep", and the desk plans the week from "This week's tutorials". Cases `lists/private-saved-view` and `lists/copy-of-a-shared-view`, `saved-views.spec.ts`. | [Save and share views](../../docs/tables/tabs-and-saved-views.md) |
