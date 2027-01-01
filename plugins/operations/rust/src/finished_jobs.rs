@@ -3,7 +3,7 @@ use halogen::table::{DateFilter, SelectFilter, SortDirection, Table, TextColumn}
 use halogen::{HasOptions, Icon, ModelResource, ResourcePage};
 use laravel::db::Builder;
 
-use crate::runs::{FinishedJob, RunKind, RunOutcome, starters, took};
+use crate::runs::{FinishedJob, RunKind, RunOutcome, people, starters, took};
 use crate::{FailedJobResource, OperationsPolicy, OperationsUser};
 
 // The jobs, the panels' queued actions and the tasks that ended, under the plugin's `finished_jobs`.
@@ -71,6 +71,9 @@ impl<U: OperationsUser> halogen::ResourceHooks for FinishedJobResource<U> {
                         .filter(|(outcome, _)| *outcome != RunOutcome::Running),
                 ),
                 SelectFilter::new(FinishedJob::kind).label("Kind").enum_options(),
+                SelectFilter::new(FinishedJob::user_id)
+                    .label("Started by")
+                    .options_with(|_user: U| people::<U>()),
                 DateFilter::new(FinishedJob::finished_at).label("Finished"),
             ))
             // Failed jobs keeps its error.

@@ -100,6 +100,7 @@ final class FinishedJobResource extends Resource
             ->filters([
                 SelectFilter::make($job->outcome)->label(__('Outcome'))->options(self::ends()),
                 SelectFilter::enum($job->kind)->label(__('Kind')),
+                SelectFilter::make($job->user_id)->label(__('Started by'))->optionsUsing(fn (): array => app(Starters::class)->all()),
                 DateFilter::make($job->finished_at)->label(__('Finished')),
             ])
             ->recordUrlUsing($this->failure(...))

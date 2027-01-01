@@ -186,10 +186,19 @@ func TestTheFinishedJobsAreWhatTheWorkerEnded(t *testing.T) {
 		AssertProp("records.data.0.attempts", 1).
 		AssertProp("records.data.1.label", "tests.send-reminder")
 
+	for run, ago := range map[string]time.Duration{"01JGZ0000000000000000000AA": 300, "01JGZ0000000000000000000BB": 400} {
+		err := db.Table("halogen_operations_runs").Insert(client.Context(), db.Values{
+			"run_id": run, "kind": "task", "name": "rebuild-index", "label": "Rebuild the index", "outcome": "succeeded",
+			"finished_at": time.Now().Add(-ago * 24 * time.Hour), "panel": "/admin", "user_id": "1",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	client.Travel(72 * time.Hour)
 	client.Command("halogen:prune").AssertSuccessful()
-	if left := len(keptRuns(t, client)); left != 0 {
-		t.Errorf("%d finished jobs are left", left)
+	if left := keptRuns(t, client); len(left) != 1 || left[0].RunID != "01JGZ0000000000000000000AA" {
+		t.Errorf("the prune leaves %+v, and not the task's run of this year alone", left)
 	}
 }
 
@@ -316,6 +325,10 @@ func TestAStarterFromAPanelOfOtherUsersGoesByTheKey(t *testing.T) {
 			t.Errorf("the run of %s was started by %q, not %q", run.Label, got, want)
 		}
 	}
+	if people := page.Prop[map[string]string]("filters.2.options"); len(people) != 1 || people["1"] != "Ada" {
+		t.Errorf("the filter offers %v", people)
+	}
+	client.ActingAs(&bao).Get("/admin/finished-jobs?filter[user_id]=2").AssertOK().AssertPropMissing("records.data.0")
 }
 
 type countProducts struct{ rebuildIndex }

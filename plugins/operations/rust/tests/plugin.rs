@@ -191,6 +191,17 @@ fn create_with_tasks() -> Application {
     .create()
 }
 
+/// The application whose staff is kept in a table, with the finished jobs.
+fn create_with_staff() -> Application {
+    configure(
+        Panel::new(any_user::<Staffer>)
+            .renderer::<React>()
+            .database_notifications::<DatabaseNotification>()
+            .plugin_with(Operations::default().finished_jobs()),
+    )
+    .create()
+}
+
 fn application(panel: Panel<Member>) -> Application {
     configure(panel).create()
 }
@@ -873,7 +884,7 @@ async fn a_scheduled_task_lists_its_newest_runs(app: Application) -> laravel::Re
         ("starting", 2, None, None),
         ("failed", 1, Some(1_500), Some("The mail server refused the message.")),
     ] {
-        db::table("schedule_monitor_log_items")
+        db::table("monitored_scheduled_task_log_items")
             .insert(values! {
                 task_name: "newsletter",
                 kind: kind,
@@ -951,13 +962,73 @@ async fn the_finished_jobs_are_what_the_worker_ended(app: Application) -> larave
         .await?;
     assert_eq!(declined, 1);
 
+    for (run, days_ago) in [("01JGZ0000000000000000000AA", 300), ("01JGZ0000000000000000000BB", 400)] {
+        keep_run(run, RunKind::Task, "1", (laravel::now() - days_ago.days()).timestamp()).await?;
+    }
     app.travel(3.days());
     app.command("halogen:prune")
         .await
         .assert_successful()
         .assert_output_contains("finished jobs");
-    assert_eq!(FinishedJob::query().count().await?, 0);
+    let left = FinishedJob::query()
+        .first()
+        .await?
+        .expect("the task's run of this year");
+    assert_eq!(left.run_id, "01JGZ0000000000000000000AA");
+    assert_eq!(FinishedJob::query().count().await?, 1);
     Ok(())
+}
+
+async fn keep_run(run: &str, kind: RunKind, user: &str, finished_at: Timestamp) -> laravel::Result<()> {
+    db::table("halogen_operations_runs")
+        .insert(values! {
+            run_id: run,
+            kind: kind,
+            name: "rebuild-index",
+            label: "Rebuild the index",
+            outcome: RunOutcome::Succeeded,
+            finished_at: finished_at,
+            panel: "/admin",
+            user_id: user,
+        })
+        .await?;
+    Ok(())
+}
+
+#[laravel::test(app = create_with_staff)]
+async fn the_finished_jobs_are_found_by_who_started_them(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    keep_run(
+        "01JGZ0000000000000000000AA",
+        RunKind::Action,
+        "1",
+        laravel::now().timestamp(),
+    )
+    .await?;
+    keep_run(
+        "01JGZ0000000000000000000BB",
+        RunKind::Task,
+        "9",
+        laravel::now().timestamp(),
+    )
+    .await?;
+    app.halogen::<Staffer>()
+        .filter_named("user_id", "1")
+        .index::<FinishedJobResource<Staffer>>()
+        .acting_as(&ada)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("filters.2.options", json!({ "1": "Ada", "9": "9" }))
+        .equals("records.data.0.kind", "action")
+        .missing("records.data.1");
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "is shorter than a second")]
+fn a_retention_that_keeps_nothing_is_refused() {
+    let _ = Operations::default().finished_jobs_retention(0.seconds());
 }
 
 #[laravel::test(app = create_on_the_database_queue)]

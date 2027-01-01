@@ -189,7 +189,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	failed := failedJobsResource(p.viewAny).Placement(&p.placement)
 	panel.Resources(failed)
 	if p.finishedJobs {
-		panel.Resources(finishedJobsResource(p.viewAny, failed).Placement(&p.placement))
+		panel.Resources(finishedJobsResource(p, failed).Placement(&p.placement))
 	}
 	panel.Resources(
 		batchesResource(p.viewAny).Placement(&p.placement),

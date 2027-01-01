@@ -361,6 +361,20 @@ final class OperationsTest extends TestCase
         $this->assertSame(['b', 'd'], FinishedJob::query()->orderBy('run_id')->pluck('run_id')->all());
     }
 
+    public function test_the_shorter_time_of_two_panels_holds(): void
+    {
+        $recorder = new Recorder;
+        foreach (['admin' => 10, 'desk' => 2, 'archive' => 30] as $panel => $days) {
+            $recorder->serves(new PanelInfo($panel, $panel, 'web', null, [], []), Operations::make()->finishedJobs()->finishedJobsRetention($days));
+        }
+        $this->ranFor('a', RunKind::Job, ['outcome' => RunOutcome::Succeeded, 'finished_at' => now()->subDays(3)]);
+        $this->ranFor('b', RunKind::Job, ['outcome' => RunOutcome::Succeeded, 'finished_at' => now()->subDay()]);
+
+        $recorder->prune();
+
+        $this->assertSame('b', FinishedJob::query()->sole()->run_id);
+    }
+
     public function test_a_task_runs_on_its_queue_and_keeps_its_runs(): void
     {
         $this->actingAs(Member::hire('Bao', manages: false));
@@ -380,6 +394,9 @@ final class OperationsTest extends TestCase
         $this->tasks()->index()->assertProp('records.data.0.outcome', 'succeeded')->assertProp('records.data.1.outcome', null);
         $this->tasks()->show('rebuild-index')->assertProp('record.runs.0.values.outcome', 'succeeded')->assertProp('record.runs.0.values.started_by', 'Ada')->assertMissingProp('record.runs.1');
         $this->finishedJobs()->index()->assertProp('records.data.0.label', 'Rebuild the index')->assertMissingProp('records.data.1');
+        $ada = (string) Member::query()->where('name', 'Ada')->sole()->getKey();
+        $this->panel()->list("finished-jobs?filter[user_id]={$ada}")->assertProp('filters.2.options', [$ada => 'Ada'])->assertProp('records.data.0.label', 'Rebuild the index');
+        $this->panel()->list('finished-jobs?filter[user_id]=99')->assertMissingProp('records.data.0');
 
         RebuildIndex::$isAnswering = false;
         Exceptions::fake();

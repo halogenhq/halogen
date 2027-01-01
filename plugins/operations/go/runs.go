@@ -1,8 +1,10 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -142,9 +144,9 @@ func (r *recorder) keepJobs(retention time.Duration, without []string) {
 	}
 }
 
-// Halogen's own jobs run the actions, which its events tell of.
+// The jobs of a queued action are left out: it has one row, by its events.
 func (r *recorder) keepsJob(name string) bool {
-	return r.jobs && !strings.HasPrefix(name, "halogen.") && !r.without[name]
+	return r.jobs && !strings.HasPrefix(name, "halogen.actions.") && !r.without[name]
 }
 
 func (r *recorder) keeps(kind RunKind) bool { return r.jobs || kind == RunKindTask }
@@ -371,4 +373,31 @@ func namesOf[U User](ctx context.Context, starters []starter) (map[starter]strin
 	}
 
 	return names, nil
+}
+
+// people returns the users who started the panel's actions and tasks, by name.
+func (p *Plugin[U]) people(ctx context.Context, _ *U) ([]schema.SelectOption, error) {
+	keys, err := model.Query[FinishedJob]().
+		WhereIn("kind", []string{string(RunKindAction), string(RunKindTask)}).
+		WhereEq("panel", p.path).
+		WhereNotNull("user_id").
+		Distinct().Pluck[string](ctx, "user_id")
+	if err != nil {
+		return nil, err
+	}
+	starters := make([]starter, len(keys))
+	for i, key := range keys {
+		starters[i] = starter{p.path, key}
+	}
+	names, err := namesOf[U](ctx, starters)
+	if err != nil {
+		return nil, err
+	}
+	options := make([]schema.SelectOption, 0, len(names))
+	for by, name := range names {
+		options = append(options, schema.SelectOption{Value: by.user, Label: name})
+	}
+	slices.SortFunc(options, func(a, b schema.SelectOption) int { return cmp.Compare(a.Label, b.Label) })
+
+	return options, nil
 }

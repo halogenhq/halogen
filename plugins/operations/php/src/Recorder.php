@@ -142,7 +142,7 @@ final class Recorder
 
     private function keepsJob(string $name): bool
     {
-        // Halogen's own jobs run the actions, which its events tell of.
+        // The jobs of a queued action, which has one row, by its events.
         return $this->keeps(RunKind::Job) && ! str_starts_with($name, 'Halogen\\Runs\\')
             && ! array_any($this->plugins, fn (Operations $plugin): bool => in_array($name, $plugin->leftOut, true));
     }

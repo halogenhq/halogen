@@ -6,17 +6,16 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 // A long history is slow to count, so the list reads from a cursor and has
 // no total.
-func finishedJobsResource[U User](viewAny ability.Ability[U], failed *halogen.StoreResource[FailedJob, U]) *halogen.Resource[FinishedJob, U] {
+func finishedJobsResource[U User](plugin *Plugin[U], failed *halogen.StoreResource[FailedJob, U]) *halogen.Resource[FinishedJob, U] {
 	return halogen.For[U]().NewResource[FinishedJob]().
 		Slug("finished-jobs").
-		Policy(policy[FinishedJob](viewAny)).
+		Policy(policy[FinishedJob](plugin.viewAny)).
 		ModelLabel("finished job").
 		PluralModelLabel("finished jobs").
 		NavigationLabel("Finished jobs").
@@ -48,6 +47,7 @@ func finishedJobsResource[U User](viewAny ability.Ability[U], failed *halogen.St
 					// The list holds what ended, so none of it is Running.
 					table.NewSelectFilter(&j.Outcome).Label("Outcome").EnumOptions(runOutcomes[1:]...),
 					table.NewSelectFilter(&j.Kind).Label("Kind").EnumOptions(runKinds...),
+					table.NewSelectFilter(&j.UserID).Label("Started by").OptionsFunc(plugin.people),
 					table.NewDateFilter(&j.FinishedAt).Label("Finished"),
 				).
 				// Failed jobs keeps its error.

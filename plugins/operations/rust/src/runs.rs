@@ -122,8 +122,8 @@ impl Recorder {
 
     fn keeps_job(&self, name: &str) -> bool {
         let kept = self.0.read().unwrap_or_else(PoisonError::into_inner);
-        // Halogen's own jobs run the actions, which its events tell of.
-        kept.jobs && !name.starts_with("halogen.") && !kept.without.contains(name)
+        // The jobs of a queued action, which has one row, by its events.
+        kept.jobs && !name.starts_with("halogen.actions.") && !kept.without.contains(name)
     }
 
     fn keeps(&self, kind: RunKind) -> bool {
@@ -396,6 +396,23 @@ pub(crate) async fn starters<U: OperationsUser>(starters: Vec<Starter>) -> larav
     Ok(ours.chain(others).collect())
 }
 
+/// The users who started the open panel's actions and tasks, each a key and a name, by name.
+pub(crate) async fn people<U: OperationsUser>() -> laravel::Result<Vec<(String, String)>> {
+    let panel = halogen::panel::<U>().await?.path().to_owned();
+    let keys: Vec<Option<String>> = FinishedJob::query()
+        .filter(FinishedJob::kind.is_in([RunKind::Action, RunKind::Task]))
+        .filter(FinishedJob::panel.eq(Some(panel)))
+        .filter(FinishedJob::user_id.is_not_null())
+        .select_column(FinishedJob::user_id)
+        .distinct()
+        .pluck(FinishedJob::user_id)
+        .await?;
+    let names = names::<U>(keys.into_iter().flatten().collect()).await?;
+    let mut people: Vec<_> = names.into_iter().collect();
+    people.sort_by(|a, b| a.1.cmp(&b.1));
+    Ok(people)
+}
+
 fn parsed<U: Authenticatable>(key: &str) -> Option<U::Id> {
     serde_json::from_str(key)
         .or_else(|_| serde_json::from_value(Value::String(key.to_owned())))
@@ -406,7 +423,28 @@ fn parsed<U: Authenticatable>(key: &str) -> Option<U::Id> {
 mod tests {
     use serde_json::json;
 
-    use super::{RunKind, key_text, kind_of};
+    use super::{Duration, Recorder, RunKind, WEEK, key_text, kind_of};
+
+    #[test]
+    fn two_panels_share_the_shorter_time_and_the_names_left_out() {
+        let two_days = Duration::from_secs(2 * 24 * 60 * 60);
+        let recorder = Recorder::default();
+        assert!(!recorder.keeps_job("tests.send-reminder"));
+        recorder.keep_jobs(WEEK, &[]);
+        recorder.keep_jobs(two_days, &["tests.count-view".to_owned()]);
+        recorder.keep_jobs(4 * WEEK, &[]);
+        assert_eq!(recorder.retention(), two_days);
+        assert!(recorder.keeps_job("tests.send-reminder"));
+        assert!(!recorder.keeps_job("tests.count-view"));
+    }
+
+    #[test]
+    fn the_jobs_of_a_queued_action_are_left_out() {
+        let recorder = Recorder::default();
+        recorder.keep_jobs(WEEK, &[]);
+        assert!(!recorder.keeps_job("halogen.actions.queued:User:DatabaseNotification"));
+        assert!(recorder.keeps_job("halogen.exports.plan"));
+    }
 
     #[test]
     fn a_run_of_the_tasks_resource_is_a_tasks() {

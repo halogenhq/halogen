@@ -84,6 +84,8 @@ Panel::new(AdminPolicy::view_panel).plugin_with(
 ```
 
 - A row holds the job's name, queue, connection and attempts, how it ended and how long it took. For a panel's action, it also holds the key of the user who started it. It never holds the payload, the input, the output or the error.
+- An export or an import shows as its jobs: a large export has one for each part of its file.
+- A failed job opens its page under Failed jobs, for as long as that page has it.
 - Each job writes a row, so leave out the small jobs that run all day.
 - [`halogen:prune`](https://halogenhq.dev/rust/docs/0.x/production/queues-and-files) deletes the old rows. Schedule it.
 - If two panels have the plugin, they share the rows, and the shorter time applies.
@@ -215,6 +217,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 - The panel can't retry the failed jobs of a batch together. Run the command that it shows, or retry each one on Failed jobs.
 - Failed jobs show only if your application keeps them in the database.
 - Workflow runs older than the newest 500 aren't listed. Run `laravel workflow:list` to see them.
+- A scheduled task's page reads the task's whole log. Schedule `schedule-monitor:prune`, which keeps the last 30 days.
 
 ## Compatibility
 

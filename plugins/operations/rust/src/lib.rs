@@ -132,7 +132,7 @@ impl Operations {
         let retention = *retention.into();
         assert!(
             retention.as_secs() >= 1,
-            "the finished jobs' retention of {retention:?} isn't positive"
+            "the finished jobs' retention of {retention:?} is shorter than a second"
         );
         self.finished_jobs_retention = retention;
         self
