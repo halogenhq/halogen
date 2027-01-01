@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"net/url"
@@ -19,9 +20,10 @@ import (
 //	panel.ContentSecurityPolicyDisk("media")
 //
 // A read-through disk allows those of both its disks. A local disk needs no
-// call, since the application serves its files. Each call adds a disk. One
-// that the configuration lacks is logged as a warning, since the environment
-// decides which disks there are: s3 needs its AWS_BUCKET.
+// call, since the application serves its files. An empty name is the
+// application's default disk. Each call adds a disk. One that the
+// configuration lacks is logged as a warning, since the environment decides
+// which disks there are: s3 needs its AWS_BUCKET.
 func (p *Panel[U]) ContentSecurityPolicyDisk(disk string) *Panel[U] {
 	p.engine.csp.disks = append(p.engine.csp.disks, disk)
 
@@ -46,7 +48,7 @@ func (c *contentSecurityPolicy) withDisks(filesystems config.Filesystems) func()
 func diskOrigins(filesystems config.Filesystems, disks []string) []string {
 	var origins, seen []string
 	for queue := slices.Clone(disks); len(queue) > 0; queue = queue[1:] {
-		name := queue[0]
+		name := cmp.Or(queue[0], filesystems.Default)
 		if slices.Contains(seen, name) {
 			continue
 		}
