@@ -125,7 +125,7 @@ async fn the_field_speaks_the_panels_language(app: Application) -> laravel::Resu
     assert_eq!(labels["useName"], "Dùng tên làm chữ ký");
     for (name, label) in labels {
         assert!(
-            words.values().any(|word| label == word.as_str()),
+            words.values().any(|word| label.as_str() == Some(word.as_str())),
             "`{name}` reads {label}"
         );
     }
