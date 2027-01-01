@@ -1,0 +1,6 @@
+kind: Feature
+body: |-
+  A list can show its records in a row for each person, room or other related record, by day, week or month. Your team drags a record to another time and another row at once, or moves it with the arrow keys, and the time that a row isn't free is shaded. A `PlannerWidget` puts it on a dashboard. See [Planner](https://halogenhq.dev/rust/docs/0.x/tables/planner).
+time: 2027-01-01T22:50:00+07:00
+custom:
+    Title: A planner for lists
