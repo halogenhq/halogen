@@ -6,6 +6,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
+use Halogen\Files\EntryFile;
 use Halogen\Form\Form;
 use Halogen\Http\RecordEntries;
 use Halogen\Resource;
@@ -14,6 +15,7 @@ use Halogen\Tests\ArchiveTestCase;
 use Halogen\Tests\Fixtures\Archive\Binder;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Archive\Scan;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Session;
@@ -190,6 +192,35 @@ it("guards the files of a list's items by the policy of the record that lists th
 
     expect(links($shown))->toHaveCount($links)->and(str_contains($shown, 'Ledger 1.pdf'))->toBe($links > 0);
 })->with([['admin', 2], ['editor', 0]]);
+
+it('lists the files that a call loads for the record, for whoever may view it', function (string $role, int $links) {
+    $path = kept('scans', 'a', 'pdf');
+    $paper = paper(['secret' => true]);
+    $entry = FileEntry::loaded('documents', fn (Collection $papers): array => $papers->mapWithKeys(fn (Paper $paper): array => [$paper->id => [new EntryFile($path, 'Ledger 1.pdf'), new EntryFile($path)]])->all())->disk('local');
+    expect($entry->problems())->toBe([])
+        ->and(implode($entry->fileNames((new Columns(Paper::class))->scan_names)->problems()))->toContain('leave out fileNames()');
+    $resource = new /** @extends Halogen\Resource<Model> */ class extends Resource
+    {
+        protected string $model = Paper::class;
+
+        public function form(Columns $paper): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $paper): Table
+        {
+            return Table::make([]);
+        }
+    };
+    actingAs(user($role));
+    get('/archive/papers')->assertOk();
+
+    $viewed = app(RecordEntries::class)->infolist($resource, Infolist::make([$entry]), $paper);
+    $shown = (string) json_encode($viewed->states);
+
+    expect(links($shown))->toHaveCount($links)->and(str_contains($shown, '"name":"Ledger 1.pdf"'))->toBe($links > 0);
+})->with([['admin', 4], ['editor', 0]]);
 
 it('serves a PDF in a page of its own, without a session', function () {
     [$paper] = archive(isSecret: false);

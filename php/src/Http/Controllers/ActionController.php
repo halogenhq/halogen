@@ -116,8 +116,8 @@ final readonly class ActionController
             return Inertia::location($impersonation->link(Auth::user() ?? throw new AuthorizationException, $found));
         }
         $version = self::seen($request, $this->resource, $bound, $found);
-        $isDownload = $bound->own()->isDownload ?? false;
-        if (! $isDownload) {
+        $isLink = ActionDownloads::isLink($this->resource, $bound);
+        if (! $isLink) {
             $this->throttle->attempt($this->resource, $bound, $found);
         }
         $sent = $request->request->all();
@@ -128,13 +128,13 @@ final readonly class ActionController
             return $this->answer->back($this->resource);
         }
         $input = $this->form->submitted($this->resource, $bound, $sent);
-        if ($isDownload) {
+        if ($isLink) {
             return Inertia::location($this->downloads->pend($this->resource, $bound->kind, ['action' => $bound->path(), 'values' => $this->form->kept($this->resource, $bound, $sent), 'version' => $version], $found));
         }
 
         $undo = $bound->undoLog();
 
-        return $this->answer->of($request, $this->resource, $this->runner->onRecord($this->resource, $bound, $found, $input, $version, $undo), $undo, $found);
+        return $this->answer->ran($request, $this->resource, $bound, $this->runner->onRecord($this->resource, $bound, $found, $input, $version, $undo), $undo, $found);
     }
 
     public function resource(Request $request, ActionRequest $asked, RelationLinks $links): Response
@@ -148,8 +148,8 @@ final readonly class ActionController
 
             return $this->told($bound->name === 'attach' ? 'relation_managers.attached' : 'relation_managers.associated');
         }
-        $isDownload = $bound->own()->isDownload ?? false;
-        if (! $isDownload) {
+        $isLink = ActionDownloads::isLink($this->resource, $bound);
+        if (! $isLink) {
             $this->throttle->attempt($this->resource, $bound);
         }
         if ($bound->own()?->isQueued) {
@@ -158,11 +158,11 @@ final readonly class ActionController
             return $this->answer->back($this->resource);
         }
         $input = $this->form->submitted($this->resource, $bound, $request->request->all());
-        if ($isDownload) {
+        if ($isLink) {
             return Inertia::location($this->downloads->pend($this->resource, $bound->kind, ['action' => $bound->path(), 'values' => $this->form->kept($this->resource, $bound, $request->request->all())]));
         }
 
-        return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));
+        return $this->answer->ran($request, $this->resource, $bound, $this->runner->onResource($this->resource, $bound, $input));
     }
 
     public function formState(Request $request, ActionRequest $asked, LiveForm $live): JsonResponse
@@ -218,7 +218,7 @@ final readonly class ActionController
         $found = $this->find($record);
         $pending = $this->downloads->claim($request, $this->resource, ActionKind::Record, $token, $found);
         $bound = $this->actions->onRecord($this->resource, $pending['action']);
-        abort_unless($bound->own()->isDownload ?? false, 404);
+        abort_unless(ActionDownloads::isLink($this->resource, $bound), 404);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $this->throttle->attempt($this->resource, $bound, $found);
         $result = $this->runner->onRecord($this->resource, $bound, $found, $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['version'] ?? null);
@@ -230,7 +230,7 @@ final readonly class ActionController
     {
         $pending = $this->downloads->claim($request, $this->resource, ActionKind::Resource, $token);
         $bound = $this->actions->onResource($this->resource, $pending['action']);
-        abort_unless($bound->own()->isDownload ?? false, 404);
+        abort_unless(ActionDownloads::isLink($this->resource, $bound), 404);
         $this->access->authorizeAction($this->resource, $bound, null);
         $this->throttle->attempt($this->resource, $bound);
         $result = $this->runner->onResource($this->resource, $bound, $this->form->withoutPassword($this->resource, $bound, $pending['values']));

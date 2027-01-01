@@ -97,7 +97,7 @@ describe('holdPlace', () => {
 
     it('goes where the files were let go, and stays where the editor has no text there', () => {
         open('<p>One</p><p>Two</p>');
-        const place = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: 7, inside: 5 });
+        const place = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: 7, inside: 5, affinity: 1 });
         holdPlace(editor, new MouseEvent('drop') as DragEvent);
         expect(editor.state.selection.from).toBe(7);
         place.mockReturnValue(null);

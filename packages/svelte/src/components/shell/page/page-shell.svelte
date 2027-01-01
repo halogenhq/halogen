@@ -17,6 +17,7 @@
     import { AssistantOwner } from '@/components/assistant/assistant-button';
     import { EnvironmentLine } from '@/components/environment-indicator';
     import ErrorBoundary from '@/components/error-boundary.svelte';
+    import ActionFile from '@/components/files/action-file.svelte';
     import ImpersonationBanner from '@/components/impersonation-banner.svelte';
     import NetworkStatus from '@/components/network-status.svelte';
     import { QueuedRuns } from '@/components/queued-runs';
@@ -189,6 +190,7 @@
             <ImpersonationBanner />
             <NetworkStatus />
             <QueuedRuns />
+            <ActionFile />
             <SidePanelDock>
                 <div
                     class={cn(
