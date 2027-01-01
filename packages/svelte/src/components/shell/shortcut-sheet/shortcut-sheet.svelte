@@ -21,6 +21,7 @@
     const singleKeys = useSingleKeyShortcuts();
     const hasRows = useHasNavigation('rows');
     const hasBranches = useHasNavigation('branches');
+    const hasCells = useHasNavigation('cells');
     const hasCards = useHasNavigation('cards');
     const shell = useShellSidebar();
 
@@ -55,7 +56,7 @@
         {/if}
         {#if hasRows.current}<ShortcutList
                 heading={t('shortcuts.rows')}
-                bindings={rowKeys(t, hasBranches.current)}
+                bindings={rowKeys(t, { hasCells: hasCells.current, hasBranches: hasBranches.current })}
             />{/if}
         {#if hasCards.current}<ShortcutList heading={t('shortcuts.cards')} bindings={cardKeys(t)} />{/if}
         <Field orientation="horizontal">

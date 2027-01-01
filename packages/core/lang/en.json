@@ -49,6 +49,7 @@
     "shortcuts.row.next": "Move to the next row",
     "shortcuts.row.open": "Open the row's record",
     "shortcuts.row.select": "Select the row",
+    "shortcuts.row.cell": "Save a cell and go to the one below or above",
     "shortcuts.row.expand": "Show what is under the row",
     "shortcuts.row.collapse": "Hide what is under the row",
     "shortcuts.cards": "Cards of the board",

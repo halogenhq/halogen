@@ -139,6 +139,7 @@ These come with every panel. On a Mac, use `Cmd` in place of `Ctrl`:
 | Table | Up, Down, `Home`, `End` | Moves between rows, or to the first or last one. |
 | Table row | `Enter` | Opens the record. |
 | Table row | Space, `X` | Selects the row. When a button in the row is selected, only `X` does. |
+| Input in a table's row | `Enter`, `Shift+Enter` | Saves it, and goes to the one in the row below or above. |
 | Board | Arrows | Moves between cards. Left and Right go to the next column. |
 | Board | `Home`, `End` | Moves to the first or last card of the column. |
 | Card on a board | `Enter` | Opens the record. |

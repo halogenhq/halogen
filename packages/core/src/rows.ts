@@ -17,6 +17,9 @@ export const ROW_KEYS = {
     select: 'space x',
 } as const;
 
+// In a cell's text input, which saves and goes to the row below or above.
+export const CELL_KEYS = 'enter shift+enter';
+
 // The keys of a tree's rows beside `ROW_KEYS`, which swap right to left.
 export const TREE_KEYS = { open: 'right', close: 'left' } as const;
 

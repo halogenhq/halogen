@@ -865,6 +865,19 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(page).not.toContain('On the row that has the focus');
             });
 
+            it("lists the keys of a cell's input only beside a column that the user types in", async () => {
+                const rowsOf = async (columns: object[]) => {
+                    await show({}, { resource: { table: { ...posts.table, columns } } as object });
+                    await get('link', 'Rust in production');
+                    return said((await open()).getByRole('region', { name: 'Rows of the table' }));
+                };
+                const cell = /Save a cell and go to the one below or above.*Enter.*Shift\+Enter/;
+                const [title] = posts.table.columns;
+                expect(await rowsOf([title])).not.toMatch(cell);
+                await scene.clear();
+                expect(await rowsOf([title, { ...title, component: 'TextInputColumn', name: 'status' }])).toMatch(cell);
+            });
+
             it("lists a board's keys in place of a table's", async () => {
                 const query = { sort: [], filters: {}, searchColumns: {}, page: 1, perPage: 10, layout: 'board' };
                 const boardColumns = [{ value: 'draft', label: 'Draft', total: 2 }];

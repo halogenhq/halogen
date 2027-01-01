@@ -49,6 +49,7 @@
     "shortcuts.row.next": "Chuyển tới dòng sau",
     "shortcuts.row.open": "Mở bản ghi của dòng",
     "shortcuts.row.select": "Chọn dòng",
+    "shortcuts.row.cell": "Lưu ô rồi chuyển tới ô dưới hoặc ô trên",
     "shortcuts.row.expand": "Hiện các mục dưới dòng",
     "shortcuts.row.collapse": "Ẩn các mục dưới dòng",
     "shortcuts.cards": "Các thẻ trên Kanban",

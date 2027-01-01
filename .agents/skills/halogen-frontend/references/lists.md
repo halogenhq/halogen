@@ -128,7 +128,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 ## Rows
 
-- **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. When the focused row leaves, its neighbour takes the focus.
+- **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. Enter in a cell's text input goes down its column, and Shift+Enter up it (`focusCellBeside`). When the focused row leaves, its neighbour takes the focus.
 - **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
 - **A pinned cell** is opaque, and draws the row's fill over its own surface as a gradient, since the registry's hover is translucent. Core's `css/patterns/record-row.css` draws the focus ring over the pins.
 - **A height** is at least 40 px, or 48 px in a comfortable table.

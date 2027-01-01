@@ -1,11 +1,11 @@
 import { untrack } from 'svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
-type Kind = 'rows' | 'branches' | 'cards';
+type Kind = 'rows' | 'branches' | 'cells' | 'cards';
 
-// The tables, those of them with branches, and the boards on the page that the keyboard moves along, which the shortcut
-// sheet lists the keys of.
-const mounted = $state<Record<Kind, number>>({ rows: 0, branches: 0, cards: 0 });
+// The tables that the keyboard moves along, those of them with branches, the cells that the user types in, and the
+// boards, which the shortcut sheet lists the keys of.
+const mounted = $state<Record<Kind, number>>({ rows: 0, branches: 0, cells: 0, cards: 0 });
 
 export function useHasNavigation(kind: Kind): Current<boolean> {
     return {

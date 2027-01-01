@@ -1,6 +1,6 @@
 // The Posts table on the seeded newsroom: the persistent layout, number pages and per-page switching, search, sort, the
 // ternary and select filters in the filters' modal, which applies them together, the cells, row actions and selection
-// gated by the policy, and bulk delete. It creates two drafts and deletes them.
+// gated by the policy, the keys that go along a column of inputs, and bulk delete. It creates two drafts and deletes them.
 import type { Locator, Page } from '@playwright/test';
 
 import {
@@ -317,6 +317,22 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     expect(declared.labels.indexOf('Author'), 'Reset puts the author back ahead of the category').toBe(
         declared.labels.indexOf('Category') - 1,
     );
+});
+
+test('Enter goes down the reading times, and Shift+Enter up them', async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/posts');
+    await page.getByRole('button', { name: 'Display', exact: true }).click();
+    await page.getByRole('region', { name: 'Columns' }).getByRole('checkbox', { name: 'Reading time' }).click();
+    await page.keyboard.press('Escape');
+    const times = table(page).getByRole('spinbutton', { name: 'Reading time' });
+    await times.first().click();
+    await page.keyboard.press('Enter');
+    await expect(times.nth(1)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(times.nth(2)).toBeFocused();
+    await page.keyboard.press('Shift+Enter');
+    await expect(times.nth(1)).toBeFocused();
 });
 
 test('the posts toolbar keeps one row, and a filter counts its choices', async ({ page }) => {
