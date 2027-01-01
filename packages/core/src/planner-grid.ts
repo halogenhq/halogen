@@ -346,7 +346,8 @@ export function createPlannerGrid<Row extends CalendarRow>(
         const line = 'sticky start-[calc(var(--ec-sidebar-width)+0.5rem)] max-w-full self-start truncate';
         card.append(element('span', `${line} font-medium`, String(title)));
         const time = options.planner.withoutTime ? '' : timeText;
-        if (time) card.append(element('span', `${line} text-muted-foreground tabular-nums`, time));
+        // The space keeps the two apart as words, as the name has them.
+        if (time) card.append(' ', element('span', `${line} text-muted-foreground tabular-nums`, time));
         if (!props) return card;
         card.dataset.event = String(id);
         // What the card shows opens its name, in the same order, for who says it to click the card.
