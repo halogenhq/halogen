@@ -23,9 +23,10 @@ In `Cargo.toml`, give `halogen`, the renderer and the plugins the next minor, su
 
 ```sh
 cargo update -p halogen -p halogen-react
+cargo fetch
 ```
 
-For a patch, leave `Cargo.toml` as it is and run that command alone. A minor of Halogen may need another minor of Laravel. Cargo then finds no version of `laravel-rust` that fits. Raise `laravel-rust` in the same step, with its own upgrade guide and the `upgrading-laravel-rust` skill if the application has it.
+For a patch, leave `Cargo.toml` as it is and run those commands alone. A minor of Halogen may need another minor of Laravel. Cargo then finds no version of `laravel-rust` that fits. Raise `laravel-rust` in the same step, with its own upgrade guide and the `upgrading-laravel-rust` skill if the application has it.
 
 Raise a plugin by another author to the release that supports this version of Halogen. If it has none, stop and tell the developer.
 

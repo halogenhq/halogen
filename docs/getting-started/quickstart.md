@@ -103,14 +103,20 @@ php artisan make:halogen-resource Product
 
 :::rust
 The command writes the resource and a test, and registers the resource in your panel. The model has no policy, so the command asks who may manage the products and writes the answer in `src/policies/product.rs`. Choose **Everyone who may open the panel**.
+
+In a script or a coding agent, the command can't ask. It then writes a policy that refuses everyone, and a test with an `#[ignore]` line. Write [the policy below](#choosing-who-may-do-what) before you go on, and remove that line from the test.
 :::
 
 :::go
 The command writes the resource in `admin/products.go` and a test, and adds `Resources(Products())` to the panel in `admin/panel.go`. The model has no policy, so the command asks who may manage the products and writes the answer in `policies/product.go`. Choose **Everyone who may open the panel**.
+
+In a script or a coding agent, the command can't ask. It then writes a policy that refuses everyone, and a test that starts with `t.Skip`. Write [the policy below](#choosing-who-may-do-what) before you go on, and remove that line from the test.
 :::
 
 :::php
 The command writes the resource in `app/Admin/ProductResource.php`, where your panel finds it, and a test. The model has no policy, so the command asks who may manage the products and writes the answer in `app/Policies/ProductPolicy.php`. Choose **Everyone who may open the panel**.
+
+In a script or a coding agent, the command can't ask. It then writes a policy that refuses everyone, and a test that starts with `markTestSkipped`. Write [the policy below](#choosing-who-may-do-what) before you go on, and remove that line from the test.
 :::
 
 Start your application with :rust[`laravel dev`]:go[`laravel dev`]:php[`php artisan serve`], open `/admin` and choose **Products**. The list is empty, and the form already works.

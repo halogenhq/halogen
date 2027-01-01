@@ -27,15 +27,15 @@ You may compare your code with the finished store at any time. [Try the example 
 You need the [tools that Halogen requires](../getting-started/installation.md#requirements), the Laravel CLI:rust[, Node for the starter's frontend]:go[, Node for the starter's frontend] and an empty PostgreSQL database named `shop`.
 
 :::rust
-Create the application and add Halogen. When the command asks for a language, choose Rust:
+Create the application and add Halogen:
 
 ```sh
-laravel new shop
+laravel new shop --rust
 cd shop
 cargo add halogen halogen-{renderer}
 ```
 
-Enable the `database-postgres` feature of `laravel-rust` in `Cargo.toml`. Then set the name and the connection in `.env`:
+Check that `laravel-rust` has the `database-postgres` feature in `Cargo.toml`. Then set the name and the connection in `.env`:
 
 ```ini
 APP_NAME=Shop

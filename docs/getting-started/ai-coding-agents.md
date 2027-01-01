@@ -70,7 +70,7 @@ If you come from 0.10 or earlier, run the installer's command above first, since
 ## Finding the docs of your version
 
 :::rust
-The crate holds these docs in its `docs` directory. Cargo keeps it at `~/.cargo/registry/src/*/halogen-<version>/docs`, and `Cargo.lock` has the version of `halogen`.
+The crate holds these docs in its `docs` directory. Cargo keeps it at `~/.cargo/registry/src/*/halogen-<version>/docs`, and `Cargo.lock` has the version of `halogen`. If the directory isn't there, run `cargo fetch`.
 :::
 
 :::go

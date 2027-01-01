@@ -6,7 +6,7 @@ description: Add Halogen to your application, create a user and sign in to your 
 ## Introduction
 
 :::rust
-You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new` has both, and runs on the version of Laravel that Halogen needs.
+You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new --rust` has both, and runs on the version of Laravel that Halogen needs.
 :::
 
 :::go
@@ -369,7 +369,7 @@ Log in at http://localhost:8000/admin
 
 The address comes from `APP_URL` in your `.env`.
 
-If you see "The database has no users table", run the migrations first.
+If you see "The database has no users table", run the migrations first. In a script, where nobody can type, add the `--password` option.
 
 Leave out :rust[`--name` or `--verified` if your `User` has no `name` or `email_verified_at` column]:go[`--verified` if your users table has no `email_verified_at` column]:php[`--verified` if your users table has no `email_verified_at` column].
 

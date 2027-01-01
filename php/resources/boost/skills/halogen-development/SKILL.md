@@ -68,6 +68,11 @@ Models, migrations, queues, mail and the framework's other topics belong to Lara
 
 `php artisan make:halogen-resource Product` writes a resource from the model's table, with its test, its relation managers and a policy that refuses everyone until you write it. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
 
+A command can't ask you anything without a terminal, so pass each answer as an option:
+
+- `php artisan make:halogen-user --name="Olivia Martin" --email=admin@example.com --password=<password> --verified` makes a user. Pass another column with `--set`, as in `--set=role=admin`.
+- `make:halogen-resource` writes the policy that refuses everyone, and a test that starts with `markTestSkipped`. Write the policy, then remove the line. Until then, the tests pass without running this one.
+
 ## Read a setter's name
 
 The suffix says what a setter takes and where that runs, the same in every builder.

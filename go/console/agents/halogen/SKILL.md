@@ -65,6 +65,13 @@ Check signatures against the module, for example with `go doc halogenhq.dev/halo
 
 `laravel make:halogen-resource Product` writes a resource from the model and its table, with its test. Its policy refuses everyone until you write it. Prefer the `make:halogen-*` generators to writing files from scratch. Each takes `--help`. They also register what they write: a resource, a page, a dashboard, a component, a plugin or a theme on the panel in `panel.go`, a relation manager, an export or an import on the model's resource, a panel in `bootstrap/app.go` and a migration in `migrations.go`. Read the output before you add a line yourself. The command prints the line for an action, a widget or a cluster, and where your code is laid out in another way. After a theme, or a component without `--element`, run the npm build before the next `laravel` command.
 
+A command can't ask you anything without a terminal, so pass each answer as an option:
+
+- `laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --password <password> --verified` makes a user. A model with a role needs its option too, such as `--role admin`.
+- `make:halogen-resource` writes the policy that refuses everyone, and a test that starts with `t.Skip`. Write the policy, then remove the line. Until then, `go test` passes without running the test.
+
+Without the `laravel` command, use `go run .`, as in `go run . halogen:doctor`.
+
 - **A column is a pointer to the model's field,** `form.NewTextInput(&p.Name)`, never a string, inside the function that the builder takes: `Form(func(p *models.Product) *form.Form { .. })`. A related record's column is a pointer through one relationship, `table.NewTextColumn(&p.Category.Name)`. A relationship to several records takes a function, `table.NewRelationshipTextColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name })`. The panel resolves them when the application starts.
 - **Constructors are `NewX` in their area's package:** `form`, `table`, `entries`, `action`, `widgets`, `export` and `imports`. Setters return the same builder, so a chain changes the value that it starts from.
 - **The panel's package writes its user type once,** beside `Panel`: `var panels = halogen.For[models.User]()`, with the aliases `Resource` and `Policy`. `panels` has the constructors of what the panel shows its users. A package of another kind, such as a test's, calls `halogen.For[models.User]()` where it needs one.

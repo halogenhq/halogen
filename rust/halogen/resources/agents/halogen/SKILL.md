@@ -25,11 +25,13 @@ Without the server, ask the developer to register its command, `cargo run --feat
 
 ## Read the documentation of the resolved version
 
-The crate holds the docs of its own version as Markdown, in `~/.cargo/registry/src/*/halogen-<version>/docs`, with the version of `halogen` in `Cargo.lock`. For a crate from elsewhere, such as Git, `cargo metadata --format-version 1` has its `manifest_path`, and `docs` is beside that file.
+The crate holds the docs of its own version as Markdown, in `~/.cargo/registry/src/*/halogen-<version>/docs`, with the version of `halogen` in `Cargo.lock`. If the directory is missing, run `cargo fetch`. For a crate from elsewhere, such as Git, `cargo metadata --format-version 1` has its `manifest_path`, and `docs` is beside that file.
 
 Read the page of your task before you write, there or with `read-doc`. `README.md` lists every page with its description.
 
 Where you can't open them, the site serves the latest release's: `forms/text-input.md` is [`https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md), and a section's `forms/index.md` is `forms.md`. [Its index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) lists them.
+
+A short sample may leave out its `use` lines. Its types are in the module of their area, such as `halogen::form`, `halogen::table` or `halogen::action`, and the compiler names the path.
 
 Then check each signature in the crate's `src`, beside `docs`, or in [the API reference](https://docs.rs/halogen). When a page names a method that the crate doesn't have, the crate is right.
 
@@ -68,6 +70,13 @@ Models, migrations, queues, mail and the framework's other topics belong to the 
 - **A policy is required,** and the compiler asks for the methods that it lacks. Deny there. Hiding a field or an action from the page isn't a permission.
 
 `laravel make:halogen-resource Product` writes a resource from the model's columns, with a policy that refuses everyone until you write it. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
+
+A command can't ask you anything without a terminal, so pass each answer as an option:
+
+- `laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --password <password> --verified` makes a user. A model with a role needs its option too, such as `--role admin`.
+- `make:halogen-resource` writes the policy that refuses everyone, and a test with an `#[ignore]` line. Write the policy, then remove the line. Until then, `cargo test` passes without running the test.
+
+Without the `laravel` command, use `cargo run --`, as in `cargo run -- halogen:doctor`.
 
 ## Read a setter's name
 
