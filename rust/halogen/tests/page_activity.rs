@@ -359,10 +359,14 @@ async fn the_log_exports_what_its_page_shows_to_those_whom_the_panel_lets(app: A
             .header("X-Inertia", "true")
             .json(&asked)
     };
-    let started = start().acting_as(&EDITOR).await.assert_status(409);
+    let started = start().acting_as(&EDITOR).await;
+    started.assert_status(409);
     let link = started.header("x-inertia-location").expect("the link").to_owned();
-    let file = app.get(&link).acting_as(&EDITOR).await.assert_ok();
-    let file = file.assert_header("content-type", "text/csv; charset=utf-8").text();
+    let file = app.get(&link).acting_as(&EDITOR).await;
+    let file = file
+        .assert_ok()
+        .assert_header("content-type", "text/csv; charset=utf-8")
+        .text();
     let lines: Vec<&str> = file.split("\r\n").take(4).collect();
     assert_eq!(
         lines,
