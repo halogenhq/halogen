@@ -202,6 +202,10 @@ async fn a_restore_that_an_index_refuses_leaves_the_record_in_the_trash(app: App
 }
 
 #[laravel::test(app = with_guestbook)]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "MySQL commits as it alters a table, and the save's transaction then fails"
+)]
 async fn a_write_names_the_field_of_a_value_that_another_save_took_after_its_rules_ran(
     app: Application,
 ) -> laravel::Result<()> {

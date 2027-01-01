@@ -25,7 +25,7 @@ Most pull requests merge once their checks pass. The maintainer may also merge s
 
 No second person has to approve a change. If your rules ask for that, Halogen doesn't meet them. You may read the [merged pull requests](https://github.com/halogenhq/halogen/pulls?q=is%3Apr+is%3Amerged) to judge for yourself.
 
-Each night, a longer run adds the oldest supported version of each database, the browser suite in Chromium, and a first installation in a fresh application. WebKit, the engine of Safari, runs beside them and holds back no release. A release runs all of it again on its own commit, with the newest version of each database. The [release workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) looks for that run to be green, and waits for the maintainer's approval. The maintainer can release without it, and did so for 0.7.0.
+Each night, a longer run adds the oldest supported version of each database, the browser suite in Chromium, and a first installation in a fresh application. WebKit, the engine of Safari, and Firefox run beside them and hold back no release. A release runs all of it again on its own commit, with the newest version of each database. The [release workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) looks for that run to be green, and waits for the maintainer's approval. The maintainer can release without it, and did so for 0.7.0.
 
 ## What the security reviews found
 
