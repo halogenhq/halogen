@@ -19,7 +19,7 @@
         "signature_pad": "^5.1.10",
         "stylelint": "^18.2.0",
         "tailwindcss": "^4.3.5",
-        "vite": "^8.4.4",
+        "vite": "^8.4.6",
         "vitest": "^5.1.2"
     },
     "engines": {
