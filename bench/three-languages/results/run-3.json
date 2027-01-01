@@ -1,0 +1,3132 @@
+{
+ "errors": [],
+ "builds": {
+  "go_clean_s": [
+   127.32
+  ],
+  "php_clean_s": [
+   {
+    "composer": 4.27,
+    "assets": 0.36,
+    "optimize": 0.98
+   },
+   {
+    "composer": 3.52,
+    "assets": 0.34,
+    "optimize": 1.0
+   },
+   {
+    "composer": 3.49,
+    "assets": 0.33,
+    "optimize": 0.95
+   }
+  ],
+  "rust_clean_s": 937.39
+ },
+ "sizes": {
+  "rust": {
+   "binary": 246427112,
+   "binary_stripped": 190802312,
+   "public": 1030984,
+   "total": 247514637,
+   "tar_gz": 78293889
+  },
+  "go": {
+   "binary": 176297644,
+   "binary_stripped": 134754160,
+   "public": 1030984,
+   "total": 177328628,
+   "tar_gz": 76130137
+  },
+  "fpm": {
+   "vendor": 92977599,
+   "vendor_halogen": 48895388,
+   "files": 15276,
+   "public": 8163960,
+   "total": 108001451,
+   "tar_gz": 30006817
+  },
+  "frankenphp_binary": 187897720,
+  "php_packages_kb": {}
+ },
+ "starts": {
+  "rust": [
+   [
+    83.2,
+    101.7
+   ],
+   [
+    85.3,
+    103.6
+   ],
+   [
+    88.1,
+    107.2
+   ],
+   [
+    89.4,
+    109.1
+   ],
+   [
+    87.5,
+    106.8
+   ]
+  ],
+  "go": [
+   [
+    188.5,
+    205.0
+   ],
+   [
+    207.3,
+    221.9
+   ],
+   [
+    203.2,
+    217.4
+   ],
+   [
+    217.6,
+    231.7
+   ],
+   [
+    196.5,
+    210.1
+   ]
+  ],
+  "fpm": [
+   [
+    468.2,
+    715.9
+   ],
+   [
+    451.5,
+    700.8
+   ],
+   [
+    478.0,
+    729.1
+   ],
+   [
+    471.2,
+    717.7
+   ],
+   [
+    456.6,
+    692.6
+   ]
+  ],
+  "octane": [
+   [
+    1108.1,
+    1256.8
+   ],
+   [
+    1057.0,
+    1203.4
+   ],
+   [
+    1075.9,
+    1221.4
+   ],
+   [
+    1065.0,
+    1211.1
+   ],
+   [
+    1085.4,
+    1233.3
+   ]
+  ]
+ },
+ "probe": {
+  "go": {
+   "rows": "10006 posts, 10000 comments, 7 users",
+   "paths": {
+    "list": "/admin/forge/posts",
+    "edit": "/admin/forge/posts/10006/edit"
+   },
+   "list": {
+    "component": "Halogen/Resources/Index",
+    "bytes": 53285,
+    "statements": 24.0,
+    "database_ms": 0.79,
+    "props": [
+     "actionStates",
+     "auth",
+     "boardColumns",
+     "bulkActions",
+     "can",
+     "canCreate",
+     "errors",
+     "filterForms",
+     "filterIndicators",
+     "filters",
+     "footerWidgets",
+     "groups",
+     "head",
+     "headerActions",
+     "headerWidgets",
+     "iconNodes",
+     "pageHookProps",
+     "pageSummaries",
+     "panel",
+     "query",
+     "queuedRuns",
+     "recordActions",
+     "recordIconNodes",
+     "recordVersions",
+     "records",
+     "resource",
+     "savedViews",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "accept-ch": "Sec-CH-Prefers-Color-Scheme",
+     "cache-control": "private, no-store",
+     "content-length": "53285",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-X4GE7CX7Q4PNFEUAAMLHF7AIN3' 'strict-dynamic'; style-src 'self' 'nonce-X4GE7CX7Q4PNFEUAAMLHF7AIN3'; style-src-elem 'self' 'nonce-X4GE7CX7Q4PNFEUAAMLHF7AIN3'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "content-type": "application/json",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "vary": "X-Inertia",
+     "x-content-type-options": "nosniff",
+     "x-frame-options": "SAMEORIGIN",
+     "x-inertia": "true",
+     "x-request-id": "418bde2fe96f020cc47353fe48e5a79a"
+    }
+   },
+   "edit": {
+    "component": "Halogen/Resources/Edit",
+    "bytes": 44116,
+    "statements": 19.0,
+    "database_ms": 0.18,
+    "props": [
+     "actionStates",
+     "auth",
+     "canView",
+     "discussion",
+     "downloadUrls",
+     "entryUrls",
+     "errors",
+     "fileUrls",
+     "footerWidgets",
+     "formActions",
+     "head",
+     "headerActions",
+     "headerWidgets",
+     "iconNodes",
+     "optionLabels",
+     "pageHookProps",
+     "panel",
+     "queuedRuns",
+     "record",
+     "relationManagers",
+     "resource",
+     "subNavigation",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "accept-ch": "Sec-CH-Prefers-Color-Scheme",
+     "cache-control": "private, no-store",
+     "content-length": "44116",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-OGMTXIK5WTIY4F3K56S732LC7O' 'strict-dynamic'; style-src 'self' 'nonce-OGMTXIK5WTIY4F3K56S732LC7O'; style-src-elem 'self' 'nonce-OGMTXIK5WTIY4F3K56S732LC7O'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "content-type": "application/json",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "vary": "X-Inertia",
+     "x-content-type-options": "nosniff",
+     "x-frame-options": "SAMEORIGIN",
+     "x-inertia": "true",
+     "x-request-id": "78dca9dd2e0ea2ad3532ba9c82301f70"
+    }
+   }
+  },
+  "fpm": {
+   "rows": "10006 posts, 10000 comments, 7 users",
+   "paths": {
+    "list": "/admin/forge/posts",
+    "edit": "/admin/forge/posts/10006/edit"
+   },
+   "list": {
+    "component": "Halogen/Resources/Index",
+    "bytes": 53734,
+    "statements": 56.0,
+    "database_ms": 1.45,
+    "props": [
+     "actionStates",
+     "auth",
+     "boardColumns",
+     "bulkActions",
+     "can",
+     "canCreate",
+     "errors",
+     "filterForms",
+     "filterIndicators",
+     "filters",
+     "footerWidgets",
+     "groups",
+     "headerActions",
+     "headerWidgets",
+     "pageHookProps",
+     "pageSummaries",
+     "panel",
+     "query",
+     "queuedRuns",
+     "recordActions",
+     "recordIconNodes",
+     "recordVersions",
+     "records",
+     "resource",
+     "savedViews",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "server": "nginx/1.24.0 (Ubuntu)",
+     "content-type": "application/json",
+     "transfer-encoding": "chunked",
+     "connection": "keep-alive",
+     "x-inertia": "true",
+     "cache-control": "no-store, private",
+     "vary": "Accept-Encoding",
+     "accept-ch": "Sec-CH-Prefers-Color-Scheme",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-8nvadCzEgrA7i9S70PXWSvwgGy77tee0jcVQaPmK' 'strict-dynamic'; style-src 'self' 'nonce-8nvadCzEgrA7i9S70PXWSvwgGy77tee0jcVQaPmK'; style-src-elem 'self' 'nonce-8nvadCzEgrA7i9S70PXWSvwgGy77tee0jcVQaPmK'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "x-request-id": "95d649aa13a7c683ebb328fe93067659"
+    }
+   },
+   "edit": {
+    "component": "Halogen/Resources/Edit",
+    "bytes": 44362,
+    "statements": 46.0,
+    "database_ms": 0.76,
+    "props": [
+     "actionStates",
+     "auth",
+     "canView",
+     "discussion",
+     "downloadUrls",
+     "entryUrls",
+     "errors",
+     "fileUrls",
+     "footerWidgets",
+     "formActions",
+     "headerActions",
+     "headerWidgets",
+     "iconNodes",
+     "optionLabels",
+     "pageHookProps",
+     "panel",
+     "queuedRuns",
+     "record",
+     "relationManagers",
+     "resource",
+     "subNavigation",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "server": "nginx/1.24.0 (Ubuntu)",
+     "content-type": "application/json",
+     "transfer-encoding": "chunked",
+     "connection": "keep-alive",
+     "x-inertia": "true",
+     "cache-control": "no-store, private",
+     "vary": "Accept-Encoding",
+     "accept-ch": "Sec-CH-Prefers-Color-Scheme",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-vVG1YghhWuYlK3eARiOeuMsmXUssY1Mw3DpYn3uo' 'strict-dynamic'; style-src 'self' 'nonce-vVG1YghhWuYlK3eARiOeuMsmXUssY1Mw3DpYn3uo'; style-src-elem 'self' 'nonce-vVG1YghhWuYlK3eARiOeuMsmXUssY1Mw3DpYn3uo'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "x-request-id": "5b8b085e882e28b44b7a71c1b3c1cf25"
+    }
+   }
+  },
+  "octane": {
+   "paths": {
+    "list": "/admin/forge/posts",
+    "edit": "/admin/forge/posts/10006/edit"
+   },
+   "list": {
+    "component": "Halogen/Resources/Index",
+    "bytes": 53734,
+    "statements": 26.05,
+    "database_ms": 0.77,
+    "props": [
+     "actionStates",
+     "auth",
+     "boardColumns",
+     "bulkActions",
+     "can",
+     "canCreate",
+     "errors",
+     "filterForms",
+     "filterIndicators",
+     "filters",
+     "footerWidgets",
+     "groups",
+     "headerActions",
+     "headerWidgets",
+     "pageHookProps",
+     "pageSummaries",
+     "panel",
+     "query",
+     "queuedRuns",
+     "recordActions",
+     "recordIconNodes",
+     "recordVersions",
+     "records",
+     "resource",
+     "savedViews",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "accept-ch": "Sec-CH-Prefers-Color-Scheme",
+     "cache-control": "no-store, private",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-FmR7Hgd7Bwzl4LwX7xGuZpeID3uWOMf5l46qhErS' 'strict-dynamic'; style-src 'self' 'nonce-FmR7Hgd7Bwzl4LwX7xGuZpeID3uWOMf5l46qhErS'; style-src-elem 'self' 'nonce-FmR7Hgd7Bwzl4LwX7xGuZpeID3uWOMf5l46qhErS'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "content-type": "application/json",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "server": "FrankenPHP Caddy",
+     "vary": "Accept-Encoding",
+     "x-inertia": "true",
+     "x-request-id": "1c677cef86afca757f53c09f53264215",
+     "transfer-encoding": "chunked"
+    }
+   },
+   "edit": {
+    "component": "Halogen/Resources/Edit",
+    "bytes": 44362,
+    "statements": 21.1,
+    "database_ms": 0.3,
+    "props": [
+     "actionStates",
+     "auth",
+     "canView",
+     "discussion",
+     "downloadUrls",
+     "entryUrls",
+     "errors",
+     "fileUrls",
+     "footerWidgets",
+     "formActions",
+     "headerActions",
+     "headerWidgets",
+     "iconNodes",
+     "optionLabels",
+     "pageHookProps",
+     "panel",
+     "queuedRuns",
+     "record",
+     "relationManagers",
+     "resource",
+     "subNavigation",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "accept-ch": "Sec-CH-Prefers-Color-Scheme",
+     "cache-control": "no-store, private",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-fzL7VSf4stA1hRbPozq8Kkklcxklm2FYUrGM7l5v' 'strict-dynamic'; style-src 'self' 'nonce-fzL7VSf4stA1hRbPozq8Kkklcxklm2FYUrGM7l5v'; style-src-elem 'self' 'nonce-fzL7VSf4stA1hRbPozq8Kkklcxklm2FYUrGM7l5v'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "content-type": "application/json",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "server": "FrankenPHP Caddy",
+     "vary": "Accept-Encoding",
+     "x-inertia": "true",
+     "x-request-id": "dc03ccc8f557abd7a46cbef7f7c055d6",
+     "transfer-encoding": "chunked"
+    }
+   }
+  },
+  "rust": {
+   "rows": "10006 posts, 10000 comments, 7 users",
+   "paths": {
+    "list": "/admin/forge/posts",
+    "edit": "/admin/forge/posts/10006/edit"
+   },
+   "list": {
+    "component": "Halogen/Resources/Index",
+    "bytes": 53682,
+    "statements": 26.0,
+    "database_ms": 1.05,
+    "props": [
+     "actionStates",
+     "auth",
+     "boardColumns",
+     "bulkActions",
+     "can",
+     "canCreate",
+     "errors",
+     "filterForms",
+     "filterIndicators",
+     "filters",
+     "footerWidgets",
+     "groups",
+     "head",
+     "headerActions",
+     "headerWidgets",
+     "heading",
+     "iconNodes",
+     "pageHookProps",
+     "pageSummaries",
+     "panel",
+     "query",
+     "queuedRuns",
+     "recordActions",
+     "recordIconNodes",
+     "recordModal",
+     "recordUrls",
+     "recordVersions",
+     "records",
+     "resource",
+     "savedViews",
+     "searchCapped",
+     "simple",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "content-type": "application/json",
+     "x-inertia": "true",
+     "vary": "accept-encoding",
+     "cache-control": "private, no-store",
+     "accept-ch": "sec-ch-prefers-color-scheme",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-brnDqAsJn445cwXK0ArcL5YCMujcdL3B' 'strict-dynamic'; style-src 'self' 'nonce-brnDqAsJn445cwXK0ArcL5YCMujcdL3B'; style-src-elem 'self' 'nonce-brnDqAsJn445cwXK0ArcL5YCMujcdL3B'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "content-length": "53682",
+     "x-frame-options": "SAMEORIGIN",
+     "x-content-type-options": "nosniff",
+     "x-request-id": "587a5b7a08a75b562510e31ddb07936f"
+    }
+   },
+   "edit": {
+    "component": "Halogen/Resources/Edit",
+    "bytes": 44156,
+    "statements": 19.0,
+    "database_ms": 0.27,
+    "props": [
+     "actionStates",
+     "auth",
+     "canView",
+     "discussion",
+     "downloadUrls",
+     "entryUrls",
+     "errors",
+     "fileUrls",
+     "footerWidgets",
+     "formActions",
+     "head",
+     "headerActions",
+     "headerWidgets",
+     "iconNodes",
+     "optionLabels",
+     "pageHookProps",
+     "panel",
+     "queuedRuns",
+     "record",
+     "relationManagers",
+     "resource",
+     "subNavigation",
+     "unreadDatabaseNotificationsCount"
+    ],
+    "headers": {
+     "content-type": "application/json",
+     "x-inertia": "true",
+     "vary": "accept-encoding",
+     "cache-control": "private, no-store",
+     "accept-ch": "sec-ch-prefers-color-scheme",
+     "content-security-policy": "default-src 'self'; script-src 'nonce-9A5xTil30cwA5BRhZ02ZY5VQm7besW98' 'strict-dynamic'; style-src 'self' 'nonce-9A5xTil30cwA5BRhZ02ZY5VQm7besW98'; style-src-elem 'self' 'nonce-9A5xTil30cwA5BRhZ02ZY5VQm7besW98'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; report-uri http://localhost:8001/admin/csp-reports; report-to halogen-csp",
+     "reporting-endpoints": "halogen-csp=\"http://localhost:8001/admin/csp-reports\"",
+     "content-length": "44156",
+     "x-frame-options": "SAMEORIGIN",
+     "x-content-type-options": "nosniff",
+     "x-request-id": "4d5b65ba04357b32d91ccb87dfce44ba"
+    }
+   }
+  }
+ },
+ "turns": [
+  {
+   "round": 1,
+   "mode": "rust",
+   "ready_ms": 99.4,
+   "first_page_ms": 170.3,
+   "memory_rest": {
+    "total_mb": 183.3,
+    "by_process": {
+     "halogen-demo": 183.3
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 879,
+     "per_second": 73.2,
+     "bad": 0,
+     "avg": 13.45,
+     "min": 6.58,
+     "med": 9.63,
+     "p(90)": 10.75,
+     "p(95)": 11.17,
+     "p(99)": 205.75,
+     "max": 409.43,
+     "app_cpu_ms": 8.51,
+     "database_cpu_ms": 2.17,
+     "app_cpus_used": 0.62,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 183.5,
+      "peak": 184.5
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1552,
+     "per_second": 129.3,
+     "bad": 0,
+     "avg": 7.53,
+     "min": 5.24,
+     "med": 7.55,
+     "p(90)": 8.26,
+     "p(95)": 8.47,
+     "p(99)": 9.21,
+     "max": 15.83,
+     "app_cpu_ms": 6.51,
+     "database_cpu_ms": 1.12,
+     "app_cpus_used": 0.83,
+     "database_cpus_used": 0.14,
+     "memory_mb": {
+      "median": 181.7,
+      "peak": 182.0
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 4256,
+     "per_second": 212.3,
+     "bad": 0,
+     "avg": 75.13,
+     "min": 54.26,
+     "med": 74.88,
+     "p(90)": 82.24,
+     "p(95)": 84.69,
+     "p(99)": 91.01,
+     "max": 128.75,
+     "app_cpu_ms": 9.26,
+     "database_cpu_ms": 2.04,
+     "app_cpus_used": 1.94,
+     "database_cpus_used": 0.43,
+     "memory_mb": {
+      "median": 190.65,
+      "peak": 193.0
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 6166,
+     "per_second": 307.8,
+     "bad": 0,
+     "avg": 51.77,
+     "min": 30.75,
+     "med": 51.9,
+     "p(90)": 57.98,
+     "p(95)": 59.89,
+     "p(99)": 63.51,
+     "max": 72.56,
+     "app_cpu_ms": 6.47,
+     "database_cpu_ms": 1.05,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.32,
+     "memory_mb": {
+      "median": 185.0,
+      "peak": 186.4
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 185.6,
+    "by_process": {
+     "halogen-demo": 185.6
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 1,
+   "mode": "go",
+   "ready_ms": 211.0,
+   "first_page_ms": 225.7,
+   "memory_rest": {
+    "total_mb": 120.1,
+    "by_process": {
+     "forge": 120.1
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1089,
+     "per_second": 90.7,
+     "bad": 0,
+     "avg": 10.81,
+     "min": 6.79,
+     "med": 9.59,
+     "p(90)": 15.18,
+     "p(95)": 18.38,
+     "p(99)": 23.99,
+     "max": 40.03,
+     "app_cpu_ms": 11.77,
+     "database_cpu_ms": 1.83,
+     "app_cpus_used": 1.05,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 136.0,
+      "peak": 136.3
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1399,
+     "per_second": 116.5,
+     "bad": 0,
+     "avg": 8.39,
+     "min": 5.98,
+     "med": 7.44,
+     "p(90)": 12.59,
+     "p(95)": 15.89,
+     "p(99)": 18.92,
+     "max": 30.18,
+     "app_cpu_ms": 9.5,
+     "database_cpu_ms": 0.91,
+     "app_cpus_used": 1.09,
+     "database_cpus_used": 0.1,
+     "memory_mb": {
+      "median": 135.4,
+      "peak": 136.0
+     }
+    },
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 3473,
+     "per_second": 173.0,
+     "bad": 0,
+     "avg": 92.18,
+     "min": 51.9,
+     "med": 92.65,
+     "p(90)": 105.7,
+     "p(95)": 109.62,
+     "p(99)": 119.96,
+     "max": 142.9,
+     "app_cpu_ms": 11.51,
+     "database_cpu_ms": 1.92,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.33,
+     "memory_mb": {
+      "median": 165.0,
+      "peak": 165.9
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 4414,
+     "per_second": 219.9,
+     "bad": 0,
+     "avg": 72.49,
+     "min": 26.09,
+     "med": 73.88,
+     "p(90)": 86.73,
+     "p(95)": 90.11,
+     "p(99)": 97.57,
+     "max": 127.23,
+     "app_cpu_ms": 9.07,
+     "database_cpu_ms": 1.04,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.23,
+     "memory_mb": {
+      "median": 162.9,
+      "peak": 164.1
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 163.5,
+    "by_process": {
+     "forge": 163.5
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 1,
+   "mode": "fpm",
+   "ready_ms": 467.7,
+   "first_page_ms": 719.9,
+   "memory_rest": {
+    "total_mb": 175.9,
+    "by_process": {
+     "php-fpm8.6": 172.1,
+     "nginx": 3.8
+    },
+    "processes": 12
+   },
+   "loads": [
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 150,
+     "per_second": 12.4,
+     "bad": 0,
+     "avg": 80.08,
+     "min": 71.55,
+     "med": 80.16,
+     "p(90)": 83.56,
+     "p(95)": 84.29,
+     "p(99)": 86.26,
+     "max": 88.06,
+     "app_cpu_ms": 66.93,
+     "database_cpu_ms": 16.74,
+     "app_cpus_used": 0.8,
+     "database_cpus_used": 0.2,
+     "memory_mb": {
+      "median": 210.2,
+      "peak": 210.2
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 175,
+     "per_second": 14.6,
+     "bad": 0,
+     "avg": 68.4,
+     "min": 60.87,
+     "med": 68.44,
+     "p(90)": 72.51,
+     "p(95)": 73.16,
+     "p(99)": 74.56,
+     "max": 75.24,
+     "app_cpu_ms": 57.83,
+     "database_cpu_ms": 14.25,
+     "app_cpus_used": 0.81,
+     "database_cpus_used": 0.2,
+     "memory_mb": {
+      "median": 210.2,
+      "peak": 210.2
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 430,
+     "per_second": 20.8,
+     "bad": 0,
+     "avg": 759.35,
+     "min": 292.8,
+     "med": 774.2,
+     "p(90)": 823.63,
+     "p(95)": 841.03,
+     "p(99)": 867.49,
+     "max": 876.92,
+     "app_cpu_ms": 95.33,
+     "database_cpu_ms": 19.97,
+     "app_cpus_used": 1.95,
+     "database_cpus_used": 0.41,
+     "memory_mb": {
+      "median": 210.3,
+      "peak": 210.4
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 495,
+     "per_second": 24.2,
+     "bad": 0,
+     "avg": 655.4,
+     "min": 284.94,
+     "med": 663.74,
+     "p(90)": 708.0,
+     "p(95)": 723.88,
+     "p(99)": 749.97,
+     "max": 776.01,
+     "app_cpu_ms": 82.36,
+     "database_cpu_ms": 17.33,
+     "app_cpus_used": 1.94,
+     "database_cpus_used": 0.41,
+     "memory_mb": {
+      "median": 210.5,
+      "peak": 210.5
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 210.5,
+    "by_process": {
+     "php-fpm8.6": 206.2,
+     "nginx": 4.3
+    },
+    "processes": 12
+   }
+  },
+  {
+   "round": 1,
+   "mode": "octane",
+   "ready_ms": 1321.8,
+   "first_page_ms": 1470.4,
+   "memory_rest": {
+    "total_mb": 467.6,
+    "by_process": {
+     "php": 82.9,
+     "frankenphp": 384.6
+    },
+    "processes": 2
+   },
+   "loads": [
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 236,
+     "per_second": 19.6,
+     "bad": 0,
+     "avg": 50.78,
+     "min": 44.51,
+     "med": 50.71,
+     "p(90)": 53.37,
+     "p(95)": 54.55,
+     "p(99)": 56.98,
+     "max": 62.25,
+     "app_cpu_ms": 47.46,
+     "database_cpu_ms": 4.71,
+     "app_cpus_used": 0.91,
+     "database_cpus_used": 0.09,
+     "memory_mb": {
+      "median": 488.7,
+      "peak": 488.8
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 285,
+     "per_second": 23.7,
+     "bad": 0,
+     "avg": 41.96,
+     "min": 37.93,
+     "med": 41.71,
+     "p(90)": 44.03,
+     "p(95)": 44.83,
+     "p(99)": 47.61,
+     "max": 57.31,
+     "app_cpu_ms": 39.75,
+     "database_cpu_ms": 3.53,
+     "app_cpus_used": 0.92,
+     "database_cpus_used": 0.08,
+     "memory_mb": {
+      "median": 488.6,
+      "peak": 488.7
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 574,
+     "per_second": 28.1,
+     "bad": 0,
+     "avg": 565.41,
+     "min": 257.45,
+     "med": 568.14,
+     "p(90)": 613.17,
+     "p(95)": 623.71,
+     "p(99)": 642.32,
+     "max": 655.73,
+     "app_cpu_ms": 71.1,
+     "database_cpu_ms": 5.97,
+     "app_cpus_used": 1.9,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 490.6,
+      "peak": 490.8
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 737,
+     "per_second": 36.3,
+     "bad": 0,
+     "avg": 437.27,
+     "min": 184.18,
+     "med": 437.77,
+     "p(90)": 476.66,
+     "p(95)": 487.98,
+     "p(99)": 504.45,
+     "max": 526.81,
+     "app_cpu_ms": 54.97,
+     "database_cpu_ms": 4.07,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.15,
+     "memory_mb": {
+      "median": 491.3,
+      "peak": 491.4
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 491.4,
+    "by_process": {
+     "php": 82.9,
+     "frankenphp": 408.4
+    },
+    "processes": 2
+   }
+  },
+  {
+   "round": 2,
+   "mode": "octane",
+   "ready_ms": 1052.1,
+   "first_page_ms": 1194.7,
+   "memory_rest": {
+    "total_mb": 470.5,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 387.4
+    },
+    "processes": 2
+   },
+   "loads": [
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 230,
+     "per_second": 19.2,
+     "bad": 0,
+     "avg": 51.97,
+     "min": 44.07,
+     "med": 51.69,
+     "p(90)": 55.92,
+     "p(95)": 56.86,
+     "p(99)": 59.19,
+     "max": 60.0,
+     "app_cpu_ms": 48.83,
+     "database_cpu_ms": 4.67,
+     "app_cpus_used": 0.91,
+     "database_cpus_used": 0.09,
+     "memory_mb": {
+      "median": 491.0,
+      "peak": 491.0
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 295,
+     "per_second": 24.5,
+     "bad": 0,
+     "avg": 40.56,
+     "min": 32.97,
+     "med": 40.18,
+     "p(90)": 44.09,
+     "p(95)": 44.76,
+     "p(99)": 45.86,
+     "max": 46.69,
+     "app_cpu_ms": 38.58,
+     "database_cpu_ms": 3.2,
+     "app_cpus_used": 0.93,
+     "database_cpus_used": 0.08,
+     "memory_mb": {
+      "median": 491.0,
+      "peak": 491.0
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 597,
+     "per_second": 29.3,
+     "bad": 0,
+     "avg": 541.34,
+     "min": 223.04,
+     "med": 547.28,
+     "p(90)": 590.12,
+     "p(95)": 604.65,
+     "p(99)": 640.78,
+     "max": 682.02,
+     "app_cpu_ms": 68.07,
+     "database_cpu_ms": 5.55,
+     "app_cpus_used": 1.98,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 491.55,
+      "peak": 491.7
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 758,
+     "per_second": 37.3,
+     "bad": 0,
+     "avg": 426.42,
+     "min": 185.62,
+     "med": 422.27,
+     "p(90)": 472.84,
+     "p(95)": 486.41,
+     "p(99)": 527.42,
+     "max": 682.68,
+     "app_cpu_ms": 53.19,
+     "database_cpu_ms": 3.89,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.14,
+     "memory_mb": {
+      "median": 493.3,
+      "peak": 493.4
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 493.4,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 410.4
+    },
+    "processes": 2
+   }
+  },
+  {
+   "round": 2,
+   "mode": "fpm",
+   "ready_ms": 437.0,
+   "first_page_ms": 677.1,
+   "memory_rest": {
+    "total_mb": 177.4,
+    "by_process": {
+     "php-fpm8.6": 173.6,
+     "nginx": 3.8
+    },
+    "processes": 12
+   },
+   "loads": [
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 163,
+     "per_second": 13.5,
+     "bad": 0,
+     "avg": 73.81,
+     "min": 62.6,
+     "med": 74.11,
+     "p(90)": 78.83,
+     "p(95)": 80.53,
+     "p(99)": 82.89,
+     "max": 84.57,
+     "app_cpu_ms": 61.78,
+     "database_cpu_ms": 15.32,
+     "app_cpus_used": 0.81,
+     "database_cpus_used": 0.2,
+     "memory_mb": {
+      "median": 209.8,
+      "peak": 209.8
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 187,
+     "per_second": 15.5,
+     "bad": 0,
+     "avg": 64.17,
+     "min": 56.86,
+     "med": 63.97,
+     "p(90)": 68.54,
+     "p(95)": 69.31,
+     "p(99)": 71.37,
+     "max": 75.89,
+     "app_cpu_ms": 54.17,
+     "database_cpu_ms": 13.19,
+     "app_cpus_used": 0.81,
+     "database_cpus_used": 0.2,
+     "memory_mb": {
+      "median": 209.8,
+      "peak": 209.8
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 463,
+     "per_second": 22.6,
+     "bad": 0,
+     "avg": 701.58,
+     "min": 272.77,
+     "med": 706.16,
+     "p(90)": 758.53,
+     "p(95)": 774.27,
+     "p(99)": 803.29,
+     "max": 826.45,
+     "app_cpu_ms": 88.12,
+     "database_cpu_ms": 18.23,
+     "app_cpus_used": 1.95,
+     "database_cpus_used": 0.4,
+     "memory_mb": {
+      "median": 210.0,
+      "peak": 210.5
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 516,
+     "per_second": 25.2,
+     "bad": 0,
+     "avg": 627.66,
+     "min": 198.13,
+     "med": 633.22,
+     "p(90)": 684.0,
+     "p(95)": 699.51,
+     "p(99)": 732.44,
+     "max": 753.11,
+     "app_cpu_ms": 78.72,
+     "database_cpu_ms": 16.22,
+     "app_cpus_used": 1.93,
+     "database_cpus_used": 0.4,
+     "memory_mb": {
+      "median": 210.5,
+      "peak": 210.5
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 210.5,
+    "by_process": {
+     "php-fpm8.6": 206.3,
+     "nginx": 4.2
+    },
+    "processes": 12
+   }
+  },
+  {
+   "round": 2,
+   "mode": "go",
+   "ready_ms": 213.7,
+   "first_page_ms": 228.7,
+   "memory_rest": {
+    "total_mb": 118.6,
+    "by_process": {
+     "forge": 118.6
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1230,
+     "per_second": 102.4,
+     "bad": 0,
+     "avg": 9.59,
+     "min": 6.77,
+     "med": 8.17,
+     "p(90)": 13.96,
+     "p(95)": 16.91,
+     "p(99)": 20.64,
+     "max": 146.88,
+     "app_cpu_ms": 10.7,
+     "database_cpu_ms": 1.51,
+     "app_cpus_used": 1.08,
+     "database_cpus_used": 0.15,
+     "memory_mb": {
+      "median": 134.6,
+      "peak": 134.7
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1546,
+     "per_second": 128.8,
+     "bad": 0,
+     "avg": 7.6,
+     "min": 5.48,
+     "med": 6.6,
+     "p(90)": 11.97,
+     "p(95)": 14.92,
+     "p(99)": 17.2,
+     "max": 21.06,
+     "app_cpu_ms": 8.78,
+     "database_cpu_ms": 0.78,
+     "app_cpus_used": 1.12,
+     "database_cpus_used": 0.1,
+     "memory_mb": {
+      "median": 134.8,
+      "peak": 135.0
+     }
+    },
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 3471,
+     "per_second": 173.1,
+     "bad": 0,
+     "avg": 92.14,
+     "min": 37.12,
+     "med": 92.0,
+     "p(90)": 104.94,
+     "p(95)": 109.59,
+     "p(99)": 127.25,
+     "max": 241.15,
+     "app_cpu_ms": 11.4,
+     "database_cpu_ms": 1.8,
+     "app_cpus_used": 1.95,
+     "database_cpus_used": 0.31,
+     "memory_mb": {
+      "median": 164.9,
+      "peak": 167.1
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 4500,
+     "per_second": 224.6,
+     "bad": 0,
+     "avg": 71.01,
+     "min": 30.95,
+     "med": 72.4,
+     "p(90)": 84.89,
+     "p(95)": 88.57,
+     "p(99)": 95.13,
+     "max": 111.51,
+     "app_cpu_ms": 8.88,
+     "database_cpu_ms": 0.96,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.21,
+     "memory_mb": {
+      "median": 163.35000000000002,
+      "peak": 163.6
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 161.9,
+    "by_process": {
+     "forge": 161.9
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 2,
+   "mode": "rust",
+   "ready_ms": 91.5,
+   "first_page_ms": 110.5,
+   "memory_rest": {
+    "total_mb": 176.4,
+    "by_process": {
+     "halogen-demo": 176.4
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1262,
+     "per_second": 105.1,
+     "bad": 0,
+     "avg": 9.3,
+     "min": 7.57,
+     "med": 9.33,
+     "p(90)": 10.01,
+     "p(95)": 10.22,
+     "p(99)": 10.88,
+     "max": 12.6,
+     "app_cpu_ms": 8.26,
+     "database_cpu_ms": 2.09,
+     "app_cpus_used": 0.86,
+     "database_cpus_used": 0.22,
+     "memory_mb": {
+      "median": 176.05,
+      "peak": 177.8
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1655,
+     "per_second": 137.8,
+     "bad": 0,
+     "avg": 7.05,
+     "min": 5.64,
+     "med": 7.05,
+     "p(90)": 7.55,
+     "p(95)": 7.71,
+     "p(99)": 8.31,
+     "max": 11.39,
+     "app_cpu_ms": 6.08,
+     "database_cpu_ms": 1.06,
+     "app_cpus_used": 0.83,
+     "database_cpus_used": 0.14,
+     "memory_mb": {
+      "median": 172.8,
+      "peak": 172.9
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 4283,
+     "per_second": 213.8,
+     "bad": 0,
+     "avg": 74.59,
+     "min": 52.39,
+     "med": 74.28,
+     "p(90)": 81.94,
+     "p(95)": 84.14,
+     "p(99)": 87.96,
+     "max": 95.84,
+     "app_cpu_ms": 9.23,
+     "database_cpu_ms": 2.05,
+     "app_cpus_used": 1.95,
+     "database_cpus_used": 0.43,
+     "memory_mb": {
+      "median": 187.9,
+      "peak": 189.5
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 6722,
+     "per_second": 335.6,
+     "bad": 0,
+     "avg": 47.47,
+     "min": 29.48,
+     "med": 47.21,
+     "p(90)": 53.15,
+     "p(95)": 54.96,
+     "p(99)": 59.21,
+     "max": 89.72,
+     "app_cpu_ms": 5.93,
+     "database_cpu_ms": 1.01,
+     "app_cpus_used": 1.96,
+     "database_cpus_used": 0.33,
+     "memory_mb": {
+      "median": 181.55,
+      "peak": 182.4
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 180.7,
+    "by_process": {
+     "halogen-demo": 180.7
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 3,
+   "mode": "go",
+   "ready_ms": 202.6,
+   "first_page_ms": 217.5,
+   "memory_rest": {
+    "total_mb": 118.5,
+    "by_process": {
+     "forge": 118.5
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1196,
+     "per_second": 99.6,
+     "bad": 0,
+     "avg": 9.84,
+     "min": 7.24,
+     "med": 8.71,
+     "p(90)": 14.34,
+     "p(95)": 17.34,
+     "p(99)": 21.01,
+     "max": 70.45,
+     "app_cpu_ms": 11.21,
+     "database_cpu_ms": 1.63,
+     "app_cpus_used": 1.1,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 133.7,
+      "peak": 134.0
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1612,
+     "per_second": 134.3,
+     "bad": 0,
+     "avg": 7.29,
+     "min": 5.33,
+     "med": 6.37,
+     "p(90)": 10.67,
+     "p(95)": 14.76,
+     "p(99)": 17.32,
+     "max": 19.54,
+     "app_cpu_ms": 8.44,
+     "database_cpu_ms": 0.75,
+     "app_cpus_used": 1.12,
+     "database_cpus_used": 0.1,
+     "memory_mb": {
+      "median": 133.8,
+      "peak": 134.2
+     }
+    },
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 3836,
+     "per_second": 191.2,
+     "bad": 0,
+     "avg": 83.38,
+     "min": 43.32,
+     "med": 83.88,
+     "p(90)": 95.3,
+     "p(95)": 99.31,
+     "p(99)": 108.24,
+     "max": 123.42,
+     "app_cpu_ms": 10.41,
+     "database_cpu_ms": 1.74,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.33,
+     "memory_mb": {
+      "median": 165.2,
+      "peak": 167.8
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 4714,
+     "per_second": 235.0,
+     "bad": 0,
+     "avg": 67.87,
+     "min": 29.54,
+     "med": 69.05,
+     "p(90)": 81.11,
+     "p(95)": 84.56,
+     "p(99)": 91.78,
+     "max": 115.61,
+     "app_cpu_ms": 8.49,
+     "database_cpu_ms": 0.95,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.22,
+     "memory_mb": {
+      "median": 162.3,
+      "peak": 164.8
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 161.7,
+    "by_process": {
+     "forge": 161.7
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 3,
+   "mode": "octane",
+   "ready_ms": 1154.8,
+   "first_page_ms": 1306.3,
+   "memory_rest": {
+    "total_mb": 472.5,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 389.5
+    },
+    "processes": 2
+   },
+   "loads": [
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 248,
+     "per_second": 20.6,
+     "bad": 0,
+     "avg": 48.31,
+     "min": 42.82,
+     "med": 48.26,
+     "p(90)": 50.45,
+     "p(95)": 51.02,
+     "p(99)": 53.53,
+     "max": 56.36,
+     "app_cpu_ms": 45.04,
+     "database_cpu_ms": 4.46,
+     "app_cpus_used": 0.91,
+     "database_cpus_used": 0.09,
+     "memory_mb": {
+      "median": 492.9,
+      "peak": 493.2
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 306,
+     "per_second": 25.4,
+     "bad": 0,
+     "avg": 39.1,
+     "min": 35.83,
+     "med": 38.89,
+     "p(90)": 40.8,
+     "p(95)": 41.53,
+     "p(99)": 44.27,
+     "max": 51.53,
+     "app_cpu_ms": 36.99,
+     "database_cpu_ms": 3.22,
+     "app_cpus_used": 0.92,
+     "database_cpus_used": 0.08,
+     "memory_mb": {
+      "median": 492.8,
+      "peak": 493.0
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 579,
+     "per_second": 28.4,
+     "bad": 0,
+     "avg": 559.03,
+     "min": 248.03,
+     "med": 560.44,
+     "p(90)": 601.48,
+     "p(95)": 612.12,
+     "p(99)": 644.0,
+     "max": 674.83,
+     "app_cpu_ms": 70.35,
+     "database_cpu_ms": 5.82,
+     "app_cpus_used": 1.98,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 494.95000000000005,
+      "peak": 495.1
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 777,
+     "per_second": 38.3,
+     "bad": 0,
+     "avg": 414.95,
+     "min": 168.75,
+     "med": 416.56,
+     "p(90)": 448.96,
+     "p(95)": 460.92,
+     "p(99)": 489.09,
+     "max": 515.69,
+     "app_cpu_ms": 52.16,
+     "database_cpu_ms": 3.87,
+     "app_cpus_used": 1.98,
+     "database_cpus_used": 0.15,
+     "memory_mb": {
+      "median": 495.2,
+      "peak": 495.2
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 482.2,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 399.1
+    },
+    "processes": 2
+   }
+  },
+  {
+   "round": 3,
+   "mode": "rust",
+   "ready_ms": 86.5,
+   "first_page_ms": 105.1,
+   "memory_rest": {
+    "total_mb": 179.1,
+    "by_process": {
+     "halogen-demo": 179.1
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1513,
+     "per_second": 126.1,
+     "bad": 0,
+     "avg": 7.75,
+     "min": 6.6,
+     "med": 7.63,
+     "p(90)": 8.51,
+     "p(95)": 8.95,
+     "p(99)": 10.09,
+     "max": 13.02,
+     "app_cpu_ms": 6.87,
+     "database_cpu_ms": 1.83,
+     "app_cpus_used": 0.85,
+     "database_cpus_used": 0.23,
+     "memory_mb": {
+      "median": 177.4,
+      "peak": 179.1
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 2075,
+     "per_second": 172.8,
+     "bad": 0,
+     "avg": 5.64,
+     "min": 4.64,
+     "med": 5.57,
+     "p(90)": 6.21,
+     "p(95)": 6.49,
+     "p(99)": 6.87,
+     "max": 8.2,
+     "app_cpu_ms": 4.85,
+     "database_cpu_ms": 0.86,
+     "app_cpus_used": 0.83,
+     "database_cpus_used": 0.15,
+     "memory_mb": {
+      "median": 176.1,
+      "peak": 176.3
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 4776,
+     "per_second": 238.3,
+     "bad": 0,
+     "avg": 66.92,
+     "min": 45.06,
+     "med": 66.5,
+     "p(90)": 72.75,
+     "p(95)": 74.92,
+     "p(99)": 79.15,
+     "max": 98.46,
+     "app_cpu_ms": 8.26,
+     "database_cpu_ms": 1.87,
+     "app_cpus_used": 1.94,
+     "database_cpus_used": 0.44,
+     "memory_mb": {
+      "median": 191.14999999999998,
+      "peak": 193.1
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 6818,
+     "per_second": 340.3,
+     "bad": 0,
+     "avg": 46.82,
+     "min": 27.79,
+     "med": 46.73,
+     "p(90)": 51.2,
+     "p(95)": 52.45,
+     "p(99)": 55.35,
+     "max": 61.1,
+     "app_cpu_ms": 5.85,
+     "database_cpu_ms": 0.98,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.33,
+     "memory_mb": {
+      "median": 186.2,
+      "peak": 186.8
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 186.6,
+    "by_process": {
+     "halogen-demo": 186.6
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 3,
+   "mode": "fpm",
+   "ready_ms": 449.1,
+   "first_page_ms": 698.9,
+   "memory_rest": {
+    "total_mb": 177.4,
+    "by_process": {
+     "php-fpm8.6": 173.6,
+     "nginx": 3.8
+    },
+    "processes": 12
+   },
+   "loads": [
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 150,
+     "per_second": 12.5,
+     "bad": 0,
+     "avg": 79.99,
+     "min": 69.7,
+     "med": 80.19,
+     "p(90)": 85.93,
+     "p(95)": 87.4,
+     "p(99)": 92.38,
+     "max": 97.13,
+     "app_cpu_ms": 67.4,
+     "database_cpu_ms": 16.54,
+     "app_cpus_used": 0.8,
+     "database_cpus_used": 0.2,
+     "memory_mb": {
+      "median": 209.9,
+      "peak": 209.9
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 179,
+     "per_second": 14.9,
+     "bad": 0,
+     "avg": 66.92,
+     "min": 59.0,
+     "med": 66.67,
+     "p(90)": 70.43,
+     "p(95)": 71.83,
+     "p(99)": 78.56,
+     "max": 79.7,
+     "app_cpu_ms": 56.26,
+     "database_cpu_ms": 14.16,
+     "app_cpus_used": 0.8,
+     "database_cpus_used": 0.2,
+     "memory_mb": {
+      "median": 209.9,
+      "peak": 209.9
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 455,
+     "per_second": 22.1,
+     "bad": 0,
+     "avg": 716.38,
+     "min": 294.78,
+     "med": 721.82,
+     "p(90)": 787.44,
+     "p(95)": 804.96,
+     "p(99)": 836.22,
+     "max": 858.92,
+     "app_cpu_ms": 89.71,
+     "database_cpu_ms": 19.03,
+     "app_cpus_used": 1.92,
+     "database_cpus_used": 0.41,
+     "memory_mb": {
+      "median": 210.0,
+      "peak": 210.2
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 602,
+     "per_second": 29.6,
+     "bad": 0,
+     "avg": 537.27,
+     "min": 223.36,
+     "med": 533.45,
+     "p(90)": 603.75,
+     "p(95)": 631.11,
+     "p(99)": 655.0,
+     "max": 673.89,
+     "app_cpu_ms": 66.86,
+     "database_cpu_ms": 14.82,
+     "app_cpus_used": 1.92,
+     "database_cpus_used": 0.43,
+     "memory_mb": {
+      "median": 210.4,
+      "peak": 210.4
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 210.4,
+    "by_process": {
+     "php-fpm8.6": 205.9,
+     "nginx": 4.4
+    },
+    "processes": 12
+   }
+  },
+  {
+   "round": 4,
+   "mode": "fpm",
+   "ready_ms": 434.5,
+   "first_page_ms": 670.5,
+   "memory_rest": {
+    "total_mb": 179.4,
+    "by_process": {
+     "php-fpm8.6": 175.6,
+     "nginx": 3.8
+    },
+    "processes": 12
+   },
+   "loads": [
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 180,
+     "per_second": 14.9,
+     "bad": 0,
+     "avg": 66.78,
+     "min": 61.42,
+     "med": 66.07,
+     "p(90)": 70.68,
+     "p(95)": 71.57,
+     "p(99)": 76.99,
+     "max": 124.98,
+     "app_cpu_ms": 55.56,
+     "database_cpu_ms": 14.25,
+     "app_cpus_used": 0.8,
+     "database_cpus_used": 0.21,
+     "memory_mb": {
+      "median": 208.5,
+      "peak": 208.5
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 210,
+     "per_second": 17.5,
+     "bad": 0,
+     "avg": 56.94,
+     "min": 53.19,
+     "med": 56.77,
+     "p(90)": 58.97,
+     "p(95)": 60.2,
+     "p(99)": 62.06,
+     "max": 66.87,
+     "app_cpu_ms": 47.62,
+     "database_cpu_ms": 12.35,
+     "app_cpus_used": 0.8,
+     "database_cpus_used": 0.21,
+     "memory_mb": {
+      "median": 208.5,
+      "peak": 208.5
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 501,
+     "per_second": 24.5,
+     "bad": 0,
+     "avg": 647.89,
+     "min": 292.53,
+     "med": 654.49,
+     "p(90)": 696.82,
+     "p(95)": 706.63,
+     "p(99)": 733.17,
+     "max": 764.54,
+     "app_cpu_ms": 81.42,
+     "database_cpu_ms": 17.28,
+     "app_cpus_used": 1.95,
+     "database_cpus_used": 0.41,
+     "memory_mb": {
+      "median": 209.2,
+      "peak": 209.3
+     }
+    },
+    {
+     "mode": "fpm",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 590,
+     "per_second": 28.9,
+     "bad": 0,
+     "avg": 549.04,
+     "min": 214.75,
+     "med": 548.97,
+     "p(90)": 602.36,
+     "p(95)": 619.65,
+     "p(99)": 652.34,
+     "max": 683.0,
+     "app_cpu_ms": 68.69,
+     "database_cpu_ms": 14.91,
+     "app_cpus_used": 1.94,
+     "database_cpus_used": 0.42,
+     "memory_mb": {
+      "median": 209.3,
+      "peak": 209.3
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 209.3,
+    "by_process": {
+     "php-fpm8.6": 205.1,
+     "nginx": 4.2
+    },
+    "processes": 12
+   }
+  },
+  {
+   "round": 4,
+   "mode": "rust",
+   "ready_ms": 80.2,
+   "first_page_ms": 98.1,
+   "memory_rest": {
+    "total_mb": 177.5,
+    "by_process": {
+     "halogen-demo": 177.5
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1666,
+     "per_second": 138.8,
+     "bad": 0,
+     "avg": 7.05,
+     "min": 5.79,
+     "med": 7.04,
+     "p(90)": 7.64,
+     "p(95)": 7.94,
+     "p(99)": 8.68,
+     "max": 11.77,
+     "app_cpu_ms": 6.24,
+     "database_cpu_ms": 1.71,
+     "app_cpus_used": 0.86,
+     "database_cpus_used": 0.24,
+     "memory_mb": {
+      "median": 178.45,
+      "peak": 179.6
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 2343,
+     "per_second": 195.2,
+     "bad": 0,
+     "avg": 5.01,
+     "min": 4.33,
+     "med": 4.8,
+     "p(90)": 5.9,
+     "p(95)": 6.2,
+     "p(99)": 6.61,
+     "max": 8.32,
+     "app_cpu_ms": 4.28,
+     "database_cpu_ms": 0.78,
+     "app_cpus_used": 0.83,
+     "database_cpus_used": 0.15,
+     "memory_mb": {
+      "median": 176.55,
+      "peak": 176.7
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 5710,
+     "per_second": 285.1,
+     "bad": 0,
+     "avg": 55.96,
+     "min": 31.55,
+     "med": 55.73,
+     "p(90)": 60.35,
+     "p(95)": 61.88,
+     "p(99)": 65.5,
+     "max": 86.43,
+     "app_cpu_ms": 6.9,
+     "database_cpu_ms": 1.58,
+     "app_cpus_used": 1.94,
+     "database_cpus_used": 0.45,
+     "memory_mb": {
+      "median": 189.5,
+      "peak": 191.5
+     }
+    },
+    {
+     "mode": "rust",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 9080,
+     "per_second": 453.4,
+     "bad": 0,
+     "avg": 35.16,
+     "min": 17.01,
+     "med": 35.11,
+     "p(90)": 38.13,
+     "p(95)": 39.13,
+     "p(99)": 41.32,
+     "max": 47.38,
+     "app_cpu_ms": 4.4,
+     "database_cpu_ms": 0.73,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.33,
+     "memory_mb": {
+      "median": 185.05,
+      "peak": 186.7
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 184.3,
+    "by_process": {
+     "halogen-demo": 184.3
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 4,
+   "mode": "octane",
+   "ready_ms": 1032.3,
+   "first_page_ms": 1169.4,
+   "memory_rest": {
+    "total_mb": 469.6,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 386.6
+    },
+    "processes": 2
+   },
+   "loads": [
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 267,
+     "per_second": 22.2,
+     "bad": 0,
+     "avg": 44.79,
+     "min": 41.52,
+     "med": 44.69,
+     "p(90)": 46.43,
+     "p(95)": 47.32,
+     "p(99)": 48.46,
+     "max": 48.99,
+     "app_cpu_ms": 41.72,
+     "database_cpu_ms": 3.98,
+     "app_cpus_used": 0.91,
+     "database_cpus_used": 0.09,
+     "memory_mb": {
+      "median": 489.9,
+      "peak": 490.0
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 350,
+     "per_second": 29.1,
+     "bad": 0,
+     "avg": 34.21,
+     "min": 31.72,
+     "med": 34.08,
+     "p(90)": 35.66,
+     "p(95)": 36.26,
+     "p(99)": 38.03,
+     "max": 40.9,
+     "app_cpu_ms": 32.31,
+     "database_cpu_ms": 2.68,
+     "app_cpus_used": 0.92,
+     "database_cpus_used": 0.08,
+     "memory_mb": {
+      "median": 490.1,
+      "peak": 490.1
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 682,
+     "per_second": 33.5,
+     "bad": 0,
+     "avg": 474.57,
+     "min": 208.92,
+     "med": 477.58,
+     "p(90)": 504.85,
+     "p(95)": 512.85,
+     "p(99)": 534.24,
+     "max": 556.23,
+     "app_cpu_ms": 59.59,
+     "database_cpu_ms": 4.78,
+     "app_cpus_used": 1.99,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 490.5,
+      "peak": 491.3
+     }
+    },
+    {
+     "mode": "octane",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 839,
+     "per_second": 41.4,
+     "bad": 0,
+     "avg": 384.49,
+     "min": 168.16,
+     "med": 385.13,
+     "p(90)": 414.44,
+     "p(95)": 424.69,
+     "p(99)": 439.43,
+     "max": 488.37,
+     "app_cpu_ms": 48.32,
+     "database_cpu_ms": 3.45,
+     "app_cpus_used": 1.98,
+     "database_cpus_used": 0.14,
+     "memory_mb": {
+      "median": 476.9,
+      "peak": 477.0
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 477.0,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 393.9
+    },
+    "processes": 2
+   }
+  },
+  {
+   "round": 4,
+   "mode": "go",
+   "ready_ms": 187.8,
+   "first_page_ms": 201.9,
+   "memory_rest": {
+    "total_mb": 121.1,
+    "by_process": {
+     "forge": 121.1
+    },
+    "processes": 1
+   },
+   "loads": [
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1295,
+     "per_second": 107.9,
+     "bad": 0,
+     "avg": 9.1,
+     "min": 6.81,
+     "med": 8.06,
+     "p(90)": 13.54,
+     "p(95)": 15.91,
+     "p(99)": 19.88,
+     "max": 21.94,
+     "app_cpu_ms": 10.42,
+     "database_cpu_ms": 1.5,
+     "app_cpus_used": 1.11,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 134.5,
+      "peak": 134.9
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 1677,
+     "per_second": 139.7,
+     "bad": 0,
+     "avg": 7.02,
+     "min": 5.17,
+     "med": 6.08,
+     "p(90)": 10.7,
+     "p(95)": 14.21,
+     "p(99)": 16.81,
+     "max": 19.82,
+     "app_cpu_ms": 8.13,
+     "database_cpu_ms": 0.71,
+     "app_cpus_used": 1.12,
+     "database_cpus_used": 0.1,
+     "memory_mb": {
+      "median": 134.6,
+      "peak": 134.9
+     }
+    },
+    {
+     "mode": "go",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 3633,
+     "per_second": 181.3,
+     "bad": 0,
+     "avg": 88.02,
+     "min": 42.81,
+     "med": 88.78,
+     "p(90)": 100.71,
+     "p(95)": 104.29,
+     "p(99)": 114.22,
+     "max": 132.19,
+     "app_cpu_ms": 10.97,
+     "database_cpu_ms": 1.8,
+     "app_cpus_used": 1.96,
+     "database_cpus_used": 0.32,
+     "memory_mb": {
+      "median": 165.7,
+      "peak": 167.1
+     }
+    },
+    {
+     "mode": "go",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 4677,
+     "per_second": 233.3,
+     "bad": 0,
+     "avg": 68.38,
+     "min": 29.97,
+     "med": 69.81,
+     "p(90)": 81.75,
+     "p(95)": 85.05,
+     "p(99)": 91.62,
+     "max": 111.54,
+     "app_cpu_ms": 8.55,
+     "database_cpu_ms": 0.96,
+     "app_cpus_used": 1.97,
+     "database_cpus_used": 0.22,
+     "memory_mb": {
+      "median": 163.6,
+      "peak": 165.5
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 161.6,
+    "by_process": {
+     "forge": 161.6
+    },
+    "processes": 1
+   }
+  },
+  {
+   "round": 0,
+   "mode": "fpm-jit",
+   "ready_ms": 441.9,
+   "first_page_ms": 681.3,
+   "memory_rest": {
+    "total_mb": 188.6,
+    "by_process": {
+     "php-fpm8.6": 184.8,
+     "nginx": 3.7
+    },
+    "processes": 12
+   },
+   "loads": [
+    {
+     "mode": "fpm-jit",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 171,
+     "per_second": 14.2,
+     "bad": 0,
+     "avg": 70.04,
+     "min": 65.27,
+     "med": 69.73,
+     "p(90)": 72.85,
+     "p(95)": 73.96,
+     "p(99)": 79.82,
+     "max": 87.95,
+     "app_cpu_ms": 57.66,
+     "database_cpu_ms": 16.04,
+     "app_cpus_used": 0.78,
+     "database_cpus_used": 0.22,
+     "memory_mb": {
+      "median": 212.0,
+      "peak": 212.0
+     }
+    },
+    {
+     "mode": "fpm-jit",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 187,
+     "per_second": 15.5,
+     "bad": 0,
+     "avg": 64.14,
+     "min": 57.26,
+     "med": 64.0,
+     "p(90)": 67.9,
+     "p(95)": 68.79,
+     "p(99)": 72.93,
+     "max": 96.31,
+     "app_cpu_ms": 52.78,
+     "database_cpu_ms": 14.56,
+     "app_cpus_used": 0.79,
+     "database_cpus_used": 0.22,
+     "memory_mb": {
+      "median": 212.0,
+      "peak": 212.0
+     }
+    },
+    {
+     "mode": "fpm-jit",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 454,
+     "per_second": 22.1,
+     "bad": 0,
+     "avg": 715.81,
+     "min": 322.09,
+     "med": 723.27,
+     "p(90)": 774.21,
+     "p(95)": 787.98,
+     "p(99)": 813.96,
+     "max": 843.51,
+     "app_cpu_ms": 89.76,
+     "database_cpu_ms": 20.33,
+     "app_cpus_used": 1.92,
+     "database_cpus_used": 0.44,
+     "memory_mb": {
+      "median": 212.14999999999998,
+      "peak": 212.2
+     }
+    },
+    {
+     "mode": "fpm-jit",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 527,
+     "per_second": 25.7,
+     "bad": 0,
+     "avg": 616.75,
+     "min": 229.01,
+     "med": 624.6,
+     "p(90)": 673.32,
+     "p(95)": 688.14,
+     "p(99)": 706.63,
+     "max": 712.88,
+     "app_cpu_ms": 77.19,
+     "database_cpu_ms": 17.49,
+     "app_cpus_used": 1.93,
+     "database_cpus_used": 0.44,
+     "memory_mb": {
+      "median": 212.2,
+      "peak": 212.2
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 212.2,
+    "by_process": {
+     "php-fpm8.6": 208.0,
+     "nginx": 4.2
+    },
+    "processes": 12
+   }
+  },
+  {
+   "round": 0,
+   "mode": "octane-jit",
+   "ready_ms": 1332.8,
+   "first_page_ms": 1549.3,
+   "memory_rest": {
+    "total_mb": 500.2,
+    "by_process": {
+     "php": 82.9,
+     "frankenphp": 417.2
+    },
+    "processes": 2
+   },
+   "loads": [
+    {
+     "mode": "octane-jit",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 216,
+     "per_second": 18.0,
+     "bad": 0,
+     "avg": 55.36,
+     "min": 50.74,
+     "med": 55.21,
+     "p(90)": 57.77,
+     "p(95)": 58.37,
+     "p(99)": 62.41,
+     "max": 65.09,
+     "app_cpu_ms": 51.81,
+     "database_cpu_ms": 5.28,
+     "app_cpus_used": 0.91,
+     "database_cpus_used": 0.09,
+     "memory_mb": {
+      "median": 518.1,
+      "peak": 518.3
+     }
+    },
+    {
+     "mode": "octane-jit",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 275,
+     "per_second": 22.9,
+     "bad": 0,
+     "avg": 43.39,
+     "min": 40.47,
+     "med": 43.24,
+     "p(90)": 45.05,
+     "p(95)": 45.48,
+     "p(99)": 47.29,
+     "max": 48.43,
+     "app_cpu_ms": 41.16,
+     "database_cpu_ms": 3.82,
+     "app_cpus_used": 0.92,
+     "database_cpus_used": 0.09,
+     "memory_mb": {
+      "median": 518.2,
+      "peak": 518.3
+     }
+    },
+    {
+     "mode": "octane-jit",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 563,
+     "per_second": 27.6,
+     "bad": 0,
+     "avg": 575.14,
+     "min": 265.66,
+     "med": 582.08,
+     "p(90)": 625.69,
+     "p(95)": 636.79,
+     "p(99)": 651.1,
+     "max": 665.28,
+     "app_cpu_ms": 72.34,
+     "database_cpu_ms": 6.56,
+     "app_cpus_used": 1.99,
+     "database_cpus_used": 0.18,
+     "memory_mb": {
+      "median": 519.8,
+      "peak": 521.2
+     }
+    },
+    {
+     "mode": "octane-jit",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 731,
+     "per_second": 35.9,
+     "bad": 0,
+     "avg": 442.94,
+     "min": 193.43,
+     "med": 444.7,
+     "p(90)": 478.53,
+     "p(95)": 490.8,
+     "p(99)": 507.24,
+     "max": 531.93,
+     "app_cpu_ms": 55.62,
+     "database_cpu_ms": 4.36,
+     "app_cpus_used": 1.98,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 521.3,
+      "peak": 521.3
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 521.3,
+    "by_process": {
+     "php": 82.9,
+     "frankenphp": 438.4
+    },
+    "processes": 2
+   }
+  },
+  {
+   "round": 0,
+   "mode": "fpm-4",
+   "ready_ms": 463.5,
+   "first_page_ms": 722.1,
+   "memory_rest": {
+    "total_mb": 167.5,
+    "by_process": {
+     "php-fpm8.6": 163.7,
+     "nginx": 3.8
+    },
+    "processes": 8
+   },
+   "loads": [
+    {
+     "mode": "fpm-4",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 144,
+     "per_second": 12.0,
+     "bad": 0,
+     "avg": 83.36,
+     "min": 75.58,
+     "med": 82.96,
+     "p(90)": 87.24,
+     "p(95)": 88.87,
+     "p(99)": 93.93,
+     "max": 101.16,
+     "app_cpu_ms": 69.44,
+     "database_cpu_ms": 17.61,
+     "app_cpus_used": 0.81,
+     "database_cpus_used": 0.21,
+     "memory_mb": {
+      "median": 178.2,
+      "peak": 178.2
+     }
+    },
+    {
+     "mode": "fpm-4",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 184,
+     "per_second": 15.3,
+     "bad": 0,
+     "avg": 65.05,
+     "min": 60.04,
+     "med": 64.83,
+     "p(90)": 68.66,
+     "p(95)": 70.13,
+     "p(99)": 71.95,
+     "max": 76.36,
+     "app_cpu_ms": 54.51,
+     "database_cpu_ms": 13.96,
+     "app_cpus_used": 0.81,
+     "database_cpus_used": 0.21,
+     "memory_mb": {
+      "median": 178.2,
+      "peak": 178.2
+     }
+    },
+    {
+     "mode": "fpm-4",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 462,
+     "per_second": 22.4,
+     "bad": 0,
+     "avg": 703.87,
+     "min": 151.07,
+     "med": 712.1,
+     "p(90)": 755.45,
+     "p(95)": 774.59,
+     "p(99)": 789.47,
+     "max": 817.34,
+     "app_cpu_ms": 85.3,
+     "database_cpu_ms": 18.9,
+     "app_cpus_used": 1.9,
+     "database_cpus_used": 0.42,
+     "memory_mb": {
+      "median": 178.4,
+      "peak": 178.5
+     }
+    },
+    {
+     "mode": "fpm-4",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 544,
+     "per_second": 26.5,
+     "bad": 0,
+     "avg": 596.31,
+     "min": 135.45,
+     "med": 602.55,
+     "p(90)": 639.8,
+     "p(95)": 655.2,
+     "p(99)": 686.79,
+     "max": 709.22,
+     "app_cpu_ms": 72.24,
+     "database_cpu_ms": 16.23,
+     "app_cpus_used": 1.9,
+     "database_cpus_used": 0.43,
+     "memory_mb": {
+      "median": 178.5,
+      "peak": 178.5
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 178.5,
+    "by_process": {
+     "php-fpm8.6": 174.2,
+     "nginx": 4.3
+    },
+    "processes": 8
+   }
+  },
+  {
+   "round": 0,
+   "mode": "octane-4",
+   "ready_ms": 885.5,
+   "first_page_ms": 1036.5,
+   "memory_rest": {
+    "total_mb": 366.8,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 283.8
+    },
+    "processes": 2
+   },
+   "loads": [
+    {
+     "mode": "octane-4",
+     "page": "list",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 234,
+     "per_second": 19.4,
+     "bad": 0,
+     "avg": 51.24,
+     "min": 48.24,
+     "med": 51.07,
+     "p(90)": 53.32,
+     "p(95)": 54.0,
+     "p(99)": 56.89,
+     "max": 58.67,
+     "app_cpu_ms": 47.86,
+     "database_cpu_ms": 4.77,
+     "app_cpus_used": 0.92,
+     "database_cpus_used": 0.09,
+     "memory_mb": {
+      "median": 373.45,
+      "peak": 373.5
+     }
+    },
+    {
+     "mode": "octane-4",
+     "page": "edit",
+     "load": "one",
+     "users": 1,
+     "seconds": 12,
+     "requests": 296,
+     "per_second": 24.6,
+     "bad": 0,
+     "avg": 40.37,
+     "min": 37.15,
+     "med": 40.19,
+     "p(90)": 42.13,
+     "p(95)": 42.78,
+     "p(99)": 44.03,
+     "max": 45.81,
+     "app_cpu_ms": 38.24,
+     "database_cpu_ms": 3.3,
+     "app_cpus_used": 0.92,
+     "database_cpus_used": 0.08,
+     "memory_mb": {
+      "median": 373.6,
+      "peak": 373.7
+     }
+    },
+    {
+     "mode": "octane-4",
+     "page": "list",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 606,
+     "per_second": 29.7,
+     "bad": 0,
+     "avg": 534.09,
+     "min": 125.29,
+     "med": 537.38,
+     "p(90)": 570.94,
+     "p(95)": 579.41,
+     "p(99)": 596.32,
+     "max": 640.89,
+     "app_cpu_ms": 66.52,
+     "database_cpu_ms": 5.56,
+     "app_cpus_used": 1.88,
+     "database_cpus_used": 0.16,
+     "memory_mb": {
+      "median": 374.6,
+      "peak": 375.9
+     }
+    },
+    {
+     "mode": "octane-4",
+     "page": "edit",
+     "load": "many",
+     "users": 16,
+     "seconds": 20,
+     "requests": 783,
+     "per_second": 38.4,
+     "bad": 0,
+     "avg": 413.24,
+     "min": 100.94,
+     "med": 415.64,
+     "p(90)": 446.69,
+     "p(95)": 457.14,
+     "p(99)": 473.81,
+     "max": 487.86,
+     "app_cpu_ms": 51.33,
+     "database_cpu_ms": 3.78,
+     "app_cpus_used": 1.87,
+     "database_cpus_used": 0.14,
+     "memory_mb": {
+      "median": 348.2,
+      "peak": 348.3
+     }
+    }
+   ],
+   "memory_after": {
+    "total_mb": 348.3,
+    "by_process": {
+     "php": 83.0,
+     "frankenphp": 265.3
+    },
+    "processes": 2
+   }
+  }
+ ],
+ "machine": {
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "cpus": 4,
+  "topology": [
+   "0,0,0",
+   "1,0,0",
+   "2,1,0",
+   "3,1,0"
+  ],
+  "memory_mb": 15983,
+  "os": "Ubuntu 24.04.5 LTS",
+  "kernel": "7.0.0-1020-azure",
+  "app_cpus": "0,1",
+  "load_cpus": "2,3",
+  "workers": 8,
+  "users": 16,
+  "commit": "9927acad25eba2440383a7f7fa186bd803a88f00",
+  "tag": "v0.10.1",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "go": "go version go1.27.5 linux/amd64",
+  "php": "PHP 8.6.1 (cli) (built: Dec 15 2026 21:28:28) (NTS)",
+  "php_fpm": "PHP 8.6.1 (fpm-fcgi) (built: Dec 15 2026 21:28:29) (NTS)",
+  "frankenphp": "FrankenPHP v1.14.2 PHP 8.6.1 Caddy v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=",
+  "nginx": "nginx version: nginx/1.24.0 (Ubuntu)",
+  "composer": "Composer version 2.11.4 2026-12-09 16:36:26",
+  "k6": "k6 v1.3.0 (commit/5870e99ae8, go1.25.1, linux/amd64)",
+  "laravel_rust": "0.7.0",
+  "laravel_go": "v0.7.0",
+  "laravel_php": "v13.50.0",
+  "postgres": "PostgreSQL 19.0 (Debian 19.0-2.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "octane": "v2.28.0"
+ },
+ "lines": {
+  "rust": {
+   "code": 14533,
+   "files": 203
+  },
+  "go": {
+   "code": 11981,
+   "files": 129
+  },
+  "fpm": {
+   "code": 11710,
+   "files": 255
+  }
+ },
+ "opcache": {
+  "fpm": {
+   "sapi": "fpm-fcgi",
+   "enabled": true,
+   "scripts": 1796,
+   "misses": 1796,
+   "hits": 3461,
+   "used_mb": 83.7,
+   "jit": true,
+   "jit_buffer_used_mb": 3.2,
+   "validate_timestamps": "0",
+   "memory_limit": "128M",
+   "xdebug": false
+  },
+  "octane": {
+   "sapi": "frankenphp",
+   "enabled": true,
+   "scripts": 1927,
+   "misses": 2456,
+   "hits": 5135,
+   "used_mb": 79.1,
+   "jit": false,
+   "jit_buffer_used_mb": 0,
+   "validate_timestamps": "0",
+   "memory_limit": "128M",
+   "xdebug": false
+  },
+  "fpm-jit": {
+   "sapi": "fpm-fcgi",
+   "enabled": true,
+   "scripts": 1802,
+   "misses": 1802,
+   "hits": 3461,
+   "used_mb": 93.1,
+   "jit": true,
+   "jit_buffer_used_mb": 0.8,
+   "validate_timestamps": "0",
+   "memory_limit": "128M",
+   "xdebug": false
+  },
+  "octane-jit": {
+   "sapi": "frankenphp",
+   "enabled": true,
+   "scripts": 1921,
+   "misses": 2597,
+   "hits": 5634,
+   "used_mb": 94.3,
+   "jit": true,
+   "jit_buffer_used_mb": 0.8,
+   "validate_timestamps": "0",
+   "memory_limit": "128M",
+   "xdebug": false
+  },
+  "fpm-4": {
+   "sapi": "fpm-fcgi",
+   "enabled": true,
+   "scripts": 1796,
+   "misses": 1796,
+   "hits": 3461,
+   "used_mb": 83.7,
+   "jit": true,
+   "jit_buffer_used_mb": 3,
+   "validate_timestamps": "0",
+   "memory_limit": "128M",
+   "xdebug": false
+  },
+  "octane-4": {
+   "sapi": "frankenphp",
+   "enabled": true,
+   "scripts": 1927,
+   "misses": 2436,
+   "hits": 2818,
+   "used_mb": 79.1,
+   "jit": false,
+   "jit_buffer_used_mb": 0,
+   "validate_timestamps": "0",
+   "memory_limit": "128M",
+   "xdebug": false
+  }
+ }
+}
