@@ -606,11 +606,14 @@ fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<Stri
         name, parent, cluster, ..
     } = child;
     if child.id == Some(parent.id) {
-        return Some(format!("the navigation item `{name}` is its own parent"));
+        return Some(format!(
+            "the navigation item `{name}` is its own parent: choose another, or none"
+        ));
     }
     let Some(found) = find(panel, parent.id) else {
         return Some(format!(
-            "the parent of the navigation item `{name}`, `{}`, isn't a resource or a page that the panel registers",
+            "the parent of the navigation item `{name}`, `{}`, isn't a resource or a page that the panel registers: \
+             add it to the panel, or choose another",
             parent.name
         ));
     };
@@ -640,7 +643,7 @@ fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<Stri
     if parent_of(panel, parent.id).is_some() {
         return Some(format!(
             "the parent of the navigation item `{name}`, `{}`, is itself under another item: the navigation nests \
-             one level",
+             one level, so choose a parent at the top of it",
             parent.name
         ));
     }

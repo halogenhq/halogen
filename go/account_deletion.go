@@ -97,7 +97,7 @@ func (p *panel) accountDeletionProblems() []error {
 	case p.accountDeletion.delete == nil:
 		return []error{fmt.Errorf("halogen: the %s panel has OnAccountDeletion without AccountDeletion: add AccountDeletion or AccountDeletionFor", p.id)}
 	case p.profile == nil:
-		return []error{fmt.Errorf("halogen: the %s panel needs a Profile where users delete their account", p.id)}
+		return []error{fmt.Errorf("halogen: the %s panel needs a Profile where users delete their account: add Profile", p.id)}
 	}
 
 	return nil

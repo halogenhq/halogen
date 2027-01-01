@@ -275,7 +275,7 @@ final class Stat
         $currency = strtoupper($currency);
 
         if (! Codes::isCurrency($currency)) {
-            throw new InvalidArgumentException("The [{$this->label}] stat has the currency [{$currency}], which isn't an ISO 4217 code.");
+            throw new InvalidArgumentException("The [{$this->label}] stat has the currency [{$currency}], which isn't an ISO 4217 code. Use its three letters, such as EUR.");
         }
 
         return $this->format(new NumberFormat(currency: $currency, locale: $locale === null ? Absent::Property : Catalogs::tag($locale)));

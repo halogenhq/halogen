@@ -485,7 +485,7 @@ final class TextInput extends Field
             'takes the current password without masking it: call `password()` too.' => $this->isCurrentPassword && ! $this->isPassword,
             'is a number, which `mask()` can\'t shape: use `moneyMask()`.' => $this->mask !== null && $this->isNumber(),
             'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),
-            "has the currency [{$this->currency}], which isn't an ISO 4217 code." => $this->currency !== null && ! Codes::isCurrency($this->currency),
+            "has the currency [{$this->currency}], which isn't an ISO 4217 code. Use its three letters, such as EUR." => $this->currency !== null && ! Codes::isCurrency($this->currency),
             'has minorUnits() without a currency, whose digits the amount needs: call `money()` too.' => $this->isInMinorUnits && $this->currency === null,
             'reveals a password that it doesn\'t mask: call `password()` too.' => $this->isRevealable && ! $this->isPassword,
             "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword && ! $this->isCurrentPassword && ! $this->isInput()

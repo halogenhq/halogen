@@ -98,7 +98,7 @@ php artisan halogen:install --renderer={renderer}
 
 `--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel: `react`, `vue` or `svelte`. If you leave it out, the command asks. For a renderer of your own, pass its class.
 
-The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.php.md#compile-errors) while you write them.
+The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.md#compile-errors) while you write them.
 
 The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
 :::

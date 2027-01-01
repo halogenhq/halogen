@@ -144,7 +144,7 @@ func (p *panel) tenancyProblems() []error {
 		case err != nil:
 			fail("its tenant slug attribute: %w", err)
 		case model != p.tenancy.model():
-			fail("its tenant slug attribute is a column of %s, and its tenants are %s", model.Name(), p.tenancy.model().Name())
+			fail("its tenant slug attribute is a column of %s, and its tenants are %s: choose a column of the tenants", model.Name(), p.tenancy.model().Name())
 		default:
 			options.column = column
 		}
@@ -160,7 +160,7 @@ func (p *panel) tenancyProblems() []error {
 		}
 	}
 	if options.billing != nil && options.billing.model() != p.tenancy.model() {
-		fail("its billing provider bills %s, and its tenants are %s", options.billing.model().Name(), p.tenancy.model().Name())
+		fail("its billing provider bills %s, and its tenants are %s: give it a provider of the tenants", options.billing.model().Name(), p.tenancy.model().Name())
 	}
 	if options.billing == nil {
 		if requiring := p.subscriptionOverrides(); len(requiring) > 0 {

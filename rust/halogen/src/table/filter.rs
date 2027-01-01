@@ -604,10 +604,13 @@ pub(crate) fn filters_form_problems(owner: &str, table: &schema::Table) -> Vec<S
         };
         for name in names {
             if named.contains(&name.as_str()) {
-                problems.push(format!("{owner}'s filters form lays the `{name}` filter out twice"));
+                problems.push(format!(
+                    "{owner}'s filters form lays the `{name}` filter out twice: keep one"
+                ));
             } else if !table.filters.iter().any(|filter| filter.name == *name) {
                 problems.push(format!(
-                    "{owner}'s filters form lays out a `{name}` filter, which isn't among its table's filters"
+                    "{owner}'s filters form lays out a `{name}` filter, which isn't among its table's filters: add \
+                     it to `filters` too"
                 ));
             }
             named.push(name);

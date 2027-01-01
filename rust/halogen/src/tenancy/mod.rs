@@ -771,7 +771,8 @@ fn tenancy_problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         && attribute.model != model
     {
         problems.push(format!(
-            "its tenant slug attribute `{}` is a column of `{}`, not of its tenants' `{model_name}`",
+            "its tenant slug attribute `{}` is a column of `{}`, not of its tenants' `{model_name}`: choose a column of \
+             `{model_name}`",
             attribute.column, attribute.model_name,
         ));
     }
@@ -844,7 +845,8 @@ fn billing_problems<U: 'static>(panel: &AnyPanel<U>, model: TypeId, model_name: 
     let (provider_model, provider_model_name) = billing.model();
     if provider_model != model {
         problems.push(format!(
-            "its billing provider bills `{provider_model_name}`, not its tenants' `{model_name}`"
+            "its billing provider bills `{provider_model_name}`, not its tenants' `{model_name}`: give it a provider of \
+             `{model_name}`"
         ));
     }
     let slug = tenancy.billing_route_slug.as_ref();

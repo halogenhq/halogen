@@ -66,7 +66,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         let prefix = prefix.into();
         if !is_segment(&prefix) {
             self.checks.problem(format!(
-                "the tenants' route prefix `{prefix}` isn't one path segment of letters, digits, `-` and `_`"
+                "the tenants' route prefix `{prefix}` isn't one path segment of letters, digits, `-` and `_`: choose \
+                 one, such as `stores`"
             ));
         }
         self.tenancy.route_prefix = Some(prefix);
@@ -101,8 +102,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             if let Some(action) = item.menu_action()
                 && self.tenant_menu_action(action.name()).is_some()
             {
-                self.checks
-                    .problem(format!("the tenant menu has the action `{}` twice", action.name()));
+                self.checks.problem(format!(
+                    "the tenant menu has the action `{}` twice: keep one",
+                    action.name()
+                ));
             }
             self.tenancy.menu_items.push(item);
         }
@@ -206,7 +209,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         let slug = slug.into();
         if !is_segment(&slug) {
             self.checks.problem(format!(
-                "the tenants' billing route slug `{slug}` isn't one path segment of letters, digits, `-` and `_`"
+                "the tenants' billing route slug `{slug}` isn't one path segment of letters, digits, `-` and `_`: \
+                 choose one, such as `billing`"
             ));
         }
         self.tenancy.billing_route_slug = slug;

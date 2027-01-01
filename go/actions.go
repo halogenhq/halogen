@@ -170,7 +170,7 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	for _, click := range r.resolved.list.ClickActions {
 		action, ok := findActionOf(r.resolved.actions.bound[placeRecord], click.Type)
 		if !ok {
-			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions", click.Column, names.Kebab(bind.TypeName(click.Type))))
+			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions: add it there too", click.Column, names.Kebab(bind.TypeName(click.Type))))
 			continue
 		}
 		r.resolved.declared.Table.Columns = clicking(r.resolved.declared.Table.Columns, click.Column, action.Schema.Name)

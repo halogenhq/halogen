@@ -129,7 +129,7 @@ final class Catalogs
         foreach (array_keys($panel->languages->translations) as $locale) {
             $unknown = array_filter(array_keys($this->own($panel, $locale)), fn (string $key): bool => ! isset($known[$key]) && preg_match(self::OPEN, $key) !== 1 && ! self::isForm($key, $known));
             if ($unknown !== []) {
-                $problems[] = "The [{$panel->id}] panel's translations in [{$locale}] name messages that Halogen doesn't have: ".implode(', ', $unknown).'.';
+                $problems[] = "The [{$panel->id}] panel's translations in [{$locale}] name messages that Halogen doesn't have: ".implode(', ', $unknown).'. Correct or remove them.';
             }
         }
         if ($panel->languages->locale !== null && ! self::isLocale($panel->languages->locale)) {
@@ -137,7 +137,7 @@ final class Catalogs
         }
         $own = self::tag($panel->languages->locale ?? config()->string('app.locale'));
         if ($panel->languages->offered !== [] && ! in_array($own, $panel->languages->offered, true)) {
-            $problems[] = "The [{$panel->id}] panel's locales() leave out its own language [{$own}].";
+            $problems[] = "The [{$panel->id}] panel's locales() leave out its own language [{$own}]. Add it there too.";
         }
 
         return $problems;

@@ -123,8 +123,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         let interval = *interval.into();
         self.checks.sets("database_notifications_polling_interval");
         if interval.as_millis() == 0 {
-            self.checks
-                .problem("the database notifications can't poll more often than every millisecond".to_owned());
+            self.checks.problem(
+                "the database notifications can't poll more often than every millisecond: choose a longer \
+                 interval"
+                    .to_owned(),
+            );
         }
         self.notifications.database_polling_interval = Some(interval);
         self

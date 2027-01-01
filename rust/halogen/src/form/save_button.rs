@@ -293,7 +293,7 @@ pub fn save_buttons_problem(form: &FormSpec, owner: &str) -> Option<String> {
     (!names.is_empty()).then(|| {
         format!(
             "{owner} can't have the save buttons {}: only the form of a resource or of a relation manager saves a \
-             record with them",
+             record with them, so remove them",
             names.join(", ")
         )
     })
@@ -440,7 +440,7 @@ mod tests {
         assert_eq!(
             save_buttons_problem(&form().spec, "the action `publish`'s modal").unwrap(),
             "the action `publish`'s modal can't have the save buttons `mark-read`, `publish`, `retire`: only the form \
-             of a resource or of a relation manager saves a record with them"
+             of a resource or of a relation manager saves a record with them, so remove them"
         );
     }
 }

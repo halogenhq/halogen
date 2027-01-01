@@ -362,7 +362,8 @@ impl TableSpec {
         let (user, user_type) = self.board.as_ref()?.settings.rule.as_ref()?.user;
         (user != TypeId::of::<U>()).then(|| {
             format!(
-                "{owner}'s board's `can_move_with` takes a `{user_type}`, but the panel's user is a `{}`",
+                "{owner}'s board's `can_move_with` takes a `{user_type}`, but the panel's user is a `{}`: take the \
+                 panel's user",
                 type_name::<U>()
             )
         })

@@ -252,8 +252,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.checks.sets("global_search_key_bindings");
         let bindings: Vec<KeyBinding> = bindings.into_iter().collect();
         if bindings.is_empty() {
-            self.checks
-                .problem("the global search needs a key binding that opens the palette".to_owned());
+            self.checks.problem(
+                "the global search needs a key binding that opens the palette: give it one, or drop it with \
+                 `without_global_search`"
+                    .to_owned(),
+            );
         }
         if let Some(search) = &mut self.features.global_search {
             search.key_bindings = bindings;
@@ -483,7 +486,10 @@ mod tests {
         let panel = || Panel::new(crate::any_user::<User>);
         assert_eq!(
             panel().global_search_key_bindings([]).checks.problems,
-            ["the global search needs a key binding that opens the palette"]
+            [
+                "the global search needs a key binding that opens the palette: give it one, or drop it with \
+                 `without_global_search`"
+            ]
         );
         // A panel without a searchable resource shares no search, so that the palette searches nothing.
         assert!(panel().global_search_schema().is_none());

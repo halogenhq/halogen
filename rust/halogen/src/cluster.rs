@@ -561,7 +561,8 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
             .is_none_or(|(prefix, _)| prefix != cluster.slug)
         {
             problems.push(format!(
-                "the resource `{}` joins the cluster `{}`, whose resources' slugs start with `{}/`",
+                "the resource `{}` joins the cluster `{}`, whose resources' slugs start with `{}/`: start its \
+                 `slug` with it, or leave `slug` out",
                 resource.identity().slug(),
                 cluster.name(),
                 cluster.slug

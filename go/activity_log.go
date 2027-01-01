@@ -253,7 +253,7 @@ func (p *Panel[U]) ActivityLog(log ActivityLogStore[U]) *Panel[U] {
 func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogPage")
 	if p.engine.activity.log == nil || ability == nil {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
+		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability: add ActivityLog, and name who may open the page"))
 	}
 	p.engine.activity.page = users.NamedOf(ability)
 	return p
@@ -265,7 +265,7 @@ func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[
 func (p *Panel[U]) ActivityLogExport[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogExport")
 	if p.engine.activity.page == nil || ability == nil {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogExport needs ActivityLogPage and an export ability"))
+		p.engine.checks.problem(fmt.Errorf("ActivityLogExport needs ActivityLogPage and an export ability: add ActivityLogPage, and name who may export"))
 	}
 	p.engine.activity.export = users.NamedOf(ability)
 	return p
@@ -275,7 +275,7 @@ func (p *Panel[U]) ActivityLogExport[A ~func() auth.Ability[U]](ability A) *Pane
 func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
 	p.engine.checks.sets("ActivityLogRetention")
 	if p.engine.activity.log == nil || age <= 0 {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration"))
+		p.engine.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration: add ActivityLog, and keep its entries for some time"))
 	}
 	p.engine.activity.retention = age
 	return p

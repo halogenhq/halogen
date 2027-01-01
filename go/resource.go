@@ -1362,9 +1362,9 @@ func filterFormProblems(filter bind.Filter, user reflect.Type) []error {
 	for _, input := range filter.Inputs {
 		switch {
 		case input.Unique:
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the unique rule of %s, which needs a table", owner, input.Field.Column)))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the unique rule of %s, which needs a table: remove the rule", owner, input.Field.Column)))
 		case input.StateUpdated != nil:
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, input.Field.Column)))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state, so remove it", owner, input.Field.Column)))
 		case upload.TakesUploads(input):
 			problems = append(problems, input.Site.At(fmt.Errorf("%s can't upload files, as %s does", owner, input.Field.Column)))
 		}

@@ -656,7 +656,7 @@ fn a_user_menu_action_added_twice_fails_the_boot() {
     assert_eq!(
         boot_report(&panel().user_menu_items(menu)),
         "the panel at `/admin` can't boot:
-- the user menu has the action `clear-my-drafts` twice
+- the user menu has the action `clear-my-drafts` twice: keep one
 - a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`"
     );
 }

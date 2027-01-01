@@ -354,7 +354,7 @@ final readonly class FieldProblems
         $others = $field->reads === [] ? [] : array_filter($form, DeclarationCheck::isNamed(...));
         foreach ($field->reads as $column) {
             if ($column->model() !== $model || ! array_any($others, fn (Field $other): bool => $other->name() === $column->name())) {
-                $this->check->problems[] = "{$at} has a rule that reads [{$column->name()}], and the form has no field of it.";
+                $this->check->problems[] = "{$at} has a rule that reads [{$column->name()}], and the form has no field of it. Add the field.";
             }
         }
         foreach ($field->lookups as $lookup) {

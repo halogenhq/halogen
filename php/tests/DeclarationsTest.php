@@ -145,14 +145,14 @@ it('lists every problem that the models show in PHP, with no query', function ()
     DB::enableQueryLog();
 
     expect(problems(fn (Declarations $declarations) => $declarations->check([new Faults\PostResource])))->toBe([
-        'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
+        'form(): TextInput [settings] takes text or a number, and the column holds JSON. Take another column, or cast it in the model.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/User`.',
         'form(): two fields write [title] on one page. Keep one, or hide one there.',
         'form(): a field writes [title], which counts the saves for the version check. Show it in the infolist or the table instead.',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
-        'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
-        'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+        'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks. Add the method.',
+        'table(): IconColumn [published_at] takes a boolean, and the column holds a date. Take another column, or cast it in the model.',
         "table(): TextColumn [comments.body] can't be sortable(), since comments() is a HasMany.",
         'table(): SelectFilter [title] needs a column that the model casts to a backed enum.',
         'table(): SelectFilter [title] has no options.',
@@ -168,10 +168,10 @@ it('lists every problem that the models show in PHP, with no query', function ()
 
 it('lists the columns that the tables lack too', function () {
     expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\PostResource])))->toBe([
-        'version(): [title] takes a number, and the column holds text.',
+        'version(): [title] takes a number, and the column holds text. Take another column, or cast it in the model.',
         'form(): TextInput [titel]: the table [posts] has no column [titel]. Did you mean [title]?',
-        'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
-        'form(): Toggle [title] takes a boolean, and the column holds text.',
+        'form(): TextInput [settings] takes text or a number, and the column holds JSON. Take another column, or cast it in the model.',
+        'form(): Toggle [title] takes a boolean, and the column holds text. Take another column, or cast it in the model.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/User`.',
         'form(): Select [author.nmae]: the table [users] has no column [nmae]. Did you mean [name]?',
@@ -181,10 +181,10 @@ it('lists the columns that the tables lack too', function () {
         'form(): a field writes [title], which counts the saves for the version check. Show it in the infolist or the table instead.',
         'table(): TextColumn [comments_count]: the table [posts] has no column [comments_count].',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
-        'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
-        'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+        'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks. Add the method.',
+        'table(): IconColumn [published_at] takes a boolean, and the column holds a date. Take another column, or cast it in the model.',
         "table(): TextColumn [comments.body] can't be sortable(), since comments() is a HasMany.",
-        'table(): TernaryFilter [title] takes a boolean, and the column holds text.',
+        'table(): TernaryFilter [title] takes a boolean, and the column holds text. Take another column, or cast it in the model.',
         'table(): SelectFilter [title] needs a column that the model casts to a backed enum.',
         'table(): SelectFilter [title] has no options.',
         'table(): SelectFilter [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
@@ -231,13 +231,13 @@ it('lists what contradicts in a list', function () {
     $of = Faults\ArchiveResource::class.'::';
     expect(array_map(fn (string $problem): string => str_replace($of, '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\ArchiveResource]))))->toBe([
         'autosave() needs a second at least.',
-        'table(): TextColumn [settings] takes text or a number or a boolean or a date, and the column holds JSON.',
-        'table(): TextColumn [title] takes JSON, and the column holds text.',
+        'table(): TextColumn [settings] takes text or a number or a boolean or a date, and the column holds JSON. Take another column, or cast it in the model.',
+        'table(): TextColumn [title] takes JSON, and the column holds text. Take another column, or cast it in the model.',
         'table(): TextColumn [title] has a sortableBy() or a searchableBy(), which only a computed column takes.',
         'table(): TextColumn [title] has openUrlInNewTab() without a URL: call urlUsing().',
         'table(): TextColumn [title]: description() [summary]: the table [posts] has no column [summary].',
-        'table(): TextColumn [author_sum_name] takes a number, and the column holds text.',
-        'table(): TextColumn [author_avg_password] takes a number, and the column holds text.',
+        'table(): TextColumn [author_sum_name] takes a number, and the column holds text. Take another column, or cast it in the model.',
+        'table(): TextColumn [author_avg_password] takes a number, and the column holds text. Take another column, or cast it in the model.',
         'table(): TextColumn [author_avg_password] would tell what User hides.',
         "table(): TextColumn [author_avg_password] can't be searchable(), since the database computes it.",
         "table(): TextColumn [byline] can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy().",
@@ -245,13 +245,13 @@ it('lists what contradicts in a list', function () {
         "table(): TextColumn [byline]: sortableBy() [comments.id] can't order the list, since comments() is a HasMany.",
         'table(): TextColumn [byline]: searchableBy() [author.password] would tell what User hides.',
         "table(): IconColumn [comments_exists] can't be sortable(), since it only tells whether there are related records. Sort by a count of them.",
-        'table(): ImageColumn [fee] takes text or JSON, and the column holds a number.',
+        'table(): ImageColumn [fee] takes text or JSON, and the column holds a number. Take another column, or cast it in the model.',
         'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the page says what they show.',
-        'table(): ImageColumn [id] takes JSON, and the column holds a number.',
+        'table(): ImageColumn [id] takes JSON, and the column holds a number. Take another column, or cast it in the model.',
         'table(): ImageColumn [id] has images with a text that are decorative() too. Keep one.',
         'table(): ImageColumn [id] has a size or a limit() under one.',
         'table(): ImageColumn [photos] loads images with URLs of their own, which no disk() holds: leave out disk(), visibility() and openable().',
-        'table(): DateFilter [title] takes a date, and the column holds text.',
+        'table(): DateFilter [title] takes a date, and the column holds text. Take another column, or cast it in the model.',
         'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [featured] keeps a column, so its queryUsing() never runs. Make it with query().',
@@ -358,8 +358,8 @@ it('reports a date format over what holds no moment, and a search of a list', fu
     };
 
     expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*::(?=table|infolist)/s', '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$meetups, $members]))))->toBe([
-        'infolist(): TextEntry [seats] takes a date, and the column holds a number.',
-        'table(): TextColumn [time_zone] takes a date, and the column holds text.',
+        'infolist(): TextEntry [seats] takes a date, and the column holds a number. Take another column, or cast it in the model.',
+        'table(): TextColumn [time_zone] takes a date, and the column holds text. Take another column, or cast it in the model.',
         "table(): ColorColumn [topics] can't be searchable(), since it holds a list, which the search finds no text in.",
         'table(): TextColumn [born_on] shows a date alone, which no time zone shifts: drop `timezone()`.',
     ]);
@@ -482,7 +482,7 @@ it('reports a model without a policy, and a policy that leaves out what the page
         }
     };
     $check = fn (): array => problems(fn (Declarations $declarations) => $declarations->check([$comments]));
-    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('Comment has no policy, so the panel lets nobody reach it.');
+    expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('Comment has no policy, so the panel lets nobody reach it. Write one with `php artisan make:policy`.');
 
     // Laravel doesn't ask `before()` for an ability that the policy lacks.
     Gate::policy(Comment::class, (new class
@@ -578,7 +578,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
     expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, 'form(): ') + 8), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$meetups]))))->toBe([
         "Select [format] offers [hybrid], which the model's cast can't hold.",
         'Select [time_zone] offers nothing: call `options()`.',
-        'Select [topics] takes text or a number, and the column holds JSON.',
+        'Select [topics] takes text or a number, and the column holds JSON. Take another column, or cast it in the model.',
         'Select [country] offers the codes of a standard: name those that it offers with `only()`, and drop `options()`, `optionGroups()` and what disables one or finds others.',
         'Select [seats] counts or moves the values that it chooses, and it chooses one: call `multiple()`.',
         "Select [seats] offers [many], which the model's cast can't hold.",
@@ -599,7 +599,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         'TimePicker [opens_at] steps by 60 minutes: take from 1 to 59.',
         'DateTimePicker [party_at] picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.',
         "TextInput [id] is a number, which `mask()` can't shape: use `moneyMask()`.",
-        "TextInput [id] has the currency [XXX], which isn't an ISO 4217 code.",
+        "TextInput [id] has the currency [XXX], which isn't an ISO 4217 code. Use its three letters, such as EUR.",
         'TextInput [id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
     ]);
 });
@@ -706,10 +706,10 @@ it('checks the fields that layouts hold, and the layouts', function () {
         'Tabs has a tab without a letter or a digit in its label: give it a `key()`.',
         'Tabs has two tabs with the key [text]: give one a `key()`.',
         'Tabs opens at the tab 4, and has 3: give `activeTab()` a position from 1.',
-        'Tab asks for the ability [proofread], which PostPolicy lacks.',
+        'Tab asks for the ability [proofread], which PostPolicy lacks. Add the method.',
         'Wizard has no step.',
         'The image [/rule.png] has a width below 0.',
-        'the conditions that hide or disable [status] and [fee] and [featured] read these fields themselves, so the form never settles which of them it submits.',
+        'the conditions that hide or disable [status] and [fee] and [featured] read these fields themselves, so the form never settles which of them it submits. Remove one of the conditions.',
     ]);
 });
 
@@ -741,7 +741,7 @@ it('checks the buttons that save a form', function () {
 
     expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, '(): ') + 4), $problems))->toBe([
         'two save buttons are [publish]. Give each a name of its own.',
-        'the save button [publish] asks for the ability [proofread], which PostPolicy lacks.',
+        'the save button [publish] asks for the ability [proofread], which PostPolicy lacks. Add the method.',
         'the save button [save] sets nothing, as the form\'s own save does. Give it a field with set().',
         'the save button [rename] sets [title], which no page of the form writes.',
         'the save button [rename] sets [fee], which the form has no field for. Add one: Hidden::make() shows nothing.',
@@ -810,9 +810,9 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [assign] AssignInput takes the ticked rows as $token, which needs to be an array.',
         'table() recordActions: [assign] [token] takes the ticked rows: remove its field from the modal.',
         'table() recordActions: [assign] AssignInput takes a $author_id, and the form has no field of it. Let it be null, or give it a default.',
-        'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
+        'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it. Add the field.',
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
-        'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one. Drop its record, or ask for another ability.',
         "table() recordActions: [export] runs on the queue, after the request: it can't download a file, take an upload, change its row at once or be undoable().",
         "table() recordActions: [export] can't be atomic(): it runs once.",
         "table() recordActions: [recall] runs on the queue, after the request: it can't download a file, take an upload, change its row at once or be undoable().",
@@ -829,8 +829,8 @@ it('lists what keeps an action from its place or from a run', function () {
         'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
         'indexHeaderActions(): [sync-feed] has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().',
         'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
-        'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one.',
-        'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks.',
+        'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one. Drop its record, or ask for another ability.',
+        'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks. Add the method.',
         "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
         "the list's [retitle] binds mod+shift+p, which runs [publish]. Give it another key.",
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
@@ -878,10 +878,10 @@ it('lists what keeps an action from a form, and a form from a modal', function (
         "form(): [delete] can't run there: it runs on one record, so place it on the rows, or in the header of a record's page.",
         'form(): two actions are [praise]. Give one a name() of its own.',
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
-        'table() recordActions: [plan]: Section runs on no record, and Halogen\Tests\Fixtures\Agenda\TalkPolicy::pay() takes one.',
+        'table() recordActions: [plan]: Section runs on no record, and Halogen\Tests\Fixtures\Agenda\TalkPolicy::pay() takes one. Drop its record, or ask for another ability.',
         'table() recordActions: [plan]: Tabs has no tab.',
         "table() recordActions: [plan]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
-        'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits.',
+        'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits. Remove one of the conditions.',
     ]);
 });
 
@@ -996,7 +996,7 @@ it('reports what the items of a list cannot hold', function () {
         "Repeater [speakers]: TextInput [title] names a column of Festival, and the item is of Speaker: take it from the closure's argument.",
         'Repeater [speakers]: TextInput [topic] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'Repeater [speakers]: TextInput [email] is never shown again, so the next save would lose it: keep it on the record.',
-        'Repeater [speakers]: TextInput [name] asks for the ability [sing], which FestivalPolicy lacks.',
+        'Repeater [speakers]: TextInput [name] asks for the ability [sing], which FestivalPolicy lacks. Add the method.',
         'Repeater [speakers]: [title] has no parameter of the constructor of Speaker.',
         'Builder [sections] [story]: Select [band_id]: the panel has no resource of Post, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/Post`.',
         'Builder [sections] [story]: Repeater [slots] writes related records, and an item in a column has none.',
@@ -1004,10 +1004,10 @@ it('reports what the items of a list cannot hold', function () {
         'Repeater [slots]: TextInput [festival_id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
         'Repeater [slots]: Repeater [cues]: the panel has no resource of Cue, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Festival/Cue`.',
         'Repeater [slots]: an item writes [festival_id], which the relation sets. Remove the field.',
-        'Repeater [slots]: orderColumn() [title] takes a number, and the column holds text.',
+        'Repeater [slots]: orderColumn() [title] takes a number, and the column holds text. Take another column, or cast it in the model.',
         "Repeater [bands.name]: the rows of bands() are of Appearance, and the repeater reads Pivot. Name it with the relation's `using()`.",
         'RichEditor [programme] [faulty]: FaultyBlock takes a $size, and the form has no field of it. Let it be null, or give it a default.',
-        'RichEditor [programme] [faulty]: FileUpload [photo] asks the server as the user fills it in, and the form of a block has only its own values.',
+        'RichEditor [programme] [faulty]: FileUpload [photo] asks the server as the user fills it in, and the form of a block has only its own values. Remove it.',
         "[title] is `distinct()` among the items of a list, and it's in none.",
     ]);
 });
@@ -1051,7 +1051,7 @@ it('reports what a layout over one related record cannot hold', function () {
         "Related record [hall]: Select [band_id] offers records of Band, which the form doesn't edit: drop `ignoreRecord()`.",
         'Related record [hall]: TextInput [email] takes the current password without masking it: call `password()` too.',
         'Related record [hall]: TextInput [email] asks for the current password, which only the form itself does.',
-        'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks.',
+        'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks. Add the method.',
         'Related record [hall]: Related record [band] edits the related record, and a field writes [band_id], which relates another. Keep one of the two.',
         'Related record [hall]: [name] is `distinct()` among the items of a list, and one record is none.',
         'Related record [hall] may be hidden on the create page, and [hall_id] takes no null.',
@@ -1113,8 +1113,8 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'infolist() holds a field, which only a form fills in. Show the value with an entry.',
         "infolist(): Section has actions that an infolist shows nowhere. A section's headerActions() alone show there.",
         'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',
-        'infolist(): TextEntry [title] asks for the ability [proofread], which PostPolicy lacks.',
-        'infolist(): KeyValueEntry [status] takes JSON, and the column holds text.',
+        'infolist(): TextEntry [title] asks for the ability [proofread], which PostPolicy lacks. Add the method.',
+        'infolist(): KeyValueEntry [status] takes JSON, and the column holds text. Take another column, or cast it in the model.',
         'infolist(): TextEntry [author__name] shows images of a private disk, whose links go to those who may view the record that holds them: show a column of the record itself.',
         'infolist(): TextEntry [body] has customBlocks(), or a disk of attached images, without html(), which shows them.',
         'infolist(): RepeatableEntry [comments] shows the columns of its items alone: take the relations and the repeated entries out of its schema().',
@@ -1124,7 +1124,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'infolist(): two entries give [title] values of their own. Name one of them otherwise.',
         "infolist(): the fee entry shows Halogen\\Tests\\Fixtures\\Desk\\Retitle, which runs only where the table's recordActions() or viewHeaderActions() place it: add it to one of them.",
         'infolist(): Section: [read] has no URL: name it with url() or urlUsing().',
-        'table() recordActions: [settle]: content(): TextEntry [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        'table() recordActions: [settle]: content(): TextEntry [fee] runs on no record, and PostPolicy::viewFee() takes one. Drop its record, or ask for another ability.',
         "table() recordActions: [settle]: content(): TextEntry [comments_count] shows in a modal, which reads the record's own columns at once: leave out relations, aggregates, actions and lazy() sections.",
     ]);
 });

@@ -75,7 +75,7 @@ final readonly class TableProblems
         foreach ($table->defaultSort as $level) {
             if ($level->column === null) {
                 if ($table->pagination->isByCursor()) {
-                    $this->check->problems[] = "{$at}: defaultSort() [{$level->name}] can't order a list that pages by cursor, which orders by its columns.";
+                    $this->check->problems[] = "{$at}: defaultSort() [{$level->name}] can't order a list that pages by cursor, which orders by its columns. Sort by a column, or number the pages.";
                 } elseif (in_array($level->name, $names, true)) {
                     $this->check->problems[] = "{$at}: defaultSort() [{$level->name}] has the name of a column.";
                 }

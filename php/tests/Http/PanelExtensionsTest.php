@@ -127,7 +127,7 @@ it('reports a component that the panel can\'t render', function () {
 
     expect(RenderHooks::problems($panel, new AssetModules($panel)))->toBe([
         "renderHooks(): [Clock] at [bodyEnd] is a component that no module of assetModules() lists: register it in one, and name it in the module's components().",
-        'renderHooks(): [Clock] at [bodyEnd] asks for the ability [see-clock], which no gate has.',
+        'renderHooks(): [Clock] at [bodyEnd] asks for the ability [see-clock], which no gate has. Define it with `Gate::define()`.',
         "renderHooks(): [Clock] at [bodyEnd] has props that JSON can't hold: Inf and NaN cannot be JSON encoded.",
     ]);
 });

@@ -44,7 +44,7 @@ impl TableSpec {
                 default_tab: self.default_tab.map(|name| {
                     assert!(
                         self.tabs.iter().any(|tab| tab.name() == name),
-                        "the table's `default_tab` names `{name}`, which isn't one of its tabs"
+                        "the table's `default_tab` names `{name}`, which isn't one of its tabs: name one of them"
                     );
                     name.to_owned()
                 }),
@@ -193,7 +193,8 @@ pub(crate) fn action_problems(owner: &str, table: &schema::Table, headers: &Page
             && !has(&table.record_actions, action)
         {
             problems.push(format!(
-                "{owner}'s `{}` column runs `{action}` on a click, which isn't among its `record_actions`",
+                "{owner}'s `{}` column runs `{action}` on a click, which isn't among its `record_actions`: \
+                 add it there too",
                 column.name
             ));
         }
@@ -202,7 +203,7 @@ pub(crate) fn action_problems(owner: &str, table: &schema::Table, headers: &Page
         if !has(&headers.index, action) {
             problems.push(format!(
                 "{owner}'s table offers `{action}` in its empty state, which isn't among its \
-                 `index_header_actions`"
+                 `index_header_actions`: add it there too"
             ));
         }
     }

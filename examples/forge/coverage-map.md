@@ -158,7 +158,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | Pruning on the schedule, one run at a time, and an export's retention | Abandoned uploads leave the disk after a day. The subscribers' workbooks leave it after two, and their old link says that it expired. An import that still runs keeps the record of its rows. | [Run workers, scheduling and pruning](../../docs/production/queues-and-files.md) |
 | The benchmark | The audience desk's list will pass a million readers, so a run before and after a change shows what costs it a query or a heavier page. | [Where a panel spends its time](../../docs/production/performance.md#where-the-time-goes) |
 | A generated resource over the magazine's tables | A resource generated for the venues or the meetups starts with the length checks, checkboxes and editor that the hand-written ones have. | [Define and register a resource](../../docs/resources/index.md) |
-| The boot's checks in a test | `cargo test` and `go test` check every resource, page and relationship before a deploy boots them. | [Diagnose a failed boot](../../docs/reference/error-messages.rust.md) |
+| The boot's checks in a test | `cargo test` and `go test` check every resource, page and relationship before a deploy boots them. | [Diagnose a failed boot](../../docs/reference/error-messages.md) |
 
 ## Resources
 

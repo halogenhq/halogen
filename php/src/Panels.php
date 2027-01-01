@@ -17,7 +17,7 @@ final class Panels
     public function add(PanelDefinition $panel): void
     {
         if (isset($this->panels[$panel->id])) {
-            throw new LogicException("Two panels have the ID [{$panel->id}].");
+            throw new LogicException("Two panels have the ID [{$panel->id}]. Give each its own in `Panel::make()`.");
         }
         $other = array_find($this->panels, fn (PanelDefinition $other): bool => $other->address() === $panel->address());
         if ($other !== null) {

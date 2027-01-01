@@ -180,7 +180,8 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     }
                     if field.is_unique() && !field.has_unique_in() && unique_rule(field.name()).is_none() {
                         problems.push(::halogen::macro_support::field_problem(field, ::std::format!(
-                            "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type",
+                            "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type, so check \
+                             it with a rule of your own",
                             ::core::stringify!(#resource),
                             field.name(),
                         )));

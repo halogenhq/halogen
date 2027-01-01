@@ -209,7 +209,7 @@ impl Translator {
                 .collect();
             if !unknown.is_empty() {
                 return Err(format!(
-                    "the `{tag}` translations name messages that Halogen doesn't have: {}",
+                    "the `{tag}` translations name messages that Halogen doesn't have, so correct or remove them: {}",
                     unknown.join(", "),
                 ));
             }
@@ -842,7 +842,7 @@ pub(crate) mod tests {
     fn rejects_a_misspelt_key() {
         assert_eq!(
             Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo" }"#),
-            Err("the `vi` translations name messages that Halogen doesn't have: `resources.creatd`".to_owned())
+            Err("the `vi` translations name messages that Halogen doesn't have, so correct or remove them: `resources.creatd`".to_owned())
         );
     }
 

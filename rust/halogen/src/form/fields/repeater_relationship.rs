@@ -486,7 +486,8 @@ impl HasMany {
             .filter(|(_, hook)| hook.user != TypeId::of::<U>())
             .map(|(moment, hook)| {
                 format!(
-                    "the `{path}` repeater's `{}` takes a `{}`, but the panel's user is a `{}`",
+                    "the `{path}` repeater's `{}` takes a `{}`, but the panel's user is a `{}`: take the \
+                     panel's user",
                     moment.setter(),
                     hook.user_type,
                     type_name::<U>(),

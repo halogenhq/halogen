@@ -1658,7 +1658,7 @@ final class Panel
         }
 
         if ($this->rendersOnServer && $this->hasUi && $this->renderer?->bundle()->serverModule === null) {
-            throw new LogicException("The [{$this->id}] panel's renderer has no module that ssr() renders its pages with.");
+            throw new LogicException("The [{$this->id}] panel's renderer has no module that ssr() renders its pages with. Remove ssr(), or choose a renderer that draws on the server.");
         }
 
         return new PanelDefinition(

@@ -79,7 +79,7 @@ func (t *Translator) Add(locale string, catalog []byte) error {
 			}
 		}
 		if len(unknown) > 0 {
-			return fmt.Errorf("the %s translations name messages that Halogen doesn't have: %s", tag, strings.Join(unknown, ", "))
+			return fmt.Errorf("the %s translations name messages that Halogen doesn't have, so correct or remove them: %s", tag, strings.Join(unknown, ", "))
 		}
 	}
 	if found, ok := t.find(tag); ok {
