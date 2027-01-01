@@ -181,6 +181,10 @@ it("loads a plugin's module with the pages that show it, at its content's URL", 
     expect(((array) json_decode($map[1] ?? '', true))['imports'] ?? [])->toHaveKey('http://localhost/vendor/redirects/assets/shared.js', $url('assets/shared.js'));
 });
 
+it("serves a plugin's WebAssembly as what the browser compiles while it loads", function () {
+    get('/vendor/redirects/reader.wasm')->assertOk()->assertHeader('Content-Type', 'application/wasm')->assertContent("\0asm\1\0\0\0");
+});
+
 it("links the themes, then the plugins' stylesheets, then the panel's own", function () {
     actingAs(user('admin'));
     preg_match_all('~halogen-plain/app\.css|soft/theme\.css|redirects\.css|halogen-module-stylesheets|build/print\.css~', strstr((string) get('/workshop/website/check-link')->assertOk()->getContent(), '<style', true) ?: '', $order);
