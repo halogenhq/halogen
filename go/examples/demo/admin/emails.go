@@ -89,8 +89,6 @@ func AskToConfirm(ctx context.Context, publicationID int64, readers ...models.Su
 func emailsPlugin() *emailtexts.Plugin[models.User] {
 	return emailtexts.New[models.User]().
 		Emails(confirmationText).
-		Locale("en", "English").
-		Locale("vi", "Tiếng Việt").
 		TenantTexts().
 		NavigationGroup(deskAudience)
 }

@@ -20,7 +20,7 @@
                             },
                             {
                                 "locale": "vi",
-                                "language": "Tiếng Việt",
+                                "language": "Vietnamese",
                                 "subject": "Xác nhận đăng ký bản tin {{ publication }}",
                                 "state": "default",
                                 "$etc": true

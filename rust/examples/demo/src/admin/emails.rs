@@ -26,8 +26,6 @@ impl EmailTextsUser for User {
 pub fn emails() -> EmailTexts<User> {
     EmailTexts::default()
         .email::<ConfirmSubscription>()
-        .locale("en", "English")
-        .locale("vi", "Tiếng Việt")
         .tenant_texts()
         .navigation_group(Desk::Audience)
 }

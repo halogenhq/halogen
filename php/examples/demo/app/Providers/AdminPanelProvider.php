@@ -216,7 +216,7 @@ final class AdminPanelProvider extends PanelProvider
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
                 // The community team words the email that confirms a reader's address, for each title.
-                EmailTexts::make()->locale('en', 'English')->locale('vi', 'Tiếng Việt')->tenantTexts()->navigationGroup(Desk::Audience->name),
+                EmailTexts::make()->tenantTexts()->navigationGroup(Desk::Audience->name),
                 Maps::make(),
                 // The QR code on a meetup's page.
                 Barcodes::make(),
