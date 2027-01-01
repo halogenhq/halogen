@@ -34,4 +34,4 @@ This plugin is developed in [`plugins/barcodes`](https://github.com/halogenhq/ha
 
 ## License
 
-[MIT](LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), and the camera reads them with [barcode-detector](https://github.com/Sec-ant/barcode-detector) and [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), all under the MIT license, over [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), under Apache 2.0. Each package carries the licenses in `dist/licenses.md` and `dist/zxing-cpp-license.txt`.
+[MIT](LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), and the camera reads them with [barcode-detector](https://github.com/Sec-ant/barcode-detector) and [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), all under the MIT license, over [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), under Apache 2.0. Each package carries the licenses in `dist/licenses.md`, `dist/bwip-js-licenses.txt` and `dist/zxing-cpp-license.txt`.
