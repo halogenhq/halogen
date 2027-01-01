@@ -221,7 +221,7 @@ final readonly class ActionQueue
             $run->origin->panel,
             is_int($tenant) || is_string($tenant) ? $tenant : null,
             $resource instanceof PageResource ? null : ManagedResource::classOf($resource),
-            $resource instanceof PageResource && ! $resource->isPanelsOwn() ? $resource->page::class : null,
+            $resource instanceof PageResource ? $resource->page::class : null,
             $action->name,
             $run->label,
             $run->origin->user,

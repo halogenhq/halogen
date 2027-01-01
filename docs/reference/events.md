@@ -461,6 +461,8 @@ A [queued action](../actions/queued-actions.md) goes on after the page is back, 
 
 An action that is cancelled before its first job, or whose user lost access while it waited, sends `QueuedActionEnded` alone. One that is refused because it [runs already](../actions/queued-actions.md#without-overlapping) sends neither.
 
+If the user is deleted before the action has ended, no `QueuedActionEnded` follows. If you keep a list of past runs, treat one that started long ago and has no end as stopped.
+
 Both events hold the same fields, and the second adds how the action ended:
 
 | :rust[Field]:go[Field]:php[Property] | Holds |
@@ -468,7 +470,7 @@ Both events hold the same fields, and the second adds how the action ended:
 | :rust[`run`]:go[`Run`]:php[`run`] | The ID of the run, the same in both events. It is a ULID, so it also tells you when the user started the action. |
 | :rust[`panel`]:go[`Panel`]:php[`panel`] | The panel's :rust[path]:go[path]:php[ID]. |
 | :rust[`tenant`]:go[`Tenant`]:php[`tenant`] | :rust[The tenant, such as `Store:3`, or `None`.]:go[The tenant, such as `Store:3`, or an empty string.]:php[The tenant's key, or `null`.] |
-| :rust[`resource`]:go[`Resource`]:php[`resource`] | :rust[The resource's slug, or `None` for an action of a page.]:go[The resource's slug, or an empty string for an action of a page.]:php[The resource's class, or `null` for an action of a page or the user menu.] |
+| :rust[`resource`]:go[`Resource`]:php[`resource`] | :rust[The resource's slug, or `None` for an action of a page.]:go[The resource's slug, or an empty string for an action of a page.]:php[The resource's class, or `null` for an action of a page.] |
 | :rust[`page`]:go[`Page`]:php[`page`] | The page's :rust[slug]:go[slug]:php[class], for an action of a page. |
 | :rust[`action`, `label`]:go[`Action`, `Label`]:php[`action`, `label`] | The action's name, and the label that the user saw. |
 | :rust[`actor`]:go[`Actor`]:php[`actor`] | The key of the user who ran it. |

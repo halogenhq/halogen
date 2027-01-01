@@ -13,7 +13,7 @@ final readonly class QueuedActionStarted
     /**
      * @param  string  $run  A ULID, which the run's `QueuedActionEnded` holds too.
      * @param  int|string|null  $tenant  The key of the one that the action runs under.
-     * @param  class-string<Resource<*>>|null  $resource  Null for an action of a page or of the user menu.
+     * @param  class-string<Resource<*>>|null  $resource  Null for an action of a page.
      * @param  class-string<PanelPage>|null  $page
      * @param  int  $records  How many it runs on, and 0 for an action on no record.
      */
