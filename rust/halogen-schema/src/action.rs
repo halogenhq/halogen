@@ -71,7 +71,8 @@ pub struct Action {
     #[serde(default, skip_serializing_if = "is_false")]
     pub mark_as_unread: bool,
     /// The endpoint that a notification's action posts to, which runs a record action there under its
-    /// authorization and rate limit, instead of opening a URL.
+    /// authorization and rate limit, or fetches the file that a queued run made, instead of opening a
+    /// URL.
     pub run_url: Option<String>,
     /// Whether a notification's action closes the toast once the user picks it.
     #[serde(default, skip_serializing_if = "is_false")]

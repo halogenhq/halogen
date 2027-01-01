@@ -1509,6 +1509,11 @@ export interface Flash {
      */
     conflict?: Conflict;
     /**
+     * The file that an action's run made, which the page opens over itself when it names a
+     * `viewer` and downloads otherwise.
+     */
+    file?: FileDetails;
+    /**
      * The drawings of the icons that the toasts name.
      */
     iconNodes?: IconNodes;
@@ -12094,7 +12099,8 @@ export interface Action {
     resourceAction?: boolean;
     /**
      * The endpoint that a notification's action posts to, which runs a record action there under its
-     * authorization and rate limit, instead of opening a URL.
+     * authorization and rate limit, or fetches the file that a queued run made, instead of opening a
+     * URL.
      */
     runUrl?: string;
     /**
