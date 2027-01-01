@@ -18,6 +18,7 @@ import {
     searchDebounce,
     searchPlaceholder,
     headingsSort,
+    showsDays,
     showsCards,
     type Selection,
 } from '@halogenhq/core/table';
@@ -181,19 +182,18 @@ export function ListToolbar({
     const live = !embedded ? resource.table.live : undefined;
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     // The Display button holds the sort, the group and the columns.
-    // A calendar has its own order, and shows no column.
-    const inCalendar = query.layout === 'calendar';
+    const inDays = showsDays(query.layout);
     // A board's cards show the columns with a place on them, but for the one that its columns say.
     const board = query.layout === 'board' ? resource.table.board : undefined;
     const managesColumns =
-        !inCalendar &&
+        !inDays &&
         resource.table.columns.some(
             (column) => column.toggleable && (!board || (!!column.card && column.name !== board.column)),
         );
-    const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar);
+    const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar ?? resource.table.planner);
     const displaysMore =
         (!query.layout && !!resource.table.groups?.length) || managesColumns || (narrow && !!viewsMenu);
-    const sorts = !inCalendar && shownColumns.some((column) => column.sortable);
+    const sorts = !inDays && shownColumns.some((column) => column.sortable);
     const promoted = promotedFilters(resource.table);
     const promotedBelow = promoted.length > PROMOTED_BESIDE_SEARCH;
     const promotedButtons = filters && promoted.length > 0 && (

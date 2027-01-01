@@ -4,6 +4,7 @@ import type {
     BulkActionNames,
     FilterForm,
     FilterIndicator,
+    PlannerRow,
     RecordAbilities,
     RecordActionState,
     RecordActionStates,
@@ -85,6 +86,7 @@ export type DataTableProps = {
     query: TableQuery;
     groups?: RecordGroup[] | null;
     boardColumns?: BoardColumnRecords[] | null;
+    plannerRows?: PlannerRow[] | null;
     recordParents?: RecordParents | null;
     summaries?: FooterSummaries | null;
     filterForms?: Record<string, FilterForm> | null;

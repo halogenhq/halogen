@@ -15,6 +15,7 @@ export const chunks = {
     chartDrawing: () => import('@/components/widgets/chart-drawing'),
     tableWidget: () => import('@/components/widgets/table'),
     tableCalendar: () => import('@/components/table/data-table-calendar'),
+    tablePlanner: () => import('@/components/table/data-table-planner'),
     screenTable: () => import('@/components/screens/screen-table'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number'),
