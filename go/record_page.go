@@ -171,20 +171,9 @@ func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(ctx context.Context, use
 // The ability over the request's user and a record that the engine holds, after the panel's grants under the name that
 // it declares, and the same as the panel lists it.
 func onHeldRecord[M any, U auth.Authenticatable, A ~func(record *M) auth.Ability[U]](ability A) (func(ctx context.Context, record any) error, *users.Named) {
-	if ability == nil {
-		return func(context.Context, any) error { return auth.Allow(false) }, users.Missing()
-	}
-	declared := users.DeclarationOf(ability)
-	named := users.NamedRecord("", declared)
-	if declared != nil {
-		named.Name = declared.Name
-	}
+	check, named := users.RecordOf(ability)
 
-	return func(ctx context.Context, record any) error {
-		user := auth.User[U](ctx)
-
-		return users.Granted(ctx, users.Held(user), named.Name, true, func() error { return ability(rows.As[M](record))(ctx, user) })
-	}, named
+	return func(ctx context.Context, record any) error { return check(ctx, rows.As[M](record)) }, named
 }
 
 func recordOnPage(ctx context.Context) any {

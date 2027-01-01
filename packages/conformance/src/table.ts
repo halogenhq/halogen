@@ -1053,7 +1053,7 @@ export function runTable({ mount }: TableOptions): void {
                 await scene.clear();
                 await calendar('agenda', 1100, colored);
                 await find({ text: 'Async Rust' });
-                expect([colorOf('Async Rust'), colorOf('WebAssembly')]).toEqual([['warning'], []]);
+                expect([colorOf('Async Rust'), colorOf('WebAssembly')]).toEqual([['warning'], ['primary']]);
                 await scene.clear();
                 await calendar('month', 366, colored);
                 await get('link', 'Show December 30, 2026: Async Rust, WebAssembly');

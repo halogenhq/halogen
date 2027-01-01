@@ -2,12 +2,33 @@ use serde_json::{Map, Value};
 
 use super::RecordOptions;
 use crate::form::options::{icon_labels, item_option_labels};
-use crate::form::{Field, FieldAccess, item_search_result_labels, search_result_labels};
+use crate::form::{Field, FieldAccess, adds_choices, item_search_result_labels, search_result_labels, with_new_items};
 use crate::panel::AnyPanel;
 use crate::schema::{self, Operation};
 use crate::{PanelUser, Resource};
 
 pub(crate) async fn option_labels<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: Option<&U>,
+    resource: &dyn Resource<U>,
+    record: &Value,
+    operation: Operation,
+) -> laravel::Result<Map<String, Value>> {
+    let (Some(user), Some(values), Operation::Edit) = (user, record.as_object(), operation) else {
+        return labels_of(panel, user, resource, record, operation).await;
+    };
+    // The record has no value of a list that the user may not see.
+    let mut lists = resource.schema().form_fields();
+    lists.retain(|field| values.contains_key(field.name()));
+    if !adds_choices(lists.iter().copied()) {
+        return labels_of(panel, Some(user), resource, record, operation).await;
+    }
+    let access = resource.schema().form_access(user).await?;
+    let record = Value::Object(with_new_items(lists, operation, &access, values.clone()));
+    labels_of(panel, Some(user), resource, &record, operation).await
+}
+
+async fn labels_of<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
     resource: &dyn Resource<U>,
@@ -93,8 +114,9 @@ pub(crate) async fn default_labels<U: PanelUser>(
     access: &FieldAccess,
 ) -> laravel::Result<Map<String, Value>> {
     let fields = resource.schema().form_fields();
-    let start = Value::Object(starting_values(fields, Operation::Create, access));
-    option_labels(panel, Some(user), resource, &start, Operation::Create).await
+    let start = starting_values(fields.iter().copied(), Operation::Create, access);
+    let start = Value::Object(with_new_items(fields, Operation::Create, access, start));
+    labels_of(panel, Some(user), resource, &start, Operation::Create).await
 }
 
 /// What `fields` start with on the page of `operation` for the user of `access`.

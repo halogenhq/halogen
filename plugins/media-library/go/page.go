@@ -378,6 +378,7 @@ type EditMedia[U MediaUser] struct{ hasTexts bool }
 func (a EditMedia[U]) Definition(d *action.Definition[MediaFile, EditMediaInput]) *action.Definition[MediaFile, EditMediaInput] {
 	return d.Label("Edit").
 		Icon(schema.IconPencil).
+		ModalSubmitActionLabel("Save changes").
 		Schema(func(in *EditMediaInput) []form.Component {
 			fields := []form.Component{form.NewTextInput(&in.Name).Label("Name").Required().MaxLength(longestName)}
 			if a.hasTexts {
@@ -492,6 +493,9 @@ func mediaResource[U MediaUser](p *Plugin[U]) *halogen.StoreResource[MediaFile, 
 		Form(func(*MediaFile) *form.Form { return form.New() }).
 		Table(func(f *MediaFile) *table.Table {
 			media := mediaTable[U](f)
+			if len(p.properties) > 0 {
+				media.SearchPlaceholder("Search names and texts")
+			}
 			if (mediaTexts{properties: p.properties}).alternativeText() != nil {
 				media.Filters(table.NewTernaryFilter(&f.HasAlternativeText).
 					Label("Alternative text").TrueLabel("With alternative text").FalseLabel("Without alternative text"))

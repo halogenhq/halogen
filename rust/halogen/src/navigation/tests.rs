@@ -279,26 +279,34 @@ fn sorted_items_come_first_lowest_first() {
 
 #[test]
 fn the_sidebar_collapses_to_its_icons_unless_set() {
-    let collapsed = Sidebar::new().width("18rem").collapsed_width("4rem").to_schema(true);
+    let collapsed = Sidebar::new()
+        .width("18rem")
+        .collapsed_width("4rem")
+        .to_schema(Some(true));
     assert_eq!(collapsed.collapsible, SidebarCollapsible::Icon);
     assert_eq!(
         (collapsed.width.as_deref(), collapsed.collapsed_width.as_deref()),
         (Some("18rem"), Some("4rem"))
     );
-    assert!(collapsed.is_collapsed);
+    assert_eq!(collapsed.is_collapsed, Some(true));
+    assert_eq!(Sidebar::new().to_schema(Some(false)).is_collapsed, Some(false));
+    assert_eq!(Sidebar::new().to_schema(None).is_collapsed, None);
     assert_eq!(
-        Sidebar::new().fully_collapsible().to_schema(false).collapsible,
+        Sidebar::new().fully_collapsible().to_schema(None).collapsible,
         SidebarCollapsible::Offcanvas
     );
-    let fixed = Sidebar::new().without_collapsing().to_schema(true);
-    assert!(!fixed.is_collapsed, "a sidebar that never collapses ignores the cookie");
+    let fixed = Sidebar::new().without_collapsing().to_schema(Some(true));
+    assert!(
+        fixed.is_collapsed.is_none(),
+        "a sidebar that never collapses ignores the cookie"
+    );
 }
 
 #[test]
 fn the_sidebar_opens_over_the_page_below_the_renderers_breakpoint_unless_set() {
-    assert_eq!(Sidebar::new().to_schema(false).breakpoint, None);
+    assert_eq!(Sidebar::new().to_schema(None).breakpoint, None);
     assert_eq!(
-        Sidebar::new().breakpoint(ScreenSize::Md).to_schema(false).breakpoint,
+        Sidebar::new().breakpoint(ScreenSize::Md).to_schema(None).breakpoint,
         Some(ScreenSize::Md)
     );
 }

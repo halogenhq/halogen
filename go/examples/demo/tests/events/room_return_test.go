@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -23,13 +24,16 @@ import (
 // case covers what the page shows and who clears the signature, and the
 // module's own tests the rest of it.
 
-// held returns a meetup that began hours ago, at a venue.
+// held returns a meetup that began hours ago, at a venue, on the quarter hour
+// that venues book by.
 func held(t *testing.T, client *laraveltest.Client, hours int, changes ...func(*models.Meetup)) *models.Meetup {
 	t.Helper()
 	loft := room(t, client, "The loft", 40)
 	meetup := night(t, client, "Rust night", map[string]string{})
 	meetup.VenueID = &loft.ID
-	meetup.StartsAt = time.Now().Add(-time.Duration(hours) * time.Hour)
+	meetup.StartsAt = time.Now().UTC().Add(-time.Duration(hours) * time.Hour).Truncate(15 * time.Minute)
+	meetup.EndsAt = new(meetup.StartsAt.Add(2 * time.Hour))
+	meetup.Languages = db.NewJSON([]string{"vi"})
 	for _, change := range changes {
 		change(meetup)
 	}
@@ -117,4 +121,27 @@ func TestASignatureBelongsToOneEvening(t *testing.T) {
 		t.Error("the deleted meetup left its signature")
 	}
 	client.Disk("local").AssertMissing(signed.Path)
+}
+
+// A persona's role only narrows what the policy allows, so the editors clear
+// a signature until the editor-in-chief takes that from them.
+func TestARoleWithoutTheAbilityClearsNoSignature(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	meetup := held(t, client, 4)
+	handBack(tests.As(t, client, models.RoleModerator), meetup).AssertFound()
+	editor := tests.As(t, client, models.RoleEditor)
+	clearable := func() any {
+		return editor.Get("/admin/forge/meetups/" + itoa(meetup.ID) + "/edit").AssertOK().Prop[map[string]any]("record.room_return")["clearable"]
+	}
+
+	if got := clearable(); got != true {
+		t.Errorf("an editor may clear the signature: %v", got)
+	}
+	if err := admin.PersonasOf(ctx).Narrow(ctx, models.RoleEditor, "MeetupPolicy::clear_room_return"); err != nil {
+		t.Fatal(err)
+	}
+	if got := clearable(); got != false {
+		t.Errorf("an editor whose role lacks the ability may clear the signature: %v", got)
+	}
 }

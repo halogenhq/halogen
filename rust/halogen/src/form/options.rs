@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use laravel::http::Request;
@@ -7,8 +8,8 @@ use serde_json::{Map, Value};
 
 use crate::form::fields::repeater::item_key;
 use crate::form::{
-    Field, FieldAccess, FormSpec, Items, SelectModals, item_form_fields, item_search_result_labels, located,
-    search_result_labels, search_results, shown_item_fields,
+    Field, FieldAccess, FormSpec, Items, SelectModals, adds_choices, item_form_fields, item_search_result_labels,
+    located, search_result_labels, search_results, shown_item_fields, with_new_items,
 };
 use crate::icon_nodes;
 use crate::model_type::ModelType;
@@ -285,6 +286,17 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
 ) -> laravel::Result<OptionLabels> {
     let mut labels = OptionLabels::default();
     let shown: Vec<&Field> = form.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+    let values = &if operation != Operation::View && adds_choices(shown.iter().copied()) {
+        let access = form.access(user).await?;
+        Cow::Owned(with_new_items(
+            shown.iter().copied(),
+            operation,
+            &access,
+            values.clone(),
+        ))
+    } else {
+        Cow::Borrowed(values)
+    };
     for field in &shown {
         let (Some(options), Some(value)) = (
             field.record_options_in(values),

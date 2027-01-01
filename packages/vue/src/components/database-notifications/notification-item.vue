@@ -45,7 +45,12 @@ const iconClass = computed(() =>
 </script>
 
 <template>
-    <li class="flex gap-3 border-b px-4 pt-3 pb-2">
+    <li class="relative flex gap-3 border-b px-4 pt-3 pb-2">
+        <span
+            v-if="!stored.readAt"
+            aria-hidden="true"
+            class="absolute start-1 top-4.5 size-2 rounded-full bg-primary forced-colors:bg-[CanvasText]"
+        />
         <Icon v-if="notification.icon" :name="notification.icon" aria-hidden="true" :class="iconClass" />
         <component :is="STATUS_ICONS[notification.status]" v-else aria-hidden="true" :class="iconClass" />
         <div class="min-w-0 flex-1">
@@ -56,12 +61,7 @@ const iconClass = computed(() =>
                     :class="cn('min-w-0 flex-1 text-sm wrap-anywhere', stored.readAt ? 'font-normal' : 'font-semibold')"
                 >
                     <span v-if="!stored.readAt" class="sr-only">{{ t('notifications.unread_label') }}{{ ' ' }}</span
-                    >{{ notification.title
-                    }}<span
-                        v-if="!stored.readAt"
-                        aria-hidden="true"
-                        class="ms-2 inline-block size-2 rounded-full bg-primary align-middle forced-colors:bg-[CanvasText]"
-                    />
+                    >{{ notification.title }}
                 </p>
                 <Tip v-if="date" :text="date.full">
                     <template #render="{ props, children }">

@@ -15,7 +15,6 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::auth::policy;
-use laravel::foundation::Providers;
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -598,7 +597,7 @@ impl halogen::ResourceHooks for ArchiveResource {
 fn with_archive() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<ArchiveResource>());
             providers.add(app::write::panel());
         })

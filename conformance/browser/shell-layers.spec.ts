@@ -127,8 +127,10 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
     // The Tags input, a toolbar of its chips, comes first in the form.
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
     await toolbar.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
     await page.mouse.wheel(0, 600);
-    // The wheel's scroll goes on after the call.
+    // The wheel's scroll starts and goes on after the call.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
     await expect(async () => {
         const [nav, bar] = [await links.boundingBox(), await toolbar.boundingBox()];
         expect(bar!.y, "the editor's toolbar sticks under the section links").toBeGreaterThanOrEqual(

@@ -53,7 +53,7 @@
                 aria-labelledby={component.cards ? titleId(id) : undefined}
                 aria-describedby={description ? descriptionId(id) : undefined}
                 onblur={onBlur}
-                class={component.cards && 'focus-visible:ring-0'}
+                class={component.cards ? 'focus-visible:ring-0' : undefined}
             />
         {/snippet}
         {#if component.cards}

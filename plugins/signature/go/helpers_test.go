@@ -27,6 +27,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/ai"
@@ -97,9 +98,9 @@ func onlyAda[M any](*M) auth.Ability[user] {
 	return func(_ context.Context, u *user) error { return auth.Allow(u.ID == ada.ID) }
 }
 
-func clearReceipt(d *delivery) auth.Ability[user] {
-	return func(_ context.Context, u *user) error { return auth.Allow(u.ID == ada.ID && d.Title != "Closed") }
-}
+var clearReceipt = ability.NewRecord("DeliveryPolicy", "clear_signature", func(_ context.Context, u *user, d *delivery) error {
+	return auth.Allow(u.ID == ada.ID && d.Title != "Closed")
+})
 
 func policy[M any]() halogen.Policy[M, user] {
 	return halogen.Policy[M, user]{

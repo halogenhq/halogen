@@ -120,6 +120,8 @@ async fn the_bell_counts_with_the_same_queries_however_many_posts(app: Applicati
 #[laravel::test]
 async fn the_badges_count_with_the_same_queries_however_many_posts(app: Application) -> laravel::Result<()> {
     let (_, _, list) = list(&app).await?;
+    // The first count keeps the texts of the emails in the cache.
+    list.reload_only(&["navigationBadges"]).await.has("navigationBadges");
     Log::start()
         .assert_same_with_more_posts(async || {
             list.reload_only(&["navigationBadges"]).await.has("navigationBadges");

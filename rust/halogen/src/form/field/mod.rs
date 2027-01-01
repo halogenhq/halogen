@@ -1702,13 +1702,7 @@ impl FieldAbility {
                         return function.check(None, ()).await;
                     };
                     let Some(user) = user.downcast_ref::<U>() else {
-                        return Err(laravel::abort_with(
-                            500,
-                            format!(
-                                "a field's policy method checks a `{}`, not the panel's user",
-                                type_name::<U>()
-                            ),
-                        ));
+                        return Err(another_user::<U>());
                     };
                     crate::panel::checked(name, Some(user), function.check(Some(user), ())).await
                 })
@@ -1729,6 +1723,16 @@ impl FieldAbility {
     pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
         Ok((self.check)(user).await?.allowed())
     }
+}
+
+pub(crate) fn another_user<U>() -> laravel::Error {
+    laravel::abort_with(
+        500,
+        format!(
+            "a field's policy method checks a `{}`, not the panel's user",
+            type_name::<U>()
+        ),
+    )
 }
 
 // Equal to itself alone, so that a page tells apart the layouts that it hides.

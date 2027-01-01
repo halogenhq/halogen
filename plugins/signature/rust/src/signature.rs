@@ -1,22 +1,19 @@
 use std::collections::HashMap;
 use std::fmt;
-use std::marker::PhantomData;
-use std::sync::Arc;
 
-use halogen::custom::{BoxFuture, CustomEntry, CustomField, HostEntry, HostField};
+use halogen::custom::{CustomEntry, CustomField, HostEntry, HostField};
 use halogen::events::Origin;
-use halogen::form::{Change, Check, FileRules, FormValue, Read, RelatedValue, Save, Upload};
+use halogen::form::{Change, Check, FileRules, FormValue, Read, RelatedAbility, RelatedValue, Save, Upload};
 use halogen::i18n::Label;
 use halogen::table::{ImageColumn, Loaded, TernaryFilter};
-use halogen::{HoldsValue, ModelColumn, NamedImage, PanelUser};
-use laravel::auth::Ability;
+use halogen::{HoldsValue, IntoAbility, ModelColumn, NamedImage, PanelUser};
 use laravel::db::{self, IntoExpr, TransactionOutcome, col};
 use laravel::lang;
 use laravel::model::Model;
 use laravel::time::Timestamp;
 use laravel::validation::{Field, InvalidInput, Rule, RuleError, ValidationRule};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
 use crate::props::{EntryProps, PadProps};
@@ -32,7 +29,7 @@ pub struct Signature<M> {
     name: &'static str,
     label: Option<Label>,
     statement: Option<Label>,
-    clearable_for: Option<Arc<dyn MayClear<M>>>,
+    clearable_for: Option<RelatedAbility<M>>,
 }
 
 impl<M> Clone for Signature<M> {
@@ -80,17 +77,13 @@ impl<M: Model> Signature<M> {
     }
 
     /// Lets the users whom `ability` allows over the record clear a saved signature in the field, and sign again.
-    /// Nobody may by default.
-    pub fn clearable_for<U, F, Mk>(mut self, ability: F) -> Self
+    /// Nobody may by default. Name it as `ability!(DeliveryPolicy::clear_signature)` for the panel to list it and its
+    /// `authorize_with` hooks to answer it, such as from a user's roles.
+    pub fn clearable_for<U, Mk>(mut self, ability: impl for<'r> IntoAbility<U, &'r M, Mk>) -> Self
     where
         U: PanelUser,
-        F: for<'r> Ability<U, &'r M, Mk> + 'static,
-        Mk: 'static,
     {
-        self.clearable_for = Some(Arc::new(ClearableFor {
-            ability,
-            types: PhantomData,
-        }));
+        self.clearable_for = Some(RelatedAbility::new(ability));
         self
     }
 
@@ -253,7 +246,7 @@ impl<M: Model> Signature<M> {
 
     async fn clears(&self, record: Option<&M>) -> laravel::Result<bool> {
         match (&self.clearable_for, record) {
-            (Some(rule), Some(record)) => rule.allows(record).await,
+            (Some(ability), Some(record)) => ability.allows(record).await,
             _ => Ok(false),
         }
     }
@@ -372,6 +365,10 @@ impl<M: Model> RelatedValue<M> for Signature<M> {
         Ok(())
     }
 
+    fn abilities(&self) -> Vec<&RelatedAbility<M>> {
+        self.clearable_for.iter().collect()
+    }
+
     // Each read signs the link again, and who reads decides `clearable`.
     fn version(&self, value: &Option<SignatureValue>) -> Value {
         match value {
@@ -447,6 +444,7 @@ pub struct SignatureValue {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
     /// The name of the person who signed.
+    #[serde(deserialize_with = "or_empty")]
     pub signer: String,
     /// How they signed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -469,14 +467,17 @@ pub struct SignatureValue {
     pub clearable: Option<bool>,
 }
 
+// Laravel reads an empty text as null.
+fn or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Option::deserialize(deserializer).map(Option::unwrap_or_default)
+}
+
 impl SignatureValue {
     // What is wrong with a new signature.
     fn problem(&self) -> Option<String> {
         let signer = self.signer.trim();
         if self.method.is_none() || self.upload.as_deref().is_none_or(str::is_empty) {
-            return Some(lang::get!(
-                "Accept the signature before you save, or clear the name and the box."
-            ));
+            return Some(lang::get!("Accept the signature first, or clear the name and the box."));
         }
         (signer.is_empty() || signer.chars().count() > LONGEST_SIGNER)
             .then(|| lang::get!("Type the signer's name, in at most 255 characters."))
@@ -527,32 +528,4 @@ impl CustomEntry for SignatureEntry {
     const COMPONENT: &'static str = crate::ENTRY;
     type Props = EntryProps;
     type Value = SignatureValue;
-}
-
-// The ability of `clearable_for`, whose user's type the panel alone knows.
-trait MayClear<M>: Send + Sync {
-    fn allows<'r>(&'r self, record: &'r M) -> BoxFuture<'r, bool>;
-}
-
-struct ClearableFor<U, F, Mk> {
-    ability: F,
-    types: PhantomData<fn() -> (U, Mk)>,
-}
-
-impl<M, U, F, Mk> MayClear<M> for ClearableFor<U, F, Mk>
-where
-    M: Sync + 'static,
-    U: PanelUser,
-    F: for<'r> Ability<U, &'r M, Mk> + 'static,
-    Mk: 'static,
-{
-    fn allows<'r>(&'r self, record: &'r M) -> BoxFuture<'r, bool> {
-        let ability = self.ability;
-        Box::pin(async move {
-            match halogen::user::<U>().await {
-                Ok(user) => Ok(ability.check(Some(&user), record).await?.allowed()),
-                Err(_) => Ok(false),
-            }
-        })
-    }
 }

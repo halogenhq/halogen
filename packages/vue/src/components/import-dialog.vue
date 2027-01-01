@@ -212,6 +212,7 @@ const expected = computed(() =>
                     <TransferOptions
                         :key="started"
                         :components="importer.options"
+                        :option-labels="importer.optionLabels"
                         :url="url"
                         :resource-url="resourceUrl"
                         @store="(store) => (options = store)"

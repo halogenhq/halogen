@@ -26,7 +26,10 @@ const styles = (columnSizing: Record<string, number> = {}, own?: string) =>
 describe("a list's cells", () => {
     it("take the viewer's width, or else the column's own", () => {
         expect(styles().cellStyle(column('title'))).toEqual({});
-        expect(styles({}, '12rem').cellStyle(column('title'))).toEqual({ width: '12rem' });
+        expect(styles({}, '12rem').cellStyle(column('title'))).toEqual({
+            width: '12rem',
+            minWidth: '12rem',
+        });
         expect(styles({ title: 120 }, '12rem').cellStyle(column('title'))).toEqual({
             width: '120px',
             minWidth: '120px',

@@ -3,10 +3,7 @@
         "v": 1,
         "title": "Dashboard",
         "url": "/admin",
-        "columns": {
-            "default": 1,
-            "md": 2
-        },
+        "columns": {},
         "widgets": [
             {
                 "name": "shop-overview",

@@ -966,7 +966,7 @@ async fn a_registration_in_a_cluster_serves_its_pages_under_the_clusters_path(ap
         .assert_ok()
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .equals("records.data.0.subject", "A missing issue");
+        .equals("records.data.0.subject", "[magazine] A missing issue");
     let delete = app
         .post("/admin/support/filed-tickets/T-2/actions/delete")
         .json(json!({}))

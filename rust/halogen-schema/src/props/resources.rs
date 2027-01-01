@@ -971,7 +971,7 @@ pub struct RecordVersions(pub BTreeMap<String, String>);
 
 /// The labels of the records that a record's relationship fields have chosen, by field, or for a
 /// select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
-/// preload.
+/// preload. Those at such a path also name what an item that the user adds to the list starts with.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct OptionLabels(pub BTreeMap<String, OptionLabel>);
 

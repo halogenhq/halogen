@@ -4,13 +4,14 @@
 //! [`Signature`] names one signature of a model's records, which the resource uses wherever it shows it:
 //!
 //! ```ignore
+//! use halogen::ability;
 //! use halogen_signature::{Signature, Signatures};
 //!
 //! fn receipt() -> Signature<Delivery> {
 //!     Signature::new("receipt")
 //!         .label("Received by")
 //!         .statement("I received the parcels in good order.")
-//!         .clearable_for(DeliveryPolicy::clear_signature)
+//!         .clearable_for(ability!(DeliveryPolicy::clear_signature))
 //! }
 //!
 //! form.components((TextInput::new(Delivery::title), receipt().field()));

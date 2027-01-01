@@ -3,7 +3,6 @@
 
 use app::models::{Role, User};
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
@@ -14,7 +13,7 @@ const HOST: &str = "http://desk.example.com";
 fn at_the_root_of_its_host() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().domain("desk.example.com").path("/"));
             providers.add(app::write::panel());
         })

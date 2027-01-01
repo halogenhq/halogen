@@ -196,6 +196,7 @@
                 <Suspense>
                     <TransferOptions
                         components={exporter.options}
+                        optionLabels={exporter.optionLabels}
                         {url}
                         {resourceUrl}
                         onStore={(store) => (options = store)}

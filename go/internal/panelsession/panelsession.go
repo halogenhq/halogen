@@ -160,7 +160,7 @@ func Loaded(r *web.Request, next web.Next) *web.Response {
 		if r.IsPrefetch() {
 			return keepFlash(r, next)
 		}
-		return next(r)
+		return answerTab(r, next)
 	}
 	s := r.Session()
 	// The framework saves no session for a Precognition request, whatever the guard changed in it.

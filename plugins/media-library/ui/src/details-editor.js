@@ -59,6 +59,7 @@ class DetailsEditor extends LitElement {
         return dialog({
             id: dialogId,
             title: t('details', { name }),
+            close: t('close'),
             size: 'sm:max-w-2xl!',
             // A click beside the window would drop what the user typed.
             closedby: 'closerequest',
@@ -88,7 +89,7 @@ class DetailsEditor extends LitElement {
                         }
                     </div>
                     <div class="flex min-w-0 flex-col gap-4">
-                        <div class="flex flex-col gap-1.5">
+                        <div class="flex flex-col gap-2">
                             <label for="${dialogId}-name" class="text-sm leading-snug font-medium"
                                 >${t('detailsName')}</label
                             >

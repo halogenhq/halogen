@@ -6,7 +6,7 @@ use halogen::ai::Scope;
 use halogen::events::RecordCreated;
 use halogen::testing::prelude::*;
 use halogen::testing::{FieldPath, assert_write_event};
-use halogen::{ModelResource, Resource};
+use halogen::{AbilitySubject, ModelResource, Panel, PolicyAbility, Resource};
 use halogen_signature::{Signature, SignatureValue, SigningMethod};
 use laravel::Application;
 use laravel::db;
@@ -20,10 +20,10 @@ use serde_json::Value;
 
 use crate::{
     ADA, BAO, DAN, DOOMED, Delivery, DeliveryResource, HandOver, HandOverInput, Member, Pallet, PalletResource, Parcel,
-    ParcelResource, STATEMENT, create, create_with_ulids, create_with_uuids, receipt,
+    ParcelResource, STATEMENT, create, create_with_roles, create_with_ulids, create_with_uuids, receipt,
 };
 
-const UNACCEPTED: &str = "Accept the signature before you save, or clear the name and the box.";
+const UNACCEPTED: &str = "Accept the signature first, or clear the name and the box.";
 const MISNAMED: &str = "Type the signer's name, in at most 255 characters.";
 const TAKEN: &str = "The record is already signed.";
 const UNCLEAR: &str = "You may not clear this signature.";
@@ -298,6 +298,32 @@ async fn who_has_the_ability_clears_a_signature_and_signs_again(app: Application
     Ok(())
 }
 
+#[laravel::test(app = create_with_roles)]
+async fn a_role_decides_who_clears_a_signature_before_the_policy(app: Application) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let panel = laravel::resolve::<Panel<Member>>().await?;
+    assert!(panel.abilities().iter().any(|listed| {
+        listed.subject() == &AbilitySubject::Resource("deliveries".to_owned())
+            && listed.ability() == PolicyAbility::of_record("DeliveryPolicy", "clear_signature")
+    }));
+
+    let delivery = create_signed(&app, "Hanoi round").await?;
+    let (held, _) = opened(&app, &ADA, &delivery).await;
+    assert_eq!(held["clearable"], false);
+    save(&app, &ADA, &delivery, "Hanoi round", Value::Null, None)
+        .await
+        .assert_invalid_messages(&[(FIELD, UNCLEAR)]);
+    assert!(receipt().is_signed(&delivery).await?);
+
+    let (held, _) = opened(&app, &DAN, &delivery).await;
+    assert_eq!(held["clearable"], true);
+    save(&app, &DAN, &delivery, "Hanoi round", Value::Null, None)
+        .await
+        .assert_redirect();
+    assert!(!receipt().is_signed(&delivery).await?);
+    Ok(())
+}
+
 #[laravel::test(app = create)]
 async fn a_save_that_fails_leaves_no_picture_and_loses_none(app: Application) -> laravel::Result<()> {
     let _local = storage::fake("local")?;
@@ -442,9 +468,9 @@ async fn a_link_to_the_picture_is_signed_and_expires(app: Application) -> larave
     let link = held["url"].as_str().expect("a link");
     app.get(link).await.assert_ok();
     let (bare, _) = link.split_once('?').expect("a signed link");
-    app.get(bare).await.assert_forbidden();
+    app.get(bare).await.assert_not_found();
     app.travel(31.minutes());
-    app.get(link).await.assert_forbidden();
+    app.get(link).await.assert_not_found();
 
     // The link differs from the one that the form was opened with, and nothing else does.
     let (_, same) = opened(&app, &ADA, &delivery).await;

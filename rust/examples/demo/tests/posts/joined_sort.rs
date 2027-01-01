@@ -7,7 +7,6 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -63,7 +62,7 @@ impl halogen::ResourceHooks for ScrolledPostResource {
 fn with_browsed_and_scrolled_posts() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<BrowsedPostResource>()

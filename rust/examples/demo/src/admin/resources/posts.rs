@@ -544,7 +544,6 @@ impl halogen::ResourceHooks for PostResource {
                         // Only the admins who pay the writers see what a post earns, and the others never receive it.
                         TextEntry::new(Post::fee)
                             .money("VND")
-                            .locale("vi-VN")
                             .placeholder("No fee")
                             .visible_for(ability!(PostPolicy::view_fee)),
                     )),

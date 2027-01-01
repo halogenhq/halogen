@@ -12179,6 +12179,11 @@ export interface Action {
         [k: string]: unknown;
     };
     /**
+     * The labels of the choices that the modal's selects start with by their defaults, which a field of
+     * the modal's `fill` has no use for.
+     */
+    optionLabels?: OptionLabels;
+    /**
      * Whether a button shows its color as an outline on the card, rather than filled.
      */
     outlined?: boolean;
@@ -13519,6 +13524,17 @@ export interface ContentLocale {
     label: string;
 }
 /**
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload. Those at such a path also name what an item that the user adds to the list starts with.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabels".
+ */
+export interface OptionLabels {
+    [k: string]: OptionLabel;
+}
+/**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
  * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
  * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
@@ -13661,17 +13677,6 @@ export interface EntryStates {
     values: {
         [k: string]: unknown;
     };
-}
-/**
- * The labels of the records that a record's relationship fields have chosen, by field, or for a
- * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
- * preload.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "OptionLabels".
- */
-export interface OptionLabels {
-    [k: string]: OptionLabel;
 }
 /**
  * A layout that groups a table's records into the columns of a board, by the value of a column. A move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a select column's cell does, and the page's `boardColumns` counts the records of each column.
@@ -14428,7 +14433,7 @@ export interface CustomFilter {
  */
 export interface Dashboard {
     /**
-     * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
+     * The columns that the widgets lay out in, each spanning one unless it sets its `columnSpan`. An empty object leaves them to the renderer, which fills every row.
      */
     columns: ResponsiveCount;
     /**
@@ -14659,6 +14664,10 @@ export interface Exporter {
      * another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.
      */
     formats: ExportFormat[];
+    /**
+     * The labels of the choices that the options' selects start with by their defaults.
+     */
+    optionLabels?: OptionLabels;
     /**
      * The components of the options that the dialog asks for under the columns and the kinds of file,
      * whose values the request sends as `options`.
@@ -14989,6 +14998,10 @@ export interface Importer {
      * The most rows that a file may hold.
      */
     maxRows: number;
+    /**
+     * The labels of the choices that the options' selects start with by their defaults.
+     */
+    optionLabels?: OptionLabels;
     /**
      * The components of the options that the dialog asks for under the file's columns. The request
      * sends their values as `options`, a JSON object as text, since its body holds the file.
@@ -17387,7 +17400,7 @@ export interface Sidebar {
      */
     collapsible?: SidebarCollapsible;
     /**
-     * Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+     * Whether the user keeps it collapsed or open, as the `sidebar_state` cookie holds it across their visits. Without it the user has chosen neither: a sidebar that collapses to its icons starts as them below `xl`, and any other starts open.
      */
     isCollapsed?: boolean;
     /**

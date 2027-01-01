@@ -607,9 +607,7 @@ final readonly class RecordForm
      */
     public function optionLabels(array $fields, ?Model $record, Operation $operation): Map
     {
-        $values = $record === null
-            ? array_merge([], ...array_map(fn (Field $field): array => $field->showsOn($operation) ? $field->defaults() : [], $fields))
-            : $this->values->fields($record, $fields);
+        $values = $record === null ? FormTree::starts($fields, $operation) : $this->values->fields($record, $fields);
 
         return $this->labels($fields, $values, $operation);
     }
@@ -622,7 +620,8 @@ final readonly class RecordForm
     public function labels(array $fields, array $values, Operation $operation): Map
     {
         $labels = $chosen = [];
-        foreach (FormTree::values($fields, $values, shownOn: $operation) as $at) {
+        $added = $operation === Operation::View ? [] : FormTree::added($fields, $values, $operation);
+        foreach ([...FormTree::values($fields, $values, shownOn: $operation), ...$added] as $at) {
             $isOfItem = $at->path !== $at->field->name();
             $drawings = $at->field instanceof IconPicker ? IconDrawings::of($at->value) : null;
             if ($drawings !== null) {

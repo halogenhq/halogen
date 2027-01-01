@@ -10,7 +10,6 @@ use halogen::schema::MessageStatus;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::Reply;
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -83,7 +82,7 @@ impl halogen::ResourceHooks for CorrespondentResource {
 fn with_inputs() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<ReaderResource>()

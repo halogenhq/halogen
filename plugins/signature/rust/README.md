@@ -53,13 +53,14 @@ Panel::new(AdminPolicy::view_panel)
 Name the signature once, then use it in the form, the table and the record page:
 
 ```rust
+use halogen::ability;
 use halogen_signature::Signature;
 
 fn receipt() -> Signature<Delivery> {
     Signature::new("receipt")
         .label("Received by")
         .statement("I received the parcels in good order.")
-        .clearable_for(DeliveryPolicy::clear_signature)
+        .clearable_for(ability!(DeliveryPolicy::clear_signature))
 }
 
 #[halogen::resource(model = Delivery, policy = DeliveryPolicy)]
@@ -112,6 +113,8 @@ impl DeliveryPolicy {
 }
 ```
 
+If you give abilities to roles with [Halogen Permissions](https://halogenhq.dev/plugins/permissions), this one is listed with your policy's others, under the name that `ability!` gives it. The role and the policy both have to allow the user.
+
 To keep a signed record as it is, add a column such as `delivered_at`, set it when somebody signs, and refuse the edit in your policy's `update`.
 
 ### Sign in an action
@@ -136,7 +139,7 @@ impl Action for HandOver {
     type Input = HandOverInput;
 
     fn definition(definition: ActionDefinition<Delivery, HandOverInput>) -> ActionDefinition<Delivery, HandOverInput> {
-        definition.schema([receipt().input(HandOverInput::receipt)])
+        definition.schema([receipt().input(HandOverInput::receipt).required()])
     }
 
     async fn authorize(user: &User, _delivery: &Delivery) -> laravel::Result<Access> {

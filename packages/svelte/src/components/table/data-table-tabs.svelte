@@ -41,7 +41,7 @@
 </script>
 
 <TabsList
-    class="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0"
+    class="h-12! max-w-full justify-start gap-4 overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x p-0"
     {@attach setRow}
     variant="line"
     data-halogen-tabs=""

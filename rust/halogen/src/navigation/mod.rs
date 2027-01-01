@@ -196,12 +196,12 @@ impl Sidebar {
         self
     }
 
-    pub(crate) fn to_schema(&self, is_collapsed: bool) -> schema::Sidebar {
+    pub(crate) fn to_schema(&self, is_collapsed: Option<bool>) -> schema::Sidebar {
         schema::Sidebar {
             collapsible: self.collapsible,
             width: self.width.as_deref().map(Into::into),
             collapsed_width: self.collapsed_width.as_deref().map(Into::into),
-            is_collapsed: is_collapsed && self.collapsible != SidebarCollapsible::None,
+            is_collapsed: is_collapsed.filter(|_| self.collapsible != SidebarCollapsible::None),
             breakpoint: self.breakpoint,
         }
     }

@@ -10,7 +10,13 @@
                 "component": "Halogen/Resources/View",
                 "props": {
                     "headerActions": [
-                        { "name": "hand-back-room", "label": "Trả phòng", "icon": "signature", "$etc": true }
+                        {
+                            "name": "hand-back-room",
+                            "label": "Trả phòng",
+                            "icon": "signature",
+                            "schema": [{ "name": "room_return", "required": true, "$etc": true }],
+                            "$etc": true
+                        }
                     ],
                     "actionStates": { "hand-back-room": "$any", "$etc": true },
                     "record": { "room_return": null, "$etc": true },
@@ -114,6 +120,8 @@
                     "ends_at": "2026-10-01T14:00:00Z",
                     "capacity": 24,
                     "reserved_seats": 0,
+                    "paid": true,
+                    "price": 150000,
                     "room_return": null
                 }
             },
@@ -136,6 +144,8 @@
                     "ends_at": "2026-10-01T14:00:00Z",
                     "capacity": 24,
                     "reserved_seats": 0,
+                    "paid": true,
+                    "price": 150000,
                     "room_return": null
                 }
             },

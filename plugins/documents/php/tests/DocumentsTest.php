@@ -93,6 +93,9 @@ final class DocumentsTest extends TestCase
 
         $entry = app(KeptDocuments::class)->files(new Collection([$order]));
         $this->assertSame([[$kept->path, 'Invoice 1001.pdf']], array_map(fn ($one): array => [$one->path, $one->name], $entry[$order->id]));
+
+        KeptDocument::query()->update(['tenant' => '7']);
+        $this->assertSame($kept->id, self::assertDocumentKept(Invoice::class, $order)->id, 'One that a tenant keeps is found too.');
     }
 
     public function test_an_invoice_is_made_again_as_the_next_version(): void
