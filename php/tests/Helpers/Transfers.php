@@ -140,11 +140,9 @@ function fileOf(Editor $editor): string
  * @param  array<string, mixed>  $sent
  * @return TestResponse<Response>
  */
-function send(string $path, array $sent = ['note' => 'Mind the glass'], string $method = 'post', string $list = 'forge/orders'): TestResponse
+function send(string $path, array $sent = ['note' => 'Mind the glass'], string $method = 'post', string $list = 'forge/orders', string $version = '*'): TestResponse
 {
-    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')];
-
-    return from("http://localhost/depot/{$list}")->call($method, $path, $sent, server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => $headers['X-Inertia-Version']]);
+    return from("http://localhost/depot/{$list}")->call($method, $path, $sent, server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('depot'), 'HTTP_IF_MATCH' => $version]);
 }
 
 /**

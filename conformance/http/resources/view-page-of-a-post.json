@@ -18,7 +18,7 @@
                         "user__name": "An Pham",
                         "word_count": 27,
                         "user_id": "$absent",
-                        "version": "$absent",
+                        "$version": "$absent",
                         "comments": "$absent",
                         "fee": "$absent",
                         "$etc": true,
@@ -120,7 +120,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
-                    "record": { "version": 0, "created_at": "$any", "word_count": 27, "user_id": 3, "$etc": true },
+                    "record": { "$version": "$any", "created_at": "$any", "word_count": 27, "user_id": 3, "$etc": true },
                     "entryUrls": {},
                     "$etc": true,
                     "optionLabels": { "user_id": "An Pham", "$etc": true }

@@ -177,6 +177,32 @@ export function runItems({ mount }: ItemsOptions): void {
                 await isFocused(() => screen.getByRole('button', { name: 'Add to Members' }));
             });
 
+            it('shows and announces the items that a hook adds and removes, and moves the focus for none', async () => {
+                await show([ada, { ...grace, name: '' }, grace], { collapsed: true, maxItems: 5 });
+                const toggle = await get('button', 'Ada');
+                await focus(toggle);
+                await form.set({ 'title.2.name': 'Linus' }, { title: [0, 2, null] });
+                await waitFor(() =>
+                    expect(announced()).toContain('1 item added to Members. 1 item removed from Members'),
+                );
+                expect(document.activeElement).toBe(toggle);
+                expect((await item('Linus')).getByLabelText<HTMLInputElement>('Name').value).toBe('Linus');
+                expect((await get('button', 'Grace')).getAttribute('aria-expanded')).toBe('false');
+                expect(await form.written()).toEqual([ada, grace, { ...added, name: 'Linus' }]);
+                await form.audit();
+            });
+
+            it('takes the focus to the next item once a hook removes the one that holds it', async () => {
+                await show([ada, grace]);
+                await focus(await nameOf('Ada'));
+                await form.set({}, { title: [1] });
+                await isFocused(() => screen.getByRole('button', { name: 'Reorder Grace' }));
+                await focus(await nameOf('Grace'));
+                await form.set({}, { title: [] });
+                await isFocused(() => screen.getByRole('button', { name: 'Add to Members' }));
+                expect(await form.written()).toEqual([]);
+            });
+
             it('shows an error under the field of the item that it names, and expands that item', async () => {
                 await show([ada, grace], { collapsed: true });
                 await form.refused({ 'title.1.name': 'The name field is required.' });

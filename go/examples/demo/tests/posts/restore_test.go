@@ -62,10 +62,10 @@ func TestAnEditorRestoresTheHeadlineAndTeaserThatAnEditSpoiledAndKeepsALaterChan
 	editor := tests.As(t, c, models.RoleEditor)
 	post := written(t, ctx, tests.Staff(t, ctx, models.RoleAuthor), "Rust 2027 in review", models.StageDraft)
 	path := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	editor.WithoutRedirects().PatchJSON(path, map[string]any{"title": "Rust 2027 in reveiw", "excerpt": "Spoiled"}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": "Rust 2027 in reveiw", "excerpt": "Spoiled"}).AssertFound()
 	updated := func(e halogen.StoredActivity[models.User]) bool { return e.Event == "updated" }
 	spoiled := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", post.ID, updated)
-	editor.WithoutRedirects().PatchJSON(path, map[string]any{"title": "Rust 2027 in reveiw", "comments_enabled": false}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": "Rust 2027 in reveiw", "comments_enabled": false}).AssertFound()
 
 	entry := timelineEntry(t, editor, path, spoiled.ID)
 	if !isRestorable(entry, "title") || !isRestorable(entry, "excerpt") || restorePath(entry) == "" {
@@ -76,8 +76,8 @@ func TestAnEditorRestoresTheHeadlineAndTeaserThatAnEditSpoiledAndKeepsALaterChan
 		AssertJSONPath("changes.0.old", "Rust 2027 in reveiw").
 		AssertJSONPath("changes.0.new", "Rust 2027 in review").
 		AssertJSONPath("changes.1.field", "excerpt").
-		JSON[map[string]any]()
-	editor.From(path).PostJSON(restorePath(entry), map[string]any{"fields": []string{"title", "excerpt"}, "version": preview["version"]}).
+		JSON[schema.ActivityRestorePreview]()
+	editor.From(path).WithHeader("If-Match", string(*preview.Version)).PostJSON(restorePath(entry), map[string]any{"fields": []string{"title", "excerpt"}}).
 		AssertFlash("toasts.0.status", "success")
 
 	restored := c.Find[models.Post](post.ID)
@@ -97,7 +97,7 @@ func TestAnEditorRestoresTheHeadlineAndTeaserThatAnEditSpoiledAndKeepsALaterChan
 	}
 
 	// The record holds the values already.
-	editor.From(path).PostJSON(restorePath(entry), map[string]any{"fields": []string{"title"}}).AssertFlash("toasts.0.status", "info")
+	editor.From(path).WithHeader("If-Match", "*").PostJSON(restorePath(entry), map[string]any{"fields": []string{"title"}}).AssertFlash("toasts.0.status", "info")
 }
 
 func TestARestoreRefusesWhatTheLogKeptNoValueOfAndWhatTheReaderMayNotChange(t *testing.T) {
@@ -108,10 +108,10 @@ func TestARestoreRefusesWhatTheLogKeptNoValueOfAndWhatTheReaderMayNotChange(t *t
 	path := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 	editor := tests.As(t, c, models.RoleEditor)
 	first, second := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleAdmin)
-	editor.WithoutRedirects().PatchJSON(path, map[string]any{"title": post.Title, "reviewer_id": first.ID}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": post.Title, "reviewer_id": first.ID}).AssertFound()
 	key := tagKeys(t, ctx)
 	editor.WithoutRedirects().
-		PatchJSON(path, map[string]any{"title": "Reviewed thrice", "reviewer_id": second.ID, "tags": []string{key["Rust"]}}).AssertFound()
+		WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": "Reviewed thrice", "reviewer_id": second.ID, "tags": []string{key["Rust"]}}).AssertFound()
 	changed := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", post.ID, func(e halogen.StoredActivity[models.User]) bool {
 		return e.Event == "updated" && slices.ContainsFunc(e.Changes, func(f halogen.FieldChange) bool { return f.Field == "tags" })
 	})
@@ -124,7 +124,7 @@ func TestARestoreRefusesWhatTheLogKeptNoValueOfAndWhatTheReaderMayNotChange(t *t
 	editor.GetJSON(restore + "?field=tags").AssertUnprocessable().AssertInvalid("tags")
 	editor.GetJSON(restore + "?field=content").AssertUnprocessable().AssertInvalid("content")
 	editor.GetJSON(restore + "?field=nonsense").AssertUnprocessable().AssertInvalid("nonsense")
-	editor.From(path).PostJSON(restore, map[string]any{"fields": []string{}}).AssertUnprocessable().AssertInvalid("fields")
+	editor.From(path).WithHeader("If-Match", "*").PostJSON(restore, map[string]any{"fields": []string{}}).AssertUnprocessable().AssertInvalid("fields")
 
 	// The writer sees the reviewer that the editor chose, and may not choose another.
 	writer := tests.As(t, c, models.RoleAuthor)
@@ -133,7 +133,7 @@ func TestARestoreRefusesWhatTheLogKeptNoValueOfAndWhatTheReaderMayNotChange(t *t
 		t.Fatalf("the writer may restore %+v", mine.Changes)
 	}
 	writer.GetJSON(restore + "?field=reviewer_id").AssertUnprocessable().AssertInvalid("reviewer_id")
-	writer.From(path).PostJSON(restore, map[string]any{"fields": []string{"reviewer_id"}}).AssertUnprocessable().AssertInvalid("reviewer_id")
+	writer.From(path).WithHeader("If-Match", "*").PostJSON(restore, map[string]any{"fields": []string{"reviewer_id"}}).AssertUnprocessable().AssertInvalid("reviewer_id")
 	if kept := c.Find[models.Post](post.ID); kept.ReviewerID == nil || *kept.ReviewerID != second.ID {
 		t.Errorf("the writer's refused restore left the reviewer %v", kept.ReviewerID)
 	}
@@ -149,15 +149,15 @@ func TestARestoreThatASaveOvertookWritesNothing(t *testing.T) {
 	post := written(t, ctx, tests.Staff(t, ctx, models.RoleAuthor), "Async closures", models.StageDraft)
 	path := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 	editor, chief := tests.As(t, c, models.RoleEditor), tests.As(t, c, models.RoleAdmin)
-	editor.WithoutRedirects().PatchJSON(path, map[string]any{"title": "Async closurse"}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": "Async closurse"}).AssertFound()
 	spoiled := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", post.ID, func(e halogen.StoredActivity[models.User]) bool {
 		return e.Event == "updated"
 	})
 	restore := restorePath(timelineEntry(t, editor, path, spoiled.ID))
-	preview := editor.GetJSON(restore + "?field=title").AssertOK().JSON[map[string]any]()
+	preview := editor.GetJSON(restore + "?field=title").AssertOK().JSON[schema.ActivityRestorePreview]()
 
-	chief.WithoutRedirects().PatchJSON(path, map[string]any{"title": "Async closures, stabilized"}).AssertFound()
-	editor.From(path).PostJSON(restore, map[string]any{"fields": []string{"title"}, "version": preview["version"]}).
+	chief.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": "Async closures, stabilized"}).AssertFound()
+	editor.From(path).WithHeader("If-Match", string(*preview.Version)).PostJSON(restore, map[string]any{"fields": []string{"title"}}).
 		AssertFlash("toasts.0.status", "danger")
 	if kept := c.Find[models.Post](post.ID); kept.Title != "Async closures, stabilized" {
 		t.Errorf("the stale restore wrote %q", kept.Title)

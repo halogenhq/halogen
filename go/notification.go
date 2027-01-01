@@ -333,8 +333,8 @@ func (a *NotificationAction) URL(url string) *NotificationAction {
 // under its Authorize and rate limit, with its toast and redirect as the
 // answer: the URL that the resource's RunURL gives.
 //
-//	approve, err := comments.RunURL[admin.Approve](ctx, comment)
-//	halogen.NewNotification("New comment").Actions(halogen.NewNotificationAction("Approve").RunURL(approve).Close())
+//	submit, err := posts.RunURL[admin.SubmitForReview](ctx, post)
+//	halogen.NewNotification("A draft is finished").Actions(halogen.NewNotificationAction("Submit for review").RunURL(submit).Close())
 func (a *NotificationAction) RunURL(url string) *NotificationAction {
 	a.action.RunURL = &url
 

@@ -391,8 +391,8 @@ func TestASectionsParentSelectLeavesOutTheSectionBeingEdited(t *testing.T) {
 	if edit := offered("?record=news"); slices.Contains(edit, "News") || !slices.Contains(edit, "Opinion") {
 		t.Errorf("the edit page of News offers %v", edit)
 	}
-	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": news.ID}).AssertUnprocessable().AssertInvalid("parent_id")
-	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": opinion.ID}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": news.ID}).AssertUnprocessable().AssertInvalid("parent_id")
+	editor.WithHeader("If-Match", "*").PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": opinion.ID}).AssertFound()
 	if saved := category(t, client, "news"); saved.ParentID == nil || *saved.ParentID != opinion.ID {
 		t.Errorf("News sits under %v, not Opinion", saved.ParentID)
 	}
@@ -469,28 +469,33 @@ func away[M any](context.Context, *model.Builder[M], *models.User) (*model.Build
 }
 
 func TestAnErrorOfAQueryFuncAnswersWhateverReadsItsQuery(t *testing.T) {
-	client := fixture(t,
-		forgeSections(panels.NewResource[models.Category]()).
-			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }),
-		panels.NewResource[models.Comment]().Policy(open[models.Comment]()).QueryFunc(away[models.Comment]).
-			Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.AuthorName)) }),
-		panels.NewResource[models.Post]().Policy(open[models.Post]()).
-			Table(func(p *models.Post) *table.Table {
-				return table.New(table.NewTextColumn(&p.Title)).
-					Tabs(table.NewTab("all"), table.NewTab("away").QueryFunc(away[models.Post])).
-					Filters(table.NewQueryFilter("away").QueryFunc(away[models.Post]))
-			}).
-			Form(func(p *models.Post) *form.Form {
-				return form.New(
-					form.NewTextInput(&p.Title).Required(),
-					form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).QueryFunc(away[models.Category]).Required(),
-				)
-			}),
-	)
-	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
-	editor.Get("/fixture/posts").AssertOK()
+	// An error cancels the queries beside it, which may end the connection that a test's requests share.
 	for _, path := range []string{"/fixture/comments", "/fixture/posts?tab=away", "/fixture/posts?filter[away]=1", "/fixture/posts/fields/category_id/options"} {
-		editor.Get(path).AssertStatus(http.StatusServiceUnavailable)
+		t.Run(path, func(t *testing.T) {
+			client := fixture(t,
+				forgeSections(panels.NewResource[models.Category]()).
+					Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }),
+				panels.NewResource[models.Comment]().Policy(open[models.Comment]()).QueryFunc(away[models.Comment]).
+					Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.AuthorName)) }),
+				panels.NewResource[models.Post]().Policy(open[models.Post]()).
+					Table(func(p *models.Post) *table.Table {
+						return table.New(table.NewTextColumn(&p.Title)).
+							Tabs(table.NewTab("all"), table.NewTab("away").QueryFunc(away[models.Post])).
+							Filters(table.NewQueryFilter("away").QueryFunc(away[models.Post]))
+					}).
+					Form(func(p *models.Post) *form.Form {
+						return form.New(
+							form.NewTextInput(&p.Title).Required(),
+							form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).QueryFunc(away[models.Category]).Required(),
+						)
+					}),
+			)
+			editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+			if strings.HasPrefix(path, "/fixture/posts") {
+				editor.Get("/fixture/posts").AssertOK()
+			}
+			editor.Get(path).AssertStatus(http.StatusServiceUnavailable)
+		})
 	}
 }
 

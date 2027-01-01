@@ -14,6 +14,6 @@ final readonly class ActivityRestorePreview extends WireObject
     public function __construct(
         public array $changes,
         public Map|Absent $iconNodes = Absent::Property,
-        public int|string|Absent $version = Absent::Property,
+        public string|Absent $version = Absent::Property,
     ) {}
 }

@@ -124,10 +124,10 @@ func TestAnUnsubscribedTitlesWriteRunsNothing(t *testing.T) {
 		return stored.Name
 	}
 
-	editor.From("/press/anvil/tags").WithoutRedirects().PatchBody(update, "application/json", []byte(`{"name":"Reflow","handle":"reflow"}`)).
+	editor.From("/press/anvil/tags").WithoutRedirects().WithHeader("If-Match", "*").PatchBody(update, "application/json", []byte(`{"name":"Reflow","handle":"reflow"}`)).
 		AssertStatus(303).
 		AssertRedirect("/press/anvil/billing")
-	editor.WithHeader("Accept", "application/json").PatchJSON(update, map[string]any{"name": "Reflow", "handle": "reflow"}).
+	editor.WithHeader("Accept", "application/json").WithHeader("If-Match", "*").PatchJSON(update, map[string]any{"name": "Reflow", "handle": "reflow"}).
 		AssertPaymentRequired()
 	if got := name(); got != "Soldering" {
 		t.Errorf("an unsubscribed title's write renamed the tag %q", got)
@@ -418,7 +418,7 @@ func TestWhatNeedsTheSubscriptionIsNoOptionWithoutIt(t *testing.T) {
 				t.Errorf("%s holds a section's name: %t", path, got)
 			}
 		}
-		browser.PatchJSON(posts+"/"+strconv.FormatInt(post.ID, 10)+"/columns/title", map[string]any{"value": "Forging in the heat"}).AssertOK()
+		browser.WithHeader("If-Match", "*").PatchJSON(posts+"/"+strconv.FormatInt(post.ID, 10)+"/columns/title", map[string]any{"value": "Forging in the heat"}).AssertOK()
 		if stored := client.Find[models.Post](post.ID); stored.Title != "Forging in the heat" {
 			t.Errorf("the cell of %s holds %q", slug, stored.Title)
 		}

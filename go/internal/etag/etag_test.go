@@ -1,4 +1,4 @@
-package httpapi
+package etag
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestATagIsStrongOpaqueAndNamesItsRecordAndVersion(t *testing.T) {
-	tag, err := ETag("12", schema.IntVersion(3))
+	tag, err := Of("12", schema.IntVersion(3))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ func TestATagIsStrongOpaqueAndNamesItsRecordAndVersion(t *testing.T) {
 			t.Fatalf("%s is made of RFC 9110's etagc", tag)
 		}
 	}
-	other, err := ETag("13", schema.StringVersion("2026-12-13 10:00:00"))
+	other, err := Of("13", schema.StringVersion("2026-12-13 10:00:00"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestAStarMatchesTheCurrentVersionAndAWeakTagNone(t *testing.T) {
 	if version, ok := ParseIfMatch(" * ").VersionOf("12", schema.IntVersion(4)); !ok || version.String() != "4" {
 		t.Errorf("* names %v", version)
 	}
-	tag, _ := ETag("12", schema.IntVersion(3))
+	tag, _ := Of("12", schema.IntVersion(3))
 	for _, header := range []string{"W/" + tag, `"someone else's"`, `garbage, "`} {
 		if _, ok := ParseIfMatch(header).VersionOf("12", schema.IntVersion(3)); ok {
 			t.Errorf("%s names a version", header)
@@ -48,28 +48,11 @@ func TestAStarMatchesTheCurrentVersionAndAWeakTagNone(t *testing.T) {
 }
 
 func TestIfNoneMatchComparesWeakly(t *testing.T) {
-	tag, _ := ETag("12", schema.IntVersion(3))
-	older, _ := ETag("12", schema.IntVersion(2))
+	tag, _ := Of("12", schema.IntVersion(3))
+	older, _ := Of("12", schema.IntVersion(2))
 	for header, fails := range map[string]bool{tag: true, `"x", W/` + tag: true, "*": true, older: false} {
 		if NoneMatchFails(header, tag) != fails {
 			t.Errorf("If-None-Match: %s matches: %v", header, !fails)
 		}
-	}
-}
-
-func TestADottedKeyIsAJSONPointerWithItsSegmentsEscaped(t *testing.T) {
-	for key, pointer := range map[string]string{"title": "/title", "items.0.name": "/items/0/name", "a/b.c~d": "/a~1b/c~0d", "": ""} {
-		if got := Pointer(key); got != pointer {
-			t.Errorf("Pointer(%q) = %q, want %q", key, got, pointer)
-		}
-	}
-}
-
-func TestAProblemLeavesOutADetailThatItsTitleSays(t *testing.T) {
-	if problem := New(404, "Not Found"); problem.Detail != "" || problem.Title != "Not Found" {
-		t.Errorf("%+v", problem)
-	}
-	if problem := New(413, "Too large"); problem.Title != "Payload Too Large" || problem.Detail != "Too large" {
-		t.Errorf("%+v", problem)
 	}
 }

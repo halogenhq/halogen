@@ -56,9 +56,9 @@ final class TranslatableTest extends TestCase
         $meetup = $this->meetup(['en' => 'PHP meetup', 'vi' => 'Gặp mặt PHP', 'fr' => 'Rencontre PHP'], 'Hanoi');
         $set = $this->setLocales();
 
-        $this->patch("/admin/meetups/{$meetup->id}", ['title' => ['en' => 'PHP night', 'vi' => 'Gặp mặt PHP'], 'city' => 'Hanoi'])->assertSessionHasNoErrors();
+        $this->patch("/admin/meetups/{$meetup->id}", ['title' => ['en' => 'PHP night', 'vi' => 'Gặp mặt PHP'], 'city' => 'Hanoi'], ['If-Match' => '*'])->assertSessionHasNoErrors();
         $this->assertSame(['en'], $set->getArrayCopy());
-        $this->patch("/admin/meetups/{$meetup->id}", ['title' => ['en' => 'PHP night', 'vi' => ' '], 'city' => 'Hanoi'])->assertSessionHasNoErrors();
+        $this->patch("/admin/meetups/{$meetup->id}", ['title' => ['en' => 'PHP night', 'vi' => ' '], 'city' => 'Hanoi'], ['If-Match' => '*'])->assertSessionHasNoErrors();
 
         $this->assertEquals(['en' => 'PHP night', 'fr' => 'Rencontre PHP'], $this->titles());
     }

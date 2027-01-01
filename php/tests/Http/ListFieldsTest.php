@@ -338,6 +338,83 @@ describe('a live field of an item', function () {
         expect($change()->json('state'))->toEqual([...$set, 'slots.0.room' => 'Main']);
     });
 
+    it('adds items up to the most of their list and removes some, which takes along what the hooks set in them', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                $tidy = function (FormState $state) use ($festival): void {
+                    $state->removeItems($festival->slots, fn (FormState $line, Columns $slot): bool => $line->get($slot->title) === null);
+                    foreach (explode(',', (string) $state->get($festival->title)) as $title) {
+                        $isAdded = $state->addItem($festival->slots, function (FormState $line, Columns $slot) use ($title): void {
+                            $line->set($slot->title, trim($title))->setRequired($slot->room, true);
+                            $line->addItem($slot->cues, fn (FormState $inner, Columns $cue): FormState => $inner->setHidden($cue->name, $inner->get($cue->name) === 'Sound'));
+                        });
+                        if (! $isAdded) {
+                            break;
+                        }
+                    }
+                    $state->addItemIn($festival->contracts, Contract::class);
+                    $state->removeItemsIn($festival->contracts, Contract::class, fn (): bool => true);
+                    $state->set($festival->minutes, $state->items($festival->slots)->sum(fn (Slot $slot): int => $slot->minutes));
+                };
+
+                return Form::make([
+                    TextInput::make($festival->title)->afterStateUpdated($tidy),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title)->afterStateUpdated(fn (FormState $state): FormState => $state->set($slot->minutes, 6)),
+                        TextInput::make($slot->minutes)->integer()->default(5),
+                        TextInput::make($slot->room)->visibleFor('assignRoom'),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->default('Sound')])->defaultItems(1),
+                    ])->maxItems(3)->afterStateUpdated($tidy),
+                    Repeater::make($festival->contracts, Contract::class, fn (Columns $contract): array => [TextInput::make($contract->party)])->disabled(),
+                    TextInput::make($festival->minutes)->readOnly(),
+                ]);
+            }
+        });
+        $state = ['title' => 'Doors, Encore, Late', 'slots' => [['title' => ''], ['title' => 'Talk', 'minutes' => 45]], 'contracts' => [['party' => 'Ada']]];
+        $change = fn (string $field, array $state) => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => $field, 'state' => $state])->assertOk();
+
+        expect($change('title', $state)->json())->toEqual([
+            'items' => ['slots' => [1, null, null], 'slots.1.cues' => [0, null], 'slots.2.cues' => [0, null]],
+            'state' => ['slots.1.title' => 'Doors', 'slots.2.title' => 'Encore', 'minutes' => 55],
+            'fields' => ['slots.1.cues.1.name' => ['hidden' => true], 'slots.2.cues.1.name' => ['hidden' => true]],
+        ]);
+        $state['title'] = 'Doors';
+        expect($change('slots.1.title', $state)->json())->toEqual([
+            'items' => ['slots' => [1, null], 'slots.1.cues' => [0, null]],
+            'state' => ['slots.0.minutes' => 6, 'slots.1.title' => 'Doors', 'minutes' => 11],
+            'fields' => ['slots.1.cues.1.name' => ['hidden' => true]],
+        ]);
+        expect($change('slots.0.title', $state)->json('state'))->toEqual(['slots.1.title' => 'Doors', 'minutes' => 50]);
+    });
+
+    it('sends a list whole that a hook sets whole and then adds to', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->afterStateUpdated(function (FormState $state) use ($festival): void {
+                        $state->set($festival->contracts, [new Contract('Ada', 40), new Contract('Grace', 50)]);
+                        $state->removeItemsIn($festival->contracts, Contract::class, fn (FormState $line, Columns $contract): bool => $line->get($contract->party) === 'Ada');
+                        $state->addItemIn($festival->contracts, Contract::class, fn (FormState $line, Columns $contract): FormState => $line->set($contract->party, 'Linus')->setDisabled($contract->fee, true));
+                    }),
+                    Repeater::make($festival->contracts, Contract::class, fn (Columns $contract): array => [
+                        TextInput::make($contract->party),
+                        TextInput::make($contract->fee)->integer()->default(60),
+                    ]),
+                ]);
+            }
+        });
+
+        postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => ['title' => 'Midsummer', 'contracts' => [['party' => 'Niklaus']]]])
+            ->assertOk()->assertExactJson([
+                'state' => ['contracts' => [['party' => 'Grace', 'fee' => 50], ['party' => 'Linus', 'fee' => 60]]],
+                'fields' => ['contracts.1.fee' => ['disabled' => true]],
+            ]);
+    });
+
     it('refuses a class that the items of a column are not of', function () {
         app()->instance(FestivalResource::class, new class extends FestivalResource
         {
@@ -352,7 +429,7 @@ describe('a live field of an item', function () {
 
         withoutExceptionHandling();
         expect(fn () => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => ['title' => 'A', 'speakers' => [['name' => 'Ada']]]]))
-            ->toThrow(LogicException::class, 'The items of [speakers] are of Speaker, and eachItemIn() names Contract.');
+            ->toThrow(LogicException::class, 'The items of [speakers] are of Speaker, not Contract.');
     });
 
     it('answers nothing of a field that the user may not see, in an item or beside it', function () {
@@ -611,11 +688,11 @@ describe('items of related records', function () {
     it('refuses the save of a page that another change made stale', function () {
         $festival = festival();
         $slot = slot($festival);
-        $version = edited($festival)['version'] ?? null;
+        $version = edited($festival)['$version'] ?? null;
         expect($version)->toBeString();
         $slot->update(['title' => 'Moved']);
 
-        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'version' => $version, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]]);
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]], ['If-Match' => $version]);
         expect($slot->refresh()->title)->toBe('Moved');
     });
 

@@ -169,7 +169,7 @@ it('writes only the fields that the user sees', function () {
     patchJson("/admin/posts/{$other->id}", ['title' => $other->title, 'author_id' => $other->author_id, 'fee' => 900, 'featured' => true])->assertStatus(302);
     expect($other->refresh()->fee)->toBe('10.00')->and($other->featured)->toBeFalse();
     $props = wire(propsOf(get("/admin/posts/{$other->id}/edit"), 'ResourcesEditProps'));
-    expect(array_keys((array) $props['record']))->toEqualCanonicalizing(['id', 'title', 'author_id', 'version'])
+    expect(array_keys((array) $props['record']))->toEqualCanonicalizing(['id', 'title', 'author_id', '$version'])
         ->and(data_get($props, 'resource.form.components.*.name'))->toBe(['title', 'author_id'])
         ->and($props['optionLabels'])->toBe(['author_id' => 'Ada Lovelace']);
 });
@@ -190,13 +190,28 @@ it('refuses what the rules refuse', function (array $input, string $field) {
     "a checkbox's text for a toggle" => [['featured' => 'on'], 'featured'],
 ]);
 
+it('writes nothing for a save that names no version', function () {
+    /** @var PanelTestCase $this */
+    $this->withoutHeader('If-Match');
+    config(['app.debug' => true]);
+    $post = article(['title' => 'Rust']);
+    actingAs(user('admin'));
+    $sent = ['title' => 'Go', 'author_id' => $post->author_id, 'version' => '*'];
+
+    patchJson("/admin/posts/{$post->id}", $sent)->assertStatus(428)->assertExactJson(['message' => 'This page is out of date, so nothing was changed. Reload it and try again.']);
+    from("/admin/posts/{$post->id}/edit")->patch("/admin/posts/{$post->id}", $sent, ['X-Inertia' => 'true'])
+        ->assertStatus(303)->assertRedirect("/admin/posts/{$post->id}/edit")->assertInertiaFlash('toasts.0.status', 'danger');
+    patchJson("/admin/posts/{$post->id}", ['title' => ''], ['Precognition' => 'true'])->assertJsonValidationErrors(['title']);
+    expect($post->refresh()->title)->toBe('Rust');
+});
+
 it('saves the fields that the page sends, from the version that it read', function () {
     Event::fake([RecordUpdated::class]);
     $post = article(['fee' => 10]);
     actingAs($admin = user('admin'));
-    $version = data_get(wire(propsOf(get("/admin/posts/{$post->id}/edit"), 'ResourcesEditProps')), 'record.version');
+    $version = data_get(wire(propsOf(get("/admin/posts/{$post->id}/edit"), 'ResourcesEditProps')), 'record.$version');
 
-    $save = fn (string $title, mixed $version) => from("/admin/posts/{$post->id}/edit")->patch("/admin/posts/{$post->id}", ['title' => $title, 'author_id' => $post->author_id, 'version' => $version], ['X-Inertia' => 'true']);
+    $save = fn (string $title, mixed $version) => from("/admin/posts/{$post->id}/edit")->patch("/admin/posts/{$post->id}", ['title' => $title, 'author_id' => $post->author_id], ['X-Inertia' => 'true', 'If-Match' => $version]);
     $save('First', $version)->assertStatus(303)->assertRedirect("/admin/posts/{$post->id}/edit")->assertSessionHas('inertia.flash_data.toasts.0.title', 'Post saved');
     $save('Second', $version)->assertStatus(303)->assertRedirect("/admin/posts/{$post->id}/edit")
         ->assertSessionHas('inertia.flash_data.conflict.theirs.title', 'First');

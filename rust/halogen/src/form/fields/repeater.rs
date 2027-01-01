@@ -454,7 +454,15 @@ impl RepeaterSpec {
             max_items_for_processing: Some(self.max_items_for_processing),
             has_many,
             links: self.links.as_ref().map(|links| links.key),
+            counts: Some(Counts {
+                start: self.starting_items() as usize,
+                max: self.max_items.map(|max| max as usize),
+            }),
         });
+    }
+
+    fn starting_items(&self) -> u32 {
+        self.min_items.max(self.default_items).unwrap_or(0)
     }
 
     #[track_caller]
@@ -500,7 +508,7 @@ impl RepeaterSpec {
         let Some(max) = self.max_items else {
             return;
         };
-        let start = self.min_items.max(self.default_items).unwrap_or(0);
+        let start = self.starting_items();
         if start > max {
             panic!(
                 "the `{}` repeater starts with {start} items, but holds at most {max}",
@@ -721,6 +729,15 @@ pub(crate) struct Items {
     has_many: Option<HasMany>,
     // What an item over a join row holds its record's key under.
     links: Option<&'static str>,
+    // A repeater's.
+    counts: Option<Counts>,
+}
+
+/// How many items a form without a value starts a repeater with, and the most that it takes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Counts {
+    pub(crate) start: usize,
+    pub(crate) max: Option<usize>,
 }
 
 pub(crate) struct ItemKind<'a> {
@@ -742,6 +759,7 @@ impl Items {
             max_items_for_processing: Some(max_items_for_processing),
             has_many: None,
             links: None,
+            counts: None,
         }
     }
 
@@ -755,7 +773,12 @@ impl Items {
             form: Arc::new(ItemsOf(form)),
             max_items_for_processing: None,
             links: None,
+            counts: None,
         }
+    }
+
+    pub(crate) fn counts(&self) -> Option<Counts> {
+        self.counts
     }
 
     pub(crate) fn has_many(&self) -> Option<&HasMany> {

@@ -45,7 +45,6 @@ use self::shape::{
 use crate::action::run::RunInput;
 use crate::action::{
     ActionName, ActionResult, BulkCheck, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun, Selection,
-    version_text,
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
@@ -60,12 +59,13 @@ use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{
-    Exposure, Narrowing, PageReader, Preview, ProgramReader, RecordAbility, RunsOn, SavedRecord, SchemaAnswer, Seen,
-    TableQuery, UnreadQuery, Update, Write, WriteKind,
+    Conflict, Exposure, Narrowing, PageReader, Preview, ProgramReader, RecordAbility, RunsOn, SavedRecord,
+    SchemaAnswer, Seen, TableQuery, UnreadQuery, Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
-use crate::schema::{CardRole, EditSuggestion, EditSuggestions, PEEKS, ProposalInput, RECORD_TITLE};
+use crate::schema::{CardRole, EditSuggestion, EditSuggestions, PEEKS, ProposalInput, RECORD_TITLE, RECORD_VERSION};
 use crate::table::spec::TableSpec;
+use crate::version::{ExpectedVersion, version_text};
 use crate::{PanelUser, Resource, ResourcePage};
 
 /// The most records that one page of [`UserRecords::list`] holds, whatever the table's page sizes.
@@ -839,11 +839,8 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let mut attributes = read.into_values();
         attributes.remove(RECORD_TITLE);
         attributes.remove(PEEKS);
-        // The edit page's record, which the View page shows without an infolist, carries the version,
-        // which the client reads beside the attributes.
-        if version.is_some() {
-            attributes.remove("version");
-        }
+        // The client reads the version beside the attributes.
+        attributes.remove(RECORD_VERSION);
         let key = attributes
             .get(self.resource().identity().record_route_key_name())
             .and_then(text)
@@ -970,7 +967,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     pub async fn create(&self, values: Map<String, Value>) -> Result<WrittenRecord, ResourceError> {
         let values = self.create_values(values).await?;
         let related = self.panel.related_resources(self.resource());
-        let write = Write::new(WriteKind::Program, values, None);
+        let write = Write::unversioned(WriteKind::Program, values);
         let saved = self.writes()?.store(self.user, write, &related).await?;
         self.written(saved).await
     }
@@ -1009,7 +1006,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     pub async fn check_create(&self, values: Map<String, Value>) -> Result<(), ResourceError> {
         let values = self.create_values(values).await?;
         let related = self.panel.related_resources(self.resource());
-        let write = Write::checking(WriteKind::Program, values, None);
+        let write = Write::checking(WriteKind::Program, values);
         stopped(self.writes()?.store(self.user, write, &related).await.map(drop))
     }
 
@@ -1044,6 +1041,16 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         version: Option<Value>,
         values: Map<String, Value>,
     ) -> Result<WrittenRecord, ResourceError> {
+        self.save(key, ExpectedVersion::of_program(version), values).await
+    }
+
+    // An `update` over the version that a request or a program names.
+    pub(crate) async fn save(
+        &self,
+        key: &str,
+        version: ExpectedVersion,
+        values: Map<String, Value>,
+    ) -> Result<WrittenRecord, ResourceError> {
         let schema = self.described().await?;
         let mut values = self.input(values, &schema.update)?;
         self.take_links(key, &mut values).await?;
@@ -1074,7 +1081,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     ) -> Result<(), ResourceError> {
         let schema = self.described().await?;
         let values = self.input(values, &schema.update)?;
-        let write = Write::checking(WriteKind::Program, values, version);
+        let write = Write {
+            version: ExpectedVersion::of_program(version),
+            ..Write::checking(WriteKind::Program, values)
+        };
         let related = self.panel.related_resources(self.resource());
         match self.writes()?.update(self.user, key, write, &related).await {
             Ok(Update::Conflict(conflict)) => Err(self.stale(conflict).await?),
@@ -1083,7 +1093,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     }
 
     // A save that overtook the version of an update, with what the record holds now of what the user may read.
-    async fn stale(&self, mut conflict: crate::schema::Conflict) -> Result<ResourceError, ResourceError> {
+    async fn stale(&self, mut conflict: Conflict) -> Result<ResourceError, ResourceError> {
         let access = self.resource().schema().field_access(self.user).await?;
         access.unseen().leave_out_of(&mut conflict.theirs);
         let kept_out = self.kept_out();
@@ -1105,7 +1115,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let schema = self.described().await?;
         let values = self.input(values, &schema.create)?;
         let related = self.panel.related_resources(self.resource());
-        let write = Write::new(WriteKind::Program, values, None);
+        let write = Write::unversioned(WriteKind::Program, values);
         match self.writes()?.preview(self.user, None, write, &related).await? {
             Preview::Changes(changes) => Ok(changes),
             Preview::Conflict(_) => Err(laravel::Error::msg("a create's preview met a version").into()),
@@ -1121,7 +1131,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     pub(crate) async fn preview_update(
         &self,
         key: &str,
-        version: Option<Value>,
+        version: ExpectedVersion,
         values: Map<String, Value>,
     ) -> Result<Vec<FieldChange>, ResourceError> {
         let schema = self.described().await?;
@@ -1236,7 +1246,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let only = suggestions.iter().map(|suggestion| suggestion.field.clone()).collect();
         let write = Write {
             check: Some(Precognition::of_fields(only)),
-            ..Write::new(WriteKind::Program, input, None)
+            ..Write::unversioned(WriteKind::Program, input)
         };
         let related = self.panel.related_resources(self.resource());
         let checked = match key {
@@ -1273,12 +1283,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     // `input` checks the delete alone when it is a check.
     async fn deleted(&self, key: &str, version: Option<&Value>, input: RunInput) -> laravel::Result<()> {
-        let version = version.map(version_text);
+        let version = ExpectedVersion::of_program(version.cloned());
         refuse_read_only(self.resource(), self.user, DeleteAction::NAME, RunsOn::Record(key)).await?;
         let related = self.panel.related_resources(self.resource());
         self.resource()
             .actions()
-            .run_action(self.user, key, DeleteAction::NAME, input, version.as_deref(), &related)
+            .run_action(self.user, key, DeleteAction::NAME, input, &version, &related)
             .await?;
         Ok(())
     }
@@ -1492,9 +1502,9 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         precognition::check(async {
             match run {
                 RunTarget::Record { key, version } => {
-                    let version = version.as_ref().map(version_text);
+                    let version = ExpectedVersion::of_program(version.clone());
                     actions
-                        .run_action(self.user, key, &action.name, input, version.as_deref(), &related)
+                        .run_action(self.user, key, &action.name, input, &version, &related)
                         .await
                         .map(drop)
                 }
@@ -1503,7 +1513,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     .await
                     .map(drop),
                 RunTarget::Records { versions, .. } => {
-                    self.stale_versions(keys, &version_texts(versions)).await?;
+                    self.stale_versions(keys, versions).await?;
                     actions
                         .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input)
                         .await
@@ -1530,16 +1540,9 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let actions = self.resource().actions();
         match run {
             RunTarget::Record { key, version } => {
-                let version = version.as_ref().map(version_text);
+                let version = ExpectedVersion::of_program(version);
                 let mut result = actions
-                    .run_action(
-                        self.user,
-                        &key,
-                        &action.name,
-                        RunInput::new(input),
-                        version.as_deref(),
-                        &related,
-                    )
+                    .run_action(self.user, &key, &action.name, RunInput::new(input), &version, &related)
                     .await?;
                 if let Some(pending) = result.take_pending_queue() {
                     let label = pending.label;
@@ -1575,8 +1578,8 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 // A client's run checks every version before any record runs, where the panel's
                 // skips each record that changed; one that changes between this check and its lock
                 // is still skipped as stale.
-                let versions = version_texts(&versions);
                 self.stale_versions(&keys, &versions).await?;
+                let versions = versions_of_program(&keys, &versions);
                 let withholds_titles = !reads || !self.exposure().excluded_fields().is_empty();
                 if action.is_queued {
                     // A run on no record checks the input and counts the run against the rate limit;
@@ -1639,7 +1642,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     // A client's run of the selection checks every version before it runs, where the panel's skips each such record. The
     // refusal names each record that changed, by its title, so the user knows that none of the others ran either.
-    async fn stale_versions(&self, keys: &[String], versions: &BTreeMap<String, String>) -> laravel::Result<()> {
+    async fn stale_versions(&self, keys: &[String], versions: &BTreeMap<String, Value>) -> laravel::Result<()> {
         let mut stale = Vec::new();
         let mut version = None;
         for key in keys {
@@ -1652,7 +1655,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 .owner(self.user, ResourcePage::View(key))
                 .await?;
             let current = self.resource().reads().page_version(&owner).await?;
-            if current.as_ref().is_some_and(|current| version_text(current) != *sent) {
+            if current
+                .as_ref()
+                .is_some_and(|current| version_text(current) != version_text(sent))
+            {
                 stale.push(format!("“{}”", self.title_of(&owner)?));
                 version = current;
             }
@@ -1722,10 +1728,10 @@ fn stopped(checked: laravel::Result<()>) -> Result<(), ResourceError> {
     }
 }
 
-fn version_texts(versions: &BTreeMap<String, Value>) -> BTreeMap<String, String> {
-    versions
-        .iter()
-        .map(|(key, version)| (key.clone(), version_text(version)))
+// The versions that a program's run is for: whichever it has, for a record that the program names none of.
+fn versions_of_program(keys: &[String], versions: &BTreeMap<String, Value>) -> BTreeMap<String, ExpectedVersion> {
+    keys.iter()
+        .map(|key| (key.clone(), ExpectedVersion::of_program(versions.get(key).cloned())))
         .collect()
 }
 

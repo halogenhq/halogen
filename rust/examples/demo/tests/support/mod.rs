@@ -4,14 +4,18 @@
 
 pub mod spans;
 
+use std::fmt::Display;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::models::{Comment, CommentStatus, Post, Publication, Role, User};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use halogen::testing::FormData;
 use laravel::Application;
 use laravel::model::create;
 use laravel::testing::TestResponse;
+use serde_json::{Value, json};
 
 /// The Forge, the title whose pages the tests visit, under `/admin/forge`, and whose records they make:
 /// `app.halogen().tenant(&forge)` sends a test's requests under it, and a factory's `recycle(&forge)` files
@@ -154,6 +158,12 @@ pub fn edit_of(post: &Post) -> FormData<Post> {
         .set(Post::title, post.title.as_str())
         .set(Post::excerpt, post.excerpt.clone())
         .set(Post::cover_licensed, post.cover_licensed)
+}
+
+/// The entity tag of `version`, the version of the record whose route key is `key`, as the panel's pages hold it.
+pub fn version_tag(key: impl Display, version: impl Into<Value>) -> String {
+    let named = json!([key.to_string(), version.into()]).to_string();
+    format!("\"{}\"", URL_SAFE_NO_PAD.encode(named))
 }
 
 /// The names of the fields that a JSON response's errors name, in order.

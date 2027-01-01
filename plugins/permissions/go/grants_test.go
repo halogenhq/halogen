@@ -56,7 +56,7 @@ func TestAGrantedAbilityStillMeetsThePolicy(t *testing.T) {
 	// Cam's role grants PostPolicy::update, and the policy lets authors alone edit.
 	client.ActingAs(&cam).Get("/admin/posts/" + key(own.ID) + "/edit").AssertOK()
 	client.ActingAs(&cam).Get("/admin/posts/" + key(others.ID) + "/edit").AssertForbidden()
-	client.ActingAs(&cam).WithoutRedirects().PatchJSON("/admin/posts/"+key(others.ID), map[string]any{"title": "Mine now"})
+	client.ActingAs(&cam).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/posts/"+key(others.ID), map[string]any{"title": "Mine now"})
 	if kept, err := model.Find[post](ctx, others.ID); err != nil || kept.Title != "Bao's" {
 		t.Errorf("Bao's post is %+v: %v", kept, err)
 	}

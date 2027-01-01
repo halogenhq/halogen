@@ -7,8 +7,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/5/actions/publish",
+                "headers": { "if-match": "*" },
                 "persona": "editor",
-                "query": { "version": "0" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
                 "json": {}

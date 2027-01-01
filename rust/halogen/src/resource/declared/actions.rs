@@ -25,6 +25,7 @@ use crate::resource::engine::managers::needs_update;
 use crate::resource::pages::action_page;
 use crate::resource::writes::database_transactions;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceAuthorization as _, RunsOn};
+use crate::version::ExpectedVersion;
 use crate::{PanelUser, Resource, ResourcePage, schema};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
@@ -111,7 +112,9 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 allowed.retain(|name| !needs_update(name));
             }
             if let Some(version) = version {
-                parts.record_actions.set_version(&mut actions, version);
+                parts
+                    .record_actions
+                    .set_version(&mut actions, &self.edit_form().tag_of(record, version)?);
             }
             row.record_actions = Some(actions);
             row.bulk_actions = allowed;
@@ -133,9 +136,16 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         let record = page.model.record();
         let mut states = actions.states(user, record, None).await?;
         if actions.requires_version()
-            && let Some(version) = self.edit_form().current_version(record).await?
+            && let Some(version) = self.edit_form().version_tag(record).await?
         {
             actions.set_version(&mut states, &version);
+        }
+        // The edit page's Delete refuses a record that changed since the page opened, as its save does.
+        if operation == Operation::Edit
+            && let Some(Value::String(version)) = page.record.get(schema::RECORD_VERSION)
+            && let Some(delete) = states.get_mut(schema::BuiltinActionName::Delete.as_str())
+        {
+            delete.version = Some(version.clone());
         }
         page.header_actions = actions.header_for(user, &states).await?;
         page.action_badges = actions.badges(user, &states);
@@ -165,7 +175,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         key: &'a str,
         action: &'a str,
         input: RunInput,
-        version: Option<&'a str>,
+        version: &'a ExpectedVersion,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
         if let Some(added) = self.added_action(action, is_record) {
@@ -341,7 +351,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         user: &'a U,
         action: &'a str,
         keys: &'a [String],
-        versions: BTreeMap<String, String>,
+        versions: BTreeMap<String, ExpectedVersion>,
         input: RunInput,
     ) -> BoxFuture<'a, BulkOutcome> {
         if let Some(added) = self.added_action(action, is_bulk) {

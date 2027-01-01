@@ -33,7 +33,15 @@ import { cn } from '@/lib/cn';
 
 // An entry has no control and no value in a form store. An inline label keeps a column of one width, which keeps the
 // values of an infolist's inline entries in line; a tooltip's trigger is the value's link, or a button around it.
-const { component, value, url, values, nested, fallback } = defineProps<{
+const {
+    component,
+    value,
+    url,
+    values,
+    nested,
+    fallback,
+    idPrefix = '',
+} = defineProps<{
     component: EntryComponent | CustomEntry;
     value: unknown;
     // As the server gave the entry on this record.
@@ -44,6 +52,8 @@ const { component, value, url, values, nested, fallback } = defineProps<{
     nested?: boolean;
     // The locale that a translatable entry's value came from, where the page's content locale has none.
     fallback?: string;
+    // Starts the ids of an entry in a list's item, such as `speakers.0.`.
+    idPrefix?: string;
 }>();
 const slots = defineSlots<{
     // Only an infolist renders a repeatable entry's children.
@@ -52,7 +62,7 @@ const slots = defineSlots<{
     suffixAction?: (scope: EntryAction) => unknown;
 }>();
 
-const labelId = computed(() => `${component.name}-label`);
+const labelId = computed(() => `${idPrefix}${component.name}-label`);
 const href = computed(() => (url && isSafeUrl(url) ? url : undefined));
 const newTab = computed(() => !!component.openUrlInNewTab);
 const content = computed(() => ({

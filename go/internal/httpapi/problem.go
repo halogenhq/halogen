@@ -1,3 +1,5 @@
+// Package httpapi holds the problem documents of RFC 9457 that the panel's HTTP
+// API fails with.
 package httpapi
 
 import (

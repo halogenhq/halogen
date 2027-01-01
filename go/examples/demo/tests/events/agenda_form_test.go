@@ -125,7 +125,7 @@ func TestASaveKeepsCreatesChangesReordersAndDeletesTheSlots(t *testing.T) {
 	// The talks move first and run longer, the doors stay as they are, the
 	// drinks go, a new slot comes last, and a clone of the doors, which
 	// carries their key again, is a slot of its own.
-	editor.PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi",
+	editor.WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi",
 		slot(keys["Talks"], "Talks", 120),
 		slot(keys["Doors open"], "Doors open", 15),
 		slot(keys["Doors open"], "Doors open", 15),
@@ -142,7 +142,7 @@ func TestASaveKeepsCreatesChangesReordersAndDeletesTheSlots(t *testing.T) {
 	// A save that leaves the field out leaves the slots as they are.
 	input := withAgenda("Rust Hanoi 2027")
 	delete(input, "agenda_items")
-	editor.PatchJSON(meetupURL(saved), input).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), input).AssertFound()
 	if got := agendaOf(t, ctx, saved); len(got) != 4 {
 		t.Errorf("a save without the agenda left %q", got)
 	}
@@ -155,7 +155,7 @@ func TestANewSlotTakesTheTitleOfOneThatTheSameSaveDeletes(t *testing.T) {
 	saved, keys := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks")
 
 	tests.As(t, client, models.RoleEditor).WithoutRedirects().
-		PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(0, "Doors open", 30), slot(keys["Talks"], "Talks", 90))).
+		WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(0, "Doors open", 30), slot(keys["Talks"], "Talks", 90))).
 		AssertRedirect(meetupURL(saved) + "/edit")
 	assertAgenda(t, ctx, saved, "1 Doors open 30", "2 Talks 90")
 }
@@ -167,7 +167,7 @@ func TestAnItemWithAnotherMeetupsKeyCreatesASlot(t *testing.T) {
 	saved, _ := programme(t, ctx, "Rust Hanoi")
 
 	tests.As(t, client, models.RoleEditor).WithoutRedirects().
-		PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Keynote"], "Stolen", 5))).
+		WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Keynote"], "Stolen", 5))).
 		AssertFound()
 	assertAgenda(t, ctx, saved, "1 Stolen 5")
 	assertAgenda(t, ctx, other, "1 Keynote 15")
@@ -181,7 +181,7 @@ func TestASlotThatChangesNothingNeedsNoPolicy(t *testing.T) {
 	moderator := tests.As(t, client, models.RoleModerator)
 	saved, keys := programme(t, ctx, "Rust Hanoi", "Doors open")
 	moderator.WithoutRedirects().
-		PatchJSON(meetupURL(saved), withAgenda("Renamed", slot(keys["Doors open"], "Doors open", 15))).
+		WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Renamed", slot(keys["Doors open"], "Doors open", 15))).
 		AssertFound()
 	if got := client.Find[models.Meetup](saved.ID).Title; got != "Renamed" {
 		t.Errorf("the meetup is titled %q", got)
@@ -190,7 +190,7 @@ func TestASlotThatChangesNothingNeedsNoPolicy(t *testing.T) {
 	// A changed slot is the policy's to allow, which denies it, and the save
 	// writes nothing.
 	refused := moderator.From(meetupURL(saved)+"/edit").
-		PatchJSON(meetupURL(saved), withAgenda("Renamed again", slot(keys["Doors open"], "Doors", 15)))
+		WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Renamed again", slot(keys["Doors open"], "Doors", 15)))
 	halogentest.AssertNotified(t, refused, schema.StatusDanger, "Biên tập viên lên chương trình")
 	if got := client.Find[models.Meetup](saved.ID).Title; got != "Renamed" {
 		t.Errorf("the refused save titled the meetup %q", got)
@@ -211,7 +211,7 @@ func TestADeniedSlotRollsBackTheWholeSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused := editor.From(meetupURL(saved)+"/edit").
-		PatchJSON(meetupURL(saved), withAgenda("Renamed", slot(keys["Doors open"], "Doors", 30)))
+		WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Renamed", slot(keys["Doors open"], "Doors", 30)))
 	halogentest.AssertNotified(t, refused, schema.StatusDanger, "Không thể xóa tiết mục đã xác nhận, chỉ có thể dời lịch")
 	if got := client.Find[models.Meetup](saved.ID).Title; got != "Rust Hanoi" {
 		t.Errorf("the refused save titled the meetup %q", got)
@@ -219,7 +219,7 @@ func TestADeniedSlotRollsBackTheWholeSave(t *testing.T) {
 	assertAgenda(t, ctx, saved, "1 Doors open 15", "2 Keynote 15")
 
 	editor.WithoutRedirects().
-		PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Keynote"], "Keynote", 30), slot(keys["Doors open"], "Doors open", 15))).
+		WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Keynote"], "Keynote", 30), slot(keys["Doors open"], "Doors open", 15))).
 		AssertFound()
 	assertAgenda(t, ctx, saved, "1 Keynote 30", "2 Doors open 15")
 
@@ -239,7 +239,7 @@ func TestTheSlotsThatASaveWritesAreInItsChanges(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	saved, keys := programme(t, ctx, "Rust Hanoi", "Doors open")
 	events := eventtest.New(client)
-	editor.PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Doors open"], "Doors open", 30))).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Doors open"], "Doors open", 30))).AssertFound()
 	holds := func(changed jsontext.Value, minutes float64) bool {
 		var items []map[string]any
 		want := map[string]any{"id": float64(keys["Doors open"]), "title": "Doors open", "starts_at": "18:30:00", "minutes": minutes}
@@ -251,7 +251,7 @@ func TestTheSlotsThatASaveWritesAreInItsChanges(t *testing.T) {
 	})
 
 	updated := len(events.Dispatched[halogen.RecordUpdated]())
-	editor.PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Doors open"], "Doors open", 30))).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(keys["Doors open"], "Doors open", 30))).AssertFound()
 	if got := len(events.Dispatched[halogen.RecordUpdated]()); got != updated {
 		t.Errorf("a save that changed nothing dispatched %d events", got-updated)
 	}
@@ -262,24 +262,23 @@ func TestASaveConflictsWithASlotThatChangedSinceThePageOpened(t *testing.T) {
 	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 	saved, keys := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks")
-	version := func() any {
+	version := func() string {
 		t.Helper()
-		return editor.Get(meetupURL(saved) + "/edit").AssertOK().Prop[any]("record.version")
+		return editor.Get(meetupURL(saved) + "/edit").AssertOK().Prop[string]("record.$version")
 	}
 	// The page opened at version changes the doors' slot and keeps the
 	// talks'.
-	stale := func(version any) *webtest.Response {
+	stale := func(version string) *webtest.Response {
 		t.Helper()
 		input := withAgenda("Rust Hanoi", slot(keys["Doors open"], "Doors open", 30), slot(keys["Talks"], "Talks", 15))
-		input["version"] = version
-		return editor.From(meetupURL(saved)+"/edit").PatchJSON(meetupURL(saved), input)
+		return editor.From(meetupURL(saved)+"/edit").WithHeader("If-Match", version).PatchJSON(meetupURL(saved), input)
 	}
 
 	// The talks' slot changes on its own page under the meetup, which leaves
 	// the meetup as it was.
 	opened := version()
 	editor.WithoutRedirects().
-		PatchJSON(meetupURL(saved)+"/agenda-items/"+itoa(keys["Talks"]), map[string]any{"title": "Talks", "starts_at": "18:30", "minutes": 120}).
+		WithHeader("If-Match", "*").PatchJSON(meetupURL(saved)+"/agenda-items/"+itoa(keys["Talks"]), map[string]any{"title": "Talks", "starts_at": "18:30", "minutes": 120}).
 		AssertFound()
 	current := version()
 	if current == opened {
@@ -320,5 +319,5 @@ func TestAnAgendaOfMoreSlotsThanAFormProcessesIsA413(t *testing.T) {
 
 	editor.Get(meetupURL(saved) + "/edit").AssertStatus(413)
 	slots := slices.Repeat([]any{slot(0, "Talks", 15)}, 501)
-	editor.PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slots...)).AssertStatus(413)
+	editor.WithHeader("If-Match", "*").PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slots...)).AssertStatus(413)
 }

@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/columns/starts_at",
+                "headers": { "if-match": "*" },
                 "json": {
                     "value": "2031-03-04T17:30:00Z",
                     "end": "2031-03-04T19:00:00Z"
@@ -20,6 +21,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7/columns/starts_at",
+                "headers": { "if-match": "*" },
                 "json": {
                     "value": "2031-03-30T11:00:00Z",
                     "end": "2031-04-02T11:00:00Z"
@@ -333,6 +335,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/columns/ends_at",
+                "headers": { "if-match": "*" },
                 "json": {
                     "value": "2031-03-04T20:00:00Z"
                 }
@@ -389,6 +392,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/columns/ends_at",
+                "headers": { "if-match": "*" },
                 "json": {
                     "value": "2031-03-04T10:00:00Z"
                 },
@@ -402,11 +406,11 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/columns/starts_at",
+                "headers": { "if-match": "\"2020-01-01\"" },
                 "inertia": true,
                 "json": {
                     "value": "2031-03-06T17:30:00Z",
-                    "end": "2031-03-06T19:00:00Z",
-                    "version": "2020-01-01T00:00:00Z"
+                    "end": "2031-03-06T19:00:00Z"
                 }
             },
             "response": {

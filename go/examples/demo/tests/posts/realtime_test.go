@@ -44,10 +44,10 @@ func TestASaveTellsTheOtherBrowsersByTheIDsOfThePostAndItsEditor(t *testing.T) {
 	me := *tests.Staff(t, ctx, models.RoleEditor)
 	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
 	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	version := editor.Get(edit + "/edit").AssertOK().Prop[any]("record.version")
+	version := editor.Get(edit + "/edit").AssertOK().Prop[string]("record.$version")
 
 	editor.From(edit+"/edit").
-		PatchJSON(edit, map[string]any{"title": "Hello, world", "excerpt": "A greeting", "version": version}).
+		WithHeader("If-Match", version).PatchJSON(edit, map[string]any{"title": "Hello, world", "excerpt": "A greeting"}).
 		AssertRedirect(edit + "/edit")
 
 	halogentest.AssertRecordBroadcast(t, broadcasts, "posts", post.ID)

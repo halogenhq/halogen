@@ -92,6 +92,7 @@ final readonly class ActionRunner
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Closure(Model): TResult  $run
+     * @param  string|null  $version  The record's as the user saw it, or null to compare none.
      * @return TResult
      */
     public function onLocked(Resource $resource, BoundAction $action, Model $found, Closure $run, ?string $version = null): mixed
@@ -100,7 +101,7 @@ final readonly class ActionRunner
         $isDownload = $action->own()->isDownload ?? false;
         $go = function () use ($resource, $action, $found, $run, $version, $isDownload): mixed {
             $record = $isDownload ? $resource->reachedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
-            if ($action->isVersioned() && RecordVersion::isStale($resource, $record, $version)) {
+            if (RecordVersion::isStale($resource, $record, $version)) {
                 throw new ConflictHttpException(Catalog::current()->message('actions.changed_since_opened', ['label' => $resource->modelLabel()]));
             }
             $this->access->authorizeAction($resource, $action, $record);
@@ -363,7 +364,7 @@ final readonly class ActionRunner
         }
         $title = $this->access->allows($run->resource, 'view', $record) ? $this->values->title($run->resource, $record) : null;
         $seen = $run->versions[$key] ?? null;
-        if ($run->action->isVersioned() && RecordVersion::isStale($run->resource, $record, $seen)) {
+        if (RecordVersion::isStale($run->resource, $record, $seen)) {
             throw new Skip(Catalog::current()->message('bulk_actions.changed_since_selected'));
         }
         if (! $run->action->isVisible($record) || $run->action->isDisabled($record)) {

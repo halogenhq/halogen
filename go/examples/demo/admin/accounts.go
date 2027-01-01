@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -14,6 +16,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
@@ -95,6 +98,8 @@ type invitations struct {
 	Staff db.JSON[[]invitee] `json:"staff"`
 }
 
+const invitedTogether = 10
+
 // Definition collects the staff who join this title together.
 func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *action.Definition[struct{}, invitations] {
 	return d.Label("Invite staff").PastLabel("Invited staff").Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel("Send invitations").
@@ -102,11 +107,57 @@ func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *acti
 			return []form.Component{form.NewRepeater(&p.Staff).Schema(func(i *invitee) []form.Component {
 				return []form.Component{
 					form.NewTextInput(&i.Name).Required().MaxLength(255),
-					form.NewTextInput(&i.Email).Email().Required().MaxLength(255),
+					// A pasted list of addresses is longer than one.
+					form.NewTextInput(&i.Email).Email().Required().Rules(rule.Max(255)),
 					form.NewSelect(&i.Role).EnumOptions(roles...).Required().Default(models.RoleAuthor),
 				}
-			}).Columns(2).ItemLabel(func(i *invitee) *string { return &i.Name }).AddActionLabel("Add a colleague").MinItems(1).MaxItems(10)}
+			}).Columns(2).ItemLabel(func(i *invitee) *string { return &i.Name }).AddActionLabel("Add a colleague").
+				HelperText("Paste several addresses into one field, and each gets a row of its own.").
+				MinItems(1).MaxItems(invitedTogether).LiveOnBlur().AfterStateUpdated(spreadAddresses(p))}
 		}).RequiresPasswordConfirmation()
+}
+
+var addressSeparator = regexp.MustCompile("[,;]")
+
+// spreadAddresses gives each address of a list pasted from a mail, as in
+// "Ana Lim <ana@example.com>, minh@example.com", a row of its own, in place
+// of the blank ones. The last row keeps what there is no room for.
+func spreadAddresses(p *invitations) func(context.Context, *form.State) error {
+	return func(_ context.Context, state *form.State) error {
+		staff := state.Items(&p.Staff.V)
+		pasted := slices.IndexFunc(staff, func(row *invitee) bool { return strings.ContainsAny(row.Email, ",;<") })
+		if pasted < 0 {
+			return nil
+		}
+		room := invitedTogether - len(staff)
+		for _, row := range staff {
+			if row.Name == "" && row.Email == "" {
+				state.RemoveItem(row)
+				room++
+			}
+		}
+		addresses := addressSeparator.Split(staff[pasted].Email, max(1, room+1))
+		addresses = slices.DeleteFunc(addresses, func(address string) bool { return strings.TrimSpace(address) == "" })
+		for i, address := range addresses {
+			if i == 0 {
+				fillRow(state, staff[pasted], address)
+			} else if row, ok := state.AddItem(&p.Staff.V); ok {
+				fillRow(state, row, address)
+			}
+		}
+		return nil
+	}
+}
+
+func fillRow(state *form.State, row *invitee, address string) {
+	address = strings.TrimSpace(address)
+	if name, email, ok := strings.Cut(address, "<"); ok && strings.HasSuffix(email, ">") && !strings.ContainsAny(name, ",;") {
+		address = strings.TrimSuffix(email, ">")
+		if name = strings.Trim(name, ` "`); name != "" && row.Name == "" {
+			state.Set(&row.Name, name)
+		}
+	}
+	state.Set(&row.Email, address)
 }
 
 // Authorize reserves invitations for admins.

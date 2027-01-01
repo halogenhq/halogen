@@ -19,7 +19,7 @@ use laravel::{event, storage, task};
 use serde_json::{Value, json};
 
 use crate::store::{ROOM, STAGE, fill_the_folder};
-use crate::support::{draft, forge, staff};
+use crate::support::{draft, forge, staff, version_tag};
 
 /// The image names of the list's page, in its order.
 fn names(page: &AssertableHalogenPage) -> Vec<String> {
@@ -32,7 +32,7 @@ fn names(page: &AssertableHalogenPage) -> Vec<String> {
 }
 
 /// The version that `image`'s edit page holds, as `editor` opens it.
-async fn opened_version(app: &Application, editor: &User, image: &str) -> serde_json::Value {
+async fn opened_version(app: &Application, editor: &User, image: &str) -> String {
     let forge = forge().await.expect("The Forge");
     app.halogen()
         .tenant(&forge)
@@ -41,8 +41,9 @@ async fn opened_version(app: &Application, editor: &User, image: &str) -> serde_
         .await
         .assert_ok()
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version")
 }
 
@@ -286,7 +287,7 @@ async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_
                 .set(Post::excerpt, shown.excerpt.clone())
                 .set(Post::cover_licensed, shown.cover_licensed)
                 .set(Post::content, shown.content.clone())
-                .version(json!(shown.lock_version)),
+                .version(version_tag(shown.id, shown.lock_version)),
         )
         .acting_as_past_challenge(&writer)
         .from(&edit)

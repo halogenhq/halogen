@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Repeater } from './contract.gen';
-import { columnSize, listAbilities, blockType, insertAt, itemsOf, newItemKey, removeAt } from './list-fields';
+import { columnSize, listAbilities, blockType, itemsOf } from './list-fields';
 
 describe('columnSize', () => {
     const action = { name: 'copy', label: 'Copy', requiresConfirmation: false };
@@ -30,10 +30,4 @@ it("reads a list field's items, and what each block is", () => {
     expect(itemsOf({ values }, 'sections')).toBe(values.sections);
     expect([itemsOf({ values }, 'title'), itemsOf({ values }, 'missing')]).toEqual([[], []]);
     expect(values.sections.map(blockType)).toEqual(['quote', '']);
-});
-
-it('adds and removes an item in a copy of the list, under a key of its own', () => {
-    const list = ['a', 'b'];
-    expect([insertAt(list, 1, 'c'), removeAt(list, 0), list]).toEqual([['a', 'c', 'b'], ['b'], ['a', 'b']]);
-    expect(newItemKey()).not.toBe(newItemKey());
 });

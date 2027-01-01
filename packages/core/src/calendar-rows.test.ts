@@ -32,7 +32,7 @@ const setup = (changes: Partial<Calendar> = {}, recordClick?: string, writable =
         zone: 'UTC',
         edit: (_, column) =>
             writable.includes(column)
-                ? ({ url: `/admin/meetups/1/columns/${column}`, version: () => 7 } as never)
+                ? ({ url: `/admin/meetups/1/columns/${column}`, version: () => '"v7"' } as never)
                 : null,
     });
 const press = (key: string, options: KeyboardEventInit = {}) =>
@@ -76,7 +76,8 @@ describe("a calendar's records", () => {
         const to = { start: '2026-12-31T18:00:00Z', end: '2026-12-31T21:00:00Z' };
         const write = setup().writeTo(row, to)!;
         expect(write).toMatchObject({ method: 'patch', url: '/admin/meetups/1/columns/starts_at' });
-        expect(write.data()).toEqual({ value: to.start, end: to.end, version: 7 });
+        expect(write.data()).toEqual({ value: to.start, end: to.end });
+        expect(write.version?.()).toBe('"v7"');
         expect(write.optimistic({ records: { data: [row.record] } } as never)).toMatchObject({
             records: { data: [{ id: 1, starts_at: to.start, ends_at: to.end }] },
         });
@@ -92,10 +93,10 @@ describe("a calendar's records", () => {
             endStr: end,
         });
         const event = at('2026-12-30T18:00:00Z', '2026-12-30T22:00:00Z');
-        expect(setup().resized(row, event)!.data()).toEqual({ value: '2026-12-30T22:00:00.000Z', version: 7 });
+        expect(setup().resized(row, event)!.data()).toEqual({ value: '2026-12-30T22:00:00.000Z' });
         const open = { ...row, record: { ...row.record, ends_at: null as never } };
         const moved = at('2026-12-31T18:00:00Z', '2026-12-31T19:00:00Z');
-        expect(setup().dropped(open, moved)!.data()).toEqual({ value: '2026-12-31T18:00:00.000Z', version: 7 });
+        expect(setup().dropped(open, moved)!.data()).toEqual({ value: '2026-12-31T18:00:00.000Z' });
     });
 
     it('are held by the space bar, where they may move', () => {

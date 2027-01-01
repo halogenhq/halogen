@@ -155,6 +155,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/categories/releases",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/categories",
                 "json": {

@@ -348,7 +348,7 @@ mod tests {
 
     fn save(button: &str, operation: Operation, editor: &Editor, input: Value) -> Result<Value, u16> {
         let record = object(json!({ "title": "A", "body": null, "views": 0, "published": false }));
-        let write = Write::sent(WriteKind::Form, object(input), None).by(Some(button.to_owned()));
+        let write = Write::unversioned(WriteKind::Form, object(input)).by(Some(button.to_owned()));
         ready(FormInput::validate(
             &form().spec,
             operation,

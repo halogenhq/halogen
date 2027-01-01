@@ -51,7 +51,7 @@
                     {#each component.table as column, index (index)}
                         <TableCell class={cn('whitespace-normal', column.alignment && ALIGNMENTS[column.alignment])}>
                             {#if component.children[index]}
-                                {@render schema([cellOf(column, index)], gridColumns({}), item, true)}
+                                {@render schema([cellOf(column, index)], gridColumns({}), item, row, true)}
                             {/if}
                         </TableCell>
                     {/each}

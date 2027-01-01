@@ -29,7 +29,7 @@ final readonly class ActionController
             $body = ApiCall::body($request);
             $input = fn (): array => ApiCall::object($body, 'input');
             try {
-                $ran = $this->actions->ready($call->at, $action, fn (): Selection => Selection::of($body['selection'] ?? null), $input, EntityTag::versions($request))->run();
+                $ran = $this->actions->ready($call->at, $action, fn (): Selection => Selection::of($body['selection'] ?? null), $input, IfMatch::versions($request))->run();
             } catch (NothingToRunOn $nothing) {
                 if (! $nothing->isEmpty || $nothing->kind !== ActionKind::Bulk) {
                     throw $nothing;

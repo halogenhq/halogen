@@ -23,8 +23,9 @@ use crate::macro_support::hooked;
 use crate::model_type::ModelType;
 use crate::panel::AnyPanel;
 use crate::resource::engine::record_files::FileHolders;
-use crate::resource::{BoxFuture, ErasedRecord, Write, outside_trash};
+use crate::resource::{BoxFuture, Conflict, ErasedRecord, Write, outside_trash};
 use crate::schema::{self, Icon, Width};
+use crate::version::{ExpectedVersion, VersionMissing};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
 /// A page of one record of a resource, such as a post's SEO preview or the contact details of a
@@ -188,7 +189,7 @@ type Model<P> = <<P as RecordPage>::Resource as ModelResource>::Model;
 
 pub(crate) enum Submitted {
     Saved(Box<ActionResult>),
-    Conflict(schema::Conflict),
+    Conflict(Conflict),
 }
 
 pub(crate) struct RecordFrame {
@@ -220,7 +221,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         panel: &'a AnyPanel<U>,
         user: &'a U,
         record: ErasedRecord<'static>,
-        version: Option<Value>,
+        version: Option<String>,
         frame: RecordFrame,
     ) -> BoxFuture<'a, Props>;
 
@@ -271,7 +272,7 @@ where
         panel: &AnyPanel<User<P>>,
         user: &User<P>,
         record: Model<P>,
-        version: Option<Value>,
+        version: Option<String>,
         frame: RecordFrame,
     ) -> laravel::Result<Props> {
         P::authorize(user, &record).await?.authorize()?;
@@ -309,7 +310,7 @@ where
             None
         };
         if let (true, Some(version)) = (submit, version) {
-            shown.insert("version".into(), version);
+            shown.insert(schema::RECORD_VERSION.into(), version.into());
         }
         let mut props = Props::new()
             .with("iconNodes", icon_nodes::of(&(&schema, &frame.sub_navigation)))
@@ -351,11 +352,14 @@ where
             .await?;
         let record: Model<P> = outside_trash(resource, owner)?.downcast()?;
         authorize_submit::<P>(user, &record).await?;
-        write.values.remove("version");
-        let sent = write.version.take();
+        // Validating isn't saving, so a save since the page opened is no conflict yet.
+        let expected = match write.check {
+            Some(_) => ExpectedVersion::Any,
+            None => std::mem::take(&mut write.version),
+        };
         let path = record_page_path(resource.identity().slug(), key, P::SLUG);
         // The row stays locked from the check to the write, as an edit page's does.
-        let locks = panel.writes.database_transactions || sent.is_some();
+        let locks = panel.writes.database_transactions || expected.is_compared();
         let mut stored = StoredFiles::default();
         let submit = async {
             // A save that came first, such as one that changed who may edit the record, is seen here.
@@ -363,22 +367,20 @@ where
             let record: Model<P> = outside_trash(resource, owner)?.downcast()?;
             authorize_submit::<P>(user, &record).await?;
             let data = P::mount(user, &record).await?;
-            // Validating isn't saving, so a save since the page opened is no conflict yet.
-            if let (Some(sent), Some(current), None) = (
-                sent,
-                resource
-                    .reads()
-                    .record_version(&ErasedRecord::new(resource.identity().slug(), &record))
-                    .await?,
-                write.check.as_ref(),
-            ) && sent != current
-            {
+            let current = match expected {
+                ExpectedVersion::Any => None,
+                _ => {
+                    let record = ErasedRecord::new(resource.identity().slug(), &record);
+                    resource.reads().record_version(&record).await?
+                }
+            };
+            if current.is_some() && expected == ExpectedVersion::Missing {
+                return Err(VersionMissing::error());
+            }
+            if let Some(current) = current.filter(|current| !expected.allows(current)) {
                 let access = self.form.schema_for(user).await?.1;
                 let theirs = mounted_record(&self.form, Operation::Edit, data, &access).await?;
-                return Ok(Submitted::Conflict(schema::Conflict {
-                    theirs: theirs.record,
-                    version: current,
-                }));
+                return Ok(Submitted::Conflict(Conflict::new(theirs.record, current)));
             }
             let mounted = object(serde_json::to_value(data)?)?;
             let (data, values, files) = self
@@ -529,7 +531,7 @@ where
         panel: &'a AnyPanel<User<P>>,
         user: &'a User<P>,
         record: ErasedRecord<'static>,
-        version: Option<Value>,
+        version: Option<String>,
         frame: RecordFrame,
     ) -> BoxFuture<'a, Props> {
         Box::pin(async move { self.props(panel, user, record.downcast()?, version, frame).await })

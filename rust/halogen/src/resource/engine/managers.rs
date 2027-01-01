@@ -316,7 +316,7 @@ pub async fn validate_join_row<U: Send + Sync + 'static>(
         form,
         Operation::Create,
         user,
-        Write::sent(WriteKind::Form, input.values.clone(), input.check.clone()),
+        Write::unversioned(WriteKind::Form, input.values.clone()).asking(input.check.clone()),
         None,
         Rules::new(),
         &[],

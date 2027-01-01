@@ -9,15 +9,16 @@ use serde_json::{Map, Value};
 
 use super::action_runs::{DOWNLOAD_LIFETIME_MINUTES, PendingDownload};
 use crate::action::run::RunInput;
-use crate::action::{BulkOutcome, MAX_QUEUED_RECORDS, QueuedRun, Selection, undo, version_text};
+use crate::action::{BulkOutcome, MAX_QUEUED_RECORDS, QueuedRun, Selection, undo};
 use crate::broadcast::gathered;
 use crate::http::precognition::{self, Precognition};
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{refuse_read_only, table_schema};
 use crate::resource::{RunsOn, TableQuery, UnreadQuery};
-use crate::schema::{ActionItem, Status};
+use crate::schema::{self, ActionItem, Status};
 use crate::tenancy::Segments;
+use crate::version::{ExpectedVersion, VersionMissing};
 use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
@@ -31,7 +32,7 @@ pub(crate) struct BulkActionRun {
     #[serde(default)]
     except: Option<Vec<String>>,
     #[serde(default)]
-    versions: Option<BTreeMap<String, Value>>,
+    versions: Option<BTreeMap<String, String>>,
     #[serde(default)]
     pub(super) input: Map<String, Value>,
 }
@@ -47,11 +48,16 @@ impl BulkActionRun {
         }
     }
 
-    pub(super) fn versions(&self) -> BTreeMap<String, String> {
+    // Whether the run of `action` names no versions where it needs them.
+    pub(super) fn misses_versions<U>(&self, resource: &dyn Resource<U>, action: &schema::Action) -> bool {
+        action.requires_version && self.versions.is_none() && resource.schema().has_version_check()
+    }
+
+    pub(super) fn versions(&self) -> BTreeMap<String, ExpectedVersion> {
         self.versions
             .iter()
             .flatten()
-            .map(|(key, version)| (key.clone(), version_text(version)))
+            .map(|(key, version)| (key.clone(), ExpectedVersion::named(version, key)))
             .collect()
     }
 }
@@ -137,6 +143,11 @@ async fn run<U: PanelUser, I: PanelId>(
     let selection = run.selection()?;
     if refuses_all(panel, &selection, &definition)? {
         return Ok(Redirect::back().into_response());
+    }
+    if run.misses_versions(&**resource, &definition) {
+        // A selection that the user may not run it on is a 403 first.
+        resource.actions().check_bulk_action(user, action, &[]).await?;
+        return Err(VersionMissing::error());
     }
     let query = request.uri().query().unwrap_or_default();
     let max = if definition.queued {
@@ -291,13 +302,14 @@ mod tests {
 
     use super::*;
     use crate::schema::props::{BulkSelection, RecordVersions};
+    use crate::version::etag;
 
     #[test]
     fn a_run_reads_the_contracts_body() {
         let keys = crate::schema::props::BulkActionRun {
             selection: BulkSelection::Keys {
                 keys: vec!["4".into(), "7".into()],
-                versions: Some(RecordVersions([("4".to_owned(), json!(2))].into())),
+                versions: Some(RecordVersions([("4".to_owned(), etag("4", &json!(2)))].into())),
             },
             input: json!({ "reason": "spam" }).as_object().unwrap().clone(),
         };
@@ -306,7 +318,7 @@ mod tests {
             run.selection().unwrap(),
             Selection::Keys(vec!["4".to_owned(), "7".to_owned()])
         );
-        assert_eq!(run.versions()["4"], "2");
+        assert_eq!(run.versions()["4"], ExpectedVersion::Read(json!(2)));
         assert_eq!(run.input["reason"], json!("spam"));
         let all = crate::schema::props::BulkActionRun {
             selection: BulkSelection::All {
@@ -330,7 +342,7 @@ mod tests {
             json!({ "keys": ["4"], "all": true, "except": ["3"] }),
             json!({ "keys": [], "all": true, "except": [] }),
             json!({ "keys": ["4"], "except": ["3"] }),
-            json!({ "all": true, "except": [], "versions": { "4": 2 } }),
+            json!({ "all": true, "except": [], "versions": { "4": "*" } }),
         ] {
             let run: BulkActionRun = serde_json::from_value(body.clone()).unwrap();
             assert_eq!(run.selection().unwrap_err().status(), StatusCode::BAD_REQUEST, "{body}");

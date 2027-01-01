@@ -53,8 +53,11 @@ describe('bulk actions', () => {
 
     it('post the selected keys with the versions that an action requires, or every match but those left out', () => {
         expect(bulkSelection({ ...some, except: [] })).toEqual({ keys: ['1', '3'] });
-        expect(bulkSelection({ ...some, except: [] }, { '1': 4 })).toEqual({ keys: ['1', '3'], versions: { '1': 4 } });
-        expect(bulkSelection({ ...all, except: ['2'] }, { '1': 4 })).toEqual({ all: true, except: ['2'] });
+        expect(bulkSelection({ ...some, except: [] }, { '1': '"v4"' })).toEqual({
+            keys: ['1', '3'],
+            versions: { '1': '"v4"' },
+        });
+        expect(bulkSelection({ ...all, except: ['2'] }, { '1': '"v4"' })).toEqual({ all: true, except: ['2'] });
     });
 
     it('take the selected rows, or each row but those left out', () => {

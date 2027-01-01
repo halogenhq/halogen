@@ -184,9 +184,11 @@ final class FieldTest extends TestCase
         $this->travel(31)->minutes();
         $this->get($contract['url'])->assertForbidden();
 
+        $version = $page->prop('record.$version');
+        $this->assertIsString($version);
         // The links differ from those that the form was opened with, and nothing else does.
         $this->actingAs(Member::named('Ada'));
-        $resource->update($meetup, ['title' => 'Harbour day', 'version' => $page->prop('record.version') ?? $page->prop('version'), 'papers' => [$contract, $logo]])->assertValid();
+        $resource->update($meetup, ['title' => 'Harbour day', 'papers' => [$contract, $logo]], $version)->assertValid();
         $this->assertSame('Harbour day', $meetup->refresh()->title);
         $this->assertSame(['Contract', 'Logo'], $this->names($meetup, 'papers'));
     }

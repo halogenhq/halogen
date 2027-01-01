@@ -4,7 +4,13 @@
     "persona": "admin",
     "steps": [
         {
-            "request": { "method": "PATCH", "path": "/admin/forge/posts/5/columns/comments_enabled", "json": { "value": true }, "from": "/admin/forge/posts" },
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/comments_enabled",
+                "headers": { "if-match": "*" },
+                "json": { "value": true },
+                "from": "/admin/forge/posts"
+            },
             "response": { "status": 302 }
         },
         {

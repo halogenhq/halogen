@@ -141,27 +141,6 @@ impl Page for Usage {
     }
 }
 
-/// A release note whose form has a field named `version`, beside the page's own version.
-#[derive(Input, Serialize, Deserialize)]
-pub struct Release {
-    version: String,
-}
-
-#[halogen::page(policy = MessagePolicy::view_spam_score, user = User)]
-impl Page for ReleasePage {
-    fn components(form: Form<Release>) -> Form<Release> {
-        form.components((TextInput::new(Release::version),))
-    }
-
-    async fn version(_user: &User) -> laravel::Result<Option<String>> {
-        Ok(Some("7".to_owned()))
-    }
-
-    async fn submit(_user: &User, _release: Release) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::none())
-    }
-}
-
 /// A page whose table sorts by a field that its source doesn't sort by, and expands its rows.
 struct Overclaimed;
 
@@ -409,6 +388,7 @@ impl Page for Greetings {
     type Data = Greeting;
 
     const HAS_SUBMIT: bool = true;
+    const HAS_VERSION: bool = true;
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -423,6 +403,10 @@ impl Page for Greetings {
             TextInput::new(Greeting::name).after_state_updated(greet),
             TextInput::new(Greeting::message),
         ))
+    }
+
+    async fn version(_user: &User) -> laravel::Result<Option<String>> {
+        Ok(Some("1".to_owned()))
     }
 
     async fn submit(_user: &User, _data: Greeting) -> laravel::Result<ActionResult> {
@@ -620,6 +604,22 @@ async fn a_page_that_mounts_nothing_labels_its_defaults(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn a_page_that_mounts_nothing_shows_no_version_and_saves_without_one(app: Application) {
+    app.halogen()
+        .page::<Greetings>()
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .missing("record.$version");
+    app.patch("/admin/greetings")
+        .json(json!({ "name": "Ada", "message": null }))
+        .acting_as(&USER)
+        .await
+        .assert_redirect_to("/admin/greetings");
+}
+
+#[laravel::test(app = create)]
 async fn a_pages_resource_table_shows_to_a_user_who_may_list_the_resource_alone(app: Application) {
     app.halogen()
         .page::<Newsletter>()
@@ -722,17 +722,6 @@ async fn a_live_field_of_the_pages_form_fills_another(app: Application) {
         .acting_as(&User::new(8, "Bob"))
         .await
         .assert_forbidden();
-}
-
-#[test]
-fn the_boot_refuses_a_version_beside_a_field_of_that_name() {
-    let panel = Panel::new(any_user::<User>).renderer::<Fixture>().page::<ReleasePage>();
-    let report = boot_report(&panel);
-    assert!(
-        report
-            .contains("has a `version`, which its form sends under the name of its field `version`: rename the field"),
-        "{report}"
-    );
 }
 
 #[test]

@@ -17,6 +17,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "*" },
                 "json": {
                     "title": "Rust night",
                     "starts_at": "2027-03-04T11:00:00Z",

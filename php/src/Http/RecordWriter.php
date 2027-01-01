@@ -45,6 +45,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use SensitiveParameter;
 use SortDirection;
@@ -182,7 +183,8 @@ final readonly class RecordWriter
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  array<mixed>  $sent  The form's values, with the record's version.
+     * @param  array<mixed>  $sent  The form's values.
+     * @param  (Closure(Model): (string|null))|null  $seen  The version that the save goes over, which it asks for once the user may write the locked row. Null to compare none.
      * @param  ?CellWrite  $cell  The cell of the list that writes them, in place of the form.
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
      * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
@@ -192,33 +194,46 @@ final readonly class RecordWriter
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false, ?SaveButton $button = null): Model
+    public function update(Resource $resource, Model $found, array $sent, ?Closure $seen, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false, ?SaveButton $button = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $this->attempt($resource, $found, fn (): array => $this->form->validate($cell?->values($sent) ?? $sent, $resource, $found, imported: $imported, isWhole: $isWhole, button: $button), function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
+        $saved = $this->attempt($resource, $found, fn (): array => $this->form->validate($cell?->values($sent) ?? $sent, $resource, $found, imported: $imported, isWhole: $isWhole, button: $button), function () use ($resource, $found, $sent, $seen, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
-            $overtaken = $this->overtaken($resource, $record, $sent['version'] ?? null);
+            $values = $sent;
+            $fields = [];
+            if ($cell !== null) {
+                [$values, $fields] = [$cell->values($sent), $this->form->fields($resource, $record)];
+                $cell->authorize($record, $fields, $values);
+            }
+            $read = fn (): array => $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole, button: $button);
+            $attributes = $invalid = null;
+            if ($cell !== null) {
+                // Whether the board takes a card depends on its value, and its refusal comes before the version's.
+                try {
+                    $cell->validate($fields, $values);
+                    $attributes = $read();
+                    $cell->refuse($record, $attributes);
+                } catch (ValidationException $invalid) {
+                }
+            }
+            $overtaken = $seen === null ? null : $this->overtaken($resource, $record, $seen($record));
             if ($overtaken !== null) {
                 throw $overtaken;
             }
-            $values = $sent;
-            $seen = [];
-            if ($cell !== null) {
-                [$values, $seen] = [$cell->values($sent), $this->form->fields($resource, $record)];
-                $cell->authorize($record, $seen, $values);
-            }
             $this->refuseOvertaken($resource, $record, $values);
-            $attributes = $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole, button: $button);
-            $cell?->refuse($record, $attributes);
+            if ($invalid !== null) {
+                throw $invalid;
+            }
+            $attributes ??= $read();
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             $attributes = $resource->mutateBeforeSave($record, $attributes);
             [$columns, $links, $lists] = $this->split($resource, $attributes);
             [$keys, $preceding] = $this->precede($resource, $record, $lists);
             $stored = $record->getRawOriginal();
             $record->forceFill([...Translations::current()->write($record, $resource->resolveForm()->fields, $columns), ...$keys]);
-            $cell?->check($record, $seen);
+            $cell?->check($record, $fields);
             $parent = $resource->resolveTable()->nesting()?->parent;
             // The tree's own move says where the record goes.
             if ($cell === null && $parent !== null && $record->isDirty($parent)) {
@@ -642,14 +657,15 @@ final readonly class RecordWriter
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  string|null  $parent  A route key, as the other two.
+     * @param  Closure(Model): (string|null)  $seen  The version that a move to another parent goes over.
      * @param  int  $most  The most records that the list shows as a tree.
      *
      * @throws StaleRecord
      */
-    public function move(Resource $resource, Tree $tree, string $column, string $key, ?string $parent, ?string $before, mixed $version, bool $isDescending, int $most): bool
+    public function move(Resource $resource, Tree $tree, string $column, string $key, ?string $parent, ?string $before, Closure $seen, bool $isDescending, int $most): bool
     {
         /** @var list<array{Model, array<string, mixed>}>|null $placed */
-        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $tree, $column, $key, $parent, $before, $version, $isDescending, $most): ?array {
+        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $tree, $column, $key, $parent, $before, $seen, $isDescending, $most): ?array {
             $this->hold($resource);
             $record = $this->locked($resource, $key);
             $above = $parent === null ? null : (string) RecordKey::of($this->locked($resource, $parent)->getAttribute($tree->key));
@@ -671,7 +687,7 @@ final readonly class RecordWriter
                 if ($above !== null && ! $tree->takes((string) RecordKey::of($record->getAttribute($tree->key)), $above)) {
                     return null;
                 }
-                $record = $this->update($resource, $record, ['value' => $above, 'version' => $version], CellWrite::ofTree($tree));
+                $record = $this->update($resource, $record, ['value' => $above], $seen, CellWrite::ofTree($tree));
             }
             array_splice($beside, $at, 0, [$record]);
 
@@ -820,13 +836,11 @@ final readonly class RecordWriter
      * The conflict of a save whose version another save overtook.
      *
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  mixed  $sent  The version that the save carries.
+     * @param  string|null  $seen  The version that the save goes over, or null for any.
      */
-    public function overtaken(Resource $resource, Model $record, mixed $sent): ?StaleRecord
+    public function overtaken(Resource $resource, Model $record, ?string $seen): ?StaleRecord
     {
-        return $sent !== null && RecordVersion::isStale($resource, $record, is_scalar($sent) ? (string) $sent : '')
-            ? $this->conflict($resource, $record)
-            : null;
+        return RecordVersion::isStale($resource, $record, $seen) ? $this->conflict($resource, $record) : null;
     }
 
     /**
@@ -851,7 +865,7 @@ final readonly class RecordWriter
     /** @param \Halogen\Resource<Model> $resource */
     private function conflict(Resource $resource, Model $record): StaleRecord
     {
-        return new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), RecordVersion::current($resource, $record)));
+        return new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), RecordVersion::tag($resource, $record)));
     }
 
     /**

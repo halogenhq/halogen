@@ -24,6 +24,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/comments/1/actions/mark-as-spam",
+                "headers": { "if-match": "*" },
                 "persona": "moderator",
                 "from": "/admin/forge/comments",
                 "json": {}

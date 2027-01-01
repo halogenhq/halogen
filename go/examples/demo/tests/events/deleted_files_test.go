@@ -76,7 +76,7 @@ func TestAReplacedPhotoStaysWhileAnotherVenueHoldsIt(t *testing.T) {
 	loft, hall := withPhotos(t, client, "Hue Loft", own, shared), withPhotos(t, client, "Hue Hall", shared)
 	empty := func(place models.Venue) {
 		t.Helper()
-		admin.PatchJSON("/admin/forge/venues/"+itoa(place.ID), venue(place.Name, "Huế", map[string]any{"photos": []string{}})).AssertFound()
+		admin.WithHeader("If-Match", "*").PatchJSON("/admin/forge/venues/"+itoa(place.ID), venue(place.Name, "Huế", map[string]any{"photos": []string{}})).AssertFound()
 		if left := venueNamed(t, client, place.Name).Photos.V; len(left) > 0 {
 			t.Fatalf("the save left %v", left)
 		}

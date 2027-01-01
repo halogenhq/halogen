@@ -128,6 +128,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/58/columns/stage",
+                "headers": { "if-match": "*" },
                 "json": {
                     "value": "in_review"
                 },
@@ -162,6 +163,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/50/columns/stage",
+                "headers": { "if-match": "*" },
                 "json": {
                     "value": "spiked"
                 },

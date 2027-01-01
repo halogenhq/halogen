@@ -164,6 +164,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/comments/1",
+                "headers": { "if-match": "*" },
                 "query": {
                     "list": "tab=pending"
                 },

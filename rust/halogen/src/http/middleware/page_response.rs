@@ -6,6 +6,7 @@ use super::authenticate::rendered;
 use super::maintenance::maintenance_page;
 use super::page_expired::check_forgery;
 use super::share_navigation::{Viewer, takes_navigation};
+use super::version_missing::{misses_version, refused};
 use crate::accounts::idle;
 use crate::macro_support::boxed;
 use crate::{Admin, Panel, PanelId, PanelUser, navigation};
@@ -34,6 +35,9 @@ impl<U: PanelUser, P: PanelId> Middleware for PageResponse<U, P> {
                 Some(page) => page,
                 None => rendered(check_forgery(&self.0, request, next).await),
             };
+            if misses_version(&response) {
+                return refused(&self.0, is_visit);
+            }
             // The challenge page of Laravel's own second factor is the application's.
             if is_visit
                 && response.error().is_some_and(|error| error.is::<TwoFactorRequired>())

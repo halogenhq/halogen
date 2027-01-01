@@ -15,6 +15,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/write/forge/drafts/2",
+                "headers": { "if-match": "*" },
                 "from": "/write/forge/drafts/2/edit",
                 "json": { "title": "Notes from the workshop", "excerpt": null, "content": "<p>We soldered for three hours.</p>" }
             },

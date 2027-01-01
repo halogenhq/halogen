@@ -70,6 +70,7 @@ export {
     isConfirmationRequired,
     errorMessage,
     fieldErrors,
+    ifMatch,
 } from './writes';
 
 // What only a renderer runs. Each has `@internal` where it is declared, which its type in `dist` keeps.
@@ -164,7 +165,16 @@ export {
     backCrumb,
     countTone,
 } from './navigation';
-export { listUrl, recordUrl, breadcrumbItems, inCurrency, ownCurrency, peekUrl, createPageProps } from './record';
+export {
+    listUrl,
+    recordUrl,
+    breadcrumbItems,
+    entryValue,
+    inCurrency,
+    ownCurrency,
+    peekUrl,
+    createPageProps,
+} from './record';
 export { listOf, withList } from './record-navigation';
 export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';

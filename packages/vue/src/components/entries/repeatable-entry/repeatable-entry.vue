@@ -37,7 +37,7 @@ const layout = computed(() => {
     </RepeatableTable>
     <GridLayout v-else :columns="gridColumns(component.grid ?? {})" :class="layout.gap">
         <div v-for="(item, index) in items" :key="index" :class="cn('min-w-0', layout.frame)">
-            <slot name="schema" :components="component.children" :columns="columns" :states="item" />
+            <slot name="schema" :components="component.children" :columns="columns" :states="item" :index="index" />
         </div>
     </GridLayout>
 </template>

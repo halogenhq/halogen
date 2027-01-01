@@ -7,9 +7,10 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 in practise!!", "version": 0 }
+                "json": { "title": "TypeScript 6 in practise!!" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -49,10 +50,11 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "persona": "author",
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6, in practice", "version": 1 }
+                "json": { "title": "TypeScript 6, in practice" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -60,9 +62,10 @@
             "request": {
                 "method": "POST",
                 "path": "{restore}",
+                "headers": { "if-match": "{read}" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5",
-                "json": { "fields": ["title"], "version": "{read}" }
+                "json": { "fields": ["title"] }
             },
             "response": { "status": 302, "redirect": "/admin/forge/posts/5" }
         },
@@ -81,7 +84,7 @@
                     ],
                     "$etc": true
                 },
-                "props": { "record": { "id": 5, "title": "TypeScript 6, in practice", "version": 2, "$etc": true }, "$etc": true }
+                "props": { "record": { "id": 5, "title": "TypeScript 6, in practice", "$etc": true }, "$etc": true }
             }
         }
     ]

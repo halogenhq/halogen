@@ -510,8 +510,9 @@ async fn the_page_keeps_the_secret_out_and_merges_a_save_that_another_overtook(
     opened.assert_ok().assert_dont_see(KEY);
     let version = opened
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the page's record has a version");
 
     // A blank key keeps the stored one.
@@ -569,8 +570,9 @@ async fn the_page_reads_the_row_whatever_the_cache_keeps(app: Application) -> la
     let page = opened.assert_halogen();
     page.equals("record.provider", "adyen");
     let version = page
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the page's record has a version");
     app.halogen()
         .submit::<PaymentsPage>(payments("adyen", "").version(version))
@@ -609,8 +611,9 @@ async fn the_tenants_page_edits_the_group_of_its_tenant_alone(app: Application) 
     let page = opened.assert_halogen();
     page.equals("record.provider", "stripe");
     let version = page
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the page's record has a version");
     app.halogen()
         .tenant(&forge)

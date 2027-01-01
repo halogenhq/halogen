@@ -119,6 +119,7 @@ async fn a_resource_without_a_view_page_keeps_its_edit_page(app: Application) ->
         .assert_halogen()
         .equals("canView", false);
     app.patch(record.clone())
+        .header("if-match", "*")
         .json(json!({ "title": "Rust Hanoi #2" }))
         .acting_as_past_challenge(&editor)
         .await
@@ -157,6 +158,7 @@ async fn a_resource_without_an_edit_page_leads_its_rows_to_the_view_page(app: Ap
         .assert_not_found();
 
     app.patch(format!("{record}/columns/city"))
+        .header("if-match", "*")
         .json(json!({ "value": "Huế" }))
         .acting_as_past_challenge(&editor)
         .await;

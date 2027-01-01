@@ -40,7 +40,7 @@
 {:else}
     <GridLayout columns={gridColumns(component.grid ?? {})} class={layout.gap}>
         {#each items as item, index (index)}
-            <div class={cn('min-w-0', layout.frame)}>{@render schema(component.children, columns, item)}</div>
+            <div class={cn('min-w-0', layout.frame)}>{@render schema(component.children, columns, item, index)}</div>
         {/each}
     </GridLayout>
 {/if}
