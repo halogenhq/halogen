@@ -17,7 +17,7 @@ use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeIdentityProvider, McpResponse, assert_security_event};
 use laravel::event;
-use laravel::foundation::{ApplicationBuilder, Providers};
+use laravel::foundation::ApplicationBuilder;
 use laravel::http::client;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -515,7 +515,7 @@ async fn an_assertion_is_for_the_origin_of_the_application_s_url_however_it_is_w
 fn on_a_domain() -> Application {
     trusting(app::testing::configure().with_envs([("APP_URL", "https://Example.com:8443/shop")]))
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(admin::panel().domain("desk.example.com"));
             providers.add(app::write::panel());
         })

@@ -5,7 +5,6 @@ use app::models::{Meetup, MeetupPolicy, Role, User};
 use halogen::form::{Form, TextInput};
 use halogen::table::{NumberConstraint, QueryBuilder, Table, TextColumn};
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 
 use crate::meetup;
@@ -30,7 +29,7 @@ impl halogen::ResourceHooks for BookingResource {
 fn with_bookings() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<BookingResource>());
             providers.add(app::write::panel());
         })

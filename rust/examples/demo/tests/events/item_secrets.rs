@@ -16,7 +16,6 @@ use halogen::testing::{Reply, assert_write_event};
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::event;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -153,7 +152,7 @@ fn sent_speakers(key: &str) -> Value {
 fn with_keyed_meetups() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<KeyedMeetupResource>()

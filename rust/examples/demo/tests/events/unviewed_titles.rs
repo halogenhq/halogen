@@ -10,7 +10,6 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, BulkAction};
 use laravel::auth::{Access, policy};
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{notification, queue};
@@ -117,7 +116,7 @@ impl BulkAction for StampLater {
 fn with_agendas() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<AgendaResource>());
             providers.add(app::write::panel());
         })

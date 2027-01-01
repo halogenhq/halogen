@@ -6,7 +6,6 @@ use halogen::SubNavigation;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 
 use crate::meetup;
@@ -45,7 +44,7 @@ impl halogen::RelationManagerHooks for SlotsRelationManager {
 fn with_evenings() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<EveningResource>());
             providers.add(app::write::panel());
         })
