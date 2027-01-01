@@ -43,6 +43,7 @@ Most of these features are off until you turn them on:
 | [Connected apps](../ai-and-api/oauth.md) | Which apps a user let in, and what for. | Until the user disconnects the app. |
 | The tokens of those apps | A hash of each token, and whose it is. | A day after the token is revoked, or after both the token and the one that renews it have expired. |
 | The [Redirects plugin](https://halogenhq.dev/plugins/redirects) | The addresses that visitors asked for, and the page that each came from, without its query string. It stores no IP address and no browser, but an address may hold a name. | A redirect until you delete it. A missing page for 30 days after the last visit, or until you delete it if you ignored it. |
+| The [Signature plugin](https://halogenhq.dev/plugins/signature) | The name of each signer, a picture of the signature, the words that they agreed to, and who was signed in on the device. | Until the record is gone or somebody clears the signature. |
 | Logins through your [identity provider](../ai-and-api/oauth.md#enterprise) | Which person there is which user here. | Until :rust[their account is deleted]:go[their account is deleted]:php[you delete it]. |
 
 A plugin may keep rows of its own. [Operations](https://halogenhq.dev/plugins/operations) keeps the key of the user who started a task or a queued action in `halogen_operations_runs`, in `user_id`. A task's run stays for a year, and a finished job for a week unless you choose another period.
@@ -69,6 +70,7 @@ Three more places aren't in these tables:
 | `halogen_access_tokens` | :rust[`user_id`]:go[`user_id`]:php[`tokenable_id`, with the model in `tokenable_type`] |
 | `halogen_redirects` | No column names a person, but `from_path` and `to_path` may hold a name. |
 | `halogen_missing_pages` | No column names a person, but `path` and `linked_from` may hold a name. |
+| `halogen_signatures` | `signer` for who signed, and `collected_by` for the ID of the user who was signed in on the device, or of the one who [acted as them](../users/impersonation.md). The picture is the file at `path` on the disk in `disk`. |
 | `halogen_oauth_consents`, `halogen_oauth_tokens`, :rust[`halogen_oauth_authorization_codes`]:go[`halogen_oauth_authorization_codes`]:php[`halogen_oauth_codes`], `halogen_oauth_identities` | `user_id`:php[, with the model in `user_type`] |
 
 ## Finding what you hold about a person

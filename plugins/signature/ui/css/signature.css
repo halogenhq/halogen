@@ -1,0 +1,12 @@
+/*
+ * The source of the plugin's stylesheet, which `npm run build` compiles into `dist/signature.css`: Halogen's utilities
+ * that the elements name, which read the panel's tokens, so they follow its modes, density and theme.
+ */
+@import '@halogenhq/core/plugin.css';
+@source '../src/*.js';
+
+/* The picture is dark ink on white, in the dark mode too. */
+@utility signature-paper {
+    --signature-paper: rgb(255 255 255);
+    background-color: var(--signature-paper);
+}

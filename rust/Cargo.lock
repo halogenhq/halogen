@@ -3246,6 +3246,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "halogen-signature"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "halogen-svelte"
 version = "0.11.0-dev.0"
 dependencies = [
