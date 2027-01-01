@@ -237,6 +237,10 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         self.downloads
     }
 
+    pub(crate) fn is_queued(&self) -> bool {
+        self.schema.queued
+    }
+
     fn waits_for_link(&self) -> bool {
         self.downloads && !self.schema.queued && !makes_file(self.openable)
     }

@@ -1367,6 +1367,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         self.downloads
     }
 
+    /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
+    pub(crate) fn is_queued(&self) -> bool {
+        self.queued
+    }
+
     // Whether a run only tells which records its file would take, and leaves it to its link.
     pub(crate) fn waits_for_link(&self) -> bool {
         self.downloads && !self.queued && !makes_file(self.openable)

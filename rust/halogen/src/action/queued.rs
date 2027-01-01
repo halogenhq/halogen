@@ -870,7 +870,8 @@ async fn ran_once<U: PanelUser>(
 /// that a collection action's `handle` returned, and otherwise a bulk action's count of what it did
 /// with the selected records, grouped by reason, as the toast of a run during the request words it.
 /// The records of a job that didn't run, because the user cancelled the run or the job failed, weren't
-/// attempted. The notification of a run that made a file offers it. It lets the next run of an action without overlapping start.
+/// attempted. The notification of a run that made a file offers it. It lets the next run of an action
+/// without overlapping start.
 ///
 /// # Errors
 ///

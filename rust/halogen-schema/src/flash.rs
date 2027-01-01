@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::props::FileDetails;
 use crate::{IconNodes, Notification, UndoneRun};
 
 /// The flash data a page receives after a redirect, by key.
@@ -17,6 +18,9 @@ pub struct Flash {
     pub icon_nodes: IconNodes,
     /// The save that another save overtook, which the form merges.
     pub conflict: Option<Conflict>,
+    /// The file that an action's run made, which the page opens over itself when it names a `viewer`
+    /// and downloads otherwise.
+    pub file: Option<FileDetails>,
     /// The URL that an action's run opens in a new tab, while the page stays.
     pub open_url: Option<String>,
     /// The option of the related record that a select's option form created or edited, which the

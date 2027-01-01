@@ -652,6 +652,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         self.downloads
     }
 
+    /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
+    pub(crate) fn is_queued(&self) -> bool {
+        self.queued
+    }
+
     fn waits_for_link(&self) -> bool {
         self.downloads && !self.queued && !makes_file(self.openable)
     }
