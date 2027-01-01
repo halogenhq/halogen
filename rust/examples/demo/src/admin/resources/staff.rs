@@ -291,8 +291,8 @@ impl halogen::ResourceHooks for StaffResource {
             .filters_layout(FiltersLayout::Dropdown)
     }
 
-    /// The editors thank the quarter's busiest writers at the newsroom's meeting, from the most posts that
-    /// readers got down.
+    /// The editors thank the busiest writers of the last 90 days at the newsroom's meeting, from the most
+    /// posts that readers got down.
     fn lenses() -> Vec<Lens<User>> {
         vec![
             Lens::new("top-writers")
@@ -309,22 +309,22 @@ impl halogen::ResourceHooks for StaffResource {
                                 .default_url("/avatars/default.svg"),
                             TextColumn::new(User::name).searchable(),
                             TextColumn::new(User::role).badge().enum_labels(),
-                            TextColumn::count(User::posts_this_quarter)
-                                .label("Posts this quarter")
+                            TextColumn::count(User::recent_posts)
+                                .label("Posts in 90 days")
                                 .numeric(0),
-                            TextColumn::sum(User::posts_this_quarter, Post::fee)
-                                .label("Fees this quarter")
+                            TextColumn::sum(User::recent_posts, Post::fee)
+                                .label("Fees in 90 days")
                                 .money("VND")
                                 .visible_for(ability!(PostPolicy::view_fee)),
                         ))
                         .default_sort_by([Sort::named("output", SortDirection::Desc).order_with(
                             |query: Builder<User>, direction: Direction| {
-                                query.order_by(expr(User::posts_this_quarter.count()).order(direction))
+                                query.order_by(expr(User::recent_posts.count()).order(direction))
                             },
                         )])
-                        .empty_state_heading("No posts this quarter yet")
+                        .empty_state_heading("No posts in the last 90 days")
                 })
-                .scope(|query: Builder<User>| query.has(User::posts_this_quarter)),
+                .scope(|query: Builder<User>| query.has(User::recent_posts)),
         ]
     }
 

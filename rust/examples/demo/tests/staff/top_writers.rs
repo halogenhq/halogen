@@ -1,5 +1,5 @@
-//! The staff list's Top writers lens: the writers whose posts readers got this quarter, from the most
-//! posts down, who reaches it, what its selection covers and what an AI client reads of it.
+//! The staff list's Top writers lens: the writers whose posts readers got in the last 90 days, from
+//! the most posts down, who reaches it, what its selection covers and what an AI client reads of it.
 
 use app::admin::resources::StaffResource;
 use app::models::{Post, Publication, Role, User};
@@ -15,7 +15,7 @@ use crate::support::{Masthead, forge, staff};
 
 const LENS: &str = "top-writers";
 
-/// Posts of `writer` that readers got today, and one from before the quarter.
+/// Posts of `writer` that readers got today, and one from 100 days ago.
 async fn publish(writer: &User, forge: &Publication, posts: usize) -> laravel::Result<()> {
     for _ in 0..posts {
         create!(Post::factory().published() { publication: forge, user: writer }).await?;
@@ -30,12 +30,12 @@ async fn publish(writer: &User, forge: &Publication, posts: usize) -> laravel::R
 }
 
 #[laravel::test]
-async fn the_quarter_s_writers_are_listed_from_the_most_posts_down(app: Application) -> laravel::Result<()> {
+async fn recent_writers_are_listed_from_the_most_posts_down(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     publish(&masthead.contributor, &forge, 1).await?;
     publish(&masthead.author, &forge, 2).await?;
-    // Out of the quarter, and a draft.
+    // An older post, and a draft.
     publish(&masthead.viewer, &forge, 0).await?;
     create!(Post::factory() { publication: &forge, user: &masthead.moderator }).await?;
 
@@ -52,11 +52,11 @@ async fn the_quarter_s_writers_are_listed_from_the_most_posts_down(app: Applicat
         .equals("resource.lens", LENS)
         .assert_count_table_records(2)
         .equals("records.data.0.id", masthead.author.id)
-        .equals("records.data.0.posts_this_quarter_count", 2)
+        .equals("records.data.0.recent_posts_count", 2)
         .equals("records.data.1.id", masthead.contributor.id)
-        .equals("records.data.1.posts_this_quarter_count", 1)
+        .equals("records.data.1.recent_posts_count", 1)
         .missing("records.data.0.email")
-        .missing("records.data.0.posts_this_quarter_sum_fee");
+        .missing("records.data.0.recent_posts_sum_fee");
     let columns: Vec<&str> = page
         .prop("resource.table.columns")
         .and_then(Value::as_array)
@@ -64,7 +64,7 @@ async fn the_quarter_s_writers_are_listed_from_the_most_posts_down(app: Applicat
         .iter()
         .filter_map(|column| column["name"].as_str())
         .collect();
-    assert_eq!(columns, ["avatar", "name", "role", "posts_this_quarter_count", "roles"]);
+    assert_eq!(columns, ["avatar", "name", "role", "recent_posts_count", "roles"]);
 
     // The list and the lens link to each other.
     page.equals(

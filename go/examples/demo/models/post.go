@@ -261,13 +261,12 @@ func assignsReviewer(ctx context.Context) error {
 	return nil
 }
 
-// PublishedThisQuarter keeps the posts of query published since the quarter
-// began, in UTC.
-func (Post) PublishedThisQuarter(query *model.Builder[Post]) *model.Builder[Post] {
-	now := time.Now().UTC()
-	began := time.Date(now.Year(), now.Month()-(now.Month()-1)%3, 1, 0, 0, 0, 0, time.UTC)
+// PublishedRecently keeps the posts of query that readers got in the last 90
+// days.
+func (Post) PublishedRecently(query *model.Builder[Post]) *model.Builder[Post] {
+	now := time.Now()
 
-	return query.WhereEq("published", true).Where("published_at", ">=", began).Where("published_at", "<=", now)
+	return query.WhereEq("published", true).Where("published_at", ">=", now.AddDate(0, 0, -90)).Where("published_at", "<=", now)
 }
 
 // IsPublic reports whether anyone on the website may read the post at now:
