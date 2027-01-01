@@ -220,12 +220,15 @@ mod tests {
 
     #[test]
     fn an_address_that_a_user_typed_is_checked() {
-        let allowed = ["erp.internal".to_owned(), "10.0.0.5".to_owned()];
+        let allowed = ["erp.internal", "10.0.0.5", "erp_api"].map(str::to_owned);
         for (url, checked) in [
             ("https://shop.example/hooks", Ok(())),
             ("https://1.1.1.1:8443/hooks", Ok(())),
             ("http://ERP.internal:8080/hooks", Ok(())),
             ("http://10.0.0.5/hooks", Ok(())),
+            ("http://erp_api/hooks", Ok(())),
+            ("https://münchen.example/hooks", Ok(())),
+            ("https://shop.example./hooks", Ok(())),
             ("shop.example", Err(AddressError::NotUrl)),
             ("http://shop.example/hooks", Err(AddressError::NotHttps)),
             ("ftp://erp.internal/hooks", Err(AddressError::NotHttps)),

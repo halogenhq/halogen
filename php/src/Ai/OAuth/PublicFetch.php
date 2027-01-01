@@ -39,7 +39,8 @@ final readonly class PublicFetch
      */
     public function json(string $url, int $limit): array
     {
-        if (parse_url($url, PHP_URL_SCHEME) !== 'https') {
+        $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
+        if (parse_url($url, PHP_URL_SCHEME) !== 'https' || filter_var($host, FILTER_VALIDATE_IP) === false && ! self::isName($host)) {
             throw new FetchRefused("`{$url}` isn't an HTTPS URL of a plain host name");
         }
         try {
@@ -80,6 +81,12 @@ final readonly class PublicFetch
 
         /** @var array<string, mixed> $document */
         return ['body' => $document, 'fresh' => self::freshness($response->header('Cache-Control'))];
+    }
+
+    /** Whether the name is plain, as `app.example` is: neither encoded nor international, and no number. */
+    public static function isName(string $host): bool
+    {
+        return strlen($host) <= 253 && preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/iD', $host) === 1;
     }
 
     private static function freshness(string $header): int
