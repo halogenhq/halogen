@@ -304,7 +304,7 @@ By default, nobody can export the page. To add an **Export** button, pass an abi
 
 The button appears for a user whom both this ability and the page's allow. They choose the columns, then download a CSV file of the entries that the page shows them with its search and filters, from every page of the list.
 
-The file has a row for each field that an entry changed, with its value before and after. An entry without changes has one row. A secret value says only that it changed. Times are in the reader's time zone.
+The file has a row for each field that an entry changed, with its value before and after. An entry without changes has one row. A secret value says only that it changed. The time of an entry is in the reader's time zone.
 
 A person may export ten times a minute, and the file must be ready within five minutes. For a long log, filter it by date first.
 
