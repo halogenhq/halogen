@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Widget } from '@halogenhq/core';
+import { widgetNames, type Widget } from '@halogenhq/core';
+import { usePage } from '@inertiajs/vue3';
 import { ChevronDownIcon } from '@lucide/vue';
 import { computed, useId } from 'vue';
 import { useFold } from './use-fold';
@@ -13,10 +14,11 @@ const t = useTranslator();
 const locale = useFormattingLocale();
 const { shown, toggle } = useFold();
 const id = useId();
-const headings = computed(() => widgets.flatMap((widget) => widget.heading ?? []));
+const page = usePage();
+const names = computed(() => widgetNames(widgets, page.props));
 const label = computed(() => {
-    if (headings.value.length === 0) return t(shown.value ? 'widgets.hide_unnamed' : 'widgets.show_unnamed');
-    const named = { headings: new Intl.ListFormat(locale.value).format(headings.value) };
+    if (names.value.length === 0) return t(shown.value ? 'widgets.hide_unnamed' : 'widgets.show_unnamed');
+    const named = { headings: new Intl.ListFormat(locale.value).format(names.value) };
     return t(shown.value ? 'widgets.hide' : 'widgets.show', named);
 });
 </script>

@@ -5,10 +5,10 @@ use palette::Srgb;
 use palette::color_difference::Wcag21RelativeContrast;
 use serde::Deserialize;
 
-use crate::Colors;
 use crate::panel::AnyPanel;
 use crate::schema::{Density, ThemeMode};
 use crate::theme::Sheet;
+use crate::{Colors, PanelUser};
 
 pub(crate) const RULES: &str = include_str!("../resources/contrast.json");
 
@@ -21,7 +21,7 @@ pub(crate) enum Layer<'a> {
 
 /// The pairs that the panel's own look makes hard to read, or none where it draws the renderer's. A stylesheet on another
 /// origin isn't read.
-pub(crate) fn of_panel<U>(panel: &AnyPanel<U>) -> Vec<String> {
+pub(crate) fn of_panel<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let branding = &panel.branding;
     let linked = panel.stylesheets();
     let Some(renderer) = panel.renderer else {

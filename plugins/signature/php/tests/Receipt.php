@@ -16,7 +16,7 @@ final class Receipt
         return Signature::make('receipt')->label('Received by')->statement('I received the parcels in good order.')->clearableFor('clearSignature');
     }
 
-    /** @param Columns<Delivery>|Columns<Parcel>|Columns<Crate> $carried */
+    /** @param Columns<Delivery|Crate|Parcel> $carried */
     public static function form(Columns $carried): Form
     {
         return Form::make([

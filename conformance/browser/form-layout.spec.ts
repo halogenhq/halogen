@@ -1,6 +1,6 @@
 // How The Forge's forms and titles lay out: a meetup's Agenda, a table repeater that stacks on a phone, and its
 // Speakers, whose new item isn't numbered twice; a post's title beside its actions and an open discussion; and the rows
-// of checkboxes and radios under a thumb. It writes nothing.
+// of checkboxes and radios, and the menu of merge tags, under a thumb. It writes nothing.
 import type { Locator } from '@playwright/test';
 
 import { expect, staff, test } from './support';
@@ -73,5 +73,19 @@ test.describe('with a thumb', () => {
         expect((await box(teams)).y, "a list's rows don't overlap").toBeGreaterThanOrEqual(
             (await box(students)).y + (await box(students)).height,
         );
+    });
+
+    test("the merge tags of an issue's subject open clear of its box", async ({ page }) => {
+        await page.goto('/admin/forge/issues/6/edit');
+        const subject = page
+            .locator('[data-slot="input-group"]')
+            .filter({ has: page.getByRole('textbox', { name: 'Subject' }) });
+        await subject.getByRole('button', { name: 'Insert a merge tag' }).tap();
+        const menu = page.getByRole('menu');
+        await expect(async () => {
+            const [field, tags] = [await box(subject), await box(menu)];
+            expect(tags.y, 'under the box').toBeGreaterThanOrEqual(field.y + field.height);
+            expect(Math.abs(tags.x + tags.width - field.x - field.width), 'up to its end').toBeLessThanOrEqual(1);
+        }).toPass({ timeout: 5000 });
     });
 });
