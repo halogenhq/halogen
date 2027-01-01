@@ -38,6 +38,7 @@ A reader should never need the source to use a public method.
 - Say what happens on the server when it matters: what is checked on save, who is refused, what a query costs.
 - Put a warning at an option that can expose or lose data, and say how to use it safely.
 - Never hide content in `<details>`, and never leave a method only in a table.
+- Never list Halogen's error messages. Each message says its own fix (D89).
 
 Check a fact in each backend before writing it. Describe a difference between them in a language block.
 
