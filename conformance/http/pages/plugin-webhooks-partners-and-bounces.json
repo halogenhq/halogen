@@ -72,8 +72,8 @@
                     "records": {
                         "total": 2,
                         "data": [
-                            { "sender": "Newsletter provider", "event": "bounce", "status": "failed", "$etc": true },
-                            { "sender": "Newsletter provider", "event": "bounce", "status": "received", "$etc": true }
+                            { "sender": "Dịch vụ gửi bản tin", "event": "bounce", "status": "failed", "$etc": true },
+                            { "sender": "Dịch vụ gửi bản tin", "event": "bounce", "status": "received", "$etc": true }
                         ],
                         "$etc": true
                     },
