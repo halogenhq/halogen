@@ -79,6 +79,7 @@ final class Composer
 
     public function content(HasEmailText $email): Content
     {
+        /** @var view-string|null $view */
         $view = EmailText::of($email::class)->view;
         $body = $this->purpose === Purpose::Preview ? self::BODY_SLOT : $this->body($email);
 

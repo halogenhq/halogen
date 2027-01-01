@@ -61,6 +61,8 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		// The roles of each title are its own, which Spatie's teams keep
 		// apart.
 		"PERMISSION_TEAMS": "true",
+		// What the newsletter's provider signs its calls with.
+		"WEBHOOK_CLIENT_SECRET": "newsletter-secret",
 	}
 	if os.Getenv("DATABASE_URL") == "" {
 		env["DATABASE_URL"] = "sqlite::memory:"

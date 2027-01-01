@@ -18,14 +18,23 @@ pub(crate) enum Declared {
 impl Declared {
     pub(crate) fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let items = meta_list(tokens)?;
-        let names_store = items
+        if items
             .iter()
-            .any(|item| matches!(item, NestedMeta::Meta(meta) if meta.path().is_ident("store")));
-        if names_store {
+            .any(|item| name(item).is_some_and(|name| name.is_ident("store")))
+        {
             StoreArgs::from_items(&items).map(|args| Self::Store(Box::new(args)))
         } else {
             Args::from_items(&items).map(|args| Self::Model(Box::new(args)))
         }
+    }
+}
+
+/// The argument's name, whose value may be no expression, as in `store = Parcels<C>`.
+fn name(item: &NestedMeta) -> Option<&Path> {
+    match item {
+        NestedMeta::Meta(meta) => Some(meta.path()),
+        NestedMeta::NameValueInvalidExpr(value) => Some(&value.path),
+        NestedMeta::Lit(_) => None,
     }
 }
 

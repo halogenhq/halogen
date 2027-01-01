@@ -247,7 +247,8 @@ func Panel() *halogen.Panel[models.User] {
 		// edits and the website reads, are in the Settings plugin's table.
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
-		// and the queued work is the Operations cluster's. The meetups'
+		// and the queued work is the Operations cluster's, with the webhooks
+		// of the syndication partners and the newsletter provider's calls. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
 		// of the Events desk, and so are the photos that the community team
 		// adds to the meetups. The community team words the email that
@@ -262,6 +263,7 @@ func Panel() *halogen.Panel[models.User] {
 			websiteHealth(),
 			nightlyBackups(),
 			queuedWork(),
+			partnerWebhooks(),
 			topicsPlugin(),
 			photosPlugin(),
 			emailsPlugin(),

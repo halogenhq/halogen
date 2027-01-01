@@ -6,6 +6,7 @@ namespace Halogen\MediaLibrary;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\JsonSchema\Types\Type;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 

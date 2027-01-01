@@ -18,7 +18,7 @@ import (
 // resource is the page of an email.
 func (p *Plugin[U]) resource(email *declaration) *halogen.StoreResource[LanguageText, U] {
 	store := texts[U]{p, email}
-	test, reset := SendTest[U]{p, email}, ResetText[U]{p, email}
+	test, reset := SendTest[U]{p, email}, ResetText[U]{p}
 
 	return halogen.NewStoreResource(store, func(t *LanguageText) *string { return &t.Locale }).
 		Slug(email.name).
