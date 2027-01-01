@@ -31,8 +31,8 @@ pub trait DiscussionMuteStore<U>: Send + Sync + 'static {
     /// Those of `threads` that the user muted.
     fn muted(user: &U, panel: &str, threads: &[String]) -> impl Future<Output = laravel::Result<Vec<String>>> + Send;
 
-    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their mutes. It returns how many rows it deleted, or
-    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their mutes. It returns how many rows
+    /// it deleted, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
     fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
         let _ = user;
         async { Ok(None) }

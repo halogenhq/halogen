@@ -932,9 +932,9 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
     TypeId::of::<F>() == type_of(crate::any_user::<U>)
 }
 
-/// Check each panel: each resource against its model's table, with the policy method of each
-/// ability, and the panel's defaults that are unsafe outside local development, and list its
-/// plugins, its themes, the colors that are hard to read and the words that each of its locales lacks a translation of. It reports and fails only with `--strict`.
+/// Check each panel: each resource against its model's table, with the policy method of each ability, and the panel's
+/// defaults that are unsafe outside local development, and list its plugins, its themes, the colors that are hard to
+/// read and the words that each of its locales lacks a translation of. It reports and fails only with `--strict`.
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
