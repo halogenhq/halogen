@@ -207,6 +207,9 @@ func TestAnActionSignsTheRecord(t *testing.T) {
 		return halogentest.CallAction(writer(driver), pathOf(d), "hand-over", input)
 	}
 	run(map[string]any{"receipt": map[string]any{"signer": "Mai"}, "late": false}).AssertUnprocessable().AssertInvalidMessage("receipt", unaccepted)
+	if kept := client.Find[delivery](d.ID); kept.Title != "Hanoi round" {
+		t.Errorf("the action ran without a signature and wrote %q", kept.Title)
+	}
 
 	accepted := signedBy(driver, targetOf(d, "hand-over"), "Mai")
 	run(map[string]any{"receipt": accepted, "late": true})
