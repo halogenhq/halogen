@@ -24,6 +24,7 @@ const record = useFormSelector(context.store, (form) => form.record);
                 :value="record?.[component.name]"
                 :values="record"
                 :url="context.entryUrls[component.name]"
+                :id-prefix="context.idPrefix"
             />
             <template #fallback><Skeleton class="h-8" /></template>
         </PartSuspense>

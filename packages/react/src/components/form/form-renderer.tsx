@@ -469,6 +469,7 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
                     value={record?.[component.name]}
                     values={record}
                     url={context.entryUrls[component.name]}
+                    idPrefix={context.idPrefix}
                 />
             </Suspense>
         </div>

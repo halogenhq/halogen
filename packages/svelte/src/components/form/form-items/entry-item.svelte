@@ -28,6 +28,7 @@
             value={record.current?.[component.name]}
             values={record.current}
             url={context.entryUrls[component.name]}
+            idPrefix={context.idPrefix}
         />
         {#snippet fallback()}<Skeleton class="h-8" />{/snippet}
     </Suspense>

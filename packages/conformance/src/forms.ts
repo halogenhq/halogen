@@ -204,6 +204,30 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(typed.querySelector('b')).toBeNull();
             });
 
+            it("with the label of an item's entry, beside an entry of the same name", async () => {
+                const bio = { component: 'TextEntry', name: 'bio', label: 'Bio' };
+                const speakers = {
+                    component: 'Repeater',
+                    name: 'speakers',
+                    label: 'Speakers',
+                    required: false,
+                    default: [],
+                    columns: {},
+                    children: [text('name', 'Name'), { ...bio, label: 'About' }],
+                };
+                await form.show([bio, speakers], {
+                    record: {
+                        bio: 'Ada',
+                        speakers: [
+                            { name: 'Grace', bio: 'Admiral' },
+                            { name: 'Alan', bio: 'Runner' },
+                        ],
+                    },
+                });
+                expect(said(await get('group', 'Bio'))).toMatch(/Ada$/);
+                await waitFor(() => expect(screen.getAllByRole('group', { name: 'About' })).toHaveLength(2));
+            });
+
             it('as values on the View page', async () => {
                 const repeater = {
                     component: 'Repeater',
