@@ -218,9 +218,12 @@ impl TableSpec {
     pub(crate) fn shown_calendar(&self) -> Option<CalendarSpec> {
         let calendar = self.calendar.filter(|calendar| !self.is_withheld(calendar.start))?;
         let is_shown = |name: &&'static str| !self.is_withheld(name);
+        let end = calendar.end.filter(is_shown);
         Some(CalendarSpec {
-            end: calendar.end.filter(is_shown),
+            end,
             title: calendar.title.filter(is_shown),
+            // Without the end that it doesn't show, a move would leave it where it was.
+            without_moves: calendar.without_moves || end != calendar.end,
             ..calendar
         })
     }
@@ -288,6 +291,17 @@ mod tests {
             serde_json::to_value(table(Calendar::new(Post::REMIND_AT)).calendar_schema()).unwrap(),
             json!({ "start": "remind_at", "withoutTimezone": true })
         );
+    }
+
+    #[test]
+    fn a_calendar_that_hides_its_end_keeps_the_records_in_place() {
+        let mut table = table(Calendar::new(Post::PUBLISHED_AT).end(Post::CREATED_AT));
+        table.withheld.push("created_at");
+        assert_eq!(
+            serde_json::to_value(table.calendar_schema()).unwrap(),
+            json!({ "start": "published_at", "withoutMoves": true })
+        );
+        assert_eq!(table.shown_calendar().unwrap().written().count(), 0);
     }
 
     #[test]

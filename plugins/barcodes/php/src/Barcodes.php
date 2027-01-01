@@ -133,7 +133,7 @@ final class Barcodes implements Plugin
         return $this->hasCamera ? [
             'use' => __('Use the camera'),
             'hint' => __('Hold the code in front of the camera.'),
-            'light' => __('Light'),
+            'light' => __('Flashlight'),
             'stop' => __('Stop the camera'),
             'refused' => __("The browser lets this page use no camera. Allow it in the page's settings, or type the code."),
             'missing' => __('This device has no camera. Type the code.'),

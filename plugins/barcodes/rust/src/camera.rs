@@ -23,7 +23,7 @@ impl CameraLabels {
         halogen::plugin_now::<Barcodes>()?.has_camera().then(|| Self {
             open: "Use the camera".into(),
             hint: "Hold the code in front of the camera.".into(),
-            light: "Light".into(),
+            light: "Flashlight".into(),
             stop: "Stop the camera".into(),
             refused: "The browser lets this page use no camera. Allow it in the page's settings, or type the code."
                 .into(),

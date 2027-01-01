@@ -284,6 +284,9 @@ pub struct FieldAccess {
     hidden: Unseen,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     read_only: Vec<&'static str>,
+    // Those that only a write of the other fields locks, whose values the expressions still read.
+    #[serde(skip)]
+    left_out: Vec<&'static str>,
     // Those hidden because they ask for a password that the panel doesn't take of the user.
     #[serde(skip)]
     confirmed: Vec<&'static str>,
@@ -568,6 +571,26 @@ impl FieldAccess {
         for field in &other.read_only {
             self.lock(field);
         }
+    }
+
+    /// Locks the fields that a write of `part` alone leaves out.
+    pub(crate) fn leave_out_others(&mut self, form: &FormSpec, part: &[String]) {
+        let left_out: Vec<_> = form
+            .fields()
+            .map(Field::name)
+            .filter(|name| !part.iter().any(|sent| sent == name) && !self.is_locked(name))
+            .collect();
+        self.left_out.extend(left_out);
+        self.lock_others(form, part);
+    }
+
+    pub(crate) fn left_out(&self) -> &[&'static str] {
+        &self.left_out
+    }
+
+    /// Whether the other fields' expressions read `field` as `null`.
+    pub(crate) fn is_unread(&self, field: &str) -> bool {
+        self.is_locked(field) && !self.left_out.contains(&field)
     }
 
     pub(crate) fn lock_others(&mut self, form: &FormSpec, fields: &[String]) {

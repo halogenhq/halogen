@@ -75,7 +75,7 @@ func Around(inputs []Input, values map[string]any, states States) map[string]any
 			around = map[string]any{}
 		}
 		around[Outer+name] = nil
-		if !states.IsExcluded(name) {
+		if !states.excluded[name] {
 			around[Outer+name] = values[name]
 		}
 	}
