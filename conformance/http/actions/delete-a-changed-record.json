@@ -1,0 +1,75 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The edit page's Delete goes with the version of the draft that the page shows. An editor saves the draft first, so the admin's Delete deletes nothing and goes back to the edit page, whose toast tells that it changed. From the page as it stands, it deletes the draft.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 5, "title": "TypeScript 6 in practice", "$etc": true },
+                    "actionStates": { "delete": { "version": { "$capture": "read" } }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "persona": "editor",
+                "headers": { "if-match": "*" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6, in practice" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/delete",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        { "status": "danger", "title": "The post has changed. Reload and try again.", "$etc": true }
+                    ],
+                    "$etc": true
+                },
+                "props": {
+                    "record": { "id": 5, "title": "TypeScript 6, in practice", "$etc": true },
+                    "actionStates": { "delete": { "version": { "$capture": "current" } }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/delete",
+                "headers": { "if-match": "{current}" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": { "status": 404 }
+        }
+    ]
+}
