@@ -362,7 +362,9 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
 ///
 /// It also writes the queued actions' job, batch callback and last job, `DatabaseNotificationQueuedRun`,
 /// `DatabaseNotificationQueuedRunFinished` and `DatabaseNotificationQueuedRunFinish` for this model,
-/// which carry the user and tell them how the run went. Read
+/// which carry the user and tell them how the run went. The queue knows them by this model's name and
+/// by `user` as you write it. If two modules each have such a model of the same name, write the whole
+/// path of each user, as in `user = crate::customers::User`. Read
 /// [Database notifications](https://halogenhq.dev/rust/docs/0.x/panels/notifications#database).
 #[proc_macro_derive(DatabaseNotificationStore, attributes(database_notification))]
 pub fn database_notification_store(item: TokenStream) -> TokenStream {

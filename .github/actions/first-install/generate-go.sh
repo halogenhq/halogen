@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run in the application of follow.sh: generates a User resource, compiles the other generators' output beside it and
-# tests both. The tests in go/console compile themes, icon sets and tenant pages.
+# tests both. The tests in go/console compile the theme and the tenant pages.
 set -euo pipefail
 
 # A model that belongs to one without a resource, and then has a resource of both.
@@ -71,19 +71,22 @@ make:halogen-page Reports
 make:halogen-page Newsletter --form
 make:halogen-page Usage --read-only
 make:halogen-cluster Website
-make:halogen-component MapPicker
+make:halogen-component MapPicker --element
 make:halogen-plugin Notices --element
 make:halogen-panel Write --renderer react
 COMMANDS
 
-# What the commands print to add, for the tests that they write.
+grep 'Export(UserExport)' admin/users.go
+grep 'Import(UserImport)' admin/users.go
+for listed in 'Pages(ReportsPage(), NewsletterPage(), UsagePage())' 'Components("MapPicker")' 'Plugins(plugins.Notices{})'; do
+  grep -F "$listed" admin/panel.go
+done
+# What the action's command prints to add, for the test that it writes.
 sed -i \
   -e 's|^\t"halogenhq.dev/halogen/form"$|\t"halogenhq.dev/halogen/action"\n&|' \
-  -e 's|^\t\tRecordTitleAttribute(.*$|&\n\t\tExport(UserExport).\n\t\tImport(UserImport).\n\t\tRecordActions(action.NewRecordAction(Welcome{})).|' \
+  -e 's|^\t\tRecordTitleAttribute(.*$|&\n\t\tRecordActions(action.NewRecordAction(Welcome{})).|' \
   admin/users.go
 grep 'NewRecordAction(Welcome{})' admin/users.go
-sed -i 's|^\t\tResources(Products(), Visits(), Users())|\t\tPages(ReportsPage(), NewsletterPage(), UsagePage()).\n&|' admin/panel.go
-grep 'Pages(ReportsPage()' admin/panel.go
 
 # The first run writes the resource's schema for review. The second checks it.
 go mod tidy

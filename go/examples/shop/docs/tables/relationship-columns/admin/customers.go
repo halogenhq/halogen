@@ -58,6 +58,18 @@ func BestCustomersTable(c *models.Customer) *table.Table {
 
 //#endregion tables/relationship-columns/sort-total
 
+//#region tables/relationship-columns/open-orders-column
+
+// OpenOrdersTable lists the customers with how many of their orders still
+// wait to leave the warehouse.
+func OpenOrdersTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewCountTextColumn(&c.OpenOrders).Label("Open orders").Sortable(),
+	)
+}
+
+//#endregion tables/relationship-columns/open-orders-column
+
 //#region tables/relationship-columns/6
 
 // AverageOrderTable lists the customers with what their average order came

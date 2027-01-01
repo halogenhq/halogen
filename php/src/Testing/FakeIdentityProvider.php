@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Firebase\JWT\JWT;
-use Halogen\Ai\OAuth\Dns;
+use Halogen\Network\Dns;
 use Illuminate\Support\Facades\Http;
 use LogicException;
 use OpenSSLAsymmetricKey;

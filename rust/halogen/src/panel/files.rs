@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
 use laravel::time::ExactDuration;
@@ -6,6 +9,7 @@ use super::{AnyPanel, Panel};
 use crate::PanelUser;
 use crate::import::Importer;
 use crate::panel_id::PanelId;
+use crate::resource::BoxFuture;
 
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
 
@@ -15,6 +19,13 @@ pub(crate) struct Files {
     pub(crate) disk: Option<String>,
     pub(crate) exports_retention: i64,
     pub(crate) allows_public_disk: bool,
+    pub(crate) prune: Vec<PrunePart>,
+}
+
+#[derive(Clone)]
+pub(crate) struct PrunePart {
+    pub(crate) name: Cow<'static, str>,
+    pub(crate) run: Arc<dyn Fn() -> BoxFuture<'static, u64> + Send + Sync>,
 }
 
 impl Default for Files {
@@ -24,6 +35,7 @@ impl Default for Files {
             disk: None,
             exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_disk: false,
+            prune: Vec::new(),
         }
     }
 }
@@ -71,6 +83,27 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         );
         self.checks.sets("exports_retention");
         self.files.exports_retention = i64::try_from(retention.as_secs()).unwrap_or(i64::MAX);
+        self
+    }
+
+    /// Adds a part to `halogen:prune`: `prune` deletes what is old and returns how many it deleted, and
+    /// `name` says what they are. A part that fails is reported and leaves the others to run. A plugin
+    /// prunes its own tables with it:
+    ///
+    /// ```ignore
+    /// panel.on_prune("webhook deliveries", || async {
+    ///     Delivery::query().filter(Delivery::created_at.lt(laravel::now() - 30.days())).delete().await
+    /// })
+    /// ```
+    pub fn on_prune<F, Fut>(mut self, name: impl Into<Cow<'static, str>>, prune: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<u64>> + Send + 'static,
+    {
+        self.files.prune.push(PrunePart {
+            name: name.into(),
+            run: Arc::new(move || Box::pin(prune())),
+        });
         self
     }
 

@@ -23,7 +23,7 @@ What `packages/core` exports and what a host registers.
 | `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `page-props.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the props of a related table and a widget |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
-| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `toast-options.ts`, `session-ended.ts`, `panel-update.ts`, `leaving.ts`, `stuck.ts`, `scroll-edges.ts`, `login.ts`, `member.ts` | The shell's rules |
+| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `toast-options.ts`, `session-ended.ts`, `gateway.ts`, `panel-update.ts`, `leaving.ts`, `stuck.ts`, `scroll-edges.ts`, `login.ts`, `member.ts` | The shell's rules |
 | `assistant-context.ts` | What a page offers to share with the assistant's message, and the suggestions that come back to a shared form |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `key-bindings.ts`, `appearance.ts`, `breakpoint.ts` | The shortcuts that a user leaves on and the appearance that they choose, as stores that a renderer subscribes to, and the media query of a theme's breakpoint |

@@ -166,7 +166,8 @@ func TestMakePageWritesACustomPageAndItsPropsSchema(t *testing.T) {
 	client.Command("make:halogen-page ReportsPage --custom").AssertSuccessful().
 		AssertErrorOutputContains("Page created at `admin/reports.go`.").
 		AssertErrorOutputContains("Its props' schema created at `resources/js/halogen/reports.schema.json`.").
-		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel, and load the module with `.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Pages(\"Reports\"))`.").
+		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel.").
+		AssertErrorOutputContains("Load the module with `.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Pages(\"Reports\"))` on the panel.").
 		AssertErrorOutputContains("Registered Reports in `resources/js/halogen-extensions.ts`.")
 	assertHolds(t, read(t, base, "admin/reports.go"),
 		"type ReportsProps struct{}",

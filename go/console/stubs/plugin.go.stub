@@ -21,7 +21,6 @@ var {{.Var}}Bundle, _ = fs.Sub({{.Var}}Dist, "{{.Snake}}/dist")
 
 // {{.Plugin}} is the {{.Title}} plugin, which adds its resources, pages,
 // navigation items, render hooks and asset module to a panel under its ID.
-// List it with `.Plugins(plugins.{{.Plugin}}{})` on the panel.
 type {{.Plugin}} struct{}
 
 // ID returns the plugin's ID, unique among the panel's plugins.

@@ -57,7 +57,7 @@ Models, migrations, queues, mail and the framework's other topics belong to the 
 | Test it | `testing/index.md` |
 | Read an error | `reference/error-messages.md` |
 | Release, or upgrade | `production/deployment.md`, `prologue/upgrade/index.md` |
-| Port Filament code | `reference/filament-map.md` |
+| Port Filament code | `getting-started/coming-from-filament.md`, `reference/filament-map.md` |
 
 ## Declare with types
 

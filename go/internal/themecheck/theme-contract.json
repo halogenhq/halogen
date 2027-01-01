@@ -58,6 +58,7 @@
             "data-halogen-layout",
             "data-halogen-density",
             "data-halogen-sidebar",
+            "data-halogen-brand-logo",
             "data-halogen-topbar",
             "data-halogen-environment",
             "data-halogen-navigation",

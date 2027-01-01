@@ -13,12 +13,11 @@ use super::stub::Uses;
 pub(super) async fn make_action(
     /// The action, such as `Publish`.
     name: String,
-    /// The resource whose rows, or with `--bulk`, whose selected records the action runs on, such as
-    /// `PostResource`.
+    /// The resource whose records the action runs on, such as `PostResource`, where the model has several.
     #[arg(long, conflicts_with = "page")]
     resource: Option<String>,
     /// Run the action on the records selected in the resource's table.
-    #[arg(long, requires = "resource")]
+    #[arg(long, conflicts_with = "page")]
     bulk: bool,
     /// The page whose header runs the action, a schema page or a custom page, such as `SettingsPage`.
     #[arg(long)]
@@ -30,23 +29,21 @@ pub(super) async fn make_action(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let target = match (resource, page) {
-        (Some(resource), _) if bulk => Ok(Target::Bulk(resource)),
-        (Some(resource), _) => Ok(Target::Record(resource)),
-        (None, Some(page)) => Ok(Target::Page(page)),
-        (None, None) => Err("Name what runs the action: --resource, or --page for a page's header.".to_owned()),
+    let target = match page {
+        Some(page) => Target::Page(page),
+        None if bulk => Target::Bulk(resource),
+        None => Target::Record(resource),
     };
-    let made = target.and_then(|target| make(&base, &name, &target, input, &flags));
-    report(console, made)
+    report(console, make(&base, &name, &target, input, &flags))
 }
 
 /// What runs an action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Target {
-    /// A row of the resource that this names.
-    Record(String),
-    /// The records selected in the table of the resource that this names.
-    Bulk(String),
+    /// A row of the resource of `--model`, or of the one that this names, where the model has several.
+    Record(Option<String>),
+    /// The records selected in the table of the same resource.
+    Bulk(Option<String>),
     /// The header of the page that this names.
     Page(String),
 }
@@ -94,7 +91,7 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
 
     let krate = Crate::read(base);
     let names = match target {
-        Target::Record(resource) | Target::Bulk(resource) => resource_names(base, &krate, resource, flags)?,
+        Target::Record(resource) | Target::Bulk(resource) => resource_names(base, &krate, resource.as_deref(), flags)?,
         Target::Page(page) => {
             flags.without_model("make:halogen-action --page")?;
             page_names(&krate, page)?
@@ -240,23 +237,15 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
     Ok(notes)
 }
 
-/// The names of an action of `resource`: its model and policy, from its `#[halogen::resource(..)]`.
-fn resource_names(base: &Path, krate: &Crate, resource: &str, flags: &Flags) -> Result<Names, String> {
-    let resource = match resource.studly() {
-        studly if studly.ends_with("Resource") => studly,
-        studly => format!("{}Resource", studly.singular()),
-    };
-    let declared = krate
-        .find(&resource)
-        .filter(|declared| declared.arguments.contains_key("model"));
-    let declared = declared
-        .ok_or_else(|| format!("There's no `#[halogen::resource] impl {resource}` in the modules of src/lib.rs."))?;
-    let model = declared.argument("model").unwrap_or_default().to_owned();
-    if let Some(named) = flags.model_or(None)?
-        && named.studly() != model
-    {
-        return Err(format!("{resource} is the resource of `{model}`, not `{named}`."));
-    }
+/// The names of an action of the records of `--model`, and the policy of their resource, which `resource` names where
+/// the model has several.
+fn resource_names(base: &Path, krate: &Crate, resource: Option<&str>, flags: &Flags) -> Result<Names, String> {
+    let model = flags
+        .model
+        .as_deref()
+        .ok_or("Name what the action runs on: --model, such as `Post`, or --page for a page's header.")?
+        .studly();
+    let (resource, declared) = PanelModule::of(None).resource_of(krate, &model, resource)?;
     let found = model::find(base, krate, &model, flags.path.as_deref())?;
     let policy = declared
         .argument("policy")
@@ -264,7 +253,7 @@ fn resource_names(base: &Path, krate: &Crate, resource: &str, flags: &Flags) -> 
     let policy = Named::new(krate, &policy, "crate::policies");
     Ok(Names {
         owner: Named {
-            name: resource,
+            name: resource.to_owned(),
             module: declared.module.clone(),
         },
         model: Some(Named {
@@ -372,22 +361,18 @@ mod tests {
         ])
     }
 
-    fn flags() -> Flags {
-        Flags::default()
+    fn of(model: &str) -> Flags {
+        Flags {
+            model: Some(model.to_owned()),
+            ..Flags::default()
+        }
     }
 
     #[test]
     fn a_record_action_is_authorized_by_the_resources_policy_and_tested() {
         let project = blog();
 
-        let notes = make(
-            &project.0,
-            "publish",
-            &Target::Record("PostResource".into()),
-            false,
-            &flags(),
-        )
-        .unwrap();
+        let notes = make(&project.0, "publish", &Target::Record(None), false, &of("Post")).unwrap();
 
         let action = project.read("src/admin/actions/publish.rs");
         assert!(
@@ -437,14 +422,7 @@ mod tests {
         ));
 
         assert_eq!(
-            make(
-                &project.0,
-                "Publish",
-                &Target::Record("PostResource".into()),
-                false,
-                &flags()
-            )
-            .unwrap_err(),
+            make(&project.0, "Publish", &Target::Record(None), false, &of("Post")).unwrap_err(),
             "src/admin/actions/publish.rs already exists. Pass --force to overwrite it."
         );
     }
@@ -453,14 +431,7 @@ mod tests {
     fn a_bulk_action_with_an_input_asks_for_it() {
         let project = blog();
 
-        make(
-            &project.0,
-            "PublishSelected",
-            &Target::Bulk("post".into()),
-            true,
-            &flags(),
-        )
-        .unwrap();
+        make(&project.0, "PublishSelected", &Target::Bulk(None), true, &of("post")).unwrap();
 
         let action = project.read("src/admin/actions/publish_selected.rs");
         assert!(action.contains("use serde::{Deserialize, Serialize};"), "{action}");
@@ -496,7 +467,7 @@ mod tests {
             "PurgeCache",
             &Target::Page("Settings".into()),
             false,
-            &flags(),
+            &Flags::default(),
         )
         .unwrap();
 
@@ -533,7 +504,7 @@ mod tests {
             "ShareCalendar",
             &Target::Page("CalendarPage".into()),
             true,
-            &flags(),
+            &Flags::default(),
         )
         .unwrap();
 
@@ -563,7 +534,14 @@ mod tests {
         assert!(test.contains(".page_url::<CalendarPage>()"), "{test}");
 
         assert_eq!(
-            make(&project.0, "Nowhere", &Target::Page("Missing".into()), false, &flags()).unwrap_err(),
+            make(
+                &project.0,
+                "Nowhere",
+                &Target::Page("Missing".into()),
+                false,
+                &Flags::default()
+            )
+            .unwrap_err(),
             "There's no `#[halogen::page] impl MissingPage` or `impl CustomPage for MissingPage` in the modules of \
              src/lib.rs."
         );
@@ -572,23 +550,66 @@ mod tests {
     #[test]
     fn the_flags_are_checked() {
         let project = blog();
-        let record = Target::Record("PostResource".into());
+        let record = |resource: Option<&str>| Target::Record(resource.map(str::to_owned));
+        let refused = |target: &Target, flags: &Flags| make(&project.0, "Archive", target, false, flags).unwrap_err();
 
-        let tag = Flags {
-            model: Some("Tag".into()),
-            ..Flags::default()
-        };
         assert_eq!(
-            make(&project.0, "Publish", &record, false, &tag).unwrap_err(),
+            refused(&record(Some("PostResource")), &of("Tag")),
             "PostResource is the resource of `Post`, not `Tag`."
         );
         assert_eq!(
-            make(&project.0, "Purge", &Target::Page("Settings".into()), false, &tag).unwrap_err(),
+            refused(&record(Some("PostArchive")), &of("Post")),
+            "There's no `#[halogen::resource] impl PostArchiveResource` in the modules of src/lib.rs."
+        );
+        assert_eq!(
+            refused(&Target::Page("Settings".into()), &of("Tag")),
             "`make:halogen-action --page` reads no model, so it takes no --model."
         );
         assert_eq!(
-            make(&project.0, "Archive", &Target::Record("Tag".into()), false, &flags()).unwrap_err(),
-            "There's no `#[halogen::resource] impl TagResource` in the modules of src/lib.rs."
+            refused(&record(None), &of("Tag")),
+            "The panel has no resource of `Tag`: create it first, with `laravel make:halogen-resource Tag`, or name \
+             another panel's with --resource."
+        );
+        assert_eq!(
+            refused(&record(Some("PostResource")), &Flags::default()),
+            "Name what the action runs on: --model, such as `Post`, or --page for a page's header."
+        );
+    }
+
+    #[test]
+    fn a_model_with_two_resources_needs_one_of_them() {
+        let project = blog();
+        project.write(
+            "src/admin/resources/mod.rs",
+            "mod drafts;\nmod posts;\n\npub use drafts::DraftResource;\npub use posts::PostResource;\n",
+        );
+        project.write(
+            "src/admin/resources/drafts.rs",
+            "#[halogen::resource(model = Post, policy = DraftPolicy)]\nimpl halogen::ResourceHooks for DraftResource {}\n",
+        );
+
+        assert_eq!(
+            make(&project.0, "Publish", &Target::Record(None), false, &of("Post")).unwrap_err(),
+            "`Post` has several resources: name one with --resource, DraftResource or PostResource."
+        );
+        make(
+            &project.0,
+            "Publish",
+            &Target::Record(Some("draft".into())),
+            false,
+            &of("Post"),
+        )
+        .unwrap();
+
+        let action = project.read("src/admin/actions/publish.rs");
+        assert!(
+            action.contains("Ability::check(DraftPolicy::update, Some(user), post).await"),
+            "{action}"
+        );
+        let test = project.read("tests/admin/publish_action.rs");
+        assert!(
+            test.contains(".call_action::<DraftResource, Publish>(post.id, ())"),
+            "{test}"
         );
     }
 }
