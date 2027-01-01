@@ -215,7 +215,7 @@ The [`Login` page](page-props.md#account-pages) has `idleTimeout` after such a l
 
 While the application restarts, a proxy in front of it, such as Nginx, answers with an error page of its own. Call `followGateway` once when your renderer starts. Such a request then fails with Inertia's `networkError` event, as it does when the connection is lost. An error that your application answers itself still shows its message.
 
-When a page doesn't load because of this, keep the one that the user has and show a toast with a button to try again. When something that the user sent gets no answer, such as a form or an action, say so without that button. The server may have saved it already, and sending it again could save it twice. Say nothing about a reload in the background. Do all this on the account pages as well.
+When a page doesn't load because of this, keep the one that the user has and show a toast with a button to try again. The form of a record says beside its own buttons that no answer came. For any other write, such as an action or a login, show a toast without a button to try again, as the server may have done it already. Say nothing about a reload in the background. Show these toasts on the account pages as well.
 
 ### When the server is updated
 
