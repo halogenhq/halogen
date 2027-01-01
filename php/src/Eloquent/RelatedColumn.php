@@ -92,7 +92,7 @@ final readonly class RelatedColumn
     /**
      * @internal
      *
-     * @return BelongsTo<*, *>
+     * @return BelongsTo<Model, Model>
      */
     public function belongsTo(): BelongsTo
     {
@@ -122,7 +122,7 @@ final readonly class RelatedColumn
         return is_a((string) $this->relationType, BelongsTo::class, true) && ! is_a((string) $this->relationType, MorphTo::class, true);
     }
 
-    /** @return EloquentRelation<*, *, *> */
+    /** @return EloquentRelation<Model, Model, *> */
     private function loader(): EloquentRelation
     {
         return once(function (): EloquentRelation {
