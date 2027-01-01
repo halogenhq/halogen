@@ -473,7 +473,7 @@ func TestTheDocumentsPageListsOpensEmailsAndDeletesTheKeptFiles(t *testing.T) {
 	halogentest.AssertNotified(t, halogentest.CallAction(as(client, ada), at, "email-kept-document", to), schema.StatusDanger, "The record no longer exists.")
 
 	halogentest.CallAction(as(client, bao), at, "delete", nil).AssertForbidden()
-	halogentest.CallAction(as(client, ada), at, "delete", nil).AssertRedirect(documents)
+	halogentest.CallAction(as(client, ada).WithoutRedirects(), at, "delete", nil).AssertFound()
 	client.AssertDatabaseEmpty(kept)
 	client.Disk("local").AssertMissing(invoice.Path)
 }

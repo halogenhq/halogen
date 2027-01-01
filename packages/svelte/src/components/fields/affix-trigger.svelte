@@ -26,7 +26,7 @@
 {#snippet trigger(props: object)}
     <InputGroupButton
         {...props}
-        {...hasForm(action) && startsAction(action)}
+        {...hasForm(action) ? startsAction(action) : undefined}
         onclick={(event: MouseEvent) => onRun(event.currentTarget as HTMLElement)}
         size={iconOnly ? 'icon-xs' : 'xs'}
         aria-label={iconOnly ? label : undefined}

@@ -13,14 +13,13 @@ import (
 	"halogenhq.dev/halogen/i18n"
 )
 
-// role is what a property is to the image that it describes.
+// role is what a property is to the image that it describes: a text of the
+// application's own by default.
 type role int
 
 const (
-	// A text of the application's own.
-	ownText role = iota
 	// It stands for an image that a reader doesn't see.
-	alternativeText
+	alternativeText role = iota + 1
 	// A View page shows it under the image.
 	underImage
 )
