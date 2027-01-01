@@ -1,6 +1,7 @@
 //! The magazine's side of the Signature plugin (`halogen-signature`): the caretaker of a meetup's venue signs on the
 //! organiser's tablet that the room was returned in good order.
 
+use halogen::ability;
 use halogen_signature::Signature;
 
 use crate::models::{Meetup, MeetupPolicy};
@@ -13,5 +14,5 @@ pub fn room_return() -> Signature<Meetup> {
     Signature::new("room_return")
         .label("Room accepted by")
         .statement(STATEMENT)
-        .clearable_for(MeetupPolicy::clear_room_return)
+        .clearable_for(ability!(MeetupPolicy::clear_room_return))
 }
