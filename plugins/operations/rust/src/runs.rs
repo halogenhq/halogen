@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
@@ -96,9 +97,16 @@ struct Kept {
     without: HashSet<String>,
     retention: Option<Duration>,
     queuing: HashSet<&'static str>,
+    /// The type of the users of each panel, by its path.
+    users: HashMap<String, TypeId>,
 }
 
 impl Recorder {
+    pub(crate) fn serves<U: 'static>(&self, panel: &str) {
+        let mut kept = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        kept.users.insert(panel.to_owned(), TypeId::of::<U>());
+    }
+
     pub(crate) fn keep_jobs(&self, retention: Duration, without: &[String]) {
         let mut kept = self.0.write().unwrap_or_else(PoisonError::into_inner);
         kept.jobs = true;
@@ -128,6 +136,10 @@ impl Recorder {
             .unwrap_or_else(PoisonError::into_inner)
             .queuing
             .contains(task)
+    }
+
+    fn has_users<U: 'static>(&self, panel: &str) -> bool {
+        self.0.read().unwrap_or_else(PoisonError::into_inner).users.get(panel) == Some(&TypeId::of::<U>())
     }
 
     fn retention(&self) -> Duration {
@@ -360,6 +372,28 @@ pub(crate) async fn names<U: OperationsUser>(mut keys: Vec<String>) -> laravel::
         names.insert(key, name);
     }
     Ok(names)
+}
+
+/// The path of the panel that a run started in, and the key of who started it.
+pub(crate) type Starter = (Option<String>, Option<String>);
+
+/// The names of who started the runs. One whose panel has users of another type goes by the key, which is someone
+/// else's here.
+pub(crate) async fn starters<U: OperationsUser>(starters: Vec<Starter>) -> laravel::Result<HashMap<Starter, String>> {
+    let recorder = laravel::resolve::<Recorder>().await?;
+    let (ours, others): (Vec<Starter>, Vec<Starter>) = starters
+        .into_iter()
+        .partition(|(panel, _)| panel.as_deref().is_some_and(|panel| recorder.has_users::<U>(panel)));
+    let names = names::<U>(ours.iter().filter_map(|(_, user)| user.clone()).collect()).await?;
+    let ours = ours.into_iter().filter_map(|starter| {
+        let name = names.get(starter.1.as_ref()?)?.clone();
+        Some((starter, name))
+    });
+    let others = others.into_iter().filter_map(|starter| {
+        let key = starter.1.clone()?;
+        Some((starter, key))
+    });
+    Ok(ours.chain(others).collect())
 }
 
 fn parsed<U: Authenticatable>(key: &str) -> Option<U::Id> {

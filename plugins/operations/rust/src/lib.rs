@@ -191,7 +191,7 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
         }
     }
 
-    async fn boot(&self, _panel: &AnyPanel<U>, _config: &()) -> laravel::Result<()> {
+    async fn boot(&self, panel: &AnyPanel<U>, _config: &()) -> laravel::Result<()> {
         let tasks = U::tasks(Tasks::default());
         if let Some(task) = tasks.unqueued() {
             return Err(laravel::Error::msg(format!(
@@ -200,6 +200,7 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
             )));
         }
         let recorder = laravel::resolve::<Recorder>().await?;
+        recorder.serves::<U>(panel.path());
         recorder.keep_tasks(&tasks);
         if self.finished_jobs {
             recorder.keep_jobs(self.finished_jobs_retention, &self.without_finished_jobs);

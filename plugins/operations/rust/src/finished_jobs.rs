@@ -3,7 +3,7 @@ use halogen::table::{DateFilter, SelectFilter, SortDirection, Table, TextColumn}
 use halogen::{HasOptions, Icon, ModelResource, ResourcePage};
 use laravel::db::Builder;
 
-use crate::runs::{FinishedJob, RunKind, RunOutcome, names, took};
+use crate::runs::{FinishedJob, RunKind, RunOutcome, starters, took};
 use crate::{FailedJobResource, OperationsPolicy, OperationsUser};
 
 // The jobs, the panels' queued actions and the tasks that ended, under the plugin's `finished_jobs`.
@@ -45,8 +45,8 @@ impl<U: OperationsUser> halogen::ResourceHooks for FinishedJobResource<U> {
                 TextColumn::computed("took", |job: &FinishedJob| job.duration_ms.map(took)).label("Took"),
                 TextColumn::loaded(
                     "started_by",
-                    |job: &FinishedJob| job.user_id.clone().unwrap_or_default(),
-                    |keys: Vec<String>| names::<U>(keys.into_iter().filter(|key| !key.is_empty()).collect()),
+                    |job: &FinishedJob| (job.panel.clone(), job.user_id.clone()),
+                    starters::<U>,
                 )
                 .label("Started by"),
                 TextColumn::new(FinishedJob::kind)
