@@ -274,7 +274,7 @@ impl FormSpec {
         let values = start_values(&fields, operation, input, record, access);
         let locked = |field: &Field| {
             let is_imported = imported.iter().any(|name| name == field.name());
-            (!field.is_writable_on(operation) && !is_imported) || access.is_locked(field.name())
+            (!field.is_writable_on(operation) && !is_imported) || access.is_unread(field.name())
         };
         let mut states = FieldStates::resolve_with_open(&fields, &values, locked, open).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
@@ -289,6 +289,7 @@ impl FormSpec {
             laravel::Error::from(errors)
         })?;
         states.around = self.values_around(&fields, &values, &states);
+        states.exclude(access.left_out());
         Ok((states, values))
     }
 
@@ -332,7 +333,7 @@ impl FormSpec {
         let mut values = start_values(&fields, operation, input, record, access);
         values.retain(|name, _| !confirmed.contains(&name.as_str()));
         let locked = |field: &Field| {
-            !field.is_writable_on(operation) || (access.is_locked(field.name()) && !confirmed.contains(&field.name()))
+            !field.is_writable_on(operation) || (access.is_unread(field.name()) && !confirmed.contains(&field.name()))
         };
         let Ok(states) = FieldStates::resolve_with_open(&fields, &values, locked, open) else {
             return true;

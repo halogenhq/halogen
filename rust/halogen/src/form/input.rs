@@ -736,7 +736,8 @@ impl FormInput {
     /// The fields' expressions are evaluated as the browser evaluates them, over the values the page
     /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
     /// its value in `record`, the JSON of the record being edited. An edit that writes a part of the
-    /// form, as a section's save does, leaves the other fields out. A field that the page shows
+    /// form, as a section's save does, leaves the other fields out, whose values in `record` the
+    /// expressions read all the same. A field that the page shows
     /// disabled or read-only, that `user` may not see or change, or that an expression hides or
     /// disables, submits nothing: it is neither validated nor written, whatever the input holds, and
     /// the other fields' expressions read it as `null`. `required_when` requires a value. A blank
@@ -787,7 +788,7 @@ impl FormInput {
             Operation::Edit | Operation::View => form.field_access(user).await?,
         };
         if let Some(part) = write.part().filter(|_| operation == Operation::Edit) {
-            access.lock_others(form, &part);
+            access.leave_out_others(form, &part);
         }
         let imported = write.imported();
         let Write {
@@ -1370,7 +1371,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, FormState, Step, TextInput, Wizard};
+    use crate::form::{Form, FormState, Step, TextInput, Wizard, field};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
     use crate::resource::WriteKind;
@@ -1481,6 +1482,36 @@ mod tests {
             Ok(vec!["title".to_owned(), "body".to_owned()])
         );
         assert_eq!(written(WriteKind::Program, body()), Ok(vec!["title".to_owned()]));
+    }
+
+    #[test]
+    fn the_expressions_of_a_part_read_the_fields_that_it_leaves_out() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            TextInput::new(Post::BODY).visible_when(field(Post::TITLE).eq("Recap")),
+            TextInput::new(Post::VIEWS).disabled_when(field(Post::TITLE).eq("Recap")),
+        ));
+        let written = |title: &str, values: Value| {
+            let (Value::Object(record), Value::Object(values)) =
+                (json!({ "title": title, "body": null, "views": 1 }), values)
+            else {
+                unreachable!()
+            };
+            let taken = ready(FormInput::validate(
+                &form.spec,
+                Operation::Edit,
+                &Editor,
+                Write::unversioned(WriteKind::Section, values),
+                Some(&record),
+                Rules::new(),
+                &[],
+                |_| -> Rule { unreachable!("no field is unique") },
+            ));
+            taken.unwrap().values.keys().cloned().collect::<Vec<_>>()
+        };
+        let sent = || json!({ "body": "Sent", "views": 2 });
+        assert_eq!(written("Recap", sent()), ["body"]);
+        assert_eq!(written("Agenda", sent()), ["views"]);
     }
 
     #[test]

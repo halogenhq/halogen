@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust and Go, a write of some of a form's fields, such as a cell's or a section's, checks the fields' conditions against the other values of the record. It read those as blank.
+time: 2027-01-01T22:20:00+07:00
