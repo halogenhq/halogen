@@ -24,6 +24,7 @@ These plugins are made with Halogen and released with it, so each has the same v
 | Plugin | Adds |
 |---|---|
 | [Backup](https://halogenhq.dev/plugins/backup) | A page with your backups, where an admin downloads them or makes one. |
+| [Barcodes](https://halogenhq.dev/plugins/barcodes) | Codes in a form and a list, a Scan button that opens a record by its code, and sheets of labels. |
 | [Feature flags](https://halogenhq.dev/plugins/feature-flags) | Pages that show whom each feature flag is on for, and turn it on and off. |
 | [Health](https://halogenhq.dev/plugins/health) | A page with the results of your application's health checks. |
 | [Maps](https://halogenhq.dev/plugins/maps) | A place on a map, in a form, on a record's page, in a list and in a filter. |
