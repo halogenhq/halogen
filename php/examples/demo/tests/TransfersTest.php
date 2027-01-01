@@ -100,6 +100,6 @@ it('sums up a meetup\'s programme, and exports its slots alone for the venue', f
     $slots = AgendaItem::query()->where('meetup_id', 6)->orderBy('position')->get()->map(fn (AgendaItem $slot): string => str_contains($slot->title, ' ') ? "\"{$slot->title}\"" : $slot->title)->values()->all();
 
     $figures = $this->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail())->widgetData(AgendaOverview::class, 'meetups/6/agenda-items');
-    expect(array_column((array) $figures['stats'], 'value'))->toBe([count($slots), count($slots) - 1, '00:15']);
+    expect(array_column($figures['stats'], 'value'))->toBe([count($slots), count($slots) - 1, '00:15']);
     expect(array_slice(download('meetups/6/agenda-items', ['columns' => ['title']]), 1))->toBe($slots);
 });

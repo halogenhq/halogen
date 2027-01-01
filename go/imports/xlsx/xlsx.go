@@ -64,7 +64,7 @@ func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string,
 	if props, err := file.GetWorkbookProps(); err == nil && props.Date1904 != nil {
 		cells.date1904 = *props.Date1904
 	}
-	for i, row := range read {
+	for _, row := range read {
 		for column, raw := range row.cells {
 			if raw == "" {
 				continue
@@ -72,9 +72,6 @@ func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string,
 			text, err := cells.text(row.formats[column], raw)
 			if err != nil {
 				return nil, err
-			}
-			if len(text) > limits.CellBytes {
-				return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: i + 1}
 			}
 			row.cells[column] = text
 		}
@@ -95,6 +92,8 @@ func readSheet(file *excelize.File, sheet string, limits imports.Limits) (read [
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
+	// Many cells may show one shared string, which the archive holds once.
+	left := limits.Unpacked
 	for number := 1; rows.Next(); number++ {
 		cells, err := rows.Columns()
 		if err != nil {
@@ -111,8 +110,8 @@ func readSheet(file *excelize.File, sheet string, limits imports.Limits) (read [
 			if kept == nil && len(read) >= limits.Rows {
 				return nil, &bind.ImportRefusal{Reason: "too_many_rows"}
 			}
-			if len(text) > limits.CellBytes {
-				return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: len(read) + 1}
+			if left -= int64(len(text)); left < 0 {
+				return nil, &bind.ImportRefusal{Reason: "too_large_unpacked"}
 			}
 			for len(kept) < column {
 				kept = append(kept, "")

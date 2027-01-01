@@ -4,10 +4,15 @@ use super::resource_server::AiCaller;
 use crate::PanelUser;
 use crate::panel::AnyPanel;
 
+// The calls a minute that one network makes at least, before anyone reads its token. The limits per user narrow them once
+// the credential is read (D49).
+pub(crate) const PER_NETWORK: u32 = 600;
+
+/// How many of each a user makes a minute.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
-    pub(crate) calls: Limit,
-    pub(crate) writes: Limit,
+    pub(crate) calls: u32,
+    pub(crate) writes: u32,
 }
 
 // Counts a call against the limit of its user, across the credentials that act as them. A client that many users connect
@@ -22,9 +27,9 @@ pub(crate) async fn admit<U: PanelUser>(
 ) -> laravel::Result<Result<(), TooManyAttempts>> {
     let user = caller.user_key()?;
     let channel = panel.channel_path();
-    let mut counted = vec![(key(prefix, &channel, "calls", &user), limits.calls)];
+    let mut counted = vec![(key(prefix, &channel, "calls", &user), Limit::per_minute(limits.calls))];
     if writes {
-        counted.push((key(prefix, &channel, "writes", &user), limits.writes));
+        counted.push((key(prefix, &channel, "writes", &user), Limit::per_minute(limits.writes)));
     }
     let mut refused: Option<TooManyAttempts> = None;
     for (key, limit) in &counted {

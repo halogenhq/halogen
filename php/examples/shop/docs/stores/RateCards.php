@@ -57,7 +57,6 @@ final class RateCards extends RecordStore implements FindsRecords
     /** @return Collection<int, RateCard> */
     private function cards(): Collection
     {
-        /** @var list<array{service: string, zone: string, contract: bool}> $rates */
         $rates = Http::get('https://shipping.example.com/rates')->throw()->json();
 
         return (new Collection($rates))->where('contract', true)

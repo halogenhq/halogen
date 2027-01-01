@@ -14,9 +14,9 @@ final class FormattingLocale
     public static function current(): string
     {
         $settings = app()->bound(PanelDefinition::class) ? app(PanelDefinition::class)->languages : null;
-        $own = $settings?->formattingUsing === null ? null : ($settings->formattingUsing)(request());
+        $own = Catalogs::tag(($settings?->formattingUsing === null ? null : ($settings->formattingUsing)(request())) ?? '');
 
-        return $own !== null && self::isTag($own) ? $own : $settings->formatting ?? Catalog::current()->locale;
+        return self::isTag($own) ? $own : $settings->formatting ?? Catalog::current()->locale;
     }
 
     /** @internal Whether a browser reads it as a BCP 47 tag of a language, with its script, its region and variants. */

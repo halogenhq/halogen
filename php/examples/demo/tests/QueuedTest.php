@@ -28,7 +28,6 @@ use function Pest\Laravel\postJson;
 /** @return array<string, mixed> */
 function lastTold(User $user): array
 {
-    /** @var array<string, mixed> */
     return $user->notifications()->latest('id')->firstOrFail()->data;
 }
 

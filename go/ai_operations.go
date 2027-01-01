@@ -105,7 +105,7 @@ func through(at bind.Interface, kind bind.OperationKind, action string) interfac
 // the limit of writes as well. A client that many users connect has one ID, so its own count would be the whole team's.
 // It checks every limit, then takes the call from each with the limiter's atomic attempt, so that calls at the same
 // moment never pass one together. A refusal reports the longest wait.
-func (p *panel) countCall(ctx context.Context, c *caller, writes bool, calls, written rate.Limit, prefix string) error {
+func (p *panel) countCall(ctx context.Context, c *caller, writes bool, calls, written int, prefix string) error {
 	type counted struct {
 		key   string
 		limit rate.Limit
@@ -113,9 +113,9 @@ func (p *panel) countCall(ctx context.Context, c *caller, writes bool, calls, wr
 	key := func(counter string) string {
 		return prefix + "|" + p.channelPath() + "|" + counter + "|user:" + c.user.AuthIdentifier()
 	}
-	all := []counted{{key("calls"), calls}}
+	all := []counted{{key("calls"), rate.PerMinute(calls)}}
 	if writes {
-		all = append(all, counted{key("writes"), written})
+		all = append(all, counted{key("writes"), rate.PerMinute(written)})
 	}
 	var refused *rate.TooManyAttemptsError
 	for _, count := range all {

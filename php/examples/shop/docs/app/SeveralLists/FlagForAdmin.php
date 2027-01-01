@@ -41,7 +41,6 @@ final class FlagForAdmin extends Action
 
     public static function flag(Model $record): void
     {
-        /** @var int|string $key */
         $key = $record->getRouteKey();
         $what = class_basename($record)." {$key}";
 

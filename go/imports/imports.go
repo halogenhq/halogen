@@ -56,9 +56,6 @@ const maxUnpackedRatio = 10
 // maxColumns is how many cells a row of a file holds at most.
 const maxColumns = 200
 
-// maxCellBytes is how many bytes a cell of a file holds at most.
-const maxCellBytes = 32 << 10
-
 // Importer is a resource's import: the columns that it writes, and how it
 // reads a file.
 type Importer struct {
@@ -222,7 +219,7 @@ func (i *Importer) bindImport(probe *bind.Probe) (bind.Importer, error) {
 		}
 	}
 	bound.Read = func(data []byte, workbooks bind.WorkbookReader) ([][]string, error) {
-		limits := bind.ImportLimits{Rows: bound.HeaderOffset + 1 + bound.MaxRows, Columns: maxColumns, CellBytes: maxCellBytes, Unpacked: bound.MaxUnpackedBytes}
+		limits := bind.ImportLimits{Rows: bound.HeaderOffset + 1 + bound.MaxRows, Columns: maxColumns, Unpacked: bound.MaxUnpackedBytes}
 
 		return read(data, legacy, bound.HeaderOffset, limits, bound.MaxBytes, workbooks)
 	}

@@ -264,3 +264,24 @@ func TestATreeToMoveNeedsATreeSelectThatLeavesTheRecordOut(t *testing.T) {
 		}
 	}
 }
+
+func TestAnOptionsLimitSetsHowManyRecordsATreeSelectAndABoardLoad(t *testing.T) {
+	client := fixture(t, forgeSections(panels.NewResource[models.Category]()).
+		Form(func(c *models.Category) *form.Form {
+			return form.New(form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID).OptionsLimit(3))
+		}).
+		Table(func(c *models.Category) *table.Table {
+			return table.New(table.NewTextColumn(&c.Name)).
+				Board(table.NewBoard(&c.ParentID).Relationship(&c.Parent, &c.Parent.Name).OptionsLimit(2))
+		}))
+	editor := tests.As(t, client, models.RoleEditor)
+
+	if options := editor.GetJSON(menuPath + "/fields/parent_id/options").AssertOK().JSON[[]schema.SelectOption](); len(options) != 3 {
+		t.Errorf("the tree loads %d sections, want 3", len(options))
+	}
+	page := halogentest.ReadPage[schema.ResourcesIndexProps](t, editor.Get(menuPath+"?layout=board").AssertOK())
+	// The sections at the top have a column of their own.
+	if columns, _ := page.BoardColumns.Value(); len(columns) != 3 {
+		t.Errorf("the board has %d columns, want 3", len(columns))
+	}
+}

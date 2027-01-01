@@ -62,7 +62,6 @@ use function Pest\Laravel\withServerVariables;
 /** @return array<array-key, mixed> */
 function formScene(string $id): array
 {
-    /** @var array<array-key, mixed> */
     return decoded(json_decode((string) file_get_contents(scene($id))))['form'];
 }
 
@@ -413,7 +412,6 @@ it('hands the orders of who leaves to an admin, or keeps the account', function 
 });
 
 it('offers the factors of the panel', function (Closure $panel, string $id, array $expected) {
-    /** @var Closure(): Panel $panel */
     Gate::define('report-lost-fob', fn (User $user): bool => $user->key_fob_serial !== null);
     ServesPanel::serve($panel());
     ServesPanel::signIn(Role::Staff);

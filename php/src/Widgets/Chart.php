@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Widgets;
 
+use Halogen\I18n\Catalogs;
 use Halogen\Icons\IconDrawings;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Chart as Schema;
@@ -173,7 +174,7 @@ final class Chart
     /** Writes the dates and the values as a locale such as `vi-VN` does, in place of the page's. */
     public function locale(string $locale): self
     {
-        $this->locale = $locale;
+        $this->locale = Catalogs::tag($locale);
 
         return $this;
     }

@@ -16,7 +16,6 @@ it('keeps the other address when a save is stale', function () {
     actingAs(User::query()->where('role', Role::Staff)->firstOrFail());
     $order = Order::query()->firstOrFail();
     $orders = $this->panel()->resource(OrderResource::class);
-    /** @var array<string, mixed> $input */
     $input = $orders->edit($order)->prop('record');
 
     $orders->update($order, [...$input, 'shipping_country' => 'Norway'])->assertSaved();

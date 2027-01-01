@@ -81,7 +81,7 @@ it('starts a persona\'s role with every ability but the plugin\'s own', function
 it('narrows with a role what the policies allow, and widens nothing', function (Role $role) {
     $chief = actAs(Role::Admin);
     $member = persona($role);
-    $answers = fn (): array => array_filter((array) get("/admin/forge/staff/{$member->id}/access")->assertOk()->inertiaProps('record.abilities'), fn (string $name): bool => ! str_contains($name, 'RolePolicy::'), ARRAY_FILTER_USE_KEY);
+    $answers = fn (): array => array_filter(get("/admin/forge/staff/{$member->id}/access")->assertOk()->inertiaProps('record.abilities'), fn (string $name): bool => ! str_contains($name, 'RolePolicy::'), ARRAY_FILTER_USE_KEY);
     if ($role === Role::Viewer) {
         roleNamed('viewer')->givePermissionTo('Gate::view_activity');
     }

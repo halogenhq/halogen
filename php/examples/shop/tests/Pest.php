@@ -32,7 +32,6 @@ function scene(string $id): string
 /** @return array<array-key, mixed> */
 function decoded(mixed $value): array
 {
-    /** @var array<array-key, mixed> */
     return json_decode((string) json_encode($value), associative: true);
 }
 
@@ -70,7 +69,6 @@ function servesTransfers(string $resource): void
 // Where the button of the toast that the last request flashed goes.
 function toastButton(): string
 {
-    /** @var string */
     return data_get(session('inertia.flash_data'), 'toasts.0.actions.0.runUrl');
 }
 
@@ -107,7 +105,6 @@ function granted(Role $role, AiScope ...$scopes): string
 function serveWithShop(string ...$samples): void
 {
     $models = array_map(function (string $class): string {
-        /** @var Halogen\Resource<*> $sample */
         $sample = app()->make($class);
 
         return $sample->model();

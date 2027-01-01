@@ -196,7 +196,7 @@ func (i Resource) Findings() []doctor.Finding {
 		}
 	}
 	if i.WholeRecords {
-		findings = append(findings, doctor.Advice("WithoutProjection sends the pages whole records, every column a user may not see included."))
+		findings = append(findings, doctor.Choice("WithoutProjection sends the pages whole records, every column a user may not see included."))
 	}
 
 	return findings

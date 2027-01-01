@@ -37,11 +37,9 @@ use Halogen\AssetModule;
 use Halogen\Dashboard;
 use Halogen\Testing\HalogenPage;
 use Halogen\Testing\PanelTester;
-use Halogen\Widgets\Chart;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
-use Halogen\Widgets\StatsOverview;
 use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
@@ -90,7 +88,6 @@ function withoutFigures(array $data): array
 /** @return array<array-key, mixed> */
 function drawn(string $id): array
 {
-    /** @var array{data: array<string, array<array-key, mixed>>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
 
     return $scene['data']['preview'];
@@ -120,7 +117,7 @@ function serveDashboards(TestCase $test, array $dashboards, array $widgets = [],
 /** @return array<array-key, mixed> */
 function stats(mixed $data): array
 {
-    return array_column((array) data_get($data, 'stats'), 'value', 'label');
+    return array_column(data_get($data, 'stats'), 'value', 'label');
 }
 
 beforeEach(function () {
@@ -134,7 +131,6 @@ beforeEach(function () {
 it('draws what the preview shows', function (string $file, string $id) {
     ServesPanel::signIn(Role::Admin);
     get('/admin/orders');
-    /** @var array<string, Closure(): (Chart|StatsOverview)> $samples */
     $samples = require $file;
     // The preview brings the drawings of its icons itself.
     $data = Arr::except(decoded($samples[$id]()->toSchema()), 'iconNodes');
@@ -147,7 +143,6 @@ it('draws what the preview shows', function (string $file, string $id) {
 
 it('writes the figures of the preview that need no record', function (string $file, string $id) {
     get('/admin/login');
-    /** @var array<string, Closure(): (Chart|StatsOverview)> $samples */
     $samples = require $file;
 
     expect(Arr::except(decoded($samples[$id]()->toSchema()), 'iconNodes'))->toEqual(drawn($id));
@@ -162,9 +157,8 @@ it('draws the widgets that the previews show', function (string $widget, string 
     /** @var class-string<Widget<NoFilters>> $widget */
     member(Role::Admin)->forceFill(['name' => 'Olivia Brooks'])->save();
     $data = serveDashboards($this, [Placed\EmptyDashboard::class], [$widget])->widgetData($widget);
-    /** @var array{widgets: list<array<string, mixed>>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
-    $shown = array_column((array) $this->panel()->get()->prop('dashboard.widgets'), null, 'name')[HalogenPage::nameOf($widget)];
+    $shown = array_column($this->panel()->get()->prop('dashboard.widgets'), null, 'name')[HalogenPage::nameOf($widget)];
 
     expect(withoutFigures(Arr::except(decoded($data), 'iconNodes')))->toEqual(withoutFigures(drawn($id)))
         ->and(Arr::only(decoded($shown), ['component', 'heading', 'description']))->toEqual(Arr::except($scene['widgets'][0], 'name'));
@@ -182,7 +176,6 @@ it('lays the dashboard out as its preview does', function (string $dashboard, st
     /** @var TestCase $this */
     /** @var class-string<Dashboard<*>> $dashboard */
     $page = serveDashboards($this, [$dashboard])->get($path);
-    /** @var array{dashboard: array<string, mixed>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
 
     expect(decoded($page->prop('dashboard')))->toMatchArray($scene['dashboard']);
@@ -267,7 +260,6 @@ it('answers the filters of the address', function () {
 it('cancels the orders that nobody paid for', function () {
     /** @var TestCase $this */
     $page = serveDashboards($this, [Actions\ReportsDashboard::class])->get('reports');
-    /** @var array{actions: list<array<string, mixed>>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene('widgets/dashboards/8'))));
     expect(json_encode($page->props))->toContain((string) json_encode($scene['actions'][0]['modalDescription']));
 
@@ -364,7 +356,6 @@ it('lists the records of the table', function (string $widget, string $column, a
 it('sorts, narrows and limits the records of the table', function (string $widget, Closure $query, bool $isPaginated) {
     /** @var TestCase $this */
     /** @var class-string<Widget<NoFilters>> $widget */
-    /** @var Closure(Builder<Order>): Builder<Order> $query */
     $data = decoded(serveDashboards($this, [Placed\EmptyDashboard::class], [$widget])->widgetData($widget));
 
     expect(data_get($data, 'records.data.*.number'))->toBe($query(Order::query())->orderByDesc('placed_at')->orderByDesc('id')->pluck('number')->all())
@@ -383,7 +374,7 @@ it('shows the columns of the preview, and the actions of each row', function () 
     $panel = serveDashboards($this, [Placed\EmptyDashboard::class], [Tables\RecentOrders::class, Widgets\OrdersToPack::class]);
     $names = fn (array $data): mixed => data_get(decoded($data), 'resource.table.columns.*.name');
 
-    $actions = fn (array $data): array => array_filter((array) data_get(decoded($data), 'recordActions'));
+    $actions = fn (array $data): array => array_filter(data_get(decoded($data), 'recordActions'));
 
     expect($names($panel->widgetData(Tables\RecentOrders::class)))->toBe($names(drawn('widgets/dashboards/table-widgets-2')))
         ->and($actions($panel->widgetData(Tables\RecentOrders::class)))->toBe([])

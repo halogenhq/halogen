@@ -141,8 +141,7 @@ after() {
     'rust quickstart: laravel make:halogen-resource '*)
       # The page answers "Everyone who may open the panel" to the command, which nobody does here.
       sed -i 's/^        false$/        true/' src/policies/product.rs
-      # A release up to 0.9 writes the test directly in `tests/`.
-      grep -rl '^#\[ignore = ' tests | xargs sed -i '/^#\[ignore = /d'
+      sed -i '/^#\[ignore = /d' tests/admin/products.rs
       ;;
     'go installation: go get halogenhq.dev/halogen@'*)
       edit console.New \
@@ -153,23 +152,12 @@ after() {
 &|' bootstrap/app.go
       ;;
     'go installation: laravel halogen:install --renderer '*)
-      # The latest release may print the line in place of adding it.
-      grep -qF 'admin.Panel()' bootstrap/app.go || edit 'admin.Panel()' \
-        -e 's|^	"app/commands"$|	"app/admin"\
-&|' \
-        -e 's|console.New\[models.User\]()|&, admin.Panel()|' bootstrap/app.go
       go mod tidy
       ;;
     'go installation: laravel halogen:install --notifications --saved-views')
       edit SavedViews 's|^		Renderer(react.New())$|&.\
 		DatabaseNotifications(Notifications).\
 		SavedViews(SavedViews)|' admin/panel.go
-      for file in database/migrations/2*.go; do
-        if grep -qF "$(basename "$file" .go)" database/migrations/migrations.go; then continue; fi
-        run=$(sed -n 's/^func \([A-Za-z]*\)(.*/\1/p' "$file")
-        edit "$run" "s|^}\$|	{Name: \"$(basename "$file" .go)\", Run: $run},\\
-&|" database/migrations/migrations.go
-      done
       ;;
     'go quickstart: laravel make:migration '*)
       { printf 'package migrations\n\n' && sample create_products_table.go; } > "$(ls database/migrations/*_create_products_table.go)"
@@ -182,8 +170,6 @@ after() {
       } > database/factories/product.go
       ;;
     'go quickstart: laravel make:halogen-resource '*)
-      grep -qF 'Resources(Products())' admin/panel.go || edit 'Resources(Products())' 's|^		SavedViews(SavedViews)$|&.\
-		Resources(Products())|' admin/panel.go
       # The page answers "Everyone who may open the panel" to the command, which nobody does here.
       sed -i 's/return auth\.Deny("Nobody may .* yet\.")/return nil/' policies/product.go
       sed -i '/^	t\.Skip(/d' admin/products_test.go
@@ -202,15 +188,7 @@ after() {
       ;;
     'php quickstart: php artisan make:halogen-resource '*)
       php_sample app/Policies/ProductPolicy.php 'App\Policies' > app/Policies/ProductPolicy.php
-      # A panel that finds its resources needs no line of its own.
-      grep -qF -- '->discover(' app/Providers/AdminPanelProvider.php || edit ProductResource::class \
-        's|^                //$|                \\App\\Admin\\ProductResource::class,|' app/Providers/AdminPanelProvider.php
-      # A release up to 0.8 writes a second test, whose first run fails, and its page doesn't run this file.
-      grep -qF assertSchemaSnapshot tests/Feature/Admin/ProductResourceTest.php ||
-        sed -i '/markTestSkipped(/d' tests/Feature/Admin/ProductResourceTest.php
-      ;;
-    'php quickstart: php artisan make:test '*)
-      php_sample tests/Feature/ProductResourceTest.php > tests/Feature/ProductResourceTest.php
+      sed -i '/markTestSkipped(/d' tests/Feature/Admin/ProductResourceTest.php
       ;;
   esac
 }
@@ -265,10 +243,6 @@ follow() {
         ;;
       'laravel dev' | 'php artisan serve')
         command='start && sign_in'
-        ;;
-      'cargo test '* | 'go test '*)
-        # In a release up to 0.8 the first run writes a snapshot and fails, as its page says.
-        if page getting-started/quickstart | grep -qF 'The first run writes the snapshot'; then command="$written || $written"; fi
         ;;
     esac
     eval "$command" </dev/null

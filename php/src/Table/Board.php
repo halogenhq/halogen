@@ -9,6 +9,7 @@ use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\OfferedRecords;
+use Halogen\Form\OptionSettings;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Board as Schema;
 use Halogen\Schema\BoardColumn;
@@ -47,6 +48,8 @@ final class Board
     public private(set) bool $leavesOut = false;
 
     private ?Closure $canMove = null;
+
+    private ?int $optionsLimit = null;
 
     /**
      * @param  Column<Model, mixed>  $column
@@ -91,6 +94,14 @@ final class Board
     public static function relationship(RelatedColumn $title): self
     {
         return new self($title->foreignKey(), $title);
+    }
+
+    /** How many related records have a column, the first by title, which are 50 unless set. */
+    public function optionsLimit(int $limit): self
+    {
+        $this->optionsLimit = $limit;
+
+        return $this;
     }
 
     /** @param array<string> $labels The label of each column, by its value. */
@@ -176,7 +187,7 @@ final class Board
     /** @internal */
     public function offeredRecords(): ?OfferedRecords
     {
-        return $this->title === null ? null : OfferedRecords::of($this->title);
+        return $this->title === null ? null : OfferedRecords::of($this->title, $this->optionsLimit === null ? new OptionSettings : new OptionSettings($this->optionsLimit));
     }
 
     /**
@@ -201,6 +212,8 @@ final class Board
         return array_keys(array_filter([
             'has no columns: call columns().' => $this->title === null && $this->labels === [],
             'has a column for each related record, which needs a belongs-to relation.' => $this->title !== null && ! $this->title->isBelongsTo(),
+            'has no column for a related record, which optionsLimit() counts: start it with Board::relationship().' => $this->optionsLimit !== null && $this->title === null,
+            'shows no column: give optionsLimit() one at least.' => $this->optionsLimit !== null && $this->optionsLimit < 1,
             'has columns(), and a column for each related record too.' => $this->title !== null && $this->labels !== [],
         ]));
     }

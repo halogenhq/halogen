@@ -34,7 +34,7 @@
 //! [`Panel::formatting_locale_with`](crate::Panel::formatting_locale_with) picks another.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Write};
 use std::sync::{Arc, OnceLock};
 
@@ -51,7 +51,7 @@ mod timezone;
 
 pub(crate) use files::written;
 pub use format::formatting_locale;
-pub(crate) use format::{currency_of, is_currency, set_formatting_locale, tag_problem};
+pub(crate) use format::{currency_of, is_currency, set_formatting_locale, tag_of};
 pub use label::Label;
 pub(crate) use label::{KeyLabels, untranslated};
 pub use timezone::timezone;
@@ -228,19 +228,10 @@ impl Translator {
     /// Lets the panel show `locale` when no catalog holds it or its language, whose messages the application's `lang`
     /// files may have.
     pub(crate) fn declare(&mut self, locale: &str) {
-        if tag_problem(locale).is_none() && self.negotiate(locale).is_none() {
+        if self.negotiate(locale).is_none() {
             self.catalogs.insert(locale.to_owned(), BTreeMap::new());
             self.modules.insert(locale.to_owned(), OnceLock::new());
         }
-    }
-
-    // Outside the application, as when a panel registers its routes, no file can be read, and the boot asks again.
-    fn has_messages(&self, locale: &str) -> bool {
-        self.negotiate(locale).is_some_and(|tag| {
-            self.catalogs[tag].values().next().is_some()
-                || laravel::context::Context::current().is_none()
-                || files::translate_any(tag, self.english())
-        })
     }
 
     pub(crate) fn negotiate(&self, requested: &str) -> Option<&str> {
@@ -249,33 +240,41 @@ impl Translator {
             .or_else(|| self.find(requested.split('-').next()?))
     }
 
-    pub(crate) fn locale_problems(&self, locale: &str) -> Vec<String> {
-        let missing = |what: &str, tag: &str| {
-            let file = tag.replace('-', "_");
+    /// The locales of the panel that read in English, since neither a catalog nor the application's `lang` files have
+    /// their messages.
+    pub(crate) fn wordless(&self, locale: &str) -> Vec<String> {
+        let shown: BTreeSet<&str> = self
+            .offered
+            .iter()
+            .map(String::as_str)
+            .chain([locale])
+            .filter_map(|locale| self.negotiate(locale))
+            .collect();
+        shown
+            .into_iter()
+            .filter(|tag| {
+                self.of(tag).all(|(_, messages)| messages.is_empty()) && !files::translate_any(tag, self.english())
+            })
+            .map(|tag| {
+                let file = tag.replace('-', "_");
+                format!(
+                    "The panel's locale `{tag}` has no messages: add them to `lang/{file}.json` with `halogen:lang \
+                     {file}`, or with `Panel::translations(\"{tag}\", ..)`."
+                )
+            })
+            .collect()
+    }
+
+    pub(crate) fn offer_problem(&self, locale: &str) -> Option<String> {
+        let own = self.negotiate(locale)?;
+        let is_left_out =
+            !self.offered.is_empty() && !self.offered.iter().any(|offered| self.negotiate(offered) == Some(own));
+        is_left_out.then(|| {
             format!(
-                "{what} `{tag}` has no messages: add them to `lang/{file}.json` with `halogen:lang {file}`, or with \
-                 `Panel::translations(\"{tag}\", ..)`"
-            )
-        };
-        let mut problems = Vec::new();
-        if !self.has_messages(locale) {
-            problems.push(missing("the panel's locale", locale));
-        }
-        for offered in &self.offered {
-            if !self.has_messages(offered) {
-                problems.push(missing("the user menu's locale", offered));
-            }
-        }
-        if let Some(own) = self.negotiate(locale)
-            && !self.offered.is_empty()
-            && !self.offered.iter().any(|offered| self.negotiate(offered) == Some(own))
-        {
-            problems.push(format!(
                 "the panel's locales {:?} leave out its own locale `{locale}`: add it to `Panel::locales`",
                 self.offered
-            ));
-        }
-        problems
+            )
+        })
     }
 
     pub(crate) fn offer(&mut self, locales: Vec<String>) {
@@ -697,7 +696,7 @@ pub(crate) mod tests {
         let mut translator = Translator::default();
         assert_eq!(translator.negotiate("ru"), None, "a locale that the panel doesn't name");
         translator.declare("ru");
-        assert!(translator.locale_problems("ru").is_empty());
+        assert!(translator.wordless("ru").is_empty());
         assert_eq!(translator.message("ru", "resources.created"), "Создано.");
         assert_eq!(translator.message("ru", "resources.saved"), "Saved");
         let key = "imports.completed.body";
@@ -788,35 +787,37 @@ pub(crate) mod tests {
     }
 
     #[laravel::test(app = localized)]
-    fn a_panel_locale_without_messages_fails_the_boot(_app: laravel::Application) {
-        let translator = Translator::default();
-        assert!(translator.locale_problems("vi-VN").is_empty());
+    fn a_locale_without_messages_reads_in_english_and_is_named(_app: laravel::Application) {
+        let mut translator = Translator::default();
+        assert!(translator.wordless("vi-VN").is_empty());
+        translator.declare("pt-BR");
+        translator.offer(vec!["en".into(), "pt-BR".into()]);
+        assert_eq!(translator.message("pt-BR", "resources.created"), "Created");
         assert_eq!(
-            translator.locale_problems("fr"),
+            translator.wordless("pt-BR"),
             [
-                "the panel's locale `fr` has no messages: add them to `lang/fr.json` with `halogen:lang fr`, or with \
-                 `Panel::translations(\"fr\", ..)`"
+                "The panel's locale `pt-BR` has no messages: add them to `lang/pt_BR.json` with `halogen:lang pt_BR`, \
+                 or with `Panel::translations(\"pt-BR\", ..)`."
             ]
         );
+        translator.add("pt", r#"{ "resources.created": "Criado." }"#).unwrap();
+        assert!(translator.wordless("pt-BR").is_empty(), "its language's messages");
     }
 
-    #[laravel::test(app = localized)]
-    fn the_user_menu_offers_locales_with_messages_and_the_panels_own(_app: laravel::Application) {
+    #[test]
+    fn the_user_menu_offers_the_panels_own_locale() {
         let mut translator = Translator::default();
         translator.offer(vec!["vi".into(), "en".into()]);
-        assert!(translator.locale_problems("vi").is_empty());
+        assert_eq!(translator.offer_problem("vi"), None);
         assert_eq!(translator.offered(), ["vi", "en"]);
         assert_eq!(translator.offered_locale("VI"), Some("vi"));
         assert_eq!(translator.offered_locale("en-GB"), Some("en"));
 
         translator.offer(vec!["en".into(), "fr".into()]);
+        assert_eq!(translator.offered_locale("fr"), Some("fr"), "without messages too");
         assert_eq!(
-            translator.locale_problems("vi"),
-            [
-                "the user menu's locale `fr` has no messages: add them to `lang/fr.json` with `halogen:lang fr`, or \
-                 with `Panel::translations(\"fr\", ..)`",
-                "the panel's locales [\"en\", \"fr\"] leave out its own locale `vi`: add it to `Panel::locales`",
-            ]
+            translator.offer_problem("vi").as_deref(),
+            Some("the panel's locales [\"en\", \"fr\"] leave out its own locale `vi`: add it to `Panel::locales`")
         );
         assert_eq!(translator.offered_locale("vi"), None);
 

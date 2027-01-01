@@ -121,6 +121,17 @@ fn weekday(day: i8) -> Weekday {
     Weekday::from_sunday_zero_offset(day).unwrap_or(Weekday::Monday)
 }
 
+/// `codes` in their order, each once.
+pub(crate) fn unique<C: Into<String>>(codes: impl IntoIterator<Item = C>) -> Vec<String> {
+    let mut unique = Vec::new();
+    for code in codes.into_iter().map(Into::into) {
+        if !unique.contains(&code) {
+            unique.push(code);
+        }
+    }
+    unique
+}
+
 /// The codes of a standard that a select offers: all of them, or those that the host names.
 #[derive(Debug, Clone)]
 pub(crate) struct CodeOptions {
@@ -176,19 +187,6 @@ impl CodeOptions {
         self.only.iter().flatten().find(|code| match self.kind {
             CodeKind::Language => !is_language(code),
             _ => !standard.accepts(code),
-        })
-    }
-
-    /// The first code that `only` or `preferred` names twice, with the setter's name.
-    pub(crate) fn repeated(&self) -> Option<(&'static str, &String)> {
-        let lists = [
-            ("only", self.only().unwrap_or_default()),
-            ("preferred", &self.preferred),
-        ];
-        lists.into_iter().find_map(|(setter, codes)| {
-            let mut named = codes.iter().enumerate();
-            let (_, code) = named.find(|(index, code)| codes[..*index].contains(code))?;
-            Some((setter, code))
         })
     }
 

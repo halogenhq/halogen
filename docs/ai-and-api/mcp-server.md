@@ -98,7 +98,7 @@ By default, each user may make 120 calls per minute, and 30 of those may write o
 
 An app that calls too often gets the error `rate_limited` and the number of seconds to wait. Asking which tools exist doesn't count.
 
-Two limits are fixed. One network may send 600 requests per minute, and a request may not be larger than 4 MiB.
+One network may send 600 requests per minute. If you let a user make more calls than that, one network may send as many as the user. A request may not be larger than 4 MiB, and you can't change that limit.
 
 ### Accepting calls from another website
 

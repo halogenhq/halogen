@@ -18,7 +18,6 @@ final class CommentController
     public function store(Request $request, Post $post): JsonResponse
     {
         abort_unless($post->isPublic() && $post->comments_enabled, 404);
-        /** @var array{author_name: string, author_email: string, body: string} $input */
         $input = $request->validate([
             'author_name' => 'required|string|max:255',
             'author_email' => 'required|string|email|max:255',
