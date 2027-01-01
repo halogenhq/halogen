@@ -107,7 +107,9 @@ It opens in the same viewer as the files of a record, where your team may also d
 
 Halogen keeps the file of an action that opens it, runs in a relation manager or runs on the queue. Your handler then runs once, as soon as someone presses the button or the job starts, and not when the browser follows a link.
 
-The file goes on the panel's [private disk](../production/queues-and-files.md#files). Only the person who ran the action gets a link to it. It stays there for a week, or for [the time you choose](../production/queues-and-files.md#keeping-exports-longer).
+The file goes on the panel's [private disk](../production/queues-and-files.md#files). Only the person who ran the action gets a link to it, which works for about half an hour. The file stays there for a week, or for [the time you choose](../production/queues-and-files.md#keeping-exports-longer).
+
+If that disk is a bucket, allow it in your [content security policy](../production/security.md#allowing-the-files-of-a-disk), so that images, audio and video open over the page.
 
 ### One file for a selection
 
