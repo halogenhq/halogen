@@ -171,6 +171,24 @@ async fn who_may_not_open_the_media_page_chooses_none(app: Application) -> larav
     Ok(())
 }
 
+fn without_the_page() -> Application {
+    configure(panel(MediaLibraryPlugin::default().without_media_page())).create()
+}
+
+#[laravel::test(app = without_the_page)]
+async fn a_panel_without_the_media_page_keeps_the_field_alone(app: Application) -> laravel::Result<()> {
+    let harbour = meetup("Harbour night").await?;
+    photo(&app, &harbour, "Boat").await?;
+    assert_eq!(media(&harbour, "photos").await?.len(), 1);
+    app.get("/admin/media-library")
+        .acting_as(&ada())
+        .await
+        .assert_not_found();
+    assert_eq!(may_choose(&app, &ada(), "photos").await, json!(false));
+    assert!(found(&app, &ada(), "photos", "").await.is_empty());
+    Ok(())
+}
+
 async fn grants_dan_the_media_page(user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
     Ok((ability.name() == "MediaPolicy::view_any").then(|| user.id == dan().id))
 }

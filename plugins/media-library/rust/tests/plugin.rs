@@ -362,6 +362,9 @@ async fn a_panel_with_tenants_boots_the_media_page_once_the_host_lets_it_cross_t
     boot(MediaLibraryPlugin::default().across_tenants())
         .await
         .expect("the host lets the Media page cross them");
+    boot(MediaLibraryPlugin::default().without_media_page())
+        .await
+        .expect("the panel has no Media page");
 }
 
 #[laravel::test(app = create)]
