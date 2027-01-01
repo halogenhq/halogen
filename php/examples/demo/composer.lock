@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6a182bf348e75cd03404c211b564d457",
+    "content-hash": "0c622476801a83c6830b90f5d59f8096",
     "packages": [
         {
             "name": "brick/math",
@@ -1732,6 +1732,39 @@
             }
         },
         {
+            "name": "halogen/headline-notice",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "plugins/headline-notice"
+            },
+            "require": {
+                "halogen/halogen": "dev-main",
+                "halogen/redirects": "dev-main",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\HeadlineNotice\\HeadlineNoticeServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\HeadlineNotice\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Tells the writer who renames a post that its old links still lead to it.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "halogen/health",
             "version": "dev-main",
             "dist": {
@@ -1958,10 +1991,10 @@
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "plugins/redirects"
+                "url": "../../../plugins/redirects"
             },
             "require": {
-                "halogen/halogen": "dev-main",
+                "halogen/halogen": "^0.11",
                 "php": "^8.4"
             },
             "type": "library",
@@ -1974,13 +2007,24 @@
             },
             "autoload": {
                 "psr-4": {
-                    "Halogen\\Redirects\\": "src/"
+                    "Halogen\\Redirects\\": "php/src/"
                 }
             },
             "license": [
                 "MIT"
             ],
-            "description": "Redirects for Halogen panels: a renamed post keeps its old link.",
+            "description": "The website's redirects in a Halogen panel, with the old addresses of renamed records and the pages that are missing.",
+            "keywords": [
+                "404",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "redirects"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-redirects"
+            },
             "transport-options": {
                 "relative": true
             }
@@ -14854,6 +14898,7 @@
         "halogen/backup": 20,
         "halogen/barcodes": 20,
         "halogen/halogen": 20,
+        "halogen/headline-notice": 20,
         "halogen/health": 20,
         "halogen/maps": 20,
         "halogen/media-library": 20,

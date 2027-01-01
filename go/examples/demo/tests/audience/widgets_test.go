@@ -2,10 +2,13 @@ package audience
 
 import (
 	"context"
+	"encoding/json/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
@@ -39,6 +42,7 @@ func TestTheSubscribersListShowsTheAudiencesGrowthAndItsStatuses(t *testing.T) {
 		AssertProp("headerWidgets.0.component", "ChartWidget").
 		AssertProp("headerWidgets.0.heading", "Tăng trưởng độc giả").
 		AssertProp("headerWidgets.1.name", "subscribers-by-status").
+		AssertProp("headerWidgets.2.name", "sign-ups").
 		AssertPropMissing("widget:subscribers-by-status")
 	if growth := halogentest.ChartData[demowidgets.AudienceGrowth](t, list); growth.Type != schema.ChartTypeArea || len(growth.Labels) != 12 {
 		t.Errorf("the growth is a %s of %d months", growth.Type, len(growth.Labels))
@@ -54,6 +58,76 @@ func TestTheSubscribersListShowsTheAudiencesGrowthAndItsStatuses(t *testing.T) {
 		}
 		if got := statuses.Datasets[0].Data[i]; got != float64(readers) {
 			t.Errorf("the chart counts %v %s readers, not %d", got, status, readers)
+		}
+	}
+}
+
+func statValue(t *testing.T, stat schema.Stat) float64 {
+	t.Helper()
+	var value float64
+	if err := json.Unmarshal(stat.Value, &value); err != nil {
+		t.Fatalf("the stat %s is %s: %v", stat.Label, stat.Value, err)
+	}
+
+	return value
+}
+
+// The new subscribers cover the range that a moderator picks: the readers
+// added at fixed moments count in the ranges that hold them, over the seed's.
+func TestTheNewSubscribersCoverTheRangeThatAModeratorPicks(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	publication := tests.Forge(t, ctx)
+	moderator := tests.As(t, client, models.RoleModerator)
+	client.TravelTo(time.Date(2026, time.December, 21, 10, 30, 0, 0, time.UTC))
+	newSubscribers := func(picked string) schema.Stat {
+		t.Helper()
+		stat := halogentest.StatsOverviewData[demowidgets.SignUps](t, moderator.Get("/admin/forge/subscribers?sign-ups[range]="+picked).AssertOK()).Stats[0]
+		if want := []schema.StatRange{"7d", "30d", "90d", "mtd", "qtd"}; !slices.Equal(stat.Ranges, want) {
+			t.Errorf("the new subscribers offer %v", stat.Ranges)
+		}
+		return stat
+	}
+	picks := []string{"", "7d", "90d", "mtd", "ytd"}
+	before := map[string]float64{}
+	for _, picked := range picks {
+		before[picked] = statValue(t, newSubscribers(picked))
+	}
+	for i, joined := range []string{"2026-12-18T09:00:00Z", "2026-12-02T09:00:00Z", "2026-11-25T09:00:00Z", "2026-11-10T09:00:00Z", "2026-10-01T09:00:00Z"} {
+		at, err := time.Parse(time.RFC3339, joined)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader := models.Subscriber{
+			PublicationID: publication.ID, Email: "range.reader." + strconv.Itoa(i) + "@example.net", FirstName: "Range",
+			Status: models.SubscriberStatusSubscribed, Interests: db.NewJSON([]string{}), CreatedAt: at,
+		}
+		if err := model.Create(ctx, &reader); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The last 30 days until the moderator picks a range, and that default for
+	// a range that the stat doesn't offer; the month so far counts its 21
+	// days.
+	for _, c := range []struct {
+		picked string
+		covers schema.StatRange
+		added  float64
+		days   int64
+	}{
+		{"", "30d", 3, 30},
+		{"7d", "7d", 1, 7},
+		{"90d", "90d", 5, 90},
+		{"mtd", "mtd", 2, 21},
+		{"ytd", "30d", 3, 30},
+	} {
+		stat := newSubscribers(c.picked)
+		if stat.Range != c.covers || stat.Comparison == nil || stat.Comparison.Days != c.days {
+			t.Errorf("a pick of %q covers %q and compares with %+v", c.picked, stat.Range, stat.Comparison)
+		}
+		if added := statValue(t, stat) - before[c.picked]; added != c.added {
+			t.Errorf("a pick of %q counts %v more readers, not %v", c.picked, added, c.added)
 		}
 	}
 }

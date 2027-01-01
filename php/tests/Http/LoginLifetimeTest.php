@@ -54,7 +54,8 @@ it('says why on the login page until the next login', function () {
     Event::assertNotDispatched(LoggedOutForInactivity::class);
     Event::assertDispatched(LoginExpired::class, fn (LoginExpired $event): bool => [$event->panel, $event->actor, $event->ip] === ['lounge', $ada->id, '127.0.0.1']);
     $login = get('/lounge/login')->assertOk()->assertSee('your login reached its time limit.')->assertDontSee('name="remember"', escape: false);
-    expect($login->inertiaProps())->toHaveKey('hasExpired', true)->not->toHaveKey('idleTimeout');
+    expect($login->inertiaProps())->toHaveKey('hasExpired', true)
+        ->and($login->inertiaProps())->not->toHaveKey('idleTimeout');
 
     post('/lounge/login', ['email' => 'ada@example.com', 'password' => 'secret-password'])->assertRedirect('/lounge');
     Auth::forgetGuards();

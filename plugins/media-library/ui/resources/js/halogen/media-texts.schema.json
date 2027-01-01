@@ -1,0 +1,137 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MediaTextsProps",
+    "description": "What the `MediaTexts` field of the Media page's window receives as its props from the server, and under `$defs` the `MediaTextsValue` that it writes: the texts of one media.",
+    "type": "object",
+    "properties": {
+        "properties": {
+            "description": "The texts that the user gives each media, in their order.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/MediaProperty"
+            }
+        },
+        "languages": {
+            "description": "The languages of a text that has several, the main one first. Empty, each has one text.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/MediaLanguage"
+            }
+        },
+        "labels": {
+            "$ref": "#/$defs/MediaTextsLabels"
+        }
+    },
+    "required": ["properties", "languages", "labels"],
+    "additionalProperties": false,
+    "$defs": {
+        "MediaTextsValue": {
+            "description": "A save reads its `properties` and `decorative`.",
+            "type": "object",
+            "properties": {
+                "mimeType": {
+                    "description": "The media's MIME type, if it has one.",
+                    "type": ["string", "null"]
+                },
+                "properties": {
+                    "$ref": "#/$defs/MediaTexts"
+                },
+                "decorative": {
+                    "description": "Whether the image needs no alternative text, which a reader's device then skips.",
+                    "type": ["boolean", "null"]
+                }
+            },
+            "additionalProperties": false
+        },
+        "MediaTexts": {
+            "description": "The texts by their keys: one text, or the text of each language, and null for none. A text that a write leaves out stays. The server leaves out one that the user can't edit: an alternative text of a file that is no image, and a custom property in another form than a text.",
+            "type": "object",
+            "additionalProperties": {
+                "anyOf": [
+                    {
+                        "type": ["string", "null"]
+                    },
+                    {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": ["string", "null"]
+                        }
+                    }
+                ]
+            }
+        },
+        "MediaProperty": {
+            "description": "A text that the user gives each media, which Spatie keeps as the custom property of its key.",
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "description": "Such as \"Credit\".",
+                    "type": "string"
+                },
+                "helperText": {
+                    "type": ["string", "null"]
+                },
+                "multiline": {
+                    "type": "boolean"
+                },
+                "maxLength": {
+                    "description": "The longest text, in characters.",
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "required": {
+                    "description": "Whether a save asks it of every media, in the first language of a text that has several.",
+                    "type": "boolean"
+                },
+                "translatable": {
+                    "description": "Whether it has a text in each of the `languages`.",
+                    "type": "boolean"
+                },
+                "decorative": {
+                    "description": "Whether it is the alternative text, which an image alone has, and a decorative one doesn't.",
+                    "type": "boolean"
+                }
+            },
+            "required": ["key", "label", "multiline", "maxLength", "required", "translatable", "decorative"],
+            "additionalProperties": false
+        },
+        "MediaLanguage": {
+            "description": "A language that the panel's records are written in.",
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Its tag, such as `en`.",
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            },
+            "required": ["code", "label"],
+            "additionalProperties": false
+        },
+        "MediaTextsLabels": {
+            "description": "The words that the field shows, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "decorative": {
+                    "description": "The checkbox under the alternative text, and what marks an image that has it, such as \"Decorative image\".",
+                    "type": "string"
+                },
+                "decorativeHelp": {
+                    "description": "What the checkbox does, such as \"A screen reader skips it.\"",
+                    "type": "string"
+                },
+                "notEditable": {
+                    "description": "A text that the application keeps in another form, such as \"The application keeps this text in another form, so it can't be edited here.\"",
+                    "type": "string"
+                }
+            },
+            "required": ["decorative", "decorativeHelp", "notEditable"],
+            "additionalProperties": false
+        }
+    }
+}

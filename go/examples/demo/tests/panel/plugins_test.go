@@ -5,31 +5,34 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	laravelschema "go.laravel.com/schema"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	redirects "github.com/halogenhq/halogen-redirects/go"
+
 	"demo/admin"
-	"demo/database/migrations"
 	"demo/models"
+	headlinenotice "demo/plugins/headline-notice"
 	"demo/tests"
 	"demo/write"
-	"redirects"
 )
 
-// The plugin's module carries them beside its bundle.
-var redirectsSchemas = os.DirFS("../../plugins/redirects/resources/js/halogen")
+// The plugin's package carries them beside its bundle.
+var noticeSchemas = os.DirFS("../../plugins/headline-notice/resources/js/halogen")
 
-func TestTheRedirectsPluginConforms(t *testing.T) {
-	halogentest.AssertPluginConforms(t, admin.Panel(), "redirects", redirectsSchemas)
+func TestThePluginsConform(t *testing.T) {
+	halogentest.AssertPluginConforms(t, admin.Panel(), "redirects", noticeSchemas)
+	halogentest.AssertPluginConforms(t, admin.Panel(), "headline-notice", noticeSchemas)
 }
 
 func TestBothPanelsBoot(t *testing.T) {
@@ -38,7 +41,7 @@ func TestBothPanelsBoot(t *testing.T) {
 }
 
 func TestThePluginAddedTwiceFailsTheBootNamingIt(t *testing.T) {
-	err := admin.Panel().Plugins(redirects.New[models.User](admin.Posts(admin.Comments(), admin.Tags()), nil)).Check()
+	err := admin.Panel().Plugins(redirects.New[models.User]()).Check()
 	if want := "the redirects plugin (*redirects.Plugin[demo/models.User]) is added twice: add it once"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
 	}
@@ -51,12 +54,12 @@ func TestASlugThatThePluginTakesFailsTheBootNamingIt(t *testing.T) {
 	}
 }
 
-func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing.T) {
+func TestWritersReadTheBannerOnPostEditPagesAndGuestsGetNone(t *testing.T) {
 	client := tests.New(t)
 	author := tests.As(t, client, models.RoleAuthor)
 	dashboard := author.Get("/admin/forge").AssertOK()
 	hooks := dashboard.Prop[[]map[string]any]("panel.renderHooks")
-	if len(hooks) != 1 || hooks[0]["hook"] != "pageHeaderHeadingAfter" || hooks[0]["component"] != "RedirectsNotice" ||
+	if len(hooks) != 1 || hooks[0]["hook"] != "pageHeaderHeadingAfter" || hooks[0]["component"] != "HeadlineNotice" ||
 		hooks[0]["props"] != nil || hooks[0]["propsKey"] != "0" ||
 		!slices.Equal(hooks[0]["resources"].([]any), []any{"posts"}) || !slices.Equal(hooks[0]["pages"].([]any), []any{"Halogen/Resources/Edit"}) {
 		t.Errorf("the author's render hooks are %v", hooks)
@@ -65,8 +68,8 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 	// pages that show what it lists.
 	modules := dashboard.Prop[[]schema.AssetModule]("panel.assetModules")
 	if len(modules) != 5 || !strings.HasPrefix(modules[0].URL, "/build/halogen-extensions/extensions.js?id=") || len(modules[0].Components) > 0 ||
-		!strings.Contains(modules[1].URL, "/vendor/redirects/redirects.js?id=") ||
-		!slices.Equal(modules[1].Components, []string{"RedirectsNotice", "BrokenLinksNotice"}) ||
+		!strings.Contains(modules[1].URL, "/vendor/headline-notice/headline-notice.js?id=") ||
+		!slices.Equal(modules[1].Components, []string{"HeadlineNotice"}) ||
 		!strings.Contains(modules[2].URL, "/vendor/media-library-panel/media-library.js?id=") || len(modules[2].Components) == 0 ||
 		!strings.Contains(modules[3].URL, "/vendor/maps-panel/maps.js?id=") || len(modules[3].Components) == 0 ||
 		!strings.Contains(modules[4].URL, "/vendor/barcodes-panel/barcodes.js?id=") || len(modules[4].Components) != 3 {
@@ -94,7 +97,7 @@ func sidebarItem(t *testing.T, browser *webtest.Client, label string) (*schema.N
 	return nil, ""
 }
 
-func TestThePluginsLinkFilesUnderTheDeskOfTheClusterThatHoldsItsPages(t *testing.T) {
+func TestThePluginsPagesFileInTheClusterAndTheLinkUnderItsDesk(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor)
 	for _, label := range []string{"Trang web", "Search Console"} {
@@ -103,7 +106,7 @@ func TestThePluginsLinkFilesUnderTheDeskOfTheClusterThatHoldsItsPages(t *testing
 		}
 	}
 	// The cluster's sub-navigation lists them, and the sidebar doesn't.
-	for _, label := range []string{"Redirects", "Check a link"} {
+	for _, label := range []string{"Chuyển hướng", "Trang không tồn tại"} {
 		if item, group := sidebarItem(t, editor, label); item != nil {
 			t.Errorf("%s is in the sidebar's %q", label, group)
 		}
@@ -115,7 +118,7 @@ func TestThePluginsCodeReadsThePluginThatThePanelAdded(t *testing.T) {
 	if _, err := halogen.PluginOf[*redirects.Plugin[models.User]](client.Context()); err != nil {
 		t.Error(err)
 	}
-	if _, err := halogen.PluginOf[*redirects.Config](client.Context()); err == nil || !strings.Contains(err.Error(), "no panel of the application has a plugin of type *redirects.Config") {
+	if _, err := halogen.PluginOf[*headlinenotice.Config](client.Context()); err == nil || !strings.Contains(err.Error(), "no panel of the application has a plugin of type *headlinenotice.Config") {
 		t.Errorf("a type that no panel adds as a plugin reads %v", err)
 	}
 }
@@ -132,73 +135,41 @@ func TestAPluginNamesAUserAsThePanelsUserMenuDoes(t *testing.T) {
 	}
 }
 
-// The editors' sidebar shows the broken links notice, so their pages load
-// the plugin's module and its stylesheet.
-func TestThePluginsStylesheetFollowsThePanels(t *testing.T) {
+func rename(t *testing.T, client *laraveltest.Client, title, to string) models.Post {
+	t.Helper()
+	ctx := client.Context()
+	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: tests.Staff(t, ctx, models.RoleEditor).ID, Title: title}
+	if err := model.Create(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &post, db.Values{"title": to}); err != nil {
+		t.Fatal(err)
+	}
+
+	return post
+}
+
+func TestTheBannerOfAPostsEditPageListsItsOwnOldLinks(t *testing.T) {
 	client := tests.New(t)
-	editor := tests.As(t, client, models.RoleEditor)
-	html := editor.Get("/admin/forge").AssertOK().Body
-	theme, plugin := strings.Index(html, "theme.css?id="), strings.Index(html, `/vendor/redirects/redirects.css?id=`)
+	renamed := rename(t, client, "Rust in 2026", "Rust in 2027")
+	rename(t, client, "Go in 2026", "Go in 2027")
+
+	edit := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/" + strconv.FormatInt(renamed.ID, 10) + "/edit").AssertOK()
+	described, err := fs.ReadFile(noticeSchemas, "headline-notice.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	props := halogentest.AssertRenderHookProps(t, edit, "HeadlineNotice", described).(map[string]any)
+	if links, ok := props["oldLinks"].([]any); props["postPath"] != "/read/" || !ok || !slices.Equal(links, []any{"/read/forge/rust-in-2026"}) {
+		t.Errorf("the banner's props are %v", props)
+	}
+
+	// The page shows the banner, so it loads the plugin's stylesheet, after the panel's.
+	theme, plugin := strings.Index(edit.Body, "theme.css?id="), strings.Index(edit.Body, "/vendor/headline-notice/headline-notice.css?id=")
 	if theme < 0 || plugin < theme {
 		t.Errorf("the plugin's stylesheet, at %d, doesn't follow the panel's, at %d", plugin, theme)
 	}
-	client.Client.NewBrowser().Get("/vendor/redirects/redirects.css").AssertOK()
-}
-
-func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	if err := model.Create(ctx, &redirects.Redirect{FromPath: "/read/forge/rust-weekly", ToPath: "/read/forge/rust-in-2027"}); err != nil {
-		t.Fatal(err)
-	}
-	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().AssertPropMissing("renderHookProps")
-	hooks := page.Prop[[]map[string]any]("panel.renderHooks")
-	notice := slices.IndexFunc(hooks, func(hook map[string]any) bool { return hook["component"] == "BrokenLinksNotice" })
-	if notice < 0 || hooks[notice]["hook"] != "sidebarNavEnd" || hooks[notice]["props"] != nil {
-		t.Fatalf("the editor's render hooks are %v", hooks)
-	}
-	described, err := fs.ReadFile(redirectsSchemas, "broken-links-notice.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	props := halogentest.AssertRenderHookProps(t, page, "BrokenLinksNotice", described).(map[string]any)
-	if props["count"] != float64(1) || !strings.HasSuffix(props["url"].(string), "/admin/redirects/broken-links") {
-		t.Errorf("the notice's props are %v", props)
-	}
-	// The editor reads Vietnamese.
-	if props["lead"] != "1 chuyển hướng không dẫn đến đâu" || props["download"] != "Tải danh sách về" {
-		t.Errorf("the notice's words are %v", props)
-	}
-
-	// A writer keeps no links, so neither the notice nor its props are
-	// theirs.
-	page = tests.As(t, client, models.RoleAuthor).Get("/admin/forge").AssertOK()
-	if slices.ContainsFunc(page.Prop[[]map[string]any]("panel.renderHooks"), func(hook map[string]any) bool { return hook["component"] == "BrokenLinksNotice" }) {
-		t.Error("the author gets the editors' notice")
-	}
-	page.ReloadOnly("renderHookProps").AssertProp("renderHookProps", map[string]any{})
-}
-
-// A database of The Forge from before the plugin took the redirects over
-// created the table with its key to the posts, under the migration's name
-// that the plugin keeps, so the migration that constrains the plugin's table
-// finds the key there.
-func TestAnUpgradeKeepsTheRedirectsKeyThatTheTableWasCreatedWith(t *testing.T) {
-	ctx := tests.New(t).Context()
-	constrain := migrations.All[slices.IndexFunc(migrations.All, func(m db.Migration) bool {
-		return m.Name == "2026_12_12_090000_constrain_redirects_to_posts"
-	})]
-	if err := constrain.Run(ctx); err != nil {
-		t.Fatalf("the upgrade failed: %v", err)
-	}
-	keys, err := laravelschema.ForeignKeys(ctx, "redirects")
-	if err != nil {
-		t.Fatal(err)
-	}
-	toPosts := slices.DeleteFunc(keys, func(key db.ForeignKeyInfo) bool { return key.ForeignTable != "posts" })
-	if len(toPosts) != 1 || toPosts[0].OnDelete != "cascade" {
-		t.Errorf("the redirects have the keys %+v to the posts, not the one that cascades", toPosts)
-	}
+	client.Client.NewBrowser().Get("/vendor/headline-notice/headline-notice.css").AssertOK()
 }
 
 func TestAPluginsModuleLoadsWithThePagesThatShowItsComponents(t *testing.T) {

@@ -1,0 +1,3 @@
+kind: Added
+body: 'A scheduled task on the Operations plugin''s Schedule page opens its newest runs, with how each ended, how long it took and its error.'
+time: 2027-01-01T20:34:00.000000+07:00

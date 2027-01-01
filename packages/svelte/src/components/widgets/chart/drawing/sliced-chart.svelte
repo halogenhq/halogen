@@ -8,7 +8,7 @@
 
 <script lang="ts">
     import { anchorBeside, onCircle, type Point } from '@halogenhq/core/chart-layout';
-    import { chartSlices } from '@halogenhq/core/chart-shape';
+    import { chartSlices, markUrl } from '@halogenhq/core/chart-shape';
     import { Arc, Group } from 'layerchart/svg';
     import type { Hover, Tip } from './hover';
     import HoverLayer from './hover-layer.svelte';
@@ -59,7 +59,7 @@
         const arc = arcs.find(({ start, end, reach }) => angle >= start && angle < end && far >= hole && far <= reach);
         if (!arc) return undefined;
         const middle = onCircle(center, (hole + arc.reach) / 2, (arc.start + arc.end) / 2);
-        return { ...middle, row: arc.slice.row };
+        return { ...middle, row: arc.slice.row, url: markUrl(data, 0, arc.slice.row) };
     }
     const tip = $derived.by<Tip | undefined>(() => {
         const slice = hover && slices[hover.row];

@@ -62,14 +62,20 @@ func (c *MediaCollection[M]) options(ctx context.Context, narrow func(*model.Bui
 	// Not the field's own visibility, since these are the files of other
 	// collections.
 	links := newLinks(ctx, "")
+	texts, err := c.texts(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, m := range found {
 		preview, err := links.preview(ctx, m, c.preview)
 		if err != nil {
 			return nil, err
 		}
-		options = append(options, schema.SelectOption{
-			Value: canonical(m.UUID), Label: m.Name, Description: &m.FileName, Image: preview,
-		})
+		option := schema.SelectOption{Value: canonical(m.UUID), Label: m.Name, Description: &m.FileName, Image: preview}
+		if !texts.isEmpty() {
+			option.Props = textsValue(m, texts)
+		}
+		options = append(options, option)
 	}
 
 	return options, nil
@@ -133,9 +139,9 @@ func (c *MediaCollection[M]) refusal(ctx context.Context, source spatie.Media, f
 	return ""
 }
 
-// copy copies source's file to owner's collection with its custom
-// properties, and names one that can't be copied at at. Its conversions are
-// the collection's, so Spatie makes them again.
+// copy copies source's file to owner's collection with its custom properties
+// and item's texts, and names one that can't be copied at at. Its conversions
+// are the collection's, so Spatie makes them again.
 func (c *MediaCollection[M]) copy(ctx context.Context, library *spatie.Library, owner spatie.Owner, source spatie.Media, found bool, item MediaItem, order int64, save *form.Save, at string) error {
 	if problem := c.refusal(ctx, source, found); problem != "" {
 		return refusedAt(at, problem)
@@ -144,12 +150,20 @@ func (c *MediaCollection[M]) copy(ctx context.Context, library *spatie.Library, 
 	if item.Crop != nil {
 		manipulations = cropped(manipulations, item.Crop)
 	}
+	texts, err := c.texts(ctx)
+	if err != nil {
+		return err
+	}
+	custom := map[string]any(source.CustomProperties)
+	if !texts.isEmpty() {
+		custom = texts.apply(custom, source.MIMEType, item.sent())
+	}
 	// Not the library's own Copy, which reads the media again, and this save
 	// may have deleted it.
 	adder := library.AddMediaFromDisk(owner, source.OriginalPath, source.Disk).PreservingOriginal().
 		UsingFileName(source.FileName).UsingName(strings.TrimSpace(item.Name)).SetOrder(order).
-		WithCustomProperties(source.CustomProperties).WithManipulations(manipulations)
-	err := c.store(ctx, adder, save, at)
+		WithCustomProperties(custom).WithManipulations(manipulations)
+	err = c.store(ctx, adder, save, at)
 	if errors.Is(err, fs.ErrNotExist) {
 		return refusedAt(at, c.refusal(ctx, spatie.Media{}, false))
 	}

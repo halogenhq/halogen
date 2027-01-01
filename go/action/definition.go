@@ -50,6 +50,7 @@ type Definition[M, I any] struct {
 	rateLimited          func(wait time.Duration) Notification
 	requiresVersion      bool
 	downloads            bool
+	openable             bool
 	keyBindings          []KeyBinding
 	modalHeading         func(ctx context.Context, record *M) string
 	modalDescription     func(ctx context.Context, record *M) string
@@ -205,8 +206,23 @@ func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait ti
 // a one-time link for the user, where the action runs and streams its file
 // while the page stays. A record action, a resource's, a page's and a
 // [NewBulkCollectionAction] download.
+//
+// The panel keeps the file instead, and the action runs once, when it is
+// Openable, runs in a relation manager or is Queued, whose user's notification
+// then offers the file. The file stays on the panel's FilesDisk for its
+// ExportsRetention.
 func (d *Definition[M, I]) Downloads() *Definition[M, I] {
 	d.downloads = true
+
+	return d
+}
+
+// Openable lets the action's Handle answer with a file, as Downloads does,
+// which opens over the page: an image, a PDF, audio or video, which the server
+// tells by the file's first bytes. Any other file downloads. The panel keeps
+// the file, so that the user may read it and then download it.
+func (d *Definition[M, I]) Openable() *Definition[M, I] {
+	d.downloads, d.openable = true, true
 
 	return d
 }
@@ -362,6 +378,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Denied:              d.denied,
 		Destructive:         d.destructive,
 		Downloads:           d.downloads,
+		Openable:            d.openable,
 		Atomic:              d.atomic,
 		WithoutTransactions: d.withoutTransactions,
 		Undoable:            d.undoable,

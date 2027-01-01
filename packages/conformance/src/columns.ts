@@ -451,6 +451,14 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 });
             });
 
+            it('names its button by its column and its choice', async () => {
+                const select = { component: 'SelectColumn', options: statuses, searchableOptions: true };
+                await cell(select, 'pending');
+                await get('button', 'Value Pending');
+                await cell({ ...select, nullable: true, placeholder: 'No status' });
+                await get('button', 'Value No status');
+            });
+
             it('starts a search again each time it opens', async () => {
                 await cell({ component: 'SelectColumn', options: statuses, searchableOptions: true }, 'pending');
                 await click(await screen.findByText('Pending'));
@@ -467,7 +475,8 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 answers(() => [{ value: '5', label: 'Go' }]);
                 const select = { component: 'SelectColumn', relationship: { titleAttribute: 'name' } };
                 await cell(select, '3', { $cells: { value: { label: 'Rust' } } } as object);
-                const button = await screen.findByRole('button', { name: 'Value', description: 'Rust' });
+                const button = await get('button', 'Value Rust');
+                expect(described(button), 'its name says the record once').toBe('');
                 await click(button);
                 await click(await get('option', 'Go'));
                 expect(requests.map(({ url }) => url)).toEqual(['/admin/posts/columns/value/options']);

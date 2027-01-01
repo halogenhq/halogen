@@ -1,0 +1,169 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The texts of a meetup's photo. An editor takes the first meetup's photo of the stage for the year-end social as a decorative image, which its page shows with no alternative text and with the credit that came along. A credit that is too long and an alternative text in the wrong shape are errors at the photo's place. Then the editor describes the photo and takes its credit off.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/fields/photos/options",
+                "query": { "search": "stage" }
+            },
+            "response": {
+                "status": 200,
+                "json": [{ "value": { "$capture": "stage" }, "$etc": true }]
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
+                "inertia": true,
+                "from": "/admin/forge/meetups/7/edit",
+                "json": {
+                    "title": "Year-end editors' social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 120,
+                    "reserved_seats": 10,
+                    "photos": [{ "existing": "{stage}", "name": "Our speaker", "decorative": true }]
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/7/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "photos": [
+                            {
+                                "uuid": { "$capture": "photo" },
+                                "name": "Our speaker",
+                                "properties": { "alt": null, "credit": "Chi Vo" },
+                                "decorative": true,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "photos": [{ "name": "", "caption": "Chi Vo", "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
+                "json": {
+                    "title": "Year-end editors' social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 120,
+                    "reserved_seats": 10,
+                    "photos": [
+                        {
+                            "uuid": "{photo}",
+                            "name": "Our speaker",
+                            "properties": {
+                                "credit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                            }
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": { "photos.0": ["Ghi công của Our speaker dài hơn 255 ký tự."] }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
+                "json": {
+                    "title": "Year-end editors' social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 120,
+                    "reserved_seats": 10,
+                    "photos": [
+                        {
+                            "uuid": "{photo}",
+                            "name": "Our speaker",
+                            "properties": { "alt": { "en": "A speaker" } }
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": { "photos.0": ["Văn bản của tệp phương tiện không hợp lệ."] }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
+                "inertia": true,
+                "from": "/admin/forge/meetups/7/edit",
+                "json": {
+                    "title": "Year-end editors' social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 120,
+                    "reserved_seats": 10,
+                    "photos": [
+                        {
+                            "uuid": "{photo}",
+                            "name": "Our speaker",
+                            "properties": { "alt": " A speaker at the front ", "credit": null },
+                            "decorative": false
+                        }
+                    ]
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/7/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "photos": [{ "name": "A speaker at the front", "caption": "$absent", "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

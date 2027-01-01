@@ -11,8 +11,8 @@
         },
         {
             "type": "path",
-            "url": "plugins/redirects",
-            "options": { "reference": "none", "versions": { "halogen/redirects": "dev-main" } }
+            "url": "plugins/headline-notice",
+            "options": { "reference": "none", "versions": { "halogen/headline-notice": "dev-main" } }
         },
         {
             "type": "path",
@@ -27,6 +27,7 @@
                     "halogen/media-library": "dev-main",
                     "halogen/operations": "dev-main",
                     "halogen/permissions": "dev-main",
+                    "halogen/redirects": "dev-main",
                     "halogen/settings": "dev-main",
                     "halogen/tags": "dev-main",
                     "halogen/translatable": "dev-main"
@@ -40,6 +41,7 @@
         "halogen/backup": "dev-main",
         "halogen/barcodes": "dev-main",
         "halogen/halogen": "dev-main",
+        "halogen/headline-notice": "dev-main",
         "halogen/health": "dev-main",
         "halogen/maps": "dev-main",
         "halogen/media-library": "dev-main",

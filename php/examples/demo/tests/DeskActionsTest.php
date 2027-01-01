@@ -3,18 +3,19 @@
 declare(strict_types=1);
 
 use App\Admin\Actions\RebuildSearchIndex;
-use App\Admin\Pages\SettingsPage;
 use App\Enums\IssueStatus;
 use App\Enums\Role;
-use App\Jobs\ReindexPost;
 use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Notifications\IssueEmail;
+use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\Operations\FinishedJob;
+use Halogen\Operations\TaskResource;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Tests\TestCase;
@@ -80,17 +81,42 @@ it('puts the fees of the selected writers in one file', function () {
         ->toBe("Writer,Title,\"Published at\",\"Fee (VND)\"\n\"{$author->name}\",\"Laravel in Hue\",2026-10-01T02:00:00Z,900000\n\"{$writer->name}\",\"Rust, \"\"in\"\" the kernel\",2026-10-01T02:00:00Z,1500000\n");
 });
 
-it("rebuilds a title's search index on the search worker, and nobody else's", function () {
-    actAs(Role::Viewer);
-    postJson('/admin/forge/website/settings/actions/rebuild-search-index')->assertForbidden();
+it('hands the statements of the whole staff over under the bell', function () {
+    Storage::fake('local');
+    $admin = actAs(Role::Admin);
+    postJson('/admin/forge/staff/actions/download-all-fee-statements')->assertRedirect();
+    $message = $admin->notifications()->latest('id')->firstOrFail()->data;
+    expect(data_get($message, 'status'))->toBe('success')->and(data_get($message, 'actions.0.label'))->toBe('Download');
+    $open = data_get($message, 'actions.0.runUrl');
+    assert(is_string($open));
+
+    post($open)->assertRedirect();
+    $download = session('inertia.flash_data.file.downloadUrl');
+    assert(is_string($download));
+    $statements = get($download)->assertOk()->assertDownload('Fee statements.csv')->streamedContent();
+    expect(substr_count($statements, "\n"))->toBe(Post::query()->whereNotNull('fee')->count() + 1);
+
     actAs(Role::Editor);
-    Queue::fake([ReindexPost::class]);
-    postJson('/admin/forge/website/settings/actions/rebuild-search-index')->assertRedirect();
-    Queue::assertPushed(ReindexPost::class, Post::query()->whereBelongsTo(magazine())->count());
+    postJson('/admin/forge/staff/actions/download-all-fee-statements')->assertForbidden();
+    post($open)->assertNotFound();
+});
+
+it("rebuilds a title's search index on the search worker, and nobody else's", function () {
+    $rebuild = '/admin/forge/operations/operations-tasks/rebuild-search-index/actions/rebuild-search-index';
+    actAs(Role::Viewer);
+    postJson($rebuild)->assertForbidden();
+    ActivityLogEntry::query()->delete();
+    $editor = actAs(Role::Editor);
+    postJson($rebuild)->assertRedirect();
+    $reindexed = ActivityLogEntry::query()->where('event', 'reindexed')->pluck('record_key');
+    expect($reindexed->sort()->values()->all())->toBe(Post::query()->whereBelongsTo(magazine())->pluck('id')->map(strval(...))->sort()->values()->all());
+    $task = get('/admin/forge/operations/operations-tasks')->assertOk()->inertiaProps('records.data.0');
+    expect($task)->toMatchArray(['outcome' => 'succeeded', 'started_by' => $editor->name])
+        ->and(FinishedJob::query()->where('name', 'rebuild-search-index')->count())->toBe(2);
 
     Bus::fake();
-    postJson('/admin/forge/website/settings/actions/rebuild-search-index')->assertRedirect();
-    TestCase::assertActionQueued(SettingsPage::class, RebuildSearchIndex::class);
+    postJson($rebuild)->assertRedirect();
+    TestCase::assertActionQueued(TaskResource::class, RebuildSearchIndex::class);
     Bus::assertBatched(fn (PendingBatchFake $batch): bool => $batch->queue() === 'search');
 });
 

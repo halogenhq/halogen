@@ -1,0 +1,25 @@
+[package]
+name = "halogen-headline-notice"
+version = "0.11.0-dev.0"
+description = "Tells a writer of The Forge that a better headline breaks no link."
+readme = "README.md"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/halogenhq/halogen"
+keywords = ["halogen", "halogen-plugin"]
+categories = ["web-programming"]
+include = ["/src", "/dist", "/lang", "/resources", "/README.md", "/LICENSE"]
+# The Forge's own plugin, which builds on the Redirects plugin; Halogen's release publishes the crates it ships.
+publish = false
+
+[dependencies]
+halogen = { path = "../../../../halogen", version = "0.11.0-dev.0", default-features = false }
+halogen-redirects = { path = "../../../../../plugins/redirects/rust", version = "0.11.0-dev.0" }
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database"] }
+serde.workspace = true
+serde_json.workspace = true
+
+# halogen leaves the database driver to the application, and laravel-rust's database needs one to compile.
+[package.metadata.docs.rs]
+features = ["laravel-rust/database-sqlite"]

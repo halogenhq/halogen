@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::action_runs::{DOWNLOAD_LIFETIME_MINUTES, PendingDownload};
+use crate::action::files::{RanAt, keep_files};
 use crate::action::run::RunInput;
 use crate::action::{BulkOutcome, MAX_QUEUED_RECORDS, QueuedRun, Selection, undo};
 use crate::broadcast::gathered;
@@ -173,6 +174,7 @@ async fn run<U: PanelUser, I: PanelId>(
     }
     let actions = resource.actions();
     let sent = versions.clone();
+    keep_files(false);
     let mut outcome =
         gathered(actions.run_bulk_action(user, action, &keys, versions, RunInput::new(run.input))).await?;
     if let Some(input) = outcome.result.as_mut().and_then(ActionResult::take_pending_download) {
@@ -198,6 +200,7 @@ async fn run<U: PanelUser, I: PanelId>(
         return Ok(laravel::inertia::location(link)?.into_response());
     }
     let undo = undo::offer_bulk(panel, user, &**resource, action, &outcome.succeeded_keys()).await?;
+    let outcome = with_file(panel, user, (RanAt::resource(path), action), outcome).await?;
     bulk_response(
         panel,
         action,
@@ -275,6 +278,18 @@ pub(super) fn refuses_all<U: PanelUser>(
     Ok(true)
 }
 
+pub(super) async fn with_file<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    ran_at: (RanAt, &str),
+    mut outcome: BulkOutcome,
+) -> laravel::Result<BulkOutcome> {
+    if let Some(result) = outcome.result.take() {
+        outcome.result = Some(result.with_file(panel, user, ran_at).await?);
+    }
+    Ok(outcome)
+}
+
 pub(super) fn bulk_response<U: PanelUser>(
     panel: &AnyPanel<U>,
     action: &str,
@@ -283,11 +298,13 @@ pub(super) fn bulk_response<U: PanelUser>(
     undo: Option<(NotificationAction, bool)>,
     referer: Option<&str>,
 ) -> laravel::Result<Response> {
-    let result = outcome
-        .result
-        .take()
-        .unwrap_or_else(ActionResult::none)
-        .or_notify(|| outcome.summary(panel, action, label));
+    let result = outcome.result.take().unwrap_or_else(ActionResult::none);
+    // A file shows no toast, unless it lacks some of the records.
+    let result = if result.has_file() && outcome.unprocessed() == 0 {
+        result
+    } else {
+        result.or_notify(|| outcome.summary(panel, action, label))
+    };
     match undo {
         Some((undo, true)) => result.with_undo_action(undo, panel),
         Some((undo, false)) => result.with_toast_action(undo, panel),

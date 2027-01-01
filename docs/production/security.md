@@ -91,7 +91,7 @@ You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistory
 
 ### Keeping files private
 
-Keep exports, failed imports and uploads that wait for a save on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
+Keep exports, failed imports, the files that actions make and uploads that wait for a save on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
 
 By default, the panel uses your application's default disk, and you may choose another with :rust[`files_disk`]:go[`FilesDisk`]:php[`filesDisk`]. :rust[If that disk is public, the panel doesn't start. You may skip this check using `allow_public_files_disk`, but only for a disk whose addresses nobody can guess or list.]:go[If that disk is public, the panel doesn't start. You may skip this check using `AllowPublicFilesDisk`, but only for a disk whose addresses nobody can guess or list.]:php[If that disk is public, `php artisan optimize` fails, and the panel refuses to write its files there. You may skip this check using `allowPublicFilesDisk`, but only for a disk whose addresses nobody can guess or list.]
 
@@ -153,7 +153,7 @@ While `APP_DEBUG` is on, an error shows Laravel's own page, whose script and sty
 
 ### Allowing another address
 
-If your images come from a CDN, the browser refuses them until you allow its address. The same goes for audio and video on a disk with an address of its own, such as an S3 bucket. Use the :rust[`content_security_policy`]:go[`ContentSecurityPolicy`]:php[`contentSecurityPolicy`] method:
+If your images come from a CDN, the browser refuses them until you allow its address. Use the :rust[`content_security_policy`]:go[`ContentSecurityPolicy`]:php[`contentSecurityPolicy`] method:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-1]{meta='title="src/admin/mod.rs"'}
 
@@ -182,6 +182,24 @@ A [plugin](../plugins/index.md) may allow an address too, such as that of its ma
 :::
 
 The panel won't start if you weaken the two strictest rules. For scripts, it refuses `*`, `'unsafe-inline'`, `'unsafe-eval'` and `'unsafe-hashes'`. For stylesheets, it refuses `'unsafe-inline'`.
+
+### Allowing the files of a disk
+
+If you keep files in a bucket, such as one on S3, the browser loads them from the bucket's address. Name the disk with the :rust[`content_security_policy_disk`]:go[`ContentSecurityPolicyDisk`]:php[`contentSecurityPolicyDisk`] method, and your panel may show the disk's images, audio and video:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#production/security/disk]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/security/disk/panel.go#production/security/disk]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Security/Snippets.php#production/security/disk]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The policy allows the address of the disk's public URLs and the one that signs its private files. They follow the disk's configuration, so a bucket in staging needs no other code. If a disk reads through to another one, the files of both may show.
+
+You don't need this for a local disk, since your application serves its files.
+
+:::go
+Laravel adds the `s3` disk only where `AWS_BUCKET` is set. Without it, the panel still starts, and logs a warning that the disk is missing. Set `AWS_DEFAULT_REGION` too, because the address of an S3 disk's private files holds its region.
+:::
 
 ### Adding a script or style of your own
 
@@ -282,6 +300,7 @@ These methods go on the panel:
 |---|---|---|---|---|
 | Network | `middleware` | `Middleware` | `middleware` | Run your own check on every request to the panel. |
 | Address | `content_security_policy` | `ContentSecurityPolicy` | `contentSecurityPolicy` | Allow content from another address. |
+| Disk | `content_security_policy_disk` | `ContentSecurityPolicyDisk` | `contentSecurityPolicyDisk` | Show the images, audio and video of a disk with an address of its own. |
 | Reports in your log | `content_security_policy_report_to_panel` | `ContentSecurityPolicyReportToPanel` | `contentSecurityPolicyReportToPanel` | Log what the browser refused. |
 | Reports elsewhere | `content_security_policy_report_to` | `ContentSecurityPolicyReportTo` | `contentSecurityPolicyReportTo` | Send the reports to a service. |
 | Trial | `content_security_policy_report_only` | `ContentSecurityPolicyReportOnly` | `contentSecurityPolicyReportOnly` | Report without refusing. |

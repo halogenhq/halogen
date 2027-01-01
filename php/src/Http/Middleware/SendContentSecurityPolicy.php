@@ -10,6 +10,7 @@ use Halogen\Http\DevServer;
 use Halogen\PanelDefinition;
 use Halogen\Security\ContentSecurityPolicy;
 use Halogen\Security\Directive;
+use Halogen\Security\Origin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Vite;
@@ -30,7 +31,7 @@ final readonly class SendContentSecurityPolicy
         if ($isDebugged && $response->isServerError() && isset($response->exception)) {
             return $response;
         }
-        $policy = $this->panel->security->contentSecurityPolicy;
+        $policy = $this->panel->security->contentSecurityPolicy->withDiskOrigins();
         // Inertia shows that page in a frame, which takes the policy of the page around it.
         if ($isDebugged && App::environment('local')) {
             $policy = $policy->reportOnly();
@@ -40,24 +41,14 @@ final readonly class SendContentSecurityPolicy
             $policy = $policy->allow(Directive::ConnectSrc, [str_starts_with($devServer, 'https:') ? 'wss:' : 'ws:']);
         }
         $reportUrl = $policy->reportUrl($this->panel->url('csp-reports'));
+        // The bundle's stylesheets and fonts come from the CDN that `ASSET_URL` names.
+        $assets = Origin::of(config('app.asset_url'));
         // Beside the one of a page that forbids more, whose browser follows both.
-        $response->headers->set($policy->headerName(), $policy->header($nonce, $this->assetOrigin(), ReverbServer::of($this->panel)?->origin(), $reportUrl), false);
+        $response->headers->set($policy->headerName(), $policy->header($nonce, $assets, ReverbServer::of($this->panel)?->origin(), $reportUrl), false);
         if ($reportUrl !== null) {
             $response->headers->set('Reporting-Endpoints', ContentSecurityPolicy::REPORT_GROUP."=\"{$reportUrl}\"", false);
         }
 
         return $response;
-    }
-
-    // The bundle's stylesheets and fonts come from the CDN that `ASSET_URL` names.
-    private function assetOrigin(): ?string
-    {
-        $url = config('app.asset_url');
-        $parts = is_string($url) ? parse_url($url) : false;
-        if (! is_array($parts) || ! isset($parts['host'])) {
-            return null;
-        }
-
-        return (isset($parts['scheme']) ? "{$parts['scheme']}://" : '').$parts['host'].(isset($parts['port']) ? ":{$parts['port']}" : '');
     }
 }

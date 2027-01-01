@@ -36,6 +36,8 @@ type actionRun struct {
 	batch string
 	// A job has no request that waits for it.
 	queued bool
+	// Whether a download's link asks for the run.
+	isLink bool
 	// Whether another request takes the user's current password, which this run's values then lack.
 	confirmed bool
 	// Whether a queued run keeps the records' titles from the program that asks for it.
@@ -199,8 +201,22 @@ func onPanel(scope string) runPlace {
 
 // run runs the action of run on what it runs on, for a page, a program, a queued job and a download's link alike: on no
 // record at its place, on one record as the last write left it, or on the records of a selection, together, as one or
-// each on its own. The modal's files are stored before the action runs, and settle with its outcome.
+// each on its own.
 func (pg *resourcePages) run(r *web.Request, run actionRun) (runAnswer, error) {
+	ran, err := pg.runOnIts(r, run)
+	if err != nil || ran.result == nil || ran.result.Download == nil {
+		return ran, err
+	}
+	if !run.action.Downloads {
+		return runAnswer{}, errUndeclaredDownload
+	}
+	ran.result.Download.IsOpenable = run.action.Openable
+
+	return ran, nil
+}
+
+// The modal's files are stored before the action runs, and settle with its outcome.
+func (pg *resourcePages) runOnIts(r *web.Request, run actionRun) (runAnswer, error) {
 	on := run.on
 	if on.many {
 		trace := newTrace(pg.resource, run.action.Schema.Name)
@@ -253,7 +269,7 @@ func (pg *resourcePages) runAlone(r *web.Request, run actionRun, place runPlace,
 		return dispatchWrite(pg.resource.logged(r), place.ran(panelOf(r), run.action.Schema.Name, auth.ID(r)))
 	}
 	var err error
-	// A file streams once the transaction would be over.
+	// A file is written once the transaction would be over.
 	if place.transacts && !run.action.Downloads {
 		err = pg.runTransaction(r, run.action, false, handle)
 	} else {
@@ -271,8 +287,8 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	if answer := pg.asked(r, action); answer != nil {
 		return answer
 	}
-	// A download counts as its link runs it.
-	if !action.Downloads {
+	// A run that waits for its link counts as the link runs it.
+	if !pg.waitsForLink(action) {
 		if err := pg.throttle(r, action.RateLimit, place.scope); err != nil {
 			return web.Fail(err)
 		}
@@ -287,7 +303,7 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	if isQueued(action) && place.queued != "" {
 		return pg.queueAlone(r, run, place)
 	}
-	if action.Downloads {
+	if pg.waitsForLink(action) {
 		return pendDownload(r, run)
 	}
 	ran, err := pg.run(r, run.at(place))
@@ -295,6 +311,13 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 		return pg.actionFailed(r, err)
 	}
 	result := ran.result
+	at := originOf(r, pg.panel, place.page)
+	if pg.resource != nil {
+		at = pg.resource.originAt(r, pg.panel)
+	}
+	if err := pg.flashFile(r, result, at); err != nil {
+		return web.Fail(err)
+	}
 	if page, ok := pg.ownPage(r, place); ok && (result == nil || result.Redirect == "") {
 		if result == nil {
 			result = &bind.Result{}
@@ -321,8 +344,8 @@ func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
-	// A download counts as its link runs it.
-	if !action.Downloads {
+	// A run that waits for its link counts as the link runs it.
+	if !pg.waitsForLink(action) {
 		if err := pg.throttleRun(r, action, key); err != nil {
 			return web.Fail(err)
 		}
@@ -338,7 +361,7 @@ func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key
 	if isQueued(action) {
 		return pg.queue(r, run, queuedRecord, []string{key})
 	}
-	if action.Downloads {
+	if pg.waitsForLink(action) {
 		return pendDownload(r, run)
 	}
 	r = pg.collectUndo(r, action)
@@ -350,12 +373,15 @@ func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key
 	}
 
 	pg.reversed(r, key, action.Schema.Name)
+	if err := pg.flashFile(r, ran.result, pg.resource.originAt(r, pg.panel)); err != nil {
+		return web.Fail(err)
+	}
 
 	return pg.respondWithUndo(r, action, ran.result, key)
 }
 
 // runOnOne runs the action on its record as the last write left it. A download's run holds no transaction, since its
-// file streams once the run has returned.
+// file is written once the run has returned.
 func (pg *resourcePages) runOnOne(r *web.Request, run actionRun, hold func(r *web.Request)) (*bind.Result, error) {
 	key, record := run.on.key, run.on.record
 	var result *bind.Result

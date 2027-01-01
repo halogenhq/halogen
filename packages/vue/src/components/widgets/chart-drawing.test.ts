@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { CHART_LABELS_HOOK, formatNumber, type Chart } from '@halogenhq/core';
 import { formatBucket, isPartialBucket } from '@halogenhq/core/chart';
+import { router } from '@inertiajs/vue3';
 import { fireEvent, screen } from '@testing-library/vue';
 import { VisGroupedBarSelectors } from '@unovis/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -164,6 +165,32 @@ describe('ChartDrawing', () => {
         });
         await fireEvent.mouseMove(screen.getByRole('img'), { clientX: 200, clientY: 110 });
         expect(pie.querySelector('[data-slot="chart-tooltip"]')?.textContent).toBe('News3');
+    });
+
+    it('opens the records behind a bar or a slice, and shows a pointer over one that has them', async () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        const open = async (chart: HTMLElement, at: { clientX: number; clientY: number }) => {
+            visit.mockClear();
+            await fireEvent.mouseMove(chart, at);
+            await fireEvent.pointerDown(chart, at);
+            await fireEvent.click(chart, at);
+            expect(chart.classList.contains('cursor-pointer')).toBe(visit.mock.lastCall !== undefined);
+            return visit.mock.lastCall?.[0];
+        };
+        const urls = ['/posts?week=1', null, '/posts?week=3'];
+        const container = await draw({ ...weekly, datasets: [{ ...weekly.datasets[0], urls }] });
+        const chart = screen.getByRole('application');
+        const [first, second] = labels(container).map(([, x]) => x);
+        // Near the base line, and over the first bar.
+        expect(await open(chart, { clientX: first, clientY: 150 })).toBe(urls[0]);
+        expect(await open(chart, { clientX: first, clientY: 20 })).toBeUndefined();
+        expect(await open(chart, { clientX: second, clientY: 150 })).toBeUndefined();
+        cleanup();
+        await draw({ type: 'pie', labels: ['News', 'Tips'], datasets: [{ label: 'Posts', data: [3, 1], urls }] });
+        const pie = screen.getByRole('img');
+        expect(await open(pie, { clientX: 200, clientY: 110 })).toBe(urls[0]);
+        expect(await open(pie, { clientX: 130, clientY: 80 })).toBeUndefined();
+        expect(await open(pie, { clientX: 2, clientY: 2 })).toBeUndefined();
     });
 
     it('labels the spokes of a radar', async () => {

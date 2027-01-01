@@ -305,15 +305,21 @@ func events(ctx context.Context) error {
 	return model.Update(ctx, &latest, db.Values{"content": content + card})
 }
 
-// photo is a photo of a meetup: its name, and its file's name under
-// media/meetups.
-type photo struct{ name, file string }
+// photo is a photo of a meetup: its name, its file's name under media/meetups
+// and its texts. Nobody has described the one of the night itself yet.
+type photo struct {
+	name, file string
+	texts      map[string]any
+}
 
 // meetupPhotos are the community team's photos of the first two meetups, by
 // the meetup's index in meetups, in their order.
 var meetupPhotos = map[int][]photo{
-	0: {{"Lan Phan on stage", "stage.jpg"}, {"A full house", "audience.jpg"}},
-	1: {{"Tuning at the tables", "workshop.jpg"}},
+	0: {
+		{"Lan Phan on stage", "stage.jpg", map[string]any{"alt": "Lan Phan speaks beside a screen of slides", "credit": "Chi Vo"}},
+		{"A full house", "audience.jpg", nil},
+	},
+	1: {{"Tuning at the tables", "workshop.jpg", map[string]any{"alt": "Three people tune a database on their laptops", "credit": "An Pham"}}},
 }
 
 // EventFiles puts the venues' photos and the past meetup's slides on the
@@ -406,7 +412,8 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, top
 		if err != nil {
 			return err
 		}
-		adder := medialibrary.AddMediaFromStream(ctx, &meetup, p.file, bytes.NewReader(contents)).UsingName(p.name)
+		adder := medialibrary.AddMediaFromStream(ctx, &meetup, p.file, bytes.NewReader(contents)).
+			UsingName(p.name).WithCustomProperties(p.texts)
 		if _, err := adder.ToMediaCollection(ctx, "photos"); err != nil {
 			return err
 		}

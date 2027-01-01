@@ -1,6 +1,7 @@
 <script lang="ts">
     import { errorId } from '@halogenhq/core';
     import { gridColumns } from '@halogenhq/core/grid';
+    import type { Fold } from '@halogenhq/core/list-fields';
     import { AddBetween, ListItem } from '@/components/fields/item-list';
     import { SortableHandle } from '@/components/fields/sortable';
     import GridItems from '@/components/form/form-items/grid-items.svelte';
@@ -13,9 +14,10 @@
     let {
         row,
         collapsed,
+        fold,
         addsBetween,
         onAdd,
-    }: { row: RowProps; collapsed: boolean; addsBetween: boolean; onAdd: () => void } = $props();
+    }: { row: RowProps; collapsed: boolean; fold?: Fold; addsBetween: boolean; onAdd: () => void } = $props();
     const t = useTranslator();
     const shown = useRow(() => row);
     const component = $derived(row.component);
@@ -44,6 +46,7 @@
             heading={shown.heading}
             collapsible={!!component.collapsible}
             {collapsed}
+            {fold}
             compact={!!component.compact}
             invalid={shown.invalid}
             error={shown.error}

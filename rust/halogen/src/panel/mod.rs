@@ -333,7 +333,12 @@ mod tests {
         assert_eq!(localization.locale, "pt-BR");
         assert_eq!(localization.translator.offered(), ["pt-BR", "en"]);
         assert_eq!(localization.formatting_locale.as_deref(), Some("de-DE"));
-        assert_eq!(localization.content_locales[0].code, "zh-TW");
+        let content: Vec<_> = panel
+            .content_locales()
+            .into_iter()
+            .map(|(code, label)| (code, label.text()))
+            .collect();
+        assert_eq!(content, [("zh-TW", "Chinese".to_owned())]);
         assert!(
             super::locale::problems(&panel).is_empty(),
             "a language without messages boots"

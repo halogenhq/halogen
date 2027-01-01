@@ -31,6 +31,16 @@ final class Snippets
         // #endregion test-and-deploy/security/csp-4
     }
 
+    public static function disk(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region production/security/disk
+            ->contentSecurityPolicyDisk('s3');
+        // #endregion production/security/disk
+    }
+
     public static function collected(): Panel
     {
         return Panel::make('admin')

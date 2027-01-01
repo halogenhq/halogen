@@ -43,6 +43,18 @@ export function listAbilities(
     };
 }
 
+// What the user asked of every item at once. Each press is an object of its own, so an item that they fold by hand
+// follows the next press too.
+export type Fold = { open: boolean };
+
+// Whether the list offers to fold its items all at once: two or more that each fold, as no row of a table does.
+export function foldsTogether(
+    { collapsible, table, simple }: { collapsible?: boolean; table?: unknown[]; simple?: boolean },
+    count: number,
+): boolean {
+    return !!collapsible && !table?.length && !simple && count > 1;
+}
+
 export function itemLabel(item: FormValues, repeater: Repeater, locale: Locale) {
     const value = repeater.itemLabel ? item[repeater.itemLabel] : undefined;
     if ((typeof value !== 'string' || isBlankText(value)) && typeof value !== 'number') return;

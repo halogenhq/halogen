@@ -8,6 +8,7 @@ use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Runs\ActionFiles;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,22 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class ActionAnswer
 {
-    public function __construct(private PanelResources $resources, private Undos $undos) {}
+    public function __construct(private PanelResources $resources, private Undos $undos, private ActionFiles $files) {}
+
+    /**
+     * What a run in the request leads to, whose file the page opens or downloads once the user is back on it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function ran(Request $request, Resource $resource, BoundAction $action, ?ActionResult $result, ?UndoLog $undo = null, ?Model $record = null): Response
+    {
+        if ($result?->download === null || ! ($action->own()->isDownload ?? false)) {
+            return $this->of($request, $resource, $result, $undo, $record);
+        }
+        $this->files->flash($resource, $action, $result->download);
+
+        return $this->back($resource);
+    }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource

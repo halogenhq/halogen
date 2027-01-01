@@ -178,6 +178,20 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(visits).toHaveLength(1);
             });
 
+            it("leads home from its logo, to another site where the panel's home is one", async () => {
+                const logo = async () =>
+                    within(await get('complementary', 'Sidebar')).getByRole('link', { name: 'The Forge' });
+                await show();
+                await click(await logo());
+                expect(visits.map(({ path }) => path)).toEqual(['/admin']);
+                await show({ homeUrl: 'https://example.com/forge' });
+                const outside = await logo();
+                expect(outside.getAttribute('href')).toBe('https://example.com/forge');
+                outside.addEventListener('click', (event) => event.preventDefault());
+                await click(outside);
+                expect(visits).toHaveLength(1);
+            });
+
             it('opens over the page below its breakpoint, from its toggle and its shortcut', async () => {
                 const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(900);
                 await show();
@@ -777,6 +791,24 @@ export function runShell({ mount }: ShellOptions): void {
             });
         });
 
+        it("opens the file that an action's run answers with over the page, and closes it", async () => {
+            await show();
+            const file = {
+                name: 'fees-2026.pdf',
+                type: 'application/pdf',
+                viewer: 'pdf',
+                url: '/admin/uploads/pdf?file=a',
+                downloadUrl: '/storage/fees-2026.pdf?signature=a',
+            };
+            document.dispatchEvent(new CustomEvent('inertia:flash', { detail: { flash: { file } } }));
+            const dialog = await get('dialog', 'fees-2026.pdf');
+            expect((await within(dialog).findByTitle('fees-2026.pdf')).getAttribute('src')).toBe(file.url);
+            const download = within(dialog).getByRole<HTMLAnchorElement>('link', { name: 'Download' });
+            expect(download.getAttribute('href')).toBe(file.downloadUrl);
+            await press(dialog, 'Escape');
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        });
+
         it('marks its parts for a theme, with the state of each', async () => {
             const state = (part: Element | null | undefined) => part?.getAttribute('data-halogen-state');
             await show({ density: 'compact' }, { page: 'view', url: '/admin/categories/1' });
@@ -818,9 +850,13 @@ export function runShell({ mount }: ShellOptions): void {
                     {},
                     {
                         resource: { table } as object,
-                        headerActions: [action('sync', 'Sync', 'mod+s'), action('archive', 'Archive', 'mod+e')],
+                        headerActions: [
+                            action('sync', 'Sync', 'mod+s'),
+                            action('archive', 'Archive', 'mod+e'),
+                            { ...action('review', 'Review', ''), keyBindings: undefined },
+                        ],
                         props: {
-                            actionStates: { sync: {}, archive: { disabled: true } },
+                            actionStates: { sync: {}, archive: { disabled: true }, review: {} },
                         },
                     },
                 );
@@ -833,6 +869,7 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(page).toMatch(/Sync.*Control\+S/);
                 expect(page).toMatch(/Approve.*On the row that has the focus/);
                 expect(page).not.toContain('Archive');
+                expect(page, 'the palette runs it without a shortcut').not.toContain('Review');
             });
 
             it('leaves out what is disabled, though another action runs by the same name and keys', async () => {
@@ -849,6 +886,28 @@ export function runShell({ mount }: ShellOptions): void {
                 const page = said((await open()).getByRole('region', { name: 'This page' }));
                 expect(page?.match(/Approve/g), 'no row has the focus').toHaveLength(1);
                 expect(page).not.toContain('On the row that has the focus');
+            });
+
+            it('lists Enter only where a row opens its record', async () => {
+                const rowsOf = async (table: object) => {
+                    await show({}, { resource: { table: { ...posts.table, ...table } } as object });
+                    await find({ text: 'Rust in production' });
+                    return said((await open()).getByRole('region', { name: 'Rows of the table' }));
+                };
+                expect(await rowsOf({})).toContain("Open the row's record");
+                expect(await rowsOf({ recordClick: 'select' })).not.toContain("Open the row's record");
+            });
+
+            it("lists the keys of a cell's input only beside a column that the user types in", async () => {
+                const rowsOf = async (columns: object[]) => {
+                    await show({}, { resource: { table: { ...posts.table, columns } } as object });
+                    await get('link', 'Rust in production');
+                    return said((await open()).getByRole('region', { name: 'Rows of the table' }));
+                };
+                const cell = /Save a cell and go to the one below or above.*Enter.*Shift\+Enter/;
+                const [title] = posts.table.columns;
+                expect(await rowsOf([title])).not.toMatch(cell);
+                expect(await rowsOf([title, { ...title, component: 'TextInputColumn', name: 'status' }])).toMatch(cell);
             });
 
             it("lists a board's keys in place of a table's", async () => {

@@ -1140,30 +1140,6 @@ mod tests {
         }
     }
 
-    struct ExportTag;
-
-    impl crate::action::ActionName for ExportTag {
-        const NAME: &'static str = "export-tag";
-    }
-
-    impl crate::action::Action for ExportTag {
-        type Model = Tag;
-        type User = ();
-        type Input = ();
-
-        fn definition(definition: crate::action::ActionDefinition<Tag>) -> crate::action::ActionDefinition<Tag> {
-            definition.downloads()
-        }
-
-        async fn authorize(_: &(), _: &Tag) -> laravel::Result<laravel::auth::Access> {
-            Ok(laravel::auth::Access::allow())
-        }
-
-        async fn handle(_: &mut Tag, _: &(), _: ()) -> laravel::Result<crate::ActionResult> {
-            Ok(crate::ActionResult::none())
-        }
-    }
-
     #[derive(Default)]
     struct Manager<const N: usize>;
 
@@ -1200,7 +1176,7 @@ mod tests {
             false
         }
 
-        fn queued_actions(&self) -> Vec<String> {
+        fn declared_actions(&self) -> Vec<crate::schema::Action> {
             Vec::new()
         }
 
@@ -1422,27 +1398,6 @@ mod tests {
             [
                 "TagsManager's `record_actions` shows `ReplicateAction`, which copies a record through its resource's \
                  create: show it on the related resource's own pages"
-            ]
-        );
-    }
-
-    #[test]
-    fn a_download_in_a_managers_rows_keeps_the_panel_from_booting() {
-        use crate::action::{Actions, BulkActions};
-        use crate::resource::engine::managers::link_problems;
-
-        let rows = Actions::<Tags>::new().add::<ExportTag>().into();
-        assert_eq!(
-            link_problems(
-                "TagsManager",
-                &HeaderActions::<Tags>::new(),
-                &rows,
-                &BulkActions::<Tags>::new().into(),
-                &[]
-            ),
-            [
-                "TagsManager's action `export-tag` downloads a file, which a relation manager's can't: show it on the \
-                 related resource's own pages"
             ]
         );
     }

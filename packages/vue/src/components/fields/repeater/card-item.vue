@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { errorId } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
+import type { Fold } from '@halogenhq/core/list-fields';
 import { AddBetween, ListItem } from '@/components/fields/item-list';
 import { SortableHandle } from '@/components/fields/sortable';
 import GridItems from '@/components/form/form-items/grid-items.vue';
@@ -10,7 +11,7 @@ import RepeaterItem from './repeater-item.vue';
 import { useRow, type RowProps } from './row';
 import RowActions from './row-actions.vue';
 
-const props = defineProps<RowProps & { collapsed: boolean; addsBetween: boolean }>();
+const props = defineProps<RowProps & { collapsed: boolean; fold?: Fold; addsBetween: boolean }>();
 const emit = defineEmits<{ add: [] }>();
 const t = useTranslator();
 const { item, error, invalid, heading, context: inner } = useRow(props);
@@ -37,6 +38,7 @@ const { item, error, invalid, heading, context: inner } = useRow(props);
             :heading="heading"
             :collapsible="!!component.collapsible"
             :collapsed="collapsed"
+            :fold="fold"
             :compact="!!component.compact"
             :invalid="invalid"
             :error="error"

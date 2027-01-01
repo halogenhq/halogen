@@ -17,7 +17,6 @@ use Halogen\Schema\Icon;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\ListUrl;
 use Halogen\Widgets\Stat;
-use Halogen\Widgets\StatRange;
 use Halogen\Widgets\StatsOverview;
 use Halogen\Widgets\StatsOverviewWidget;
 use Halogen\Widgets\Trend;
@@ -46,11 +45,11 @@ final class AudienceOverview extends StatsOverviewWidget
     {
         $subscribed = $context->scope(Subscriber::query())->where('status', SubscriberStatus::Subscribed);
         $joined = (new Columns(Subscriber::class))->created_at;
-        $days = Trend::of($subscribed->clone(), $joined)->last(30)->count();
+        [$from, $to] = $context->filters->days();
+        $days = Trend::of($subscribed->clone(), $joined)->between($from, $to)->count();
 
         return Stat::count(__('New subscribers'), $subscribed)
-            ->comparePrevious($joined, 30)
-            ->ranges(StatRange::days(7), StatRange::days(30), StatRange::days(90), StatRange::monthToDate(), StatRange::quarterToDate())
+            ->compareBetween($joined, $from, $to)
             ->icon(Icon::Users)
             ->color(Color::Success)
             ->chart(array_map(fn (TrendValue $day): int|float => $day->value, $days));

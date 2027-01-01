@@ -10,11 +10,12 @@ use halogen::testing::prelude::*;
 use halogen::{AbilitySubject, AnyPanel, Cluster, HasTenants, Panel, Plugin, Tenant, any_user, i18n::Label};
 use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, MediaRecord, ModelRef};
 use halogen_media_library::{
-    CheckUser, DownloadMedia, MediaLibraryPlugin, MediaResource, RegenerateConversions, RegenerateMedia, RenameInput,
-    RenameMedia,
+    CheckUser, DownloadMedia, EditMedia, EditMediaInput, MediaLibraryPlugin, MediaResource, RegenerateConversions,
+    RegenerateMedia,
 };
 use halogen_react::React;
 use laravel::Application;
+use laravel::config::filesystems::LaravelCloudDisk;
 use laravel::lang;
 use laravel::model::model;
 use laravel::queue;
@@ -71,7 +72,7 @@ async fn the_panel_lists_the_plugin_s_abilities_by_name(_app: Application) -> la
         ("MediaPolicy::update", true),
         ("MediaPolicy::delete", true),
         ("DownloadMedia::authorize", true),
-        ("RenameMedia::authorize", true),
+        ("EditMedia::authorize", true),
         ("RegenerateConversions::authorize", true),
     ];
     // The meetups' own policy alone: the field and the image column check nothing of their own.
@@ -112,6 +113,29 @@ async fn spatie_s_library_registers_beside_another_spatie_package(app: Applicati
         .assert_successful()
         .assert_output_contains("0 media deleted");
     Ok(())
+}
+
+fn on_a_bucket() -> Application {
+    configure(panel(MediaLibraryPlugin::default()).content_security_policy_disk("scans"))
+        .with_env("MEDIA_DISK", "photos")
+        .with_env("MEDIA_CONVERSIONS_DISK", "thumbs")
+        .with_config(|config, _| {
+            for name in ["photos", "thumbs", "scans"] {
+                let bucket = LaravelCloudDisk::new(name, format!("https://{name}.r2.example.com"), "key", "secret");
+                config.filesystems.add_disk(name, bucket);
+            }
+        })
+        .create()
+}
+
+#[laravel::test(app = on_a_bucket)]
+async fn the_panel_allows_the_addresses_of_spatie_s_disks_beside_the_host_s(app: Application) {
+    let page = app.get("/admin").acting_as(&ada()).await;
+    let policy = page.header("content-security-policy").expect("the panel's policy");
+    for disk in ["photos", "thumbs", "scans"] {
+        let address = format!("https://{disk}.r2.example.com");
+        assert_eq!(policy.matches(&address).count(), 2, "images and media: {policy}");
+    }
 }
 
 fn in_a_directory_of_its_own() -> Application {
@@ -253,12 +277,13 @@ async fn whoever_manages_the_library_renames_and_deletes(app: Application) -> la
     let meetup = meetup("Rust meetup").await?;
     let stage = photo(&meetup, "stage.png").await?;
     let panel = app.halogen::<User>();
-    let rename = || RenameInput {
+    let rename = || EditMediaInput {
         name: "The stage".into(),
+        texts: None,
     };
 
     panel
-        .call_action::<MediaPage, RenameMedia<User>>(stage.id, rename())
+        .call_action::<MediaPage, EditMedia<User>>(stage.id, rename())
         .acting_as(&bao())
         .await
         .assert_forbidden();
@@ -269,7 +294,7 @@ async fn whoever_manages_the_library_renames_and_deletes(app: Application) -> la
         .assert_forbidden();
 
     panel
-        .call_action::<MediaPage, RenameMedia<User>>(stage.id, rename())
+        .call_action::<MediaPage, EditMedia<User>>(stage.id, rename())
         .acting_as(&ada())
         .await;
     let library = laravel::resolve::<MediaLibrary>().await?;

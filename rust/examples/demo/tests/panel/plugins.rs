@@ -1,18 +1,15 @@
-//! The panel's plugins: the Redirects plugin, the crate `halogen-redirects` of the demo's workspace,
-//! conforms to the plugin contract, with its banner's props what `redirects-notice.schema.json` in
-//! the plugin's crate describes, and it adds its banner on the edit pages of posts, its asset module
-//! and its Search Console link to the shell of the staff it shows to, under the desk of the cluster
-//! that the magazine files its resource and its Check a link page in. The plugin's code reads the value that
-//! the panel added. Misuse that names the plugin fails at boot: the plugin added twice, a slug of the
-//! panel's that the plugin takes, and widgets whose component none of the plugin's asset modules
-//! lists, whose fixtures are a plugin and a resource of this test. The crate's own tests cover the
-//! rest of the plugin, its boot among them.
+//! The panel's plugins: the Redirects plugin, as the magazine adds it, and the Headline notice plugin, the crate
+//! `halogen-headline-notice` of the demo's workspace, conform to the plugin contract. The second's banner is on the edit
+//! pages of posts, its asset module in the shell of the staff it shows to, and its Search Console link under the desk of
+//! the Website cluster, which holds the first's pages. The plugin's code reads the value that the panel added. Misuse
+//! that names the plugin fails at boot: the plugin added twice, a slug of the panel's that the plugin takes, and widgets
+//! whose component none of the plugin's asset modules lists, whose fixtures are a plugin and a resource of this test.
 
 use app::admin::dashboard::AdminDashboard;
 use app::admin::navigation::WebsiteCluster;
-use app::admin::panel;
 use app::admin::resources::PostResource;
 use app::admin::widgets::NextMeetupData;
+use app::admin::{panel, redirects};
 use app::models::{Category, CategoryPolicy, Publication, Role, User};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -28,18 +25,19 @@ use crate::boot_check::boot_report;
 use crate::support::staff;
 
 /// The plugin as the magazine adds it, over its posts.
-type Redirects = halogen_redirects::Redirects<PostResource>;
+type HeadlineNotice = halogen_headline_notice::HeadlineNotice<PostResource>;
 
 #[test]
-fn the_redirects_plugin_conforms() {
-    assert_plugin_conforms::<User, React>(Redirects::default().cluster::<WebsiteCluster>());
+fn the_plugins_conform() {
+    assert_plugin_conforms::<User, React>(redirects::redirects());
+    assert_plugin_conforms::<User, React>(HeadlineNotice::default());
 }
 
 #[test]
 fn the_plugin_added_twice_fails_the_boot_naming_it() {
-    let report = boot_report(&panel().plugin::<Redirects>());
+    let report = boot_report(&panel().plugin::<HeadlineNotice>());
     assert!(
-        report.contains("- the `redirects` plugin (Redirects) is added twice: add it once"),
+        report.contains("- the `headline-notice` plugin (HeadlineNotice) is added twice: add it once"),
         "{report}"
     );
 }
@@ -146,9 +144,7 @@ fn a_widget_that_no_module_of_the_plugin_lists_fails_the_boot_naming_it() {
 }
 
 #[laravel::test]
-async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_none(
-    app: Application,
-) -> laravel::Result<()> {
+async fn writers_read_the_banner_on_post_edit_pages_and_guests_get_none(app: Application) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
 
     let dashboard = app.get("/admin/forge").acting_as_past_challenge(&author).await;
@@ -157,7 +153,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
         "panel.renderHooks",
         json!([{
             "hook": "pageHeaderHeadingAfter",
-            "component": "RedirectsNotice",
+            "component": "HeadlineNotice",
             "props": null,
             "propsKey": "0",
             "resources": ["posts"],
@@ -180,9 +176,9 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
     assert!(
         matches!(
             listed[..],
-            [(extensions, 0), (redirects, 2), (photos, 1..), (maps, 2), (barcodes, 3)]
+            [(extensions, 0), (notice, 1), (photos, 1..), (maps, 2), (barcodes, 3)]
                 if extensions.starts_with("/build/halogen-extensions/extensions.js?id=")
-                    && redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id=")
+                    && notice.starts_with("http://localhost/vendor/headline-notice/headline-notice.js?id=")
                     && photos.starts_with("http://localhost/vendor/media-library-panel/media-library.js?id=")
                     && maps.starts_with("http://localhost/vendor/maps-panel/maps.js?id=")
                     && barcodes.starts_with("http://localhost/vendor/barcodes-panel/barcodes.js?id=")
@@ -199,9 +195,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
 }
 
 #[laravel::test]
-async fn the_plugins_link_files_under_the_desk_of_the_cluster_that_holds_its_pages(
-    app: Application,
-) -> laravel::Result<()> {
+async fn the_plugins_pages_file_in_the_cluster_and_the_link_under_its_desk(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let dashboard = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
     let groups = dashboard
@@ -225,7 +219,7 @@ async fn the_plugins_link_files_under_the_desk_of_the_cluster_that_holds_its_pag
         assert_eq!(group_of(label), Some(json!("Administration")), "{label}");
     }
     // The cluster's sub-navigation lists them, and the sidebar doesn't.
-    for label in ["Redirects", "Check a link"] {
+    for label in ["Redirects", "Missing pages"] {
         assert_eq!(group_of(label), None, "{label}");
     }
     Ok(())
@@ -233,7 +227,7 @@ async fn the_plugins_link_files_under_the_desk_of_the_cluster_that_holds_its_pag
 
 #[laravel::test]
 async fn the_plugins_code_reads_the_plugin_that_the_panel_added(_app: Application) -> laravel::Result<()> {
-    halogen::plugin::<Redirects>().await?;
+    halogen::plugin::<HeadlineNotice>().await?;
     let error = halogen::plugin::<Meetups>()
         .await
         .err()

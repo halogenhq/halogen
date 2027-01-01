@@ -1,6 +1,7 @@
 //! The Operations plugin of Halogen panels: what the application does outside its requests. It shows
 //! how much waits on each queue, the jobs that failed for good, the batches, the runs of the
-//! workflows and, with a schedule monitor, the scheduled tasks, under one group of the sidebar.
+//! workflows and, with a schedule monitor, the scheduled tasks with their runs, under one group of the
+//! sidebar.
 //!
 //! The application's user says who sees the work and who changes it, through [`OperationsUser`]:
 //!
@@ -20,35 +21,50 @@
 //! Panel::new(AdminPolicy::view_panel).plugin::<Operations>()
 //! ```
 //!
+//! [`Operations::finished_jobs`] keeps what ended, and [`OperationsUser::tasks`] names the work that the staff
+//! starts from the panel.
+//!
 //! A job's payload and what a workflow takes and returns show nowhere, since they may hold a reset
 //! link, a token or a customer's data. An error may quote them, so it shows on the page of its job or
 //! its run alone.
 
 mod batches;
 mod failed_jobs;
+mod finished_jobs;
 mod policy;
 mod queues;
+mod runs;
 mod schedule;
+mod tasks;
 mod workflows;
 
+use std::time::Duration;
+
 use halogen::i18n::Label;
-use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
+use halogen::{AnyPanel, Cluster, Panel, PanelId, Placement, Plugin};
 use laravel::auth::Authenticatable;
 use laravel::container::Registrar;
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::hash::PasswordHash;
+use laravel::time::ExactDuration;
 use serde::{Deserialize, Serialize};
 pub use spatie_schedule_monitor;
 use spatie_schedule_monitor::ScheduleMonitor;
 
 pub use self::batches::{Batch, BatchResource, BatchState, Batches, CancelBatch};
 pub use self::failed_jobs::{FailedJob, FailedJobResource, FailedJobs, RetryJob, RetryJobs};
+pub use self::finished_jobs::FinishedJobResource;
 pub use self::policy::{OperationsPolicy, OperationsUser};
 pub use self::queues::{QueueSizesWidget, QueuesPage};
-pub use self::schedule::{SchedulePage, ScheduledTask, ScheduledTasks, TaskHealth};
+use self::runs::Recorder;
+pub use self::runs::{FinishedJob, RunKind, RunOutcome};
+pub use self::schedule::{ScheduledRun, ScheduledTask, ScheduledTaskResource, ScheduledTasks, TaskHealth};
+pub use self::tasks::{Task, TaskList, TaskResource, TaskRun, Tasks};
 pub use self::workflows::{
     CancelRun, RetryRun, RunStatus, Step, StepStatus, WorkflowRun, WorkflowRunResource, WorkflowRuns,
 };
+
+laravel::db::migrations!(fn migrations = "database/migrations");
 
 /// The application's queued work in the panel, under the sidebar group Operations.
 #[derive(Clone)]
@@ -56,6 +72,9 @@ pub struct Operations {
     placement: Placement,
     queues: Vec<(String, String)>,
     schedule_monitor: Option<ScheduleMonitor>,
+    finished_jobs: bool,
+    finished_jobs_retention: Duration,
+    without_finished_jobs: Vec<String>,
 }
 
 impl Default for Operations {
@@ -64,6 +83,9 @@ impl Default for Operations {
             placement: Placement::default().navigation_group("Operations"),
             queues: Vec::new(),
             schedule_monitor: None,
+            finished_jobs: false,
+            finished_jobs_retention: runs::WEEK,
+            without_finished_jobs: Vec::new(),
         }
     }
 }
@@ -88,6 +110,37 @@ impl Operations {
             .into_iter()
             .map(|(connection, queue)| (connection.into(), queue.into()));
         self.queues.extend(queues);
+        self
+    }
+
+    /// Keeps a row for each job that ends on a worker and each action that the panels queue, and lists them on a
+    /// Finished jobs page: the name, how it ended, how long it took and who started it. A queue of many small jobs
+    /// writes as many rows, which [`without_finished_jobs`](Self::without_finished_jobs) leaves out by name.
+    pub fn finished_jobs(mut self) -> Self {
+        self.finished_jobs = true;
+        self
+    }
+
+    /// Keeps the finished jobs for `retention` in place of a week, as in `finished_jobs_retention(30.days())`.
+    /// `halogen:prune` deletes the older ones. Where two panels set it, the shorter time holds.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` is shorter than a second, so that the panel fails to build.
+    #[track_caller]
+    pub fn finished_jobs_retention(mut self, retention: impl Into<ExactDuration>) -> Self {
+        let retention = *retention.into();
+        assert!(
+            retention.as_secs() >= 1,
+            "the finished jobs' retention of {retention:?} is shorter than a second"
+        );
+        self.finished_jobs_retention = retention;
+        self
+    }
+
+    /// Keeps no row for the jobs with these names, each as `#[job(name = "..")]` gives it.
+    pub fn without_finished_jobs<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        self.without_finished_jobs.extend(names.into_iter().map(Into::into));
         self
     }
 
@@ -118,13 +171,42 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
         let panel = panel
             .page_with::<QueuesPage<U>>(place)
             .configured_resource(FailedJobResource::<U>::with_configuration(self.placement.clone()))
+            .on_prune("finished jobs", runs::prune);
+        let panel = if self.finished_jobs {
+            panel.configured_resource(FinishedJobResource::<U>::with_configuration(self.placement.clone()))
+        } else {
+            panel
+        };
+        let panel = panel
             .configured_resource(BatchResource::<U>::with_configuration(self.placement.clone()))
             .configured_resource(WorkflowRunResource::<U>::with_configuration(self.placement.clone()));
+        let panel = if U::tasks(Tasks::default()).is_empty() {
+            panel
+        } else {
+            panel.configured_resource(TaskResource::<U>::with_configuration(self.placement.clone()))
+        };
         if self.schedule_monitor.is_some() {
-            panel.page_with::<SchedulePage<U>>(place)
+            panel.configured_resource(ScheduledTaskResource::<U>::with_configuration(self.placement.clone()))
         } else {
             panel
         }
+    }
+
+    async fn boot(&self, panel: &AnyPanel<U>, _config: &()) -> laravel::Result<()> {
+        let tasks = U::tasks(Tasks::default());
+        if let Some(task) = tasks.unqueued() {
+            return Err(laravel::Error::msg(format!(
+                "the task `{task}` runs in the request that starts it, and the Tasks page follows a queued one: add \
+                 `queued()` or `queue(..)` to its definition"
+            )));
+        }
+        let recorder = laravel::resolve::<Recorder>().await?;
+        recorder.serves::<U>(panel.path());
+        recorder.keep_tasks(&tasks);
+        if self.finished_jobs {
+            recorder.keep_jobs(self.finished_jobs_retention, &self.without_finished_jobs);
+        }
+        Ok(())
     }
 }
 
@@ -135,7 +217,15 @@ impl ServiceProvider for OperationsServiceProvider {
         app.instance(FailedJobs);
         app.instance(Batches);
         app.instance(WorkflowRuns);
+        app.instance(ScheduledTasks);
+        app.instance(TaskList);
+        app.instance(Recorder::default());
+        app.migrations().add(migrations());
         app.translations(laravel::embed!("lang"));
+        let events = app.events();
+        events.listen(runs::on_job);
+        events.listen(runs::on_started);
+        events.listen(runs::on_ended);
     }
 }
 

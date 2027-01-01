@@ -426,6 +426,16 @@ pub(crate) fn file_path(owner: &str, resource: &str, name: &str) -> String {
     format!("{DIRECTORY}/{owner}/{}/{name}", hex::encode(resource))
 }
 
+// By the moment that the file's name, a ULID, holds.
+pub(crate) fn is_expired(path: &str, retention: i64) -> bool {
+    let name = path.rsplit('/').next().unwrap_or_default();
+    let Ok(id) = name.get(..26).unwrap_or_default().parse::<laravel::str::Ulid>() else {
+        return false;
+    };
+    let written = i64::try_from(id.timestamp_ms()).unwrap_or(i64::MAX);
+    laravel::now().timestamp().as_millisecond() - written > retention * 1000
+}
+
 pub(crate) fn work_directory(owner: &str, resource: &str, id: &str) -> String {
     file_path(owner, resource, id)
 }

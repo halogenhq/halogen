@@ -3,7 +3,7 @@
 
 use app::models::{Role, User};
 use halogen::ai::Tool;
-use halogen::events::{AuthorizationDenied, Origin};
+use halogen::events::{AiToolCalled, AiToolOutcome, AuthorizationDenied, Origin};
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use laravel::event;
@@ -114,6 +114,32 @@ async fn a_moderator_s_client_is_denied_the_staff_list_as_a_security_event(app: 
         event.actor == actor
             && (event.panel.as_str(), event.method.as_str(), event.path.as_str()) == ("/admin", "POST", "/admin/mcp")
             && matches!(&event.origin, Origin::Mcp { client, .. } if client == "MCP client")
+    });
+    assert_security_event::<AiToolCalled>(&events, |event| {
+        (event.resource.as_deref(), event.records, event.outcome) == (Some("staff"), 0, AiToolOutcome::Refused)
+    });
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_client_s_read_tells_who_read_how_many_records_of_what(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let events = event::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .mcp(&admin)
+        .tool(Tool::GetRecord, json!({ "resource": "staff", "key": admin.id }))
+        .await
+        .assert_ok();
+    let (actor, tenant) = (json!(admin.id), Some(json!(forge.id)));
+    assert_security_event::<AiToolCalled>(&events, |event| {
+        event.actor == actor
+            && event.tenant == tenant
+            && matches!(&event.origin, Origin::Mcp { client, .. } if client == "MCP client")
+            && (event.tool.as_str(), event.resource.as_deref()) == ("get-record", Some("staff"))
+            && (event.records, event.outcome) == (1, AiToolOutcome::Answered)
     });
     Ok(())
 }

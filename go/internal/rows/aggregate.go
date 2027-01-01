@@ -17,7 +17,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
@@ -232,15 +231,11 @@ func DecimalAverage(sum *numeric.Decimal, count int64) *numeric.Decimal {
 	return &average
 }
 
-// Compared returns the aggregate over the rows within period that within
-// gives, as Value does, and how it compares with the span before it: the
-// change from that one, none when either has no value or the earlier one is
-// 0.
-func Compared(ctx context.Context, a Aggregate, period schema.StatRange, within func(from, to time.Time) Source) (jsontext.Value, *schema.StatComparison, error) {
-	spans, err := Spans(period, date.Now(ctx).In(i18n.Timezone(ctx)))
-	if err != nil {
-		return nil, nil, err
-	}
+// Compared returns the aggregate over the rows of the current one of spans,
+// as Value does, and how it compares with the span before it: the change
+// from that one, none when either has no value or the earlier one is 0.
+// within gives the rows from a moment up to another.
+func Compared(ctx context.Context, a Aggregate, spans StatSpans, within func(from, to time.Time) Source) (jsontext.Value, *schema.StatComparison, error) {
 	value, current, err := Value(ctx, a, within(spans.Current[0], spans.Current[1]))
 	if err != nil {
 		return nil, nil, err
@@ -257,11 +252,11 @@ func Compared(ctx context.Context, a Aggregate, period schema.StatRange, within 
 	return value, comparison, nil
 }
 
-// StatSpans is what a stat's range covers up to now, from its first moment
-// to the moment after its last, and the span that it compares with: the days
-// before its last days, or the same stretch of the month, the quarter or the
-// year before, which ends on the same day of it, or on its last day when that
-// is earlier, as March 31's ends on February 28.
+// StatSpans is what a stat covers, from its first moment to the moment after
+// its last, and the span that it compares with: the days before its days, or
+// the same stretch of the month, the quarter or the year before, which ends on
+// the same day of it, or on its last day when that is earlier, as March 31's
+// ends on February 28.
 type StatSpans struct {
 	Current, Previous [2]time.Time
 	// Days is how many days each span covers, or the days of the month, the
@@ -298,6 +293,28 @@ func Spans(period schema.StatRange, now time.Time) (StatSpans, error) {
 	start := end.Add(-window)
 
 	return StatSpans{Current: [2]time.Time{start, end}, Previous: [2]time.Time{start.Add(-window), start}, Days: days}, nil
+}
+
+// SpansBetween returns the days from from to to, both included, which start
+// at a midnight of now's location, and as many days before them, in UTC. The
+// days after today are left out, and today ends now.
+func SpansBetween(from, to date.Date, now time.Time) StatSpans {
+	if to.Before(from) {
+		from, to = to, from
+	}
+	today := date.Of(now)
+	if !today.Before(from) && today.Before(to) {
+		to = today
+	}
+	days := from.DaysUntil(to) + 1
+	midnight := func(day date.Date) time.Time { return localize.At(day.In(time.UTC), now.Location()).UTC() }
+	start := midnight(from)
+	end, previousEnd := midnight(to.AddDays(1)), start
+	if to == today {
+		end, previousEnd = now.UTC(), localize.At(localize.Wall(now, now.Location()).AddDate(0, 0, -days), now.Location()).UTC()
+	}
+
+	return StatSpans{Current: [2]time.Time{start, end}, Previous: [2]time.Time{midnight(from.AddDays(-days)), previousEnd}, Days: days}
 }
 
 // Calendar buckets moments by an interval, its weeks starting on WeekStart.

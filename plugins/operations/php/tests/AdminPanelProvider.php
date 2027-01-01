@@ -18,6 +18,7 @@ final class AdminPanelProvider extends PanelProvider
             Gate::define('open-admin', fn (Member $user): bool => true);
             Gate::define('viewOperations', fn (Member $user): bool => $user->sees);
             Gate::define('manageOperations', fn (Member $user): bool => $user->manages);
+            Gate::define('send-issues', fn (Member $user): bool => $user->manages);
         });
     }
 
@@ -27,6 +28,11 @@ final class AdminPanelProvider extends PanelProvider
             ->renderer(React::class)
             ->accessFor('open-admin')
             ->localeUsing(fn (): string => app()->getLocale())
-            ->plugins([Operations::make()->queues(['redis:mail'])->scheduleMonitor()]);
+            ->databaseNotifications()
+            ->plugins([
+                Operations::make()->queues(['redis:mail'])->scheduleMonitor()
+                    ->finishedJobs()->finishedJobsRetention(days: 3)->withoutFinishedJobs([CountView::class])
+                    ->tasks([RebuildIndex::class])->queuingTasks([SendReminders::class]),
+            ]);
     }
 }

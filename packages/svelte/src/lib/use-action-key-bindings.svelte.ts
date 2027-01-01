@@ -1,5 +1,5 @@
 import type { Action } from '@halogenhq/core';
-import { actionKeyBinding, focusedRow, type ActionRun } from '@halogenhq/core/action-items';
+import { actionKeyBinding, focusedRow, headerKeyBindings, type ActionRun } from '@halogenhq/core/action-items';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context.svelte';
 import { useKeyBindings } from '@/lib/use-key-bindings.svelte';
@@ -11,6 +11,13 @@ export function useActionKeyBindings(actions: () => Action[], shown: () => Actio
             .filter((action) => shown().states[action.name] && action.keyBindings)
             .map(bindingOf),
     );
+}
+
+// A page's header's: the command palette lists each, and the shortcut sheet those with a shortcut.
+export function useHeaderKeyBindings(actions: () => Action[], shown: () => ActionRun) {
+    const panel = usePanel();
+    const t = useTranslator();
+    useKeyBindings(() => headerKeyBindings(actions(), shown, () => panel.current.path, t));
 }
 
 // `list` is the `data-halogen-table` that holds the rows, each with its record's key in `data-record-row`. One binding

@@ -10,6 +10,8 @@ use Halogen\Assistant\AnswerStatus;
 use Halogen\Assistant\Conversation;
 use Halogen\Assistant\ConversationMessage;
 use Halogen\Assistant\Run;
+use Halogen\Events\AiToolCalled;
+use Halogen\Events\AiToolOutcome;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Schema\MessageStatus;
 use Halogen\Testing\AssistantAnswer;
@@ -146,7 +148,7 @@ it('takes no approval but one to each proposal that waits, with nothing beside i
 it('asks the policy again once the user approved, and lets a proposal lapse', function () {
     /** @var ConversationTestCase $this */
     $desk = new Desk;
-    Event::fake([AuthorizationDenied::class]);
+    Event::fake([AiToolCalled::class, AuthorizationDenied::class]);
     actingAs($desk->ada);
     $this->fakeAssistant(...[...renaming($desk), Reply::text('You may not.'), ...renaming($desk), Reply::text('Too late.')]);
     $chat = $this->panel('aide', $desk->forge)->assistant();
@@ -154,6 +156,9 @@ it('asks the policy again once the user approved, and lets a proposal lapse', fu
     $desk->ada->update(['role' => 'proofreader']);
     $chat->approve($asked)->assertToolError('update-record', '')->assertText('You may not.');
     Event::assertDispatched(AuthorizationDenied::class, fn (AuthorizationDenied $denied): bool => $denied->path === "aide/assistant/conversations/{$chat->conversation()}");
+    /** @var list<AiToolCalled> $calls */
+    $calls = Event::dispatched(AiToolCalled::class, fn (AiToolCalled $called): bool => $called->tool === 'update-record' && $called->origin?->conversation === $chat->conversation())->flatten()->all();
+    expect(array_map(fn (AiToolCalled $called): AiToolOutcome => $called->outcome, $calls))->toBe([AiToolOutcome::Proposed, AiToolOutcome::Refused]);
 
     $desk->ada->update(['role' => 'editor']);
     $asked = $chat->send('Again');

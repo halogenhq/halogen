@@ -65,7 +65,7 @@ func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {
 	}
 
 	public := checkup(t, halogen.NewPanel("admin", everyone).FilesDisk("local").AllowPublicFilesDisk(), func(*config.LocalDisk) {})
-	if !slices.Equal(public, []string{"AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."}) {
+	if !slices.Equal(public, []string{"AllowPublicFilesDisk lets anyone with a link download the uploads, exports, failed import rows and actions' files."}) {
 		t.Errorf("a panel that allows a public files disk is found with %q", public)
 	}
 }

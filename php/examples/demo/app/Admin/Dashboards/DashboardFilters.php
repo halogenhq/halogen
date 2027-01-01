@@ -11,6 +11,7 @@ use Halogen\I18n\Timezone;
 final readonly class DashboardFilters implements Input
 {
     public function __construct(
+        public ?Period $period = null,
         public ?CarbonImmutable $from = null,
         public ?CarbonImmutable $to = null,
         public ?int $category_id = null,
@@ -20,13 +21,13 @@ final readonly class DashboardFilters implements Input
     public function days(): array
     {
         $to = $this->to ?? CarbonImmutable::today(Timezone::current());
-        $from = $this->from ?? $to->subDays(29);
+        $from = $this->from ?? $to->subDays(($this->period ?? Period::Month)->days() - 1);
 
         return [$from->min($to), $to];
     }
 
     public function hasDays(): bool
     {
-        return $this->from !== null || $this->to !== null;
+        return $this->period !== null || $this->from !== null || $this->to !== null;
     }
 }

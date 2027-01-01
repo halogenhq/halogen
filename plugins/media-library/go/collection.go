@@ -28,6 +28,7 @@ type MediaCollection[M any] struct {
 	reorderable bool
 	imageEditor bool
 	existing    bool
+	properties  []*MediaProperty
 }
 
 // NewMediaCollection returns the collection that collection defines.
@@ -93,6 +94,28 @@ func (c *MediaCollection[M]) ExistingMedia() *MediaCollection[M] {
 	return c
 }
 
+// Properties are the texts that the user gives each media, such as its
+// alternative text and its credit.
+func (c *MediaCollection[M]) Properties(properties ...*MediaProperty) *MediaCollection[M] {
+	c.properties = properties
+	declare(properties)
+
+	return c
+}
+
+// texts returns the texts with the languages of the panel on ctx.
+func (c *MediaCollection[M]) texts(ctx context.Context) (mediaTexts, error) {
+	if len(c.properties) == 0 {
+		return mediaTexts{}, nil
+	}
+	plugin, err := settingsOf(ctx)
+	if err != nil {
+		return mediaTexts{}, err
+	}
+
+	return mediaTexts{c.properties, plugin.contentLocales()}, nil
+}
+
 // Problems returns what keeps the collection's field from booting.
 func (c *MediaCollection[M]) Problems() []string {
 	var problems []string
@@ -106,7 +129,7 @@ func (c *MediaCollection[M]) Problems() []string {
 		problems = append(problems, fmt.Sprintf("MaxSize is %d: give it a size of at least 1 kilobyte", *c.maxSize))
 	}
 
-	return problems
+	return append(problems, problemsOf(c.properties)...)
 }
 
 func (c *MediaCollection[M]) name() string {
@@ -132,7 +155,7 @@ func (c *MediaCollection[M]) takesImages() bool {
 	return len(types) == 0 || slices.ContainsFunc(types, isImageType)
 }
 
-func (c *MediaCollection[M]) props() MediaUploadProps {
+func (c *MediaCollection[M]) props(texts mediaTexts) MediaUploadProps {
 	limit, image := c.limit(), c.takesImages()
 	props := MediaUploadProps{
 		Collection:        c.collection.Name,
@@ -141,6 +164,8 @@ func (c *MediaCollection[M]) props() MediaUploadProps {
 		Image:             image,
 		Reorderable:       c.reorderable,
 		Editable:          c.imageEditor && image,
+		Properties:        texts.props(),
+		Languages:         texts.languages(),
 		Labels:            mediaUploadLabels(limit == 1),
 	}
 	if limit > 0 {
