@@ -91,7 +91,7 @@ describe('the camera of BarcodesInput', () => {
         await element.updateComplete;
         expect(element.querySelector('video')).toBeNull();
         expect(element.querySelector('input')!.value).toBe('036000291452');
-        expect(getByRole(element, 'status').textContent).toBe('036000291452');
+        expect(getByRole(element, 'status').textContent!.trim()).toBe('036000291452');
         expect(document.activeElement).toBe(getByRole(element, 'button', { name: 'Use the camera' }));
     });
 
@@ -186,7 +186,9 @@ describe('the camera of BarcodesScan', () => {
 
         detect.mockResolvedValue([]);
         press(element);
-        await waitFor(() => expect(element.querySelector('video')).not.toBeNull());
+        await waitFor(() =>
+            expect(document.activeElement).toBe(getByRole(element, 'button', { name: 'Stop the camera' })),
+        );
         element.querySelector('dialog')!.close();
         await waitFor(() => expect(track.stop).toHaveBeenCalledTimes(2));
     });

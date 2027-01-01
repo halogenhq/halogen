@@ -92,7 +92,12 @@ class BarcodesCamera extends LitElement {
                               </button>`
                             : nothing
                     }
-                    <button type="button" class="${BUTTON} ${OUTLINE}" @click=${() => this.#send('barcodes-stop')}>
+                    <button
+                        type="button"
+                        class="${BUTTON} ${OUTLINE}"
+                        data-stop
+                        @click=${() => this.#send('barcodes-stop')}
+                    >
                         ${t('stop')}
                     </button>
                 </div>

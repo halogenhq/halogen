@@ -25,6 +25,7 @@ class BarcodesInput extends LitElement {
         error: { attribute: false },
         disabled: { attribute: false },
         _isCameraOn: { state: true },
+        _hasCameraFailed: { state: true },
         _read: { state: true },
     };
 
@@ -41,6 +42,7 @@ class BarcodesInput extends LitElement {
         this.error = undefined;
         this.disabled = false;
         this._isCameraOn = false;
+        this._hasCameraFailed = false;
         // The code that the camera read last, which a screen reader says.
         this._read = '';
     }
@@ -95,7 +97,16 @@ class BarcodesInput extends LitElement {
                       ></barcodes-camera>`
                     : nothing
             }
-            ${camera ? html`<span class="sr-only" role="status">${this._read}</span>` : nothing}
+            ${
+                camera
+                    ? html`<p
+                          role="status"
+                          class=${this._hasCameraFailed ? 'mt-2 text-sm text-destructive' : 'sr-only'}
+                      >
+                          ${this._hasCameraFailed ? camera.failed : this._read}
+                      </p>`
+                    : nothing
+            }
         `;
     }
 
@@ -105,8 +116,8 @@ class BarcodesInput extends LitElement {
             return;
         }
         this._read = '';
-        await loadCamera();
-        this._isCameraOn = true;
+        this._isCameraOn = await loadCamera();
+        this._hasCameraFailed = !this._isCameraOn;
     }
 
     // The focus goes back to the button and not to the input, where a phone would open its keyboard.
