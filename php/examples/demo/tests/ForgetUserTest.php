@@ -13,10 +13,9 @@ use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\SavedViews\SavedView;
 use Halogen\Schema\AiScope;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
-
-use function Pest\Laravel\artisan;
 
 it('erases a colleague from what the panels keep, and nobody else', function () {
     /** @var TestCase $this */
@@ -39,7 +38,7 @@ it('erases a colleague from what the panels keep, and nobody else', function () 
     ActivityLogEntry::query()->forceCreate(['user_id' => (string) $minh->id, 'panel' => 'admin', 'event' => 'updated', 'changes' => []]);
     app(AccessTokens::class)->create('admin', $minh, 'Script', Grant::make(AiScope::Read));
 
-    artisan('halogen:forget-user', ['id' => $minh->id])->assertSuccessful();
+    expect(Artisan::call('halogen:forget-user', ['id' => $minh->id]))->toBe(0);
 
     $messages = DB::table('halogen_discussion_messages')->where('context_key', (string) $post->id)->orderBy('id')->get();
     expect($messages->pluck('user_id')->all())->toBe([$linh->id, null])
@@ -47,7 +46,8 @@ it('erases a colleague from what the panels keep, and nobody else', function () 
         ->and($messages[0]->deleted_at)->toBeNull()
         ->and($messages[1]->deleted_at)->not->toBeNull()
         ->and($messages->map(fn (object $message): mixed => json_decode($message->mentions, true))->flatten()->contains($minh->id))->toBeFalse()
-        ->and(SavedView::query()->pluck('user_id')->all())->toContain($linh->id)->not->toContain($minh->id)
+        ->and(SavedView::query()->where('user_id', $linh->id)->exists())->toBeTrue()
+        ->and(SavedView::query()->where('user_id', $minh->id)->exists())->toBeFalse()
         ->and(ActivityLogEntry::query()->where('user_id', (string) $minh->id)->exists())->toBeFalse()
         ->and(DB::table('halogen_access_tokens')->where('tokenable_id', $minh->id)->exists())->toBeFalse()
         ->and($minh->fresh())->not->toBeNull()
@@ -55,6 +55,6 @@ it('erases a colleague from what the panels keep, and nobody else', function () 
 });
 
 it('erases nobody for what is no ID', function () {
-    artisan('halogen:forget-user', ['id' => 'leaver@example.com'])->assertFailed();
-    artisan('halogen:forget-user', ['id' => '1', '--panel' => 'nowhere'])->assertFailed();
+    expect(Artisan::call('halogen:forget-user', ['id' => 'leaver@example.com']))->toBe(1)
+        ->and(Artisan::call('halogen:forget-user', ['id' => '1', '--panel' => 'nowhere']))->toBe(1);
 });

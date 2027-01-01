@@ -108,9 +108,9 @@ pub trait DiscussionStore<U>: Send + Sync + 'static {
         }
     }
 
-    /// Erases the user whose key is `user`, as JSON, from the table: it empties the messages that they
-    /// wrote and the answers that they asked for, and takes them out of the mentions of the others. It returns how many rows it changed, or
-    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    /// Erases the user whose key is `user`, as JSON, from the table: it empties the messages that they wrote and the
+    /// answers that they asked for, and takes them out of the mentions of the others. It returns how many rows it
+    /// changed, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
     fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
         let _ = user;
         async { Ok(None) }
