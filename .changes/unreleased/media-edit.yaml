@@ -1,0 +1,3 @@
+kind: Changed
+body: On the Media library plugin's page, **Edit** replaces **Rename**, and `EditMedia` and `EditMediaInput` replace `RenameMedia` and `RenameInput`. A role needs the ability `EditMedia::authorize`.
+time: 2027-01-01T22:01:00+07:00
