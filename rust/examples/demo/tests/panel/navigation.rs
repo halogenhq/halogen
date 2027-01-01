@@ -71,6 +71,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
                 [
                     "Staff",
                     "Backups",
+                    "Documents",
                     "Website",
                     "Health",
                     "Operations",
@@ -115,16 +116,17 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .equals("panel.navigation.0.items.2.activePattern", "/admin/forge/posts/create")
         .missing("panel.navigation.0.items.2.openUrlInNewTab")
         .equals("panel.navigation.3.items.1.url", "/admin/forge/backups")
-        .equals("panel.navigation.3.items.2.url", "/admin/forge/website")
-        .equals("panel.navigation.3.items.2.icon", "globe")
-        .equals("panel.navigation.3.items.3.url", "/admin/forge/health")
-        .equals("panel.navigation.3.items.4.url", "/admin/forge/operations")
-        .equals("panel.navigation.3.items.4.icon", "server-cog")
-        .equals("panel.navigation.3.items.5.url", "https://analytics.google.com/")
-        .equals("panel.navigation.3.items.5.icon", "chart-line")
-        .equals("panel.navigation.3.items.5.openUrlInNewTab", true)
-        .equals("panel.navigation.3.items.6.url", "/admin/forge/activity")
-        .equals("panel.navigation.3.items.6.icon", "activity");
+        .equals("panel.navigation.3.items.2.url", "/admin/forge/generated-documents")
+        .equals("panel.navigation.3.items.3.url", "/admin/forge/website")
+        .equals("panel.navigation.3.items.3.icon", "globe")
+        .equals("panel.navigation.3.items.4.url", "/admin/forge/health")
+        .equals("panel.navigation.3.items.5.url", "/admin/forge/operations")
+        .equals("panel.navigation.3.items.5.icon", "server-cog")
+        .equals("panel.navigation.3.items.6.url", "https://analytics.google.com/")
+        .equals("panel.navigation.3.items.6.icon", "chart-line")
+        .equals("panel.navigation.3.items.6.openUrlInNewTab", true)
+        .equals("panel.navigation.3.items.7.url", "/admin/forge/activity")
+        .equals("panel.navigation.3.items.7.icon", "activity");
     Ok(())
 }
 

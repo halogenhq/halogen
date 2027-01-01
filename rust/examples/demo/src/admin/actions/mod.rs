@@ -42,7 +42,7 @@ pub use change_role::{ChangeRole, ChangeRoleInput};
 pub use clear_my_drafts::ClearMyDrafts;
 pub use copy_category::{CopyCategoryInput, CopyCategoryToSelected};
 pub use download_all_fee_statements::DownloadAllFeeStatements;
-pub use download_fee_statement::DownloadFeeStatement;
+pub use download_fee_statement::{DownloadFeeStatement, access as fee_access};
 pub use download_fee_statements::DownloadFeeStatements;
 pub use email_selected_subscribers::{EmailSelectedSubscribers, EmailSubscribersInput};
 pub use feature::Feature;

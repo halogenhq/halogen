@@ -496,7 +496,7 @@ An action without a record runs in no transaction, so open one yourself if it wr
 
 A call to a payment provider or carrier can take seconds. Inside a transaction, the record stays locked all that time, and a rollback can't undo what the service did.
 
-:rust[Use `without_database_transactions` to run the handler outside a transaction:]:go[Use `WithoutDatabaseTransactions` to run the handler outside a transaction:]:php[Leave the call to a [queued job](https://laravel.com/docs/queues) that starts after the transaction:]
+:rust[Use `without_database_transactions` to run the handler outside a transaction:]:go[Use `WithoutDatabaseTransactions` to run the handler outside a transaction:]:php[Use `withoutDatabaseTransactions` to run the handler outside a transaction:]
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/call-a-service]{meta='title="src/admin/actions/book_pickup.rs"'}
 
@@ -505,7 +505,9 @@ A call to a payment provider or carrier can take seconds. Inside a transaction, 
 ::include[../../php/examples/shop/docs/app/Actions/BookPickup.php#actions/index/call-a-service]{meta='title="app/Admin/Actions/BookPickup.php"'}
 
 :::php
-`afterCommit` holds the job back until the order is saved. If the handler throws, the job never starts.
+The record isn't locked, before or while the handler runs. If several writes belong together, wrap those in `DB::transaction`.
+
+You can't use this method with [atomic bulk actions](bulk-actions.md), form actions, resource actions without a record or the built-in actions.
 :::
 
 :::rust
@@ -562,7 +564,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Shortcut | `key_bindings` | `KeyBindings` | `keyBindings` | Run the action from the keyboard. |
 | Visibility | `visible_with`, `disabled_with` | `VisibleFunc`, `DisabledFunc` | `visibleUsing`, `disabledUsing` | Hide or disable the action. |
 | Denials | `authorization_tooltip`, `authorization_notification`, `authorization_message` | `AuthorizationTooltip`, `AuthorizationNotification`, `AuthorizationMessage` | `authorizationTooltip`, `authorizationNotification`, `authorizationMessage` | Explain why the user may not run it. |
-| Transactions | `without_database_transactions` | `WithoutDatabaseTransactions` | | Run the handler outside a transaction. |
+| Transactions | `without_database_transactions` | `WithoutDatabaseTransactions` | `withoutDatabaseTransactions` | Run the handler outside a transaction. |
 | ID | `#[action(id = "...")]` | `Name` | `name` | Keep the action's address when you rename the type. |
 | Adding | `add`, `add_with`, `add_resource_action` | `NewRecordAction`, `NewResourceAction`, `NewPageAction`, `NewPanelAction` | `using` | List an action in one place. |
 | Panel | `in_panel` |  | | List actions for one panel only. |
