@@ -53,6 +53,14 @@ final class BootTest extends TestCase
         }
     }
 
+    public function test_a_page_that_searches_the_texts_boots(): void
+    {
+        $this->expectNotToPerformAssertions();
+        $texts = [MediaProperty::alternativeText()->translatable(), MediaProperty::credit()];
+        $this->boot(Panel::make('one')->renderer(React::class)->accessFor('open-admin')->contentLocale('en', 'English')->contentLocale('vi', 'Vietnamese')->plugins([MediaLibrary::make()->properties($texts)]));
+        $this->assertPanelBoots('one');
+    }
+
     public function test_the_panel_allows_the_addresses_of_spaties_disks_beside_the_hosts(): void
     {
         foreach (['photos', 'thumbs', 'scans'] as $disk) {

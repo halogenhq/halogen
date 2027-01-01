@@ -27,6 +27,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use Illuminate\Support\Str;
 use Inertia\LiveProp;
 use LogicException;
 use ReflectionMethod;
@@ -253,10 +254,12 @@ final readonly class TableProblems
         if ($column instanceof RelatedColumn) {
             $this->check->columns->reach($at, $holder, new ($column->model()));
         }
+        // A search may look in one text of a JSON column, at Laravel's path to it.
+        $name = $isSearched ? Str::before($column->name(), '->') : $column->name();
         $column instanceof RelatedColumn && $isSearched
-            ? $this->check->columns->relatedColumn($at, $holder, $column->name(), [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date])
-            : $this->check->columns->column($at, $holder, $column->name(), ValueKind::cases());
-        if (in_array($column->name(), $holder->getHidden(), true)) {
+            ? $this->check->columns->relatedColumn($at, $holder, $name, $name === $column->name() ? [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date] : ValueKind::cases())
+            : $this->check->columns->column($at, $holder, $name, ValueKind::cases());
+        if (in_array($name, $holder->getHidden(), true)) {
             $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
         }
     }
