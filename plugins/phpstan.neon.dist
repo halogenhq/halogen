@@ -19,6 +19,8 @@ parameters:
         - redirects/php/tests
         - settings/php/src
         - settings/php/tests
+        - signature/php/src
+        - signature/php/tests
         - tags/php/src
         - tags/php/tests
         - translatable/php/src

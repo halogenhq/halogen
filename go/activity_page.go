@@ -380,7 +380,7 @@ func (p *panel) activityListing(ctx context.Context, recordKey string) (*activit
 	bound, err := table.New(
 		table.NewTextColumn(&row.Label).Label(tr("column.event")).CardTitle(),
 		table.NewTextColumn(&row.Record).Label(tr("column.record")).Description(&row.RecordKind).Searchable().CardDescription(),
-		table.NewTextColumn(&row.Actor).Label(tr("column.actor")).CardMeta(),
+		table.NewTextColumn(&row.Actor).Label(tr("column.actor")).Wrap().CardMeta(),
 		table.NewTextColumn(&row.CreatedAt).Label(tr("column.time")).Since().CardMeta(),
 	).Filters(filters...).SearchPlaceholder(tr("search")).EmptyStateHeading(tr("empty")).Paginated(25, 50, 100).BindTable(probe, "")
 

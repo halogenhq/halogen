@@ -107,6 +107,8 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | version | What a write carries to detect a stale record | revision, lock |
 | join row | The row linking two records in a many-to-many relation | pivot, pivot row, link |
 | related value | A field value stored outside the record and saved in its transaction. It can hold links, a repeater's records, a layout's related record, join rows or a plugin's rows | relation field, virtual field, extra input |
+| signature | What the Signature plugin keeps of a record: a picture, drawn or typed, with the signer's name, the statement and the time. It doesn't prove who signed | digital signature, e-signature, autograph |
+| signer | The person who signs, by the name that they typed. The user who is signed in on the device collects the signature | signatory, signee |
 | origin | Where a write came from, such as a panel page, an MCP client, the HTTP API or the assistant | source, channel, client |
 
 ### Secrets
@@ -237,7 +239,8 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Time of day | `TextColumn::time` and `TextEntry::time` accept `civil::Time`. `time_style` controls precision | `Time` and `TimeStyle` on a text column or entry over a string for a clock reading |
 | Chart groups from column values | `Partition::of` takes a boolean or a column with options | `widgets.NewValuesPartition` takes a boolean or a column with `Options` or `EnumOptions` |
 | Card image | `ImageColumn::card_image()` | `CardImage()` |
-| File viewer | The dialog that shows a stored image, PDF, audio or video over the page. `openable()` turns it on for a `FileUpload`, an `ImageEntry` or an `ImageColumn`, and a `FileEntry` always has it. A file's `viewer` on the wire comes from its first bytes. Not a preview, which is a write's or the docs' | `Openable()` and `entries.NewFileEntry` |
+| Kept file | What a run made that the panel stores for a while: an openable action's, a relation manager's and a queued one's. `downloads()` alone elsewhere streams through a one-time link | The same |
+| File viewer | The dialog that shows a stored image, PDF, audio or video over the page. `openable()` turns it on for a `FileUpload`, an `ImageEntry`, an `ImageColumn` or the file that an action answers with, and a `FileEntry` always has it. A file's `viewer` on the wire comes from its first bytes. Not a preview, which is a write's or the docs' | `Openable()` and `entries.NewFileEntry` |
 | Icon counts | `IconColumn::summarize` takes `Count::new().icons()`. `Count::icons` splits the count by boolean value or the column's named icons | `Summarize(table.NewCount().Icons())`. The column's own `Icons` maps values to drawings |
 | Progress bar | `ProgressColumn` and `ProgressEntry` over a number, a `count` or a `sum`. `max` takes the column that fills the bar, `max_value` a number and `max_with` a closure. `Stat::target` is the same bar toward a goal or a limit | `table.NewProgressColumn`, `NewCountProgressColumn` and `NewSumProgressColumn`, with `Max`, `MaxValue` and `MaxFunc`. The entries follow. `Stat.Target` |
 | Progress colors | `thresholds` takes a share of the maximum in percent and its color. `lower_is_better()` is the preset for a bar that is bad when full. `descending` stays the sort's word | `Thresholds(table.ProgressThreshold(50, schema.ColorWarning))` and `LowerIsBetter()` |

@@ -87,6 +87,41 @@ func TestAPublicFilesDiskStopsTheBootWithoutItsOptIn(t *testing.T) {
 	}
 }
 
+func TestAnActionsKeptFileStopsTheBootOnALocalDiskWithoutAMount(t *testing.T) {
+	filesystems := config.Filesystems{Default: "local", Disks: map[string]config.Disk{
+		"local":   config.LocalDisk{Root: "storage/app/private"},
+		"mounted": config.LocalDisk{Root: "storage/app/private", Mount: "/storage/private"},
+		"s3":      config.S3Disk{Bucket: "forge"},
+		"moving":  config.ReadThroughDisk{Primary: "local", Fallback: "s3"},
+		"itself":  config.ReadThroughDisk{Primary: "itself", Fallback: "itself"},
+	}}
+	problems := func(disk string, action *bind.Action) []error {
+		panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).FilesDisk(disk).engine
+		r := &resource{}
+		r.resolved.actions.bound[0] = []bind.ActionItem{{Group: &bind.ActionGroup{Items: []bind.ActionItem{{Action: action}}}}}
+		panel.resources = append(panel.resources, r)
+
+		return panel.filesDiskProblems(filesystems)
+	}
+	label := schema.Action{Name: "print-label"}
+	kept := &bind.Action{Schema: label, Downloads: true, Openable: true}
+
+	for disk, refused := range map[string]bool{"local": true, "mounted": false, "s3": false, "moving": true, "itself": false} {
+		found := problems(disk, kept)
+		if refused != (len(found) == 1 && strings.Contains(found[0].Error(), "no link opens the file of the print-label action")) || !refused && len(found) != 0 {
+			t.Errorf("the problems of the %s disk are %v", disk, found)
+		}
+	}
+	for _, action := range []*bind.Action{{Schema: label}, {Schema: label, Downloads: true}} {
+		if found := problems("local", action); len(found) != 0 {
+			t.Errorf("an action whose file the panel doesn't keep fails the boot: %v", found)
+		}
+	}
+	if found := problems("local", &bind.Action{Schema: label, Footers: []*bind.Action{kept}}); len(found) != 1 {
+		t.Errorf("the problems of an action in a modal's footer are %v", found)
+	}
+}
+
 func TestAPanicInADisksReadIsTheListsError(t *testing.T) {
 	r := &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), resolved: resolution{routeKey: "id"}}
 	r.resolved.list.Images = []bind.ImageColumn{{Name: "cover", Storage: files.Storage{Disk: "public"}}}

@@ -16,7 +16,7 @@ use RuntimeException;
 use Symfony\Component\Uid\Ulid;
 
 /**
- * The files of queued exports and imports, which their users alone may read.
+ * The files of queued exports, of imports and of actions' runs, which their users alone may read.
  *
  * @internal
  */
@@ -28,7 +28,7 @@ final readonly class TransferFiles
     {
         $this->storage = new FileStorage($disk ?? $panel->filesDisk);
         if ($this->storage->isPublic() && ! $panel->security->allowsPublicFilesDisk) {
-            throw new LogicException("The disk [{$this->storage->name()}] is public, and an export or an import keeps its files where nobody else reads them.");
+            throw new LogicException("The disk [{$this->storage->name()}] is public, and an export, an import or an action keeps its files where nobody else reads them.");
         }
     }
 
@@ -61,11 +61,25 @@ final readonly class TransferFiles
     public static function refuseExpired(PanelDefinition $panel, string $id): void
     {
         abort_unless(Str::isUlid($id), 404);
-        abort_if(
-            Ulid::fromString($id)->getDateTime() < Date::now()->subDays($panel->exportsRetention),
-            410,
-            Catalog::current()->message('exports.expired', ['days' => $panel->exportsRetention]),
-        );
+        abort_if(self::isExpired($panel, $id), 410, self::expired($panel));
+    }
+
+    public static function isExpired(PanelDefinition $panel, string $id): bool
+    {
+        return Ulid::fromString($id)->getDateTime() < Date::now()->subDays($panel->exportsRetention);
+    }
+
+    public static function expired(PanelDefinition $panel): string
+    {
+        return Catalog::current()->message('exports.expired', ['days' => $panel->exportsRetention]);
+    }
+
+    /** Whether the panel's own disk holds files of it, which actions leave there without a declaration that names the disk. */
+    public static function hasAny(PanelDefinition $panel): bool
+    {
+        $storage = new FileStorage($panel->filesDisk);
+
+        return $storage->problem() === null && $storage->disk()->directoryExists(Origin::directoryOf($panel->id));
     }
 
     /** @return int How many files of the panel it deleted. */
@@ -75,7 +89,7 @@ final readonly class TransferFiles
         $files = (new FileStorage($disk))->disk();
         $stale = array_filter($files->allFiles(Origin::directoryOf($panel->id)), fn (string $path): bool => $files->lastModified($path) <= $oldest);
         if (! $files->delete(array_values($stale))) {
-            throw new RuntimeException("The disk [{$disk}] kept files of exports and imports that are past their time.");
+            throw new RuntimeException("The disk [{$disk}] kept files of exports, imports and actions that are past their time.");
         }
 
         return count($stale);

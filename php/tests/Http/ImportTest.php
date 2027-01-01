@@ -566,7 +566,7 @@ it('keeps the files of exports and imports on a public disk that the panel allow
     expect(Storage::disk('public')->allFiles())->not->toBe([])->and(Storage::disk('local')->allFiles())->toBe([]);
 
     Artisan::call('halogen:doctor', ['--json' => true]);
-    $advice = '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.';
+    $advice = "`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports, failed import rows and actions' files.";
     /** @var array{panels: list<array{id: string, findings: list<string>}>} $report */
     $report = json_decode(Artisan::output(), true);
     $findings = array_column($report['panels'], 'findings', 'id');

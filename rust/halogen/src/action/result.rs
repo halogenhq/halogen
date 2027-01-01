@@ -2,8 +2,10 @@ use laravel::http::Download;
 use serde_json::{Map, Value};
 
 use super::ActionName;
+use super::files::{KeptFile, RanAt};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
+use crate::schema::props::FileDetails;
 use crate::{Notification, NotificationAction, Panel, PanelId, PanelUser, schema};
 
 /// What a run of an action leads to: the toast it shows, and the page it goes to, or the file it
@@ -32,6 +34,9 @@ pub struct ActionResult {
     pub(crate) notification: Option<Notification>,
     pub(super) redirect: Option<Redirect>,
     download: Option<Download>,
+    is_openable: bool,
+    // The download, once the panel keeps it, for the page that the run goes back to.
+    file: Option<FileDetails>,
     pending_download: Option<Map<String, Value>>,
     pending_queue: Option<PendingQueue>,
     partial: Option<Partial>,
@@ -121,6 +126,8 @@ impl ActionResult {
             notification: None,
             redirect: None,
             download: None,
+            is_openable: false,
+            file: None,
             pending_download: None,
             pending_queue: None,
             partial: None,
@@ -186,9 +193,10 @@ impl ActionResult {
 
     /// Answers with `download`, a file that the browser saves while the page stays, such as a
     /// statement that `laravel::http::Download::stream` writes as it sends it. Only an action whose
-    /// definition [`downloads`](super::ActionDefinition::downloads) may answer with one: the panel
-    /// fails the run of any other with a `500`. A download shows no toast. A run that finds nothing to
-    /// put in its file answers with a toast instead.
+    /// definition [`downloads`](super::ActionDefinition::downloads), or is
+    /// [`openable`](super::ActionDefinition::openable), may answer with one: the panel fails the run of
+    /// any other with a `500`. A download shows no toast. A run that finds nothing to put in its file
+    /// answers with a toast instead.
     pub fn download(download: Download) -> Self {
         Self {
             download: Some(download),
@@ -199,6 +207,10 @@ impl ActionResult {
     pub(crate) fn or_notify(mut self, notification: impl FnOnce() -> Notification) -> Self {
         self.notification.get_or_insert_with(notification);
         self
+    }
+
+    pub(crate) fn has_file(&self) -> bool {
+        self.file.is_some()
     }
 
     pub(crate) fn with_toast_action(mut self, action: NotificationAction, panel: &dyn Translate) -> Self {
@@ -315,6 +327,42 @@ impl ActionResult {
         self.download.take()
     }
 
+    // The answer of an action whose definition says whether it `downloads`, and whether its file opens over the page.
+    pub(super) fn declared(mut self, downloads: bool, is_openable: bool) -> laravel::Result<Self> {
+        if self.download.is_some() && !downloads {
+            return Err(undeclared_download());
+        }
+        self.is_openable = is_openable;
+        Ok(self)
+    }
+
+    // Keeps the run's file, if it made one.
+    pub(super) async fn keep<U: PanelUser>(
+        &mut self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        ran_at: (RanAt, &str),
+    ) -> laravel::Result<Option<KeptFile>> {
+        let is_openable = self.is_openable;
+        match self.take_download() {
+            Some(download) => Ok(Some(KeptFile::store(panel, user, ran_at, download, is_openable).await?)),
+            None => Ok(None),
+        }
+    }
+
+    // As `keep`, for the page that the run goes back to, which opens the file or downloads it.
+    pub(crate) async fn with_file<U: PanelUser>(
+        mut self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        ran_at: (RanAt, &str),
+    ) -> laravel::Result<Self> {
+        if let Some(file) = self.keep(panel, user, ran_at).await? {
+            self.file = Some(file.details(panel).await?);
+        }
+        Ok(self)
+    }
+
     // What a download's link answers: the file, or the page it came from, with the toast that says why there is none.
     pub(crate) fn respond_file(mut self, panel: &dyn Translate) -> laravel::Result<laravel::http::Response> {
         use laravel::http::IntoResponse;
@@ -350,9 +398,7 @@ impl ActionResult {
         use laravel::http::{IntoResponse, Redirect as To};
 
         if self.download.is_some() {
-            return Err(laravel::Error::msg(
-                "the action answered with a download: declare `downloads()` in its definition",
-            ));
+            return Err(undeclared_download());
         }
         self.data_value()?;
         let notification = self.toast(panel);
@@ -363,6 +409,9 @@ impl ActionResult {
         };
         if let Some(notification) = notification {
             notification.send()?;
+        }
+        if let Some(file) = self.file {
+            laravel::inertia::flash("file", file)?;
         }
         Ok(match redirect {
             None => To::back().into_response(),
@@ -418,6 +467,10 @@ impl<U: PanelUser, I: PanelId> Translate for Panel<U, I> {
     fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String {
         AnyPanel::trans(self, key, replacements)
     }
+}
+
+fn undeclared_download() -> laravel::Error {
+    laravel::Error::msg("the action answered with a download: declare `downloads()` in its definition")
 }
 
 fn allowed_url(url: String) -> laravel::Result<String> {

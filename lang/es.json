@@ -788,7 +788,7 @@
     "feature flags": "feature flags",
     "Field": "Campo",
     "File": "Archivo",
-    "Files are kept for :days days. Run it again for a new one.": "Los archivos se conservan :days días. Repite la exportación para obtener uno nuevo.",
+    "Files are kept for :days days. Run it again for a new one.": "Los archivos se conservan :days días. Vuelve a ejecutarlo para obtener uno nuevo.",
     "Files found: :count": "Archivos encontrados: :count",
     "Files weren't deleted": "No se eliminaron los archivos",
     "Filter :heading": "Filtrar :heading",

@@ -788,7 +788,7 @@
     "feature flags": "indicateurs de fonctionnalité",
     "Field": "Champ",
     "File": "Fichier",
-    "Files are kept for :days days. Run it again for a new one.": "Les fichiers sont conservés pendant :days jours. Relancez l’exportation pour en obtenir un autre.",
+    "Files are kept for :days days. Run it again for a new one.": "Les fichiers sont conservés pendant :days jours. Recommencez pour en obtenir un autre.",
     "Files found: :count": "Fichiers trouvés : :count",
     "Files weren't deleted": "Fichiers non supprimés",
     "Filter :heading": "Filtrer :heading",

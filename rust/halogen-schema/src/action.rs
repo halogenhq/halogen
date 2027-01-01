@@ -71,7 +71,8 @@ pub struct Action {
     #[serde(default, skip_serializing_if = "is_false")]
     pub mark_as_unread: bool,
     /// The endpoint that a notification's action posts to, which runs a record action there under its
-    /// authorization and rate limit, instead of opening a URL.
+    /// authorization and rate limit, or fetches the file that a queued run made, instead of opening a
+    /// URL.
     pub run_url: Option<String>,
     /// Whether a notification's action closes the toast once the user picks it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -127,6 +128,12 @@ pub struct Action {
     /// and the shared `queuedRuns` prop reports its progress until a notification sums it up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
+    /// Whether a run answers with a file. It stays on the server.
+    #[serde(skip)]
+    pub downloads: bool,
+    /// Whether that file opens over the page. It stays on the server.
+    #[serde(skip)]
+    pub openable: bool,
     /// The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
     /// takes them: `mod+s`, or `p mod+shift+p`.
     #[serde(

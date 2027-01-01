@@ -998,16 +998,6 @@ func (m *relationManager) boot(related *resource) error {
 		return err
 	}
 	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem(), m.addJoinRow(&inner)}, m.joinColumnProblems(inner.resolved.list.JoinRows)...)
-	for _, placed := range inner.resolved.actions.bound {
-		for _, action := range bind.Actions(placed) {
-			for _, action := range append([]*bind.Action{action}, action.Footers...) {
-				// A download's one-time link is a route of the resource's own.
-				if action.Downloads {
-					problems = append(problems, fmt.Errorf("its %s action downloads a file, which a relation manager's can't: run it from the related resource's own pages", action.Schema.Name))
-				}
-			}
-		}
-	}
 	if err := errors.Join(problems...); err != nil {
 		return err
 	}

@@ -748,7 +748,7 @@
     "feature flags": "Feature-Flags",
     "Field": "Feld",
     "File": "Datei",
-    "Files are kept for :days days. Run it again for a new one.": "Dateien werden :days Tage lang aufbewahrt. Starten Sie den Export erneut, um eine neue zu erhalten.",
+    "Files are kept for :days days. Run it again for a new one.": "Dateien werden :days Tage lang aufbewahrt. Führen Sie die Aktion erneut aus, um eine neue zu erhalten.",
     "Files found: :count": "Gefundene Dateien: :count",
     "Files weren't deleted": "Dateien wurden nicht gelöscht",
     "Filter :heading": ":heading filtern",
