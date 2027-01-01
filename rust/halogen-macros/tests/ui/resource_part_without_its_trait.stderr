@@ -18,26 +18,12 @@ help: the trait `CustomWidget` is not implemented for `Parts`
 16 | pub struct Parts;
    | ^^^^^^^^^^^^^^^^
    = note: use a built-in content, such as `StatsOverviewWidget` or `ChartWidget`, or implement `halogen::widgets::CustomWidget` for `Parts`, the props of your component
-help: the following other types implement trait `WidgetContent`
-  --> $WORKSPACE/halogen/src/widgets/calendar.rs
-   |
-   | impl<R: ModelResource> WidgetContent for CalendarWidget<R> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CalendarWidget<R>`
-   |
-  ::: $WORKSPACE/halogen/src/widgets/chart.rs
-   |
-   | impl WidgetContent for ChartWidget {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `ChartWidget`
-   |
-  ::: $WORKSPACE/halogen/src/widgets/stats.rs
-   |
-   | impl WidgetContent for StatsOverviewWidget {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `StatsOverviewWidget`
-   |
-  ::: $WORKSPACE/halogen/src/widgets/table.rs
-   |
-   | impl<R: ModelResource> WidgetContent for TableWidget<R> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `TableWidget<R>`
+   = help: the following other types implement trait `WidgetContent`:
+             CalendarWidget<R>
+             ChartWidget
+             PlannerWidget<R>
+             StatsOverviewWidget
+             TableWidget<R>
    = note: required for `Parts` to implement `WidgetContent`
 note: required by a bound in `halogen::widgets::Widget::Content`
   --> $WORKSPACE/halogen/src/widgets/widget.rs
