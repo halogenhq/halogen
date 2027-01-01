@@ -13,7 +13,7 @@ This page builds Stock alerts. It counts the products that are running low, show
 
 ## Creating the plugin
 
-This command writes a plugin into your application:rust[ and adds it to your panel]:
+This command writes a plugin into your application:rust[ and adds it to your panel]:go[ and adds it to your panel]:
 
 :::rust
 ```shell
@@ -34,14 +34,6 @@ php artisan make:halogen-plugin StockAlerts --element
 :::
 
 With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer, in React, Vue or Svelte.
-
-:::go
-Then add the plugin to the panel yourself, with the line that the command prints:
-
-```text
-.Plugins(plugins.StockAlerts{})
-```
-:::
 
 :::php
 Then add the plugin to the panel yourself, with the line that the command prints:
@@ -324,6 +316,22 @@ If your plugin shows records of a resource that it didn't write, don't query the
 `UserRecords::of` takes the class of a resource and a user. It follows the policy of the resource, and only returns records of the open tenant.
 :::
 
+### Changing records as the user
+
+To change a record for the user, read it first and pass its version to :rust[`update`]:go[`Update`]:php[`update`]:
+
+::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/write-records]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+
+::include[../../go/examples/shop/docs/extending/build-a-plugin/writing/stock_alerts.go#extending/build-a-plugin/write-records]{meta='title="admin/plugins/stock_alerts.go"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Writing/ArchiveProduct.php#extending/build-a-plugin/write-records]{meta='title="app/Admin/ArchiveProduct.php"'}
+
+This does what a save on the edit page does. The policy decides, the form's rules check the values, the [hooks](../resources/lifecycle-hooks.md) run and the [activity log](../resources/activity-log.md) names the user. Give only the fields that you change, by their names in the form. The others stay as they are.
+
+If somebody saved the record after you read it, the update is refused:rust[ with `ResourceError::Stale`]:go[ with a `*halogen.StaleRecordError`]:php[ with a `ConflictHttpException`]. Without a version, it replaces what they wrote.
+
+:rust[`create` and `delete`]:go[`Create` and `Delete`]:php[`create` and `delete`] work the same way, and :rust[`run`]:go[`Run`]:php[`run`] runs one of the resource's actions. To find out whether a call would be allowed without changing anything, use :rust[`check_create`, `check_update`, `check_delete` or `check_run`]:go[`CheckCreate`, `CheckUpdate`, `CheckDelete` or `CheckRun`]:php[`checkCreate`, `checkUpdate`, `checkDelete` or `checkRun`]. Show your button only if the answer is yes. These calls can't upload a file, and can't run an action that asks for a password.
+
 ## Adding settings
 
 Some settings belong to the application and not to one panel, such as the number of units at which stock is low. Read those from the environment:
@@ -366,6 +374,43 @@ If your plugin adds another plugin only when a setting is on, always add the oth
 This is an ordinary [Laravel package](https://laravel.com/docs/packages). `mergeConfigFrom` gives the application your settings, and the application may change them in a file of the same name. Laravel finds the provider by itself if `composer.json` names it. The [command that writes a package](publish-a-plugin.md#creating-the-package) does this for you.
 :::
 
+### Deleting old rows
+
+If your plugin writes a row each time something happens, its table grows until somebody deletes the old ones. Delete them in the panel's [cleanup](../production/queues-and-files.md#schedule-halogenprune) using the :rust[`on_prune`]:go[`OnPrune`]:php[`onPrune`] method. Say that Stock alerts keeps a row for each email that it sent:
+
+::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/on-prune]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+
+::include[../../go/examples/shop/docs/extending/build-a-plugin/pruning/stock_alerts.go#extending/build-a-plugin/on-prune]{meta='title="admin/plugins/stock_alerts.go"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Pruning/StockAlerts.php#extending/build-a-plugin/on-prune]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
+
+The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". :go[The panel's own hourly cleanup runs the function too. ]If the function fails, the command reports the error and goes on with the rest.
+
+The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
+
+### Calling an address that a user typed
+
+If an admin may type the address of another service in your settings, such as where to send a notice, check that it is on the public internet. Otherwise a typed address could reach a server inside your own network. Check it when the admin saves it, and again before each request:
+
+::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/typed-address]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+
+::include[../../go/examples/shop/docs/extending/build-a-plugin/calling/stock_alerts.go#extending/build-a-plugin/typed-address]{meta='title="admin/plugins/stock_alerts.go"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Calling/LowStockNotice.php#extending/build-a-plugin/typed-address]{meta='title="app/Admin/Plugins/LowStockNotice.php"'}
+
+:rust[`public_network::check` returns an `AddressError`]:go[`publicnetwork.Check` returns an error]:php[`PublicNetwork::check` throws an `AddressRefused`] that tells you what is wrong, so that you can show it below the field:
+
+| :rust[Error]:go[Error]:php[Its `problem`] | The address |
+|---|---|
+| :rust[`NotUrl`]:go[`ErrNotURL`]:php[`AddressProblem::NotUrl`] | Isn't a URL with a host. |
+| :rust[`NotHttps`]:go[`ErrNotHTTPS`]:php[`AddressProblem::NotHttps`] | Doesn't start with `https`. |
+| :rust[`NotPublic`]:go[`ErrNotPublic`]:php[`AddressProblem::NotPublic`] | Is a private, local or reserved IP address, or writes its host as a number. |
+| :rust[`UserInfo`]:go[`ErrUserInfo`]:php[`AddressProblem::UserInfo`] | Holds a user name or a password. |
+
+:rust[`public_network::transport` prepares Laravel's HTTP client for the request.]:go[`publicnetwork.Transport` makes the connections. Keep it in a variable, so that your requests share them.]:php[`PublicNetwork::options` prepares Laravel's HTTP client for the request.] It looks up the host, refuses it if one of its addresses isn't public, and connects to the address that it looked up. It uses no proxy, and the answer to a redirect is the redirect itself:go[ because of `NoRedirect`].
+
+For a service inside your network, let the application name its host. :rust[Both functions take the list of allowed hosts as their last argument.]:go[Both functions take the allowed hosts as their last arguments.]:php[Both methods take the list of allowed hosts as their last argument.] An allowed host may be private and may use `http`.
+
 ### Checking the settings at startup
 
 :rust[The `boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]:go[The `Boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]:php[A function that you pass to `onBoot` runs when the application starts. Throw an exception to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]
@@ -388,17 +433,17 @@ The :rust[`AnyPanel`]:go[`PanelInfo`]:php[`PanelInfo`] value describes the finis
 
 | To read | Rust | Go | PHP |
 |---|---|---|---|
-| Its name and address | `id`, `path`, `domain` | `ID`, `Path`, `Domain`, `BrandName` | `id`, `path` |
+| Its name and address | `id`, `path`, `domain` | `ID`, `Path`, `Domain`, `BrandName` | `id`, `path`, `domain` |
 | What draws it | `renderer` | `Renderer` | |
 | Who logs in | | | `guard` |
-| Its languages | `locale`, `locales` | `Locale`, `Locales` | |
+| Its languages | `locale`, `locales` | `Locale`, `Locales` | `locale`, `locales` |
 | Its tenants | `has_tenancy`, `tenant_model` | `HasTenancy`, `TenantModel` | `tenant` |
 | Its resources | `resources`, `has_resource` | `Resources`, `HasResource` | `resources` |
 | Its pages | | | `pages` |
 | Its plugins | `plugin_ids`, `has_plugin` | `Plugins`, `HasPlugin` | |
 
 :::php
-`tenant` is the class of the tenant's model, or `null`. `resources` and `pages` are lists of classes.
+`domain` is `null` for a panel that answers on every host. `tenant` is the class of the tenant's model, or `null`. `resources` and `pages` are lists of classes.
 :::
 
 :::go
@@ -689,6 +734,8 @@ If an action of your plugin changes your own tables, the activity log can't see 
 If an action of your plugin changes your own tables, the activity log can't see it. Report the change with `$this->changed(ActionChange::make(..))`, which takes a name, a label and the values before and after. This only works while the action runs on a record. [Activity Log](../resources/activity-log.md#record-an-actions-own-changes) has an example.
 :::
 
+To follow the actions that run in the background, listen for `QueuedActionStarted` and `QueuedActionEnded`. Both hold the [run's ID, its tenant and its user](../reference/events.md#queued-action-events). :rust[The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.]:go[The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.]:php[The jobs themselves are classes of the `Halogen\Runs` namespace, so a list of the application's jobs can leave them out.]
+
 If an action calls another service, :rust[use `without_database_transactions` on its definition]:go[use `WithoutDatabaseTransactions` on its definition]:php[leave the call to a queued job that starts after the action]. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
 
 ## Testing the plugin [#test-the-plugin]
@@ -734,6 +781,7 @@ These belong to the plugin:
 | Services | `providers` | `Install` | A service provider | Register migrations, listeners and commands. |
 | Startup | `boot` | `Boot` | `Panel::onBoot` | Stop the application if something is wrong. |
 | Own settings | `boot` | `CheckSettings` | `Panel::onBoot` | Check the values that the panel set. |
+| Old rows | `Panel::on_prune` | `OnPrune` | `Panel::onPrune` | Delete them when the panel cleans up. |
 | Release | `VERSION` | | | Tell `halogen:doctor` the version. |
 | Schemas | `MANIFEST_DIR` | An argument of the test | An argument of the test | Say where the JSON Schemas are, for the test. |
 
@@ -747,7 +795,8 @@ These help you write one:
 | Lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add columns, filters and actions to other resources. |
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
-| Records | `AnyPanel::records` | `Records` | `UserRecords::of` | Read records as the user, with the resource's policy. |
+| Records | `AnyPanel::records` | `Records` | `UserRecords::of` | Read and change records as the user, with the resource's policy. |
+| Typed address | `public_network` | `publicnetwork` | `PublicNetwork` | Call an address that a user typed, on the public internet alone. |
 | Current plugin | `halogen::plugin`, `halogen::plugin_now` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | `CurrentPanel` | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
 | Files | `AssetModule::embedded` | `NewEmbeddedAssetModule` | `AssetModule::embedded` | Load JavaScript from the plugin. |

@@ -59,6 +59,8 @@ php artisan queue:restart
 
 :rust[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:go[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:php[A queued export is put together in the worker's temporary directory, which `sys_temp_dir` in your `php.ini` names. Make sure it has room.]
 
+To see your queues and failed jobs in the panel, and to retry a job there, use the [Operations plugin](https://halogenhq.dev/plugins/operations).
+
 A job checks access again when it runs. If somebody loses their access after they start a [queued action](../actions/queued-actions.md), the job skips the records they may not change any more.
 
 ## Preparing for imports
@@ -224,6 +226,8 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Codes and tokens of apps that [log in with OAuth](../ai-and-api/oauth.md) | A day after they expire or are revoked. |
 | Discussions | When their record doesn't exist any more. |
 :::
+
+A [plugin may add its own rows](../plugins/build-a-plugin.md#deleting-old-rows), which your application may do too. For a table of yours, call :rust[`on_prune`]:go[`OnPrune`]:php[`onPrune`] on the panel.
 
 Everything else stays until you delete it. [Personal Data](personal-data.md) lists what your panel holds about people and how to remove it.
 

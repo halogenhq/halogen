@@ -17,6 +17,47 @@ pub mod allow_sources_content_needs {
     }
 }
 
+pub mod limit_the_network {
+    //#region production/security/network-middleware
+    use std::net::{IpAddr, Ipv4Addr};
+
+    use laravel::abort_unless;
+    use laravel::http::{Next, Request, Response, middleware};
+
+    /// The addresses of the office and the warehouse.
+    const SHOP_NETWORK: [IpAddr; 2] = [
+        IpAddr::V4(Ipv4Addr::new(203, 0, 113, 10)),
+        IpAddr::V4(Ipv4Addr::new(203, 0, 113, 20)),
+    ];
+
+    #[middleware]
+    pub async fn only_from_the_shop(
+        request: Request,
+        next: Next,
+    ) -> laravel::Result<Response> {
+        abort_unless(SHOP_NETWORK.contains(&request.ip()), 403)?;
+        Ok(next.run(request).await)
+    }
+    //#endregion production/security/network-middleware
+}
+
+pub mod panel_of_the_network {
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use super::limit_the_network::only_from_the_shop;
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region production/security/network
+            .middleware(only_from_the_shop)
+        //#endregion production/security/network
+    }
+}
+
 pub mod collect_violation_reports {
     use halogen::Panel;
     use halogen::csp::Directive;

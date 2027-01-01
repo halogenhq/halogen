@@ -18,9 +18,11 @@ use App\Enums\Role;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
+use App\Models\User;
 use Docs\Navigation\Cluster\CatalogCluster;
 use Docs\Plugins\Added;
 use Docs\Plugins\Boot;
+use Docs\Plugins\Calling\LowStockNotice;
 use Docs\Plugins\Configured;
 use Docs\Plugins\Generated;
 use Docs\Plugins\Links;
@@ -33,20 +35,25 @@ use Docs\Plugins\Status\StatusLink;
 use Docs\Plugins\Supplier\SupplierCatalog;
 use Docs\Plugins\Targets;
 use Docs\Plugins\Widgets;
+use Docs\Plugins\Writing\ArchiveProduct;
 use Docs\RelatedValues\ReorderedProductResource;
+use Halogen\Network\AddressRefused;
 use Halogen\PanelInfo;
 use Halogen\PanelProvider;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+use function Pest\Laravel\post;
 
 // The samples of docs/plugins, beside those that tests/Samples shows.
 
@@ -131,6 +138,30 @@ it('lists the pending orders that the resource leaves the user', function () {
     ServesPanel::signIn(Role::Staff);
 
     expect(get('/admin/waiting')->assertOk()->json())->toEqualCanonicalizing(Order::query()->where('status', OrderStatus::Pending)->pluck('number')->all());
+});
+
+it('archives a product as the user who may', function () {
+    ServesPanel::serve(ServesPanel::panel()->resources([ProductResource::class, CategoryResource::class, OrderResource::class, CustomerResource::class, OrderItemResource::class, TagResource::class])
+        ->authenticatedRoutes(fn (Router $router) => $router->post('archive/{product}', function (ArchiveProduct $archive, #[CurrentUser] User $user, Product $product) {
+            $archive($user, $product);
+
+            return response()->noContent();
+        })));
+    $product = Product::query()->where('status', ProductStatus::Active)->firstOrFail();
+
+    ServesPanel::signIn(Role::Staff);
+    post("/admin/archive/{$product->slug}")->assertForbidden();
+    expect($product->refresh()->status)->toBe(ProductStatus::Active);
+    ServesPanel::signIn(Role::Admin);
+    post("/admin/archive/{$product->slug}")->assertNoContent();
+    expect($product->refresh()->status)->toBe(ProductStatus::Archived);
+});
+
+it('sends a notice to a public address alone', function () {
+    Http::preventStrayRequests();
+
+    expect(fn () => app(LowStockNotice::class)->send('https://192.168.0.10/notices', 'TEA-1'))->toThrow(AddressRefused::class);
+    Http::assertNothingSent();
 });
 
 it('adds the settings, the migrations and the texts of a package', function () {

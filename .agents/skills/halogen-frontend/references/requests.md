@@ -31,7 +31,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 `usePolling` is the one way to poll, in every renderer: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
 
 - **Back and Forward** draw the page that the history kept, with no request. Once the tab has written, `writes.ts` then reloads what the page shows: the props that it has loaded, but the schemas, the values of lazy columns and a list or a timeline that scrolled past its first page. An edit page's record reloads through `createLiveRecord`, which merges it into the form and its draft. A visit of the user cancels the reload, and a redirect takes the page's place in the history.
-- **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
+- **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed. A proxy's answer, such as a 502 as the server restarts, fails its request like a lost connection (`gateway.ts`).
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`postRun` in core's `action-run.ts`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
 - **Precognition** has its own client, which `form-session.ts` drives.
 - **The assistant's requests** are the panel's own, with its session and CSRF token, and none is an Inertia visit but a screen's page. A running answer holds no write's turn.

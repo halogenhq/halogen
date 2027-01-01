@@ -1,0 +1,3 @@
+kind: Changed
+body: "`make:halogen-action` in Rust and `make:halogen-widget --table` in Rust and PHP take the model with `--model`, as the other generators do. `--resource` chooses between the resources of a model that has several."
+time: 2027-01-01T19:40:00+07:00

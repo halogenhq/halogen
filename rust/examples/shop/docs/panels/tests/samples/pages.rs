@@ -61,3 +61,31 @@ async fn a_packer_ships_a_scanned_order(app: Application) -> laravel::Result<()>
         .assert_not_found();
     Ok(())
 }
+
+fn with_the_packing_board() -> Application {
+    app::testing::configure(app::configure_with(app::admin::panel()))
+        .with_routing(|routing, _| {
+            routing.web(panels::pages::own_html::routes);
+        })
+        .create()
+}
+
+#[laravel::test(app = with_the_packing_board)]
+async fn a_login_to_the_panel_opens_a_page_of_html_beside_it(
+    app: Application,
+) -> laravel::Result<()> {
+    create!(User::factory() { email: "ana@example.com" }).await?;
+
+    app.get("/packing-board").await.assert_unauthorized();
+    let login = app
+        .post("/admin/login")
+        .json(json!({ "email": "ana@example.com", "password": "password" }))
+        .await;
+    app.get("/packing-board")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_see("Packing board")
+        .assert_header_missing("content-security-policy");
+    Ok(())
+}

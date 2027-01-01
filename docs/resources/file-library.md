@@ -61,6 +61,30 @@ The resource of the folders only has a name and a parent, so its form opens over
 
 :rust[`ignore_record`]:go[`IgnoreRecord`]:php[`ignoreRecord`] leaves the folder itself out of the tree, so that nobody puts a folder inside itself.
 
+## Adding several pictures at once
+
+After a photo shoot, your team may have twenty pictures to add. A [resource action](../actions/index.md#running-an-action-without-a-record) takes them all in one upload, and creates a record for each:
+
+::include[../../rust/examples/shop/docs/resources-data/src/file_library.rs#resources/file-library/upload-pictures]{meta='title="src/admin/actions/upload_pictures.rs"'}
+
+::include[../../go/examples/shop/docs/resources/file-library/admin/upload_pictures.go#resources/file-library/upload-pictures]{meta='title="admin/upload_pictures.go"'}
+
+::include[../../php/examples/shop/docs/app/Library/UploadPicturesInput.php#resources/file-library/upload-pictures]{meta='title="app/Admin/Actions/UploadPicturesInput.php"'}
+
+::include[../../php/examples/shop/docs/app/Library/UploadPictures.php#resources/file-library/upload-pictures]{meta='title="app/Admin/Actions/UploadPictures.php"'}
+
+Each picture needs a title. :rust[`store_file_names_in`]:go[`StoreFileNamesIn`]:php[`storeFileNamesIn`] keeps the name that each file had on the user's computer, so `Summer sale.png` becomes "Summer sale". The hidden field holds the names.
+
+Add the action to the header of the list:
+
+::include[../../rust/examples/shop/docs/resources-data/src/file_library.rs#resources/file-library/upload-pictures-header]{meta='title="src/admin/resources/assets.rs"'}
+
+::include[../../go/examples/shop/docs/resources/file-library/admin/upload_pictures.go#resources/file-library/upload-pictures-header]{meta='title="admin/assets.go"'}
+
+::include[../../php/examples/shop/docs/app/Library/AtOnce/AssetResource.php#resources/file-library/upload-pictures-header]{meta='title="app/Admin/AssetResource.php"'}
+
+The button only appears for someone who may create a picture. :rust[The action asks the policy below.]:go[The action asks the policy below.]:php[The action asks the `create` ability of the policy below.]
+
 ## Deciding who can change a file
 
 A change in the library reaches every record that uses the file. You may let the whole team add pictures, and only admins replace or delete them:

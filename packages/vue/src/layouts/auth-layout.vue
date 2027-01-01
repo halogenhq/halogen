@@ -5,6 +5,7 @@ import type { VNode } from 'vue';
 import { Brand } from '@/components/brand-logo';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import ErrorBoundary from '@/components/error-boundary.vue';
+import NetworkStatus from '@/components/network-status.vue';
 import PageFailed from '@/components/page-failed.vue';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,6 +19,7 @@ const panel = usePanel();
 </script>
 
 <template>
+    <NetworkStatus write-failed="network.request_failed" />
     <main
         :data-halogen-density="panel.density"
         data-halogen-auth-page=""

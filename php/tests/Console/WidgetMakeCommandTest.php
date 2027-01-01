@@ -24,11 +24,10 @@ function listArticles(string ...$pages): void
 }
 
 it('writes figures, a chart and a table over a model of the application', function () {
-    File::ensureDirectoryExists(app_path('Admin'));
-    File::copy(__DIR__.'/../Fixtures/Scratch/ArticleResource.stub', app_path('Admin/ArticleResource.php'));
     ScratchTestCase::command('make:halogen-widget', ['name' => 'NewsroomOverview', '--model' => ['Article']])->expectsOutputToContain('Add [App\Admin\Widgets\NewsroomOverview::make()->columnSpan(1)] to the widgets()')->assertSuccessful();
     ScratchTestCase::command('make:halogen-widget', ['name' => 'ArticlesPerDay', '--chart' => true, '--model' => ['Article']])->assertSuccessful();
-    ScratchTestCase::command('make:halogen-widget', ['name' => 'LatestArticles', '--table' => true, '--resource' => 'ArticleResource'])->assertSuccessful();
+    listArticles();
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'LatestArticles', '--table' => true, '--model' => ['Article']])->assertSuccessful();
 
     expect(File::get(app_path('Admin/Widgets/NewsroomOverview.php')))->toBe(<<<'PHP'
         <?php
@@ -95,10 +94,14 @@ it('calls a model by its full name beside a class of the same name', function ()
 
 it('reads a column whose name is no property, and calls records the latest by their creation alone', function () {
     File::ensureDirectoryExists(app_path('Admin'));
+    $panel = Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open');
     foreach (['Visit' => "const CREATED_AT = 'created-at';", 'Tag' => 'public $timestamps = false;'] as $model => $body) {
         File::put(app_path("Models/{$model}.php"), "<?php\n\nnamespace App\\Models;\n\nclass {$model} extends \\Illuminate\\Database\\Eloquent\\Model\n{\n    {$body}\n}\n");
         File::put(app_path("Admin/{$model}Resource.php"), str_replace(['ArticleResource', 'App\Models\Article', '<Article>'], ["{$model}Resource", "App\\Models\\{$model}", "<{$model}>"], File::get(__DIR__.'/../Fixtures/Scratch/ArticleResource.stub')));
-        ScratchTestCase::command('make:halogen-widget', ['name' => "{$model}List", '--table' => true, '--resource' => "{$model}Resource"])->assertSuccessful();
+    }
+    app(Panels::class)->add($panel->resources([ScratchTestCase::written('App\Admin\VisitResource', Resource::class), ScratchTestCase::written('App\Admin\TagResource', Resource::class)])->definition());
+    foreach (['Visit', 'Tag'] as $model) {
+        ScratchTestCase::command('make:halogen-widget', ['name' => "{$model}List", '--table' => true, '--model' => [$model]])->assertSuccessful();
     }
     ScratchTestCase::command('make:halogen-widget', ['name' => 'VisitsPerDay', '--chart' => true, '--model' => ['Visit']])->assertSuccessful();
 
@@ -128,12 +131,28 @@ it('writes a widget that a custom element draws', function () {
         ->and('App\Admin\Widgets\NextMeetup')->toHaveMethod('component');
 });
 
-it('refuses two kinds, and a table of no resource', function () {
+it('refuses two kinds, and a table of no model or of one without a resource', function () {
+    listArticles();
     ScratchTestCase::command('make:halogen-widget', ['name' => 'Both', '--chart' => true, '--table' => true])->expectsOutputToContain('pass one of --chart and --table');
-    ScratchTestCase::command('make:halogen-widget', ['name' => 'Latest', '--table' => true])->expectsOutputToContain('name it with --resource');
-    ScratchTestCase::command('make:halogen-widget', ['name' => 'Latest', '--table' => true, '--resource' => 'Nothing'])->expectsOutputToContain('[App\Admin\Nothing] is no resource');
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'Latest', '--table' => true])->expectsOutputToContain('name it with --model');
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'Latest', '--table' => true, '--model' => ['Article', 'User']])->expectsOutputToContain('one model');
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'Latest', '--table' => true, '--model' => ['User']])->expectsOutputToContain('The panel has no resource of [App\Models\User]. Run [php artisan make:halogen-resource User] first.');
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'Latest', '--table' => true, '--model' => ['Article'], '--resource' => 'Nothing'])->expectsOutputToContain('The panel has no resource [Nothing] of [App\Models\Article].');
 
     expect(File::exists(app_path('Admin/Widgets')))->toBeFalse();
+});
+
+it('lists the resource that the command names, where the model has two', function () {
+    listArticles();
+    File::put(app_path('Admin/DraftResource.php'), str_replace("class ArticleResource extends Resource\n{", "#[\Halogen\Attributes\Slug('drafts')]\nclass DraftResource extends Resource\n{\n    protected string \$model = Article::class;\n", File::get(app_path('Admin/ArticleResource.php'))));
+    $resources = [ScratchTestCase::written('App\Admin\ArticleResource', Resource::class), ScratchTestCase::written('App\Admin\DraftResource', Resource::class)];
+    app(Panels::class)->add(Panel::make('back-office')->renderer(PlainRenderer::class)->accessFor('open')->resources($resources)->definition());
+    $command = ['name' => 'Drafts', '--table' => true, '--model' => ['Article'], '--panel' => 'back-office'];
+
+    ScratchTestCase::command('make:halogen-widget', $command)->expectsOutputToContain('[App\Models\Article] has several resources: name one with --resource, [ArticleResource] or [DraftResource].');
+    ScratchTestCase::command('make:halogen-widget', [...$command, '--resource' => 'DraftResource'])->assertSuccessful();
+
+    expect(File::get(app_path('BackOffice/Widgets/Drafts.php')))->toContain('protected string $resource = DraftResource::class;');
 });
 
 it('writes a dashboard', function () {
@@ -193,6 +212,6 @@ it('writes a widget that shares its name with a class that it uses', function (s
     ['Stat', ['--model' => ['Article']]],
     ['Chart', ['--chart' => true]],
     ['Trend', ['--chart' => true, '--model' => ['Article']]],
-    ['WidgetTable', ['--table' => true, '--resource' => 'ArticleResource']],
-    ['TableWidget', ['--table' => true, '--resource' => 'ArticleResource']],
+    ['WidgetTable', ['--table' => true, '--model' => ['Article']]],
+    ['TableWidget', ['--table' => true, '--model' => ['Article']]],
 ]);

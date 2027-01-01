@@ -141,6 +141,7 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 |---|---|---|
 | interface locale | The language of the panel's controls and messages. Core supplies English (`en`) and Vietnamese (`vi`) | content locale, region |
 | catalog | Messages indexed by key for each locale the catalog supplies | translations, lang file, dictionary |
+| community language | A language whose words the community keeps in `lang`, which `halogen:lang` copies into an application's file. English and Vietnamese are the official ones | unofficial language, language pack |
 | label | English words, read in the request's locale | title, caption, name |
 | preferred locale | The recipient's language for a database or broadcast notification | sender's locale, content locale |
 | content locale | The language a user reads or edits a record's translated values in, selected by `?locale=vi` for Vietnamese | interface locale, panel language |

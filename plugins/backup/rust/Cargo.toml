@@ -30,7 +30,7 @@ laravel-rust = { version = "0.7.0", default-features = false }
 serde.workspace = true
 sha2.workspace = true
 spatie-laravel-backup = "0.1.8"
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing.workspace = true
 

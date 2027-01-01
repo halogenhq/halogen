@@ -692,6 +692,31 @@ test("the links and anchors resolve in each rendering", () => {
   assert.deepEqual(broken, []);
 });
 
+// The skill that each implementation writes into an application, whose table sends an agent to the page of its task.
+const skills = {
+  rust: "rust/halogen/resources/agents/halogen/SKILL.md",
+  go: "go/console/agents/halogen/SKILL.md",
+  php: "php/resources/boost/skills/halogen-development/SKILL.md",
+};
+
+test("the skills of the languages name the same pages", () => {
+  const tasks = (language) => {
+    const [, table = ""] = readFileSync(join(repository, skills[language]), "utf8").split(
+      "| Task | File of `docs` |\n|---|---|\n",
+    );
+    return table.split("\n\n")[0].trim().split("\n");
+  };
+  const rust = tasks("rust");
+  for (const language of slugs) {
+    const own = tasks(language);
+    assert.deepEqual(own, rust, skills[language]);
+    const named = own.flatMap((row) => [...row.matchAll(/`([^`]+)\.md`/g)].map(([, page]) => page));
+    assert.ok(named.length > 0, skills[language]);
+    const missing = named.filter((page) => !renderings.get(language).has(page));
+    assert.deepEqual(missing, [], skills[language]);
+  }
+});
+
 test("a page renders each language’s blocks, spans, includes and links", () => {
   const file = join(docs, "widgets", "stats.md");
   const page = [

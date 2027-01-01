@@ -173,8 +173,10 @@ func (l *Log[U]) HasRecordTitle(ctx context.Context) (bool, error) {
 func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.StoredActivity[U], error) {
 	var keys, batches []string
 	for _, entry := range rows {
-		if entry.UserID != nil && !slices.Contains(keys, *entry.UserID) {
-			keys = append(keys, *entry.UserID)
+		for _, key := range []string{optional.Value(entry.UserID), impersonatorOf(entry)} {
+			if key != "" && !slices.Contains(keys, key) {
+				keys = append(keys, key)
+			}
 		}
 		if entry.Batch != nil && !slices.Contains(batches, *entry.Batch) {
 			batches = append(batches, *entry.Batch)
@@ -205,8 +207,16 @@ func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.Stor
 			activity.Origin = entry.Origin.V
 		}
 
-		return halogen.StoredActivity[U]{Activity: activity, ID: entry.ID, User: users[activity.Actor], BatchSize: sizes[activity.Batch], CreatedAt: entry.CreatedAt, Titled: entry.RecordTitle != nil}
+		return halogen.StoredActivity[U]{Activity: activity, ID: entry.ID, User: users[activity.Actor], Impersonator: users[impersonatorOf(entry)], BatchSize: sizes[activity.Batch], CreatedAt: entry.CreatedAt, Titled: entry.RecordTitle != nil}
 	}, nil
+}
+
+func impersonatorOf(entry row) string {
+	if entry.Origin == nil {
+		return ""
+	}
+
+	return entry.Origin.V.Impersonator
 }
 
 func (l *Log[U]) storedAll(ctx context.Context, rows []row) ([]halogen.StoredActivity[U], error) {

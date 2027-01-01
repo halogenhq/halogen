@@ -31,6 +31,7 @@ export const CSS_HOOKS = {
     'data-halogen-layout': {},
     'data-halogen-density': { values: Object.keys(DENSITIES) },
     'data-halogen-sidebar': { states: DISCLOSURE },
+    'data-halogen-brand-logo': { values: ['light', 'dark'] },
     'data-halogen-topbar': {},
     'data-halogen-environment': { values: ['line', 'badge'] },
     'data-halogen-navigation': {},

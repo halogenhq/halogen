@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\ContactChannel;
 use App\Enums\Newsletter;
+use App\Enums\OrderStatus;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,14 @@ final class Customer extends Model
     {
         return $this->hasMany(Order::class);
     }
+
+    // #region tables/relationship-columns/open-orders
+    /** @return HasMany<Order, $this> The orders that still wait to leave the warehouse. */
+    public function openOrders(): HasMany
+    {
+        return $this->orders()->whereIn('status', [OrderStatus::Pending, OrderStatus::Processing]);
+    }
+    // #endregion tables/relationship-columns/open-orders
 
     /** @return HasManyThrough<OrderItem, Order, $this> Every item the customer bought. */
     public function items(): HasManyThrough

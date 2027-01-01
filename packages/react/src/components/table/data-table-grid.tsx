@@ -351,10 +351,8 @@ export function DataTableGrid({
                     <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
                         {run.group && (
                             <Suspense
-                                fallback={
-                                    <PlainGroupRow columns={columns.length} title={groupProps(run.group).title} />
-                                }
-                                failed={<PlainGroupRow columns={columns.length} title={groupProps(run.group).title} />}
+                                fallback={<PlainGroupRow columns={columns.length} {...groupProps(run.group)} />}
+                                failed={<PlainGroupRow columns={columns.length} {...groupProps(run.group)} />}
                             >
                                 <DataTableGroupRow
                                     columns={columns.length}
@@ -528,11 +526,12 @@ export function DataTableGrid({
     );
 }
 
-function PlainGroupRow({ columns, title }: { columns: number; title: ReactNode }) {
+// As high as the group's row that comes, whose button that folds it is the higher.
+function PlainGroupRow({ columns, title, collapsible }: { columns: number; title: string; collapsible: boolean }) {
     return (
         <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={columns} className={cn(CELL, 'h-10 bg-muted')}>
-                {title}
+            <TableCell colSpan={columns} className={cn(CELL, 'bg-muted py-1')}>
+                <div className={cn('flex items-center font-medium', collapsible && 'min-h-7')}>{title}</div>
             </TableCell>
         </TableRow>
     );

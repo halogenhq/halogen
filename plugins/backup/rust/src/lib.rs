@@ -39,6 +39,8 @@ mod policy;
 mod runs;
 mod widgets;
 
+use std::time::Duration;
+
 use halogen::i18n::Label;
 use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
 use laravel::auth::Authenticatable;
@@ -46,6 +48,7 @@ use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::hash::PasswordHash;
+use laravel::time::ExactDuration;
 use serde::{Deserialize, Serialize};
 pub use spatie_backup;
 
@@ -55,9 +58,19 @@ pub use self::policy::{BackupPolicy, BackupUser};
 pub use self::widgets::{DestinationCards, LastRun};
 
 /// The application's backups on a page of the panel.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Backup {
     placement: Placement,
+    timeout: Duration,
+}
+
+impl Default for Backup {
+    fn default() -> Self {
+        Self {
+            placement: Placement::default(),
+            timeout: backups::TIMEOUT,
+        }
+    }
 }
 
 impl Backup {
@@ -70,6 +83,13 @@ impl Backup {
     /// Files the page under the application's sidebar `group`.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
         self.placement = self.placement.navigation_group(group);
+        self
+    }
+
+    /// Stops a [`BackUpNow`] that takes longer than `length`, such as `30.minutes()`, in place of six hours. The panel
+    /// takes from a second to a day.
+    pub fn timeout(mut self, length: impl Into<ExactDuration>) -> Self {
+        self.timeout = *length.into();
         self
     }
 }
@@ -86,7 +106,9 @@ impl<U: BackupUser, P: PanelId> Plugin<U, P> for Backup {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        panel.configured_resource(BackupResource::<U>::with_configuration(self.placement.clone()))
+        panel.configured_resource(backups::LIMIT.sync_scope(self.timeout, || {
+            BackupResource::<U>::with_configuration(self.placement.clone())
+        }))
     }
 }
 

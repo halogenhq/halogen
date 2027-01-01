@@ -7,19 +7,19 @@ namespace Halogen\Console;
 use Illuminate\Support\Str;
 
 /**
- * What a plugin, a theme or an icon set goes by as a package. Halogen's own takes no vendor.
+ * What a plugin goes by as a package. Halogen's own takes no vendor.
  *
  * @internal
  */
 final readonly class PackageName
 {
-    /** The class's name in kebab case, such as `soft-theme`. */
+    /** The class's name in kebab case, such as `link-checker`. */
     public string $kebab;
 
-    /** The repository's and the npm package's, such as `acme-halogen-soft-theme`. */
+    /** The repository's and the npm package's, such as `acme-halogen-link-checker`. */
     public string $repository;
 
-    /** Packagist's, such as `acme/halogen-soft-theme`. */
+    /** Packagist's, such as `acme/halogen-link-checker`. */
     public string $package;
 
     public string $namespace;
@@ -27,7 +27,7 @@ final readonly class PackageName
     /** Unique among the plugins of a panel, and the namespace of its files. */
     public string $id;
 
-    /** @param string $class Such as `SoftTheme`. */
+    /** @param string $class Such as `LinkChecker`. */
     public function __construct(public string $class, ?string $vendor)
     {
         $this->kebab = Str::kebab($class);

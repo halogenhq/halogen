@@ -11,6 +11,7 @@ export function BrandLogo({ panel, className }: { panel: Panel; className?: stri
                 src={panel.brandLogo ?? undefined}
                 alt={panel.brandName}
                 style={style}
+                data-halogen-brand-logo={dark ? 'light' : undefined}
                 className={cn('w-auto', dark && 'dark:hidden', className)}
             />
             {dark && (
@@ -18,6 +19,7 @@ export function BrandLogo({ panel, className }: { panel: Panel; className?: stri
                     src={dark}
                     alt={panel.brandName}
                     style={style}
+                    data-halogen-brand-logo="dark"
                     className={cn('hidden w-auto dark:block', className)}
                 />
             )}

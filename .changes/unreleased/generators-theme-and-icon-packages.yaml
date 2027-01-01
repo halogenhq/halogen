@@ -1,0 +1,3 @@
+kind: Removed
+body: "`make:halogen-icon-set`, and the options of `make:halogen-theme` that write a package. The docs show the files of a theme or an icon set to share."
+time: 2027-01-01T19:52:00+07:00

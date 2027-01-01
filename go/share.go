@@ -500,6 +500,9 @@ func (p *panel) sharePanel(r *web.Request, base string, member, opens bool) iner
 	if member && p.account.idleTimeout > 0 {
 		panel["idleTimeout"] = int64(p.account.idleTimeout / time.Second)
 	}
+	if member && p.account.loginLifetime > 0 {
+		panel["loginSecondsLeft"] = wholeSeconds(p.loginLeft(r))
+	}
 	if member && p.countsActivity(r) {
 		panel["reportsActivity"] = true
 	}

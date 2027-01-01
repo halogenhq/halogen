@@ -81,10 +81,10 @@ final readonly class ReadForm
     /**
      * What the browser sends of the form.
      *
-     * @param  array<mixed>  $record  The values of the page.
+     * @param  array<mixed>|null  $record  The values of the page. Null for a form that creates one, which sends the defaults of its fields.
      * @return array<string, mixed>
      */
-    public function input(array $record): array
+    public function input(?array $record): array
     {
         $input = [];
         foreach ($this->chains as $name => $chain) {
@@ -93,7 +93,10 @@ final readonly class ReadForm
             // A related record's values are under its relation.
             $around = array_find($chain, fn (array $component): bool => is_array($component['relationship'] ?? null) && ! isset($component['name']));
             $key = $around === null ? $name : self::text(data_get($around, 'relationship.name'));
-            if ($isSent && array_key_exists($key, $record)) {
+            if ($isSent && $record === null && array_key_exists('default', $field)) {
+                $beside = $input[$key] ?? [];
+                $input[$key] = $around === null ? $field['default'] : [...(is_array($beside) ? $beside : []), $name => $field['default']];
+            } elseif ($isSent && $record !== null && array_key_exists($key, $record)) {
                 $input[$key] = $record[$key];
             }
         }
