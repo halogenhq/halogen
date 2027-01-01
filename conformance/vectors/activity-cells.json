@@ -43,6 +43,24 @@
             "after": "High"
         },
         {
+            "change": {
+                "field": "rating",
+                "label": "Rating",
+                "old": 3,
+                "new": 4,
+                "component": {
+                    "component": "AcmeStars",
+                    "name": "rating",
+                    "label": "Rating",
+                    "required": true,
+                    "options": { "most": 5 },
+                    "optionGroups": "none"
+                }
+            },
+            "before": "3",
+            "after": "4"
+        },
+        {
             "change": { "field": "tags", "label": "Tags", "old": ["1", "4"], "new": [], "optionLabels": { "tags": [{ "value": "1", "label": "PHP" }] } },
             "before": "PHP, 4",
             "after": ""

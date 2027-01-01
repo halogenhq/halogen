@@ -101,12 +101,12 @@ final class ActivityExport
 
     private static function labelOf(stdClass $change, string $value): string
     {
-        /** @var list<object{value: string, label: string}> $named */
-        $named = $change->optionLabels->{$change->field} ?? [];
-        /** @var object{options?: list<object{value: string, label: string}>, optionGroups?: list<object{options: list<object{value: string, label: string}>}>} $component */
-        $component = $change->component ?? new stdClass;
-        $options = [...$named, ...$component->options ?? [], ...array_merge([], ...array_map(fn (object $group): array => $group->options, $component->optionGroups ?? []))];
+        $component = $change->component ?? null;
+        $groups = $component->optionGroups ?? null;
+        $lists = [$change->optionLabels->{$change->field} ?? null, $component->options ?? null, ...is_array($groups) ? array_column($groups, 'options') : []];
+        // A plugin's own component may call something else its options.
+        $options = array_merge([], ...array_filter($lists, fn (mixed $list): bool => is_array($list) && array_is_list($list)));
 
-        return array_find($options, fn (object $option): bool => $option->value === $value)->label ?? $value;
+        return ActivityReader::text(array_find($options, fn (mixed $option): bool => ($option->value ?? null) === $value)->label ?? $value);
     }
 }
