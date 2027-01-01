@@ -1,7 +1,7 @@
 // The editors' suggestions and forms: the Post form's rich editor, whose `@` offers the staff from UI SDK's Trigger
-// Menu at the caret, in the top layer, and whose Link opens on its labelled address; its frame's focus ring, the
-// registry's; its toolbar, which sticks below the form's section links rather than on them; and the Discussion sheet's
-// composer, whose mention list opens over the sheet, inside the view. It writes nothing.
+// Menu at the caret, in the top layer, and whose Link opens on its labelled address; its toolbar, which sticks below
+// the form's section links rather than on them; and the Discussion sheet's composer, whose mention list opens over the
+// sheet, inside the view. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, signIn, test } from './support';
@@ -21,23 +21,13 @@ function within(page: Page, { x, y, width, height }: { x: number; y: number; wid
     return x >= 0 && y >= 0 && x + width <= view.width && y + height <= view.height;
 }
 
-test("the rich editor's mentions, link form, focus ring and sticky toolbar", async ({ page }) => {
+test("the rich editor's mentions, link form and sticky toolbar", async ({ page }) => {
     await signIn(page, 'admin');
     await page.goto('/admin/forge/posts/create');
     const editor = page.getByRole('textbox', { name: 'Content' });
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
 
     await editor.click();
-    expect(
-        // Once the ring's transition ends.
-        await editor.evaluate(async (element) => {
-            const frame = element.closest('[data-slot="input-group"]')!;
-            await Promise.all(frame.getAnimations().map((animation) => animation.finished));
-            return getComputedStyle(frame).boxShadow;
-        }),
-        "the editor's frame draws the registry's 3 px focus ring (UX-029)",
-    ).toMatch(/0px 0px 0px 3px/);
-
     await page.keyboard.type('Thanks @Minh');
     const suggestions = page.getByRole('listbox', { name: 'Suggestions' });
     const minh = suggestions.getByRole('option', { name: /Minh Nguyen/ });

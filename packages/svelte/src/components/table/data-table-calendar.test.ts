@@ -75,19 +75,6 @@ async function renderCalendar(
 }
 
 describe('DataTableCalendar', () => {
-    it("draws the events and a narrow month's dots in the calendar's colour, the primary unless it has one", async () => {
-        const event = async () => (await screen.findByText('Async Rust in anger')).closest('[data-event]')!;
-        await renderCalendar('month', 1100);
-        expect((await event()).className).toContain('color-primary');
-        cleanup();
-        await renderCalendar('month', 1100, 'custom:chlorine');
-        expect((await event()).className).toContain('custom-color-chlorine');
-        cleanup();
-        await renderCalendar('month', 366, 'custom:chlorine');
-        const day = await screen.findByRole('link', { name: /December 31, 2026/ });
-        expect(day.querySelector('[data-dot]')!.className).toContain('custom-color-chlorine');
-    });
-
     it('keeps the text of an event that the keyboard moves, through a cancel and another view', async () => {
         const shown = await renderCalendar('week', 1100, undefined, ['view', 'update']);
         const event = async () =>

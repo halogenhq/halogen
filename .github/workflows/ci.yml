@@ -275,7 +275,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: cargo machete . ../plugins
       - if: ${{ !cancelled() }}
-        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
+        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react -p halogen-vue -p halogen-svelte --features halogen/search,halogen/testing,laravel-rust/database-postgres --locked
         env:
           RUSTDOCFLAGS: -D warnings
       - if: ${{ !cancelled() }}

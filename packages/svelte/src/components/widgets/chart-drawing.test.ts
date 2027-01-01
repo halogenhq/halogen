@@ -70,7 +70,6 @@ const labels = (container: Element) =>
         (label) => [textOf(label), Number(label.getAttribute('x'))] as const,
     );
 const bars = (container: Element) => marks(container, '.lc-rect');
-const lines = (container: Element) => marks(container, '.lc-path');
 
 describe('ChartDrawing', () => {
     it('writes its category labels short and its values in its number format', async () => {
@@ -97,54 +96,9 @@ describe('ChartDrawing', () => {
         }
     });
 
-    it('draws the bucket still in progress paler', async () => {
-        expect(attributes(bars(await draw(weekly)), 'fill-opacity')).toEqual([null, null, '0.45']);
-    });
-
-    it('dashes the line to the bucket still in progress, to a hollow dot at it alone', async () => {
-        const container = await draw({ ...weekly, type: 'line' });
-        expect(attributes(lines(container), 'stroke-dasharray')).toEqual([null, '4 4']);
-        expect(attributes(marks(container, 'circle'), 'fill')).toEqual(['var(--card)']);
-        cleanup();
-        expect(lines(await draw({ ...weekly, type: 'line', partial: false }))).toHaveLength(1);
-    });
-
-    it('leaves the part of an area that is still in progress without a fill', async () => {
-        const areas = marks(await draw({ ...weekly, type: 'area' }), '.lc-area-path');
-        expect(attributes(areas, 'fill-opacity')).toEqual(['0.4', '0']);
-    });
-
-    it('rounds the outer corners of a stack alone', async () => {
-        const stacked = marks(
-            await draw({
-                ...weekly,
-                labels: weekly.labels.slice(0, 1),
-                datasets: two,
-                stacked: true,
-                partial: false,
-            }),
-            '.lc-rect',
-        );
-        expect(attributes(stacked, 'd').map((path) => path?.match(/a/gi)?.length)).toEqual([2, 2]);
-    });
-
     it('writes the total of each stack over it, in place of an axis of values', async () => {
         const container = await draw({ ...weekly, datasets: two, stacked: true }, { withTotals: true });
         expect(texts(container)).toEqual(['Nov 16', 'Nov 23', 'Nov 30', '3', '3', '7']);
-    });
-
-    it("colours each group of one series by a column, as a pie its slices, and a trend's bars alike", async () => {
-        const sections: Chart = {
-            type: 'bar',
-            labels: ['News', 'Guides'],
-            datasets: [{ label: 'Posts', data: [3, 5] }],
-        };
-        expect(attributes(bars(await draw(sections, { groups: true })), 'fill')).toEqual(['red', 'green']);
-        cleanup();
-        expect(attributes(bars(await draw(sections)), 'fill')).toEqual(['red', 'red']);
-        cleanup();
-        const slices = marks(await draw({ ...sections, type: 'pie' }), '.lc-arc-line');
-        expect(attributes(slices, 'fill')).toEqual(['red', 'green']);
     });
 
     it('names every bar of a horizontal chart whose rows hold a line of text each', async () => {

@@ -35,6 +35,14 @@ halogen.NewPanel("admin", viewPanel).
 		FeatureScope(func(u *models.User) *string { return &u.Email }))
 ```
 
+The model implements [`feature.Scope`](https://laravel.com/go/docs/0.x/feature-flags), which gives the key that Laravel stores its flags under:
+
+```go
+import "go.laravel.com/feature"
+
+func (u *User) FeatureScope() string { return feature.KeyOf("User", u.ID) }
+```
+
 Your team finds a user by the column that you give, so choose one that they know, such as the email. The panel needs a resource of the model, and offers only the records that the person may view.
 
 ## The pages

@@ -29,9 +29,9 @@ Each night, a longer run adds the oldest supported version of each database, the
 
 ## What the security reviews found
 
-The project reviews its own security, and the [notes of those reviews](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p36-release-hardening.md) are public. The repository has no report from an outside auditor.
+The project reviews its own security, and the [notes of its first reviews](https://github.com/halogenhq/halogen/blob/v0.10.1/roadmap/phases/p36-release-hardening.md) are public. The repository has no report from an outside auditor.
 
-There are twenty [published advisories](https://github.com/halogenhq/halogen/security/advisories), fourteen rated moderate and six low. They concern the released packages of Rust and Go, and those fixed before 0.6.0 concern Rust alone:
+There are 24 [published advisories](https://github.com/halogenhq/halogen/security/advisories), 17 rated moderate and seven low. They concern the released packages of Rust and Go, and the last one in the table concerns PHP too. Those fixed before 0.6.0 concern Rust alone:
 
 | What went wrong | Advisories | Fixed in |
 |---|---|---|
@@ -51,6 +51,10 @@ There are twenty [published advisories](https://github.com/halogenhq/halogen/sec
 | Private images and the outcome of a bulk action reached users who may list a record but not view it | [GHSA-m8ph-7qf4-84qh](https://github.com/halogenhq/halogen/security/advisories/GHSA-m8ph-7qf4-84qh), [GHSA-c457-h3cw-pmm5](https://github.com/halogenhq/halogen/security/advisories/GHSA-c457-h3cw-pmm5) | 0.6.1 |
 | Users who may open a record could read the passwords in a repeater's items | [GHSA-4rw4-9xmj-84px](https://github.com/halogenhq/halogen/security/advisories/GHSA-4rw4-9xmj-84px) | 0.6.2 |
 | A list's filter offered and applied a field that is hidden from the user | [GHSA-66w3-x95x-5mmm](https://github.com/halogenhq/halogen/security/advisories/GHSA-66w3-x95x-5mmm) | 0.6.2 |
+| A list that several tenants share showed related records of other tenants | [GHSA-496x-c8v9-pg96](https://github.com/halogenhq/halogen/security/advisories/GHSA-496x-c8v9-pg96) | 0.9.0 |
+| The dialog of an action took any password where it asked for the user's own | [GHSA-rrmr-fjhx-c9jq](https://github.com/halogenhq/halogen/security/advisories/GHSA-rrmr-fjhx-c9jq) | 0.9.0 |
+| A copy of a record kept the passwords in a repeater's items | [GHSA-2crc-4m65-88x9](https://github.com/halogenhq/halogen/security/advisories/GHSA-2crc-4m65-88x9) | 0.9.0 |
+| Some texts of a record showed HTML that wasn't cleaned | [GHSA-6q8m-h592-r27r](https://github.com/halogenhq/halogen/security/advisories/GHSA-6q8m-h592-r27r) | 0.9.1 |
 
 Not every security fix has an advisory. The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists them all, under **Security** for each release.
 
@@ -76,15 +80,15 @@ Halogen follows the rules of the [support policy](support-policy.md#what-a-relea
 - **Few users.** Halogen's first release came out in December 2026, and few teams outside the project are known to use it. You may be the first to meet a problem.
 - **Nightly checks.** Each night, most of the checks of a release run on the development branch, and some nights fail. Look at the [latest results](https://github.com/halogenhq/halogen/actions/workflows/nightly.yml).
 :::rust
-- **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+- **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. In the application of the [quickstart](../getting-started/quickstart.md), with Halogen 0.10.1 on a GitHub runner with 4 cores of an AMD EPYC 9V45 and 15 GB of memory, the browser showed the change 5.8 seconds after the save, 7.3 seconds with 10 resources and 10.9 seconds with 30.
 :::
 
 :::go
-- **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+- **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. In the application of the [quickstart](../getting-started/quickstart.md), with Halogen 0.10.1 on a GitHub runner with 4 cores of an AMD EPYC 7763 and 15 GB of memory, the browser showed the change 12 seconds after the save, 15 seconds with 10 resources and 23 seconds with 30.
 :::
 
 :::php
-- **The time of an edit.** PHP reads your code on each request, so a change to a resource shows when you reload the page.
+- **The time of an edit.** PHP reads your code on each request, so a change to a resource shows when you reload the page. In the application of the [quickstart](../getting-started/quickstart.md), with Halogen 0.10.1 on a GitHub runner with 4 cores of an AMD EPYC 7763 and 15 GB of memory, it reloaded by itself half a second after the save, also with 30 resources, once Vite watched the `app` folder.
 :::
 
 The [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md) shows what comes next, and what has to happen before 1.0.

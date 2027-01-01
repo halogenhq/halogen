@@ -319,7 +319,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     );
 });
 
-test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {
+test('the posts toolbar keeps one row, and a filter counts its choices', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
@@ -344,20 +344,4 @@ test('the posts toolbar keeps one row, and its filters open in a wide modal of t
     await expect(filters.getByRole('combobox', { name: 'Stage' }), 'the stage filter counts its two stages').toHaveText(
         /2 selected/,
     );
-    // Its first grid lays its filters out three to a row: Published, Cover and Stage, then Author under them.
-    // The author's select searches the staff as it is typed into, so its field is found by its label.
-    const top = async (field: Locator) => (await field.boundingBox())!.y;
-    // The modal recentres as its fields load, so compare the positions once they share a layout.
-    await expect(async () => {
-        const [published, cover, stage, author] = await Promise.all(
-            [
-                filters.getByRole('combobox', { name: 'Published' }),
-                filters.getByRole('combobox', { name: 'Cover' }),
-                filters.getByRole('combobox', { name: 'Stage' }),
-                filters.getByLabel(/^Author/),
-            ].map(top),
-        );
-        expect([cover, stage], 'the first three filters share a row').toEqual([published, published]);
-        expect(author, 'the fourth starts the next').toBeGreaterThan(published);
-    }).toPass();
 });

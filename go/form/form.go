@@ -7,7 +7,7 @@
 // The fields and layouts, by what they are for:
 //
 //   - Text: [NewTextInput], [NewTextarea], [NewPhoneInput], [NewOneTimeCodeInput], [NewRichEditor],
-//     [NewMarkdownEditor], [NewCodeEditor] and [NewSecret].
+//     [NewMarkdownEditor] and [NewCodeEditor].
 //   - Choices: [NewSelect], [NewRadio], [NewToggleButtons], [NewCheckboxList], [NewTagsInput], [NewTreeSelect],
 //     [NewCountrySelect], [NewCurrencySelect], [NewLanguageSelect] and [NewTimeZoneSelect].
 //   - On or off: [NewToggle] and [NewCheckbox].
@@ -15,12 +15,15 @@
 //   - Files: [NewFileUpload].
 //   - Relations: [Select.Relationship], [NewBelongsToManySelect], [NewBelongsToManyCheckboxList],
 //     [NewMorphToSelect], [NewHasManyRepeater] and [NewBelongsToManyRepeater].
-//   - Lists and objects: [NewRepeater], [NewBuilder] and [NewKeyValue].
+//   - Values that a plugin keeps in rows of its own: [NewRelatedTagsInput], [NewRelatedCheckboxList] and
+//     [NewRelatedCustomField].
+//   - Lists and objects: [NewRepeater], [NewBuilder], [NewKeyValue] and [NewSeparatedTagsInput].
 //   - Numbers, colors and icons: [NewTextInput] over a number column, [NewSlider], [NewColorPicker] and
 //     [NewIconPicker].
 //   - Layout: [NewSection], [NewGrid], [NewFlex], [NewGroup], [NewFieldset], [NewFusedGroup], [NewTabs] and
 //     [NewWizard].
-//   - Content: [NewText], [NewCallout], [NewImage], [NewIcon] and [NewEmptyState].
+//   - Content: [NewText], [NewUnorderedList], [NewCallout], [NewImage], [NewIcon] and [NewEmptyState].
+//   - Buttons: [NewActions], and [NewSaveButton] for one more way to save.
 //   - Of the application's own: [NewCustomField] and [NewCustomLayout].
 //
 // A value that the user doesn't see is a [NewHidden].

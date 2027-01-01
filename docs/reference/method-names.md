@@ -72,7 +72,7 @@ cargo doc --open -p halogen --features search,testing
 :::go
 | Area | Packages |
 |---|---|
-| Panels and pages | [halogen](https://pkg.go.dev/halogenhq.dev/halogen), [navigation](https://pkg.go.dev/halogenhq.dev/halogen/navigation), [react](https://pkg.go.dev/halogenhq.dev/halogen/react), [vue](https://pkg.go.dev/halogenhq.dev/halogen/vue), [svelte](https://pkg.go.dev/halogenhq.dev/halogen/svelte), [views](https://pkg.go.dev/halogenhq.dev/halogen/views) |
+| Panels and pages | [halogen](https://pkg.go.dev/halogenhq.dev/halogen), [navigation](https://pkg.go.dev/halogenhq.dev/halogen/navigation), [react](https://pkg.go.dev/halogenhq.dev/halogen/react), [vue](https://pkg.go.dev/halogenhq.dev/halogen/vue), [svelte](https://pkg.go.dev/halogenhq.dev/halogen/svelte) |
 | Constants and types | [schema](https://pkg.go.dev/halogenhq.dev/halogen/schema) |
 | Forms, tables and actions | [form](https://pkg.go.dev/halogenhq.dev/halogen/form), [table](https://pkg.go.dev/halogenhq.dev/halogen/table), [entries](https://pkg.go.dev/halogenhq.dev/halogen/entries), [action](https://pkg.go.dev/halogenhq.dev/halogen/action), [widgets](https://pkg.go.dev/halogenhq.dev/halogen/widgets), [richcontent](https://pkg.go.dev/halogenhq.dev/halogen/richcontent) |
 | Users and languages | [ability](https://pkg.go.dev/halogenhq.dev/halogen/ability), [accounts](https://pkg.go.dev/halogenhq.dev/halogen/accounts), [tenancy](https://pkg.go.dev/halogenhq.dev/halogen/tenancy), [i18n](https://pkg.go.dev/halogenhq.dev/halogen/i18n) |

@@ -6,7 +6,7 @@
     import DescriptionList from '@/components/patterns/description-list.svelte';
     import DialogContent from '@/components/patterns/dialog.svelte';
     import EmptyState from '@/components/patterns/empty-state.svelte';
-    import { FilterButton, FilterChips, type FilterChip } from '@/components/patterns/filter-button';
+    import { FilterButton } from '@/components/patterns/filter-button';
     import FormCard from '@/components/patterns/form-card.svelte';
     import { PageHeader } from '@/components/patterns/page-header';
     import PopupSearch from '@/components/patterns/popup-search.svelte';
@@ -31,10 +31,8 @@
         alertDialog,
         aside,
         badges,
-        collapsible,
         dialog,
         filterButton,
-        filterChips,
         headerWith,
         headings,
         heldResponsive,
@@ -145,15 +143,6 @@
 
 {#snippet filterButton(count: number)}<FilterButton {count} />{/snippet}
 
-{#snippet filterChips(chips: FilterChip[])}
-    <FilterChips {chips}>
-        {#snippet editor(chip, label)}
-            {#if chip.key === 'title'}<button type="button">{chip.label}</button>{:else}{@render label()}{/if}
-        {/snippet}
-        <button type="button">Reset</button>
-    </FilterChips>
-{/snippet}
-
 {#snippet selection({ onSelectAll, onClear }: { onSelectAll: () => void; onClear: () => void })}
     <SelectionBar
         count="3 selected"
@@ -172,10 +161,6 @@
         {#snippet actions()}<button type="button">Schedule</button>{/snippet}
         <Section title="Embargo" headingLevel={3} variant="compact"><p>Body</p></Section>
     </Section>
-{/snippet}
-
-{#snippet collapsible(onOpenChange: (open: boolean) => void)}
-    <Section title="Publishing" collapsible {onOpenChange}><input aria-label="Publish at" /></Section>
 {/snippet}
 
 {#snippet aside(isInCard: boolean)}
