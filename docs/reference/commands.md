@@ -423,7 +423,7 @@ This command writes an [action](../actions/index.md):rust[ and its test]:go[ and
 
 :::rust
 ```sh
-laravel make:halogen-action MarkAsShipped --resource OrderResource
+laravel make:halogen-action MarkAsShipped --model Order
 ```
 :::
 
@@ -441,9 +441,9 @@ php artisan make:halogen-action MarkAsShipped --model=Order --test
 
 | Option | Does |
 |---|---|
-| :rust[`--resource`]:go[`--model`]:php[`--model`, `-m`] | Choose the :rust[resource]:go[model]:php[model] whose records it runs on. |
+| `--model`:php[, `-m`] | Choose the model whose records it runs on. |
 | `--bulk` | Run it on the [selected records](../actions/bulk-actions.md). |
-| `--page` | Write an action for the header of a page:rust[, such as `--page Reports`]:go[, such as `--page Reports`]. Leave out :rust[`--resource`]:go[`--model`]:php[`--model`] and `--bulk`. |
+| `--page` | Write an action for the header of a page:rust[, such as `--page Reports`]:go[, such as `--page Reports`]. Leave out `--model` and `--bulk`. |
 | `--input` | Ask for values in a [modal](../actions/modals.md#collecting-input) first. |
 
 :php[Add `--test` to write a test that runs the action on a record from the model's factory.] The command prints where to add the action.
@@ -457,6 +457,10 @@ The action asks the `Update` function of the model's policy, such as `policies.U
 This command writes a [page of your own](../panels/custom-pages.md):
 
 :::rust
+:::rust
+The model needs a resource in your panel. If it has several, choose one with `--resource`, as in `--resource DraftResource`.
+:::
+
 ```sh
 laravel make:halogen-page StoreSettings --form
 ```
@@ -559,15 +563,16 @@ This command writes a [widget](../widgets/index.md) for your dashboard:
 
 :::rust
 ```sh
-laravel make:halogen-widget RecentOrders --table --resource OrderResource
+laravel make:halogen-widget RecentOrders --table --model Order
 ```
 
 | Option | Does |
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
-| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if the table of its resource sorts by `created_at`. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+| `--resource` | Choose the resource that a table reads, if the model has several. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
 | `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 
@@ -591,16 +596,17 @@ The command prints the line that adds the widget to a dashboard.
 
 :::php
 ```sh
-php artisan make:halogen-widget RecentOrders --table --resource=OrderResource
+php artisan make:halogen-widget RecentOrders --table --model=Order
 ```
 
 | Option | Does |
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List five records of the resource that you name with `--resource`: the latest, if its model has timestamps. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if it has timestamps. |
 | `--element` | Draw the widget with a [custom element](../customization/custom-elements.md) of your own. |
-| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
+| `--resource` | Choose the resource that a table reads, if the model has several. |
 
 The command prints the line that adds the widget to a dashboard.
 :::

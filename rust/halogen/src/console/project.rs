@@ -11,7 +11,7 @@ use laravel::console::{Console, clap};
 use laravel::str::Str;
 
 use super::edit;
-use super::model::Crate;
+use super::model::{Crate, Declared};
 use super::stub::use_path;
 
 /// The admin panel's file, whose modules hold what the generators write.
@@ -45,6 +45,46 @@ impl PanelModule {
     /// `adding`. The panel doesn't boot with one of another model.
     pub(super) fn has_resource(&self, krate: &Crate, adding: &[String], model: &str) -> bool {
         adding.iter().any(|added| added == model) || krate.resource_under(&self.file(""), model).is_some()
+    }
+
+    /// The panel's resource of `model`, or the one that `--resource` names, where the model has several.
+    pub(super) fn resource_of<'a>(
+        &self,
+        krate: &'a Crate,
+        model: &str,
+        named: Option<&str>,
+    ) -> Result<(&'a str, &'a Declared), String> {
+        if let Some(named) = named {
+            let named = match named.studly() {
+                studly if studly.ends_with("Resource") => studly,
+                studly => format!("{studly}Resource"),
+            };
+            return match krate.resource(&named) {
+                Some((_, declared)) if declared.argument("model") != Some(model) => Err(format!(
+                    "{named} is the resource of `{}`, not `{model}`.",
+                    declared.argument("model").unwrap_or_default()
+                )),
+                Some(resource) => Ok(resource),
+                None => Err(format!(
+                    "There's no `#[halogen::resource] impl {named}` in the modules of src/lib.rs."
+                )),
+            };
+        }
+        let found: Vec<_> = krate.resources_under(&self.file(""), model).collect();
+        match found.as_slice() {
+            [resource] => Ok(*resource),
+            [] => Err(format!(
+                "The panel has no resource of `{model}`: create it first, with `{} {model}`.",
+                self.command("halogen-resource")
+            )),
+            several => {
+                let names: Vec<&str> = several.iter().map(|(name, _)| *name).collect();
+                Err(format!(
+                    "`{model}` has several resources: name one with --resource, {}.",
+                    names.join(" or ")
+                ))
+            }
+        }
     }
 
     /// The generator `make:{command}` for this panel, to print.

@@ -72,7 +72,7 @@ make:halogen-widget Trend --chart --model=User
 make:halogen-widget SalesChart --chart
 make:halogen-widget UsersOverview --model=User
 make:halogen-widget UsersChart --chart --model=User
-make:halogen-widget RecentUsers --table --resource=UserResource
+make:halogen-widget RecentUsers --table --model=User
 make:halogen-dashboard Sales
 make:halogen-dashboard Home --home
 make:halogen-page Reports
