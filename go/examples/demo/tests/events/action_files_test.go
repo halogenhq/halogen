@@ -92,7 +92,7 @@ func TestAnActionsFileIsKeptToOpenOverThePageAndInAManager(t *testing.T) {
 	admin.Get(*plan.DownloadURL).AssertOK().AssertDownload("The loft.pdf")
 
 	booked := halogentest.NewRelationManager("/feed/venues/"+itoa(loft.ID), "meetups")
-	list := booked.CallAction(admin, meetup.ID, "door-list", nil).AssertFound().Flash[schema.FileDetails]("file")
+	list := booked.CallAction(admin, meetup.ID, "door-list", nil).AssertRedirect(booked.PageURL()).Flash[schema.FileDetails]("file")
 	if list.Viewer != "" || list.URL != nil {
 		t.Errorf("the list opens as %+v", list)
 	}
