@@ -4,7 +4,7 @@ import type { BarcodesScanProps } from '../resources/js/halogen/barcodes-scan.sc
 export const camera: NonNullable<BarcodesScanProps['camera']> = {
     use: 'Use the camera',
     hint: 'Hold the code in front of the camera.',
-    light: 'Light',
+    light: 'Flashlight',
     stop: 'Stop the camera',
     refused: "The browser lets this page use no camera. Allow it in the page's settings, or type the code.",
     missing: 'This device has no camera. Type the code.',
