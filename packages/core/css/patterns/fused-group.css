@@ -42,10 +42,6 @@
             @apply ring-3 ring-destructive/20 dark:ring-destructive/40;
         }
 
-        & [data-slot='grid']:not(:has([data-field-note])):has([aria-invalid='true']:focus-visible) {
-            @apply ring-ring;
-        }
-
         & [data-slot='grid'] > * {
             @apply relative;
         }
