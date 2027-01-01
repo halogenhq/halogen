@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use laravel::http::StatusCode;
 use laravel::prelude::*;
-use laravel::rate_limit::{self, TooManyAttempts};
+use laravel::rate_limit::{self, Limit, TooManyAttempts};
 use laravel::stream::StreamExt;
 use laravel::task;
 use serde_json::json;
@@ -37,9 +37,11 @@ impl<U: PanelUser> Assisted<U> {
             self.panel.channel_path(),
             serde_json::to_string(&self.user.auth_id())?
         );
-        Ok(rate_limit::attempt(&key, self.assistant().rate_limit)
-            .await?
-            .map(|_| ()))
+        Ok(
+            rate_limit::attempt(&key, Limit::per_minute(self.assistant().rate_limit))
+                .await?
+                .map(|_| ()),
+        )
     }
 
     /// The limit that keeps the user from one more question, which it counts.

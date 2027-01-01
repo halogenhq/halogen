@@ -1,0 +1,3 @@
+kind: Changed
+body: "One network makes as many calls a minute to the HTTP API and the MCP server as `rate_limit` gives a user, and 600 at least."
+time: 2027-01-01T12:16:00+07:00

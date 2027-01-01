@@ -20,6 +20,8 @@ type Board struct {
 	Editable Editable
 	// Nullable is whether the board starts with the records without a value.
 	Nullable bool
+	// Limit is the most related records that the board shows, or nil for 50.
+	Limit *int
 	// CanMove, when set, returns the refusal of a move of record to the
 	// encoded value for the user on ctx, and Callback the model and the user
 	// that it takes.

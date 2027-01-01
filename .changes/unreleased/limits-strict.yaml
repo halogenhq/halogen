@@ -1,0 +1,3 @@
+kind: Changed
+body: "`halogen:doctor --strict` succeeds on a choice that the code states, such as `without_history_encryption`. The command still reports it."
+time: 2027-01-01T12:15:00+07:00

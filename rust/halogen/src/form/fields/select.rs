@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::Icon;
-use crate::codes::CodeOptions;
+use crate::codes::{CodeOptions, unique};
 use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
@@ -509,17 +509,17 @@ impl<M, V: FormValue> Select<M, V> {
 impl<M, V: FormValue> Select<M, V, Codes> {
     /// Offers these codes alone, as in `only(["VN", "SG", "TH"])`, which a write must be among. The
     /// list is then short enough to need no search, which [`searchable`](Self::searchable) adds
-    /// back. The panel fails to boot when the standard has no such code, or when one is named twice.
+    /// back. The panel fails to boot when the standard has no such code.
     pub fn only<O: Into<String>>(mut self, codes: impl IntoIterator<Item = O>) -> Self {
-        let only = codes.into_iter().map(Into::into).collect();
+        let only = unique(codes);
         self.spec.change_codes(|codes| codes.set_only(only));
         self
     }
 
     /// Shows these codes first, in this order, before the others in the order of their names. The
-    /// panel fails to boot when the select doesn't offer one, or when one is named twice.
+    /// panel fails to boot when the select doesn't offer one.
     pub fn preferred<O: Into<String>>(mut self, codes: impl IntoIterator<Item = O>) -> Self {
-        let preferred = codes.into_iter().map(Into::into).collect();
+        let preferred = unique(codes);
         self.spec.change_codes(|codes| codes.set_preferred(preferred));
         self
     }
@@ -798,13 +798,6 @@ impl SelectSpec {
                 field: [self.field.name()],
                 code: code.clone(),
                 standard: codes.standard(),
-            });
-        }
-        if let Some((setter, code)) = codes.repeated() {
-            return Some(SchemaError::RepeatedCode {
-                field: [self.field.name()],
-                code: code.clone(),
-                setter,
             });
         }
         let preferred = codes.preferred().iter().collect();
@@ -1984,14 +1977,16 @@ mod tests {
             problem(Select::country(Post::TITLE).only(["VN"]).preferred(["SG"])),
             "`title` gives a place at the top to `SG`, which none of its options holds: add the option, or drop the value"
         );
-        assert_eq!(
-            problem(Select::country(Post::TITLE).only(["VN", "SG", "VN"])),
-            "`title` names `VN` twice in `only`: keep one"
-        );
-        assert_eq!(
-            problem(Select::country(Post::TITLE).preferred(["VN", "VN"])),
-            "`title` names `VN` twice in `preferred`: keep one"
-        );
+    }
+
+    #[test]
+    fn a_select_shows_a_code_that_is_named_twice_once() {
+        let select = Select::country(Post::TITLE)
+            .only(["VN", "SG", "VN"])
+            .preferred(["SG", "SG"]);
+        let source = select.spec.codes.unwrap().to_schema();
+        assert_eq!(source.codes, ["VN", "SG"]);
+        assert_eq!(source.preferred, ["SG"]);
     }
 
     #[test]

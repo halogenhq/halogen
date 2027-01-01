@@ -16,12 +16,9 @@ pub mod enable_server {
 pub mod limit_rate {
     //#region integrations/mcp-server/4
     use halogen::ai::Mcp;
-    use laravel::rate_limit::Limit;
 
     pub fn mcp() -> Mcp {
-        Mcp::new()
-            .rate_limit(Limit::per_minute(60))
-            .write_rate_limit(Limit::per_minute(20))
+        Mcp::new().rate_limit(60).write_rate_limit(20)
     }
     //#endregion integrations/mcp-server/4
 }

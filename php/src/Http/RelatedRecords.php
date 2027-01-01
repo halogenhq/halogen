@@ -38,8 +38,6 @@ final readonly class RelatedRecords
 {
     public const int LIMIT = 50;
 
-    private const int TREE_LIMIT = 1000;
-
     public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values) {}
 
     /**
@@ -71,12 +69,12 @@ final readonly class RelatedRecords
      */
     public function options(OfferedRecords $offered, ?string $search, ?string $record = null): array
     {
-        $query = $this->sorted($offered, $this->matching($offered, $search, $record));
+        $query = $this->sorted($offered, $this->matching($offered, $search, $record))->limit($offered->settings->limit);
         if ($offered->parent === null) {
-            return $this->read($offered, $query->limit($offered->settings->limit));
+            return $this->read($offered, $query);
         }
 
-        return array_values($query->limit(self::TREE_LIMIT)->get()->map(function (Model $one) use ($offered): SelectOption {
+        return array_values($query->get()->map(function (Model $one) use ($offered): SelectOption {
             $option = $this->option($offered, $one);
             $parent = $one->getAttribute((string) $offered->parent);
 

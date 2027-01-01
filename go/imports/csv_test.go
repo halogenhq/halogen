@@ -13,7 +13,7 @@ import (
 	"halogenhq.dev/halogen/internal/csvfile"
 )
 
-var unlimited = bind.ImportLimits{Rows: 100, Columns: 10, CellBytes: 64}
+var unlimited = bind.ImportLimits{Rows: 100, Columns: 10}
 
 func refusal(t *testing.T, data string, limits bind.ImportLimits) *bind.ImportRefusal {
 	t.Helper()
@@ -91,8 +91,8 @@ func TestACellThatAnExportWroteReadsAsItsText(t *testing.T) {
 }
 
 func TestAQuotedCellHoldsAnyNumberOfSeparators(t *testing.T) {
-	commas := strings.Repeat(",", 17_000)
-	got, err := readCSV([]byte("Item,Notes\n\""+commas+"\",\""+commas+"\"\n"), nil, 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns, CellBytes: maxCellBytes})
+	commas := strings.Repeat(",", 40_000)
+	got, err := readCSV([]byte("Item,Notes\n\""+commas+"\",\""+commas+"\"\n"), nil, 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,22 +160,18 @@ func TestAFileThatBreaksACapIsRefused(t *testing.T) {
 		reason string
 	}{
 		{"Email\n", unlimited, "empty"},
-		{"Email\na\nb\nc\n", bind.ImportLimits{Rows: 3, Columns: 10, CellBytes: 64}, "too_many_rows"},
-		{"a,b,c\n1,2,3\n", bind.ImportLimits{Rows: 10, Columns: 2, CellBytes: 64}, "too_many_columns"},
-		{"a,b\n\"1,2\",\"3,4\",\"5\"\n", bind.ImportLimits{Rows: 10, Columns: 2, CellBytes: 64}, "too_many_columns"},
-		{"Email\nshort\nmuch too long\n", bind.ImportLimits{Rows: 10, Columns: 10, CellBytes: 8}, "cell_too_long"},
+		{"Email\na\nb\nc\n", bind.ImportLimits{Rows: 3, Columns: 10}, "too_many_rows"},
+		{"a,b,c\n1,2,3\n", bind.ImportLimits{Rows: 10, Columns: 2}, "too_many_columns"},
+		{"a,b\n\"1,2\",\"3,4\",\"5\"\n", bind.ImportLimits{Rows: 10, Columns: 2}, "too_many_columns"},
 	} {
 		if got := refusal(t, refused.data, refused.limits); got.Reason != refused.reason {
 			t.Errorf("read(%q) refuses it as %s, want %s", refused.data, got.Reason, refused.reason)
 		}
 	}
 	for _, wide := range []string{strings.Repeat(",", 16<<20), `5" pipe` + strings.Repeat(",", 16<<20), strings.Repeat("\"\n\",", 4<<20)} {
-		_, err := readCSV([]byte(wide), nil, 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns, CellBytes: maxCellBytes})
+		_, err := readCSV([]byte(wide), nil, 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns})
 		if refused, ok := errors.AsType[*bind.ImportRefusal](err); !ok || refused.Reason != "too_many_columns" {
 			t.Errorf("a row of %d commas answers %v, want too_many_columns", strings.Count(wide, ","), err)
 		}
-	}
-	if got := refusal(t, "Email\nshort\nmuch too long\n", bind.ImportLimits{Rows: 10, Columns: 10, CellBytes: 8}); got.Row != 3 {
-		t.Errorf("the long cell is in row %d, want 3", got.Row)
 	}
 }

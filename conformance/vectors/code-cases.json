@@ -57,8 +57,8 @@
             "takes": ["Asia/Saigon"],
             "refuses": ["Asia/Ho_Chi_Minh", "Asia/Calcutta"]
         },
-        { "name": "a code twice", "kind": "country", "only": ["VN", "SG", "VN"], "boots": false },
-        { "name": "a code twice at the top", "kind": "country", "preferred": ["VN", "VN"], "boots": false },
+        { "name": "a code twice", "kind": "country", "only": ["VN", "SG", "VN"], "takes": ["VN", "SG"], "refuses": ["DE"] },
+        { "name": "a code twice at the top", "kind": "country", "preferred": ["VN", "VN"], "takes": ["VN", "SG"], "refuses": ["XX"] },
         { "name": "a code at the top that it doesn't offer", "kind": "country", "only": ["VN"], "preferred": ["SG"], "boots": false },
         {
             "name": "a default",

@@ -6,7 +6,7 @@ use crate::model_column::{HasKey, HasQuery, KeyOf, Marker, ModelColumn, Searchab
 use crate::resource::RecordOptions;
 use crate::schema;
 
-// A tree reads every record, which stay few where records nest, such as categories.
+// The records stay few where they nest, such as categories.
 const TREE_OPTIONS_LIMIT: u64 = 1000;
 
 /// A choice of a record of a related model `R` whose records nest under each other, such as a
@@ -45,7 +45,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     /// does for [`relationship`](Self::relationship).
     ///
     /// The tree shows the records that the related model's resource lets the user see, at most a
-    /// thousand, ordered by title under each parent. A record whose parent the tree leaves out, such
+    /// thousand unless [`options_limit`](TreeSelect::options_limit) sets another number, ordered by title
+    /// under each parent. A record whose parent the tree leaves out, such
     /// as the record being edited with [`ignore_record`](TreeSelect::ignore_record), is left out
     /// with everything under it.
     pub fn tree<K, T, P>(key: K, title: T, parent: P) -> TreeSelect<M, V, R>
@@ -77,6 +78,17 @@ impl<M, V, R> TreeSelect<M, V, R> {
     /// Starts with every branch expanded, rather than only those above the chosen record.
     pub fn expanded(mut self) -> Self {
         self.spec.expanded = true;
+        self
+    }
+
+    /// Loads at most the first `limit` records by title, rather than a thousand.
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is 0, so that the panel fails to boot.
+    #[track_caller]
+    pub fn options_limit(mut self, limit: u64) -> Self {
+        self.spec.options_mut().set_limit(limit);
         self
     }
 }
@@ -164,5 +176,13 @@ mod tests {
         assert_eq!(schema["expanded"], true);
         let options = tree.spec.field.relationship().unwrap();
         assert_eq!(options.limit(), TREE_OPTIONS_LIMIT);
+        let tree = Select::tree(Post::ID, Post::TITLE, Post::ID).options_limit(2000);
+        assert_eq!(tree.spec.field.relationship().unwrap().limit(), 2000);
+    }
+
+    #[test]
+    #[should_panic(expected = "`options_limit` loads one record at least")]
+    fn a_tree_loads_one_record_at_least() {
+        let _ = Select::tree(Post::ID, Post::TITLE, Post::ID).options_limit(0);
     }
 }

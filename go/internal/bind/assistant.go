@@ -5,8 +5,6 @@ import (
 	"reflect"
 	"time"
 
-	"go.laravel.com/rate"
-
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/users"
 )
@@ -35,9 +33,9 @@ type Assistant struct {
 	ProviderUser reflect.Type
 	// Instructions are the host's words for the model, after Halogen's own.
 	Instructions string
-	// RateLimit is how many messages a user sends, and DailyTokenBudget how
+	// RateLimit is how many messages a user sends a minute, and DailyTokenBudget how
 	// many tokens of a user's a day may take, none for no limit.
-	RateLimit        rate.Limit
+	RateLimit        int
 	DailyTokenBudget *int64
 	// MaxSteps is how many times one message calls the model.
 	MaxSteps int

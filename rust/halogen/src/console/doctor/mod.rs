@@ -216,7 +216,7 @@ impl Inspection {
             }
         }
         if !self.is_projected {
-            findings.push(Finding::Advice(
+            findings.push(Finding::Choice(
                 "`without_projection` sends the pages whole records, every column a user may not see included."
                     .to_owned(),
             ));
@@ -309,12 +309,14 @@ pub(crate) enum Finding {
     Blocker(String),
     /// The panel serves with it, such as a missing unique index.
     Advice(String),
+    /// What the application's code states on purpose, such as `without_projection`. It counts as no problem.
+    Choice(String),
 }
 
 impl Finding {
     fn text(&self) -> &str {
         match self {
-            Self::Blocker(text) | Self::Advice(text) => text,
+            Self::Blocker(text) | Self::Advice(text) | Self::Choice(text) => text,
         }
     }
 }
@@ -425,17 +427,17 @@ impl Report {
     }
 
     fn count(&self) -> usize {
-        self.panel.len()
+        self.resources
+            .iter()
+            .flat_map(|resource| &resource.findings)
+            .chain(&self.panel)
+            .filter(|finding| !matches!(finding, Finding::Choice(_)))
+            .count()
             + self
                 .plugins
                 .iter()
                 .flat_map(|plugin| &plugin.advisories)
                 .map(Vec::len)
-                .sum::<usize>()
-            + self
-                .resources
-                .iter()
-                .map(|resource| resource.findings.len())
                 .sum::<usize>()
     }
 }
@@ -620,18 +622,18 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     let mut findings = Vec::new();
     let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
     if panel.access.admits_any_user && !is_development {
-        findings.push(Finding::Advice(
+        findings.push(Finding::Choice(
             "The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`."
                 .to_owned()));
     }
     if !panel.auth.encrypt_history {
-        findings.push(Finding::Advice(
+        findings.push(Finding::Choice(
             "`without_history_encryption` lets a browser's history restore the pages a user saw after they log out."
                 .to_owned(),
         ));
     }
     if panel.files.allows_public_disk {
-        findings.push(Finding::Advice(
+        findings.push(Finding::Choice(
             "`allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows."
                 .to_owned(),
         ));
@@ -653,6 +655,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
                 .to_owned(),
         ));
     }
+    let wordless = panel.localization.translator.wordless(&panel.localization.locale);
+    findings.extend(wordless.into_iter().map(Finding::Advice));
     if config.inertia.ssr
         && panel
             .server_rendering()
@@ -1548,6 +1552,22 @@ mod tests {
         const ID: &'static str = "doctor-marks";
         const DRAWINGS: &'static str = r#"{"doctor-marks-anvil": [["path", {"d": "M4 9h16l-4 6H8z"}]]}"#;
         const ICONS: &'static [(crate::schema::IconAlias, crate::schema::Icon)] = &[];
+    }
+
+    #[test]
+    fn a_choice_that_the_code_states_counts_as_no_problem() {
+        let choice = || Finding::Choice("stated".to_owned());
+        let report = Report {
+            panel: vec![choice(), Finding::Advice("unsafe".to_owned())],
+            resources: vec![ResourceReport {
+                slug: "posts".to_owned(),
+                policy: Vec::new(),
+                findings: vec![choice(), Finding::Blocker("missing".to_owned())],
+                growth: Vec::new(),
+            }],
+            ..Report::default()
+        };
+        assert_eq!(report.count(), 2);
     }
 
     #[test]

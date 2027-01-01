@@ -58,10 +58,11 @@ func (s *summarizer[Self]) Label[T i18n.Words](label T) Self {
 // vi-VN, rather than in the column's or the panel's. The panel fails to
 // boot when locale isn't a BCP 47 language tag.
 func (s *summarizer[Self]) Locale(locale string) Self {
-	if err := localize.CheckTag(locale); err != nil {
+	tag, err := localize.Tag(locale)
+	if err != nil {
 		s.s.problem = fmt.Errorf("the locale of the %s summary: %w", s.s.kind, err)
 	}
-	s.s.locale = locale
+	s.s.locale = tag
 
 	return s.self
 }

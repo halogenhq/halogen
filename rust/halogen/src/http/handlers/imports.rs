@@ -158,7 +158,6 @@ async fn start<U: PanelUser>(
         Refused::Empty => invalid("imports.file.empty", &[]),
         Refused::TooManyRows => invalid("imports.file.too_many_rows", &[("max", &importer.max_rows())]),
         Refused::TooManyColumns => invalid("imports.file.too_many_columns", &[("max", &MAX_COLUMNS)]),
-        Refused::CellTooLong(row) => invalid("imports.file.cell_too_long", &[("row", &row)]),
     };
     let options = input.options.as_deref().map(serde_json::from_str).transpose();
     let options = options.map_err(|_| laravel::abort_with(400, "The import's options aren't a JSON object."))?;

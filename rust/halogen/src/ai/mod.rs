@@ -25,7 +25,6 @@ mod scope;
 pub(crate) mod tokens;
 pub(crate) mod tools;
 
-use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
 use crate::action::ActionName;
@@ -46,11 +45,11 @@ pub(crate) const DEFAULT_TOKEN_PREFIX: &str = "halogen_";
 
 /// The tool calls that a credential, and a user, make a minute unless [`Mcp::rate_limit`] sets
 /// another limit.
-pub(crate) const DEFAULT_RATE_LIMIT: Limit = Limit::per_minute(120);
+pub(crate) const DEFAULT_RATE_LIMIT: u32 = 120;
 
 /// The calls of tools that write or run actions that a credential, and a user, make a minute unless
 /// [`Mcp::write_rate_limit`] sets another limit, beside [`DEFAULT_RATE_LIMIT`].
-pub(crate) const DEFAULT_WRITE_RATE_LIMIT: Limit = Limit::per_minute(30);
+pub(crate) const DEFAULT_WRITE_RATE_LIMIT: u32 = 30;
 
 /// The settings of a panel's AI access.
 ///
@@ -68,8 +67,8 @@ pub struct Mcp {
     pub(crate) token_prefix: String,
     pub(crate) max_token_lifetime: ZonedDateTimeArithmetic,
     allowed_origins: Vec<String>,
-    pub(crate) rate_limit: Limit,
-    pub(crate) write_rate_limit: Limit,
+    pub(crate) rate_limit: u32,
+    pub(crate) write_rate_limit: u32,
     pub(crate) actions: Vec<&'static str>,
     pub(crate) without_screens: bool,
 }
@@ -122,18 +121,18 @@ impl Mcp {
         self
     }
 
-    /// The tool calls that each user may make, across their tokens and clients, 120 a minute unless
+    /// The tool calls that each user may make a minute, across their tokens and clients, 120 unless
     /// set: a call over it is a tool error that says when to try again. Listing the tools and
     /// describing the server don't count.
-    pub fn rate_limit(mut self, limit: Limit) -> Self {
-        self.rate_limit = limit;
+    pub fn rate_limit(mut self, per_minute: u32) -> Self {
+        self.rate_limit = per_minute;
         self
     }
 
-    /// The calls of the tools that write a record or run an action that each user may make, 30 a
-    /// minute unless set, which they count against beside [`rate_limit`](Self::rate_limit).
-    pub fn write_rate_limit(mut self, limit: Limit) -> Self {
-        self.write_rate_limit = limit;
+    /// The calls of the tools that write a record or run an action that each user may make a
+    /// minute, 30 unless set, which they count against beside [`rate_limit`](Self::rate_limit).
+    pub fn write_rate_limit(mut self, per_minute: u32) -> Self {
+        self.write_rate_limit = per_minute;
         self
     }
 

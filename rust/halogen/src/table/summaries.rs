@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use super::{GroupSpec, TableSpec};
 use crate::form::to_wire;
-use crate::i18n::{Label, tag_problem};
+use crate::i18n::{Label, tag_of};
 use crate::resource::TableQuery;
 use crate::resource::engine::conditions::condition;
 use crate::resource::engine::model::ModelFacts;
@@ -162,14 +162,14 @@ macro_rules! summarizer {
             ///
             /// # Panics
             ///
-            /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, so that the panel fails
-            /// to boot.
+            /// When `locale` isn't a BCP 47 language tag, so that the panel fails to boot.
             #[track_caller]
             pub fn locale(mut self, locale: &str) -> Self {
-                if let Some(problem) = tag_problem(locale) {
-                    panic!("the locale of the {} summary: {problem}", stringify!($name));
-                }
-                self.locale = Some(locale.to_owned());
+                let tag = match tag_of(locale) {
+                    Ok(tag) => tag,
+                    Err(problem) => panic!("the locale of the {} summary: {problem}", stringify!($name)),
+                };
+                self.locale = Some(tag);
                 self
             }
 
@@ -275,13 +275,14 @@ impl<T: Ranged> CustomSummary<T> {
     ///
     /// # Panics
     ///
-    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, so that the panel fails to boot.
+    /// When `locale` isn't a BCP 47 language tag, so that the panel fails to boot.
     #[track_caller]
     pub fn locale(mut self, locale: &str) -> Self {
-        if let Some(problem) = tag_problem(locale) {
-            panic!("the locale of the custom summary `{}`: {problem}", self.name);
-        }
-        self.locale = Some(locale.to_owned());
+        let tag = match tag_of(locale) {
+            Ok(tag) => tag,
+            Err(problem) => panic!("the locale of the custom summary `{}`: {problem}", self.name),
+        };
+        self.locale = Some(tag);
         self
     }
 }
@@ -884,9 +885,9 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the locale of the Average summary: \"vi_VN\" isn't a BCP 47 language tag")]
+    #[should_panic(expected = "the locale of the Average summary: \"en_US_US\" isn't a BCP 47 language tag")]
     fn a_summary_refuses_a_locale_that_isnt_a_language_tag() {
-        let _ = Average::new().locale("vi_VN");
+        let _ = Average::new().locale("en_US_US");
     }
 
     #[test]

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Table;
 
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\Catalogs;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Summarizer as Schema;
 use Halogen\Schema\SummaryKind;
@@ -37,7 +38,7 @@ abstract class Summarizer
     /** Writes the value as this BCP 47 locale does, such as `en-US`, wherever the user is. */
     public function locale(string $locale): static
     {
-        $this->locale = $locale;
+        $this->locale = Catalogs::tag($locale);
 
         return $this;
     }

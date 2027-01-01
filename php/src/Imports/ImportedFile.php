@@ -17,8 +17,6 @@ final readonly class ImportedFile
 {
     private const int MAX_COLUMNS = 200;
 
-    private const int MAX_CELL_BYTES = 32 * 1024;
-
     /**
      * @param  list<string>  $header
      * @param  non-empty-list<list<string>>  $rows
@@ -45,9 +43,6 @@ final readonly class ImportedFile
         $rows = [];
         $read = $isWorkbook ? WorkbookRows::of($file->getPathname(), $importer->maxBytes, self::MAX_COLUMNS) : CsvRows::of($bytes, $importer->headerOffset, self::MAX_COLUMNS, $importer->csvEncoding);
         foreach ($read as $cells) {
-            if (array_any($cells, fn (string $cell): bool => strlen($cell) > self::MAX_CELL_BYTES)) {
-                throw RefusedFile::because('cell_too_long', ['row' => count($rows) + 1]);
-            }
             if (trim(implode('', $cells)) === '') {
                 continue;
             }

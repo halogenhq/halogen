@@ -16,7 +16,7 @@ fn create() -> Application {
             .locale("vi")
             .formatting_locale("en-GB")
             .formatting_locale_with(|_, user| {
-                user.map(|user| (if user.is_editor { "de-DE" } else { "de_DE" }).to_owned())
+                user.map(|user| (if user.is_editor { "de-DE" } else { "not a tag" }).to_owned())
             }),
     )
 }

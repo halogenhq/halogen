@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -166,7 +167,10 @@ func (f *field[Self]) Translatable() Self {
 // locale alone. The panel fails to boot when one isn't a content locale of
 // the panel.
 func (f *field[Self]) RequiredLocales(locales ...string) Self {
-	f.requiredLocales = locales
+	f.requiredLocales = make([]string, len(locales))
+	for i, locale := range locales {
+		f.requiredLocales[i] = strings.ReplaceAll(locale, "_", "-")
+	}
 	f.required = true
 
 	return f.self

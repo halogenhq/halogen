@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -37,6 +38,7 @@ type CheckboxList struct {
 	processing     int
 	relationship   func(probe *bind.Probe) (linked, error)
 	titleColumn    string
+	optionsLimit   int
 	// The related value whose options the list offers for each record.
 	related         bind.RelatedValue
 	recordOptions   func(ctx context.Context, record any) (schema.CheckboxListOptions, error)
@@ -64,11 +66,19 @@ func NewCheckboxList[V any](field *V) *CheckboxList {
 //	form.NewBelongsToManyCheckboxList(&p.Tags, func(t *models.Tag) *string { return &t.Name })
 //
 // The options come from the field-options endpoint, within the scope of the
-// related model's resource in the panel, and a write chooses among them.
+// related model's resource in the panel, and a write chooses among them. The
+// list shows the first 50 by title unless OptionsLimit sets another number.
 func NewBelongsToManyCheckboxList[R, V any](relation *[]R, title func(record *R) *V) *CheckboxList {
 	titleColumn, problem := bind.ColumnBy(title)
-	c := &CheckboxList{processing: maxItemsForProcessing, relationship: linkTo(relation, titleColumn, problem), titleColumn: titleColumn}
+	c := &CheckboxList{processing: maxItemsForProcessing, titleColumn: titleColumn}
 	c.field = newField(c, relation)
+	c.relationship = func(probe *bind.Probe) (linked, error) {
+		if problem != nil {
+			return linked{}, problem
+		}
+
+		return linkTo(probe, relation, bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn, Limit: max(c.optionsLimit, 0)})
+	}
 	c.column = func(probe *bind.Probe) (bind.Field, error) {
 		link, err := c.relationship(probe)
 		return link.field, err
@@ -229,6 +239,17 @@ func (c *CheckboxList) allValues() []string {
 	return values
 }
 
+// OptionsLimit shows at most the first limit records of a relationship, rather
+// than 50.
+func (c *CheckboxList) OptionsLimit(limit int) *CheckboxList {
+	if limit < 1 {
+		c.problems = append(c.problems, fmt.Errorf("a checkbox list shows %d related records: it shows one at least", limit))
+	}
+	c.optionsLimit = limit
+
+	return c
+}
+
 // BulkToggleable offers to check or uncheck every option at once, and those of
 // each group.
 func (c *CheckboxList) BulkToggleable() *CheckboxList {
@@ -329,6 +350,9 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	}
 	if c.relationship != nil && (c.fixed || c.disabledFunc != nil) {
 		problems = append(problems, fmt.Errorf("the %s checkbox list offers a relationship's records, which take no Options or DisabledOptionsFunc", column.Column))
+	}
+	if c.relationship == nil && c.optionsLimit != 0 {
+		problems = append(problems, fmt.Errorf("the %s checkbox list calls OptionsLimit, which counts a relationship's records: start it with NewBelongsToManyCheckboxList", column.Column))
 	}
 	if c.related != nil {
 		if c.recordOptions == nil {

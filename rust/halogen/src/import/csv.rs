@@ -32,7 +32,6 @@ pub(crate) fn read(
             '"' if quotes == Quotes::Open && next == Some('"') => {
                 cell.push('"');
                 chars.next();
-                caps.check_cell(&cell, rows.len())?;
             }
             '"' if quotes == Quotes::Open => quotes = Quotes::Closed,
             '"' if quotes == Quotes::None && cell.is_empty() => quotes = Quotes::Open,
@@ -46,10 +45,7 @@ pub(crate) fn read(
                 end_row(&mut rows, &mut row, &mut cell, caps)?;
             }
             _ if quotes == Quotes::Closed => return Err(Refused::Unreadable),
-            char => {
-                cell.push(char);
-                caps.check_cell(&cell, rows.len())?;
-            }
+            char => cell.push(char),
         }
     }
     if quotes == Quotes::Open {
@@ -265,11 +261,7 @@ mod tests {
 
     #[test]
     fn a_file_is_refused_at_the_first_cap_that_it_reaches() {
-        let caps = Caps {
-            rows: 2,
-            columns: 3,
-            cell_bytes: 8,
-        };
+        let caps = Caps { rows: 2, columns: 3 };
         assert_eq!(read(b"a,b,c\n1,2,3", None, 0, caps).map(|rows| rows.len()), Ok(2));
         assert_eq!(read(b"a\n1\n2", None, 0, caps), Err(Refused::TooManyRows));
         assert_eq!(read(b"a,b,c,d", None, 0, caps), Err(Refused::TooManyColumns));
@@ -277,8 +269,12 @@ mod tests {
             read(&b",".repeat(16 << 20), None, 0, caps),
             Err(Refused::TooManyColumns)
         );
-        assert_eq!(read(b"a\nnine char", None, 0, caps), Err(Refused::CellTooLong(2)));
-        let quotes = format!("a\n\"{}\"", "\"\"".repeat(9));
-        assert_eq!(read(quotes.as_bytes(), None, 0, caps), Err(Refused::CellTooLong(2)));
+    }
+
+    #[test]
+    fn a_cell_holds_any_length() {
+        let body = "é".repeat(40_000);
+        let rows = read(format!("Body\n{body}").as_bytes(), None, 0, Caps::NONE).unwrap();
+        assert_eq!(rows[1], [body]);
     }
 }

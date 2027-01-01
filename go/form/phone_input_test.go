@@ -2,6 +2,7 @@ package form_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -64,9 +65,6 @@ func TestAPhoneInputRefusesCountriesItCannotRead(t *testing.T) {
 		`the status phone input offers "vn", which isn't the ISO 3166-1 alpha-2 code`: func(i *issue) *form.PhoneInput {
 			return form.NewPhoneInput(&i.Status).Only("VN", "vn")
 		},
-		`the status phone input offers "VN" twice`: func(i *issue) *form.PhoneInput {
-			return form.NewPhoneInput(&i.Status).Only("VN", "SG", "VN")
-		},
 		`the status phone input defaults to "001", which isn't`: func(i *issue) *form.PhoneInput {
 			return form.NewPhoneInput(&i.Status).DefaultCountry("001")
 		},
@@ -87,7 +85,7 @@ func TestAPhoneInputSendsWhatDiffersFromItsDefaults(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
 			form.NewPhoneInput(&i.Status).Format(schema.PhoneFormatInternational).Autocomplete(schema.AutocompleteTel),
-			form.NewPhoneInput(&i.Keywords).Format(schema.PhoneFormatNational).Autocomplete(schema.AutocompleteOff),
+			form.NewPhoneInput(&i.Keywords).Only("VN", "SG", "VN").Format(schema.PhoneFormatNational).Autocomplete(schema.AutocompleteOff),
 		)
 	})
 	plain, local := component(t, bound, 0), component(t, bound, 1)
@@ -95,6 +93,9 @@ func TestAPhoneInputSendsWhatDiffersFromItsDefaults(t *testing.T) {
 		if value, ok := plain[prop]; ok {
 			t.Errorf("the plain input sends %s, %v", prop, value)
 		}
+	}
+	if got := fmt.Sprint(local["countries"]); got != "[VN SG]" {
+		t.Errorf("the local input takes the numbers of %s", got)
 	}
 	if local["format"] != "national" || local["autocomplete"] != "off" || local["nullable"] != true {
 		t.Errorf("the local input sends %v", local)

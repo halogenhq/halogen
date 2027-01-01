@@ -327,7 +327,7 @@ func (r *resource) readImport(ctx context.Context, p *panel, upload *web.Upload)
 	refused, ok := errors.AsType[*bind.ImportRefusal](err)
 	switch {
 	case ok:
-		replace := map[string]string{"row": strconv.Itoa(refused.Row)}
+		replace := map[string]string{}
 		switch refused.Reason {
 		case "too_large":
 			replace["max"] = strconv.FormatInt(max(r.resolved.imports.MaxBytes>>20, 1), 10)

@@ -261,7 +261,9 @@ impl RecordOptions {
         self.opens_option_form() || self.table_select
     }
 
+    #[track_caller]
     pub(crate) fn set_limit(&mut self, limit: u64) {
+        assert!(limit > 0, "`options_limit` loads one record at least");
         self.limit = limit;
     }
 
