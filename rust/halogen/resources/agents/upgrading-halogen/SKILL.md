@@ -47,7 +47,7 @@ Go through the guide's table from top to bottom. For each row:
 
 1. Decide whether it applies, by its last column. Skip it if it doesn't.
 2. Read its section, and change the code as the section shows.
-3. If the section has a **Search for** line, old code still compiles and does something else. No tool finds it for you. Search `src`, `database`, `resources` and `tests` for each name on that line, and read each match.
+3. If the section has a **Search for** line, old code still compiles and does something else. No tool finds it for you. Search `src`, `database`, `resources`, `tests` and the scripts of CI and the release for each name on that line, and read each match.
 4. If the section is about files, programs or people outside the application, such as the files of an import or the clients of the API, note it for the developer. You can't change those.
 
 ## 5. Check the application
