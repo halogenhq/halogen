@@ -20,8 +20,9 @@ abstract class PanelProvider extends ServiceProvider
             $routes->register($panel);
         }
         $this->app->booted(function () use ($panel): void {
+            $info = $panel->info();
             foreach ($panel->extensions->boot as $callback) {
-                $callback($panel->info());
+                $callback($info);
             }
         });
         if ($panel->renderer !== null) {

@@ -25,8 +25,7 @@ type {{.Tenant}}Profile struct {
 // {tenant}/{{.TenantSlug}} beside the user's own profile, which the tenant
 // menu links to for a user whom the policy's Update{{.Tenant}} lets edit
 // it. Add the {{.TenantTitle}}'s other columns to {{.Tenant}}Profile, the
-// form, the mount and the update. List it with
-// `.TenantProfile({{.Page}}())` on the panel.
+// form, the mount and the update.
 func {{.Page}}() *halogen.Page[{{.Tenant}}Profile, models.User] {
 	return halogen.NewPage[{{.Tenant}}Profile]("{{.TenantHeadline}} profile", edit{{.Tenant}}).
 		Slug("{{.TenantSlug}}").

@@ -5,7 +5,7 @@ description: Look up each event a panel dispatches, what it holds and when your 
 
 ## Introduction
 
-Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
+Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export, and when a background action ends. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
 
 These events only cover work done through a panel, its API or an AI app. If your own code saves a model, Laravel dispatches the model's events instead.
 
@@ -449,6 +449,38 @@ The panel logs a user in through your application's guard, so your listeners hea
 | Acts as a colleague, or goes back | Nothing |
 | Resets a password | `PasswordResetLinkSent` when the link is sent, then `PasswordReset` |
 ::::
+
+## Queued action events [#queued-action-events]
+
+A [queued action](../actions/queued-actions.md) goes on after the page is back, so these events tell you when its work begins and how it went. Use them to send an alert when a long run fails, or to keep a list of past runs:
+
+| Event | Sent when |
+|---|---|
+| `QueuedActionStarted` | The first job of the action begins, and its user may still use the panel. |
+| `QueuedActionEnded` | Every job has run, or the user cancelled the action. |
+
+An action that is cancelled before its first job, or whose user lost access while it waited, sends `QueuedActionEnded` alone. One that is refused because it [runs already](../actions/queued-actions.md#without-overlapping) sends neither.
+
+If the user is deleted before the action has ended, no `QueuedActionEnded` follows. If you keep a list of past runs, treat one that started long ago and has no end as stopped.
+
+Both events hold the same fields, and the second adds how the action ended:
+
+| :rust[Field]:go[Field]:php[Property] | Holds |
+|---|---|
+| :rust[`run`]:go[`Run`]:php[`run`] | The ID of the run, the same in both events. It is a ULID, so it also tells you when the user started the action. |
+| :rust[`panel`]:go[`Panel`]:php[`panel`] | The panel's :rust[path]:go[path]:php[ID]. |
+| :rust[`tenant`]:go[`Tenant`]:php[`tenant`] | :rust[The tenant, such as `Store:3`, or `None`.]:go[The tenant, such as `Store:3`, or an empty string.]:php[The tenant's key, or `null`.] |
+| :rust[`resource`]:go[`Resource`]:php[`resource`] | :rust[The resource's slug, or `None` for an action of a page.]:go[The resource's slug, or an empty string for an action of a page.]:php[The resource's class, or `null` for an action of a page.] |
+| :rust[`page`]:go[`Page`]:php[`page`] | The page's :rust[slug]:go[slug]:php[class], for an action of a page. |
+| :rust[`action`, `label`]:go[`Action`, `Label`]:php[`action`, `label`] | The action's name, and the label that the user saw. |
+| :rust[`actor`]:go[`Actor`]:php[`actor`] | The key of the user who ran it. |
+| :rust[`records`]:go[`Records`]:php[`records`] | How many records it runs on, or `0` for an action that takes none. |
+| :rust[`succeeded`]:go[`Succeeded`]:php[`succeeded`] | In `QueuedActionEnded`, how many of them it ran on. The others were skipped or failed. |
+| :rust[`end`]:go[`End`]:php[`end`] | In `QueuedActionEnded`, :rust[`QueuedActionEnd::Finished`, `Failed` or `Cancelled`]:go[`QueuedActionEndFinished`, `QueuedActionEndFailed` or `QueuedActionEndCancelled`]:php[`QueuedActionEnd::Finished`, `Failed` or `Cancelled`]. |
+
+The [origin](#reading-the-origin) tells you where the user ran it. :rust[Both events hold it as `origin`.]:go[Both events hold it as `Origin`.]:php[Read it in your listener with `Origin::current()`.]
+
+An action has failed when the notification to its user is a red one. If it skipped some records and ran on the rest, it has finished. Neither event holds what the user typed in the action's dialog. If a listener fails, Halogen reports it and the action goes on.
 
 ## Realtime events
 

@@ -26,12 +26,13 @@
 /php/docs/** linguist-generated
 /rust/halogen/resources/*.json linguist-generated
 /rust/halogen/resources/dev-mcp/*.json linguist-generated
-/rust/halogen/resources/lang/*.json linguist-generated
+/rust/halogen/resources/lang/** linguist-generated
 /go/internal/*/*.json linguist-generated
+/go/internal/lang/community/** linguist-generated
 /go/internal/devmcp/resources/*.json linguist-generated
 /php/resources/*.json linguist-generated
 /php/resources/dev-mcp/*.json linguist-generated
-/php/resources/lang/*.json linguist-generated
+/php/resources/lang/** linguist-generated
 /go/examples/demo/admin/script.json linguist-generated
 /go/examples/demo/database/seeders/media/** linguist-generated
 /*/examples/demo/themes/forge/dist/theme.css linguist-generated

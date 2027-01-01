@@ -1,6 +1,6 @@
 # Halogen {{ title }} for Laravel PHP
 
-The {{ title }} {{ kind }} for your [Halogen](https://halogenhq.dev) panel.
+The {{ title }} plugin for your [Halogen](https://halogenhq.dev) panel.
 
 ## Install
 
@@ -8,16 +8,16 @@ The {{ title }} {{ kind }} for your [Halogen](https://halogenhq.dev) panel.
 composer require {{ package }}
 ```
 
-Add the {{ kind }} to the panel, in its provider:
+Add the plugin to the panel, in its provider:
 
 ```php
 use {{ namespace }}\{{ class }};
 
 return Panel::make('admin')
-    ->{{ adds }};
+    ->plugins([{{ class }}::make()]);
 ```
 
-{{ readme_part }}
+{{ readme_database }}Laravel finds the plugin's service provider by itself.
 
 ## Compatibility
 

@@ -10,6 +10,9 @@ use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BulkCollectionAction;
 use Halogen\Broadcasting\RunProgress;
+use Halogen\Events\QueuedActionEnd;
+use Halogen\Events\QueuedActionEnded;
+use Halogen\Events\QueuedActionStarted;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionRunner;
 use Halogen\Http\BulkOutcome;
@@ -21,9 +24,11 @@ use Halogen\Http\ResourceActions;
 use Halogen\Notification;
 use Halogen\Notifications\StoredNotification;
 use Halogen\PanelDefinition;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Outcome;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Transfers\Origin;
 use Halogen\Transfers\PanelSession;
@@ -114,6 +119,7 @@ final readonly class ActionQueue
             $programs->keep($run, $resource->slug(), $action->name, $keys);
         }
         $chunks = $keys === [] ? [[]] : array_chunk($keys, $run->chunkSize);
+        $started = $this->started($run, $resource, $action);
         $jobs = array_map(fn (array $part, int $chunk): RunAction => new RunAction(
             $run,
             $chunk,
@@ -121,14 +127,15 @@ final readonly class ActionQueue
             array_intersect_key($versions, array_flip($part)),
             $sent,
             $own->timeout ?? self::TIMEOUT,
+            $started,
         ), $chunks, array_keys($chunks));
         $users = $this->app->make(UserRuns::class);
         $users->follow($run->origin, RunKind::Action, $run->id, $run->label, $run->records);
         try {
             $batch = Bus::batch($jobs)->name($run->name())->allowFailures()
                 ->progress(static fn () => app(RunProgress::class)->tell($run->origin, $run->id))
-                ->finally(static function (Batch $batch) use ($run): void {
-                    FinishAction::dispatch($run, $batch->cancelled());
+                ->finally(static function (Batch $batch) use ($run, $started): void {
+                    FinishAction::dispatch($run, $batch->cancelled(), $started);
                 });
             $dispatched = ($own?->queue === null ? $batch : $batch->onQueue($own->queue))->dispatch();
         } catch (Throwable $failure) {
@@ -148,14 +155,17 @@ final readonly class ActionQueue
      * @param  array<string>  $versions
      * @param  array<mixed>  $input
      */
-    public function run(ActionRun $run, int $chunk, array $keys, array $versions, #[SensitiveParameter] array $input): void
+    public function run(ActionRun $run, int $chunk, array $keys, array $versions, #[SensitiveParameter] array $input, ?QueuedActionStarted $started): void
     {
         $kept = ChunkOutcome::of($run, $chunk);
         if (! $kept->start($run->isTogether)) {
             return;
         }
         try {
-            $this->session->resume($run->origin, function (Resource $resource) use ($run, $keys, $versions, $input, $kept): void {
+            $this->session->resume($run->origin, function (Resource $resource) use ($run, $keys, $versions, $input, $kept, $started): void {
+                if ($started !== null && Cache::add("halogen.queued-run:{$run->id}:started", true, ActionRun::LIFETIME)) {
+                    Dispatch::event($started);
+                }
                 if ($resource instanceof PageResource) {
                     $this->app->make(ResourceAccess::class)->authorize($resource, 'viewAny');
                 }
@@ -172,19 +182,26 @@ final readonly class ActionQueue
         }
     }
 
-    public function finish(ActionRun $run, bool $isCancelled): void
+    public function finish(ActionRun $run, bool $isCancelled, ?QueuedActionStarted $started): void
     {
         $this->release($run);
         if ($this->app->make(UserRuns::class)->isTold($run->id)) {
             return;
         }
         try {
-            $this->session->asUser($run->origin, function (Authenticatable $user) use ($run, $isCancelled): void {
+            $this->session->asUser($run->origin, function (Authenticatable $user) use ($run, $isCancelled, $started): void {
                 $gathered = $this->gathered($run, $isCancelled);
                 $this->app->make(ProgramRuns::class)->finish($run, $gathered, $isCancelled);
                 $outcome = $this->outcome($run, $gathered, $isCancelled);
                 Notifications::sendNow($user, new StoredNotification($outcome));
                 $this->app->make(UserRuns::class)->end($run->origin, $run->id, $outcome);
+                if ($started !== null) {
+                    self::ended($started, $gathered->succeeded(), match (true) {
+                        $isCancelled => QueuedActionEnd::Cancelled,
+                        ($outcome['status'] ?? null) === Status::Danger->value => QueuedActionEnd::Failed,
+                        default => QueuedActionEnd::Finished,
+                    });
+                }
             });
         } catch (AuthorizationException) {
             // The user is gone.
@@ -192,6 +209,29 @@ final readonly class ActionQueue
         for ($chunk = 0; $chunk < $run->chunks(); $chunk++) {
             ChunkOutcome::of($run, $chunk)->forget();
         }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function started(ActionRun $run, Resource $resource, BoundAction $action): QueuedActionStarted
+    {
+        $tenant = $this->app->make(CurrentTenant::class)->get()?->getKey();
+
+        return new QueuedActionStarted(
+            $run->id,
+            $run->origin->panel,
+            is_int($tenant) || is_string($tenant) ? $tenant : null,
+            $resource instanceof PageResource ? null : ManagedResource::classOf($resource),
+            $resource instanceof PageResource ? $resource->page::class : null,
+            $action->name,
+            $run->label,
+            $run->origin->user,
+            $run->records,
+        );
+    }
+
+    private static function ended(QueuedActionStarted $run, int $succeeded, QueuedActionEnd $end): void
+    {
+        Dispatch::event(new QueuedActionEnded($run->run, $run->panel, $run->tenant, $run->resource, $run->page, $run->action, $run->label, $run->actor, $run->records, $succeeded, $end));
     }
 
     /**
