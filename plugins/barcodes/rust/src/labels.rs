@@ -129,6 +129,11 @@ pub trait BarcodeLabels: ActionName + Send + Sync + 'static {
     /// What a label holds, and the papers.
     fn labels() -> Labels<Self::Model>;
 
+    /// The text of the action's button, "Print labels" unless the table prints two kinds.
+    fn label() -> Label {
+        "Print labels".into()
+    }
+
     /// Whether `user` may print the label of `record`.
     fn authorize(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
 }
@@ -154,7 +159,7 @@ impl<L: BarcodeLabels> BulkCollectionAction for PrintLabels<L> {
         // A size that doesn't fit stops the boot here, and not the first who prints.
         let _ = L::labels();
         definition
-            .label("Print labels")
+            .label(L::label())
             .past_label("Printed labels")
             .icon(Icon::Printer)
     }

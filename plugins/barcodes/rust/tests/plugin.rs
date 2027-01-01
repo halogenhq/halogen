@@ -2,11 +2,12 @@
 //! checked as it is saved, opens its product from the Scan button for those who may view it, and prints on labels for
 //! the user who chose the products. The tests run on SQLite, or on the database that `DATABASE_URL` names.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use halogen::action::BulkActions;
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
+use halogen::i18n::Label;
 use halogen::schema::Status;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
@@ -110,6 +111,26 @@ impl BarcodeLabels for PrintProductLabels {
     }
 }
 
+#[derive(halogen::Action)]
+pub struct PrintShelfLabels;
+
+impl BarcodeLabels for PrintShelfLabels {
+    type Model = Product;
+    type User = Member;
+
+    fn labels() -> Labels<Product> {
+        Labels::new(Barcode::new(Product::sku))
+    }
+
+    fn label() -> Label {
+        "Print shelf labels".into()
+    }
+
+    async fn authorize(user: &Member, product: &Product) -> laravel::Result<Access> {
+        Ok(Access::from(ProductPolicy::view(user, product)))
+    }
+}
+
 #[halogen::resource(
     model = Product,
     policy = ProductPolicy,
@@ -145,7 +166,9 @@ impl halogen::ResourceHooks for ProductResource {
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add_collection::<PrintLabels<PrintProductLabels>>()
+        actions
+            .add_collection::<PrintLabels<PrintProductLabels>>()
+            .add_collection::<PrintLabels<PrintShelfLabels>>()
     }
 }
 
@@ -417,6 +440,25 @@ async fn the_action_opens_the_labels_of_the_user_who_chose_the_records(app: Appl
 }
 
 #[laravel::test(app = create)]
+async fn a_table_prints_two_kinds_of_labels(app: Application) -> laravel::Result<()> {
+    let pen = product("Pen", Some("4006381333931"), 3).await?;
+    let response = app
+        .halogen()
+        .call_bulk_collection_action::<ProductResource, PrintLabels<PrintShelfLabels>>([pen.id], ())
+        .acting_as(&ADA)
+        .await;
+    let location = response.header("location").unwrap_or_default();
+    let path = &location[location.find("/admin/").unwrap_or_default()..];
+    app.get(path)
+        .acting_as(&ADA)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("props.labels", json!([{ "code": "pen", "text": null, "quantity": 1 }]));
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn records_without_a_code_that_fits_open_nothing(app: Application) -> laravel::Result<()> {
     let ink = product("Ink", None, 1).await?;
     app.halogen()
@@ -461,15 +503,28 @@ fn a_sheet_fits_on_its_paper() {
 #[test]
 fn the_words_are_in_vietnamese() {
     let words: BTreeMap<String, String> = serde_json::from_str(include_str!("../lang/vi.json")).unwrap();
-    let source = [
+    let source: String = [
         include_str!("../src/barcode.rs"),
         include_str!("../src/camera.rs"),
         include_str!("../src/format.rs"),
         include_str!("../src/labels.rs"),
         include_str!("../src/scan.rs"),
     ]
-    .concat();
-    for word in words.keys() {
-        assert!(source.contains(&format!("\"{word}\"")), "no text says {word:?}");
-    }
+    .iter()
+    .flat_map(|file| file.split("#[cfg(test)]").next().unwrap_or_default().lines())
+    .filter(|line| !line.trim_start().starts_with("//"))
+    .collect();
+    // Each literal, with what stands before and after it.
+    let pieces: Vec<&str> = source.split('"').map(str::trim).collect();
+    let texts: BTreeSet<&str> = (1..pieces.len())
+        .step_by(2)
+        .filter(|&at| {
+            pieces[at - 1].ends_with("lang::get!(")
+                || pieces[at - 1].ends_with("label(")
+                || pieces.get(at + 1).is_some_and(|after| after.starts_with(".into()"))
+                || pieces[at].contains(":attribute")
+        })
+        .map(|at| pieces[at])
+        .collect();
+    assert_eq!(texts, words.keys().map(String::as_str).collect());
 }

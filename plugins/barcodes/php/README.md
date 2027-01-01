@@ -172,6 +172,15 @@ It opens a page that previews the sheets, where the user chooses the paper, the 
 | `copiesUsing($copies)` | How many labels a record needs. One, unless set |
 | `sizes($sizes)` | The papers to choose from |
 
+A table that prints two kinds of labels has an action for each. Give the second a text of its own:
+
+```php
+public function definition(Definition $action): Definition
+{
+    return parent::definition($action)->label(__('Print shelf labels'));
+}
+```
+
 ### Paper
 
 `LabelSize::averyL7160()` and `LabelSize::avery5160()` are there unless you name others. A roll has one label to a page:
@@ -234,4 +243,4 @@ Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report
 
 ## License
 
-[MIT](../LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), whose MIT license is in [`dist/licenses.md`](dist/licenses.md) with those of [barcode-detector](https://github.com/Sec-ant/barcode-detector) and [zxing-wasm](https://github.com/Sec-ant/zxing-wasm). They read the camera with [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), under Apache 2.0, whose text is in [`dist/zxing-cpp-license.txt`](dist/zxing-cpp-license.txt).
+[MIT](../LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), whose MIT license is in [`dist/licenses.md`](dist/licenses.md) with those of [barcode-detector](https://github.com/Sec-ant/barcode-detector) and [zxing-wasm](https://github.com/Sec-ant/zxing-wasm). [`dist/bwip-js-licenses.txt`](dist/bwip-js-licenses.txt) has those of the two works that bwip-js is made from. The camera is read with [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), under Apache 2.0, whose text is in [`dist/zxing-cpp-license.txt`](dist/zxing-cpp-license.txt).

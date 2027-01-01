@@ -75,6 +75,8 @@ func products() *halogen.Resource[product, user] {
 		TextFunc(func(p *product) string { return p.Name }).
 		CopiesFunc(func(p *product) int { return p.Stock }).
 		Sizes(barcodes.AveryL7160, barcodes.Roll(62, 29))
+	shelfLabels := barcodes.NewLabels(barcodes.NewBarcode(func(p *product) *string { return &p.SKU })).
+		Name("print-shelf-labels").Label("Print shelf labels")
 
 	return halogen.For[user]().NewResource[product]().
 		Policy(halogen.Policy[product, user]{
@@ -90,7 +92,7 @@ func products() *halogen.Resource[product, user] {
 		}).
 		Table(func(p *product) *table.Table {
 			return table.New(table.NewTextColumn(&p.Name), barcode().Column("code")).
-				ToolbarActions(barcodes.NewPrintLabels(viewProduct, labels))
+				ToolbarActions(barcodes.NewPrintLabels(viewProduct, labels), barcodes.NewPrintLabels(viewProduct, shelfLabels))
 		}).
 		Infolist(func(*product) *entries.Infolist {
 			return entries.New(
@@ -341,6 +343,19 @@ func TestTheActionOpensTheLabelsOfTheUserWhoChoseTheRecords(t *testing.T) {
 	client.ActingAs(&bao).Get(location).AssertNotFound()
 	client.ActingAs(&ada).Get("/admin/barcodes?labels=other").AssertNotFound()
 	client.ActingAs(&ada).Get("/admin/barcodes").AssertNotFound()
+}
+
+func TestATablePrintsTwoKindsOfLabels(t *testing.T) {
+	client := newApp(t, panel())
+	pen := newProduct(t, client.Context(), product{Name: "Pen", Barcode: new("4006381333931"), SKU: "PN-1", Stock: 3})
+
+	for name, label := range map[string]map[string]any{
+		"print-labels":       {"code": "4006381333931", "text": "Pen", "quantity": 3},
+		"print-shelf-labels": {"code": "PN-1", "text": nil, "quantity": 1},
+	} {
+		location := halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects(), "/admin/products", name, []any{pen.ID}, nil).Header.Get("Location")
+		client.ActingAs(&ada).Get(location).AssertOK().AssertProp("props.labels", []any{label})
+	}
 }
 
 func TestRecordsWithoutACodeThatFitsOpenNothing(t *testing.T) {

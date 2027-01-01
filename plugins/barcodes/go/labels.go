@@ -86,6 +86,8 @@ func (s LabelSize) problem() error {
 // Labels is what [NewPrintLabels] puts on the label of a record of an M, and
 // the papers that it offers.
 type Labels[M any] struct {
+	name    string
+	label   string
 	barcode *Barcode[M]
 	text    func(record *M) string
 	copies  func(record *M) int
@@ -94,7 +96,22 @@ type Labels[M any] struct {
 
 // NewLabels returns labels that hold barcode, on [AveryL7160] or [Avery5160].
 func NewLabels[M any](barcode *Barcode[M]) *Labels[M] {
-	return (&Labels[M]{barcode: barcode}).Sizes(AveryL7160, Avery5160)
+	return (&Labels[M]{name: "print-labels", label: "Print labels", barcode: barcode}).Sizes(AveryL7160, Avery5160)
+}
+
+// Name sets the ID of the action that prints the labels, "print-labels"
+// unless set. A table that prints two kinds of labels needs a name for each.
+func (l *Labels[M]) Name(name string) *Labels[M] {
+	l.name = name
+
+	return l
+}
+
+// Label sets the text of the action's button, "Print labels" unless set.
+func (l *Labels[M]) Label(label string) *Labels[M] {
+	l.label = label
+
+	return l
 }
 
 // TextFunc sets the line above the code, such as the product's name.
@@ -171,8 +188,8 @@ type printLabels[M any, U auth.Authenticatable] struct {
 	labels  *Labels[M]
 }
 
-func (printLabels[M, U]) Definition(d *action.Definition[M, struct{}]) *action.Definition[M, struct{}] {
-	return d.Label("Print labels").PastLabel("Printed labels").Icon(schema.IconPrinter)
+func (p printLabels[M, U]) Definition(d *action.Definition[M, struct{}]) *action.Definition[M, struct{}] {
+	return d.Name(p.labels.name).Label(p.labels.label).PastLabel("Printed labels").Icon(schema.IconPrinter)
 }
 
 func (p printLabels[M, U]) Authorize(ctx context.Context, user *U, record *M) error {
