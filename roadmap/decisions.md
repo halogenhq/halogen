@@ -143,6 +143,7 @@ Where conventions disagree, this order wins: the language's own guidelines, its 
 | Record attributes, the framework's JSON | As stored, or as the framework emits them | `created_at`, `current_page` |
 | Inertia pages | PascalCase under `Halogen/`, for every segment | `Halogen/Resources/Index` |
 | Other frontend files | kebab-case files with named exports | `app-sidebar.tsx`, `AppSidebar` |
+| A user's columns of second factors | The same in every language, except that PHP's `halogen_passkeys` is `passkeys` in Rust and Go: Laravel PHP's own passkeys give the user a relation `passkeys` | `app_authentication_secret` |
 | Environment variables | The `HALOGEN_` prefix | `HALOGEN_MCP_IDP_ISSUER` |
 | Markdown files | Lowercase kebab-case, except names such as `README`, `AGENTS` and `SKILL` | `phases/p21-launch.md` |
 | Roadmap IDs, branches, tags | Uppercase IDs, lowercase branches, `vX.Y.Z` with `go/vX.Y.Z` | `P1`, `T1.2`, `v1.0.0` |
