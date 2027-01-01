@@ -1,0 +1,3 @@
+kind: Added
+body: A plugin calls an address that a user typed on the public internet alone, with `public_network` in Rust, `publicnetwork` in Go and `PublicNetwork` in PHP.
+time: 2027-01-01T19:58:00+07:00

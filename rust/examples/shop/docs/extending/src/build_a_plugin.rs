@@ -498,6 +498,25 @@ pub mod pruning {
     //#endregion extending/build-a-plugin/on-prune
 }
 
+pub mod calling {
+    //#region extending/build-a-plugin/typed-address
+    use halogen::public_network;
+    use laravel::http::client;
+    use serde_json::json;
+
+    /// Tells the address in the settings that a product runs low.
+    pub async fn notify(url: &str, sku: &str) -> laravel::Result<()> {
+        public_network::check(url, &[])?;
+        client::post(url)
+            .configure_transport(public_network::transport(&[]))
+            .json(json!({ "low_stock": sku }))
+            .ensure_successful()
+            .await?;
+        Ok(())
+    }
+    //#endregion extending/build-a-plugin/typed-address
+}
+
 pub mod settings_add_up {
     //#region extending/build-a-plugin/reference-7
     use halogen::csp::Directive;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Halogen\Ai\OAuth;
+namespace Halogen\Network;
 
 /** @internal */
 class Dns

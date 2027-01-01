@@ -380,6 +380,29 @@ The function returns how many rows it deleted, and `halogen:prune` prints that n
 
 The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
 
+### Calling an address that a user typed
+
+If an admin may type the address of another service in your settings, such as where to send a notice, check that it is on the public internet. Otherwise a typed address could reach a server inside your own network. Check it when the admin saves it, and again before each request:
+
+::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/typed-address]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+
+::include[../../go/examples/shop/docs/extending/build-a-plugin/calling/stock_alerts.go#extending/build-a-plugin/typed-address]{meta='title="admin/plugins/stock_alerts.go"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Calling/LowStockNotice.php#extending/build-a-plugin/typed-address]{meta='title="app/Admin/Plugins/LowStockNotice.php"'}
+
+:rust[`public_network::check` returns an `AddressError`]:go[`publicnetwork.Check` returns an error]:php[`PublicNetwork::check` throws an `AddressRefused`] that tells you what is wrong, so that you can show it below the field:
+
+| :rust[Error]:go[Error]:php[Its `problem`] | The address |
+|---|---|
+| :rust[`NotUrl`]:go[`ErrNotURL`]:php[`AddressProblem::NotUrl`] | Isn't a URL with a host. |
+| :rust[`NotHttps`]:go[`ErrNotHTTPS`]:php[`AddressProblem::NotHttps`] | Doesn't start with `https`. |
+| :rust[`NotPublic`]:go[`ErrNotPublic`]:php[`AddressProblem::NotPublic`] | Is a private, local or reserved IP address, or writes its host as a number. |
+| :rust[`UserInfo`]:go[`ErrUserInfo`]:php[`AddressProblem::UserInfo`] | Holds a user name or a password. |
+
+:rust[`public_network::transport` prepares Laravel's HTTP client for the request.]:go[`publicnetwork.Transport` makes the connections. Keep it in a variable, so that your requests share them.]:php[`PublicNetwork::options` prepares Laravel's HTTP client for the request.] It looks up the host, refuses it if one of its addresses isn't public, and connects to the address that it looked up. It uses no proxy, and the answer to a redirect is the redirect itself:go[ because of `NoRedirect`].
+
+For a service inside your network, let the application name its host. :rust[Both functions take the list of allowed hosts as their last argument.]:go[Both functions take the allowed hosts as their last arguments.]:php[Both methods take the list of allowed hosts as their last argument.] An allowed host may be private and may use `http`.
+
 ### Checking the settings at startup
 
 :rust[The `boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]:go[The `Boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]:php[A function that you pass to `onBoot` runs when the application starts. Throw an exception to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]
@@ -765,6 +788,7 @@ These help you write one:
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
 | Records | `AnyPanel::records` | `Records` | `UserRecords::of` | Read records as the user, with the resource's policy. |
+| Typed address | `public_network` | `publicnetwork` | `PublicNetwork` | Call an address that a user typed, on the public internet alone. |
 | Current plugin | `halogen::plugin`, `halogen::plugin_now` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | `CurrentPanel` | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
 | Files | `AssetModule::embedded` | `NewEmbeddedAssetModule` | `AssetModule::embedded` | Load JavaScript from the plugin. |
