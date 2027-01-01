@@ -1,0 +1,206 @@
+import { HALOGEN_VISIT } from '@halogenhq/core';
+import { html, LitElement, nothing } from 'lit';
+import { ScanBarcode } from 'lucide-static';
+import { icon } from './icons.js';
+import { BUTTON, OUTLINE } from './parts.js';
+import { translator } from './words.js';
+
+let count = 0;
+
+/**
+ * The button of the top bar whose window takes a code from a hand scanner and opens the record that has it. The input
+ * keeps the focus, so the next code works after one that finds nothing.
+ * @typedef {import('../resources/js/halogen/barcodes-scan.schema').BarcodesScanProps} Props
+ * @typedef {import('../resources/js/halogen/barcodes-scan.schema').ScannedRecord} ScannedRecord
+ */
+class BarcodesScan extends LitElement {
+    static properties = {
+        props: { attribute: false },
+        _code: { state: true },
+        _found: { state: true },
+        _isBusy: { state: true },
+        _hasFailed: { state: true },
+    };
+
+    #id = `halogen-barcodes-scan-${++count}`;
+    /** @type {AbortController | undefined} */
+    #search;
+
+    constructor() {
+        super();
+        /** @type {Props | undefined} */
+        this.props = undefined;
+        // The code that the records below the input have.
+        this._code = '';
+        /** @type {ScannedRecord[]} */
+        this._found = [];
+        this._isBusy = false;
+        this._hasFailed = false;
+    }
+
+    // The panel's stylesheet and its tokens reach the light DOM alone.
+    createRenderRoot() {
+        return this;
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.#search?.abort();
+    }
+
+    get #dialog() {
+        return /** @type {HTMLDialogElement} */ (this.querySelector('dialog'));
+    }
+
+    get #input() {
+        return /** @type {HTMLInputElement} */ (this.querySelector('input'));
+    }
+
+    render() {
+        if (!this.props) return nothing;
+        const t = translator(this.props.labels);
+        return html`
+            <button
+                type="button"
+                data-slot="button"
+                class="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-muted! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                aria-label=${t('scan')}
+                title=${t('scan')}
+                aria-haspopup="dialog"
+                @click=${this.#open}
+            >
+                ${icon(ScanBarcode)}
+            </button>
+            <dialog
+                class="m-auto w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground outline-1 outline-foreground/10 backdrop:window-scrim backdrop:backdrop-blur-xs open:flex sm:max-w-md!"
+                aria-labelledby="${this.#id}-title"
+                closedby="any"
+                @keydown=${(event) => event.stopPropagation()}
+                @close=${this.#clear}
+            >
+                <h2 id="${this.#id}-title" class="text-base leading-none font-medium">${t('title')}</h2>
+                <form class="contents" @submit=${this.#submit}>
+                    <input
+                        type="text"
+                        class="halogen-input"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        autofocus
+                        enterkeyhint="search"
+                        placeholder=${t('code')}
+                        aria-label=${t('code')}
+                        aria-describedby="${this.#id}-status"
+                    />
+                </form>
+                <p
+                    id="${this.#id}-status"
+                    role="status"
+                    class="min-h-5 wrap-anywhere ${this._hasFailed ? 'text-destructive' : 'text-muted-foreground'}"
+                    aria-busy=${this._isBusy ? 'true' : nothing}
+                >
+                    ${this.#status(t)}
+                </p>
+                ${
+                    this._found.length > 1
+                        ? html`<ul class="-mx-2 flex max-h-[50dvh] flex-col overflow-y-auto">
+                              ${this._found.map((record) => this.#row(record))}
+                          </ul>`
+                        : nothing
+                }
+                <div class="-mx-4 -mb-4 flex justify-end gap-2 rounded-b-xl border-t border-border bg-muted/50 p-4">
+                    <button type="button" class="${BUTTON} ${OUTLINE}" @click=${() => this.#dialog.close()}>
+                        ${t('close')}
+                    </button>
+                </div>
+            </dialog>
+        `;
+    }
+
+    /** @param {import('./words.js').Translate} t */
+    #status(t) {
+        if (this._isBusy) return t('searching', { code: this._code });
+        if (this._hasFailed) return t('failed');
+        if (this._code === '') return '';
+        return t(this._found.length === 0 ? 'none' : 'several', { code: this._code });
+    }
+
+    /** @param {ScannedRecord} record */
+    #row({ title, label, url }) {
+        return html`
+            <li>
+                <a
+                    href=${url}
+                    class="flex flex-col rounded-lg p-2 hover:bg-accent! focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    @click=${(event) => {
+                        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        this.#visit(url);
+                    }}
+                >
+                    <span class="truncate font-medium">${title}</span>
+                    <span class="truncate text-xs text-muted-foreground">${label}</span>
+                </a>
+            </li>
+        `;
+    }
+
+    #open() {
+        this.#dialog.showModal();
+        this.#input.focus();
+    }
+
+    #clear() {
+        this.#search?.abort();
+        this.#input.value = '';
+        this._code = '';
+        this._found = [];
+        this._isBusy = false;
+        this._hasFailed = false;
+    }
+
+    #submit(event) {
+        event.preventDefault();
+        void this.#find(this.#input.value.trim());
+    }
+
+    async #find(code) {
+        if (code === '') return;
+        this.#search?.abort();
+        const search = (this.#search = new AbortController());
+        // The next code starts from an empty input.
+        this.#input.value = '';
+        this._code = code;
+        this._found = [];
+        this._hasFailed = false;
+        this._isBusy = true;
+        try {
+            const url = new URL(this.props.url, location.href);
+            url.searchParams.set('code', code);
+            const response = await fetch(url, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: search.signal,
+            });
+            if (!response.ok) throw new Error(String(response.status));
+            const { records } = await response.json();
+            if (search !== this.#search || search.signal.aborted) return;
+            if (records.length === 1) {
+                this.#visit(records[0].url);
+                return;
+            }
+            this._found = records;
+        } catch {
+            if (search.signal.aborted) return;
+            this._hasFailed = true;
+        }
+        this._isBusy = false;
+    }
+
+    #visit(url) {
+        this._isBusy = false;
+        this.#dialog.close();
+        this.dispatchEvent(new CustomEvent(HALOGEN_VISIT, { bubbles: true, detail: { url } }));
+    }
+}
+
+customElements.define('barcodes-scan', BarcodesScan);

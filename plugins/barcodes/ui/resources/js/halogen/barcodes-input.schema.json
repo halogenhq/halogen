@@ -1,0 +1,36 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "BarcodesInputProps",
+    "description": "What the `BarcodesInput` field receives as its props.",
+    "type": "object",
+    "properties": {
+        "format": {
+            "$ref": "#/$defs/BarcodeFormat"
+        }
+    },
+    "required": [
+        "format"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "BarcodeFormat": {
+            "description": "How the code is drawn.",
+            "type": "string",
+            "enum": [
+                "code_128",
+                "ean_13",
+                "ean_8",
+                "upc_a",
+                "upc_e",
+                "itf_14",
+                "code_39",
+                "qr_code",
+                "data_matrix"
+            ]
+        },
+        "BarcodesInputValue": {
+            "description": "The code.",
+            "type": "string"
+        }
+    }
+}

@@ -73,6 +73,9 @@
             "entry": ["dist/redirects.js", "dist/redirects.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
+        "plugins/barcodes/ui": {
+            "ignoreDependencies": ["tailwindcss"]
+        },
         "plugins/maps/ui": {
             "ignoreDependencies": ["tailwindcss"]
         },

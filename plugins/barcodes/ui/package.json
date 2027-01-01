@@ -1,0 +1,28 @@
+{
+    "name": "halogen-barcodes",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build && tailwindcss -i css/barcodes.css -o dist/barcodes.css --minify",
+        "check": "stylelint css/barcodes.css dist/barcodes.css",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@bwip-js/browser": "^4.11.4",
+        "@halogenhq/conformance": "0.11.0-dev.0",
+        "@halogenhq/core": "0.11.0-dev.0",
+        "@inertiajs/core": "^3.12.0",
+        "@tailwindcss/cli": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "jsdom": "^31.3.0",
+        "lit": "^3.3.3",
+        "lucide-static": "1.96.0",
+        "stylelint": "^18.2.0",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.4.4",
+        "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=26"
+    }
+}
