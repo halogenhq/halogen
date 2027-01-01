@@ -88,9 +88,9 @@ it('asks a policy once for each answer of a page that only reads', function () {
     });
     get('/admin/forge/posts')->assertOk();
 
-    // The posts' policy asks the categories' and the staff's own by itself, the failed jobs' and the batches' asks for the Operations
-    // plugin's, and the panel's access is asked again in the tenant.
-    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), 'viewOperations null', 'viewOperations null']);
+    // The posts' policy asks the categories' and the staff's own by itself, the other lists of the Operations plugin ask for what its
+    // first page does, and the panel's access is asked again in the tenant.
+    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), ...array_fill(0, 5, 'viewOperations null')]);
 });
 
 it('finds nothing wrong with The Forge', function () {

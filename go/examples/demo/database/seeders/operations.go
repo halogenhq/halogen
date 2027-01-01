@@ -3,6 +3,7 @@ package seeders
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"go.laravel.com/db"
@@ -18,10 +19,11 @@ type batchJob struct{ id, status string }
 // The work that the Operations plugin shows the editors and the admins: a
 // reader's email of #6, which its job refused yesterday morning since #6 is
 // still a draft, the batches of #4's send and of the export of the
-// subscribers that is going on, and an import of a meetup's sign-up sheet
-// that stopped at a row. The batches and the run are rows of the queue's and
-// the workflows' tables, as their migrations describe them, with the
-// workflow that the subscribers' import names in Go.
+// subscribers that is going on, an import of a meetup's sign-up sheet that
+// stopped at a row, and the editor's rebuild of the search index after the
+// search engine's settings changed. The batches and the runs are rows of the
+// queue's, the workflows' and the plugin's tables, as their migrations
+// describe them, with the workflow that the subscribers' import names in Go.
 func operations(ctx context.Context) error {
 	if err := refusedEmail(ctx); err != nil {
 		return err
@@ -45,8 +47,37 @@ func operations(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := rebuild(ctx); err != nil {
+		return err
+	}
 
 	return importRun(ctx)
+}
+
+func rebuild(ctx context.Context) error {
+	forge, err := title(ctx, "forge")
+	if err != nil {
+		return err
+	}
+	editor, err := member(ctx, "editor@example.com")
+	if err != nil {
+		return err
+	}
+	started := at(ctx, -2, 3, 10)
+
+	return db.Table("halogen_operations_runs").Insert(ctx, db.Values{
+		"run_id":      "019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a07",
+		"kind":        "task",
+		"name":        "rebuild-search-index",
+		"label":       "Rebuild the search index",
+		"outcome":     "succeeded",
+		"duration_ms": 48_200,
+		"started_at":  started,
+		"finished_at": started.Add(48 * time.Second),
+		"panel":       "/admin",
+		"tenant":      fmt.Sprintf("Publication:%d", forge.ID),
+		"user_id":     editor.AuthIdentifier(),
+	})
 }
 
 // refusedEmail fails the job of a reader's email of #6, a draft, as a worker

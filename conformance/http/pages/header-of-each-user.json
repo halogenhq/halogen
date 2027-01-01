@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The header of a page holds the actions that its user sees there. The settings' Tools have Invite staff for an admin, and for an author the two that show why they are disabled.",
+    "description": "The header of a page holds the actions that its user sees there. The settings' Tools have Invite staff for an admin, and for an author the one that shows why it is disabled.",
     "persona": "admin",
     "steps": [
         {
@@ -15,15 +15,14 @@
                                 "label": "Tools",
                                 "group": [
                                     { "name": "invite-staff", "$etc": true },
-                                    { "name": "purge-cache", "$etc": true },
-                                    { "name": "rebuild-search-index", "$etc": true }
+                                    { "name": "purge-cache", "$etc": true }
                                 ],
                                 "$etc": true
                             }
                         ],
                         "$etc": true
                     },
-                    "actionStates": { "invite-staff": {}, "purge-cache": {}, "rebuild-search-index": {} },
+                    "actionStates": { "invite-staff": {}, "purge-cache": {} },
                     "$etc": true
                 }
             }
@@ -38,18 +37,14 @@
                         "headerActions": [
                             {
                                 "label": "Tools",
-                                "group": [
-                                    { "name": "purge-cache", "$etc": true },
-                                    { "name": "rebuild-search-index", "$etc": true }
-                                ],
+                                "group": [{ "name": "purge-cache", "$etc": true }],
                                 "$etc": true
                             }
                         ],
                         "$etc": true
                     },
                     "actionStates": {
-                        "purge-cache": { "disabled": true, "tooltip": "$any" },
-                        "rebuild-search-index": { "disabled": true, "tooltip": "$any" }
+                        "purge-cache": { "disabled": true, "tooltip": "$any" }
                     },
                     "$etc": true
                 }

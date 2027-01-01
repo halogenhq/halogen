@@ -57,7 +57,9 @@ const PAGES = {
         ...['/staff/create', '/staff/{record}/edit', '/staff/lenses/top-writers', '/activity'],
         ...['/website/settings', '/website/redirects', '/website/check-link'],
         ...['/backups', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
-        ...['queues', 'failed-jobs', 'batches', 'workflow-runs', 'schedule'].map((page) => `/operations/${page}`),
+        ...['queues', 'failed-jobs', 'finished-jobs', 'batches', 'workflow-runs', 'schedule', 'operations-tasks'].map(
+            (page) => `/operations/${page}`,
+        ),
     ].filter(has),
     editor: [...SHARED, '/staff/{record}'].filter(has),
 };
@@ -385,7 +387,7 @@ test("a phone's tab row opens with the selected tab in view after the visit that
     await signIn(page, 'admin');
     for (const [start, tab, end] of [
         ['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview'],
-        ['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule'],
+        ['/admin/forge/operations', 'Tasks', '/admin/forge/operations/operations-tasks'],
     ]) {
         await page.goto(start);
         const row = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
