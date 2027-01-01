@@ -1,0 +1,3 @@
+kind: Fixed
+body: docs.rs has the documentation of `halogen-react`, `halogen-vue` and `halogen-svelte`, which failed to build there.
+time: 2027-01-01T14:30:00+07:00

@@ -149,7 +149,7 @@ name = "ui"
 required-features = ["search"]
 
 [package.metadata.docs.rs]
-features = ["laravel-rust/database-postgres"]
+features = ["search", "testing", "laravel-rust/database-postgres"]
 
 [dev-dependencies]
 # A driver for the crate's own tests, which the host picks in an application.

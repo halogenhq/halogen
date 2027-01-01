@@ -1,6 +1,6 @@
 // Package conformance runs Halogen's own suites against the Go implementation: the HTTP cases, the
 // development server's, builder parity and how a renderer's bundle is served, each checking what it
-// reads against the contract that go/schema embeds. An application tests its panel with package halogentest.
+// reads against the contract that package schema embeds. An application tests its panel with package halogentest.
 //
 // # The HTTP cases
 //

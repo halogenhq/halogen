@@ -52,7 +52,7 @@ Thumbnails of WebP, AVIF, SVG, PDF and video files need other programs on the wo
 A collection says which files a record takes and which smaller versions, called conversions, to make of them:
 
 ```rust
-use spatie_medialibrary::{Collection, Conversion};
+use halogen_media_library::spatie_medialibrary::{Collection, Conversion};
 
 pub fn photos() -> Collection {
     Collection::new("photos")
@@ -66,6 +66,9 @@ Always name the types that you accept. A collection without them takes any file.
 Register the collection too, for the work done outside the form, such as **Regenerate conversions**:
 
 ```rust
+use halogen_media_library::spatie_medialibrary::MediaLibrary;
+use laravel::model::Model;
+
 .with_services(|app| {
     let mut library = MediaLibrary::from_config(app.config());
     library.register_collection(Meetup::META.morph, photos());

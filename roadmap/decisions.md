@@ -144,7 +144,7 @@ Where conventions disagree, this order wins: the language's own guidelines, its 
 | Inertia pages | PascalCase under `Halogen/`, for every segment | `Halogen/Resources/Index` |
 | Other frontend files | kebab-case files with named exports | `app-sidebar.tsx`, `AppSidebar` |
 | Environment variables | The `HALOGEN_` prefix | `HALOGEN_MCP_IDP_ISSUER` |
-| Markdown files | Lowercase kebab-case, except names such as `README`, `AGENTS` and `SKILL` | `phases/p78-php.md` |
+| Markdown files | Lowercase kebab-case, except names such as `README`, `AGENTS` and `SKILL` | `phases/p21-launch.md` |
 | Roadmap IDs, branches, tags | Uppercase IDs, lowercase branches, `vX.Y.Z` with `go/vX.Y.Z` | `P1`, `T1.2`, `v1.0.0` |
 
 Why: a name that a reader can guess needs no lookup.

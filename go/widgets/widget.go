@@ -1,6 +1,18 @@
 // Package widgets holds what a dashboard and a resource's pages show above
 // and below their content: stats, charts over typed aggregates, and tables
 // of records, each a type that builds its content for the request's user.
+//
+// The contents and what fills them, by what they are for:
+//
+//   - Numbers: [NewStatsOverview] of [NewStat].
+//   - Charts: [NewLineChart], [NewAreaChart], [NewBarChart], [NewPieChart], [NewDoughnutChart], [NewPolarAreaChart],
+//     [NewRadarChart], [NewScatterChart] and [NewBubbleChart], with [NewDataset], [NewPointsDataset] and
+//     [NewBubblesDataset].
+//   - What a chart or a stat counts: [NewTrend] by date, [NewPartition] by a related record, [NewValuesPartition] by
+//     a column's values, and [NewStatAggregate].
+//   - Records: [NewTableWidget] and [NewCalendarWidget], and [NewListURL] for the link to their list.
+//   - An empty widget's message: [NewEmptyState].
+//   - Of the application's own: [NewCustom].
 package widgets
 
 import (
@@ -24,7 +36,7 @@ import (
 )
 
 // Content is what a widget shows: a *StatsOverview, a *Chart, a
-// *TableWidget[M] or a *CalendarWidget[M].
+// *TableWidget[M], a *CalendarWidget[M] or a *Custom[D].
 type Content interface {
 	component() string
 	whenVisible() bool

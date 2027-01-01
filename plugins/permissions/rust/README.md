@@ -38,7 +38,7 @@ laravel permission:assign-role super-admin 1 admin
 `1` is the user's ID and `admin` is the panel's ID. To do the same in a seeder:
 
 ```rust
-use halogen_permissions::spatie_permission::{PermissionRegistrar, Subject};
+use halogen_permissions::spatie_permission::{PermissionRegistrar, RoleModel, Subject};
 
 let registrar = laravel::resolve::<PermissionRegistrar>().await?;
 let super_admin = registrar.find_or_create_role("super-admin", "admin", None).await?;
