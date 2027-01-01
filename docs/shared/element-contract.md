@@ -55,7 +55,7 @@ The panel draws the label, the help text and the error around the field. The ele
 
 The element may give a text input the `halogen-input` class, from `@halogenhq/core/controls.css`, to make it look like the panel's own. The stylesheet of a renderer must therefore include this file.
 
-A field may ask the server for more. `options.search(text)` finds options, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
+A field may ask the server for more. `options.search(text)` finds options, which may have `props` of the field's own, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
 
 ### The form
 

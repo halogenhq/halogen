@@ -6,6 +6,7 @@ namespace Halogen\RelatedValues;
 
 use Halogen\Schema\Absent;
 use Halogen\Schema\CheckboxListOptions;
+use Halogen\Schema\Map;
 use Halogen\Schema\OptionGroup;
 use Halogen\Schema\SelectOption;
 
@@ -93,6 +94,12 @@ final class Options
      */
     private static function shown(array $options): array
     {
-        return array_map(fn (Option $option): SelectOption => new SelectOption($option->label, $option->value, description: $option->description ?? Absent::Property, image: $option->image ?? Absent::Property), $options);
+        return array_map(fn (Option $option): SelectOption => new SelectOption(
+            $option->label,
+            $option->value,
+            description: $option->description ?? Absent::Property,
+            image: $option->image ?? Absent::Property,
+            props: $option->props === null ? Absent::Property : new Map($option->props),
+        ), $options);
     }
 }

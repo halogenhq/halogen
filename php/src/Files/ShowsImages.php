@@ -159,7 +159,7 @@ trait ShowsImages
      */
     private static function named(Closure $load): Closure
     {
-        $shown = fn (NamedImage $image): Schema => new Schema($image->name, $image->url ?? Absent::Property);
+        $shown = fn (NamedImage $image): Schema => new Schema($image->name, $image->url ?? Absent::Property, $image->caption ?? Absent::Property);
 
         return fn (Collection $records): iterable => array_map(
             fn (iterable $images): array => array_map($shown, iterator_to_array($images, false)),

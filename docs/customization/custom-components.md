@@ -534,16 +534,18 @@ If there are too many options to send at once, let the component search for them
 In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the options of the values that are already saved, for up to 50 values at a time.
 
 :::rust
-Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To know who searches, call `read.user::<User>()`.
+Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To send anything else your component draws, such as the size of a file, use `props`, which takes a value that turns into JSON. To know who searches, call `read.user::<User>()`.
 :::
 
 :::go
-Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field.
+Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field. To send anything else your component draws, such as the size of a file, put a value that turns into JSON in `Props`.
 :::
 
 :::php
-An option is a label by its value. To add a line of text or an image, return `Option::make($value, $label)` with its `description` or `image` method. To leave out what the user may not see, ask `CurrentPanel::allows('view', $tag)`, which checks your policy as the panel does.
+An option is a label by its value. To add a line of text or an image, return `Option::make($value, $label)` with its `description` or `image` method. To send anything else your component draws, such as the size of a file, pass an array to `props`. To leave out what the user may not see, ask `CurrentPanel::allows('view', $tag)`, which checks your policy as the panel does.
 :::
+
+Everyone who finds an option may read its props, so leave out what they shouldn't see.
 
 ### Uploading files
 

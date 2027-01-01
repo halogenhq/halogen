@@ -312,7 +312,7 @@ The backend writes the address that a cell or an entry carries as its peek, and 
 
 `FileDetails` in `records.schema.json` says what a renderer may do with a stored file. The value of a `FileEntry` is a list of them. The value of an openable image is one, in place of its URL. An openable file field has them in `fileDetails`, by field and path.
 
-A column or an entry whose images come with names, such as a record's media, has a list of `NamedImage`s. A renderer reads the name as the image's text alternative, unless the images are `decorative`, and draws a file's icon for one without a `url`.
+A column or an entry whose images come with names, such as a record's media, has a list of `NamedImage`s. A renderer reads the name as the image's text alternative, unless the images are `decorative`, and draws a file's icon for one without a `url`. An entry that doesn't stack its images draws a `caption` under its image. A column draws none.
 
 - **A backend decides `viewer` from the file's first bytes.** Don't trust the name, the extension or the type that a disk reports, since the uploader chooses them. `conformance/vectors/file-types.json` holds the types that open and those that never do, such as HTML, SVG and XML.
 - **`url` answers with that type** and `X-Content-Type-Options: nosniff`, inline. A file without a `viewer` has no `url`.

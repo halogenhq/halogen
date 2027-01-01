@@ -23,20 +23,30 @@
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { styleOf } from '@/lib/style';
+    import Captioned from './captioned.svelte';
     import IconBox from './icon-box.svelte';
 
     let {
         format,
         value,
         size,
+        captions,
         placeholder,
-    }: { format: ImageFormat; value: unknown; size: number; placeholder?: string | null } = $props();
+    }: {
+        format: ImageFormat;
+        value: unknown;
+        size: number;
+        captions?: boolean;
+        placeholder?: string | null;
+    } = $props();
     const t = useTranslator();
 
     const sources = $derived.by((): ShownImage[] => {
         const images = imagesOf(value);
         return images.length || !format.defaultUrl ? images : [{ url: format.defaultUrl }];
     });
+    // The images of a stack cover each other, so it has no room for captions.
+    const hasCaptions = $derived(captions && !format.stacked && sources.some(({ caption }) => caption));
     const files = $derived(sources.flatMap(({ file }) => file ?? []));
     const viewer = useFileViewer(() => files);
     const shown = $derived(format.limit ? sources.slice(0, format.limit) : sources);
@@ -67,7 +77,12 @@
 {:else}
     <span
         data-cell-values=""
-        class={cn('inline-flex items-center align-middle', format.wrap && 'flex-wrap', !format.stacked && 'gap-1')}
+        class={cn(
+            'inline-flex align-middle',
+            hasCaptions ? 'items-start gap-3' : 'items-center',
+            format.wrap && 'flex-wrap',
+            !format.stacked && !hasCaptions && 'gap-1',
+        )}
     >
         {#if format.stacked && files.length > 0}
             <!-- The images of a stack cover each other, so the stack is one button that opens at its first. -->
@@ -80,26 +95,28 @@
                 {#each shown as { url }, index (index)}{@render image(url, index, '')}{/each}
             </button>
         {:else}
-            {#each shown as { url, name, file }, index (index)}
-                {#if !url}
-                    <IconBox
-                        icon={FileIcon}
-                        text={imageAlt(format, name)}
-                        circular={format.circular}
-                        style={sizeOf(index, false)}
-                    />
-                {:else if file && !format.stacked}
-                    <button
-                        type="button"
-                        aria-label={openLabel(t, imageAlt(format) || file.name, files.indexOf(file), files.length)}
-                        class={cn(OPENS_IMAGE, 'shrink-0', rounded)}
-                        {...viewer.opener(files.indexOf(file))}
-                    >
-                        {@render image(url, index, '')}
-                    </button>
-                {:else}
-                    {@render image(url, index, imageAlt(format, name))}
-                {/if}
+            {#each shown as { url, name, caption, file }, index (index)}
+                <Captioned caption={hasCaptions ? caption : undefined}>
+                    {#if !url}
+                        <IconBox
+                            icon={FileIcon}
+                            text={imageAlt(format, name)}
+                            circular={format.circular}
+                            style={sizeOf(index, false)}
+                        />
+                    {:else if file && !format.stacked}
+                        <button
+                            type="button"
+                            aria-label={openLabel(t, imageAlt(format) || file.name, files.indexOf(file), files.length)}
+                            class={cn(OPENS_IMAGE, 'shrink-0', rounded)}
+                            {...viewer.opener(files.indexOf(file))}
+                        >
+                            {@render image(url, index, '')}
+                        </button>
+                    {:else}
+                        {@render image(url, index, imageAlt(format, name))}
+                    {/if}
+                </Captioned>
             {/each}
         {/if}
         {#if more > 0}

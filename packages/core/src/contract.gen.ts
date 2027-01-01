@@ -7443,6 +7443,10 @@ export interface FileUrls {
  */
 export interface NamedImage {
     /**
+     * The text under the image in an `ImageEntry`, such as who took it. A column and a stack draw none.
+     */
+    caption?: string;
+    /**
      * The image's text alternative.
      */
     name: string;
@@ -12602,6 +12606,10 @@ export interface SelectOption {
      * records of two types may share a key.
      */
     parent?: string;
+    /**
+     * What the option carries for a component of the host's own, such as a file's dimensions. No renderer draws it.
+     */
+    props?: unknown;
     /**
      * The value that the field submits.
      */

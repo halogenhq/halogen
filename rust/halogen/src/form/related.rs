@@ -260,8 +260,8 @@ impl RelatedOptions {
     }
 }
 
-/// An option of a [`RelatedValue`]: the value that the field holds and its label, with an optional description and
-/// image, shown but not to be checked when it is [`disabled`](Self::disabled).
+/// An option of a [`RelatedValue`]: the value that the field holds and its label, with an optional description, image
+/// and props, shown but not to be checked when it is [`disabled`](Self::disabled).
 #[derive(Debug, Clone)]
 pub struct RelatedOption {
     option: SelectOption,
@@ -287,6 +287,17 @@ impl RelatedOption {
     pub fn image(mut self, url: impl Into<String>) -> Self {
         self.option.image = Some(url.into());
         self
+    }
+
+    /// Gives a component of your own `props` beside the label, such as a file's dimensions, for any user who finds the
+    /// option to read.
+    ///
+    /// # Errors
+    ///
+    /// Fails for props that don't serialize to JSON.
+    pub fn props(mut self, props: impl Serialize) -> laravel::Result<Self> {
+        self.option.props = Some(serde_json::to_value(props)?);
+        Ok(self)
     }
 
     /// Shows the option but keeps the user from changing it: a save that checks it is refused unless the record

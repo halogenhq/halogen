@@ -294,7 +294,10 @@ struct Photo(String);
 
 impl From<Photo> for NamedImage {
     fn from(Photo(name): Photo) -> Self {
-        Self { name, url: None }
+        Self {
+            name,
+            ..Self::default()
+        }
     }
 }
 
