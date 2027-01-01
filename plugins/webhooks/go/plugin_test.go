@@ -387,7 +387,7 @@ func TestADeliveryThatIsntQueuedKeepsItsOutcome(t *testing.T) {
 	}
 
 	record := "/admin/webhooks/" + strconv.FormatInt(stored.ID, 10)
-	ran = halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-test", nil)
+	ran = halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-ping", nil)
 	halogentest.AssertNotified(t, ran, schema.StatusDanger, "The test wasn't queued. The log has the error.")
 	test, err := model.Query[webhooks.Delivery]().WhereEq("event", "ping").First(ctx)
 	if err != nil || test.Status != webhooks.DeliveryFailed || test.Attempts != 0 || test.FinishedAt == nil {
@@ -535,7 +535,7 @@ func TestATestShowsItsAnswerAndCountsNoFailure(t *testing.T) {
 	off := endpoint(t, ctx, nil, partner, "post.published")
 	must(t, model.Update(ctx, &off, db.Values{"is_active": false}))
 	record := "/admin/webhooks/" + strconv.FormatInt(off.ID, 10)
-	ran := halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-test", nil)
+	ran := halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-ping", nil)
 	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The test is on its way. Its answer shows below.")
 	if sent := deliveries(t, ctx); len(sent) != 1 || sent[0].Event != "ping" || *sent[0].ResponseStatus != 404 {
 		t.Errorf("the deliveries are %+v", sent)

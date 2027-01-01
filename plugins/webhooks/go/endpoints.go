@@ -256,7 +256,7 @@ func (p *Plugin[U]) endpointsResource(deliveries *halogen.Resource[Delivery, U])
 		}).
 		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()).
 		ViewHeaderActions(
-			action.NewRecordAction(SendTest[U]{}),
+			action.NewRecordAction(SendPing[U]{}),
 			action.NewRecordAction(ShowSecret[U]{}),
 			action.NewRecordAction(ChangeSecret[U]{}),
 			action.NewEditAction(),
@@ -372,11 +372,11 @@ func (ChangeSecret[U]) Handle(ctx context.Context, endpoint *Endpoint, _ *U, _ s
 	return secretToast(ctx, endpoint), nil
 }
 
-// SendTest sends a ping to the webhook, on or off.
-type SendTest[U User] struct{}
+// SendPing sends a ping to the webhook, on or off.
+type SendPing[U User] struct{}
 
 // Definition labels the action.
-func (SendTest[U]) Definition(d *action.Definition[Endpoint, struct{}]) *action.Definition[Endpoint, struct{}] {
+func (SendPing[U]) Definition(d *action.Definition[Endpoint, struct{}]) *action.Definition[Endpoint, struct{}] {
 	return d.Label("Send test").
 		Icon(schema.IconSend).
 		// In a transaction, Laravel queues the call after the commit, too late to say that it couldn't.
@@ -384,12 +384,12 @@ func (SendTest[U]) Definition(d *action.Definition[Endpoint, struct{}]) *action.
 }
 
 // Authorize lets the users who change the webhooks send a test.
-func (SendTest[U]) Authorize(ctx context.Context, user *U, _ *Endpoint) error {
+func (SendPing[U]) Authorize(ctx context.Context, user *U, _ *Endpoint) error {
 	return Manage[U]()(ctx, user)
 }
 
 // Handle queues the test, which is tried once.
-func (SendTest[U]) Handle(ctx context.Context, endpoint *Endpoint, _ *U, _ struct{}) (*action.Result, error) {
+func (SendPing[U]) Handle(ctx context.Context, endpoint *Endpoint, _ *U, _ struct{}) (*action.Result, error) {
 	body, err := bodyOf(ctx, ping, struct{}{})
 	if err != nil {
 		return nil, err

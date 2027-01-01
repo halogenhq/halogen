@@ -174,7 +174,7 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 |---|---|---|
 | `WebhookPolicy::view_any`, `WebhookPolicy::view` | Opening the webhooks | `CanViewWebhooks` |
 | `WebhookPolicy::create`, `WebhookPolicy::update`, `WebhookPolicy::delete` | Adding, changing and deleting them | `CanManageWebhooks` |
-| `SendTest::authorize` | Sending a test | `CanManageWebhooks` |
+| `SendPing::authorize` | Sending a test | `CanManageWebhooks` |
 | `ShowSecret::authorize`, `ChangeSecret::authorize` | Reading and changing a secret | `CanManageWebhooks` |
 | `WebhookCallPolicy::view_any`, `WebhookCallPolicy::view` | Opening the deliveries and the received calls | `CanViewWebhooks` |
 | `SendAgain::authorize`, `SendSelectedAgain::authorize` | Sending a delivery again | `CanManageWebhooks` |
