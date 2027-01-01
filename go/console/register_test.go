@@ -159,9 +159,11 @@ func TestAComponentGoesInTheModuleThatThePanelLoads(t *testing.T) {
 	}
 }
 
+const taggedPost = "package models\n\ntype Post struct {\n\tID int64\n\tTitle string\n\tTags []Tag `model:\"belongs_to_many\"`\n}\n\ntype Tag struct {\n\tID int64\n\tName string\n}\n"
+
 func TestTheGeneratorsAddWhatTheyWriteToTheResource(t *testing.T) {
 	client, base := application(t)
-	put(t, base, "models/post.go", "package models\n\ntype Post struct {\n\tID int64\n\tTitle string\n\tTags []Tag `model:\"belongs_to_many\"`\n}\n\ntype Tag struct {\n\tID int64\n\tName string\n}\n")
+	put(t, base, "models/post.go", taggedPost)
 	put(t, base, "admin/tags.go", "package admin\n\nfunc Tags() *Resource[models.Tag] {\n\treturn panels.NewResource[models.Tag]()\n}\n")
 	put(t, base, "admin/posts.go", postResource)
 
@@ -186,6 +188,38 @@ func TestTheGeneratorsAddWhatTheyWriteToTheResource(t *testing.T) {
 		if kept := read(t, base, "admin/posts.go"); kept != source {
 			t.Errorf("%s: the file is\n%s", name, kept)
 		}
+	}
+}
+
+func TestACallApartFromTheResourcesChainKeepsItsPlace(t *testing.T) {
+	const tags = "package admin\n\nfunc Tags() *Resource[models.Tag] {\n\treturn panels.NewResource[models.Tag]().Export(tagExport)\n}\n"
+	statement := strings.Replace(postResource, "\treturn panels", "\tposts := panels", 1)
+	statement = strings.Replace(statement, "\t\t})\n}\n\nfunc publishing", "\t\t})\n\tposts.%s\n\n\treturn posts\n}\n\nfunc publishing", 1)
+	const panel = "package admin\n\nfunc list(posts *Resource[models.Post]) {\n\tposts.%s\n}\n"
+	managers, imported := ".RelationManagers(PostTags())", ".Import(PostImport)"
+	for name, made := range map[string]struct{ posts, panel, command, line string }{
+		"managers in a statement":   {strings.Replace(statement, "%s", "RelationManagers(comments())", 1), "", "relation-manager Post Tags", managers},
+		"managers in another file":  {postResource, strings.Replace(panel, "%s", "RelationManagers(comments())", 1), "relation-manager Post Tags", managers},
+		"an import in another file": {postResource, strings.Replace(panel, "%s", "Import(rows)", 1), "importer Post", imported},
+		"an import with extra":      {strings.Replace(postResource, "\n\t\tForm(", "\n\t\tImportWithExtra(rows).\n\t\tForm(", 1), "", "importer Post", imported},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, base := application(t)
+			put(t, base, "models/post.go", taggedPost)
+			put(t, base, "admin/tags.go", tags)
+			put(t, base, "admin/posts.go", made.posts)
+			if made.panel != "" {
+				put(t, base, "admin/list.go", made.panel)
+			}
+			client.Command("make:halogen-" + made.command).AssertSuccessful().
+				AssertErrorOutputContains("with `" + made.line + "` on the post resource.")
+			if kept := read(t, base, "admin/posts.go"); kept != made.posts {
+				t.Errorf("the file is\n%s", kept)
+			}
+			// The chain of another resource has an export of its own.
+			client.Command("make:halogen-exporter Post").AssertSuccessful().
+				AssertErrorOutputContains("Set it as the post resource's Export in `admin/posts.go`.")
+		})
 	}
 }
 
@@ -226,6 +260,13 @@ func TestARegistrationKeepsAFileThatIsLaidOutAnotherWay(t *testing.T) {
 	}
 
 	base := t.TempDir()
+	put(t, base, "admin/panel.go", strings.Replace(panel, "%s", "Pages(SettingsPage()).Tenant[models.Shop]().Resources()", 1))
+	if listed, err := register(base, "admin/panel.go", lists(line{method: "Pages", item: "ReportsPage()"})); !listed || err != nil {
+		t.Fatalf("listed %t, %v", listed, err)
+	}
+	assertHolds(t, read(t, base, "admin/panel.go"), ".Pages(SettingsPage(), ReportsPage()).Tenant[models.Shop]().Resources()")
+
+	base = t.TempDir()
 	put(t, base, "admin/panel.go", strings.Replace(panel, "%s", "\n\t\tResources(\n\t\t\tUsers(), // The team.\n\t\t).\n\t\tPages(SettingsPage())", 1))
 	if listed, err := register(base, "admin/panel.go", lists(line{method: "Resources", item: "Posts()"})); !listed || err != nil {
 		t.Fatalf("listed %t, %v", listed, err)

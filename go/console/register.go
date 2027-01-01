@@ -307,6 +307,32 @@ type line struct {
 
 func (n line) call() string { return "." + n.method + "(" + n.item + ")" }
 
+// replaces reports whether a later call of the method drops what an earlier one set.
+func (n line) replaces() bool { return n.isSingle || n.method == "RelationManagers" }
+
+// isSetApart reports whether the package calls the method on a value that it built before, as in a statement of its own
+// or a branch, where the call and the line would replace each other.
+func (n line) isSetApart(files map[string]*ast.File) bool {
+	if !n.replaces() {
+		return false
+	}
+	for _, parsed := range files {
+		if has(parsed, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok {
+				return false
+			}
+			name, _ := methodOf(call)
+
+			return sets(name, n.method) && !isConstructed(call)
+		}) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (n line) report(c *console.Console, owner, file string, listed bool) {
 	done, todo := "Listed it in", "List"
 	if n.isSingle {
@@ -324,7 +350,10 @@ func panelFile(dir string) string { return path.Join(filepath.ToSlash(dir), "pan
 // addToPanel adds the line to the panel in dir.
 func (n line) addToPanel(c *console.Console, base, dir string) error {
 	file := panelFile(dir)
-	listed, err := register(base, file, func(l *listing) bool { return l.list(isNewPanel, n) })
+	files, err := packageOf(filepath.Join(base, dir))
+	// What a package that doesn't parse calls is unknown.
+	isApart := err != nil && n.replaces() || n.isSetApart(files)
+	listed, err := register(base, file, func(l *listing) bool { return l.holds(n) || !isApart && l.list(isNewPanel, n) })
 	if err != nil {
 		return err
 	}
@@ -342,6 +371,7 @@ func (n line) addToResource(c *console.Console, base, dir, model string) error {
 
 		return ok && of == model
 	}
+	isApart := n.isSetApart(files)
 	file, resources := "", 0
 	for name, parsed := range files {
 		if _, _, found := (&listing{parsed: parsed}).chain(isResource, ""); found > 0 {
@@ -351,7 +381,7 @@ func (n line) addToResource(c *console.Console, base, dir, model string) error {
 	listed := false
 	if resources == 1 {
 		var err error
-		if listed, err = register(base, file, func(l *listing) bool { return l.list(isResource, n) }); err != nil {
+		if listed, err = register(base, file, func(l *listing) bool { return l.holds(n) || !isApart && l.list(isResource, n) }); err != nil {
 			return err
 		}
 	}
@@ -360,13 +390,15 @@ func (n line) addToResource(c *console.Console, base, dir, model string) error {
 	return nil
 }
 
-// list adds the line to the calls on the file's one root, unless the file has its item already, as in a branch.
+// holds reports whether the file has the line's item already, as in a branch.
+func (l *listing) holds(n line) bool {
+	return has(l.parsed, func(node ast.Node) bool { item, ok := node.(ast.Expr); return ok && l.text(item) == n.item })
+}
+
+// list adds the line to the calls on the file's one root.
 func (l *listing) list(isRoot func(*ast.CallExpr) bool, n line) bool {
-	if l.has(func(node ast.Node) bool { item, ok := node.(ast.Expr); return ok && l.text(item) == n.item }) {
-		return true
-	}
 	chain, called, roots := l.chain(isRoot, n.method)
-	if roots != 1 || n.isSingle && l.calls(n.method) {
+	if roots != 1 || n.isSingle && called != nil {
 		return false
 	}
 	if called == nil {
@@ -388,9 +420,9 @@ func (l *listing) append(call *ast.CallExpr, item string) bool {
 	return true
 }
 
-func (l *listing) has(is func(ast.Node) bool) bool {
+func has(parsed *ast.File, is func(ast.Node) bool) bool {
 	found := false
-	ast.Inspect(l.parsed, func(node ast.Node) bool {
+	ast.Inspect(parsed, func(node ast.Node) bool {
 		found = found || node != nil && is(node)
 
 		return !found
@@ -399,17 +431,37 @@ func (l *listing) has(is func(ast.Node) bool) bool {
 	return found
 }
 
-// calls reports whether the file calls a method of this name, as in a branch that not every panel takes.
-func (l *listing) calls(method string) bool {
-	return l.has(func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
-			return false
-		}
-		selector, ok := call.Fun.(*ast.SelectorExpr)
+// methodOf returns the name of the method that the call calls, or none for a function of the file's own, and the call
+// whose result has the method.
+func methodOf(call *ast.CallExpr) (string, *ast.CallExpr) {
+	function := call.Fun
+	// A method with its types written out, as in Tenant[models.Shop]().
+	switch typed := function.(type) {
+	case *ast.IndexExpr:
+		function = typed.X
+	case *ast.IndexListExpr:
+		function = typed.X
+	}
+	selector, ok := function.(*ast.SelectorExpr)
+	if !ok {
+		return "", nil
+	}
+	on, _ := selector.X.(*ast.CallExpr)
 
-		return ok && selector.Sel.Name == method
-	})
+	return selector.Sel.Name, on
+}
+
+// sets reports whether the method of this name sets what method does, as ImportWithExtra does for Import.
+func sets(name, method string) bool { return strings.TrimSuffix(name, "WithExtra") == method }
+
+// isConstructed reports whether the call is on a chain that starts at a package's constructor, such as panels.NewResource.
+func isConstructed(call *ast.CallExpr) bool {
+	name, on := methodOf(call)
+	for on != nil {
+		name, on = methodOf(on)
+	}
+
+	return strings.HasPrefix(name, "New")
 }
 
 func isNewPanel(call *ast.CallExpr) bool {
@@ -460,12 +512,12 @@ func (l *listing) listInModule(url, method, name string) bool {
 // many roots the file has.
 func (l *listing) chain(isRoot func(*ast.CallExpr) bool, method string) (chain, called *ast.CallExpr, roots int) {
 	ast.Inspect(l.parsed, func(node ast.Node) bool {
-		outer, isCall := node.(*ast.CallExpr)
-		if !isCall {
+		outer, ok := node.(*ast.CallExpr)
+		if !ok {
 			return true
 		}
 		var found *ast.CallExpr
-		for call := outer; isCall; {
+		for call := outer; call != nil; {
 			if isRoot(call) {
 				if roots++; roots == 1 {
 					chain, called = outer, found
@@ -473,14 +525,11 @@ func (l *listing) chain(isRoot func(*ast.CallExpr) bool, method string) (chain, 
 
 				return false
 			}
-			selector, isMethod := call.Fun.(*ast.SelectorExpr)
-			if !isMethod {
-				return true
-			}
-			if selector.Sel.Name == method && found == nil {
+			name, on := methodOf(call)
+			if sets(name, method) && found == nil {
 				found = call
 			}
-			call, isCall = selector.X.(*ast.CallExpr)
+			call = on
 		}
 
 		return true

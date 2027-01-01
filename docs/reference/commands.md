@@ -254,7 +254,7 @@ The commands also register what they write:
 | A resource, a page, a dashboard, a component, a plugin or a theme | The panel, in `panel.go` |
 | A relation manager, an export or an import | The resource of the model |
 
-If the file is laid out in another way, the command leaves it alone and prints the line to add. For an action, a widget and a cluster it always prints the line, since you choose the place.
+If the file is laid out in another way, or your code sets the same thing in another place, the command leaves it alone and prints the line to add. For an action, a widget and a cluster it always prints the line, since you choose the place.
 
 Your application checks at the start that the files of a panel exist. After you add a theme, or a component that needs a build, run the build before the next command.
 :::
@@ -458,7 +458,7 @@ php artisan make:halogen-action MarkAsShipped --model=Order --test
 | `--input` | Ask for values in a [modal](../actions/modals.md#collecting-input) first. |
 
 :::rust
-The model needs a resource in your panel. If it has several, choose one with `--resource`, as in `--resource DraftResource`.
+The model needs a resource in your panel. If it has several, or if its resource is in another panel, choose one with `--resource`, as in `--resource DraftResource`.
 :::
 
 :php[Add `--test` to write a test that runs the action on a record from the model's factory.] The command prints where to add the action.
