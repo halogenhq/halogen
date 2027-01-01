@@ -181,8 +181,10 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await expect(page.getByText('vs the previous 7 days'), 'the figure compares with the 7 days before').toHaveCount(1);
     const week = page.getByRole('region', { name: 'New subscribers' });
     await drawCharts(page);
-    await week.getByRole('button', { name: 'Show the data' }).click();
-    await expect(week.getByRole('table').getByRole('row'), 'and the chart has a row for each of them').toHaveCount(8);
+    await expect(
+        week.getByRole('table').getByRole('row'),
+        'and the table of the chart, which the user opened above, has a row for each of them',
+    ).toHaveCount(8);
     await page.goto('/admin/forge?filters[period]=decade');
     await page.getByRole('region', { name: 'New subscribers' }).waitFor();
     await expect(period, 'a period that is not offered shows its error').toHaveAttribute('aria-invalid', 'true');
