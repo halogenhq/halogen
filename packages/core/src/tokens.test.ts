@@ -93,6 +93,15 @@ describe("a card under Claude's variables", () => {
     });
 });
 
+describe('a part of a light page in dark mode', () => {
+    it('has each token that comes from another, which a part would inherit with its light value', () => {
+        const own = declarations(css, '.dark');
+        const derived = [...light].filter(([, value]) => own.has(/^var\((--[\w-]+)\)$/.exec(value)?.[1] ?? ''));
+        expect(derived.length).toBeGreaterThan(0);
+        expect(derived.map(([token]) => token).filter((token) => !own.has(token))).toEqual([]);
+    });
+});
+
 describe('more contrast', () => {
     it('holds every boundary at 3:1', () => {
         const media = '@media (prefers-contrast: more)';
