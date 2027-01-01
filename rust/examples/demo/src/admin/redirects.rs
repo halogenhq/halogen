@@ -4,17 +4,24 @@
 use halogen_redirects::{HasLink, Redirects, RedirectsUser};
 use laravel::model::Column;
 
+use crate::admin::auth::shared_account;
 use crate::admin::navigation::WebsiteCluster;
 use crate::models::{Post, Publication, Role, User};
 
 /// The redirects and the missing pages in the Website cluster. Both titles share the website, so either one's editors
 /// see them all.
 pub fn redirects() -> Redirects {
-    Redirects::default()
+    let redirects = Redirects::default()
         .owner::<Post>()
         .missing_pages()
         .across_tenants()
-        .cluster::<WebsiteCluster>()
+        .cluster::<WebsiteCluster>();
+    if shared_account().is_some() {
+        // Whoever asks the public demo for an address would write it into every other visitor's list.
+        redirects.ignored_paths(["/*"])
+    } else {
+        redirects
+    }
 }
 
 /// Editors and admins manage the redirects, viewers see them, and writers and moderators have no need of them.
