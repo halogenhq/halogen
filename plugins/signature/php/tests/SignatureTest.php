@@ -166,6 +166,7 @@ final class SignatureTest extends TestCase
         $target = "resource=deliveries&record={$delivery->id}&action=hand-over";
         $this->deliveries()->callAction(HandOver::class, $delivery, ['receipt' => ['signer' => 'Mai']])
             ->assertInvalid(['receipt' => 'Accept the signature before you save, or clear the name and the box.']);
+        $this->assertSame('Hanoi round', $delivery->refresh()->title);
 
         $late = $this->signature('Mai', $target);
         $this->deliveries()->callAction(HandOver::class, $delivery, ['receipt' => $late, 'late' => true])->assertInvalid('late');
@@ -259,7 +260,7 @@ final class SignatureTest extends TestCase
         $read = fn (Delivery $one) => $mcp->tool('get-record', ['resource' => 'deliveries', 'key' => (string) $one->id])->json('result.structuredContent');
         $update = fn (Delivery $one, array $values) => $mcp->tool('update-record', ['resource' => 'deliveries', 'key' => (string) $one->id, 'values' => $values, 'version' => $read($one)['version']]);
 
-        $held = data_get($read($delivery), 'record.receipt');
+        $held = data_get($read($delivery), 'attributes.receipt');
         $this->assertSame(['id', 'signer', 'method', 'statement', 'signedAt'], array_keys((array) $held));
         $update($delivery, ['receipt' => null])->assertJsonPath('result.isError', true);
         $update($unsigned, ['receipt' => ['signer' => 'Mai', 'method' => 'typed', 'upload' => 'a-token']])->assertJsonPath('result.isError', true);
