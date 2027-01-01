@@ -12,11 +12,11 @@ It comes from a study of the faults that people report to other admin panels, ea
 | T83.1 | **A row that the database refuses fails alone** in an import. A deadlock, a lock timeout and a lost connection run the chunk again. | 0.10.1 | done |
 | T83.2 | **The file of failed rows goes back in.** It leaves out the sensitive columns and an old Error column, and the mark that protects a cell isn't stored. | 0.10.1 | done |
 | T83.3 | **An import takes one match or none** for a record and a related record, and says that several match. | 0.10.1 | done |
-| T83.4 | **A cell means the same in every language:** amounts in minor units, dates with a time, booleans, labels, and headers in capitals. An export of each kind of value goes back in. | 0.11.0 | todo |
-| T83.5 | **The encoding of a CSV file, and relations to several records** in an import. | 0.11.0 | todo |
-| T83.6 | **What the database refuses gets words** on create, edit, a cell and restore, in place of the error page. | 0.11.0 | todo |
-| T83.7 | **A record that joins an ordered list or a tree gets the last place.** | 0.11.0 | todo |
-| T83.8 | **Related items are deleted before others are written,** rich text that nobody touched isn't written, and `allow_duplicates` goes from Rust and Go. | 0.11.0 | todo |
+| T83.4 | **A cell means the same in every language:** amounts in minor units, dates with a time, booleans, labels, and headers in capitals. An export of each kind of value goes back in. | 0.11.0 | done |
+| T83.5 | **The encoding of a CSV file, and relations to several records** in an import. | 0.11.0 | done |
+| T83.6 | **What the database refuses gets words** on create, edit, a cell and restore, in place of the error page. | 0.11.0 | done |
+| T83.7 | **A record that joins an ordered list or a tree gets the last place.** | 0.11.0 | done |
+| T83.8 | **Related items are deleted before others are written,** rich text that nobody touched isn't written, and `allow_duplicates` goes from Rust and Go. | 0.11.0 | done |
 | T83.9 | **A create whose answer is lost isn't sent again by itself,** and a save waits for a live answer that failed. | 0.10.1 | done |
 | T83.10 | **Two quick changes of a list both count.** | 0.10.1 | done |
 | T83.11 | **An upload belongs to the form,** so it follows its item and outlives a step of a wizard. | 0.10.1 | done |
