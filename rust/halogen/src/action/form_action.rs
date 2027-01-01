@@ -8,10 +8,12 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::definition::{self, Authorization, Denied, Words};
+use super::input::Input;
+use super::run::{RunInput, check_modal, validated};
 use super::trigger::{Trigger, trigger_methods};
 use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
 use crate::form::state::Reach;
-use crate::form::{Derive, Field, FieldAccess, FormSpec, FormState, Operation};
+use crate::form::{Derive, Field, FieldAccess, FormSpec, FormState, Operation, item_form_fields, uploads};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
@@ -33,6 +35,7 @@ use crate::{PanelUser, PolicyAbility};
 ///
 /// impl FormAction<User> for RegenerateApiToken {
 ///     type User = User;
+///     type Input = ();
 ///
 ///     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
 ///         definition.label("Regenerate").icon(Icon::RefreshCw).icon_button()
@@ -42,7 +45,7 @@ use crate::{PanelUser, PolicyAbility};
 ///         Ok(UserPolicy::manage_api_tokens(user))
 ///     }
 ///
-///     async fn handle(state: &mut FormState<User>, _user: &User) -> laravel::Result<ActionResult> {
+///     async fn handle(state: &mut FormState<User>, _user: &User, _: ()) -> laravel::Result<ActionResult> {
 ///         state.set(User::api_token, laravel::str::random(40));
 ///         Ok(ActionResult::none())
 ///     }
@@ -67,9 +70,14 @@ pub trait FormAction<M>: ActionName + Send + Sync + 'static {
     /// The panel's user, whom `authorize` and `handle` receive. A panel of another user fails to boot.
     type User: Send + Sync + 'static;
 
-    /// How the action shows, built on `definition`. It has no modal of its own: a confirmation at
-    /// most.
-    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()>;
+    /// What the action's modal collects, which `handle` receives: `()` for no modal, or a struct that
+    /// derives `halogen::Input`.
+    type Input: Input;
+
+    /// How the action shows, built on `definition`, with the fields of its modal. They work in the
+    /// browser alone, so none searches its options, uploads files, has an `after_state_updated` or
+    /// asks a policy.
+    fn definition(definition: ActionDefinition<(), Self::Input>) -> ActionDefinition<(), Self::Input>;
 
     /// Whether `user` may run the action on the form of `record`, the record of an edit page, or
     /// `None` on a create page or a schema page. `Access::deny`'s message is the error of a request
@@ -82,6 +90,7 @@ pub trait FormAction<M>: ActionName + Send + Sync + 'static {
     fn handle(
         state: &mut FormState<M>,
         user: &Self::User,
+        input: Self::Input,
     ) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
 }
 
@@ -177,8 +186,13 @@ impl<M> ClientAction<M> {
 type AuthorizeFn =
     dyn for<'a> Fn(&'a (dyn Any + Send + Sync), Option<&'a ErasedRecord<'a>>) -> BoxFuture<'a, Access> + Send + Sync;
 
-type HandleFn =
-    dyn for<'s> Fn(&'s mut FormState<()>, &'s (dyn Any + Send + Sync)) -> BoxFuture<'s, ActionResult> + Send + Sync;
+type HandleFn = dyn for<'s> Fn(
+        &'s mut FormState<()>,
+        &'s (dyn Any + Send + Sync),
+        Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'s, ActionResult>>
+    + Send
+    + Sync;
 
 /// An action of a form, with its types erased: a [`FormAction`] that runs on the server, or a
 /// [`ClientAction`] that the browser runs alone. The form holds it where it shows: on a field, or
@@ -201,6 +215,7 @@ struct Server {
     user_type: &'static str,
     ability: Option<PolicyAbility>,
     action: TypeId,
+    form: Option<FormSpec>,
     authorize: Box<AuthorizeFn>,
     handle: Box<HandleFn>,
 }
@@ -224,14 +239,22 @@ impl FormActionEntry {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;
         assert!(
-            definition.form.is_none()
-                && definition.fill.is_none()
+            definition.fill.is_none()
                 && definition.footers.is_empty()
                 && !definition.requires_version
                 && definition.optimistic.is_none(),
-            "the form action `{}` has no modal of its own: it runs on the form's state, with a confirmation at most",
+            "the form action `{}` runs on the form's state: remove its `fill_with`, `extra_footer_action`, \
+             `requires_version` and `optimistic`",
             A::NAME,
         );
+        check_modal(A::NAME, definition.form.as_ref());
+        if let Some(problem) = definition
+            .form
+            .as_ref()
+            .and_then(|form| browser_problem(form, &format!("the form action `{}`'s modal", A::NAME)))
+        {
+            panic!("{problem}");
+        }
         definition.assert_no_transaction_to_leave(A::NAME);
         assert!(
             !definition.downloads,
@@ -251,6 +274,11 @@ impl FormActionEntry {
             "the form action `{}` has no key bindings: only a page's and a table's actions have",
             A::NAME,
         );
+        assert!(
+            !action.slide_over,
+            "the form action `{}` opens its modal as a dialog: remove its `slide_over`",
+            A::NAME,
+        );
         Self {
             schema: schema::FormAction {
                 action,
@@ -268,6 +296,7 @@ impl FormActionEntry {
                 user_type: type_name::<A::User>(),
                 ability: PolicyAbility::authorize(A::OWNER, true),
                 action: TypeId::of::<A>(),
+                form: definition.form,
                 authorize: Box::new(|user, record| {
                     Box::pin(async move {
                         let user = user_of::<A, M>(user)?;
@@ -276,14 +305,15 @@ impl FormActionEntry {
                         hooked(PolicyAbility::authorize(A::OWNER, true), Some(user), check).await
                     })
                 }),
-                handle: Box::new(|state, user| {
-                    Box::pin(async move {
-                        let user = user_of::<A, M>(user)?;
+                handle: Box::new(|state, user, input| {
+                    let user = user_of::<A, M>(user)?;
+                    let input = A::Input::decode(input)?;
+                    Ok(Box::pin(async move {
                         let mut typed = std::mem::replace(state, FormState::empty()).of::<M>();
-                        let result = A::handle(&mut typed, user).await;
+                        let result = A::handle(&mut typed, user, input).await;
                         *state = typed.of();
                         result
-                    })
+                    }))
                 }),
             })),
         }
@@ -305,8 +335,12 @@ impl FormActionEntry {
     }
 
     pub(crate) fn to_schema(&self) -> schema::FormAction {
+        let mut action = definition::localized(self.schema.action.clone(), &self.words);
+        if let Some(form) = self.server.as_ref().and_then(|server| server.form.as_ref()) {
+            action.schema = Some(form.to_schema().components);
+        }
         schema::FormAction {
-            action: definition::localized(self.schema.action.clone(), &self.words),
+            action,
             transform: self.schema.transform.clone(),
         }
     }
@@ -432,6 +466,7 @@ impl<'a> FormActionRunner<'a> {
         record: Option<&ErasedRecord<'_>>,
         name: &str,
         scope: &str,
+        state: Map<String, Value>,
         input: Map<String, Value>,
     ) -> laravel::Result<FormActionResult> {
         let (action, server) = self
@@ -459,9 +494,10 @@ impl<'a> FormActionRunner<'a> {
         // A form action's route takes no Precognition request.
         crate::accounts::confirmation::require::<U>(action, None, None).await?;
         super::run::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}"), None).await?;
-        let mut state = self.reach.state(input, erased).await?;
+        let input = validated(server.form.as_ref(), user, RunInput::new(input)).await?;
+        let mut state = self.reach.state(state, erased).await?;
         let panel = crate::panel::current::<U>().await?;
-        let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit(&*panel)?;
+        let (notification, redirect) = (server.handle)(&mut state, erased, input)?.await?.into_visit(&*panel)?;
         Ok(FormActionResult {
             patch: self.reach.patch(state),
             notification: notification.map(|notification| {
@@ -502,6 +538,34 @@ pub(crate) fn problems<U: 'static>(owner: &str, actions: &[&FormActionEntry]) ->
     problems
 }
 
+// A form action's modal has no routes of its own, so a field that asks the server or a policy for something wouldn't work.
+fn browser_problem(form: &FormSpec, owner: &str) -> Option<String> {
+    let items = item_form_fields(form.fields());
+    let names: Vec<String> = form
+        .fields()
+        .map(|field| (field.name().to_owned(), field))
+        .chain(items)
+        .filter(|(_, field)| {
+            field.loads_options()
+                || uploads(field)
+                || field.state_hook().is_some()
+                || field.own_abilities().next().is_some()
+                || form.is_restricted(field.name())
+        })
+        .map(|(path, _)| format!("`{path}`"))
+        .collect();
+    if !names.is_empty() {
+        return Some(format!(
+            "{owner} can't have the fields {}: they work in the browser alone, so none searches its options, uploads \
+             files, has an `after_state_updated` or asks a policy",
+            names.join(", ")
+        ));
+    }
+    form.steps()
+        .any(|step| step.after_validation_hook().is_some())
+        .then(|| format!("{owner} is validated as the action runs: remove the `after_validation` of its steps"))
+}
+
 /// Why nothing would run the server's form actions of `form`, `owner`'s, such as "the action
 /// `publish`'s modal": only a resource's create and edit forms and the form of a schema page that
 /// submits run them. `None` when it has none.
@@ -525,6 +589,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::action::InputField;
     use crate::form::{Fieldset, Form, FormActions, FormComponent, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
@@ -542,6 +607,7 @@ mod tests {
 
     impl FormAction<Post> for FillViews {
         type User = Editor;
+        type Input = ();
 
         fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
             definition.label("Fill views").authorization_tooltip()
@@ -555,7 +621,7 @@ mod tests {
             })
         }
 
-        async fn handle(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+        async fn handle(state: &mut FormState<Post>, _: &Editor, _: ()) -> laravel::Result<ActionResult> {
             let title = state.get(Post::TITLE).unwrap_or_default();
             state.set(Post::VIEWS, i32::try_from(title.len()).unwrap());
             Ok(ActionResult::none())
@@ -570,6 +636,7 @@ mod tests {
 
     impl FormAction<Post> for Clear {
         type User = Editor;
+        type Input = ();
 
         fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
             definition.label("Clear")
@@ -583,7 +650,7 @@ mod tests {
             })
         }
 
-        async fn handle(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+        async fn handle(state: &mut FormState<Post>, _: &Editor, _: ()) -> laravel::Result<ActionResult> {
             state.set(Post::BODY, "");
             Ok(ActionResult::none())
         }
@@ -713,8 +780,8 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the form action `with-modal` has no modal of its own")]
-    fn a_form_action_has_no_modal() {
+    #[should_panic(expected = "the form action `with-modal` runs on the form's state")]
+    fn a_form_action_fills_its_modal_from_no_record() {
         struct WithModal;
 
         impl ActionName for WithModal {
@@ -723,6 +790,7 @@ mod tests {
 
         impl FormAction<Post> for WithModal {
             type User = Editor;
+            type Input = ();
 
             fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
                 definition.fill_with(|(), _: &Editor| ())
@@ -732,11 +800,84 @@ mod tests {
                 Ok(Access::allow())
             }
 
-            async fn handle(_: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+            async fn handle(_: &mut FormState<Post>, _: &Editor, _: ()) -> laravel::Result<ActionResult> {
                 Ok(ActionResult::none())
             }
         }
 
         let _ = TextInput::new(Post::TITLE).suffix_action::<WithModal>();
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct NoteInput {
+        note: String,
+    }
+
+    impl NoteInput {
+        const NOTE: InputField<Self, String> = InputField::new("note");
+    }
+
+    impl Input for NoteInput {}
+
+    struct AddNote;
+
+    impl ActionName for AddNote {
+        const NAME: &'static str = "add-note";
+    }
+
+    impl FormAction<Post> for AddNote {
+        type User = Editor;
+        type Input = NoteInput;
+
+        fn definition(definition: ActionDefinition<(), NoteInput>) -> ActionDefinition<(), NoteInput> {
+            definition.schema((TextInput::new(NoteInput::NOTE).required(),))
+        }
+
+        async fn authorize(_: &Editor, _: Option<&Post>) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(state: &mut FormState<Post>, _: &Editor, input: NoteInput) -> laravel::Result<ActionResult> {
+            state.set(Post::BODY, input.note);
+            Ok(ActionResult::none())
+        }
+    }
+
+    #[test]
+    fn a_form_action_draws_the_fields_of_its_modal() {
+        let field = TextInput::new(Post::BODY).suffix_action::<AddNote>();
+        let schema = serde_json::to_value(Box::new(field).into_spec().to_schema()).unwrap();
+        let action = &schema["suffixActions"][0];
+        assert_eq!(action["schema"][0]["name"], "note");
+        assert_eq!(action["modalWidth"], "2xl");
+    }
+
+    #[test]
+    fn the_modal_of_a_form_action_works_in_the_browser_alone() {
+        fn problem(form: Form<NoteInput>) -> Option<String> {
+            browser_problem(&form.into(), "the modal")
+        }
+        async fn copy(_: &mut FormState<NoteInput>, _: &Editor) -> laravel::Result<()> {
+            Ok(())
+        }
+        fn never(_: &()) -> bool {
+            false
+        }
+
+        assert_eq!(
+            problem(Form::new().components((TextInput::new(NoteInput::NOTE).required(),))),
+            None
+        );
+        let live = TextInput::new(NoteInput::NOTE).after_state_updated(copy);
+        let hidden = Fieldset::new("Note")
+            .visible_for(never)
+            .schema((TextInput::new(NoteInput::NOTE),));
+        for form in [Form::new().components((live,)), Form::new().components((hidden,))] {
+            let problem = problem(form).expect("a field that asks the server");
+            assert!(
+                problem.starts_with("the modal can't have the fields `note`"),
+                "{problem}"
+            );
+        }
     }
 }

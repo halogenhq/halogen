@@ -993,8 +993,8 @@ type SaveButton struct {
 
 // FormAction is an action that a form shows beside a field or among its components. Without a
 // `transform`, it runs on the server at `{form}/form-actions/{name}` with the form's state as the
-// browser holds it, and answers with what it changed. With one, the browser runs the transform
-// alone, without a request.
+// browser holds it and what its modal collected as `input`, and answers with what it changed. With
+// one, the browser runs the transform alone, without a request.
 type FormAction struct {
 	Action
 

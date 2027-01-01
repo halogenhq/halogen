@@ -139,7 +139,8 @@ func Meetups() *Resource[models.Meetup] {
 								VisibleWhen(form.Field(&m.Online).IsTrue().And(form.Field(&m.StreamURL).Filled())).
 								ColumnSpanFull(),
 						),
-						form.NewSection("Programme").Schema(
+						// A running order that arrives by mail needn't be typed again.
+						form.NewSection("Programme").HeaderActions(action.NewFormAction(PasteAgenda{})).Schema(
 							speakers(m),
 							agenda(m),
 						),

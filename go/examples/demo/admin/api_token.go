@@ -56,7 +56,7 @@ func (RegenerateAPIToken) Authorize(ctx context.Context, user *models.User, _ *m
 }
 
 // Handle puts a new token in the form.
-func (RegenerateAPIToken) Handle(_ context.Context, state *form.State, u *models.User, _ *models.User) (*action.Result, error) {
+func (RegenerateAPIToken) Handle(_ context.Context, state *form.State, u *models.User, _ *models.User, _ struct{}) (*action.Result, error) {
 	state.Set(&u.APIToken, new(str.Random(40)))
 
 	return action.None(), nil

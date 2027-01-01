@@ -955,6 +955,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms::field_basics::prefix_client_action::form(Form::new())),
         ),
         (
+            "forms/form-actions/input",
+            form_scene(forms::field_basics::form_actions::input::form(Form::new())),
+        ),
+        (
             "forms/field-basics/form-actions-4",
             form_scene(forms::field_basics::form_actions::clientactionset::form(
                 Form::new(),

@@ -150,7 +150,7 @@ type runsOnForm struct{}
 
 func (runsOnForm) Authorize(context.Context, *staff, *post) error { return nil }
 
-func (runsOnForm) Handle(context.Context, *form.State, *post, *staff) (*action.Result, error) {
+func (runsOnForm) Handle(context.Context, *form.State, *post, *staff, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 

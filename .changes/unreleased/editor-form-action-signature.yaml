@@ -1,0 +1,3 @@
+kind: Changed
+body: "**Laravel Rust and Go:** a form action names the type of its modal's input, and its handler receives it as the last argument. Use `()` or `struct{}` for an action without a modal."
+time: 2027-01-01T19:31:00+07:00

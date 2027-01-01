@@ -130,6 +130,6 @@ func (useCustomerCountry) Definition(d *action.Definition[models.Order, struct{}
 	})
 }
 func (useCustomerCountry) Authorize(context.Context, *models.User, *models.Order) error { return nil }
-func (useCustomerCountry) Handle(context.Context, *form.State, *models.Order, *models.User) (*action.Result, error) {
+func (useCustomerCountry) Handle(context.Context, *form.State, *models.Order, *models.User, struct{}) (*action.Result, error) {
 	return nil, nil
 }

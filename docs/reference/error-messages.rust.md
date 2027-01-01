@@ -170,6 +170,7 @@ Use `TextInput::new(Product::name)` for the name, or give the switch a column th
 | `runs on no record` | Place it above the list, or use `toolbar_actions` for selected records. |
 | `acts as another user` | Turn on `impersonation` on the panel. |
 | `can't run the form actions` | Move the action to a form that your team submits. |
+| `work in the browser alone` | Take the field out of the form action's modal, or ask for the value on the form itself. |
 | `both bind` | Give one of the two actions another shortcut. |
 | `opens the command palette` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself. |
 | `also presses the focused button` | Add another key to Enter, as in `KeyBinding::primary(Key::Enter)`. |

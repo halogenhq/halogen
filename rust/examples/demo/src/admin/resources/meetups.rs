@@ -27,7 +27,7 @@ use laravel::time::{Dates, RoundMode, Timestamp, ToSpan, Unit, ZonedDateTimeRoun
 use laravel::validation::Rule;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, PasteAgenda, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
 use crate::admin::photos::meetup_photos;
 use crate::admin::relation_managers::MeetupIssuesRelationManager;
@@ -227,70 +227,74 @@ impl halogen::ResourceHooks for MeetupResource {
                             .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled()))
                             .column_span_full(),
                     )),
-                    Section::new("Programme").schema((
-                        // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
-                        // share a GitHub account, and the event page shows each one's headshot. The organisers
-                        // drag the speakers into the order they take the stage, which their numbers show, and copy a
-                        // keynote speaker's email to write to them about the night.
-                        Repeater::new(Meetup::speakers)
-                            .schema(|speaker: Form<Speaker>| {
-                                speaker.columns(2).components((
-                                    TextInput::new(Speaker::name).required().max_length(100),
-                                    TextInput::new(Speaker::topic).required().max_length(255),
-                                    TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
-                                    TextInput::new(Speaker::github)
-                                        .label("GitHub")
-                                        .validation_attribute("GitHub account")
-                                        .alpha_dash()
-                                        .max_length(39)
-                                        .prefix("github.com/")
-                                        .distinct(),
-                                    // A social evening has guests and no keynote.
-                                    Toggle::new(Speaker::keynote).hidden_when(outer_field(Meetup::kind).eq("social")),
-                                    TextInput::new(Speaker::email)
-                                        .email()
-                                        .required_if_accepted(Speaker::keynote),
-                                    FileUpload::new(Speaker::headshot)
-                                        .avatar()
-                                        .disk("public")
-                                        .directory("speakers")
-                                        .visibility(FileVisibility::Public)
-                                        .max_size(1024),
-                                ))
-                            })
-                            .item_label(Speaker::name)
-                            .item_numbers()
-                            .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)
-                                .label("Copy email")
-                                .icon(Icon::Mail)])
-                            .add_action_label("Add speaker")
-                            .max_items(8)
-                            .cloneable()
-                            .collapsible(),
-                        // The agenda's slots are records of their own, which the meetup's save writes in order. A
-                        // slot is three short values, so the agenda reads as a running order: one tight row each.
-                        Repeater::has_many(Meetup::agenda_items)
-                            .schema(|slot: Form<AgendaItem>| {
-                                slot.components((
-                                    TextInput::new(AgendaItem::title).required().max_length(255),
-                                    TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
-                                    TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
-                                ))
-                            })
-                            .table([
-                                form::TableColumn::new("Title").mark_as_required(),
-                                form::TableColumn::new("Starts at").mark_as_required().width("10rem"),
-                                form::TableColumn::new("Minutes").width("8rem"),
-                            ])
-                            .compact()
-                            .label("Agenda")
-                            .item_label(AgendaItem::title)
-                            .add_action_label("Add slot")
-                            .order_column(AgendaItem::position)
-                            .after_state_updated(settle_agenda)
-                            .max_items(12)
-                            .cloneable(),
-                    )),
+                    Section::new("Programme")
+                        // A running order that arrives by mail needn't be typed again.
+                        .header_actions(FormActions::new().add::<PasteAgenda>())
+                        .schema((
+                            // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
+                            // share a GitHub account, and the event page shows each one's headshot. The organisers
+                            // drag the speakers into the order they take the stage, which their numbers show, and copy a
+                            // keynote speaker's email to write to them about the night.
+                            Repeater::new(Meetup::speakers)
+                                .schema(|speaker: Form<Speaker>| {
+                                    speaker.columns(2).components((
+                                        TextInput::new(Speaker::name).required().max_length(100),
+                                        TextInput::new(Speaker::topic).required().max_length(255),
+                                        TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                                        TextInput::new(Speaker::github)
+                                            .label("GitHub")
+                                            .validation_attribute("GitHub account")
+                                            .alpha_dash()
+                                            .max_length(39)
+                                            .prefix("github.com/")
+                                            .distinct(),
+                                        // A social evening has guests and no keynote.
+                                        Toggle::new(Speaker::keynote)
+                                            .hidden_when(outer_field(Meetup::kind).eq("social")),
+                                        TextInput::new(Speaker::email)
+                                            .email()
+                                            .required_if_accepted(Speaker::keynote),
+                                        FileUpload::new(Speaker::headshot)
+                                            .avatar()
+                                            .disk("public")
+                                            .directory("speakers")
+                                            .visibility(FileVisibility::Public)
+                                            .max_size(1024),
+                                    ))
+                                })
+                                .item_label(Speaker::name)
+                                .item_numbers()
+                                .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)
+                                    .label("Copy email")
+                                    .icon(Icon::Mail)])
+                                .add_action_label("Add speaker")
+                                .max_items(8)
+                                .cloneable()
+                                .collapsible(),
+                            // The agenda's slots are records of their own, which the meetup's save writes in order. A
+                            // slot is three short values, so the agenda reads as a running order: one tight row each.
+                            Repeater::has_many(Meetup::agenda_items)
+                                .schema(|slot: Form<AgendaItem>| {
+                                    slot.components((
+                                        TextInput::new(AgendaItem::title).required().max_length(255),
+                                        TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
+                                        TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+                                    ))
+                                })
+                                .table([
+                                    form::TableColumn::new("Title").mark_as_required(),
+                                    form::TableColumn::new("Starts at").mark_as_required().width("10rem"),
+                                    form::TableColumn::new("Minutes").width("8rem"),
+                                ])
+                                .compact()
+                                .label("Agenda")
+                                .item_label(AgendaItem::title)
+                                .add_action_label("Add slot")
+                                .order_column(AgendaItem::position)
+                                .after_state_updated(settle_agenda)
+                                .max_items(12)
+                                .cloneable(),
+                        )),
                     Section::new("Files").columns(2).schema((
                         // The event page offers each deck under the name its speaker gave it.
                         FileUpload::new(Meetup::slides)

@@ -53,7 +53,7 @@ abstract class Layout implements FormComponent
      *
      * @internal
      *
-     * @return list<Item|class-string<FormAction<*>|Action<*, *>>>
+     * @return list<Item|class-string<FormAction<*, *>|Action<*, *>>>
      */
     public function actions(): array
     {
@@ -85,7 +85,7 @@ abstract class Layout implements FormComponent
      *
      * @internal
      *
-     * @return list<Item|class-string<FormAction<*>|Action<*, *>>>
+     * @return list<Item|class-string<FormAction<*, *>|Action<*, *>>>
      */
     public function recordActions(): array
     {

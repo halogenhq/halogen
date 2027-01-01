@@ -1228,6 +1228,37 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(held.map(({ url }) => url)).toEqual(['/admin/posts/form-actions/check-links']);
             });
 
+            it('asks for the input of one in a modal, which keeps its errors and closes once it has run', async () => {
+                const held = form.holds();
+                const quote = action('quote', 'Quote the hours', { schema: [text('hours', 'Hours')] });
+                await form.show([text('fee', 'Fee', { suffixActions: [quote] })], {
+                    record: { fee: '' },
+                    props: { formActions: { quote: {} } },
+                });
+                await push('Quote the hours');
+                const dialog = within(await get('dialog', 'Quote the hours'));
+                expect(held).toEqual([]);
+                await type(await dialog.findByLabelText('Hours'), '0');
+                await form.audit();
+                const submit = () => click(dialog.getByRole('button', { name: 'Quote the hours' }));
+                await submit();
+                expect(held.map(({ url, body }) => [url, body])).toEqual([
+                    [
+                        '/admin/posts/form-actions/quote',
+                        { action: 'update', key: '1', state: { fee: '' }, input: { hours: '0' } },
+                    ],
+                ]);
+                expect(form.visits, "the page's own form isn't submitted").toEqual([]);
+                await held[0].fail(422, 'Invalid.', { hours: ['Enter at least an hour.'] });
+                await dialog.findByText('Enter at least an hour.');
+
+                await type(dialog.getByLabelText('Hours'), '3');
+                await submit();
+                await held[1].answer({ state: { fee: '120.00' }, fields: {} });
+                await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+                expect(await value('Fee')).toBe('120.00');
+            });
+
             it('disables one that the policy denies, and says why', async () => {
                 await show({ regenerate: { disabled: true, tooltip: 'Only admins regenerate tokens.' } });
                 await push('Regenerate');

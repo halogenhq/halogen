@@ -5652,7 +5652,7 @@
             "additionalProperties": false
         },
         "FormAction": {
-            "description": "An action that a form shows beside a field or among its components. Without a `transform`, it runs\non the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and\nanswers with what it changed. With one, the browser runs the transform alone, without a request.",
+            "description": "An action that a form shows beside a field or among its components. Without a `transform`, it runs\non the server at `{form}/form-actions/{name}` with the form's state as the browser holds it and what\nits modal collected as `input`, and answers with what it changed. With one, the browser runs the\ntransform alone, without a request.",
             "type": "object",
             "allOf": [
                 {

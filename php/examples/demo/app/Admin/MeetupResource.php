@@ -7,6 +7,7 @@ namespace App\Admin;
 use App\Admin\Actions\AddSpeakers;
 use App\Admin\Actions\AddSpeakersToSelected;
 use App\Admin\Actions\Lineup;
+use App\Admin\Actions\PasteAgenda;
 use App\Admin\Actions\TestStream;
 use App\Admin\Actions\UploadSlides;
 use App\Admin\Filters\Near;
@@ -215,7 +216,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->visibleWhen(field($meetup->online)->isTrue()->and(field($meetup->stream_url)->filled()))
                             ->columnSpanFull(),
                     ]),
-                    Section::make(__('Programme'))->schema([
+                    // A running order that arrives by mail needn't be typed again.
+                    Section::make(__('Programme'))->headerActions([PasteAgenda::class])->schema([
                         $this->speakers($meetup),
                         $this->agenda($meetup),
                     ]),

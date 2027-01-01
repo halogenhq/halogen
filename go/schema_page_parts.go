@@ -216,11 +216,7 @@ func (pg *schemaPage) formAction(p *panel, r *web.Request) *web.Response {
 	if err := pages.throttle(r, action.RateLimit, "form:page:"+pg.path()+"|"+name); err != nil {
 		return web.Fail(err)
 	}
-	state, err := stateOf(run.State)
-	if err != nil {
-		return web.Fail(err)
-	}
-	result, err := p.runFormAction(r, action, reach, state)
+	result, err := p.runFormAction(r, action, reach, run)
 	if err == nil {
 		err = dispatchWrite(r, PageActionRan{Panel: panelOf(r), Page: pg.path(), Action: name, Actor: auth.ID(r)})
 	}

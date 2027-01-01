@@ -624,6 +624,7 @@ The Rust and Go Forges declare these indexes in `database/migrations`, and the P
 |---|---|---|
 | A button that sets the form's own fields | An author or an editor turns Published on and dates it in one click. `form-actions.spec.ts`. | [Form actions](../../docs/forms/fields.md) |
 | A button beside a page's field, throttled | An editor makes sure that the mail goes out from an address before saving it. | [Form actions](../../docs/forms/fields.md) |
+| A button that asks for input | An editor pastes the running order that an organiser mailed, and each line becomes a slot of the agenda to check before the save. Case `actions/paste-agenda`, `paste-agenda.spec.ts`. | [Ask for input](../../docs/forms/form-actions.md#asking-for-input) |
 | A token made again, and copied | An admin hands one to a writer who is joining. The form shows it once. Staff → Security. | [Form actions](../../docs/forms/fields.md) |
 | Client actions without a request | "Generate from name" gives a renamed section its slug again. | [Form actions](../../docs/forms/fields.md) |
 

@@ -434,12 +434,12 @@ type FormAction struct {
 	Authorize func(ctx context.Context, record any) error
 	// Check is Authorize as the panel lists it.
 	Check *users.Named
-	// Handle runs the action on the form's state and returns what it changed
-	// of it and its result.
-	Handle func(ctx context.Context, state FormState) (schema.FormStatePatch, *Result, error)
-	// Modal, when set, returns what the action's modal shows of record for
-	// the user on ctx, which the modal reads as it opens.
-	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// Handle runs the action on the form's state with the input that its
+	// modal collected, and returns what it changed of it and its result.
+	Handle func(ctx context.Context, state FormState, input any) (schema.FormStatePatch, *Result, error)
+	// Modal is the action as its definition binds it, whose Inputs validate
+	// what the modal collects and whose Adjustments word it.
+	Modal *Action
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *RateLimit
 	// Denied is how the page shows the action to a user whom its Authorize
@@ -491,6 +491,23 @@ func StateProblems(form Form, owner string) []error {
 	for path, input := range FieldsOf(form.Inputs, "") {
 		if input.StateUpdated != nil {
 			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, path)))
+		}
+	}
+
+	return problems
+}
+
+// BrowserProblems says which fields among inputs, those of owner and of its
+// lists' items, ask the server or a policy for something while the user
+// fills them in, which a form action's modal has no routes for.
+func BrowserProblems(inputs []Input, owner string) []error {
+	var problems []error
+	for path, input := range FieldsOf(inputs, "") {
+		_, uploads := input.UploadRules()
+		asks := input.StateUpdated != nil || input.Options != nil || input.OptionsPage != nil || input.Related != nil || input.Icons != nil
+		asksPolicy := input.VisibleFor != nil || input.EditableFor != nil || input.Tags != nil && input.Tags.NewFor != nil
+		if asks || asksPolicy || uploads {
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the field %s: its fields work in the browser alone, so none searches its options, uploads files, has an AfterStateUpdated or asks a policy", owner, path)))
 		}
 	}
 

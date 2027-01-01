@@ -98,6 +98,10 @@ export type FieldSnapshot = {
     suggestion: FieldSuggestion | undefined;
 };
 
+// The modal of a form action: what it holds, which takes the server's errors in it, and what closes it once the action
+// has run.
+export type FormActionModal = { form: FormStore; onDone: () => void };
+
 // A form, the same object for as long as it lives, which a renderer follows through `subscribe`.
 export type FormStore = {
     subscribe: (listener: () => void) => () => void;
@@ -155,7 +159,10 @@ export type FormStore = {
     trackUpload: () => () => void;
     // `undefined` when the page doesn't show the action.
     actionState: (action: FormAction) => RecordActionState | undefined;
-    runAction: (action: FormAction) => void;
+    // An action whose modal collected something runs with it, from `modal`.
+    runAction: (action: FormAction, modal?: FormActionModal) => void;
+    // Shows the form of a form action's modal as sending while the action runs.
+    setProcessing: (processing: boolean) => void;
     // Takes their values of the fields `theirs`, keeps this form's of the others, and saves.
     resolveConflicts: (theirs: string[]) => void;
     dismissConflicts: () => void;

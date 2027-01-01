@@ -81,7 +81,7 @@ final readonly class BoundActions
             $handler instanceof FormAction => ActionKind::Form,
             default => throw new LogicException("{$class} is no action. Extend Action, BulkAction, BulkCollectionAction, ResourceAction or FormAction."),
         };
-        /** @var Action<Model, Input>|BulkAction<Model, Input>|BulkCollectionAction<Model, Input>|ResourceAction<Model, Input>|FormAction<Model> $handler */
+        /** @var Action<Model, Input>|BulkAction<Model, Input>|BulkCollectionAction<Model, Input>|ResourceAction<Model, Input>|FormAction<Model, Input> $handler */
         /** @var Definition<Model, Input> $blank */
         $blank = new Definition;
         /** @var Definition<Model, Input> $definition */

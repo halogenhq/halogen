@@ -415,6 +415,7 @@ pub mod suffix_action {
 
     impl FormAction<Product> for NormalizeSku {
         type User = User;
+        type Input = ();
 
         fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
             definition
@@ -442,6 +443,7 @@ pub mod suffix_action {
         async fn handle(
             state: &mut FormState<Product>,
             _user: &User,
+            _: (),
         ) -> laravel::Result<ActionResult> {
             if let Some(sku) = state.get(Product::sku) {
                 state.set(Product::sku, sku.to_uppercase());

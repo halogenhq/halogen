@@ -266,13 +266,13 @@ func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I
 	return d
 }
 
-// A form action runs on the form's state as the page shows it, with its trigger and a confirmation at most.
+// A form action runs on the form's state, and its modal works in the browser alone.
 func (d *Definition[M, I]) formActionProblem() string {
 	switch {
 	case d.undoable:
 		return "cannot be undone because it runs on form state"
-	case d.schema != nil || d.fill != nil || d.requiresVersion:
-		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
+	case d.fill != nil || d.requiresVersion || d.slideOver:
+		return "runs on the form's state: its modal is a dialog that starts from its fields' defaults, so remove its FillFunc, RequiresVersion and SlideOver"
 	case len(d.keyBindings) > 0:
 		return "has no key bindings: only a page's and a table's actions have"
 	case d.withoutTransactions:

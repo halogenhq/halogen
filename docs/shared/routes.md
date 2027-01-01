@@ -119,7 +119,7 @@ A bulk action takes the form of its modal in `input`, and the rows in one of two
 
 An action may make a file. The answer then sends the browser to a signed link that works once. Follow the address that the server gives, and don't build it yourself.
 
-The first three endpoints have two more under them, for the form in the modal. `POST form-state` works out the form after a change, and `GET fields/{field}/options` finds options for a select. `form-actions` has neither, because its action uses the form of the page.
+The first three endpoints have two more under them, for the form in the modal. `POST form-state` works out the form after a change, and `GET fields/{field}/options` finds options for a select. `form-actions` has neither. It takes the values of the page's form in `state` and those of its modal in `input`.
 
 ### Imports and exports
 

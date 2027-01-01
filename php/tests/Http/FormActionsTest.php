@@ -20,7 +20,7 @@ it('runs an action beside a field for a user who sees the field', function () {
 
     actingAs(user('admin'));
     $page = get("/desk/dossiers/{$post->id}/edit")->assertOk();
-    expect($page->inertiaProps('formActions'))->toBe(['round-fee' => []])
+    expect($page->inertiaProps('formActions'))->toBe(['round-fee' => [], 'quote-fee' => []])
         ->and($page->inertiaProps('resource.form.components.1.suffixActions.0.name'))->toBe('round-fee')
         ->and($page->inertiaProps('resource.form.components.1.hintActions.0.transform'))->toBe(['type' => 'copy', 'field' => 'fee']);
     $run()->assertOk()->assertJsonPath('state.fee', '80.00');
@@ -43,3 +43,17 @@ it('asks for the password before an action that requires it', function () {
     post('/desk/confirm-password', ['password' => 'secret-password'])->assertRedirect("http://localhost/desk/dossiers/{$post->id}/edit");
     postJson($url, $body)->assertOk()->assertJsonPath('state.fee', '80.00');
 })->after(fn () => RoundFee::$asksForPassword = false);
+
+it('hands an action what its modal collects, once it is valid', function () {
+    $post = dossier(['fee' => '80.00', 'author_id' => user('writer', 'writer@example.com')->id]);
+    $run = fn (array $input) => postJson('/desk/dossiers/form-actions/quote-fee', ['action' => 'update', 'key' => $post->id, 'state' => ['fee' => '80.00'], ...$input]);
+    actingAs(user('admin'));
+
+    $action = get("/desk/dossiers/{$post->id}/edit")->assertOk()->inertiaProps('resource.form.components.1.suffixActions.1');
+    expect($action['schema'][0]['name'])->toBe('hours')->and($action['modalWidth'])->toBe('2xl');
+
+    $run([])->assertUnprocessable()->assertJsonValidationErrors('hours');
+    $run(['input' => ['hours' => 0]])->assertUnprocessable()->assertJsonValidationErrors('hours');
+    $run(['input' => ['hours' => 3]])->assertOk()->assertJsonPath('state.fee', '120.00')->assertJsonPath('notification.title', 'Quoted 3 hours');
+    expect($post->refresh()->fee)->toEqual('80.00');
+});

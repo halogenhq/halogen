@@ -1596,6 +1596,7 @@ macro_rules! form_action {
 
         impl FormAction<Post> for $name {
             type User = Editor;
+            type Input = ();
 
             fn definition($definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
                 $build
@@ -1605,7 +1606,7 @@ macro_rules! form_action {
                 Ok(Access::allow())
             }
 
-            async fn handle(_: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+            async fn handle(_: &mut FormState<Post>, _: &Editor, _: ()) -> laravel::Result<ActionResult> {
                 Ok(ActionResult::none())
             }
         }

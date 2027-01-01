@@ -1,0 +1,57 @@
+{
+  "form": {
+    "columns": {
+      "default": 1,
+      "md": 2
+    },
+    "components": [
+      {
+        "component": "TextInput",
+        "name": "sku",
+        "label": "Sku",
+        "required": false,
+        "prefixActions": [
+          {
+            "name": "compose-sku",
+            "label": "Compose",
+            "view": "button",
+            "requiresConfirmation": false,
+            "schema": [
+              {
+                "component": "TextInput",
+                "name": "department",
+                "label": "Department",
+                "required": true,
+                "maxLength": 3,
+                "placeholder": "AUD"
+              },
+              {
+                "component": "TextInput",
+                "name": "number",
+                "label": "Number",
+                "required": true,
+                "type": "number",
+                "inputMode": "numeric",
+                "minValue": 1,
+                "maxValue": 9999
+              }
+            ],
+            "modalHeading": "Compose the SKU",
+            "modalSubmitActionLabel": "Fill in the SKU",
+            "modalWidth": "2xl"
+          }
+        ]
+      }
+    ]
+  },
+  "operation": "create",
+  "record": {},
+  "props": {
+    "optionLabels": {},
+    "formActions": {
+      "compose-sku": {}
+    },
+    "press": ["Compose"]
+  },
+  "options": {}
+}

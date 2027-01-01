@@ -11473,8 +11473,9 @@ export type FontWeight =
     'thin' | 'extralight' | 'light' | 'normal' | 'medium' | 'semibold' | 'bold' | 'extrabold' | 'black';
 /**
  * An action that a form shows beside a field or among its components. Without a `transform`, it runs
- * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
- * answers with what it changed. With one, the browser runs the transform alone, without a request.
+ * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it and what
+ * its modal collected as `input`, and answers with what it changed. With one, the browser runs the
+ * transform alone, without a request.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "FormAction".

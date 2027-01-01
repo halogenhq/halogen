@@ -151,7 +151,7 @@ func (SendTestEmail) Authorize(ctx context.Context, user *models.User, _ *Settin
 
 // Handle validates the contact address the form holds, then mails the user
 // from it.
-func (SendTestEmail) Handle(ctx context.Context, state *form.State, s *Settings, user *models.User) (*action.Result, error) {
+func (SendTestEmail) Handle(ctx context.Context, state *form.State, s *Settings, user *models.User, _ struct{}) (*action.Result, error) {
 	from, _ := state.Get(&s.ContactEmail)
 	sender := struct {
 		ContactEmail string `json:"contact_email"`
