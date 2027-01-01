@@ -703,6 +703,8 @@ If an action of your plugin changes your own tables, the activity log can't see 
 If an action of your plugin changes your own tables, the activity log can't see it. Report the change with `$this->changed(ActionChange::make(..))`, which takes a name, a label and the values before and after. This only works while the action runs on a record. [Activity Log](../resources/activity-log.md#record-an-actions-own-changes) has an example.
 :::
 
+To follow the actions that run in the background, listen for `QueuedActionStarted` and `QueuedActionEnded`. Both hold the [run's ID, its tenant and its user](../reference/events.md#queued-action-events). :rust[The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.]:go[The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.]:php[The jobs themselves are classes of the `Halogen\Runs` namespace, so a list of the application's jobs can leave them out.]
+
 If an action calls another service, :rust[use `without_database_transactions` on its definition]:go[use `WithoutDatabaseTransactions` on its definition]:php[leave the call to a queued job that starts after the action]. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
 
 ## Testing the plugin [#test-the-plugin]

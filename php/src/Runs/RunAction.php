@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Runs;
 
+use Halogen\Events\QueuedActionStarted;
 use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,6 +24,9 @@ final class RunAction implements ShouldBeEncrypted, ShouldQueue
 
     public int $tries = 1;
 
+    // A run that an earlier release queued has none.
+    private ?QueuedActionStarted $started = null;
+
     /**
      * @param  list<string>  $keys  The route keys of its records.
      * @param  array<string>  $versions  Those of the records as the list or the page showed them, by key.
@@ -35,7 +39,10 @@ final class RunAction implements ShouldBeEncrypted, ShouldQueue
         private readonly array $versions,
         #[SensitiveParameter] private readonly array $input,
         public int $timeout,
-    ) {}
+        ?QueuedActionStarted $started = null,
+    ) {
+        $this->started = $started;
+    }
 
     public function handle(ActionQueue $actions): void
     {
@@ -45,7 +52,7 @@ final class RunAction implements ShouldBeEncrypted, ShouldQueue
             return;
         }
         try {
-            $actions->run($this->run, $this->chunk, $this->keys, $this->versions, $this->input);
+            $actions->run($this->run, $this->chunk, $this->keys, $this->versions, $this->input, $this->started);
         } catch (Throwable $failure) {
             report($failure);
             // Thrown, it would fail the request of the `sync` connection.

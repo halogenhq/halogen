@@ -6,6 +6,9 @@ use Halogen\Action\ExportBulkAction;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\BulkActionRan;
+use Halogen\Events\QueuedActionEnd;
+use Halogen\Events\QueuedActionEnded;
+use Halogen\Events\QueuedActionStarted;
 use Halogen\Http\BulkOutcome;
 use Halogen\Runs\ActionRun;
 use Halogen\Runs\ChunkOutcome;
@@ -46,6 +49,16 @@ beforeEach(fn () => config(['queue.default' => 'database']));
 function packing(array $keys, string $note = 'Mind the glass', string $action = 'pack'): void
 {
     send("/depot/forge/orders/bulk-actions/{$action}", ['keys' => $keys, 'input' => ['note' => $note, 'password' => 'secret-password']])->assertRedirect('http://localhost/depot/forge/orders')->assertSessionHasNoErrors();
+}
+
+/** @return ArrayObject<int, QueuedActionStarted|QueuedActionEnded> As a plugin's listener hears them. */
+function hearRuns(): ArrayObject
+{
+    /** @var ArrayObject<int, QueuedActionStarted|QueuedActionEnded> $heard */
+    $heard = new ArrayObject;
+    Event::listen(fn (QueuedActionStarted|QueuedActionEnded $event) => $heard->append($event));
+
+    return $heard;
 }
 
 /** @param Closure(Table): Table $narrowed What the table adds. */
@@ -317,6 +330,45 @@ it('finds a resource and a page that the container builds of another class', fun
     send('/depot/forge/stock/actions/recount', [])->assertStatus(302);
     work();
     expect(told($editor)['title'])->toBe('1 on the shelf.');
+});
+
+it('tells a listener when a run starts and how it ended', function (string $note, Closure $meanwhile, QueuedActionEnd $end, int $succeeded) {
+    [$publication, $editor] = depot();
+    $heard = hearRuns();
+    packing(orders($publication, 150), $note);
+    expect($heard)->toHaveCount(0);
+    $run = [
+        'run' => textOf(runsOf()[0]['id']), 'panel' => 'depot', 'tenant' => $publication->id, 'resource' => OrderResource::class, 'page' => null,
+        'action' => 'pack', 'label' => 'Pack', 'actor' => $editor->id, 'records' => 150,
+    ];
+    workOnce();
+    expect($heard)->toHaveCount(1)->and($heard[0])->toEqual(new QueuedActionStarted(...$run));
+    $meanwhile();
+    work();
+    expect($heard)->toHaveCount(2)->and($heard[1])->toEqual(new QueuedActionEnded(...$run, succeeded: $succeeded, end: $end));
+})->with([
+    'finished' => ['Mind the glass', fn () => null, QueuedActionEnd::Finished, 150],
+    'finished, but for some' => ['break', fn () => null, QueuedActionEnd::Finished, 148],
+    'cancelled' => ['Mind the glass', fn () => send(textOf(runsOf()[0]['cancelUrl']), [], 'delete'), QueuedActionEnd::Cancelled, 100],
+]);
+
+it('tells a listener the end alone of a run that the panel let nobody start', function () {
+    [$publication, $editor] = depot();
+    $heard = hearRuns();
+    packing(orders($publication, 2));
+    $editor->forceFill(['role' => 'reader'])->save();
+    work();
+    expect($heard)->toHaveCount(1)->and($heard[0])->toBeInstanceOf(QueuedActionEnded::class)->toMatchObject(['end' => QueuedActionEnd::Failed, 'records' => 2, 'succeeded' => 0]);
+});
+
+it('tells a listener of a page\'s run', function () {
+    depot();
+    $heard = hearRuns();
+    send('/depot/forge/stock/actions/recount', [])->assertStatus(302);
+    work();
+    expect($heard)->toHaveCount(2)
+        ->and($heard[0])->toMatchObject(['resource' => null, 'page' => StockDashboard::class, 'action' => 'recount', 'records' => 0])
+        ->and($heard[1])->toMatchObject(['page' => StockDashboard::class, 'end' => QueuedActionEnd::Finished]);
 });
 
 it('tells the test kit what it queued', function () {
