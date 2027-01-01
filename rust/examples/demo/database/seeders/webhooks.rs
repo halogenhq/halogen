@@ -159,5 +159,6 @@ async fn call(payload: Value, failure: Option<Value>, received: String) -> larav
             created_at: received.clone(),
             updated_at: received,
         })
-        .await
+        .await?;
+    Ok(())
 }
