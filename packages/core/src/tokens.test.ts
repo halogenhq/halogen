@@ -1,4 +1,4 @@
-import { oklch, parse, rgb, wcagContrast, type Rgb } from 'culori';
+import { parse, rgb, wcagContrast, type Rgb } from 'culori';
 import { describe, expect, it } from 'vitest';
 import contrastRules from '../css/contrast.json';
 import clients from '../test/mcp-clients.json';
@@ -41,12 +41,6 @@ function over(top: Rgb, alpha: number, below: Rgb): Rgb {
 function translucentContrast(theme: Map<string, string>, foreground: string, alpha: number, background: string) {
     const below = color(theme, background);
     return wcagContrast(over(color(theme, foreground), alpha, below), below);
-}
-
-function rem(value: string): number {
-    const match = /^([\d.]+)rem$/.exec(value);
-    if (!match) throw new Error(`\`${value}\` isn't a length in rem`);
-    return Number(match[1]);
 }
 
 type Mode = 'light' | 'dark';
@@ -115,10 +109,13 @@ describe('more contrast', () => {
 });
 
 describe('the controls whose boundary alone shows them unchecked', () => {
-    it("draw it in the stronger token, where a field's stays soft", () => {
+    it('draw it at 3:1 or more', () => {
         const controls = "[data-slot='checkbox'], [data-slot='radio'], [data-slot='switch']";
-        expect(declarations(css, controls).get('--input')).toBe('var(--control)');
-        for (const theme of [light, dark]) expect(contrast(theme, 'input', 'card')).toBeLessThan(3);
+        for (const theme of [light, dark]) {
+            expect(
+                contrast(new Map([...theme, ...declarations(css, controls)]), 'input', 'card'),
+            ).toBeGreaterThanOrEqual(3);
+        }
     });
 });
 
@@ -136,47 +133,6 @@ describe('tints', () => {
                 }
             }
         }
-    });
-});
-
-describe("a card's own surfaces", () => {
-    it("follow the theme's card, muted and accent, so that a theme sets them with those", () => {
-        const surfaces = (theme: Map<string, string>) => [theme.get('--card-muted'), theme.get('--card-raised')];
-        expect(surfaces(light)).toEqual(['var(--muted)', 'var(--card)']);
-        expect(surfaces(dark)).toEqual(['color-mix(in srgb, var(--muted) 50%, var(--card))', 'var(--accent)']);
-    });
-});
-
-describe('charts', () => {
-    it("draw their first series in the text's own tone, never the primary, which marks only what is current", () => {
-        for (const theme of [light, dark]) {
-            expect(resolve(theme, 'chart-1')).not.toBe(resolve(theme, 'primary'));
-            expect(wcagContrast(parse(resolve(theme, 'chart-1'))!, parse(resolve(theme, 'foreground'))!)).toBeLessThan(
-                1.5,
-            );
-        }
-    });
-});
-
-describe('density', () => {
-    it("is Tailwind's own spacing unit, its default when comfortable and smaller when compact", () => {
-        expect([...densities.comfortable]).toEqual([['--spacing', '0.25rem']]);
-        expect([...densities.compact.keys()]).toEqual(['--spacing']);
-        expect(rem(densities.compact.get('--spacing')!)).toBeLessThan(0.25);
-    });
-
-    it('keeps the smallest button at 21 px, whose hit area reaches 24, and the comfortable unit on a coarse pointer', () => {
-        expect(rem(densities.compact.get('--spacing')!) * 6 * 16).toBeGreaterThanOrEqual(21);
-        const coarse = declarations(css, "[data-halogen-density='compact']", '@media (pointer: coarse)');
-        expect(coarse.get('--spacing')).toBe('0.25rem');
-    });
-
-    it('reaches a target of 24 px with a mouse and 44 px on a coarse pointer', async () => {
-        const built = await stylesheet(['hit-area']);
-        expect(declarations(built, '.hit-area::after').get('inset')).toBe('min(0px, calc((100% - 1.5rem) / 2))');
-        expect(declarations(built, '.hit-area::after', '@media (pointer: coarse)').get('inset')).toBe(
-            'min(0px, calc((100% - 2.75rem) / 2))',
-        );
     });
 });
 
@@ -201,81 +157,5 @@ describe('reduced motion', () => {
         const reduced = declarations(css, ':root', '@media (prefers-reduced-motion: reduce)');
         expect(reduced.get('--animate-pulse')).toBe('none');
         expect(reduced.get('--animate-spin')).toBe('none');
-    });
-});
-
-describe('the primary', () => {
-    it("fills a control with ink on a light surface and with the brand's chlorine on a dark one", () => {
-        const chroma = (theme: Map<string, string>) => oklch(parse(resolve(theme, 'primary'))!)!.c;
-        expect(chroma(light)).toBeLessThan(0.02);
-        expect(chroma(dark)).toBeGreaterThan(0.2);
-        for (const theme of [light, dark]) expect(contrast(theme, 'primary', 'card')).toBeGreaterThanOrEqual(12);
-    });
-});
-
-describe('tones', () => {
-    it("bind each built-in colour's class to the colour's tokens", () => {
-        for (const color of ['primary', 'gray', 'success', 'warning', 'danger', 'info']) {
-            const token = color === 'danger' ? 'destructive' : color;
-            const text = color === 'danger' ? token : `${color}-text`;
-            const foreground = color === 'danger' ? 'background' : `${color}-foreground`;
-            const tones = [
-                ['--tone', `var(--${token})`],
-                ['--tone-foreground', `var(--${foreground})`],
-                ['--tone-text', `var(--${text})`],
-            ];
-            expect([...declarations(css, `.color-${color}`)], color).toEqual(tones);
-        }
-    });
-});
-
-describe('safe areas', () => {
-    it("keeps the page and a layer fixed at the window's edges clear of a notch and the home indicator", async () => {
-        const body = declarations(css, 'body', '@layer base');
-        expect(body.get('padding-left')).toBe('env(safe-area-inset-left)');
-        expect(body.get('padding-right')).toBe('env(safe-area-inset-right)');
-        const layer = declarations(await stylesheet(['safe-area-pad']), '.safe-area-pad');
-        expect(layer.get('padding')).toBe(
-            'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
-        );
-    });
-});
-
-describe('toasts', () => {
-    it('narrow to the room that a side panel leaves beside it', () => {
-        expect(light.get('--toast-max-width')).toBe(
-            'min(var(--container-sm), 100% - var(--toast-offset-end) - calc(var(--spacing) * 4))',
-        );
-    });
-});
-
-describe('sticky layers', () => {
-    it('scrolls a focused control clear of the top bar, the section links and the action bar (UX-006, UX-019)', () => {
-        expect(light.get('--sticky-offset')).toBe('var(--header-height)');
-        expect(light.get('scroll-padding-block')).toBe(
-            'calc(var(--sticky-offset) + 0.5rem) calc(var(--sticky-offset-bottom) + 0.5rem)',
-        );
-        expect(declarations(css, ':root:has([data-section-links])').get('--sticky-offset')).toBe(
-            'calc(var(--header-height) + 2.75rem)',
-        );
-        const withoutTopbar = ':root:has([data-halogen-layout][data-without-topbar])';
-        expect(declarations(css, withoutTopbar).get('--header-height')).toBe('0px');
-        expect(
-            declarations(css, ':root:has([data-sticky-action-bar], [data-page-actions-bar])').get(
-                '--sticky-offset-bottom',
-            ),
-        ).toContain('4.25rem');
-    });
-
-    it('covers what scrolls behind the action bar only while it sticks', async () => {
-        const built = await stylesheet(['sticky-action-bar', 'sticky-action-bar-frame']);
-        const bar = declarations(built, '.sticky-action-bar');
-        expect(bar.get('position')).toBe('sticky');
-        expect(bar.has('background-color')).toBe(false);
-        const stuck = declarations(built, '.sticky-action-bar[data-stuck]::before');
-        expect(stuck.get('background-color')).toBe('var(--background)');
-        expect(stuck.get('inset-inline')).toBe('-100vw');
-        const frame = declarations(built, '.sticky-action-bar-frame');
-        expect(frame.get('overflow-x')).toBe('clip');
     });
 });

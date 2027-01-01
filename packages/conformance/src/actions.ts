@@ -29,6 +29,7 @@ import {
     server,
     settle,
     stage,
+    tabTo,
     type,
 } from './harness';
 import { posts, records, row } from './posts';
@@ -488,6 +489,59 @@ export function runActions({ mount }: ActionsOptions): void {
                 await type(await dialog.findByLabelText(/^Reason/), 'On leave');
                 await click(dialog.getByRole('button', { name: 'Cancel' }));
                 await get('alertdialog', 'Discard your changes?');
+            });
+
+            it('shows an icon beside the heading of a confirmation that sets one, and none for its trigger alone', async () => {
+                const icons = async (more: Partial<Action>) => {
+                    await scene.clear();
+                    await onRow([{ ...review, icon: 'send', modalHeading: 'Publish it?', ...more }], { publish: {} });
+                    await push('Publish');
+                    const heading = within(await get('alertdialog', 'Publish it?')).getByRole('heading');
+                    await settle();
+                    return heading.parentElement!.querySelectorAll('svg').length;
+                };
+                expect([await icons({}), await icons({ modalIcon: 'send' })]).toEqual([0, 1]);
+            });
+
+            it("starts a modal's buttons with Cancel, ends them with its own, and folds into More what has no room", async () => {
+                const preview: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
+                const buttons = async () => {
+                    await scene.clear();
+                    await onRow([{ ...handOver, extraFooterActions: [preview] }], { 'hand-over': {} });
+                    await push('Change author');
+                    const dialog = within(await get('dialog', 'Hand the post over'));
+                    return dialog.getAllByRole('button').filter((button) => !button.closest('[data-overflow]'));
+                };
+                const names = (shown: HTMLElement[]) => shown.map(said).filter((name) => name !== 'Close');
+                // Room for two buttons and More.
+                vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
+                vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+                    this: HTMLElement,
+                ) {
+                    return { width: this.hasAttribute('data-toolbar-more') ? 30 : 60 } as DOMRect;
+                });
+                expect(names(await buttons())).toEqual(['Cancel', 'More', 'Hand over']);
+                await push('More');
+                expect(await items()).toEqual(['Preview']);
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                expect(names(await buttons()), 'a sheet stacks them').toEqual(['Cancel', 'Preview', 'Hand over']);
+            });
+
+            it('runs from the joined buttons of a group, which open no menu', async () => {
+                await onRow([{ group: [archive, feature], buttonGroup: true }], { archive: {}, feature: {} });
+                const group = (await get('button', 'Feature')).closest<HTMLElement>('[role="group"]')!;
+                await click(within(group).getByRole('button', { name: 'Archive' }));
+                expect(ran()).toEqual(['/admin/posts/1/actions/archive']);
+                expect(screen.queryByRole('menu')).toBeNull();
+                await scene.audit();
+            });
+
+            it('is named by its label where its icon stands alone, which its tooltip says', async () => {
+                await onRow([{ ...archive, view: 'iconButton', icon: 'archive' }], { archive: {} });
+                const trigger = await get('button', 'Archive');
+                expect(said(trigger)).toBe('');
+                await tabTo(trigger);
+                expect(said(await get('tooltip'))).toBe('Archive');
             });
 
             it("shows the footer actions as the record's modal gives them", async () => {

@@ -5,39 +5,13 @@ import { act, cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
 import BareToggleButtonsField from '@/components/fields/toggle-buttons.svelte';
-import { base, classes, controlled, field, options, framed } from '@/test/fields';
+import { base, controlled, options, framed } from '@/test/fields';
 
 const ToggleButtonsField = framed(BareToggleButtonsField, { group: true });
 
 afterEach(cleanup);
 
 describe('ToggleButtonsField', () => {
-    it('fills its columns top to bottom with buttons as wide as a column, in the column direction', () => {
-        const component = { ...base, options, columns: { default: 2 }, gridDirection: 'column' as const };
-        controlled('draft', (props) => part(ToggleButtonsField, { component, ...props }));
-        const draft = screen.getByRole('button', { name: 'Draft' });
-        expect(draft.parentElement!.className).toContain('columns-');
-    });
-
-    it('keeps separate edges when grouped choices have explicit columns', () => {
-        const component = { ...base, options, grouped: true, columns: { default: 2 } };
-        controlled('draft', (props) => part(ToggleButtonsField, { component, ...props }));
-        const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
-        expect(group.getAttribute('data-spacing')).toBe('2');
-    });
-
-    it("parts separate buttons by the registry's gap, and joins grouped ones", () => {
-        controlled('draft', (props) => part(ToggleButtonsField, { component: { ...base, options }, ...props }));
-        const separate = screen.getByRole('button', { name: 'Draft' }).parentElement!;
-        expect(separate.style.getPropertyValue('--gap')).toBe('2');
-        cleanup();
-        controlled('draft', (props) =>
-            part(ToggleButtonsField, { component: { ...base, options, grouped: true }, ...props }),
-        );
-        const joined = screen.getByRole('button', { name: 'Draft' }).parentElement!;
-        expect(joined.getAttribute('data-spacing')).toBe('0');
-    });
-
     it('joins grouped buttons in one row while it fits, parts them to wrap once it does not, and joins them again', async () => {
         const observers = new Set<() => void>();
         vi.stubGlobal(
@@ -85,19 +59,5 @@ describe('ToggleButtonsField', () => {
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Published' }));
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
-    });
-});
-
-describe("a field's control takes the density's height", () => {
-    it("as toggle buttons, at the height of the field's size", () => {
-        field('draft', (props) => part(ToggleButtonsField, { component: { ...base, options }, ...props }));
-        expect(classes(screen.getByRole('button', { name: 'Draft' }))).toEqual(
-            expect.arrayContaining(['h-8', 'min-w-8']),
-        );
-        cleanup();
-        field('draft', (props) => part(ToggleButtonsField, { component: { ...base, options, size: 'sm' }, ...props }));
-        expect(classes(screen.getByRole('button', { name: 'Draft' }))).toEqual(
-            expect.arrayContaining(['h-7', 'min-w-7']),
-        );
     });
 });

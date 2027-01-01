@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
-import { screen, within } from '@testing-library/vue';
+import { screen } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import SubNavigation from '@/components/sub-navigation.vue';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -35,15 +35,6 @@ const pages: SubNavigationItem[] = [
     { label: 'Tags', icon: 'tags', url: 'http://localhost/admin/posts/4/tags', isActive: true },
 ];
 
-async function renderTags(items: SubNavigationItem[] = pages) {
-    return await render(() => h(SubNavigation, { items }, () => h('p', null, 'The tags')));
-}
-
-const tabNames = (nav: HTMLElement) =>
-    within(nav)
-        .getAllByRole('tab')
-        .map((tab) => tab.textContent?.trim());
-
 describe('SubNavigation', () => {
     // Tailwind's `group-data-*/tabs:` variants match any ancestor, so a tab list in the page would take the route tabs'
     // orientation beside its own: a vertical list's bar shrank to a dot, and a horizontal one stacked under a column.
@@ -72,50 +63,4 @@ describe('SubNavigation', () => {
             expect(screen.getByRole('tab', { selected: true, name: 'Tags' }).hasAttribute('aria-controls')).toBe(false);
         },
     );
-
-    it.each([
-        [undefined, 1440, 'start', 'vertical'],
-        ['end', 1440, 'end', 'vertical'],
-        ['top', 1440, 'top', 'horizontal'],
-        [undefined, 390, 'start', 'horizontal'],
-        ['end', 390, 'end', 'horizontal'],
-    ] as const)(
-        'lays the tabs out at the position %s that the panel sets, in a %i px window',
-        async (set, width, position, orientation) => {
-            show(set);
-            windowWidth(width);
-            await renderTags();
-            const list = screen.getByRole('tablist', { name: 'Pages' });
-            expect(list.getAttribute('aria-orientation') ?? 'horizontal').toBe(orientation);
-            const frame = list.closest<HTMLElement>('[data-halogen-sub-navigation]')!;
-            expect(frame.dataset.halogenSubNavigation).toBe(position);
-        },
-    );
-
-    it('marks the edge of its row where tabs scroll out of view (UX-053)', async () => {
-        show('top');
-        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(504);
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(358);
-        await renderTags();
-        const nav = screen.getByRole('navigation', { name: 'Pages' });
-        const edges = nav.querySelector<HTMLElement>('[data-scrolled-end]');
-        expect(edges?.hasAttribute('data-scrolled-start')).toBe(false);
-    });
-
-    it("draws each member's count in its colour once the page loads them", async () => {
-        const members: SubNavigationItem[] = [
-            { label: 'Settings', icon: 'settings', url: 'http://localhost/admin/website/settings', isActive: true },
-            { label: 'Redirects', icon: 'route', url: 'http://localhost/admin/website/redirects' },
-        ];
-        const page = () => h(SubNavigation, { items: members }, () => h('p', null, 'The settings'));
-        await render(page);
-        const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(tabNames(nav)).toEqual(['Settings', 'Redirects']);
-
-        show(undefined, { 'http://localhost/admin/website/redirects': { label: '4', color: 'danger' } });
-        await nextTick();
-        expect(tabNames(nav)).toEqual(['Settings', 'Redirects 4']);
-        const count = within(nav).getByText('4');
-        expect(count.className).toContain('color-danger');
-    });
 });

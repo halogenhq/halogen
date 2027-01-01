@@ -171,6 +171,23 @@ export function runTable({ mount }: TableOptions): void {
                 first.getByRole('button', { name: 'Open actions for Rust in production' });
             });
 
+            it('say a title whole in a tooltip while the column cuts it', async () => {
+                vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(192);
+                vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+                    return this.textContent?.startsWith('Rust') ? 240 : 0;
+                });
+                await show();
+                const described = async (title: string) => {
+                    const link = await get('link', title);
+                    await tabTo(link);
+                    fireEvent.pointerEnter(within(link).getByText(title));
+                    await settle();
+                    return screen.queryAllByRole('tooltip').map(said);
+                };
+                expect(await described('Async traits')).toEqual([]);
+                expect(await described('Rust in production')).toEqual(['Rust in production']);
+            });
+
             it('keep their link in the next column where the title links to a URL of its own', async () => {
                 const url = 'https://partners.example/rust';
                 await show({}, { rows: [{ ...records[0], $cells: { title: { url } } }] });
@@ -450,6 +467,10 @@ export function runTable({ mount }: TableOptions): void {
                 await row('Hà Nội meetup');
                 expect(screen.queryByText('Rust night')).toBeNull();
                 await find({ text: '1 post' });
+                await type(await search(), 'rust');
+                await row('Rust night');
+                await settle();
+                expect([visits, requests], 'the browser asks for nothing').toEqual([[], []]);
             });
 
             it('sums up what the browser leaves of a client-side table, or its batch when there are more', async () => {
@@ -1754,6 +1775,19 @@ export function runTable({ mount }: TableOptions): void {
                 const [image, ...others] = await within(pictured).findAllByRole('img', { name: 'A crab' });
                 expect(others).toEqual([]);
                 expect(link(image.closest('a')!)).toMatch(/^\/admin\/posts\/1/);
+            });
+
+            it('leaves out an image that fails to load, or that the record lacks', async () => {
+                onPhone();
+                const cover = column('cover', 'Cover', { component: 'ImageColumn', alt: 'A cover', card: 'image' });
+                const rows = [{ ...records[0], cover: '/covers/rust.png' }, records[1]];
+                await show({ columns: [cover, { ...title, card: 'title' }] }, { rows });
+                const [pictured, bare] = await cards();
+                const image = await within(pictured).findByRole('img', { name: 'A cover' });
+                expect(within(bare).queryByRole('img')).toBeNull();
+                fireEvent.error(image);
+                await waitFor(() => expect(within(pictured).queryByRole('img')).toBeNull());
+                within(pictured).getByRole('link', { name: 'Rust in production' });
             });
 
             it("opens a card's image beside the title, which goes on leading to the record", async () => {
