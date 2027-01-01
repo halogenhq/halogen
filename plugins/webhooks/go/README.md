@@ -165,7 +165,7 @@ webhookstest.AssertWebhookSent[events.PostPublished](queue)
 
 ## Roles
 
-If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev/plugins/permissions) or `Panel.AuthorizeWith`, these are the plugin's:
+If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev/plugins/permissions) or `Panel.AuthorizeFunc`, these are the plugin's:
 
 | Ability | Allows | Without roles |
 |---|---|---|

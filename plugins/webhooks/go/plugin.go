@@ -9,7 +9,7 @@
 //	halogen.NewPanel("admin", policies.ViewPanel).
 //		Plugins(webhooks.New[models.User]().
 //			Event[events.PostPublished]().
-//			Sender(webhooks.NewSender("mailer", mailer.Processor).Label("Mailer").EventAt("type")))
+//			Sender(webhooks.NewSender(mailer.Processor).Label("Mailer").EventAt("type")))
 package webhooks
 
 import (
