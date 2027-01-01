@@ -330,9 +330,14 @@ func newApp(t *testing.T, panel *halogen.Panel[user], with ...laraveltest.Option
 
 // keyedApp keeps another kind of key in the table of the signatures. A test
 // program migrates a server's database once, so the test swaps the table.
+// MySQL and MariaDB commit the test's transaction as they do, so the test is
+// skipped there.
 func keyedApp(t *testing.T, morphs morphs) *laraveltest.Client {
 	t.Helper()
 	client := newApp(t, panel())
+	if dialect := db.From(client.Context()).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+		t.Skip("the database commits as it changes a table")
+	}
 	if err := cmp.Or(schema.Drop(client.Context(), "halogen_signatures"), signatures(client.Context(), morphs)); err != nil {
 		t.Fatal(err)
 	}
