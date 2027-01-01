@@ -33,6 +33,7 @@ These plugins are made with Halogen and released with it, so each has the same v
 | [Permissions](https://halogenhq.dev/plugins/permissions) | Roles that an admin edits, and a field that gives them to users. |
 | [Redirects](https://halogenhq.dev/plugins/redirects) | The old addresses of your website, which lead to the right page, and the addresses that visitors missed. |
 | [Settings](https://halogenhq.dev/plugins/settings) | Settings that your team edits on a page and your code reads in one call. |
+| [Signature](https://halogenhq.dev/plugins/signature) | A signature on a record, drawn or typed on your colleague's device. |
 | [Tags](https://halogenhq.dev/plugins/tags) | Tags in a form, in a list, on a record's page and in a filter. |
 | [Translatable](https://halogenhq.dev/plugins/translatable) | Forms for models that keep each text in several languages. |
 

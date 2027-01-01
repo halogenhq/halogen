@@ -1,0 +1,25 @@
+{
+    "name": "halogen/signature",
+    "description": "A signature on a record of a Halogen panel, drawn or typed on a colleague's device.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "signature", "delivery"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-signature"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.11"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Signature\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Signature\\SignatureServiceProvider"]
+        }
+    }
+}

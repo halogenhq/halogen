@@ -203,6 +203,33 @@
         "writer": "ci"
     },
     {
+        "source": "plugins/signature/ui/dist",
+        "targets": {
+            "rust": "plugins/signature/rust/dist",
+            "go": "plugins/signature/go/dist",
+            "php": "plugins/signature/php/dist"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/signature/ui/lang",
+        "targets": {
+            "rust": "plugins/signature/rust/lang",
+            "go": "plugins/signature/go/lang",
+            "php": "plugins/signature/php/lang"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/signature/ui/resources/js",
+        "targets": {
+            "rust": "plugins/signature/rust/resources/js",
+            "go": "plugins/signature/go/resources/js",
+            "php": "plugins/signature/php/resources/js"
+        },
+        "writer": "ci"
+    },
+    {
         "source": "contract/v1",
         "targets": {
             "rust": "rust/halogen-schema/contract/v1",
