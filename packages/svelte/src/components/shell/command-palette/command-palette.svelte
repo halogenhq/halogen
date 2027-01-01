@@ -194,12 +194,9 @@
                     search.state === 'found' && 'sr-only',
                 )}
             >
-                {#snippet children(state)}{searchStatus(
-                        t,
-                        search.state,
-                        search.count,
-                        state.count - recordCommands,
-                    )}{/snippet}
+                {#snippet children(state)}
+                    {searchStatus(t, search.state, search.count, state.count - recordCommands)}
+                {/snippet}
             </CommandStatus>
         {/if}
         <CommandEmpty>

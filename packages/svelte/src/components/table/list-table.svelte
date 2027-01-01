@@ -677,9 +677,9 @@
                 {runner}
                 {toolbarStates}
                 {bulkActions}
-                reorder={reorderable && !isBare
-                    ? { reordering, inTableOrder: isInOrder, nested: !!tree.nesting }
-                    : undefined}
+                reorder={
+                    reorderable && !isBare ? { reordering, inTableOrder: isInOrder, nested: !!tree.nesting } : undefined
+                }
                 filters={hasFilters ? filters : undefined}
                 {beside}
                 shownColumns={isBare ? [] : tableLayout.columns.shown}
@@ -783,9 +783,11 @@
             records={listTable.paged}
             resource={resource.current}
             {searchCapped}
-            label={embedded
-                ? t('table.pagination.label_of', { table: schema.heading ?? resource.current.navigationLabel })
-                : t('table.pagination.label')}
+            label={
+                embedded
+                    ? t('table.pagination.label_of', { table: schema.heading ?? resource.current.navigationLabel })
+                    : t('table.pagination.label')
+            }
             onChange={session.visit}
         />
     {/if}

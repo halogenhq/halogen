@@ -49,11 +49,9 @@
 {#if editor}
     <BrowserSuspense>
         <RichText {...editor}>
-            {#snippet children(html: string)}<EntryView
-                    component={shown.component}
-                    value={html || null}
-                    {idPrefix}
-                />{/snippet}
+            {#snippet children(html: string)}
+                <EntryView component={shown.component} value={html || null} {idPrefix} />
+            {/snippet}
         </RichText>
         {#snippet fallback()}<Skeleton aria-hidden="true" class="h-16 w-full" />{/snippet}
     </BrowserSuspense>

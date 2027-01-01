@@ -280,7 +280,9 @@
     >
         <!-- Named for assistive technology, and where the focus lands when no row is left to take it. -->
         {#if !nesting}
-            <caption class="sr-only" tabindex="-1">{name}</caption>
+            <caption class="sr-only" tabindex="-1">
+                {name}
+            </caption>
         {/if}
         <!-- Without a record yet, the empty state stands alone. Each header cell carries the header's offset, layer and
                  surface: WebKit stacks no table section of its own, so a row's pinned or positioned cells would draw over a

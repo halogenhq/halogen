@@ -85,7 +85,9 @@
                     {@render items()}
                 </InfiniteScroll>
             {:else}
-                <ul>{@render items()}</ul>
+                <ul>
+                    {@render items()}
+                </ul>
             {/if}
         </SharedTips>
     {/if}

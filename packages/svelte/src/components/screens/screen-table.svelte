@@ -100,12 +100,8 @@
         query={data.query}
         summaries={data.summaries}
         {embedded}
-        headingEnd={inAnswer
-            ? resource.table.heading && !data.paginated
-                ? range
-                : undefined
-            : listUrl
-              ? openList
-              : undefined}
+        headingEnd={
+            inAnswer ? (resource.table.heading && !data.paginated ? range : undefined) : listUrl ? openList : undefined
+        }
     />
 </div>

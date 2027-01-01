@@ -60,7 +60,12 @@
     <TextColumnCell {column} {value} {record} {truncate} {description} {link} />
 {:else if column.component === 'ProgressColumn'}
     <ProgressColumnCell {column} {value} {record} {description} {link} />
-{:else if column.component === 'ToggleColumn' || column.component === 'CheckboxColumn' || column.component === 'SelectColumn' || column.component === 'TextInputColumn'}
+{:else if
+    column.component === 'ToggleColumn' ||
+    column.component === 'CheckboxColumn' ||
+    column.component === 'SelectColumn' ||
+    column.component === 'TextInputColumn'
+}
     <!-- The controls load with the first table that edits its cells. -->
     <Suspense>
         {#snippet fallback()}<PendingControl {column} {value} {record} editable={!!edit} />{/snippet}

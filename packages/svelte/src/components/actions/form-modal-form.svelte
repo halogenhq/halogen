@@ -289,7 +289,8 @@
                         <DropdownMenuItem
                             disabled={busy.current || loaded.loading || disabledReason(footerAction) !== undefined}
                             onclick={(event: MouseEvent) =>
-                                openFooter(footerAction, event.currentTarget as HTMLElement)}
+                                openFooter(footerAction, event.currentTarget as HTMLElement)
+                            }
                         >
                             <ActionIcon action={footerAction} />{actionLabel(footerAction, t)}
                         </DropdownMenuItem>

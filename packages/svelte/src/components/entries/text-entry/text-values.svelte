@@ -51,8 +51,12 @@
     <!-- eslint-enable svelte/no-at-html-tags -->
 {:else if component.bulleted}
     <ul class={cn('flex list-disc flex-col gap-1 ps-5 marker:text-muted-foreground', type)}>
-        {#each items as item, index (index)}<li><TextItem format={format(item)} {item} last /></li>{/each}
-        {#if more}<li class="list-none"><span class="text-muted-foreground">{more}</span></li>{/if}
+        {#each items as item, index (index)}
+            <li><TextItem format={format(item)} {item} last /></li>
+        {/each}
+        {#if more}
+            <li class="list-none"><span class="text-muted-foreground">{more}</span></li>
+        {/if}
     </ul>
 {:else}
     <p

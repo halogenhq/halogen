@@ -25,7 +25,9 @@
     const hint = useShortcutHint(() => keys ?? '');
 </script>
 
-{#snippet said()}{name}{#if keys}<Kbd>{hint.text}</Kbd>{/if}{/snippet}
+{#snippet said()}
+    {name}{#if keys}<Kbd>{hint.text}</Kbd>{/if}
+{/snippet}
 
 <!-- The name is the control's own, so the tooltip doesn't say it again. -->
 {#snippet named({ props, state, children }: Parameters<typeof render>[0])}

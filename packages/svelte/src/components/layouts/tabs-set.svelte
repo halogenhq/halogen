@@ -79,9 +79,11 @@
         {@attach holdList}
         variant="line"
         aria-label={t('forms.layouts.tabs')}
-        class={vertical
-            ? 'shrink-0'
-            : '-ms-1 max-w-full justify-start overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x pb-1.5 group-data-horizontal/tabs:h-auto'}
+        class={
+            vertical
+                ? 'shrink-0'
+                : '-ms-1 max-w-full justify-start overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x pb-1.5 group-data-horizontal/tabs:h-auto'
+        }
     >
         {#each tabs as { tab, errors, count } (tab.key)}
             {@const badge = errors > 0 ? undefined : (tab.badge ?? (count !== undefined ? String(count) : undefined))}

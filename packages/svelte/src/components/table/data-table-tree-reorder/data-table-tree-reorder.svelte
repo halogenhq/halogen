@@ -94,10 +94,12 @@
         <TableBody {...props}>{@render children?.(state)}</TableBody>
     {/snippet}
     {#snippet children(state)}
-        {#each drawnRows(state.rows, nesting.closed, state.moving).flatMap(({ key, depth }) => {
-            const row = byKey.get(key);
-            return row ? { row, depth } : [];
-        }) as { row, depth } (row.id)}
+        {#each
+            drawnRows(state.rows, nesting.closed, state.moving).flatMap(({ key, depth }) => {
+                const row = byKey.get(key);
+                return row ? { row, depth } : [];
+            }) as { row, depth } (row.id)
+        }
             <TreeRow
                 {row}
                 state={stateOf(row)}

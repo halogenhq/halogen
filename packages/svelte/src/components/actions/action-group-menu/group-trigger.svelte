@@ -29,7 +29,9 @@
     } = $props();
 </script>
 
-{#snippet icon()}{#if group.icon}<Icon name={group.icon} />{:else}<MoreHorizontalIcon />{/if}{/snippet}
+{#snippet icon()}
+    {#if group.icon}<Icon name={group.icon} />{:else}<MoreHorizontalIcon />{/if}
+{/snippet}
 
 <DropdownMenuTrigger {...props} {controller} {payload}>
     {#snippet render({ props })}

@@ -52,11 +52,13 @@
 {#snippet line()}
     {#each items as item, index (index)}
         <TextItem format={format(item)} {item} last={!!column.list || index === items.length - 1} />
-    {/each}{#if more}<!-- The space stands where the boxes flow as text, as in a card's title. -->{' '}<span
+    {/each}{#if more}
+        <!-- The space stands where the boxes flow as text, as in a card's title. -->{' '}<span
             class="text-muted-foreground"
         >
             {more}
-        </span>{/if}
+        </span>
+    {/if}
 {/snippet}
 
 {#if column.html}
@@ -66,8 +68,12 @@
     <!-- eslint-enable svelte/no-at-html-tags -->
 {:else if column.bulleted}
     <ul class={cn('flex list-disc flex-col gap-1 ps-5 marker:text-muted-foreground', type)}>
-        {#each items as item, index (index)}<li><TextItem format={format(item)} {item} last /></li>{/each}
-        {#if more}<li class="list-none"><span class="text-muted-foreground">{more}</span></li>{/if}
+        {#each items as item, index (index)}
+            <li><TextItem format={format(item)} {item} last /></li>
+        {/each}
+        {#if more}
+            <li class="list-none"><span class="text-muted-foreground">{more}</span></li>
+        {/if}
     </ul>
 {:else if isCut}
     <CutText of={[items, more, type]} class={type}>{@render line()}</CutText>
