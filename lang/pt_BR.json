@@ -249,6 +249,8 @@
     ":name via the API": ":name via API",
     ":name via the assistant": ":name via assistente",
     ":name, :current of :total": ":name, :current de :total",
+    ":name, by :impersonator": ":name, por :impersonator",
+    ":name, by another user": ":name, por outro usuário",
     ":names weren't notified, because they can't see this": {
         "one": ":names não recebeu notificação, porque não pode ver isso",
         "many": ":names não receberam notificação, porque não podem ver isso",
@@ -742,6 +744,7 @@
     "failed job": "job com falha",
     "Failed jobs": "Jobs com falha",
     "failed jobs": "jobs com falha",
+    "Failed the second step of a login": "Falhou na segunda etapa do login",
     "Failing": "Com falha",
     "feature flag": "feature flag",
     "Feature flags": "Feature flags",
@@ -956,6 +959,7 @@
     "Log out your other devices?": "Sair dos seus outros dispositivos?",
     "Logged in": "Entrou",
     "Logged out": "Saiu",
+    "Logged out at the time limit of their login": "Saiu porque a sessão atingiu o tempo limite",
     "Logged out because they weren't active": "Saiu por inatividade",
     "Logged out their other devices": "Saiu dos outros dispositivos",
     "Login cancelled": "Login cancelado",
@@ -2039,6 +2043,7 @@
         "many": "Você saiu da conta após :count de minutos de inatividade.",
         "other": "Você saiu da conta após :count minutos de inatividade."
     },
+    "You were logged out because your login reached its time limit.": "Você saiu da conta porque sua sessão atingiu o tempo limite.",
     "You'll be logged out everywhere, and your access tokens and passkeys stop working. This can't be undone.": "Você sairá de todos os dispositivos, e seus tokens de acesso e chaves de acesso deixarão de funcionar. Isso não pode ser desfeito.",
     "You'll be logged out in :count seconds.": {
         "one": "Você sairá da conta em :count segundo.",
@@ -2064,6 +2069,7 @@
     "Your login code": "Seu código de login",
     "Your login details are wrong. Check them and try again.": "Seus dados de login estão incorretos. Confira e tente novamente.",
     "Your login has expired. Log in again.": "Seu login expirou. Entre novamente.",
+    "Your login is about to end": "Sua sessão está prestes a terminar",
     "Your other devices were logged out": "Você saiu dos seus outros dispositivos",
     "Your password has been reset. You can log in with it now.": "Sua senha foi redefinida. Você já pode entrar com ela.",
     "Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password.": "Sua senha está certa, mas a regra de acesso do painel recusa você. Fora do modo de depuração, isso aparece como senha incorreta.",
