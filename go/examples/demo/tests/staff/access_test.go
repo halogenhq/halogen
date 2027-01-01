@@ -24,14 +24,15 @@ func TestTheAccessPageListsEachKindOfCheck(t *testing.T) {
 	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	abilities := tests.As(t, client, models.RoleAdmin).Get(accessOf(author)).AssertOK().Prop[map[string]string]("record.abilities")
 	for ability, answer := range map[string]string{
-		"The Forge · AdminPolicy::view_activity": "Denied",
-		"posts · PostPolicy::view_fee":           "Denied",
-		"posts · PostPolicy::create":             "Allowed",
-		"posts · Feature::authorize":             "Depends on the record",
-		"posts · PostPolicy::share_views":        "Denied",
-		"posts · PostPolicy::discuss":            "Depends on the record",
-		"staff · UserPolicy::view_access":        "Depends on the record",
-		"staff · UserPolicy::revoke_ai_access":   "Depends on the record",
+		"The Forge · AdminPolicy::view_activity":   "Denied",
+		"The Forge · AdminPolicy::export_activity": "Denied",
+		"posts · PostPolicy::view_fee":             "Denied",
+		"posts · PostPolicy::create":               "Allowed",
+		"posts · Feature::authorize":               "Depends on the record",
+		"posts · PostPolicy::share_views":          "Denied",
+		"posts · PostPolicy::discuss":              "Depends on the record",
+		"staff · UserPolicy::view_access":          "Depends on the record",
+		"staff · UserPolicy::revoke_ai_access":     "Depends on the record",
 	} {
 		if got, ok := abilities[ability]; !ok || got != answer {
 			t.Errorf("the page says %q of %s, want %q", got, ability, answer)

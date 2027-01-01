@@ -171,6 +171,7 @@ final class AdminPanelProvider extends PanelProvider
             ->exportsRetention(2)
             ->activityLog()
             ->activityLogPageFor('view-activity')
+            ->activityLogExportFor('export-activity')
             // The annual review looks back one year.
             ->activityLogRetention(365)
             // Each role works at one or two desks, and few open Administration.

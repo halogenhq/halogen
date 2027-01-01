@@ -14,6 +14,6 @@ final class LedgerPanelProvider extends PanelProvider
     {
         return Panel::make('ledger')->renderer(PlainRenderer::class)->accessFor('open-admin')
             ->resources([PostResource::class, StaffResource::class, NoteResource::class])->pages([SettingsPage::class])
-            ->activityLog()->activityLogPageFor('see-stock')->activityLogRetention(30);
+            ->activityLog()->activityLogPageFor('see-stock')->activityLogExportFor('export-ledger')->activityLogRetention(30);
     }
 }

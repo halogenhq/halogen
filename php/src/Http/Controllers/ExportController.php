@@ -51,9 +51,9 @@ final readonly class ExportController
     use AnswersTransfers;
     use Localizable;
 
-    private const int PER_MINUTE = 10;
+    public const int PER_MINUTE = 10;
 
-    private const int LINK_MINUTES = 5;
+    public const int LINK_MINUTES = 5;
 
     // Two clicks on Export, or a request that a browser sends again, start one.
     private const int START_SECONDS = 10;

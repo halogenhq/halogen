@@ -566,6 +566,7 @@ impl<U: PanelUser> AnyPanel<U> {
         list.ability(Some(&self.access.rule));
         if let Some(log) = &self.features.activity_log {
             list.ability(log.page.as_ref());
+            list.ability(log.export.as_ref());
         }
         if let Some(deletion) = &self.auth.account_deletion {
             list.ability(deletion.ability.as_ref());

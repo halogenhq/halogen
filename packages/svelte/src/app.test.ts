@@ -139,9 +139,9 @@ describe("a page's layout", () => {
 
         const { layout: activity } = await visit('Halogen/Activity/Index', {
             panel,
-            resource: { navigationLabel: 'Activity' },
+            resource: { navigationLabel: 'Activity', table: {} },
         });
-        expect(activity).toEqual([AppLayout, { title: 'Activity' }]);
+        expect(activity).toEqual([AppLayout, { title: 'Activity', docksActions: true }]);
     });
 
     it('waits for the messages that the page names, which word its first render', async () => {

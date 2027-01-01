@@ -222,7 +222,7 @@ Many parts have a :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] method
 You may name any method of the policy, as [Authorization](authorization.md#field-authorization) shows. The assistant takes the name of a gate instead.
 :::
 
-Two features have a method of their own. :rust[`share_screens_for`]:go[`ShareScreensFor`]:php[`shareScreensFor`] chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and :rust[`activity_log_page`]:go[`ActivityLogPage`]:php[`activityLogPageFor`] chooses who may open the [activity log](../resources/activity-log.md).
+Two features have methods of their own. :rust[`share_screens_for`]:go[`ShareScreensFor`]:php[`shareScreensFor`] chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and :rust[`activity_log_page`]:go[`ActivityLogPage`]:php[`activityLogPageFor`] chooses who may open the [activity log](../resources/activity-log.md). :rust[`activity_log_export`]:go[`ActivityLogExport`]:php[`activityLogExportFor`] chooses who may export it.
 
 ## Available methods
 
