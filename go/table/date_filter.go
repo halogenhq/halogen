@@ -121,25 +121,11 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 		Column:  field.Column,
 		Default: opened,
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
-			zone := i18n.Timezone(ctx)
-			if isDateRange(value.Value) {
-				first, last := rangeEnds(schema.DateRange(value.Value), date.TodayIn(ctx, zone), codes.WeekStart(i18n.FormattingLocale(ctx)))
-				within, _ := betweenEnds(field.Column, first, last, days, zone)
-				return []bind.Constraint{within}, nil
-			}
-			text, until, ok := strings.Cut(value.Value, "..")
+			first, last, ok := askedEnds(ctx, value.Value, withTime)
 			if !ok {
 				return nil, nil
 			}
-			first, ok := parseEnd(text, withTime)
-			if !ok {
-				return nil, nil
-			}
-			last, ok := parseEnd(until, withTime)
-			if !ok {
-				return nil, nil
-			}
-			if within, ok := betweenEnds(field.Column, first, last, days, zone); ok {
+			if within, ok := betweenEnds(field.Column, first, last, days, i18n.Timezone(ctx)); ok {
 				return []bind.Constraint{within}, nil
 			}
 			return nil, nil
@@ -147,6 +133,50 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	}
 
 	return filter, bound, err
+}
+
+// Period returns the first and the last moment that value, a DateFilter's,
+// asks for, for a source of rows with a time.Time:
+//
+//	from, until := table.Period(ctx, query.Filters["taken_at"])
+//
+// The days are those of the request's time zone, and a range such as the last
+// seven days is counted from today. An open end is nil, as both are for a
+// value that asks for nothing.
+func Period(ctx context.Context, value schema.FilterValue) (from, until *time.Time) {
+	first, last, ok := askedEnds(ctx, value.Value, true)
+	if !ok {
+		return nil, nil
+	}
+	zone := i18n.Timezone(ctx)
+	if at, ok := first.first(false, zone).(time.Time); ok {
+		from = &at
+	}
+	if at, ok := last.last(false, zone).(time.Time); ok {
+		until = &at
+	}
+
+	return from, until
+}
+
+// askedEnds returns the ends of the range that a filter's value asks for, and
+// false for one that is no range.
+func askedEnds(ctx context.Context, value string, withTime bool) (first, last end, ok bool) {
+	if isDateRange(value) {
+		first, last = rangeEnds(schema.DateRange(value), date.TodayIn(ctx, i18n.Timezone(ctx)), codes.WeekStart(i18n.FormattingLocale(ctx)))
+
+		return first, last, true
+	}
+	from, until, ok := strings.Cut(value, "..")
+	if !ok {
+		return end{}, end{}, false
+	}
+	if first, ok = parseEnd(from, withTime); !ok {
+		return end{}, end{}, false
+	}
+	last, ok = parseEnd(until, withTime)
+
+	return first, last, ok
 }
 
 type end struct {

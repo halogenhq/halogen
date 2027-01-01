@@ -52,3 +52,23 @@ func TestANamedRangeStandsForItsDays(t *testing.T) {
 		t.Error("tomorrow is a named range")
 	}
 }
+
+func TestASourceReadsTheFirstAndTheLastMomentThatAFilterAsksFor(t *testing.T) {
+	for value, want := range map[string][2]string{
+		"2026-01-01..2026-01-31": {"2026-01-01T00:00:00Z", "2026-01-31T23:59:59.999999Z"},
+		"2026-01-01T09:00..":     {"2026-01-01T09:00:00Z", ""},
+		"..2026-01-31":           {"", "2026-01-31T23:59:59.999999Z"},
+		"whenever":               {"", ""},
+	} {
+		from, until := Period(t.Context(), schema.FilterValue{Value: value})
+		for i, at := range []*time.Time{from, until} {
+			got := ""
+			if at != nil {
+				got = at.UTC().Format(time.RFC3339Nano)
+			}
+			if got != want[i] {
+				t.Errorf("end %d of %s is %q, not %q", i, value, got, want[i])
+			}
+		}
+	}
+}
