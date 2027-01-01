@@ -93,7 +93,7 @@ it('hands the statements of the whole staff over under the bell', function () {
     post($open)->assertRedirect();
     $download = session('inertia.flash_data.file.downloadUrl');
     assert(is_string($download));
-    $statements = get($download)->assertOk()->assertDownload('Fee statements.csv')->streamedContent();
+    $statements = get($download)->assertOk()->assertHeader('Content-Disposition', "attachment; filename*=UTF-8''Fee%20statements.csv")->streamedContent();
     expect(substr_count($statements, "\n"))->toBe(Post::query()->whereNotNull('fee')->count() + 1);
 
     actAs(Role::Editor);
