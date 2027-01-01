@@ -39,7 +39,7 @@ func TestARoleEditorCannotGrantAnAbilityTheyLack(t *testing.T) {
 	url := "/admin/roles/" + key(reader.ID)
 
 	// Bao's role doesn't hold PostPolicy::delete.
-	client.ActingAs(&bao).PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{"PostPolicy::view_any", "PostPolicy::delete"}}).
+	client.ActingAs(&bao).WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{"PostPolicy::view_any", "PostPolicy::delete"}}).
 		AssertInvalid("abilities")
 	client.ActingAs(&bao).PostJSON("/admin/roles", map[string]any{"name": "remover", "abilities": []string{"PostPolicy::delete"}}).
 		AssertInvalid("abilities")
@@ -50,7 +50,7 @@ func TestARoleEditorCannotGrantAnAbilityTheyLack(t *testing.T) {
 		t.Errorf("the roles are %v", names)
 	}
 
-	client.ActingAs(&bao).WithoutRedirects().PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{"PostPolicy::view_any", "PostPolicy::view"}}).
+	client.ActingAs(&bao).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{"PostPolicy::view_any", "PostPolicy::view"}}).
 		AssertFound()
 	if granted := abilitiesOf(t, ctx, "admin", reader.ID); !slices.Equal(granted, []string{"PostPolicy::view", "PostPolicy::view_any"}) {
 		t.Errorf("the reader grants %v", granted)
@@ -66,9 +66,9 @@ func TestAGrantTakesEffectOnTheNextRequest(t *testing.T) {
 	url := "/admin/roles/" + key(reader.ID)
 
 	client.ActingAs(&dan).Get("/admin/posts").AssertForbidden()
-	client.ActingAs(&ada).WithoutRedirects().PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{"PostPolicy::view_any"}}).AssertFound()
+	client.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{"PostPolicy::view_any"}}).AssertFound()
 	client.ActingAs(&dan).Get("/admin/posts").AssertOK()
-	client.ActingAs(&ada).WithoutRedirects().PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{}}).AssertFound()
+	client.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "reader", "abilities": []string{}}).AssertFound()
 	client.ActingAs(&dan).Get("/admin/posts").AssertForbidden()
 }
 
@@ -153,7 +153,7 @@ func TestNamesThatThePanelNoLongerChecksShowApartAndCanBeRemoved(t *testing.T) {
 	if last.Label != "No longer checked" || len(last.Options) != 1 || last.Options[0].Value != "ArticlePolicy::view_any" || last.Options[0].Label != "List article" {
 		t.Errorf("the last group is %+v", last)
 	}
-	client.ActingAs(&ada).WithoutRedirects().PatchJSON(url, map[string]any{"name": "legacy", "abilities": []string{"PostPolicy::view_any"}}).AssertFound()
+	client.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "legacy", "abilities": []string{"PostPolicy::view_any"}}).AssertFound()
 	if granted := abilitiesOf(t, ctx, "admin", legacy.ID); !slices.Equal(granted, []string{"PostPolicy::view_any"}) {
 		t.Errorf("the role grants %v", granted)
 	}
@@ -167,7 +167,7 @@ func TestASaveKeepsTheGrantsThatTheEditorDoesNotSeeOrHold(t *testing.T) {
 	grant(t, ctx, "admin", writer, "ArticlePolicy::view_any")
 
 	// Bao holds the posts' view_any, view and update, and neither their export, which the panel doesn't check, nor the articles'.
-	client.ActingAs(&bao).WithoutRedirects().PatchJSON("/admin/roles/"+key(writer.ID), map[string]any{"name": "writer", "abilities": []string{"PostPolicy::view_any"}}).
+	client.ActingAs(&bao).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/roles/"+key(writer.ID), map[string]any{"name": "writer", "abilities": []string{"PostPolicy::view_any"}}).
 		AssertFound()
 	want := []string{"ArticlePolicy::view_any", "PostPolicy::export", "PostPolicy::view_any"}
 	if granted := abilitiesOf(t, ctx, "admin", writer.ID); !slices.Equal(granted, want) {

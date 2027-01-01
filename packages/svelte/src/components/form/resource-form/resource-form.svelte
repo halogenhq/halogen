@@ -17,7 +17,7 @@
     );
     const draft = useBrowserState(
         () => undefined,
-        () => restoreDraft(draftKey, props.record?.version),
+        () => restoreDraft(draftKey, props.record?.$version),
     );
 </script>
 

@@ -1,0 +1,55 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The browser sends the save's If-Match again on the request that the redirect leads to. No page reads it: the edit page, the View page and the list answer as they do without it, though the save changed the version.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "$version": { "$capture": "read" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 at work" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/edit",
+                "headers": { "if-match": "{read}" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "title": "TypeScript 6 at work", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5", "headers": { "if-match": "{read}" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "headers": { "if-match": "{read}" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true }
+            }
+        }
+    ]
+}

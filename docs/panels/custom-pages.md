@@ -131,7 +131,7 @@ Two admins may have the settings open at the same time. By default, the last one
 
 If someone else saved in the meantime, Halogen writes nothing. The form takes over the other person's changes and asks the user to choose where both changed the same field.
 
-Halogen reads the version again inside a database transaction. Lock the row there, as this example does, so that a second save waits for the first. The form sends the version under the name `version`, so you can't have a field with that name.
+Halogen reads the version again inside a database transaction. Lock the row there, as this example does, so that a second save waits for the first.
 
 :::rust
 If you want every save on the panel to run in a transaction, turn on [database transactions](../reference/panel-methods.md).

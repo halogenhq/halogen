@@ -75,14 +75,14 @@ type queuedRun struct {
 	Label     string `json:"label"`
 	// SuccessTitle and FailureTitle are the action's own titles of a bulk
 	// run's toast, which the run's last job words.
-	SuccessTitle string         `json:"successTitle,omitzero"`
-	FailureTitle string         `json:"failureTitle,omitzero"`
-	Kind         queuedKind     `json:"kind"`
-	Keys         []string       `json:"keys"`
-	Versions     map[string]any `json:"versions,omitzero"`
-	Version      string         `json:"version,omitzero"`
-	Input        jsontext.Value `json:"input,omitzero"`
-	Chunk        int            `json:"chunk"`
+	SuccessTitle string            `json:"successTitle,omitzero"`
+	FailureTitle string            `json:"failureTitle,omitzero"`
+	Kind         queuedKind        `json:"kind"`
+	Keys         []string          `json:"keys"`
+	Versions     map[string]string `json:"versions,omitzero"`
+	Version      string            `json:"version,omitzero"`
+	Input        jsontext.Value    `json:"input,omitzero"`
+	Chunk        int               `json:"chunk"`
 	// WithoutTitles keeps the records' titles from the program that started
 	// the run, whose access keeps fields out.
 	WithoutTitles bool `json:"withoutTitles,omitzero"`
@@ -116,7 +116,7 @@ func (run *queuedRun) chunkKeys(chunk int) []string {
 func (run queuedRun) part(chunk int) queuedRun {
 	run.Keys = run.chunkKeys(chunk)
 	if len(run.Versions) > 0 {
-		versions := make(map[string]any, len(run.Keys))
+		versions := make(map[string]string, len(run.Keys))
 		for _, key := range run.Keys {
 			if version, ok := run.Versions[key]; ok {
 				versions[key] = version

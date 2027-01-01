@@ -6,6 +6,7 @@ import (
 	"net/url"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // The pages of the panel that open an action's modal from their address, where the user of a client that takes no form
@@ -44,7 +45,11 @@ func (e exposed) runPage(ctx context.Context, action *bind.Action, run programRu
 				break
 			}
 			if version, sent := run.versions.of(key); sent {
-				names.Set(fmt.Sprintf("versions[%s]", key), version)
+				tag, err := tagOf(key, schema.StringVersion(version))
+				if err != nil {
+					return "", err
+				}
+				names.Set(fmt.Sprintf("versions[%s]", key), string(tag))
 			}
 		}
 	}
@@ -80,7 +85,11 @@ func (e exposed) recordActionPage(ctx context.Context, name, key, version string
 	}
 	names := url.Values{"record": {key}}
 	if version != "" {
-		names.Set("version", version)
+		tag, err := tagOf(key, schema.StringVersion(version))
+		if err != nil {
+			return "", err
+		}
+		names.Set("version", string(tag))
 	}
 
 	return addressOf(page, name, names), err

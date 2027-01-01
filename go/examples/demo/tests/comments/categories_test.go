@@ -71,7 +71,7 @@ func TestTheParentIsAnotherSectionInTheTreeWithoutTheOneBeingEdited(t *testing.T
 	news := category(t, client, "news")
 
 	for _, parent := range []int64{news.ID, 424242} {
-		editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": parent}).
+		editor.WithHeader("If-Match", "*").PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": parent}).
 			AssertUnprocessable().
 			AssertInvalid("parent_id")
 	}
@@ -101,22 +101,22 @@ func TestASectionNestsUnderAnyAtTheTopButItsOwnBranch(t *testing.T) {
 
 	// News has sections of its own, which under another would be a third level.
 	for _, parent := range []int64{releases.ID, tutorials.ID} {
-		editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": parent}).
+		editor.WithHeader("If-Match", "*").PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": parent}).
 			AssertUnprocessable().
 			AssertInvalid("parent_id")
 	}
-	editor.PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": releases.ID}).
+	editor.WithHeader("If-Match", "*").PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": releases.ID}).
 		AssertUnprocessable().
 		AssertInvalid("parent_id")
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "Betas", "slug": "betas", "parent_id": releases.ID}).
 		AssertUnprocessable().
 		AssertInvalid("parent_id")
 
-	editor.PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": news.ID}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": news.ID}).AssertFound()
 	if opinion := category(t, client, "opinion"); opinion.ParentID == nil || *opinion.ParentID != news.ID {
 		t.Errorf("Opinion sits under %v, not News", opinion.ParentID)
 	}
-	editor.PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": nil}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON("/admin/forge/categories/opinion", map[string]any{"name": "Opinion", "slug": "opinion", "parent_id": nil}).AssertFound()
 	if opinion := category(t, client, "opinion"); opinion.ParentID != nil {
 		t.Errorf("Opinion sits under %d, not at the top", *opinion.ParentID)
 	}

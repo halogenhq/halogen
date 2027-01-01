@@ -11,7 +11,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/tags/1",
-                "headers": { "X-Halogen-Save-Session": "true" },
+                "headers": { "if-match": "*", "X-Halogen-Save-Session": "true" },
                 "inertia": true,
                 "from": "/admin/forge/tags",
                 "json": { "name": "Rust language", "handle": "rust" }

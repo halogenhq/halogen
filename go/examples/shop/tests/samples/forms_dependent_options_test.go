@@ -37,8 +37,8 @@ func TestTheRegionsFollowTheCountry(t *testing.T) {
 	}
 
 	address := "/admin/customers/" + strconv.FormatInt(customer.ID, 10)
-	browser.PatchJSON(address, map[string]any{"country": "Canada", "region": "TX"}).AssertUnprocessable().AssertInvalid("region")
-	browser.PatchJSON(address, map[string]any{"country": "Canada", "region": "ON"})
+	browser.WithHeader("If-Match", "*").PatchJSON(address, map[string]any{"country": "Canada", "region": "TX"}).AssertUnprocessable().AssertInvalid("region")
+	browser.WithHeader("If-Match", "*").PatchJSON(address, map[string]any{"country": "Canada", "region": "ON"})
 	client.AssertDatabaseHas("customers", db.Values{"id": customer.ID, "region": "ON"})
 }
 

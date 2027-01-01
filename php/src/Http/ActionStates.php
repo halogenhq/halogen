@@ -37,12 +37,12 @@ final readonly class ActionStates
      * @param  list<BoundAction>  $actions
      * @return Map<RecordActionState>
      */
-    public function of(Resource $resource, array $actions, ?Model $record): Map
+    public function of(Resource $resource, array $actions, ?Model $record, bool $isEditing = false): Map
     {
         $states = [];
         foreach ($actions as $action) {
             if ($action->kind !== ActionKind::Bulk) {
-                $states[$action->name] = $this->state($resource, $action, $action->isOnRecords() || $action->kind === ActionKind::Form ? $record : null);
+                $states[$action->name] = $this->state($resource, $action, $action->isOnRecords() || $action->kind === ActionKind::Form ? $record : null, $isEditing);
             }
         }
 
@@ -87,7 +87,7 @@ final readonly class ActionStates
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    private function state(Resource $resource, BoundAction $action, ?Model $record): ?RecordActionState
+    private function state(Resource $resource, BoundAction $action, ?Model $record, bool $isEditing): ?RecordActionState
     {
         if (! $action->isVisible($record)) {
             return null;
@@ -106,7 +106,7 @@ final readonly class ActionStates
             return $this->styled($action, $record, ['disabled' => true]);
         }
         $patch = $action->own()?->optimisticOf;
-        $version = $record !== null && $action->isVersioned() ? RecordVersion::of($resource, $record) : null;
+        $version = $record !== null && ($action->isVersioned() || ($isEditing && $action->isBuiltin('delete'))) ? RecordVersion::shown($resource, $record) : null;
 
         return $this->styled($action, $record, [
             ...($record !== null && ! $resource instanceof ManagedResource && ($action->isBuiltin('edit') || $action->isBuiltin('view'))
@@ -133,7 +133,7 @@ final readonly class ActionStates
         };
     }
 
-    /** @param array{authorizationNotification?: string, disabled?: true, optimistic?: Map<mixed>, tooltip?: string, url?: string, version?: int|string} $state */
+    /** @param array{authorizationNotification?: string, disabled?: true, optimistic?: Map<mixed>, tooltip?: string, url?: string, version?: string} $state */
     private function styled(BoundAction $action, ?Model $record, array $state): RecordActionState
     {
         $own = $record === null ? null : $action->own();

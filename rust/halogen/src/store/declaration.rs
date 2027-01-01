@@ -359,7 +359,6 @@ impl<R: StoreResource> StoreParts<R> {
             rules,
             ai,
             api,
-            version_check,
             ..
         } = declaration;
         let mut parts = ResourceParts {
@@ -394,7 +393,7 @@ impl<R: StoreResource> StoreParts<R> {
             facts,
         };
         parts.edit_attributes = Some(shown_names(&parts));
-        parts.problems = problems::<R>(name, pages, version_check, &parts);
+        parts.problems = problems::<R>(name, pages, &parts);
         let typed = StoreTyped::<R>::new(&parts, pages, rules);
         Self {
             resource: DeclaredResource::new(parts, typed),
@@ -422,12 +421,7 @@ fn shown_names<U: PanelUser>(parts: &ResourceParts<U>) -> Vec<&'static str> {
 }
 
 // What keeps a store-backed resource from booting.
-fn problems<R: StoreResource>(
-    name: &str,
-    pages: StorePages,
-    version_check: bool,
-    parts: &ResourceParts<R::User>,
-) -> Vec<String> {
+fn problems<R: StoreResource>(name: &str, pages: StorePages, parts: &ResourceParts<R::User>) -> Vec<String> {
     let record_lists = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
     let mut problems = Vec::new();
     let uses = StoreUse {
@@ -490,12 +484,6 @@ fn problems<R: StoreResource>(
                 "{name}'s store writes the record alone, not the related value of its `{}` field, which a plugin \
                  keeps in rows of its own: keep the value in the record that the store saves",
                 field.name(),
-            ));
-        }
-        if version_check && field.name() == "version" {
-            problems.push(format!(
-                "{name} can't show a field named `version`: the edit page's record holds the record's version \
-                 there. Add `without_version_check` to `#[halogen::resource]`",
             ));
         }
     }

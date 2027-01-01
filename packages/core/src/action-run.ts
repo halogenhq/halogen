@@ -13,13 +13,14 @@ import type {
     Component,
     Notification,
     RecordActionState,
+    RecordVersion,
     ActionGroup,
 } from './contract.gen';
 import { errorToasts, keepPageOnRefusal } from './errors';
 import type { Translator } from './i18n';
 import { resetFailedParts } from './part-load-error';
 import { confirmFirst, type ConfirmedAction } from './password-confirmation';
-import { afterVisits, failed, isVisiting } from './writes';
+import { afterVisits, failed, ifMatch, isVisiting } from './writes';
 
 export { type ActionModalOptions, type LoadedModal, createActionModal } from './action-modal';
 
@@ -38,8 +39,8 @@ export type RunOptions = {
     countToType?: number;
     // The title of the record the action runs on, which a modal without a heading of its own names.
     record?: string;
-    // The record's version as the page showed it, which the run of an action that requires one sends back.
-    version?: number | string;
+    // The record's version as the page showed it, which the run sends back where the action's state has one.
+    version?: RecordVersion;
     // What the page shows at once as an optimistic action runs, such as the record's row with the action's outcome.
     optimistic?: OptimisticCallback;
     // What the run posts beside the modal's input, such as the selected records an action reads.
@@ -192,7 +193,8 @@ export function postRun(
         const stop = router.on('location', ({ detail }) => {
             if (!detail.versionChange) onLocation?.();
         });
-        router.post(runUrl(url, version), runBody(selection, input), {
+        router.post(url, runBody(selection, input), {
+            headers: ifMatch(version),
             ...(only && { only }),
             ...(optimistic && { optimistic, onHttpException: keepPageOnRefusal(t, notify) }),
             onFinish: () => {
@@ -220,13 +222,6 @@ export function postRun(
         else post();
     };
     confirmFirst(action, send, { onWaiting, signal });
-}
-
-// The endpoint that a run posts to: `url`, with the record's `version` as the page showed it for an action that
-// requires one, which the server compares with the record's before the action runs.
-export function runUrl(url: string, version: number | string | undefined): string {
-    if (version === undefined) return url;
-    return `${url}${url.includes('?') ? '&' : '?'}${new URLSearchParams({ version: String(version) })}`;
 }
 
 // The JSON that a run posts: a record action's input, or a bulk action's selection with its input (`BulkActionRun`).

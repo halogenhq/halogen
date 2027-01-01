@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { restoreWrite, type ActivityEntry, type ActivityRestorePreview } from '@halogenhq/core';
+    import { ifMatch, restoreWrite, type ActivityEntry, type ActivityRestorePreview } from '@halogenhq/core';
     import { router } from '@inertiajs/svelte';
     import { ChangeValue } from '@/components/activity-timeline';
     import MergeDialog from '@/components/form/merge-dialog.svelte';
@@ -34,12 +34,13 @@
     const changeOf = (name: string) => preview.changes.find((change) => change.field === name)!;
 
     function restore(chosen: string[]) {
-        const body = restoreWrite(chosen, preview);
+        const body = restoreWrite(chosen);
         if (!body || !entry.restoreUrl) return onClose();
         router.post(
             entry.restoreUrl,
             { ...body },
             {
+                headers: ifMatch(preview.version),
                 preserveScroll: true,
                 preserveState: true,
                 onStart: () => void (processing = true),

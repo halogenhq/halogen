@@ -72,7 +72,6 @@ it('takes a product off the home page once its stock is gone', function () {
     $products = $this->panel()->resource(ProductResource::class);
     $save = function (int $stock) use ($products, $product): void {
         $input = $products->edit($product)->prop('record');
-        unset($input['version']);
         $products->update($product, [...$input, 'stock' => $stock])->assertSaved();
     };
 

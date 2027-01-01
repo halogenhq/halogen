@@ -72,19 +72,22 @@ async fn assert_reads_its_save(
             (page, record)
         };
         let (session, before) = edit(None).await;
-        shop.update_raw::<CustomerResource>(
-            customer.id,
-            json!({ "name": "Ada Lovelace", "email": "ada@example.com", "country": "GB", "version": before["version"] }),
-        )
-        .acting_as(&user)
-        .with_cookies_from(&session)
-        .await
-        .assert_redirect();
+        let opened = before["$version"].as_str().expect("the customer's version");
+        app.halogen()
+            .versions([(customer.id, opened)])
+            .update_raw::<CustomerResource>(
+                customer.id,
+                json!({ "name": "Ada Lovelace", "email": "ada@example.com", "country": "GB" }),
+            )
+            .acting_as(&user)
+            .with_cookies_from(&session)
+            .await
+            .assert_redirect();
 
         app.travel(window - Duration::from_millis(1));
         let (_, saved) = edit(Some(&session)).await;
         assert_eq!(saved["name"], "Ada Lovelace");
-        assert_ne!(saved["version"], before["version"]);
+        assert_ne!(saved["$version"], before["$version"]);
         assert_eq!(
             edit(None).await.1,
             before,

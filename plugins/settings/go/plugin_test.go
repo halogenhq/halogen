@@ -186,8 +186,8 @@ func store(t *testing.T, ctx context.Context, group payments) {
 	}
 }
 
-func save(provider, apiKey, version string) map[string]any {
-	return map[string]any{"provider": provider, "retries": 3, "api_key": apiKey, "version": version}
+func save(provider, apiKey string) map[string]any {
+	return map[string]any{"provider": provider, "retries": 3, "api_key": apiKey}
 }
 
 func TestThePluginConforms(t *testing.T) {
@@ -315,15 +315,15 @@ func TestThePageKeepsTheSecretOutAndMergesASaveThatAnotherOvertook(t *testing.T)
 	store(t, ctx, payments{Provider: "stripe", Retries: 3, APIKey: form.NewSecret(key)})
 	const page = "/admin/payments"
 	editor := client.ActingAs(&ada)
-	opened := editor.Get(page).AssertOK().AssertDontSee(key).Prop[string]("record.version")
+	opened := editor.Get(page).AssertOK().AssertDontSee(key).Prop[string]("record.$version")
 
 	// A blank key keeps the stored one.
-	editor.From(page).WithoutRedirects().PatchJSON(page, save("adyen", "", opened)).AssertRedirect(page)
+	editor.From(page).WithoutRedirects().WithHeader("If-Match", opened).PatchJSON(page, save("adyen", "")).AssertRedirect(page)
 	if loaded := load(t, ctx); loaded.Provider != "adyen" || loaded.APIKey.Expose() != key {
 		t.Fatalf("the save left %+v", loaded)
 	}
 
-	late := editor.From(page).PatchJSON(page, save("braintree", "", opened)).AssertOK()
+	late := editor.From(page).WithHeader("If-Match", opened).PatchJSON(page, save("braintree", "")).AssertOK()
 	conflict := late.Flash[halogenschema.Conflict]("conflict")
 	if theirs := string(conflict.Theirs["provider"]); theirs != `"adyen"` {
 		t.Errorf("the late save brought %s", theirs)
@@ -364,8 +364,8 @@ func TestThePageReadsTheRowWhateverTheCacheKeeps(t *testing.T) {
 
 	const page = "/admin/payments"
 	editor := client.ActingAs(&ada)
-	opened := editor.Get(page).AssertOK().AssertProp("record.provider", "adyen").Prop[string]("record.version")
-	editor.From(page).WithoutRedirects().PatchJSON(page, save("adyen", "", opened)).AssertRedirect(page)
+	opened := editor.Get(page).AssertOK().AssertProp("record.provider", "adyen").Prop[string]("record.$version")
+	editor.From(page).WithoutRedirects().WithHeader("If-Match", opened).PatchJSON(page, save("adyen", "")).AssertRedirect(page)
 
 	if err := cache.Forget(ctx, cached); err != nil {
 		t.Fatal(err)
@@ -391,8 +391,8 @@ func TestTheTenantsPageEditsTheGroupOfItsTenantAlone(t *testing.T) {
 	insertTeams(t, ctx)
 	const forge = "/admin/forge/team-payments"
 	editor := client.ActingAs(&ada)
-	opened := editor.Get(forge).AssertOK().AssertProp("record.provider", "stripe").Prop[string]("record.version")
-	editor.From(forge).WithoutRedirects().PatchJSON(forge, save("adyen", key, opened)).AssertRedirect(forge)
+	opened := editor.Get(forge).AssertOK().AssertProp("record.provider", "stripe").Prop[string]("record.$version")
+	editor.From(forge).WithoutRedirects().WithHeader("If-Match", opened).PatchJSON(forge, save("adyen", key)).AssertRedirect(forge)
 
 	if loaded, err := settings.LoadTenant[payments](ctx, 1); err != nil || loaded.Provider != "adyen" || loaded.APIKey.Expose() != key {
 		t.Errorf("The Forge's group is %+v: %v", loaded, err)
@@ -411,6 +411,6 @@ func TestTheTenantsPageWithoutATenantReadsAndWritesNoGroup(t *testing.T) {
 	const page = "/admin/team-payments"
 	editor := client.ActingAs(&ada)
 	editor.Get(page).AssertInternalServerError()
-	editor.From(page).WithoutRedirects().PatchJSON(page, map[string]any{"provider": "adyen", "retries": 3, "api_key": key}).AssertRedirect(page)
+	editor.From(page).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(page, map[string]any{"provider": "adyen", "retries": 3, "api_key": key}).AssertRedirect(page)
 	client.AssertDatabaseCount("halogen_settings", 0)
 }

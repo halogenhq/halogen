@@ -8,17 +8,25 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "record": { "id": 1, "post_id": { "$capture": "post" }, "status": "pending", "version": 0, "$etc": true }, "$etc": true }
+                "props": { "record": { "id": 1, "post_id": { "$capture": "post" }, "status": "pending", "$version": { "$capture": "read" }, "$etc": true }, "$etc": true }
             }
         },
         {
-            "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/approve", "persona": "editor", "from": "/admin/forge/comments", "json": {} },
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/approve",
+                "headers": { "if-match": "*" },
+                "persona": "editor",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
             "response": { "status": 302, "redirect": "/admin/forge/comments" }
         },
         {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/comments/1",
+                "headers": { "if-match": "{read}" },
                 "inertia": true,
                 "from": "/admin/forge/comments/1/edit",
                 "json": {
@@ -26,8 +34,7 @@
                     "author_name": "Ada L.",
                     "author_email": "ada@example.com",
                     "body": "Does the cache survive a deploy?",
-                    "status": "pending",
-                    "version": 0
+                    "status": "pending"
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/comments/1/edit" }
@@ -37,8 +44,8 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "flash": { "conflict": { "version": 1, "$etc": true } },
-                "props": { "record": { "id": 1, "status": "approved", "version": 1, "$etc": true }, "$etc": true }
+                "flash": { "conflict": { "version": "$any", "$etc": true } },
+                "props": { "record": { "id": 1, "status": "approved", "$version": "$any", "$etc": true }, "$etc": true }
             }
         }
     ]

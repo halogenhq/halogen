@@ -48,10 +48,10 @@ it('takes the stock of an added item, and puts it back when the item goes', func
     $product = Product::query()->where('stock', '>', 5)->firstOrFail();
     $items = $order->items()->get(['id', 'product_id', 'quantity', 'unit_price'])->toArray();
 
-    patch("/admin/orders/{$order->number}", ['items' => [...$items, ['product_id' => $product->id, 'quantity' => 2, 'unit_price' => '10.00']]])->assertSessionHasNoErrors();
+    patch("/admin/orders/{$order->number}", ['items' => [...$items, ['product_id' => $product->id, 'quantity' => 2, 'unit_price' => '10.00']]], ['If-Match' => '*'])->assertSessionHasNoErrors();
     expect($product->fresh()?->stock)->toBe($product->stock - 2);
 
-    patch("/admin/orders/{$order->number}", ['items' => $items])->assertSessionHasNoErrors();
+    patch("/admin/orders/{$order->number}", ['items' => $items], ['If-Match' => '*'])->assertSessionHasNoErrors();
     expect($product->fresh()?->stock)->toBe($product->stock);
 });
 
@@ -61,10 +61,10 @@ it('sends an order with a changed item back to pending, and keeps the items of a
     $order = Order::query()->whereNotNull('shipped_at')->has('items')->firstOrFail();
     $items = $order->items()->get(['id', 'product_id', 'quantity', 'unit_price'])->toArray();
 
-    patch("/admin/orders/{$order->number}", ['items' => []]);
+    patch("/admin/orders/{$order->number}", ['items' => []], ['If-Match' => '*']);
     expect(OrderItem::query()->whereBelongsTo($order)->count())->toBe(count($items));
 
     $changed = $order->items()->get()->map(fn (OrderItem $item): array => [...$item->only(['id', 'product_id', 'unit_price']), 'quantity' => 9]);
-    patch("/admin/orders/{$order->number}", ['items' => $changed->all()])->assertSessionHasNoErrors();
+    patch("/admin/orders/{$order->number}", ['items' => $changed->all()], ['If-Match' => '*'])->assertSessionHasNoErrors();
     expect($order->fresh()?->status)->toBe(OrderStatus::Pending);
 });

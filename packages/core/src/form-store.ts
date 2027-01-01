@@ -14,6 +14,7 @@ import type {
     FormLocales,
     Operation,
     RecordActionState,
+    ResourceRecord,
     SaveButton,
 } from './contract.gen';
 
@@ -29,7 +30,7 @@ export type FormSnapshot = {
     components: Component[];
     operation: Operation;
     // What the entries show: the record, a modal's fill or the item.
-    record?: Record<string, unknown>;
+    record?: ResourceRecord;
     // An item's alone: the values of the list's others, of the same type of block.
     siblings: Record<string, unknown>[];
     // The form that the item is in.
@@ -153,7 +154,7 @@ export type FormStore = {
     resolveConflicts: (theirs: string[]) => void;
     dismissConflicts: () => void;
     // Merges the record as another user saved it, from `snapshot`, the values as the reload began.
-    mergeRecord: (record: Record<string, unknown>, snapshot: FormValues) => void;
+    mergeRecord: (record: ResourceRecord, snapshot: FormValues) => void;
     // As `resolveConflicts`, without saving.
     resolveRecordConflicts: (theirs: string[]) => void;
     // Shows the assistant's values beside the fields that the user may fill, until the user accepts or dismisses them.

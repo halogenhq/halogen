@@ -966,8 +966,8 @@ pub struct BulkActionNames(pub BTreeMap<String, Vec<String>>);
 
 /// The version token (D24) of each record of a table's page that a bulk action requiring versions
 /// may select, by route key, which the action's run sends back for the selected records.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct RecordVersions(pub BTreeMap<String, Value>);
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordVersions(pub BTreeMap<String, String>);
 
 /// The labels of the records that a record's relationship fields have chosen, by field, or for a
 /// select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages

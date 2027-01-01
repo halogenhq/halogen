@@ -18,6 +18,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "json": {
                     "title": "Year-end editors' social",
                     "starts_at": "2027-03-04T11:00:00Z",

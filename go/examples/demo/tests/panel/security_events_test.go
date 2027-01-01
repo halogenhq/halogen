@@ -53,7 +53,7 @@ func TestADeniedRequestIsASecurityEvent(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, denied("POST", "/admin/forge/posts"))
 	record := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 	viewer.From(record+"/edit").WithoutRedirects().
-		PatchJSON(record, map[string]any{"title": "Not mine to edit"}).
+		WithHeader("If-Match", "*").PatchJSON(record, map[string]any{"title": "Not mine to edit"}).
 		AssertRedirect(record + "/edit")
 	halogentest.AssertSecurityEvent(t, events, denied("PATCH", record))
 	viewer.PostJSON(record+"/actions/publish", map[string]any{}).AssertForbidden()

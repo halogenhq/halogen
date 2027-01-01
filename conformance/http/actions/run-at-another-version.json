@@ -1,0 +1,164 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Featuring a post, restoring a comment and taking an issue from its meetup require no version, and none of them runs at a version that the record has left.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/3/actions/feature",
+                "headers": { "if-match": "\"2020-01-01\"" },
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "per_page": "100" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The post has changed. Reload and try again.",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "props": {
+                    "recordActions": {
+                        "3": { "feature": { "icon": "pin", "$etc": true }, "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "filter[trashed]": "0" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/restore",
+                "headers": { "if-match": "\"2020-01-01\"" },
+                "inertia": true,
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "filter[trashed]": "0" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The comment has changed. Reload and try again.",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "props": {
+                    "recordActions": {
+                        "1": { "restore": "$any", "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/relations/issues/5/actions/dissociate",
+                "headers": { "if-match": "\"2020-01-01\"" },
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/edit?relation=issues",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/meetups/6/edit?relation=issues"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/edit",
+                "query": { "relation": "issues" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "The issue has changed. Reload and try again.",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "props": {
+                    "relationManager:issues": {
+                        "records": {
+                            "data": [{ "number": 5, "$etc": true }],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

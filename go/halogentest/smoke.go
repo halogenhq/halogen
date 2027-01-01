@@ -139,7 +139,7 @@ func (s *smoke[M, U]) run(browser *webtest.Client, user *U, create func(ctx cont
 
 	from := index
 	if pages.Edit {
-		updated := browser.From(index).WithoutRedirects().PatchJSON(s.urls.route("update", "record", key), form.input(false))
+		updated := browser.From(index).WithoutRedirects().WithHeader("If-Match", form.version()).PatchJSON(s.urls.route("update", "record", key), form.input(false))
 		s.saved(updated, "an update with the edit page's input", func(to string) bool {
 			return to == editing || to == shown || to == index
 		})
@@ -365,7 +365,7 @@ func (s *smoke[M, U]) refuses(browser *webtest.Client, other *U, record *M) {
 	}
 	if pages.Edit && isDenied("Update") {
 		s.expectFunc(denied.Get(s.urls.edit(key)), "the edit page, to a denied user", refused)
-		updated := denied.From(index).WithoutRedirects().PatchJSON(s.urls.route("update", "record", key), form.input(false))
+		updated := denied.From(index).WithoutRedirects().WithHeader("If-Match", form.version()).PatchJSON(s.urls.route("update", "record", key), form.input(false))
 		s.refusedWrite(denied, updated, "an update by a denied user", index)
 	}
 	if isDenied("Delete") {
@@ -550,9 +550,16 @@ func (f smokeForm) input(create bool) map[string]jsontext.Value {
 			input[field.Name] = value
 		}
 	}
-	if version, ok := f.record["version"]; ok && !create {
-		input["version"] = version
-	}
 
 	return input
+}
+
+// A resource that checks no versions shows none.
+func (f smokeForm) version() string {
+	var version string
+	if json.Unmarshal(f.record[schema.RecordVersionKey], &version) != nil {
+		return anyVersion
+	}
+
+	return version
 }

@@ -26,6 +26,7 @@ final readonly class ResourceRecord implements JsonSerializable
         public Map|Absent $maxValues = Absent::Property,
         public Map|Absent $peeks = Absent::Property,
         public Color|Absent $color = Absent::Property,
+        public string|Absent $version = Absent::Property,
     ) {}
 
     public function jsonSerialize(): object
@@ -38,6 +39,7 @@ final readonly class ResourceRecord implements JsonSerializable
             '$maxValues' => $this->maxValues,
             '$peeks' => $this->peeks,
             '$color' => $this->color,
+            '$version' => $this->version,
         ];
 
         return (object) ($this->attributes + array_filter($added, fn (mixed $value): bool => $value !== Absent::Property));

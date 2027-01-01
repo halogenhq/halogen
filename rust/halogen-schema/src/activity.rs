@@ -152,19 +152,16 @@ pub struct ActivityRestorePreview {
     #[serde(rename = "iconNodes", default, skip_serializing_if = "IconNodes::is_empty")]
     pub icon_nodes: IconNodes,
     /// The record's version as the preview read it: none for a resource that checks no versions.
-    pub version: Option<Value>,
+    pub version: Option<String>,
 }
 
-/// The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back, and the version
-/// that its preview read.
-#[serde_with::skip_serializing_none]
+/// The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back. The version that its
+/// preview read goes in `If-Match`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActivityRestoreWrite {
     /// The fields, as the entry's changes name them, such as `title` or a locale's `summary.vi`.
     pub fields: Vec<String>,
-    /// The version that the preview gave, which a save since refuses.
-    pub version: Option<Value>,
 }
 
 /// A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart

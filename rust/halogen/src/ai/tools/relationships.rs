@@ -16,6 +16,7 @@ use crate::relation_manager::ManagerAction;
 use crate::resource::engine::managers::BoundRelation;
 use crate::resource::key_segment;
 use crate::schema::{ActionItem, BuiltinActionName, Component};
+use crate::version::ExpectedVersion;
 use crate::{PanelUser, Resource};
 
 /// What run-action changes of a relation: the record whose relation it is, the related records and the join row's
@@ -302,7 +303,7 @@ async fn unlink<U: PanelUser>(
             let mut outcome = BulkOutcome::new(keys);
             for key in keys {
                 let record = match actions
-                    .run_action(user, key, action, RunInput::default(), None, &related)
+                    .run_action(user, key, action, RunInput::default(), &ExpectedVersion::Any, &related)
                     .await
                 {
                     Ok(_) => RecordOutcome::Succeeded,
@@ -342,7 +343,8 @@ async fn check_unlink<U: PanelUser>(
     let related = toolbox.panel.related_resources(manager);
     for key in keys {
         let checking = RunInput::checking(Map::new());
-        precognition::check(actions.run_action(toolbox.user, key, action, checking, None, &related)).await?;
+        precognition::check(actions.run_action(toolbox.user, key, action, checking, &ExpectedVersion::Any, &related))
+            .await?;
     }
     Ok(())
 }

@@ -91,10 +91,11 @@ final class ResourceTester
     /**
      * @param  class-string<RecordFormPage<*, *>>  $page
      * @param  array<string, mixed>  $values
+     * @param  string  $version  The version of the record that the user opened, which the page's `record` holds as `$version`. Any by default.
      */
-    public function savePage(string $page, Model|int|string $record, array $values): PanelResponse
+    public function savePage(string $page, Model|int|string $record, array $values, string $version = '*'): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->own($page, $record), $values, $this->own($page, $record));
+        return $this->panel->write('PATCH', $this->own($page, $record), $values, $this->own($page, $record), $version);
     }
 
     /** @param array<string, mixed> $values */
@@ -103,30 +104,35 @@ final class ResourceTester
         return $this->panel->write('POST', $this->path(), $values, $this->resource->isSimple() ? $this->path() : $this->path('create'));
     }
 
-    /** @param array<string, mixed> $values */
-    public function update(Model|int|string $record, array $values): PanelResponse
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  string  $version  The version of the record that the user opened, which the page's `record` holds as `$version`. Any by default.
+     */
+    public function update(Model|int|string $record, array $values, string $version = '*'): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)), $values, $this->form($record));
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)), $values, $this->form($record), $version);
     }
 
     /**
      * Saves as the edit page of a resource with `autosave()` does by itself.
      *
      * @param  array<string, mixed>  $values
+     * @param  string  $version  The version of the record that the user opened, which the page's `record` holds as `$version`. Any by default.
      */
-    public function autosave(Model|int|string $record, array $values): PanelResponse
+    public function autosave(Model|int|string $record, array $values, string $version = '*'): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)).'?_autosave=1', $values, $this->form($record));
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record)).'?_autosave=1', $values, $this->form($record), $version);
     }
 
     /**
-     * Writes the cell as the list does, from the version that the list showed.
+     * Writes the cell as the list does.
      *
      * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $column
+     * @param  string  $version  The version of the record that the list showed, which `recordVersions` holds. Any by default.
      */
-    public function updateColumn(Column|RelatedColumn|string $column, mixed $value, Model|int|string $record, ?string $version = null): PanelResponse
+    public function updateColumn(Column|RelatedColumn|string $column, mixed $value, Model|int|string $record, string $version = '*'): PanelResponse
     {
-        return $this->panel->write('PATCH', $this->path(WireNames::segment($record).'/columns/'.WireNames::column($column)), ['value' => $value, ...($version === null ? [] : ['version' => $version])], $this->path());
+        return $this->panel->write('PATCH', $this->path(WireNames::segment($record).'/columns/'.WireNames::column($column)), ['value' => $value], $this->path(), $version);
     }
 
     /**
@@ -139,12 +145,16 @@ final class ResourceTester
         return $this->panel->write('POST', $this->path('reorderings'), ['keys' => array_map(WireNames::key(...), $records)], $this->path());
     }
 
-    /** Moves a record of a reorderable tree under another, or under none, before one of those there or after them all. */
-    public function move(Model|int|string $record, Model|int|string|null $under = null, Model|int|string|null $before = null, ?string $version = null): PanelResponse
+    /**
+     * Moves a record of a reorderable tree under another, or under none, before one of those there or after them all.
+     *
+     * @param  string  $version  The version of the record that the list showed, which `recordVersions` holds. Any by default.
+     */
+    public function move(Model|int|string $record, Model|int|string|null $under = null, Model|int|string|null $before = null, string $version = '*'): PanelResponse
     {
         $key = fn (Model|int|string|null $of): ?string => $of === null ? null : WireNames::key($of);
 
-        return $this->panel->write('POST', $this->path('reorderings'), ['key' => $key($record), 'parent' => $key($under), 'before' => $key($before), ...($version === null ? [] : ['version' => $version])], $this->path());
+        return $this->panel->write('POST', $this->path('reorderings'), ['key' => $key($record), 'parent' => $key($under), 'before' => $key($before), 'version' => $version], $this->path());
     }
 
     /**
@@ -173,13 +183,11 @@ final class ResourceTester
     /**
      * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
      * @param  array<string, mixed>  $input  What the user enters in its modal.
-     * @param  string|null  $version  The version of the record that the user saw, which the action's state in `recordActions` holds.
+     * @param  string  $version  The version of the record that the user saw, which the action's state in `recordActions` holds. Any by default.
      */
-    public function callAction(string $action, Model|int|string $record, array $input = [], ?string $version = null): PanelResponse
+    public function callAction(string $action, Model|int|string $record, array $input = [], string $version = '*'): PanelResponse
     {
-        $path = WireNames::segment($record).'/actions/'.WireNames::action($action);
-
-        $answer = $this->panel->write('POST', $this->path($version === null ? $path : "{$path}?".http_build_query(['version' => $version])), $input, $this->list());
+        $answer = $this->panel->write('POST', $this->path(WireNames::segment($record).'/actions/'.WireNames::action($action)), $input, $this->list(), $version);
 
         return $this->ran($answer, $action, ActionKind::Record, 'on a record: add it to recordActions(), viewHeaderActions() or editHeaderActions()');
     }
@@ -214,10 +222,11 @@ final class ResourceTester
      * @param  class-string<HasDefinition<*, *>>|string  $parent
      * @param  class-string<HasDefinition<*, *>>|string  $action
      * @param  array<string, mixed>  $input  What the user enters in the action's own modal.
+     * @param  string  $version  As of `callAction()`.
      */
-    public function callFooterAction(string $parent, string $action, Model|int|string $record, array $input = []): PanelResponse
+    public function callFooterAction(string $parent, string $action, Model|int|string $record, array $input = [], string $version = '*'): PanelResponse
     {
-        return $this->callAction(WireNames::footer($parent, $action), $record, $input);
+        return $this->callAction(WireNames::footer($parent, $action), $record, $input, $version);
     }
 
     /**
@@ -251,10 +260,11 @@ final class ResourceTester
      * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
      * @param  array<Model|int|string>  $records
      * @param  array<string, mixed>  $input
+     * @param  array<string>  $versions  Those of the records that the list showed, by key, which `recordVersions` holds. Any for the others.
      */
-    public function callBulkAction(string $action, array $records, array $input = []): PanelResponse
+    public function callBulkAction(string $action, array $records, array $input = [], array $versions = []): PanelResponse
     {
-        return $this->bulk($action, ['keys' => WireNames::keys($records), 'input' => (object) $input]);
+        return $this->bulk($action, WireNames::selection($records, $versions, $input));
     }
 
     /**

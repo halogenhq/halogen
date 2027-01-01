@@ -19,10 +19,10 @@ func TestASaveKeepsTheContentsBlocksMentionsAndTablesAndDropsScript(t *testing.T
 	draft := client.Find[models.Post](2)
 
 	editor.From("/admin/forge/posts/2/edit").
-		PatchJSON("/admin/forge/posts/2", map[string]any{
-			"title":   draft.Title,
-			"content": `<p style="color: red; position: fixed">Hi</p>` + card + mention + table + `<div data-type="customBlock" data-id="poll" data-config="{}"></div><img src="x" onerror="steal()">`,
-		}).
+		WithHeader("If-Match", "*").PatchJSON("/admin/forge/posts/2", map[string]any{
+		"title":   draft.Title,
+		"content": `<p style="color: red; position: fixed">Hi</p>` + card + mention + table + `<div data-type="customBlock" data-id="poll" data-config="{}"></div><img src="x" onerror="steal()">`,
+	}).
 		AssertSessionMissing("errors")
 
 	post := client.Find[models.Post](2)

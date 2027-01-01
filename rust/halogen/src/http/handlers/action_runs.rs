@@ -16,6 +16,7 @@ use crate::resource::RunsOn;
 use crate::resource::pages::refuse_read_only;
 use crate::schema::Status;
 use crate::tenancy::Segments;
+use crate::version::{ExpectedVersion, VersionMissing};
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
@@ -30,9 +31,9 @@ pub(super) struct PendingDownload {
     pub(super) action: String,
     pub(super) input: Map<String, Value>,
     pub(super) key: String,
-    pub(super) version: Option<String>,
+    pub(super) version: ExpectedVersion,
     pub(super) keys: Vec<String>,
-    pub(super) versions: BTreeMap<String, String>,
+    pub(super) versions: BTreeMap<String, ExpectedVersion>,
 }
 
 impl PendingDownload {
@@ -87,12 +88,17 @@ async fn run<U: PanelUser, I: PanelId>(
     let input: Map<String, Value> = request.json()?;
     refuse_read_only(&**resource, user, &action, RunsOn::Record(&key)).await?;
     let related = panel.related_resources(&**resource);
-    let version = sent_version(&request);
     let input = RunInput::sent(input, Precognition::current());
     let checks = input.is_check();
+    // Validating isn't running, so a save since the page opened is no conflict yet.
+    let version = if checks {
+        ExpectedVersion::Any
+    } else {
+        ExpectedVersion::of_request(request.headers(), &key)
+    };
     let ran = resource
         .actions()
-        .run_action(user, &key, &action, input, version.as_deref(), &related)
+        .run_action(user, &key, &action, input, &version, &related)
         .await;
     if checks {
         return precognition::respond(ran);
@@ -142,6 +148,7 @@ async fn run<U: PanelUser, I: PanelId>(
         },
         Err(error)
             if error.status().is_client_error()
+                && !error.is::<VersionMissing>()
                 && ![
                     StatusCode::FORBIDDEN,
                     StatusCode::NOT_FOUND,
@@ -158,12 +165,6 @@ async fn run<U: PanelUser, I: PanelId>(
         }
         Err(error) => Err(error),
     }
-}
-
-pub(super) fn sent_version(request: &Request) -> Option<String> {
-    form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-        .find(|(name, _)| name == "version")
-        .map(|(_, version)| version.into_owned())
 }
 
 #[laravel::query]
@@ -228,7 +229,7 @@ pub(crate) mod downloads {
                 &pending.key,
                 &pending.action,
                 RunInput::new(pending.input),
-                pending.version.as_deref(),
+                &pending.version,
                 &related,
             )
             .await;

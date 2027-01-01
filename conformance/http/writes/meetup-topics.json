@@ -14,6 +14,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
@@ -31,6 +32,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "json": {
                     "title": "Topics night",
                     "starts_at": "2027-03-04T11:00:00Z",
@@ -57,6 +59,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "persona": "editor",
                 "inertia": true,
                 "from": "/admin/forge/meetups/7/edit",

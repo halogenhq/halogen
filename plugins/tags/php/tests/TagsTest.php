@@ -96,6 +96,8 @@ final class TagsTest extends TestCase
         $this->getJson('/admin/meetups/fields/topics/options?values[]=Rust&values[]=Rusty admin')->assertOk()->assertExactJson([['value' => 'Rust', 'label' => 'Rust']]);
         app()->setLocale('vi');
         $this->meetups()->options('topics', 'sét')->assertOk()->assertExactJson([['value' => 'Rỉ sét', 'label' => 'Rỉ sét']]);
+        Tag::query()->create(['name' => ['vi' => 'Ảnh'], 'type' => 'topic']);
+        $this->meetups()->options('topics', 'Ảnh')->assertOk()->assertExactJson([['value' => 'Ảnh', 'label' => 'Ảnh']]);
     }
 
     public function test_the_list_and_the_view_page_show_the_names(): void

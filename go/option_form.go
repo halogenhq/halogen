@@ -417,7 +417,7 @@ func (related optionForm) edit(r *web.Request) *web.Response {
 	})
 }
 
-// The modal holds no version, so a save that another save overtook is a 409.
+// A save that another save overtook goes back with the conflict flash, as the edit page's does.
 func (related optionForm) update(r *web.Request) *web.Response {
 	record, err := related.resource.findKey(r, r.PathValue("key"))
 	if err != nil {
@@ -431,9 +431,16 @@ func (related optionForm) update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if sent.check != nil {
+		return precognitionResponse(writes.update(r, record, sent))
+	}
+	if sent, err = writes.atVersion(r, record, sent); err != nil {
+		return related.failed(r, err)
+	}
 	err = related.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
-	if _, ok := errors.AsType[*conflictError](err); ok {
-		return web.Abort(http.StatusConflict)
+	if conflict, ok := errors.AsType[*conflictError](err); ok {
+		conflict.flash(r)
+		return web.Back()
 	}
 	if err != nil {
 		return related.failed(r, err)

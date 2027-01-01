@@ -1477,27 +1477,27 @@ export function runTable({ mount }: TableOptions): void {
             };
 
             it('sends the one row that moves, its parent and the row after it, and shows it at once', async () => {
-                await nest({ page: { recordVersions: { '2': 7 } } });
+                await nest({ page: { recordVersions: { '2': '"v7"' } } });
                 await push('Reorder records');
                 expect((await row('Async traits')).getAttribute('aria-level')).toBe('2');
                 await move('Async traits', 'ArrowLeft');
                 await waitFor(() => expect(visits).toHaveLength(1));
                 const [{ method, path, data, options }] = visits;
                 expect([method, path]).toEqual(['post', '/admin/posts/reorderings']);
-                expect(data).toEqual({ key: '2', parent: null, before: null, version: 7 });
+                expect(data).toEqual({ key: '2', parent: null, before: null, version: '"v7"' });
                 const page = { records: { data: records }, recordParents: parents };
                 expect(options.optimistic?.(page as never)).toMatchObject({ recordParents: { '3': null } });
             });
 
             it('moves a row under the one before it, and out of its parent, by its menu alone', async () => {
-                await nest({ page: { recordVersions: { '2': 7 } } });
+                await nest({ page: { recordVersions: { '2': '"v7"' } } });
                 await push('Reorder records');
                 await push('Open actions for Async traits');
                 expect(screen.queryByRole('menuitem', { name: /^Move under/ })).toBeNull();
                 await click(await get('menuitem', 'Move out of Rust in production'));
                 await warned('Dropped Async traits, at the top level, position 2 of 3');
                 await waitFor(() => expect(visits).toHaveLength(1));
-                expect(visits[0].data).toEqual({ key: '2', parent: null, before: null, version: 7 });
+                expect(visits[0].data).toEqual({ key: '2', parent: null, before: null, version: '"v7"' });
                 await scene.clear();
 
                 await show(tree, { recordParents: { '3': '2' } });
@@ -1724,6 +1724,10 @@ export function runTable({ mount }: TableOptions): void {
                 expect(followed).not.toHaveBeenCalled();
                 await click(card);
                 expect(followed).toHaveBeenCalledOnce();
+                const open = vi.spyOn(window, 'open').mockReturnValue(null);
+                await click(card, { ctrlKey: true });
+                expect(open.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/admin/posts/1/edit']);
+                expect(followed, 'Firefox opens no tab for a click of a script').toHaveBeenCalledOnce();
                 await scene.audit();
             });
 

@@ -1,6 +1,7 @@
 import {
     colorClass,
     failed,
+    ifMatch,
     resourceCacheTag,
     shownFields,
     type Action,
@@ -13,7 +14,7 @@ import {
     hasWizard,
 } from '@halogenhq/core';
 import { actionLabel, modalText, alignmentOf } from '@halogenhq/core/action-items';
-import { runBody, runUrl, filledValues } from '@halogenhq/core/action-run';
+import { runBody, filledValues } from '@halogenhq/core/action-run';
 import { uploadTarget } from '@halogenhq/core/upload';
 import { usePage } from '@inertiajs/react';
 import {
@@ -397,8 +398,9 @@ function ActionForm(props: ActionFormProps) {
                     if (options.optimistic) return optimistically(props, t);
                     store.submit(
                         'post',
-                        runUrl(url, options.version),
+                        url,
                         {
+                            headers: ifMatch(options.version),
                             ...(options.only && { only: options.only }),
                             preserveScroll: true,
                             invalidateCacheTags: resourceCacheTag(slug),

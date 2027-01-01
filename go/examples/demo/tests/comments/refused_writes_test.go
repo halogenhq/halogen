@@ -58,12 +58,10 @@ func indexed(t *testing.T, beforeCreate func(context.Context) error) (*laravelte
 			t.Fatal(err)
 		}
 	}
-	if err := dbschema.Alter(ctx, "comments", func(table *dbschema.Blueprint) {
+	tests.Alter(t, ctx, "comments", func(table *dbschema.Blueprint) {
 		table.Unique("author_name")
 		table.Unique("author_email")
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 
 	return client, comments
 }
@@ -89,10 +87,10 @@ func TestAWriteThatAnIndexRefusesSaysThatAnotherRecordHasTheValues(t *testing.T)
 		return browser.PostJSON(list, reader(comments[0].PostID, "grace", "ada@example.com"))
 	})
 	refuses("edit", func(browser *webtest.Client) *webtest.Response {
-		return browser.PatchJSON(linus, reader(comments[0].PostID, "linus", "ada@example.com"))
+		return browser.WithHeader("If-Match", "*").PatchJSON(linus, reader(comments[0].PostID, "linus", "ada@example.com"))
 	})
 	refuses("cell", func(browser *webtest.Client) *webtest.Response {
-		return browser.PatchJSON(linus+"/columns/author_email", map[string]any{"value": "ada@example.com"})
+		return browser.WithHeader("If-Match", "*").PatchJSON(linus+"/columns/author_email", map[string]any{"value": "ada@example.com"})
 	})
 }
 
@@ -101,12 +99,7 @@ func indexedLive(t *testing.T) (*laraveltest.Client, []models.Comment) {
 	t.Helper()
 	client, comments := indexed(t, func(context.Context) error { return nil })
 	ctx := client.Context()
-	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
-		t.Skip("MySQL has no index over a part of the rows")
-	}
-	if err := dbschema.Alter(ctx, "comments", func(table *dbschema.Blueprint) { table.DropUnique("comments_author_email_unique") }); err != nil {
-		t.Fatal(err)
-	}
+	tests.Alter(t, ctx, "comments", func(table *dbschema.Blueprint) { table.DropUnique("comments_author_email_unique") })
 	if _, err := db.Unprepared(ctx, "create unique index live_authors on comments (author_email) where deleted_at is null"); err != nil {
 		t.Fatal(err)
 	}

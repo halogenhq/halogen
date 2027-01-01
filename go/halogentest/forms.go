@@ -820,6 +820,8 @@ type Resource struct {
 	url string
 	// The page whose form sends the requests, and its asset version, or "".
 	page, version string
+	// The version of the record that a save names, or "" for any.
+	shown schema.RecordVersion
 }
 
 // ResourceAt returns the resource whose list is at url, such as /admin/forge/posts.
@@ -837,6 +839,15 @@ func (r Resource) SubmittedFrom(t testing.TB, page *webtest.Response) Resource {
 		t.Fatalf("the form's page isn't one that a panel rendered: %v", err)
 	}
 	r.page, r.version = page.Request.URL.RequestURI(), p.Version
+
+	return r
+}
+
+// AtVersion returns the resource whose saves run only at version, the record's as its edit page
+// carries it under $version. A save at an older one writes nothing and goes back with a conflict.
+// Without it, a save runs at any version.
+func (r Resource) AtVersion(version schema.RecordVersion) Resource {
+	r.shown = version
 
 	return r
 }
@@ -905,7 +916,7 @@ func (r Resource) send(t testing.TB, browser *webtest.Client, method, target str
 	if method == http.MethodPost {
 		response = client.PostBody(target, "application/json", body)
 	} else {
-		response = client.PatchBody(target, "application/json", body)
+		response = client.WithHeader("If-Match", cmp.Or(string(r.shown), anyVersion)).PatchBody(target, "application/json", body)
 	}
 	checkResponse(t, response)
 

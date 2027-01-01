@@ -18,13 +18,13 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::auth;
-use super::etag::{IfMatch, etag};
 use super::problem;
 use crate::ai::resource_server::AiCaller;
 use crate::ai::{self, Operation};
 use crate::panel::AnyPanel;
 use crate::records::{Interface, UserRecords};
 use crate::resource::{Exposure, key_segment};
+use crate::version::{IfMatch, etag};
 use crate::{Panel, PanelId, PanelUser, Resource};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

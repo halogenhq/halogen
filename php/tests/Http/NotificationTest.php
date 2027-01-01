@@ -11,6 +11,7 @@ use Halogen\Schema\Status;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Desk\Assign;
+use Halogen\Tests\Fixtures\Desk\CopyAuthor;
 use Halogen\Tests\Fixtures\Desk\Retitle;
 use Halogen\Tests\Fixtures\Desk\StoryResource;
 use Halogen\Tests\Fixtures\Models\User;
@@ -155,15 +156,14 @@ it('runs an action of a record from a button, under the action\'s own authorizat
     $post = article(['title' => 'Draft']);
     actingAs(user('admin'));
     get('/desk/stories');
-    $url = StoryResource::runUrl($post, Retitle::class);
-    expect($url)->toBe("/desk/stories/{$post->id}/actions/retitle")
-        ->and(fn () => StoryResource::runUrl($post, Assign::class))->toThrow(LogicException::class, 'has no place for');
-    from('/desk/stories')->post($url)->assertRedirect('/desk/stories');
-    expect($post->refresh()->title)->toBe('Draft!');
+    $url = StoryResource::runUrl($post, CopyAuthor::class);
+    expect($url)->toBe("/desk/stories/{$post->id}/actions/copy-author")
+        ->and(fn () => StoryResource::runUrl($post, Assign::class))->toThrow(LogicException::class, 'has no place for')
+        ->and(fn () => StoryResource::runUrl($post, Retitle::class))->toThrow(LogicException::class, 'requires the version');
+    from('/desk/stories')->post($url)->assertRedirect('/desk/stories')->assertInertiaFlash('toasts.0.status', 'success');
     Session::flush();
     actingAs(user('proofreader', 'bob@example.com'));
-    from('/desk/stories')->post($url);
-    expect($post->refresh()->title)->toBe('Draft!');
+    from('/desk/stories')->post($url)->assertInertiaFlashMissing('toasts');
 });
 
 it('takes a message along with the transaction that rolls back', function () {

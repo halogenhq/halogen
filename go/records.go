@@ -32,7 +32,7 @@ type records interface {
 	// reach is what the Activity page links of the records of keys.
 	reach(ctx context.Context, r *resource, keys []string) (map[string]reachedRecord, error)
 	// versionOf is the record's own version, where its records keep one.
-	versionOf(record any) (schema.RecordVersion, bool)
+	versionOf(record any) (schema.StoredVersion, bool)
 	// inDatabase is whether the records are rows of the database, which a
 	// transaction holds and a query reaches.
 	inDatabase() bool
@@ -41,7 +41,7 @@ type records interface {
 // The rows of a resource's model's table.
 type tableRecords struct{}
 
-func (tableRecords) versionOf(any) (schema.RecordVersion, bool) { return schema.RecordVersion{}, false }
+func (tableRecords) versionOf(any) (schema.StoredVersion, bool) { return schema.StoredVersion{}, false }
 
 func (tableRecords) inDatabase() bool { return true }
 

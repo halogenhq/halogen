@@ -18,6 +18,6 @@ final readonly class RecordActionState extends WireObject
         public Map|Absent $optimistic = Absent::Property,
         public string|Absent $tooltip = Absent::Property,
         public string|Absent $url = Absent::Property,
-        public int|string|Absent $version = Absent::Property,
+        public string|Absent $version = Absent::Property,
     ) {}
 }

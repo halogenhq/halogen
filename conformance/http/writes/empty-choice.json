@@ -18,7 +18,12 @@
             }
         },
         {
-            "request": { "method": "PATCH", "path": "/admin/forge/meetups/6", "json": { "level": null } },
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "*" },
+                "json": { "level": null }
+            },
             "response": {
                 "status": 422,
                 "json": {

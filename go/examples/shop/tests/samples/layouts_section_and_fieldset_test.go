@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	shop "shop/admin"
@@ -58,8 +59,9 @@ type openOrder struct {
 	browser *webtest.Client
 	order   models.Order
 	page    *halogentest.FormPage
-	version any
-	save    func(input map[string]any) *webtest.Response
+	version schema.RecordVersion
+	// save sends the form over version, or over any for none.
+	save func(input map[string]any, version schema.RecordVersion) *webtest.Response
 }
 
 func (o openOrder) customer() models.Customer {
@@ -76,8 +78,8 @@ func openAnOrder(t *testing.T, orders *halogen.Resource[models.Order, models.Use
 	page := browser.Get(edit).AssertOK()
 	saves := halogentest.ResourceAt("/admin/orders").SubmittedFrom(t, page)
 
-	return openOrder{client, browser, order, halogentest.ReadFormPage(t, page), page.Prop[any]("record.version"), func(input map[string]any) *webtest.Response {
-		return saves.Update(t, browser, order.Number, input)
+	return openOrder{client, browser, order, halogentest.ReadFormPage(t, page), page.Prop[schema.RecordVersion]("record.$version"), func(input map[string]any, version schema.RecordVersion) *webtest.Response {
+		return saves.AtVersion(version).Update(t, browser, order.Number, input)
 	}}
 }
 
@@ -93,7 +95,7 @@ func TestAnOrdersSaveWritesItsCustomerToo(t *testing.T) {
 	}
 	for _, email := range []string{"", "not an email", taken.Email} {
 		customer["email"] = email
-		open.save(input).AssertInvalid("customer.email")
+		open.save(input, "").AssertInvalid("customer.email")
 	}
 	if after := open.customer(); after.Email != before.Email {
 		t.Fatalf("a save that failed wrote the email %s", after.Email)
@@ -101,7 +103,7 @@ func TestAnOrdersSaveWritesItsCustomerToo(t *testing.T) {
 
 	// The customer's own email isn't taken.
 	customer["email"], customer["phone"] = before.Email, "+1 555 0100"
-	open.save(input).AssertValid()
+	open.save(input, "").AssertValid()
 	after := open.customer()
 	if after.Email != before.Email || after.Phone == nil || *after.Phone != "+1 555 0100" || after.Country != before.Country {
 		t.Errorf("the customer is %+v", after)
@@ -147,7 +149,7 @@ func TestAUserWhoMayNotUpdateTheCustomerSeesThemReadOnlyAndStillSavesTheOrder(t 
 	input := open.page.Submitted()
 	input["number"] = "40501"
 	input["customer"].(map[string]any)["email"] = "someone@example.com"
-	open.save(input).AssertValid()
+	open.save(input, "").AssertValid()
 	if order := open.Find[models.Order](open.order.ID); order.Number != "40501" {
 		t.Errorf("the order's number is %s", order.Number)
 	}
@@ -160,7 +162,7 @@ func TestAUserWhoMayNotViewTheCustomerDoesntSeeThem(t *testing.T) {
 	open := openAnOrder(t, plainOrders(), customersFor(denies, denies, policies.CreateCustomer))
 	open.page.AssertFormFieldExists("number").AssertFormFieldDoesNotExist("customer")
 	open.browser.Get("/admin/orders/" + open.order.Number + "/edit").AssertPropMissing("record.customer")
-	open.save(map[string]any{"number": "40502"}).AssertValid()
+	open.save(map[string]any{"number": "40502"}, "").AssertValid()
 
 	// Every order has a customer, so a user who may make none can't make an order either.
 	nobody := func() auth.Ability[models.User] { return denies(nil) }
@@ -187,14 +189,14 @@ func TestTheFieldsOfACustomerInTheTrashAreLeftOut(t *testing.T) {
 	halogentest.ReadFormPage(t, edit).AssertFormFieldExists("number").AssertFormFieldDoesNotExist("customer")
 	input["number"] = "40504"
 	input["customer"].(map[string]any)["email"] = "someone@example.com"
-	open.save(input).AssertValid()
+	open.save(input, "").AssertValid()
 	open.AssertDatabaseMissing("customers", db.Values{"email": "someone@example.com"})
 	open.AssertDatabaseHas("orders", db.Values{"id": open.order.ID, "number": "40504", "customer_id": before.ID})
 }
 
 func TestASaveOverACustomerWhomTheOrderNoLongerHasWritesNeither(t *testing.T) {
-	// The page's version holds the customer, and the values name them where a save carries no version.
-	for name, versioned := range map[string]bool{"with the page's version": true, "without a version": false} {
+	// The page's version holds the customer, and the values name them where a save runs over any.
+	for name, versioned := range map[string]bool{"over the page's version": true, "over any version": false} {
 		t.Run(name, func(t *testing.T) {
 			open := openAnOrder(t, plainOrders(), shop.Customers())
 			other := open.Create(factories.Customer)
@@ -203,10 +205,11 @@ func TestASaveOverACustomerWhomTheOrderNoLongerHasWritesNeither(t *testing.T) {
 			}
 			input := open.page.Submitted()
 			input["customer"].(map[string]any)["email"] = "someone@example.com"
+			var version schema.RecordVersion
 			if versioned {
-				input["version"] = open.version
+				version = open.version
 			}
-			open.save(input).AssertFlash("conflict.theirs.customer.id", other.ID)
+			open.save(input, version).AssertFlash("conflict.theirs.customer.id", other.ID)
 			open.AssertDatabaseMissing("customers", db.Values{"email": "someone@example.com"})
 		})
 	}

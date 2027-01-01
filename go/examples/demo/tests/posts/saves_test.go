@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/admin"
@@ -55,7 +56,7 @@ func TestASaveThatAHookRefusesRollsTheTagSyncBack(t *testing.T) {
 
 	edit := "/admin/forge/posts/" + strconv.FormatInt(kept.ID, 10)
 	editor.From(edit+"/edit").
-		PatchJSON(edit, map[string]any{"title": "Taken", "tags": []string{key["Laravel"]}}).
+		WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "Taken", "tags": []string{key["Laravel"]}}).
 		AssertFlash("toasts.0.title", refused)
 	if post := stored(t, ctx, "Kept"); post.Slug != "kept" {
 		t.Errorf("the refused save moved the post to the address %s", post.Slug)
@@ -86,7 +87,7 @@ func TestWithoutThePanelsTransactionsASaveThatAHookRefusesLinksNothing(t *testin
 
 	edit := "/desk/forge/posts/" + strconv.FormatInt(kept.ID, 10)
 	editor.From(edit+"/edit").
-		PatchJSON(edit, map[string]any{"title": "Refused", "tags": []string{key["Laravel"]}}).
+		WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "Refused", "tags": []string{key["Laravel"]}}).
 		AssertFlash("toasts.0.title", "Refused.")
 	stored(t, ctx, "Kept")
 	assertTags(t, ctx, &kept, "Rust")
@@ -112,7 +113,7 @@ func TestTheWriteEventsCarryTheTagsThatASaveLinks(t *testing.T) {
 
 	post := stored(t, ctx, "Tagged")
 	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	editor.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Tagged", "tags": []string{key["Laravel"]}}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "Tagged", "tags": []string{key["Laravel"]}}).AssertFound()
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordUpdated) bool {
 		change, ok := e.Change("tags")
 		return ok && len(e.Changes) == 1 && sameKeys(t, change.Old, key["Rust"], key["React"]) && sameKeys(t, change.New, key["Laravel"])
@@ -120,7 +121,7 @@ func TestTheWriteEventsCarryTheTagsThatASaveLinks(t *testing.T) {
 
 	// A save that keeps the post's values and its tags changes nothing.
 	updated := len(events.Dispatched[halogen.RecordUpdated]())
-	editor.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Tagged", "tags": []string{key["Laravel"]}}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "Tagged", "tags": []string{key["Laravel"]}}).AssertFound()
 	if got := len(events.Dispatched[halogen.RecordUpdated]()); got != updated {
 		t.Errorf("a save that changed nothing dispatched %d events", got-updated)
 	}
@@ -134,19 +135,19 @@ func TestASaveOfTheTagsAloneMovesTheVersionThatUpdatedAtGives(t *testing.T) {
 	editor.WithoutRedirects().PostJSON("/desk/forge/posts", map[string]any{"title": "Raced"}).AssertFound()
 	post := stored(t, ctx, "Raced")
 	edit := "/desk/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	version := editor.Get(edit + "/edit").AssertOK().Prop[any]("record.version")
+	version := editor.Get(edit + "/edit").AssertOK().Prop[string]("record.$version")
 
 	editor.WithoutRedirects().
-		PatchJSON(edit, map[string]any{"title": post.Title, "tags": []string{key["React"]}, "version": version}).
+		WithHeader("If-Match", version).PatchJSON(edit, map[string]any{"title": post.Title, "tags": []string{key["React"]}}).
 		AssertRedirect(edit + "/edit")
-	if moved := editor.Get(edit + "/edit").AssertOK().Prop[any]("record.version"); moved == version {
+	if moved := editor.Get(edit + "/edit").AssertOK().Prop[string]("record.$version"); moved == version {
 		t.Errorf("the save of the tags alone left the version at %v", version)
 	}
 
 	// The admin's save started from the same version, and finds the
 	// editor's tags to merge rather than overwriting them.
 	admin.From(edit+"/edit").
-		PatchJSON(edit, map[string]any{"title": post.Title, "tags": []string{key["Laravel"]}, "version": version}).
+		WithHeader("If-Match", version).PatchJSON(edit, map[string]any{"title": post.Title, "tags": []string{key["Laravel"]}}).
 		AssertFlash("conflict.theirs.tags", []any{key["React"]})
 	assertTags(t, ctx, &post, "React")
 }
@@ -170,7 +171,7 @@ func TestASaveOfALivePostSaysThatReadersSeeItAndStaysOnTheEditPage(t *testing.T)
 		}
 		edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 		page := admin.From(edit+"/edit").
-			PatchJSON(edit, map[string]any{"title": post.Title, "excerpt": "The teaser that a ready post needs."}).
+			WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": post.Title, "excerpt": "The teaser that a ready post needs."}).
 			AssertRedirect(edit+"/edit").
 			AssertFlash("toasts.0.title", "Post saved").
 			AssertFlash("toasts.0.status", "success").
@@ -273,17 +274,17 @@ func TestAWritersEditSavesItselfQuietlyAndConflictsAsASaveWould(t *testing.T) {
 
 	// The autosave stays on the edit page without a toast, since the form's
 	// bar says it saved.
-	saved := posts.Autosave(t, author, post.ID, map[string]any{"title": post.Title, "excerpt": "Half", "version": page.Prop[any]("record.version")}).
+	saved := posts.AtVersion(page.Prop[schema.RecordVersion]("record.$version")).Autosave(t, author, post.ID, map[string]any{"title": post.Title, "excerpt": "Half"}).
 		AssertRedirect(edit + "/edit")
 	halogentest.AssertNotNotified(t, saved)
-	mine := author.Get(edit + "/edit").AssertOK().Prop[any]("record.version")
+	mine := author.Get(edit + "/edit").AssertOK().Prop[string]("record.$version")
 
 	// Once the editor saves, the writer's next autosave conflicts, as a save
 	// would, and writes nothing.
 	editor.From(edit+"/edit").
-		PatchJSON(edit, map[string]any{"title": "Theirs", "excerpt": "Half", "version": mine}).
+		WithHeader("If-Match", mine).PatchJSON(edit, map[string]any{"title": "Theirs", "excerpt": "Half"}).
 		AssertRedirect(edit + "/edit")
-	conflict := posts.Autosave(t, author, post.ID, map[string]any{"title": post.Title, "excerpt": "Whole", "version": mine}).
+	conflict := posts.AtVersion(schema.RecordVersion(mine)).Autosave(t, author, post.ID, map[string]any{"title": post.Title, "excerpt": "Whole"}).
 		AssertFlash("conflict.theirs.title", "Theirs")
 	halogentest.AssertNotNotified(t, conflict)
 	stored := client.Find[models.Post](post.ID)

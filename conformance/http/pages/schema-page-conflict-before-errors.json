@@ -11,6 +11,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/website/settings",
+                "headers": { "if-match": "\"2020-01-01\"" },
                 "inertia": true,
                 "from": "/admin/forge/website/settings",
                 "json": {
@@ -18,8 +19,7 @@
                     "tagline": null,
                     "contact_email": "newsroom@example.com",
                     "comments_enabled_by_default": true,
-                    "structured_data": null,
-                    "version": "2000-01-01T00:00:00Z"
+                    "structured_data": null
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/website/settings" }
@@ -32,7 +32,7 @@
                 "errors": {},
                 "flash": { "conflict": { "version": "$any", "theirs": { "site_name": "The Forge", "$etc": true } } },
                 "props": {
-                    "record": { "site_name": "The Forge", "version": "$any", "$etc": true },
+                    "record": { "site_name": "The Forge", "$version": "$any", "$etc": true },
                     "$etc": true
                 }
             }

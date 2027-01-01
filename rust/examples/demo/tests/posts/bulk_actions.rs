@@ -1,7 +1,7 @@
 //! The posts' bulk actions and built-in actions: "Publish" on the selected posts, Delete on
 //! the selection and in the rows, and Edit, with their write events.
 
-use crate::support::{forge, staff};
+use crate::support::{forge, staff, version_tag};
 use app::admin::actions::PublishSelected;
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage};
@@ -39,10 +39,13 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
         .assert_action_has_color::<DeleteBulkAction>(Color::Danger)
         .equals(&format!("bulkActions.{}", pitched.id), ["publish-selected", "delete"])
         .equals("resource.table.toolbarActions.1.requiresVersion", true)
-        .equals(&format!("recordVersions.{}", pitched.id), 0)
+        .equals(&format!("recordVersions.{}", pitched.id), version_tag(pitched.id, 0))
         .missing(&format!("bulkActions.{}", published.id))
         // Its row's cells write it, so the row carries its version all the same.
-        .equals(&format!("recordVersions.{}", published.id), 0);
+        .equals(
+            &format!("recordVersions.{}", published.id),
+            version_tag(published.id, 0),
+        );
 
     // A contributor deletes their draft but waits for an editor to publish it.
     app.halogen()
@@ -142,7 +145,7 @@ async fn publish_selected_rejects_a_post_changed_since_the_editor_selected_it(ap
     let rewritten = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Rewritten" })
         .recycle(&forge)
         .await?;
-    let selected = [(kept.id, json!(0)), (rewritten.id, json!(0))];
+    let selected = [kept.id, rewritten.id].map(|key| (key, version_tag(key, 0)));
     Post::find_or_fail(rewritten.id).await?.update().lock_version(1).await?;
 
     app.halogen()

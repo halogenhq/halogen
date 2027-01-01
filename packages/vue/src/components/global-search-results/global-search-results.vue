@@ -23,6 +23,7 @@ const detailsOf = (result: GlobalSearchResultGroup['results'][number]) =>
             <CommandRow
                 :value="`${RECORD_VALUE}${sourceOf(group)}:${result.url}`"
                 :label="result.title"
+                :href="result.url"
                 @select="() => emit('visit', result.url)"
             >
                 <FileSearchIcon />
@@ -39,6 +40,7 @@ const detailsOf = (result: GlobalSearchResultGroup['results'][number]) =>
                 :value="`${RECORD_VALUE}${sourceOf(group)}:${result.url}:${action.name}`"
                 :label="`${action.label}: ${result.title}`"
                 :aria-label="`${action.label}: ${result.title}`"
+                :href="action.url"
                 class="ps-10"
                 @select="() => emit('visit', action.url, action.openUrlInNewTab)"
             >
@@ -51,6 +53,7 @@ const detailsOf = (result: GlobalSearchResultGroup['results'][number]) =>
             v-if="group.allResultsUrl"
             :value="`${RECORD_VALUE}${sourceOf(group)}:all`"
             :label="t('global_search.all_results', { label: group.label })"
+            :href="group.allResultsUrl"
             @select="() => emit('visit', group.allResultsUrl!)"
         >
             <ListIcon />

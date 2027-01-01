@@ -34,7 +34,7 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 	chief := tests.As(t, c, models.RoleAdmin)
 	queue := queuetest.New(c)
 	const path = "/admin/forge/posts/2"
-	chief.WithoutRedirects().PatchJSON(path, map[string]any{"title": "The compiler handbook", "fee": 1500000}).AssertFound()
+	chief.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"title": "The compiler handbook", "fee": 1500000}).AssertFound()
 	updated := func(e halogen.StoredActivity[models.User]) bool { return e.Event == "updated" }
 	entry := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, updated)
 	if entry.Actor != "1" || entry.User == nil || entry.Tenant != "1" {
@@ -63,7 +63,7 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 func TestAPageShowsItsSavesToWhoMayOpenIt(t *testing.T) {
 	c := tests.New(t)
 	editor := tests.As(t, c, models.RoleEditor).WithoutRedirects()
-	editor.PatchJSON("/admin/forge/website/settings", map[string]any{
+	editor.WithHeader("If-Match", "*").PatchJSON("/admin/forge/website/settings", map[string]any{
 		"site_name": "The Forge Weekly", "tagline": nil, "contact_email": "newsroom@example.com",
 		"comments_enabled_by_default": true, "structured_data": nil,
 	}).AssertFound()
@@ -104,9 +104,9 @@ func TestAnActivityFilterAndPruneKeepOnlyTheMatchingEntries(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()
 	chief := tests.As(t, c, models.RoleAdmin)
-	chief.WithoutRedirects().PatchJSON("/admin/forge/tags/1", map[string]any{"name": "Rust language", "handle": "rust"}).AssertFound()
+	chief.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/tags/1", map[string]any{"name": "Rust language", "handle": "rust"}).AssertFound()
 	c.Travel(366 * 24 * time.Hour)
-	chief.WithoutRedirects().PatchJSON("/admin/forge/tags/2", map[string]any{"name": "Laravel framework", "handle": "laravel"}).AssertFound()
+	chief.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/tags/2", map[string]any{"name": "Laravel framework", "handle": "laravel"}).AssertFound()
 	page := chief.Get("/admin/forge/activity?filter[resource][]=tags&filter[event][]=updated&filter[user_id][]=1&search=2").AssertOK()
 	page.AssertProp("records.data.0.entry.changes.0.old", "Laravel").AssertProp("records.data.0.entry.changes.0.new", "Laravel framework")
 	if rows := page.Prop[[]map[string]any]("records.data"); len(rows) != 1 {
@@ -123,7 +123,7 @@ func TestAPruneLeavesTheEntriesToARunThatIsStillGoing(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()
 	chief := tests.As(t, c, models.RoleAdmin)
-	chief.WithoutRedirects().PatchJSON("/admin/forge/tags/1", map[string]any{"name": "Rust language", "handle": "rust"}).AssertFound()
+	chief.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/tags/1", map[string]any{"name": "Rust language", "handle": "rust"}).AssertFound()
 	c.Travel(366 * 24 * time.Hour)
 	// Another server's run, which holds the command's lock.
 	running := cache.Lock("framework/command:13:halogen:prune", time.Hour)
@@ -339,7 +339,7 @@ func TestActivityFollowsLiveSharedRecordsAcrossTitles(t *testing.T) {
 	c := tests.New(t)
 	chief := tests.As(t, c, models.RoleAdmin)
 	chief.Get("/admin/forge/activity?filter[resource][]=meetups/agenda-items").AssertOK().AssertProp("records.data", []any{})
-	chief.WithoutRedirects().PatchJSON("/admin/forge/meetups/1/agenda-items/3", map[string]any{
+	chief.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/meetups/1/agenda-items/3", map[string]any{
 		"title": "Production observability", "starts_at": "20:30:00", "minutes": 20,
 	}).AssertFound()
 	chief.Get("/admin/anvil/activity?filter[resource][]=meetups/agenda-items&search=3").AssertOK().
@@ -364,7 +364,7 @@ func TestARefusedSaveLeavesNoHistoryOrIndexingJob(t *testing.T) {
 	editor := tests.As(t, c, models.RoleEditor)
 	queue := queuetest.New(c)
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Taken"}).AssertFound()
-	editor.From("/admin/forge/posts/2/edit").PatchJSON("/admin/forge/posts/2", map[string]any{"title": "Taken"}).
+	editor.From("/admin/forge/posts/2/edit").WithHeader("If-Match", "*").PatchJSON("/admin/forge/posts/2", map[string]any{"title": "Taken"}).
 		AssertFlash("toasts.0.title", `Một bài khác đã dùng địa chỉ "taken". Chọn tiêu đề khác.`)
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "posts", 2)
 	queue.AssertNotPushed[admin.ReindexPost]()
@@ -439,7 +439,7 @@ func TestAScriptsEditAndTheJobThatItQueuesReadViaTheAPI(t *testing.T) {
 	browser := tests.As(t, c, models.RoleEditor)
 	byHand := halogentest.ReadFormPage(t, browser.Get("/admin/forge/posts/2/edit").AssertOK()).Submitted()
 	byHand["seo_title"] = "By hand"
-	browser.WithoutRedirects().PatchJSON("/admin/forge/posts/2", byHand).AssertFound()
+	browser.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/posts/2", byHand).AssertFound()
 	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e halogen.StoredActivity[models.User]) bool {
 		return e.Event == "updated" && e.Origin == (halogen.Origin{})
 	})
@@ -508,7 +508,7 @@ func TestADeletedColleagueIsNamedToNobodySinceTheStaffListKeepsThemFromSome(t *t
 	ctx := c.Context()
 	chief := tests.As(t, c, models.RoleAdmin)
 	reviewer := tests.Hire(t, ctx, models.RoleEditor, "grace@example.com")
-	chief.WithoutRedirects().PatchJSON("/admin/forge/posts/1", map[string]any{
+	chief.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/posts/1", map[string]any{
 		"title": "Rust 1.92 in practice", "excerpt": "What changes when Rust 1.92 meets a real codebase.", "cover_licensed": true, "reviewer_id": reviewer.ID,
 	}).AssertFound()
 	named := func() bool {

@@ -1,4 +1,4 @@
-import { type ActivityEntry, type ActivityRestorePreview, restoreWrite } from '@halogenhq/core';
+import { type ActivityEntry, type ActivityRestorePreview, ifMatch, restoreWrite } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { ChangeValue } from '@/components/activity/activity-changes';
@@ -22,12 +22,13 @@ export function RestoreDialog({ entry, preview, onClose }: Props) {
     if (!url) return null;
 
     const restore = (chosen: string[]) => {
-        const body = restoreWrite(chosen, preview);
+        const body = restoreWrite(chosen);
         if (!body) return onClose();
         router.post(
             url,
             { ...body },
             {
+                headers: ifMatch(preview.version),
                 preserveScroll: true,
                 preserveState: true,
                 onStart: () => setProcessing(true),

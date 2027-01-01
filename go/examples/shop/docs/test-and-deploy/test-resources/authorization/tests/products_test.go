@@ -25,7 +25,7 @@ func TestStaffReadTheCatalogWithoutChangingIt(t *testing.T) {
 		AssertCanSeeTableRecords(product.Slug).
 		AssertRecordForbidden(schema.RecordAbilityUpdate, product.Slug)
 	browser.Get(record + "/edit").AssertForbidden()
-	response := browser.From(list).PatchJSON(record, map[string]any{"name": "Renamed"})
+	response := browser.From(list).WithHeader("If-Match", "*").PatchJSON(record, map[string]any{"name": "Renamed"})
 	halogentest.AssertNotified(t, response, schema.StatusDanger, "Only an admin changes the catalog.")
 	stored := client.Find[models.Product](product.ID)
 	if stored.Name != product.Name {

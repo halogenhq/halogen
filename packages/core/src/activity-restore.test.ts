@@ -37,10 +37,10 @@ describe('restoring an entry', () => {
     it('previews one field by name, and the whole entry without one', async () => {
         const request = serve({
             changes: [change('title'), change('slug')],
-            version: 3,
+            version: '"v3"',
         });
         const preview = await previewRestore(entry, ['title']);
-        expect(preview).toEqual({ changes: [change('title')], version: 3 });
+        expect(preview).toEqual({ changes: [change('title')], version: '"v3"' });
         await previewRestore(entry, ['title', 'excerpt']);
         expect(request.mock.calls.map(([config]) => [config.method, config.params])).toEqual([
             ['get', { field: 'title' }],
@@ -48,14 +48,8 @@ describe('restoring an entry', () => {
         ]);
     });
 
-    it('sends back the version that the preview read', () => {
-        expect(restoreWrite(['title'], { changes: [], version: 3 })).toEqual({
-            fields: ['title'],
-            version: 3,
-        });
-        expect(restoreWrite(['title'], { changes: [] })).toEqual({
-            fields: ['title'],
-        });
-        expect(restoreWrite([], { changes: [] })).toBeUndefined();
+    it('posts the fields alone, and nothing without one', () => {
+        expect(restoreWrite(['title', 'excerpt'])).toEqual({ fields: ['title', 'excerpt'] });
+        expect(restoreWrite([])).toBeUndefined();
     });
 });

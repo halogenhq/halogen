@@ -91,7 +91,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     let password = request.validate::<NewPassword>().await;
     let form = validate(
         &registration_form::<P>(&panel),
-        Write::sent(WriteKind::Form, input, Precognition::current()),
+        Write::unversioned(WriteKind::Form, input).asking(Precognition::current()),
     )
     .await;
     let (NewPassword { password }, (data, values)) = match (password, form) {

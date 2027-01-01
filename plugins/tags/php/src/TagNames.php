@@ -6,7 +6,6 @@ namespace Halogen\Tags;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Spatie\Tags\Tag;
 
 /** @internal */
@@ -35,7 +34,7 @@ final class TagNames
 
     /**
      * Keeps the tags whose name in the reader's language holds the text. Spatie's `containing()` takes `%` and `_` for more
-     * than themselves.
+     * than themselves. The engine lowers the text too, since SQLite's `lower()` leaves the letters beyond ASCII as they are.
      *
      * @param  Builder<covariant Model>  $tags
      */
@@ -43,6 +42,6 @@ final class TagNames
     {
         $name = $tags->getQuery()->getGrammar()->wrap('name->'.self::model()::getLocale());
         // @phpstan-ignore argument.type (The grammar quotes the name.)
-        $tags->whereRaw("lower({$name}) like ? escape '!'", ['%'.strtr(Str::lower($text), ['!' => '!!', '%' => '!%', '_' => '!_']).'%']);
+        $tags->whereRaw("lower({$name}) like lower(?) escape '!'", ['%'.strtr($text, ['!' => '!!', '%' => '!%', '_' => '!_']).'%']);
     }
 }

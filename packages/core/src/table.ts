@@ -47,6 +47,7 @@ export { watchPinnedOffsets, watchStickyHeader, watchTableFit } from './table-me
 export {
     type RowRules,
     cellUrl,
+    forwardToRowLink,
     isRowClick,
     isShiftEvent,
     isWithoutClick,

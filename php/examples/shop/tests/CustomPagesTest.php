@@ -101,10 +101,10 @@ it('notices the save of another admin', function (string $page) {
     /** @var class-string<PanelPage> $page */
     open($page);
     ServesPanel::signIn(Role::Admin);
-    $version = get('/admin/settings')->assertOk()->inertiaProps('record.version');
+    $version = get('/admin/settings')->assertOk()->inertiaProps('record.$version');
     Setting::current()->forceFill(['store_name' => 'Theirs', 'updated_at' => now()->addMinute()])->save();
 
-    from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Mine', 'support_email' => 'me@example.com', 'version' => $version])
+    from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Mine', 'support_email' => 'me@example.com'], ['If-Match' => $version])
         ->assertInertiaFlash('conflict.theirs.store_name', 'Theirs');
     expect(Setting::current()->store_name)->toBe('Theirs');
 })->with([Version\SettingsPage::class, Store\SettingsPage::class]);
@@ -112,7 +112,7 @@ it('notices the save of another admin', function (string $page) {
 it('keeps the key that the form leaves blank, and never sends it', function () {
     open(Store\SettingsPage::class);
     ServesPanel::signIn(Role::Admin);
-    $save = fn (string $key) => from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Shop', 'support_email' => 'support@example.com', 'payment_gateway_key' => $key])->assertValid();
+    $save = fn (string $key) => from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Shop', 'support_email' => 'support@example.com', 'payment_gateway_key' => $key], ['If-Match' => '*'])->assertValid();
     $save('sk_live_1');
     $save('');
 
