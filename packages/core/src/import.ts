@@ -18,9 +18,9 @@ export function isWorkbook(name: string): boolean {
 }
 
 // As the server reads them: UTF-8 or UTF-16 by the byte order mark, UTF-8 when the text reads as UTF-8, and the
-// importer's `csvEncoding` or Windows-1252 otherwise, without the quote that keeps a cell from running as a formula. The header is the row after
-// the importer's `headerOffset` rows that aren't blank. A header that the file has twice is there once, and an empty one
-// isn't.
+// importer's `csvEncoding` or Windows-1252 otherwise, without the quote that keeps a cell from running as a formula. The
+// header is the row after the importer's `headerOffset` rows that aren't blank. A header that the file has twice is there
+// once, and an empty one isn't.
 export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'csvEncoding' | 'headerOffset'>): string[] {
     const rows = lines(decode(bytes, importer.csvEncoding ?? 'windows-1252')).filter((line) => !isBlankText(line));
     const line = rows[importer.headerOffset ?? 0];

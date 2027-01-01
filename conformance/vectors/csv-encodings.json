@@ -1,5 +1,5 @@
 {
-    "description": "How an import reads the bytes of a CSV file, which are in hexadecimal here. A byte order mark says UTF-8 or UTF-16. Bytes without one that read as UTF-8 are UTF-8. Any other file is in `csvEncoding`, or else in Windows-1252. `encodings` has the names that `csvEncoding` takes, with some bytes and their text: those of the WHATWG Encoding Standard, in small letters, for its legacy encodings that hold ASCII as it is. The boot refuses the names in `refused`. A text in `windows-1258` has each letter and its tone mark as one character (Unicode's NFC), where the encoding keeps them apart. `files` gives the `text` of whole files, or `null` for one with bytes that its encoding has no character for, which the import refuses as unreadable.",
+    "description": "How an import reads the bytes of a CSV file, which are in hexadecimal here. A byte order mark says UTF-8 or UTF-16. Bytes without one that read as UTF-8 are UTF-8. Any other file is in `csvEncoding`, or else in Windows-1252. `encodings` has the names that `csvEncoding` takes, with some bytes and their text: those of the WHATWG Encoding Standard, in small letters, for its legacy encodings that hold ASCII as it is. The boot refuses the names in `refused`. A text in `windows-1258` has each letter and its tone mark as one character (Unicode's NFC), where the encoding keeps them apart. A byte that Windows gives no character, such as `81` in `windows-1250`, is a control character in the standard, and PHP refuses it, since iconv does. `files` gives the `text` of whole files, or `null` for one with bytes that its encoding has no character for, which the import refuses as unreadable.",
     "encodings": [
         { "name": "ibm866", "bytes": "e0f0", "text": "рЁ" },
         { "name": "iso-8859-2", "bytes": "c1c5e0f0", "text": "ÁĹŕđ" },
@@ -32,7 +32,7 @@
         { "name": "gbk", "bytes": "d6d0cec4", "text": "中文" },
         { "name": "gb18030", "bytes": "d6d0cec4", "text": "中文" },
         { "name": "big5", "bytes": "a4a4a4e5", "text": "中文" },
-        { "name": "euc-jp", "bytes": "c6fccbdc", "text": "日本" },
+        { "name": "euc-jp", "bytes": "c6fccbdca1c1ada1", "text": "日本～①" },
         { "name": "shift_jis", "bytes": "93fa967b8740", "text": "日本①" },
         { "name": "euc-kr", "bytes": "c7d1b1db", "text": "한글" }
     ],
