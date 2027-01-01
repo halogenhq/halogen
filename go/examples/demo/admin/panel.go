@@ -243,8 +243,9 @@ func Panel() *halogen.Panel[models.User] {
 		// and the queued work is the Operations cluster's. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
 		// of the Events desk, and so are the photos that the community team
-		// adds to the meetups. The venues are on OpenStreetMap, where the
-		// organisers pin them. The editor-in-chief narrows what each persona
+		// adds to the meetups. The community team words the email that
+		// confirms a reader's address for each title at the Audience desk. The
+		// venues are on OpenStreetMap, where the organisers pin them. The editor-in-chief narrows what each persona
 		// may do on the Roles page, beside the staff.
 		Plugins(
 			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
@@ -253,6 +254,7 @@ func Panel() *halogen.Panel[models.User] {
 			queuedWork(),
 			topicsPlugin(),
 			photosPlugin(),
+			emailsPlugin(),
 			maps.New[models.User](),
 			settings.New[models.User](),
 			// The issues' preheaders go through Spatie's laravel-translatable-go,
