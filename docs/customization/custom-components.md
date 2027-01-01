@@ -511,6 +511,12 @@ To refuse a value, :rust[implement `check`]:go[implement `form.RelatedChecker`]:
 
 Halogen always calls this method before it saves the record. If the field uses [live validation](../forms/validation.md), Halogen also calls it when the user changes the value and leaves the field. The error appears under the field. For an error about one item of a list, add its position to the name of the field.
 
+### Asking your policy
+
+Some changes may be for a few users only, such as removing a customer's signature. :rust[Keep the ability in your type as a `RelatedAbility`, which you make with `RelatedAbility::new(ability!(OrderPolicy::clear_signature))`. In `check`, call its `allows` method with the record, and refuse the value if it returns `false`.]:go[Keep the ability in your type as a `form.RelatedAbility`, which you make by passing one from `ability.NewRecord` to `form.NewRelatedAbility`. In `Check`, call its `Allows` method with the record, and refuse the value if it returns `false`.]:php[In `check`, ask `CurrentPanel::allows('clearSignature', $record)`, and refuse the value if it returns `false`.]
+
+Then return the ability from :rust[`abilities`]:go[`Abilities`, the method of `form.RelatedAuthorizer`]:php[`abilities`, with the class of its model]. The panel lists it with the others of the resource, and a [role](../users/authorization.md#answering-before-the-policies) can decide it.
+
 ### Noticing changes by someone else
 
 Halogen warns users when someone else changed the value while they were editing it. By default, it compares the whole value as JSON. If two different values may mean the same, return what to compare from :rust[`version`]:go[`Version`, the method of `form.RelatedVersioner`]:php[`version`]. Here, the order of the tags doesn't matter:
@@ -672,6 +678,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Entry | `TextEntry::related`, `ImageEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedImageEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `ImageEntry::loaded`, `CustomEntry::loaded` | Show the value on the View page. |
 | Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
 | Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
+| Ability | `RelatedAbility`, `abilities` | `form.NewRelatedAbility`, `RelatedAuthorizer` | `CurrentPanel::allows`, `abilities` | Ask the policy about the record. |
 | Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |
 | Search | `SEARCHES`, `search`, `labels`, `RelatedOption` | `RelatedSearcher` | `SearchesOptions`, `Option` | Send options to the component, or tags to a tags input. |
 | Uploads | `uploads`, with `FileRules` | `Uploads`, with `form.NewFileRules` | `uploads`, with `FileRules::make` | Accept files. |

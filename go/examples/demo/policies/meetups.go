@@ -72,9 +72,9 @@ var DeleteMeetup = ability.NewRecord("MeetupPolicy", "delete", func(ctx context.
 
 // ClearRoomReturn lets the editors clear the signature of a venue's caretaker
 // that was given for the wrong evening. Any other stands.
-func ClearRoomReturn(*models.Meetup) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error { return auth.Allow(user.Role.CanEdit()) }
-}
+var ClearRoomReturn = ability.NewRecord("MeetupPolicy", "clear_room_return", func(_ context.Context, user *models.User, _ *models.Meetup) error {
+	return auth.Allow(user.Role.CanEdit())
+})
 
 func organises(ctx context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
