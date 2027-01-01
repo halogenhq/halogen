@@ -20,6 +20,9 @@ final class MediaLibrary implements Plugin
     /** @internal */
     public const string UPLOAD = 'MediaUpload';
 
+    /** @internal */
+    public const string TEXTS = 'MediaTexts';
+
     /** @var class-string<Cluster>|null */
     public private(set) ?string $cluster = null;
 
@@ -28,6 +31,16 @@ final class MediaLibrary implements Plugin
     public private(set) ?string $navigationLabel = null;
 
     public private(set) ?string $preview = null;
+
+    /** @var list<MediaProperty> */
+    private array $properties = [];
+
+    /**
+     * @internal
+     *
+     * @var array<string, string> The names of the panel's content languages by their tags.
+     */
+    public private(set) array $contentLocales = [];
 
     private bool $hasMediaPage = true;
 
@@ -71,6 +84,18 @@ final class MediaLibrary implements Plugin
         return $this;
     }
 
+    /**
+     * The texts that the Media page edits and finds. Give a field its own with `MediaCollection::properties()`.
+     *
+     * @param  list<MediaProperty>  $properties
+     */
+    public function properties(array $properties): self
+    {
+        $this->properties = $properties;
+
+        return $this;
+    }
+
     /** Keeps the field, the column and the entry alone, as for a panel whose users see their own records' media only. */
     public function withoutMediaPage(): self
     {
@@ -104,12 +129,18 @@ final class MediaLibrary implements Plugin
     {
         $panel->assetModules([
             AssetModule::embedded('media-library-panel', __DIR__.'/../dist', 'media-library.js')->schema(1)
-                ->components([self::UPLOAD])
+                ->components([self::UPLOAD, self::TEXTS])
                 ->stylesheets(['media-library.css']),
         ])->onBoot($this->boot(...));
         if ($this->hasMediaPage) {
             $panel->resources([MediaResource::class]);
         }
+    }
+
+    /** @internal Those of the Media page. */
+    public function texts(): MediaTexts
+    {
+        return new MediaTexts($this->properties, $this->contentLocales);
     }
 
     /** @internal Whether a field may offer the media of other records, whose tenant Spatie's table doesn't say. */
@@ -121,6 +152,10 @@ final class MediaLibrary implements Plugin
     private function boot(PanelInfo $panel): void
     {
         $this->hasTenants = $panel->tenant !== null;
+        $this->contentLocales = $panel->contentLocales;
+        foreach (MediaProperty::problems($this->properties) as $problem) {
+            throw new LogicException("The [media-library] plugin of the [{$panel->id}] panel {$problem}");
+        }
         if ($panel->tenant !== null && $this->hasMediaPage && ! $this->isAcrossTenants) {
             throw new LogicException("The [media-library] plugin of the [{$panel->id}] panel: the panel has tenants, and Spatie's table says of no media whose it is, so the Media page lists every tenant's. Call acrossTenants() where whoever opens it may see them all, or withoutMediaPage().");
         }

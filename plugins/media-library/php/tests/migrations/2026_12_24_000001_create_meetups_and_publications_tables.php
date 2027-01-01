@@ -20,6 +20,10 @@ return new class extends Migration
             $table->string('title');
             $table->foreignId('meetup_id')->nullable()->constrained();
         });
+        Schema::create('albums', function (Blueprint $table) {
+            $table->id();
+            $table->string('title');
+        });
         Schema::create('publications', function (Blueprint $table) {
             $table->id();
             $table->string('name');

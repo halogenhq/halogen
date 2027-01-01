@@ -6,6 +6,7 @@ namespace Halogen\MediaLibrary\Tests;
 
 use Closure;
 use Halogen\MediaLibrary\MediaLibrary;
+use Halogen\MediaLibrary\MediaProperty;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -37,6 +38,9 @@ final class BootTest extends TestCase
             'a page of every tenant\'s media' => [fn () => $panel()->tenant(Publication::class)->plugins([MediaLibrary::make()]), 'lists every tenant\'s. Call acrossTenants()'],
             'a model without media' => [fn () => $panel()->resources([self::of(Member::class, 'photos')])->plugins([MediaLibrary::make()]), 'which has none. Implement Spatie\'s HasMedia'],
             'a collection that the model lacks' => [fn () => $panel()->resources([self::of(Meetup::class, 'fotos')])->plugins([MediaLibrary::make()]), 'keeps the media collection [fotos]'],
+            'two properties with one key' => [fn () => $panel()->plugins([MediaLibrary::make()->properties([MediaProperty::caption(), MediaProperty::make('caption')])]), 'has two properties with the key [caption]'],
+            'a key with a dot' => [fn () => $panel()->plugins([MediaLibrary::make()->properties([MediaProperty::caption()->key('texts.caption')])]), 'has a property with the key [texts.caption]'],
+            'a key of Spatie\'s' => [fn () => $panel()->plugins([MediaLibrary::make()->properties([MediaProperty::make('custom_headers')])]), 'which Spatie reads for itself'],
             'a field that offers every tenant\'s media' => [fn () => $panel()->tenant(Publication::class)->resources([MeetupResource::class])->plugins([MediaLibrary::make()->withoutMediaPage()]), 'has existingMedia() in a panel with tenants'],
         ];
     }
