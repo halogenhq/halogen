@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c882fdd0868ff4e1fba5956874983d8d",
+    "content-hash": "4d9818455a5c30699d95b7c1cc94eaa7",
     "packages": [
         {
             "name": "brick/math",
@@ -1323,6 +1323,7 @@
             },
             "suggest": {
                 "ext-curl": "Reads the documents of AI clients and the keys of an identityProvider().",
+                "ext-iconv": "Reads the CSV files of an import's csvEncoding().",
                 "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
                 "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
                 "laravel/ai": "Answers the panel's users with assistant(), through the providers of config/ai.php (^1.7).",
@@ -1786,6 +1787,51 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-translatable"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/webhooks",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "./webhooks"
+            },
+            "require": {
+                "guzzlehttp/psr7": "^2.6 || ^3.0",
+                "halogen/halogen": "^0.11",
+                "php": "^8.4",
+                "spatie/laravel-webhook-client": "^3.7",
+                "spatie/laravel-webhook-server": "^4.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Webhooks\\WebhooksServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Webhooks\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Webhooks that the application sends and receives in a Halogen panel.",
+            "keywords": [
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "webhooks"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-webhooks"
             },
             "transport-options": {
                 "relative": true
@@ -5418,6 +5464,162 @@
                 }
             ],
             "time": "2026-12-17T12:04:48+00:00"
+        },
+        {
+            "name": "spatie/laravel-webhook-client",
+            "version": "3.7.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/spatie/laravel-webhook-client.git",
+                "reference": "d6449b36bc02d9db57381df3d78b31f632085b6d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/spatie/laravel-webhook-client/zipball/d6449b36bc02d9db57381df3d78b31f632085b6d",
+                "reference": "d6449b36bc02d9db57381df3d78b31f632085b6d",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/bus": "^9.0 || ^10.0 || ^11.0 || ^12.0 || ^13.0",
+                "illuminate/database": "^9.0 || ^10.0 || ^11.0 || ^12.0 || ^13.0",
+                "illuminate/http": "^9.0 || ^10.0 || ^11.0 || ^12.0 || ^13.0",
+                "illuminate/support": "^9.0 || ^10.0 || ^11.0 || ^12.0 || ^13.0",
+                "php": "^8.1 || ^8.2",
+                "spatie/laravel-package-tools": "^1.11"
+            },
+            "require-dev": {
+                "orchestra/testbench": "^7.0 || ^8.0 || ^9.0 || ^10.0 || ^11.0",
+                "pestphp/pest": "^3.8 || ^4.0",
+                "pestphp/pest-plugin-laravel": "^3.2 || ^4.0",
+                "phpstan/extension-installer": "^1.4.3",
+                "phpstan/phpstan-deprecation-rules": "^1.2.1",
+                "phpstan/phpstan-phpunit": "^1.4.2",
+                "phpunit/phpunit": "^11.5.3 || ^12.0",
+                "spatie/laravel-ray": "^1.43.1"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Spatie\\WebhookClient\\WebhookClientServiceProvider"
+                    ]
+                },
+                "branch-alias": {
+                    "dev-master": "11.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Spatie\\WebhookClient\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Freek Van der Herten",
+                    "email": "freek@spatie.be",
+                    "homepage": "https://spatie.be",
+                    "role": "Developer"
+                }
+            ],
+            "description": "Receive webhooks in Laravel apps",
+            "homepage": "https://github.com/spatie/laravel-webhook-client",
+            "keywords": [
+                "laravel-webhook-client",
+                "spatie"
+            ],
+            "support": {
+                "issues": "https://github.com/spatie/laravel-webhook-client/issues",
+                "source": "https://github.com/spatie/laravel-webhook-client/tree/3.7.0"
+            },
+            "funding": [
+                {
+                    "url": "https://spatie.be/open-source/support-us",
+                    "type": "custom"
+                }
+            ],
+            "time": "2026-07-28T13:30:05+00:00"
+        },
+        {
+            "name": "spatie/laravel-webhook-server",
+            "version": "4.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/spatie/laravel-webhook-server.git",
+                "reference": "1ff13d9e939795d9acea3be7d33119a3eab618f7"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/spatie/laravel-webhook-server/zipball/1ff13d9e939795d9acea3be7d33119a3eab618f7",
+                "reference": "1ff13d9e939795d9acea3be7d33119a3eab618f7",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "guzzlehttp/guzzle": "^7.8.2|^8.0",
+                "illuminate/bus": "^13.0",
+                "illuminate/http": "^13.0",
+                "illuminate/queue": "^13.0",
+                "illuminate/support": "^13.0",
+                "php": "^8.4",
+                "spatie/laravel-package-tools": "^1.11"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.95",
+                "larastan/larastan": "^3.13",
+                "mockery/mockery": "^1.6.10",
+                "orchestra/testbench": "^11.0",
+                "pestphp/pest": "^5.0",
+                "pestphp/pest-plugin-laravel": "^5.0",
+                "phpstan/phpstan": "^2.3",
+                "spatie/test-time": "^1.2.2"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Spatie\\WebhookServer\\WebhookServerServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Spatie\\WebhookServer\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Freek Van der Herten",
+                    "email": "freek@spatie.be",
+                    "homepage": "https://spatie.be",
+                    "role": "Developer"
+                }
+            ],
+            "description": "Send webhooks in Laravel apps",
+            "homepage": "https://github.com/spatie/laravel-webhook-server",
+            "keywords": [
+                "laravel-webhook-server",
+                "server",
+                "spatie",
+                "webhook"
+            ],
+            "support": {
+                "source": "https://github.com/spatie/laravel-webhook-server/tree/4.0.0"
+            },
+            "funding": [
+                {
+                    "url": "https://spatie.be/open-source/support-us",
+                    "type": "custom"
+                }
+            ],
+            "time": "2026-10-20T07:11:14+00:00"
         },
         {
             "name": "spatie/regex",
@@ -12350,7 +12552,8 @@
         "halogen/redirects": 20,
         "halogen/settings": 20,
         "halogen/tags": 20,
-        "halogen/translatable": 20
+        "halogen/translatable": 20,
+        "halogen/webhooks": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

@@ -34,6 +34,7 @@ These plugins are made with Halogen and released with it, so each has the same v
 | [Settings](https://halogenhq.dev/plugins/settings) | Settings that your team edits on a page and your code reads in one call. |
 | [Tags](https://halogenhq.dev/plugins/tags) | Tags in a form, in a list, on a record's page and in a filter. |
 | [Translatable](https://halogenhq.dev/plugins/translatable) | Forms for models that keep each text in several languages. |
+| [Webhooks](https://halogenhq.dev/plugins/webhooks) | Webhooks that your application sends to addresses your team adds, and the calls that it receives. |
 
 The [plugin directory](https://halogenhq.dev/plugins) also lists the plugins that others have published.
 

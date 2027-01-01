@@ -30,7 +30,8 @@
                     "halogen/redirects": "dev-main",
                     "halogen/settings": "dev-main",
                     "halogen/tags": "dev-main",
-                    "halogen/translatable": "dev-main"
+                    "halogen/translatable": "dev-main",
+                    "halogen/webhooks": "dev-main"
                 }
             }
         }
@@ -48,7 +49,8 @@
         "halogen/redirects": "dev-main",
         "halogen/settings": "dev-main",
         "halogen/tags": "dev-main",
-        "halogen/translatable": "dev-main"
+        "halogen/translatable": "dev-main",
+        "halogen/webhooks": "dev-main"
     },
     "require-dev": {
         "larastan/larastan": "3.16.0",
@@ -73,7 +75,8 @@
             "Halogen\\Redirects\\Tests\\": "redirects/php/tests/",
             "Halogen\\Settings\\Tests\\": "settings/php/tests/",
             "Halogen\\Tags\\Tests\\": "tags/php/tests/",
-            "Halogen\\Translatable\\Tests\\": "translatable/php/tests/"
+            "Halogen\\Translatable\\Tests\\": "translatable/php/tests/",
+            "Halogen\\Webhooks\\Tests\\": "webhooks/php/tests/"
         }
     },
     "minimum-stability": "stable",

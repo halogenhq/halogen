@@ -42,6 +42,7 @@ Most of these features are off until you turn them on:
 | [Connected apps](../ai-and-api/oauth.md) | Which apps a user let in, and what for. | Until the user disconnects the app. |
 | The tokens of those apps | A hash of each token, and whose it is. | A day after the token is revoked, or after both the token and the one that renews it have expired. |
 | The [Redirects plugin](https://halogenhq.dev/plugins/redirects) | The addresses that visitors asked for, and the page that each came from, without its query string. It stores no IP address and no browser, but an address may hold a name. | A redirect until you delete it. A missing page for 30 days after the last visit, or until you delete it if you ignored it. |
+| The [Webhooks plugin](https://halogenhq.dev/plugins/webhooks) | What each webhook sent, and the start of each answer. The calls that your application receives are in Spatie's table. Either may hold a customer's data. | What was sent, for 30 days or the plugin's :rust[`retention`]:go[`Retention`]:php[`retention`]. What was received, until :rust[Spatie's `webhook-client:prune`]:go[Spatie's `webhook-client:prune`]:php[`model:prune`] deletes it. |
 | Logins through your [identity provider](../ai-and-api/oauth.md#enterprise) | Which person there is which user here. | Until :rust[their account is deleted]:go[their account is deleted]:php[you delete it]. |
 
 A plugin may keep rows of its own. [Operations](https://halogenhq.dev/plugins/operations) keeps the key of the user who started a task or a queued action in `halogen_operations_runs`, in `user_id`. A task's run stays for a year, and a finished job for a week unless you choose another period.
@@ -68,6 +69,8 @@ Three more places aren't in these tables:
 | `halogen_access_tokens` | :rust[`user_id`]:go[`user_id`]:php[`tokenable_id`, with the model in `tokenable_type`] |
 | `halogen_redirects` | No column names a person, but `from_path` and `to_path` may hold a name. |
 | `halogen_missing_pages` | No column names a person, but `path` and `linked_from` may hold a name. |
+| `halogen_webhook_deliveries`, `halogen_webhook_attempts` | No column names a person, but `payload` and `response_body` may hold what your events carry. |
+| `webhook_calls` | No column names a person, but `payload` and `headers` may hold what the sender wrote. |
 | `halogen_oauth_consents`, `halogen_oauth_tokens`, :rust[`halogen_oauth_authorization_codes`]:go[`halogen_oauth_authorization_codes`]:php[`halogen_oauth_codes`], `halogen_oauth_identities` | `user_id`:php[, with the model in `user_type`] |
 
 ## Finding what you hold about a person

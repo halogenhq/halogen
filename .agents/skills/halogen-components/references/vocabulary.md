@@ -107,6 +107,9 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | version | What a write carries to detect a stale record | revision, lock |
 | join row | The row linking two records in a many-to-many relation | pivot, pivot row, link |
 | related value | A field value stored outside the record and saved in its transaction. It can hold links, a repeater's records, a layout's related record, join rows or a plugin's rows | relation field, virtual field, extra input |
+| webhook | An address that the Webhooks plugin sends events to, with its secret. `Endpoint` in code | subscription, hook |
+| delivery | One event sent to one webhook, with its tries | message, webhook call |
+| received call | A call that the application received from a sender | incoming webhook, webhook |
 | origin | Where a write came from, such as a panel page, an MCP client, the HTTP API or the assistant | source, channel, client |
 
 ### Secrets
