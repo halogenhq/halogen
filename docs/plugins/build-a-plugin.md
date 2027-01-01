@@ -445,6 +445,7 @@ The :rust[`AnyPanel`]:go[`PanelInfo`]:php[`PanelInfo`] value describes the finis
 | What draws it | `renderer` | `Renderer` | |
 | Who logs in | | | `guard` |
 | Its languages | `locale`, `locales` | `Locale`, `Locales` | `locale`, `locales` |
+| The languages of its records | `content_locales` | `ContentLocales` | `contentLocales` |
 | Its tenants | `has_tenancy`, `tenant_model` | `HasTenancy`, `TenantModel` | `tenant` |
 | Its resources | `resources`, `has_resource` | `Resources`, `HasResource` | `resources` |
 | Its pages | | | `pages` |

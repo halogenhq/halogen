@@ -1,0 +1,3 @@
+kind: Added
+body: A plugin reads the languages that the panel's records are written in, from `content_locales` in Rust, and from `PanelInfo` in Go and PHP.
+time: 2027-01-01T21:31:00+07:00
