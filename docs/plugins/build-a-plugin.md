@@ -366,6 +366,20 @@ If your plugin adds another plugin only when a setting is on, always add the oth
 This is an ordinary [Laravel package](https://laravel.com/docs/packages). `mergeConfigFrom` gives the application your settings, and the application may change them in a file of the same name. Laravel finds the provider by itself if `composer.json` names it. The [command that writes a package](publish-a-plugin.md#creating-the-package) does this for you.
 :::
 
+### Deleting old rows
+
+If your plugin writes a row each time something happens, its table grows until somebody deletes the old ones. Delete them in the panel's [cleanup](../production/queues-and-files.md#schedule-halogenprune) using the :rust[`on_prune`]:go[`OnPrune`]:php[`onPrune`] method. Say that Stock alerts keeps a row for each email that it sent:
+
+::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/on-prune]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+
+::include[../../go/examples/shop/docs/extending/build-a-plugin/pruning/stock_alerts.go#extending/build-a-plugin/on-prune]{meta='title="admin/plugins/stock_alerts.go"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Pruning/StockAlerts.php#extending/build-a-plugin/on-prune]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
+
+The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". :go[The panel's own hourly cleanup runs the function too. ]If the function fails, the command reports the error and goes on with the rest.
+
+The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
+
 ### Checking the settings at startup
 
 :rust[The `boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]:go[The `Boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]:php[A function that you pass to `onBoot` runs when the application starts. Throw an exception to stop it, for example when a setting makes no sense or the plugin can't work with the panel:]
@@ -734,6 +748,7 @@ These belong to the plugin:
 | Services | `providers` | `Install` | A service provider | Register migrations, listeners and commands. |
 | Startup | `boot` | `Boot` | `Panel::onBoot` | Stop the application if something is wrong. |
 | Own settings | `boot` | `CheckSettings` | `Panel::onBoot` | Check the values that the panel set. |
+| Old rows | `Panel::on_prune` | `OnPrune` | `Panel::onPrune` | Delete them when the panel cleans up. |
 | Release | `VERSION` | | | Tell `halogen:doctor` the version. |
 | Schemas | `MANIFEST_DIR` | An argument of the test | An argument of the test | Say where the JSON Schemas are, for the test. |
 

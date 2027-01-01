@@ -36,4 +36,7 @@ final class PanelExtensions
 
     /** @var list<Closure(PanelInfo): void> */
     public array $boot = [];
+
+    /** @var list<array{string, Closure(): int}> */
+    public array $prune = [];
 }

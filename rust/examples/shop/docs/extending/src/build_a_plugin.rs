@@ -470,6 +470,34 @@ pub mod installation {
     //#endregion extending/build-a-plugin/reference-5
 }
 
+pub mod pruning {
+    //#region extending/build-a-plugin/on-prune
+    use halogen::{Panel, Plugin};
+    use laravel::db;
+    use laravel::prelude::*;
+
+    use crate::models::User;
+
+    #[derive(Default)]
+    pub struct StockAlerts;
+
+    impl Plugin<User> for StockAlerts {
+        const ID: &'static str = "stock-alerts";
+        const SCHEMA: u32 = 1;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel.on_prune("stock alert emails", || async {
+                db::table("stock_alert_emails")
+                    .filter(db::col("sent_at").lt(laravel::now() - 30.days()))
+                    .delete()
+                    .await
+            })
+        }
+    }
+    //#endregion extending/build-a-plugin/on-prune
+}
+
 pub mod settings_add_up {
     //#region extending/build-a-plugin/reference-7
     use halogen::csp::Directive;
