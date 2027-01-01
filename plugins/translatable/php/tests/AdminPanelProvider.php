@@ -7,7 +7,7 @@ namespace Halogen\Translatable\Tests;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
-use Halogen\Translatable\TranslatableDriver;
+use Halogen\Translatable\Translatable;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -25,7 +25,7 @@ final class AdminPanelProvider extends PanelProvider
             ->accessFor('open-admin')
             ->contentLocale('en', 'English')
             ->contentLocale('vi', 'Tiếng Việt')
-            ->translationDriver(TranslatableDriver::class)
-            ->resources([MeetupResource::class]);
+            ->resources([MeetupResource::class])
+            ->plugins([Translatable::make()]);
     }
 }

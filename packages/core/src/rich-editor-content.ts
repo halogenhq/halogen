@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { createDocument, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
+import { createDocument, type AnyExtension, type Editor, type EditorEvents, type JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Selection } from '@tiptap/pm/state';
 import type { Broadcasting } from './contract.gen';
@@ -62,13 +62,50 @@ function isDocument(value: unknown): value is JSONContent {
     return isObject(value) && 'type' in value;
 }
 
-// The image of the upload `token`, which shows from this page's preview, which no other browser of a shared document
-// could open. It is decorative until the user writes its alternative text: a file's name describes nothing.
-export function insertUpload(editor: Editor, token: string, file: File): void {
-    previews.set(token, URL.createObjectURL(file));
-    const image = { type: 'image', attrs: { alt: '', id: token } };
-    editor.chain().focus().insertContentAt(editor.state.selection.to, image).run();
-    leaveImage(editor);
+// Where the images that a user adds together go, one after the other: at the cursor, or where `dropped` let them go. It
+// keeps its place in the text while they upload and the user writes on elsewhere, until `release`.
+export function holdPlace(editor: Editor, dropped?: DragEvent) {
+    if (dropped) placeCursor(editor, dropped);
+    let place = editor.utils.createMappablePosition(placeOf(editor.state.selection));
+    const follow = ({ transaction, appendedTransactions }: EditorEvents['transaction']) => {
+        for (const each of [transaction, ...appendedTransactions]) {
+            place = editor.utils.getUpdatedPosition(place, each).position;
+        }
+    };
+    editor.on('transaction', follow);
+
+    return {
+        // The image of the upload `token`, which shows from this page's preview, which no other browser of a shared
+        // document could open. It is decorative until the user writes its alternative text: a file's name describes
+        // nothing.
+        insert(token: string, file: File) {
+            previews.set(token, URL.createObjectURL(file));
+            const at = place.position;
+            const { selection } = editor.state;
+            const isCursorThere = placeOf(selection) === at;
+            let end = at;
+            editor
+                .chain()
+                .focus()
+                .insertContentAt(at, { type: 'image', attrs: { alt: '', id: token } })
+                .command(({ tr }) => {
+                    end = tr.selection.to;
+                    if (!isCursorThere) tr.setSelection(selection.map(tr.doc, tr.mapping));
+                    return true;
+                })
+                .run();
+            if (isCursorThere) leaveImage(editor);
+            place = editor.utils.createMappablePosition(end);
+        },
+        release: () => void editor.off('transaction', follow),
+    };
+}
+
+// At the end of a block's text, after the block: the images go between the blocks, and each one after the last.
+function placeOf({ $to }: Selection): number {
+    const { parent } = $to;
+    const isAtEnd = parent.isTextblock && parent.childCount > 0 && $to.parentOffset === parent.content.size;
+    return isAtEnd ? $to.after() : $to.pos;
 }
 
 // An inserted image stays selected, and what the user types or inserts next would replace it.
@@ -77,8 +114,8 @@ function leaveImage(editor: Editor) {
     if (doc.resolve(selection.to).nodeAfter?.isTextblock) editor.commands.setTextSelection(selection.to + 1);
 }
 
-// Puts the cursor where `dropped` let its files go, as a browser does with text, for `insertUpload` to put them there.
-export function placeCursor(editor: Editor, dropped: DragEvent): void {
+// Puts the cursor where `dropped` let its files go, as a browser does with text.
+function placeCursor(editor: Editor, dropped: DragEvent): void {
     const { view } = editor;
     // The drop zone keeps the `drop` from the editor, whose line at the pointer would stay.
     view.dom.dispatchEvent(new Event('dragleave'));

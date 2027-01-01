@@ -128,6 +128,24 @@ export function runFields({ mount }: FieldsOptions): void {
                 expect(await labelled('Title'), 'the input stays where it is').toBe(input);
             });
 
+            it('inserts a merge tag at the caret, where the user types on', async () => {
+                const tagged = { ...text, mergeTags: [{ name: 'first_name', label: 'First name' }] };
+                await form.field(tagged, 'Hi !');
+                const input = await labelled('Title');
+                input.setSelectionRange(3, 3);
+                await click(await get('button', 'Insert a merge tag'));
+                await click(await get('menuitem', 'First name'));
+                await waitFor(() => expect(document.activeElement).toBe(input));
+                expect(input.selectionStart).toBe('Hi {{ first_name }}'.length);
+                await form.audit();
+                expect(await form.written()).toBe('Hi {{ first_name }}!');
+                await form.clear();
+
+                await form.field({ ...tagged, readOnly: true }, 'Hi');
+                await labelled('Title');
+                expect(screen.queryByRole('button', { name: 'Insert a merge tag' })).toBeNull();
+            });
+
             it('takes a password, and reveals it on demand', async () => {
                 await form.field({ ...text, type: 'password', revealable: true }, '');
                 const input = await labelled('Title');

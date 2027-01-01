@@ -186,7 +186,7 @@ func TestAPanelsFilterFindsItsOptionsInThatPanelAlone(t *testing.T) {
 	staff := client.ActingAs(&staffer{ID: 2})
 
 	staff.GetJSON("/admin/workshops/filters/topic/options?search=Ru").AssertOK().
-		AssertJSON([]map[string]any{{"value": "1", "label": "Rust"}})
+		AssertJSON([]map[string]any{{"value": "1", "label": "Rust", "props": map[string]any{"lessons": 12}}})
 	staff.GetJSON("/admin/workshops/filters/topic/options?values[]=2&values[]=9").AssertOK().
 		AssertJSON([]map[string]any{{"value": "2", "label": "Go"}})
 	staff.GetJSON("/write/workshops/filters/topic/options?search=Ru").AssertNotFound()

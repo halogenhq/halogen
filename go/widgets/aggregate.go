@@ -80,10 +80,13 @@ type StatAggregate[M any] struct {
 	problem error
 }
 
+// A comparison covers a period, or the days from from to to once both are
+// set.
 type comparison struct {
-	date   string
-	ofDays bool
-	period schema.StatRange
+	date     string
+	ofDays   bool
+	period   schema.StatRange
+	from, to *date.Date
 }
 
 // NewStatAggregate returns the aggregates of query's rows, such as those of
@@ -115,6 +118,24 @@ func (s *StatAggregate[M]) ComparePrevious[T Moment](date func(m *M) *T, days in
 		return s
 	}
 	s.compare = &comparison{date: column, ofDays: holdsDays[T](), period: schema.StatRangeDays(max(days, 1))}
+
+	return s
+}
+
+// CompareBetween windows the stat to the rows whose date column falls on the
+// days from from to to, both included, and compares its value with that of
+// as many days before them, as ComparePrevious does. They are the days that
+// Trend.Between takes, such as those of a dashboard's filter, in the time
+// zone that the page shows its dates in. While the last day is today or
+// later, both values stop at the current time, so that a day in progress
+// compares with the same part of an earlier one.
+func (s *StatAggregate[M]) CompareBetween[T Moment](column func(m *M) *T, from, to date.Date) *StatAggregate[M] {
+	name, err := columnOf(column)
+	if err != nil {
+		s.problem = err
+		return s
+	}
+	s.compare = &comparison{date: name, ofDays: holdsDays[T](), from: &from, to: &to}
 
 	return s
 }
@@ -194,6 +215,13 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 		}
 		return &Stat{stat: schema.Stat{Label: label, Value: value}}, nil
 	}
+	now := date.Now(ctx).In(i18n.Timezone(ctx))
+	if s.compare.from != nil {
+		if s.ranges != nil {
+			return nil, fmt.Errorf("the %s stat covers the days of CompareBetween, which no range replaces: leave out its Ranges, or compare with ComparePrevious", label)
+		}
+		return s.compared(ctx, a, label, rows.SpansBetween(*s.compare.from, *s.compare.to, now))
+	}
 	period := s.compare.period
 	if s.ranges != nil {
 		if !slices.Contains(s.ranges, period) {
@@ -201,7 +229,23 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 		}
 		period = cmp.Or(s.picked, period)
 	}
-	value, comparison, err := rows.Compared(ctx, a.Aggregate, period, func(from, to time.Time) rows.Source {
+	spans, err := rows.Spans(period, now)
+	if err != nil {
+		return nil, err
+	}
+	stat, err := s.compared(ctx, a, label, spans)
+	if err != nil {
+		return nil, err
+	}
+	if s.ranges != nil {
+		stat.stat.Range, stat.stat.Ranges = period, slices.Clone(s.ranges)
+	}
+
+	return stat, nil
+}
+
+func (s *StatAggregate[M]) compared(ctx context.Context, a aggregate, label string, spans rows.StatSpans) (*Stat, error) {
+	value, comparison, err := rows.Compared(ctx, a.Aggregate, spans, func(from, to time.Time) rows.Source {
 		if s.compare.ofDays {
 			zone := i18n.Timezone(ctx)
 			return s.query.WhereGe(s.compare.date, rows.FirstDay(from, zone)).WhereLt(s.compare.date, rows.FirstDay(to, zone))
@@ -211,12 +255,8 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 	if err != nil {
 		return nil, err
 	}
-	stat := schema.Stat{Label: label, Value: value, Comparison: comparison}
-	if s.ranges != nil {
-		stat.Range, stat.Ranges = period, slices.Clone(s.ranges)
-	}
 
-	return &Stat{stat: stat}, nil
+	return &Stat{stat: schema.Stat{Label: label, Value: value, Comparison: comparison}}, nil
 }
 
 func holdsDays[T Moment]() bool {

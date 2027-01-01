@@ -61,6 +61,19 @@ func writtenOn(operation schema.Operation) func(bind.Input) bool {
 	return func(input bind.Input) bool { return input.Writes(operation) }
 }
 
+// TakesFiles reports whether input takes files through the upload route, for
+// a save to store or for the host's own code to take, or a field of its items
+// does.
+func TakesFiles(input bind.Input) bool {
+	for _, field := range bind.FieldsOf([]bind.Input{input}, "") {
+		if _, takes := field.UploadRules(); takes {
+			return true
+		}
+	}
+
+	return false
+}
+
 // TakesUploads reports whether input takes uploads, or a field of its
 // items does.
 func TakesUploads(input bind.Input) bool {
@@ -333,6 +346,14 @@ type Stored struct {
 	held        bool
 	transaction *db.TransactionObserver
 	settled     bool
+}
+
+// Take adds file, an upload that an action's own code took, to those that go
+// once the write commits.
+func (s *Stored) Take(file File) {
+	if !slices.Contains(s.uploads, file) {
+		s.uploads = append(s.uploads, file)
+	}
 }
 
 // Hold says that the write on ctx may name the stored files in the database

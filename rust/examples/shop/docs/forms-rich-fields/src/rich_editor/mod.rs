@@ -460,6 +460,33 @@ pub mod rich_contentrender {
     //#endregion forms/rich-editor/16
 }
 
+pub mod html_merge_tag {
+    //#region forms/rich-editor/html-merge-tag
+    use halogen::rich_content::{self, MergeTagValue};
+    use laravel::view::Html;
+    use serde::Deserialize;
+
+    use crate::models::Order;
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum OrderTag {
+        OrderNumber,
+        Items,
+    }
+
+    /// The email's message, with the order's `items` as a view renders them.
+    pub fn message(text: &str, order: &Order, items: &Html) -> laravel::Result<Html> {
+        rich_content::render(text)
+            .merge_tags_with(|tag: OrderTag| match tag {
+                OrderTag::OrderNumber => MergeTagValue::from(&order.number),
+                OrderTag::Items => MergeTagValue::from(items.clone()),
+            })
+            .to_html_sync()
+    }
+    //#endregion forms/rich-editor/html-merge-tag
+}
+
 pub mod render_options {
     use halogen::form::{FileVisibility, TextColor};
     use halogen::rich_content;

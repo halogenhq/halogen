@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 export function ImageEntryContent({ component, value }: { component: ImageEntry; value: unknown }) {
     return (
         <div className={cn('flex text-sm', NARROW_VALUES)}>
-            <ImageValue format={component} value={value} size={128} placeholder={component.placeholder} />
+            <ImageValue format={component} value={value} size={128} captions placeholder={component.placeholder} />
         </div>
     );
 }

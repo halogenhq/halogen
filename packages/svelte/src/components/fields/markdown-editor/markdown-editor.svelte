@@ -7,7 +7,7 @@
 
 <script lang="ts">
     import { type FieldProps, type MarkdownEditor, type MarkdownEditorTool, type UploadTarget } from '@halogenhq/core';
-    import { markdownEdit, placeCursor, type Edit } from '@halogenhq/core/markdown-edit';
+    import { holdPlace, markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
     import { markdownImage } from '@halogenhq/core/rich-content';
     import { matchesShortcut } from '@ui-sdk/core';
     import { createFileInputController } from '@ui-sdk/svelte/file-input';
@@ -51,7 +51,7 @@
     const write = (next: string) => onChange(component.nullable && next === '' ? null : next);
     const attachments = useAttachments(
         () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),
-        insertImage,
+        hold,
     );
     const size = $derived(
         [
@@ -87,15 +87,21 @@
         edit(textarea, markdownEdit(textarea.value, textarea.selectionStart, textarea.selectionEnd, tool));
     }
 
-    function insertImage(token: string, file: File) {
-        previews.set(token, URL.createObjectURL(file));
-        if (!textarea) return;
-        // The user may have moved on to another field while the image uploaded.
-        const { activeElement: focused, body } = document;
-        if (focused === body || textarea.closest('[data-slot=input-group]')?.contains(focused)) textarea.focus();
-        const at = textarea.selectionEnd;
-        const insert = `${at > 0 && textarea.value[at - 1] !== '\n' ? '\n' : ''}${markdownImage(file.name, token)}\n`;
-        edit(textarea, { from: at, to: at, insert, select: [at + insert.length, at + insert.length] });
+    function hold(dropped?: DragEvent) {
+        const element = textarea;
+        if (!element) return;
+        const place = holdPlace(element, dropped);
+        return {
+            insert(token: string, file: File) {
+                previews.set(token, URL.createObjectURL(file));
+                if (!element.isConnected) return;
+                // The user may have moved on to another field while the image uploaded.
+                const { activeElement: focused, body } = document;
+                if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused)) element.focus();
+                edit(element, place.edit(markdownImage(file.name, token)));
+            },
+            release: place.release,
+        };
     }
 
     function onkeydown(event: KeyboardEvent) {
@@ -108,11 +114,6 @@
         event.preventDefault();
         run(pressed);
     }
-
-    function take(files: File[], dropped?: DragEvent) {
-        if (textarea && dropped) placeCursor(textarea, dropped);
-        void attachments.attach(files);
-    }
 </script>
 
 <AttachmentZone
@@ -120,7 +121,7 @@
     types={component.fileAttachmentsAcceptedFileTypes}
     disabled={locked || !target || !component.toolbarButtons.flat().includes('attachFiles')}
     controller={picker}
-    onFiles={take}
+    onFiles={attachments.attach}
     onRefuse={attachments.refuse}
 >
     <InputGroup class="h-auto group-data-dragging/attachments:bg-muted">

@@ -36,7 +36,8 @@ type LoginFields struct {
 	// sets WithoutRevealablePasswords.
 	Password *form.TextInput
 	// Remember is "Remember me", which keeps the user logged in after the
-	// browser closes. A panel with an IdleTimeout hides it.
+	// browser closes. A panel with an IdleTimeout or a LoginLifetime hides
+	// it.
 	Remember *form.Checkbox
 }
 

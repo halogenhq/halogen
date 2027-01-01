@@ -113,7 +113,7 @@ final class IssueResource extends Resource
                         ->minValue(1)
                         ->unique()
                         ->disabledOn(Operation::Edit),
-                    TextInput::make($issue->subject)->required()->maxLength(150),
+                    TextInput::make($issue->subject)->required()->maxLength(150)->mergeTags(['first_name' => __('First name')]),
                     TextInput::make($issue->preheader)
                         ->translatable()
                         ->maxLength(150)

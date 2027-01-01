@@ -6933,14 +6933,14 @@
             ]
         },
         "MergeTag": {
-            "description": "A merge tag, which the content stores by its name and the application replaces as it renders it.",
+            "description": "A merge tag of a rich editor or a text input, which the value holds by its name and the application replaces\nwith the tag's own value.",
             "properties": {
                 "label": {
-                    "description": "What the editor shows for it, written `{{ label }}`.",
+                    "description": "What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.",
                     "type": "string"
                 },
                 "name": {
-                    "description": "The name that the content stores.",
+                    "description": "The name that the value holds.",
                     "type": "string"
                 }
             },
@@ -9603,6 +9603,10 @@
                     "description": "The value of the option that this one sits under: in a tree, its parent's, or none at the tree's root,\nand among the option labels of a list's items, the type of a polymorphic relation's record, since\nrecords of two types may share a key.",
                     "type": "string"
                 },
+                "props": {
+                    "description": "What the option carries for a component of the host's own, such as a file's dimensions. No renderer draws it.",
+                    "tsType": "unknown"
+                },
                 "value": {
                     "description": "The value that the field submits.",
                     "type": "string"
@@ -11072,6 +11076,13 @@
                         "maxValue": {
                             "description": "The largest number a number input takes.",
                             "type": "number"
+                        },
+                        "mergeTags": {
+                            "description": "The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the text\n`{{ name }}`, which the application fills, and a value with a tag that isn't listed is invalid.",
+                            "items": {
+                                "$ref": "#/$defs/MergeTag"
+                            },
+                            "type": "array"
                         },
                         "minLength": {
                             "description": "The fewest characters the value may have.",

@@ -436,7 +436,7 @@ func textDetails(t testing.TB) []conformance.Parts {
 				form.NewTextInput(&p.Fee).Mask(schema.Mask{Money: &schema.MaskMoney{Thousands: ",", Decimal: ".", Precision: 2}}).Prefix("$"),
 				form.NewTextInput(&p.Slug).Mask(schema.Mask{Pattern: new("99-aaaa")}),
 				form.NewTextInput(&p.Category).Datalist("Rust", "Laravel").Autocapitalize(schema.AutocapitalizeWords),
-				form.NewTextInput(&p.Title).Copyable(),
+				form.NewTextInput(&p.Title).Copyable().MergeTags(form.Option("first_name", "First name")),
 			)
 		}))},
 		{Form: new(formOf(t, func(p *story) *form.Form {

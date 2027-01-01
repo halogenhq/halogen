@@ -73,7 +73,10 @@ func Issues() *Resource[models.Issue] {
 					Icon(schema.IconPenLine).
 					Schema(
 						form.NewTextInput(&i.Number).DefaultFunc(nextNumber).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
-						form.NewTextInput(&i.Subject).Required().MaxLength(150),
+						form.NewTextInput(&i.Subject).
+							Required().
+							MaxLength(150).
+							MergeTags(form.Option(string(models.SubscriberTagFirstName), "First name")),
 						form.NewTextInput(&i.Preheader).
 							Translatable().
 							MaxLength(150).
@@ -213,7 +216,7 @@ func (SendTestIssue) Handle(ctx context.Context, issue *models.Issue, user *mode
 	if err != nil {
 		return nil, err
 	}
-	email.Subject = lang.Get(ctx, "[Test] :subject", "subject", issue.Subject)
+	email.Subject = lang.Get(ctx, "[Test] :subject", "subject", email.Subject)
 	if err := mail.To(user).Send(ctx, email); err != nil {
 		return nil, err
 	}
@@ -370,7 +373,7 @@ func (m IssueEmail) Build(context.Context) mail.Message {
 }
 
 // locale is the reader's language, and value gives each merge tag of the
-// note for them.
+// subject and the note for them.
 func issueEmail(ctx context.Context, issue *models.Issue, locale string, value func(models.SubscriberTag) string) (IssueEmail, error) {
 	lead, err := issueLead(ctx, issue)
 	if err != nil {
@@ -380,19 +383,18 @@ func issueEmail(ctx context.Context, issue *models.Issue, locale string, value f
 	if err != nil {
 		return IssueEmail{}, err
 	}
-	email := IssueEmail{Issue: issue, Subject: issue.Subject, Preheader: preheader, Lead: lead}
+	values := func(name string) (string, bool) {
+		switch tag := models.SubscriberTag(name); tag {
+		case models.SubscriberTagFirstName, models.SubscriberTagEmail:
+			return value(tag), true
+		}
+		return "", false
+	}
+	email := IssueEmail{Issue: issue, Subject: richcontent.FillMergeTags(issue.Subject, values), Preheader: preheader, Lead: lead}
 	if issue.Intro == nil {
 		return email, nil
 	}
-	intro, err := richcontent.NewRenderer().
-		MergeTagsFunc(func(name string) (string, bool) {
-			switch tag := models.SubscriberTag(name); tag {
-			case models.SubscriberTagFirstName, models.SubscriberTagEmail:
-				return value(tag), true
-			}
-			return "", false
-		}).
-		HTML(ctx, *issue.Intro)
+	intro, err := richcontent.NewRenderer().MergeTagsFunc(values).HTML(ctx, *issue.Intro)
 	// The renderer sanitized the note and escaped the reader's values.
 	email.Intro = template.HTML(intro)
 

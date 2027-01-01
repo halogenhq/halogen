@@ -5,13 +5,12 @@ import {
     editorAdapter,
     editorExtensions,
     editorTriggers,
+    holdPlace,
     holds,
     floatingToolbars,
     imageSource,
-    insertUpload,
     loadEditorExtensions,
     placeBlock,
-    placeCursor,
     toContent,
     toolsOf,
     toValue,
@@ -239,7 +238,7 @@ function EditorField({
 
     const { attach, refuse, uploading, failure } = useAttachments(
         { target, field: path ?? name, maxSize: component.fileAttachmentsMaxSize, trackUpload },
-        (token, file) => editor && insertUpload(editor, token, file),
+        (dropped) => editor && holdPlace(editor, dropped),
     );
 
     const triggers = useMemo(
@@ -266,10 +265,7 @@ function EditorField({
                 types={component.fileAttachmentsAcceptedFileTypes}
                 disabled={locked || waiting || !target || !tools.includes('attachFiles')}
                 controller={picker}
-                onFiles={(files, dropped) => {
-                    if (editor && dropped) placeCursor(editor, dropped);
-                    void attach(files);
-                }}
+                onFiles={(files, dropped) => void attach(files, dropped)}
                 onRefuse={refuse}
             >
                 <div ref={box} data-table-toolbar={floating.table && ''} className="relative">

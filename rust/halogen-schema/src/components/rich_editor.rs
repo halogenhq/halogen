@@ -171,13 +171,14 @@ pub struct CollaborationUpdated {
     pub update: Option<String>,
 }
 
-/// A merge tag, which the content stores by its name and the application replaces as it renders it.
+/// A merge tag of a rich editor or a text input, which the value holds by its name and the
+/// application replaces with the tag's own value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeTag {
-    /// The name that the content stores.
+    /// The name that the value holds.
     pub name: String,
-    /// What the editor shows for it, written `{{ label }}`.
+    /// What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.
     pub label: String,
 }
 

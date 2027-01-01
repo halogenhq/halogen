@@ -627,7 +627,20 @@ Why: a renderer's bundle and a backend must agree on the contract exactly, and p
 - **What a Laravel release covers goes from Halogen** in the first minor that requires it. Halogen keeps the part that Laravel's lacks and a person sees.
 - **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on a commit of its `0.x`. From the tag on, it builds on the release. A minor on a Laravel that `main` has left is cut from a release branch.
 
-Why: a range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
+**From 1.0 on** (the maintainer, 2027-01-01):
+
+- **Rust and Go** require a minor of Laravel's 1.x by a caret. A Halogen minor raises it, and a major of Laravel starts a Halogen major.
+- **PHP** may run on two majors of Laravel at once, as in `^13.49 || ^14.0`. A Halogen minor adds the later one, and a Halogen major drops the older one.
+
+Why: a range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both. From Laravel 1.0 that holds for majors alone. Laravel PHP has a major each year, which would otherwise be a major of Halogen in every language (D8).
+
+### D105: The support terms from 1.0
+
+- **The latest minor of the latest major** gets features, bug fixes and security fixes. An older minor of that major gets none: the next one only adds.
+- **The major before** gets bug fixes for 6 months and security fixes for 12 months after its successor came out.
+- **The dates** stand on the support page from the day that a major comes out, and never move forward.
+
+Why: one person maintains three languages and three renderers, so an old line needs an end. A year of security fixes is what the support policy has promised since before 1.0.
 
 ### D83: Halogen's number doesn't follow Laravel's
 

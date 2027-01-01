@@ -33,7 +33,7 @@ pub enum SubscriberStatus {
     Bounced,
 }
 
-/// What an issue's editor's note fills in for each reader it greets.
+/// What an issue's subject and its editor's note fill in for each reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions)]
 #[serde(rename_all = "snake_case")]
 pub enum SubscriberTag {

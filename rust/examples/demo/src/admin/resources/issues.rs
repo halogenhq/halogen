@@ -115,7 +115,10 @@ impl halogen::ResourceHooks for IssueResource {
                         .min_value(1)
                         .unique()
                         .disabled_on(Operation::Edit),
-                    TextInput::new(Issue::subject).required().max_length(150),
+                    TextInput::new(Issue::subject)
+                        .required()
+                        .max_length(150)
+                        .merge_tags([(SubscriberTag::FirstName, "First name")]),
                     TextInput::new(Issue::preheader)
                         .translatable()
                         .max_length(150)

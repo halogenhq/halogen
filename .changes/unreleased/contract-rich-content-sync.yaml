@@ -1,0 +1,3 @@
+kind: Added
+body: Rich content in Rust renders without `await` using `to_html_sync`, such as in the `build` of a `Mailable`.
+time: 2027-01-01T21:30:12+07:00

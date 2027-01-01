@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -61,6 +62,8 @@ type TextInput struct {
 	password        bool
 	revealable      bool
 	copyable        bool
+	mergeTags       []schema.MergeTag
+	mergeTagKeys    messages.Labels
 	autocomplete    schema.Autocomplete
 	autocapitalize  schema.Autocapitalize
 	datalist        []string
@@ -175,6 +178,50 @@ func (t *TextInput) Copyable() *TextInput {
 	t.copyable = true
 
 	return t
+}
+
+// MergeTags adds a menu beside the input that inserts tags, as the subject of
+// an email takes them, each a form.Option of its name and its label. The
+// column holds a tag as the text {{ name }}, which richcontent.FillMergeTags
+// fills, and the form refuses a tag that isn't one of these.
+func (t *TextInput) MergeTags(tags ...SelectOption) *TextInput {
+	t.mergeTags, t.mergeTagKeys = mergeTagsOf(tags)
+
+	return t
+}
+
+type knownMergeTags struct {
+	names []string
+}
+
+// Validate fails on text with a merge tag that the input doesn't offer.
+func (r knownMergeTags) Validate(ctx context.Context, field validation.Field) error {
+	text := reflect.Indirect(reflect.ValueOf(field.Value))
+	if text.Kind() != reflect.String {
+		return nil
+	}
+	name, unknown := richtext.UnknownMergeTag(text.String(), r.names)
+	if !unknown {
+		return nil
+	}
+
+	return &validation.Failure{
+		Rule:    "merge_tags",
+		Message: messages.Message(ctx, "validation.merge_tag"),
+		Replace: map[string]string{"tag": "{{ " + name + " }}"},
+	}
+}
+
+// The labels of the merge tags in the request's language.
+func (t *TextInput) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	if len(t.mergeTags) == 0 {
+		return nil
+	}
+	tags, keys := t.mergeTags, t.mergeTagKeys
+
+	return func(ctx context.Context) (map[string]any, error) {
+		return map[string]any{"mergeTags": wordedMergeTags(ctx, tags, keys)}, nil
+	}
 }
 
 // Autocomplete sets what the browser may fill the input with, such as
@@ -378,6 +425,13 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		own = append(own, rule.Max(*t.maxValue))
 	}
 	own = append(own, t.checks...)
+	if len(t.mergeTags) > 0 {
+		names := make([]string, len(t.mergeTags))
+		for i, tag := range t.mergeTags {
+			names[i] = tag.Name
+		}
+		own = append(own, knownMergeTags{names})
+	}
 	resolved, err := t.resolve(probe, own...)
 	currencyFrom := ""
 	if t.currencyFrom != nil {
@@ -420,6 +474,7 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		Autocapitalize: t.autocapitalize,
 		Datalist:       t.datalist,
 		Mask:           t.mask,
+		MergeTags:      t.mergeTags,
 		MinValue:       t.minValue,
 		MaxValue:       t.maxValue,
 		Step:           t.step,
@@ -470,6 +525,10 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength", column.Column)
 	case numeric && t.password:
 		return fmt.Errorf("the %s field is a number, which Password can't mask: use it on a text column", column.Column)
+	case numeric && len(t.mergeTags) > 0:
+		return fmt.Errorf("the %s field is a number, which MergeTags can't fill: use a text column", column.Column)
+	case t.inputType == schema.TextInputTypeEmail && len(t.mergeTags) > 0:
+		return fmt.Errorf("the %s field takes an email address, which no merge tag is: drop Email or MergeTags", column.Column)
 	case numeric && len(t.textOnly) > 0:
 		return fmt.Errorf("the %s field is a number, which %s can't check: use a text column", column.Column, strings.Join(t.textOnly, " and "))
 	case t.minorUnits && t.currency == "":
@@ -484,7 +543,7 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is text, which %s compares as a number: use it on a number's column", column.Column, strings.Join(t.numbersOnly, " and "))
 	}
 
-	return nil
+	return unnamedMergeTag(column.Column, t.mergeTags)
 }
 
 // A bound other than zero is another amount in each currency.

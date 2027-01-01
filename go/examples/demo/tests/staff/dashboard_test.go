@@ -51,34 +51,35 @@ func total(chart schema.Chart) float64 {
 	return sum
 }
 
-// The new subscribers cover the range that the editor picks: the readers
-// added at fixed moments count in the ranges that hold them, over the seed's.
-func TestTheNewSubscribersCoverTheRangeThatTheEditorPicks(t *testing.T) {
+// One period drives the new subscribers and their line: the readers added at
+// fixed moments count in the days that hold them, over the seed's. The
+// editor's clock is Hanoi's, where the last 7 days start on December 15.
+func TestOnePeriodDrivesTheNewSubscribersAndTheirLine(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	publication := tests.Forge(t, ctx)
 	editor := tests.As(t, client, models.RoleEditor)
 	client.TravelTo(time.Date(2026, time.December, 21, 10, 30, 0, 0, time.UTC))
-	newSubscribers := func(picked string) schema.Stat {
+	newSubscribers := func(period string) schema.Stat {
 		t.Helper()
-		stat := halogentest.StatsOverviewData[widgets.AudienceOverview](t, editor.Get("/admin/forge?audience-overview[range]="+picked).AssertOK()).Stats[0]
-		if want := []schema.StatRange{"7d", "30d", "90d", "mtd", "qtd"}; !slices.Equal(stat.Ranges, want) {
-			t.Errorf("the new subscribers offer %v", stat.Ranges)
+		stat := halogentest.StatsOverviewData[widgets.AudienceOverview](t, editor.Get("/admin/forge?filters[period]="+period).AssertOK()).Stats[0]
+		if stat.Range != "" || stat.Ranges != nil {
+			t.Errorf("the new subscribers cover %q of %v, beside the dashboard's period", stat.Range, stat.Ranges)
 		}
 		return stat
 	}
-	picks := []string{"", "7d", "90d", "mtd", "ytd"}
+	periods := []string{"", "week", "quarter", "decade"}
 	before := map[string]float64{}
-	for _, picked := range picks {
-		before[picked] = statValue(t, newSubscribers(picked))
+	for _, period := range periods {
+		before[period] = statValue(t, newSubscribers(period))
 	}
-	for i, joined := range []string{"2026-12-18T09:00:00Z", "2026-12-02T09:00:00Z", "2026-11-25T09:00:00Z", "2026-11-10T09:00:00Z", "2026-10-01T09:00:00Z"} {
+	for i, joined := range []string{"2026-12-18T09:00:00Z", "2026-12-14T17:00:00Z", "2026-12-14T16:00:00Z", "2026-10-01T09:00:00Z"} {
 		at, err := time.Parse(time.RFC3339, joined)
 		if err != nil {
 			t.Fatal(err)
 		}
 		reader := models.Subscriber{
-			PublicationID: publication.ID, Email: "range.reader." + strconv.Itoa(i) + "@example.net", FirstName: "Range",
+			PublicationID: publication.ID, Email: "period.reader." + strconv.Itoa(i) + "@example.net", FirstName: "Period",
 			Status: models.SubscriberStatusSubscribed, Interests: db.NewJSON([]string{}), CreatedAt: at,
 		}
 		if err := model.Create(ctx, &reader); err != nil {
@@ -86,39 +87,29 @@ func TestTheNewSubscribersCoverTheRangeThatTheEditorPicks(t *testing.T) {
 		}
 	}
 
-	// The last 30 days until the editor picks a range, and that default for
-	// a range that the stat doesn't offer; the month so far counts its 21
-	// days.
+	// A period that the filter doesn't offer covers the default.
 	for _, c := range []struct {
-		picked string
-		covers schema.StatRange
+		period string
 		added  float64
-		days   int64
-	}{
-		{"", "30d", 3, 30},
-		{"7d", "7d", 1, 7},
-		{"90d", "90d", 5, 90},
-		{"mtd", "mtd", 2, 21},
-		{"ytd", "30d", 3, 30},
-	} {
-		stat := newSubscribers(c.picked)
-		if stat.Range != c.covers || stat.Comparison == nil || stat.Comparison.Days != c.days {
-			t.Errorf("a pick of %q covers %q and compares with %+v", c.picked, stat.Range, stat.Comparison)
+		days   int
+	}{{"", 3, 30}, {"week", 2, 7}, {"quarter", 4, 90}, {"decade", 3, 30}} {
+		stat := newSubscribers(c.period)
+		if stat.Comparison == nil || stat.Comparison.Days != int64(c.days) || len(stat.Chart) != c.days {
+			t.Errorf("the period %q compares with %+v, over a line of %d days", c.period, stat.Comparison, len(stat.Chart))
 		}
-		if added := statValue(t, stat) - before[c.picked]; added != c.added {
-			t.Errorf("a pick of %q counts %v more readers, not %v", c.picked, added, c.added)
+		if added := statValue(t, stat) - before[c.period]; added != c.added {
+			t.Errorf("the period %q counts %v more readers, not %v", c.period, added, c.added)
 		}
 	}
 }
 
-// The editor reads the dashboard in Vietnamese: the days from and to, and the
-// widgets' headings.
+// The editor reads the dashboard in Vietnamese: the period, and the widgets'
+// headings.
 func TestTheDashboardReadsInTheStaffMembersLanguage(t *testing.T) {
 	client := tests.New(t)
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().
-		AssertProp("dashboard.filters.components.0.label", "Ngày").
-		AssertProp("dashboard.filters.components.0.children.0.label", "Từ").
-		AssertProp("dashboard.filters.components.0.children.1.label", "Đến")
+		AssertProp("dashboard.filters.components.0.label", "Kỳ").
+		AssertProp("dashboard.filters.components.0.options.0.label", "7 ngày qua")
 	headings := map[string]string{}
 	for _, widget := range page.Prop[[]schema.Widget]("dashboard.widgets") {
 		if widget.Heading != nil {
@@ -211,7 +202,7 @@ func TestTheFiltersAreValidatedBeforeAnyWidgetReadsThem(t *testing.T) {
 	client := tests.New(t)
 	admin := tests.As(t, client, models.RoleAdmin)
 
-	page := admin.Get("/admin/forge?filters[from]=2026-10-01&filters[to]=2026-10-07").AssertOK().
+	page := admin.Get("/admin/forge/audience?filters[from]=2026-10-01&filters[to]=2026-10-07").AssertOK().
 		AssertProp("filters", map[string]any{"from": "2026-10-01", "to": "2026-10-07"}).
 		AssertProp("filterErrors", map[string]any{})
 	days := halogentest.ChartData[widgets.NewSubscribers](t, page)
@@ -221,15 +212,18 @@ func TestTheFiltersAreValidatedBeforeAnyWidgetReadsThem(t *testing.T) {
 
 	// Invalid filters are refused: the form shows them with their errors,
 	// and the widgets read the defaults, the last 30 days.
-	refused := admin.Get("/admin/forge?filters[from]=2026-10-07&filters[to]=2026-10-01").AssertOK()
+	refused := admin.Get("/admin/forge/audience?filters[from]=2026-10-07&filters[to]=2026-10-01").AssertOK()
 	if errors := refused.Prop[map[string]string]("filterErrors"); errors["to"] == "" {
 		t.Errorf("the refused range has the errors %v", errors)
 	}
 	if labels := halogentest.ChartData[widgets.NewSubscribers](t, refused).Labels; len(labels) != 30 {
 		t.Errorf("the refused range's chart covers %d days", len(labels))
 	}
-	if errors := admin.Get("/admin/forge?filters[from]=someday").AssertOK().Prop[map[string]string]("filterErrors"); errors["from"] == "" {
+	if errors := admin.Get("/admin/forge/audience?filters[from]=someday").AssertOK().Prop[map[string]string]("filterErrors"); errors["from"] == "" {
 		t.Errorf("a day that isn't one has the errors %v", errors)
+	}
+	if errors := admin.Get("/admin/forge?filters[period]=decade").AssertOK().Prop[map[string]string]("filterErrors"); errors["period"] == "" {
+		t.Errorf("a period that isn't offered has the errors %v", errors)
 	}
 }
 
@@ -263,7 +257,7 @@ func TestTheSectionFilterCountsItsSubsectionsAmongTheSectionsTheUserMayList(t *t
 	}
 	key := strconv.FormatInt(desk.ID, 10)
 
-	// The section sits beside the days, and the chart splits the chosen one
+	// The section sits beside the period, and the chart splits the chosen one
 	// into its subsections.
 	page := admin.Get("/admin/forge?filters[category_id]="+key).AssertOK().
 		AssertProp("dashboard.filters.components.1.component", "Select").

@@ -16,6 +16,7 @@ import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from '
 import { FieldHeading, FieldHelperText, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
+import { Suspense } from '@/components/suspense';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
@@ -25,9 +26,14 @@ import {
     InputGroupInput,
     InputGroupText,
 } from '@/components/ui/input-group';
+import { Skeleton } from '@/components/ui/skeleton';
 import { copyText } from '@/lib/clipboard';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+
+// A form without merge tags, such as the login form, loads no menu.
+const MergeTagsMenu = lazyExport(() => import('@/components/fields/merge-tags-menu'), 'MergeTagsMenu');
 
 // A number input reads what is typed in the page's formatting locale, as "1,5" in Vietnamese, and writes a JSON number,
 // or the text as typed when the locale can't read it, which the server refuses as a field error. A money mask groups
@@ -105,6 +111,8 @@ export function TextInputField(props: FieldProps<TextInput>) {
         'aria-describedby': ariaDescribedBy,
     };
     const copies = !!copyable && !isPassword;
+    const offersTags = !!component.mergeTags?.length;
+    const tags = offersTags && !disabled && !readOnly ? component.mergeTags : undefined;
     const copy = copies && value != null && value !== '' && (
         <InputGroupButton
             size="icon-xs"
@@ -150,6 +158,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
             suffixIcon ||
             revealable ||
             copies ||
+            offersTags ||
             hasActions ? (
                 group(
                     <>
@@ -165,13 +174,18 @@ export function TextInputField(props: FieldProps<TextInput>) {
                             </InputGroupAddon>
                         )}
                         <AffixActions actions={prefixActions} align="inline-start" />
-                        {(suffixText || suffixIcon || revealable || copy) && (
+                        {(suffixText || suffixIcon || revealable || copy || tags) && (
                             <InputGroupAddon align="inline-end">
                                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
                                 {suffixText && (
                                     <InputGroupText>
                                         <bdi>{suffixText}</bdi>
                                     </InputGroupText>
+                                )}
+                                {tags && (
+                                    <Suspense fallback={<Skeleton className="size-6" />}>
+                                        <MergeTagsMenu inputId={id} tags={tags} />
+                                    </Suspense>
                                 )}
                                 {copy}
                                 {revealable && (

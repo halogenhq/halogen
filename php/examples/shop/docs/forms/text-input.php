@@ -12,6 +12,7 @@ use Docs\Models\Address;
 use Docs\Models\GatewaySettings;
 use Docs\Models\Gift;
 use Docs\Models\Listing;
+use Docs\Models\Newsletter;
 use Docs\Models\Quote;
 use Docs\Models\Refund;
 use Docs\Models\Shipment;
@@ -38,6 +39,7 @@ $refund = new Columns(Refund::class);
 $gateway = new Columns(GatewaySettings::class);
 $listing = new Columns(Listing::class);
 $shipment = new Columns(Shipment::class);
+$newsletter = new Columns(Newsletter::class);
 
 return [
     'forms/text-input/1' => (new CustomerResource)->form($customer),
@@ -172,6 +174,13 @@ return [
         // #region forms/text-input/21
         TextInput::make($customer->phone)->tel()->nullable()->copyable(),
         // #endregion forms/text-input/21
+    ]),
+    'forms/text-input/merge-tags' => Form::make([
+        // #region forms/text-input/merge-tags
+        TextInput::make($newsletter->subject)
+            ->required()
+            ->mergeTags(['first_name' => 'First name', 'country' => 'Country']),
+        // #endregion forms/text-input/merge-tags
     ]),
     'forms/text-input/26' => Form::make([
         // #region forms/text-input/26

@@ -331,6 +331,28 @@ You may add a button that copies the value using :rust[`copyable`]:go[`Copyable`
 
 For a button that changes the value, see [form actions](form-actions.md).
 
+## Inserting merge tags
+
+A merge tag stands for a value that you fill in later, such as the first name of a customer in the subject of an email. Pass the names and labels to :rust[`merge_tags`]:go[`MergeTags`]:php[`mergeTags`]:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/merge-tags]{meta='title="src/admin/actions/send_newsletter.rs" preview="A Subject input with an open Insert a merge tag menu that offers First name and Country."'}
+
+::include[../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/merge-tags]{meta='title="admin/send_newsletter.go"'}
+
+::include[../../php/examples/shop/docs/forms/text-input.php#forms/text-input/merge-tags]{meta='title="app/Admin/NewsletterResource.php"'}
+
+The button in the input writes a tag where the cursor is, such as `{{ first_name }}`. Your team may also type it. If they write a tag that you didn't list, the form shows an error.
+
+The text keeps its tags when it is saved. Fill them in when you use it, with :rust[`fill_merge_tags`]:go[`richcontent.FillMergeTags`]:php[`MergeTags::fill`]. Your function receives :rust[each tag as a variant of your enum and returns its text]:go[the name of each tag and returns its text, or `false` if it has none]:php[the name of each tag and returns its text, or `null` if it has none]:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/fill-merge-tags]{meta='title="src/mail/newsletter.rs"'}
+
+::include[../../go/examples/shop/docs/forms/text-input/emails/newsletter.go#forms/text-input/fill-merge-tags]{meta='title="emails/newsletter.go"'}
+
+::include[../../php/examples/shop/docs/mail/NewsletterIssue.php#forms/text-input/fill-merge-tags]{meta='title="app/Mail/NewsletterIssue.php"'}
+
+The result is plain text. Escape it before you put it in HTML. For a message with formatting, use a [rich editor](rich-editor.md#inserting-merge-tags), which has merge tags too.
+
 ## Suggesting values
 
 You may offer some common values using :rust[`datalist`]:go[`Datalist`]:php[`datalist`]. The browser suggests the ones that match as someone types:
@@ -452,6 +474,7 @@ A text input also has the [methods fields share](fields.md), [validation rules](
 | Text | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Show text outside the value. |
 | Icons | `prefix_icon`, `suffix_icon` | `PrefixIcon`, `SuffixIcon` | `prefixIcon`, `suffixIcon` | Show an icon inside either end. |
 | Clipboard | `copyable` | `Copyable` | `copyable` | Add a copy button. |
+| Merge tags | `merge_tags`, `rich_content::fill_merge_tags` | `MergeTags`, `richcontent.FillMergeTags` | `mergeTags`, `MergeTags::fill` | Insert values to fill in later. |
 | Suggestions | `datalist` | `Datalist` | `datalist` | Offer values without limiting the choices. |
 | Keyboard | `autocapitalize`, `autocomplete` | `Autocapitalize`, `Autocomplete` | `autocapitalize`, `autocomplete` | Suggest capitalization or autofill. |
 | Cleaning | `trim`, `without_trim`, `strip_characters` | `Trim`, `WithoutTrim`, `StripCharacters` | `trim`, `withoutTrim`, `stripCharacters` | Remove characters or keep surrounding spaces. |

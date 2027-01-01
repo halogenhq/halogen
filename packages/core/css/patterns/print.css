@@ -166,4 +166,20 @@
     [data-halogen-tabs] {
         @apply break-after-avoid;
     }
+
+    /*
+     * The part of a custom element that is all there is to print, such as a sheet of labels. What holds it gives up its
+     * own space, so the part starts where the sheet does, and a dialog around it lies on the page.
+     */
+    :is(html, body, body *):has(.halogen-prints-alone) {
+        @apply static m-0 block h-auto max-h-none min-h-0 w-auto max-w-none translate-none overflow-visible border-0
+            p-0;
+        background: none;
+        box-shadow: none;
+        transform: none;
+    }
+
+    body:has(.halogen-prints-alone) :not(:has(.halogen-prints-alone), .halogen-prints-alone, .halogen-prints-alone *) {
+        @apply hidden!;
+    }
 }

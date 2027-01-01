@@ -61,7 +61,7 @@ final readonly class MultiFactorChallengeController
         if (! $this->factors->verify($request, $user, $answer)) {
             $id = $user->getAuthIdentifier();
             $factor = $answer->recoveryCode !== '' ? 'recovery_code' : (isset($this->factors->of($user)[$answer->factor]) ? $answer->factor : null);
-            Dispatch::event(new SecondFactorFailed($this->panel->id, is_int($id) || is_string($id) ? $id : null, $factor, $request->ip()));
+            Dispatch::event(new SecondFactorFailed($this->panel->id, is_int($id) || is_string($id) ? $id : null, $factor, $request->ip(), $this->session->fail($request, $user)));
             throw ValidationException::withMessages([$answer->field() => Catalog::current()->message($answer->message())]);
         }
         if (! Auth::check()) {

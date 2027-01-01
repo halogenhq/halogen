@@ -14,15 +14,15 @@ composer require halogen/translatable
 
 Make the model translatable as [Spatie's guide](https://spatie.be/docs/laravel-translatable/v6/installation-setup) shows: a `json` column for each translated attribute, the `HasTranslations` trait and the attributes' names.
 
-Then name the languages of your content and the driver, in the panel's provider:
+Then name the languages of your content and add the plugin, in the panel's provider:
 
 ```php
-use Halogen\Translatable\TranslatableDriver;
+use Halogen\Translatable\Translatable;
 
 return Panel::make('admin')
     ->contentLocale('en', 'English')
     ->contentLocale('vi', 'Tiếng Việt')
-    ->translationDriver(TranslatableDriver::class);
+    ->plugins([Translatable::make()]);
 ```
 
 The code of a language, such as `pt-BR`, is also its key in the column. If your columns hold `pt_BR`, rename those keys first.

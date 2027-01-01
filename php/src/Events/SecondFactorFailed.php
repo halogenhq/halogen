@@ -13,5 +13,7 @@ final readonly class SecondFactorFailed
         public int|string|null $actor,
         public ?string $factor,
         public ?string $ip,
+        /** Whether the panel refused an answer to the same challenge before. The activity log keeps the first one alone. */
+        public bool $isRepeated = false,
     ) {}
 }

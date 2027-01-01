@@ -154,6 +154,7 @@ The properties depend on the kind of element:
 | Widget | `props`, `widget` | |
 | Render hook | `props`, `recordKey` beside the buttons of a row, and `form` inside a form | |
 | Page | `props`, `pageTitle`, `maxContentWidth` | `halogen-layout`, to change the title or the breadcrumbs |
+| Any | | `halogen-visit`, to open a page of the panel |
 
 Every kind receives the data that you sent from the server as `props`.
 
@@ -165,6 +166,17 @@ this.dispatchEvent(new CustomEvent('halogen-layout', {
     detail: { title: 'Restock', breadcrumbs: [{ title: 'Products', href: '/admin/products' }] },
 }));
 ```
+
+Any element may open another page of the panel. Dispatch a `halogen-visit` event with its address:
+
+```js
+this.dispatchEvent(new CustomEvent('halogen-visit', {
+    bubbles: true,
+    detail: { url: '/admin/orders/1042' },
+}));
+```
+
+The page opens like a link in the panel. If a form on the page has unsaved changes, the panel asks the user first. The address must be a page of the panel, so open any other one yourself.
 
 `options` and `upload` work as they do in a custom component. See [searching for options](custom-components.md#searching-for-options) and [uploading files](custom-components.md#uploading-files).
 

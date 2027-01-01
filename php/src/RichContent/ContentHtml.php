@@ -7,6 +7,7 @@ namespace Halogen\RichContent;
 use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
+use Illuminate\Contracts\Support\Htmlable;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerAction;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
@@ -94,10 +95,10 @@ final class ContentHtml
     }
 
     /**
-     * Puts HTML that the application trusts in the place of each block, and text in the place of each merge tag.
+     * Puts HTML that the application trusts in the place of each block, and the value of each merge tag in its own.
      *
      * @param  Closure(CustomBlock): string  $render
-     * @param  Closure(string): (string|null)  $value  Null leaves the tag's name.
+     * @param  Closure(string): (string|Htmlable|null)  $value  Text, or trusted HTML. Null leaves the tag's name.
      */
     public function replace(string $html, Closure $render, Closure $value): string
     {
@@ -106,16 +107,22 @@ final class ContentHtml
         foreach (self::elements($document, 'div[data-type="customBlock"], span[data-type="mergeTag"]') as $node) {
             $id = (string) $node->getAttribute('data-id');
             if ($node->localName === 'span') {
-                $node->replaceWith($value($id) ?? "{{ {$id} }}");
+                $given = $value($id) ?? "{{ {$id} }}";
+                if (is_string($given)) {
+                    $node->replaceWith($given);
 
-                continue;
+                    continue;
+                }
+                $trusted = $given->toHtml();
+            } else {
+                $block = $this->rules->block($id, json_decode((string) $node->getAttribute('data-config'), true));
+                $trusted = $block === null ? '' : $render($block);
             }
-            $block = $this->rules->block($id, json_decode((string) $node->getAttribute('data-config'), true));
-            // The block's own HTML goes in as it is, once the rest is written.
+            // Trusted HTML goes in as it is, once the rest is written.
             do {
                 $place = 'halogen'.bin2hex(random_bytes(16));
             } while (str_contains($html, $place));
-            $rendered[$place] = $block === null ? '' : $render($block);
+            $rendered[$place] = $trusted;
             $node->replaceWith($place);
         }
 

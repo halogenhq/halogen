@@ -11,7 +11,10 @@ final readonly class TextInput extends WireObject implements BuiltinComponent
 
     protected const array SPREADS = ['fieldBase'];
 
-    /** @param  list<string>|Absent  $datalist */
+    /**
+     * @param  list<string>|Absent  $datalist
+     * @param  list<MergeTag>|Absent  $mergeTags
+     */
     public function __construct(
         public FieldBase $fieldBase,
         public Autocapitalize|Absent $autocapitalize = Absent::Property,
@@ -24,6 +27,7 @@ final readonly class TextInput extends WireObject implements BuiltinComponent
         public Mask|Absent $mask = Absent::Property,
         public int|Absent $maxLength = Absent::Property,
         public float|int|Absent $maxValue = Absent::Property,
+        public array|Absent $mergeTags = Absent::Property,
         public int|Absent $minLength = Absent::Property,
         public float|int|Absent $minValue = Absent::Property,
         public bool|Absent $minorUnits = Absent::Property,

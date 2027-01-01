@@ -379,7 +379,7 @@ describe('a confirmation', function () {
         DB::table('users')->update(['password' => '']);
         actingAs($ada->refresh());
         getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423);
-        Session::put('halogen.logged_in', ['user' => "web:{$ada->id}", 'at' => now()->getTimestamp()]);
+        Session::put('halogen.logged_in.web', ['user' => "web:{$ada->id}", 'at' => now()->getTimestamp()]);
         getJson('/vault/multi-factor-authentication/app/create')->assertOk();
         travel(4)->hours();
         getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423);
@@ -707,6 +707,18 @@ it('logs who came in and who left, with the address that they came from', functi
         ['logged_in', (string) $keeper->id, [['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]],
         ['logged_out', (string) $keeper->id, []],
     ]);
+});
+
+it('logs the first wrong answer to the second step of a login', function () {
+    $ada = keeper();
+    foreach (range(1, 2) as $_) {
+        passesPassword();
+        post('/vault/multi-factor-authentication/challenge', ['code' => wrongCode($ada)])->assertSessionHasErrors('code');
+        post('/vault/multi-factor-authentication/challenge', ['recovery_code' => 'another-code'])->assertSessionHasErrors('recovery_code');
+    }
+
+    $entry = ['second_factor_failed', (string) $ada->id, [['field' => 'factor', 'old' => null, 'new' => 'app'], ['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]];
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toEqual([$entry, $entry]);
 });
 
 it('logs what a user changes of their own way in, and none of its secrets', function () {

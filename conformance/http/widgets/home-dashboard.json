@@ -1,135 +1,142 @@
 {
-    "$schema": "../case.schema.json",
-    "description": "The editor-in-chief's dashboard lists its widgets in order. The overview comes with the page: the subscribers of the last 30 days beside those of the 30 before, the comments that wait, which open their queue, and the meetups to come. Every other widget loads after the page, the charts once they show. The filters ask for two days and a section, and the dashboard keeps them.",
-    "persona": "admin",
-    "steps": [
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge"
+  "$schema": "../case.schema.json",
+  "description": "The editor-in-chief's dashboard lists its widgets in order. The overview comes with the page: the subscribers of the last 30 days beside those of the 30 before, with no range of their own, the comments that wait, which open their queue, and the meetups to come. Every other widget loads after the page, the charts once they show. The filters ask for a period and a section, and the dashboard keeps them.",
+  "persona": "admin",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge"
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": {
+          "widget:writer-fees": "$absent",
+          "widget:new-subscribers": "$absent",
+          "widget:posts-by-category": "$absent",
+          "widget:pending-comments": "$absent",
+          "widget:next-meetup": "$absent",
+          "filterErrors": {},
+          "dashboard": {
+            "title": "Dashboard",
+            "url": "/admin/forge",
+            "persistFilters": true,
+            "columns": { "default": 1, "md": 2 },
+            "widgets": [
+              {
+                "name": "audience-overview",
+                "component": "StatsOverviewWidget",
+                "eager": true,
+                "columnSpan": { "default": "full" },
+                "$etc": true
+              },
+              {
+                "name": "writer-fees",
+                "component": "StatsOverviewWidget",
+                "heading": "Writer fees this month",
+                "whenVisible": "$absent",
+                "$etc": true
+              },
+              {
+                "name": "new-subscribers",
+                "component": "ChartWidget",
+                "heading": "New subscribers",
+                "whenVisible": true,
+                "$etc": true
+              },
+              {
+                "name": "posts-by-category",
+                "component": "ChartWidget",
+                "whenVisible": true,
+                "$etc": true
+              },
+              {
+                "name": "pending-comments",
+                "component": "TableWidget",
+                "whenVisible": "$absent",
+                "pollingInterval": 30000,
+                "placeholderHeight": 320,
+                "$etc": true
+              },
+              {
+                "name": "next-meetup",
+                "component": "NextMeetup",
+                "whenVisible": "$absent",
+                "$etc": true
+              }
+            ],
+            "filters": {
+              "components": [
+                {
+                  "component": "Select",
+                  "name": "period",
+                  "options": [
+                    { "value": "week", "label": "Last 7 days" },
+                    { "value": "month", "label": "Last 30 days" },
+                    { "value": "quarter", "label": "Last 90 days" }
+                  ],
+                  "$etc": true
+                },
+                { "name": "category_id", "$etc": true }
+              ],
+              "$etc": true
             },
-            "response": {
-                "status": 200,
-                "component": "Halogen/Dashboard",
-                "props": {
-                    "widget:writer-fees": "$absent",
-                    "widget:new-subscribers": "$absent",
-                    "widget:posts-by-category": "$absent",
-                    "widget:pending-comments": "$absent",
-                    "widget:next-meetup": "$absent",
-                    "filterErrors": {},
-                    "dashboard": {
-                        "title": "Dashboard",
-                        "url": "/admin/forge",
-                        "persistFilters": true,
-                        "columns": { "default": 1, "md": 2 },
-                        "widgets": [
-                            {
-                                "name": "audience-overview",
-                                "component": "StatsOverviewWidget",
-                                "eager": true,
-                                "columnSpan": { "default": "full" },
-                                "$etc": true
-                            },
-                            {
-                                "name": "writer-fees",
-                                "component": "StatsOverviewWidget",
-                                "heading": "Writer fees this month",
-                                "whenVisible": "$absent",
-                                "$etc": true
-                            },
-                            {
-                                "name": "new-subscribers",
-                                "component": "ChartWidget",
-                                "heading": "New subscribers",
-                                "whenVisible": true,
-                                "$etc": true
-                            },
-                            {
-                                "name": "posts-by-category",
-                                "component": "ChartWidget",
-                                "whenVisible": true,
-                                "$etc": true
-                            },
-                            {
-                                "name": "pending-comments",
-                                "component": "TableWidget",
-                                "whenVisible": "$absent",
-                                "pollingInterval": 30000,
-                                "placeholderHeight": 320,
-                                "$etc": true
-                            },
-                            {
-                                "name": "next-meetup",
-                                "component": "NextMeetup",
-                                "whenVisible": "$absent",
-                                "$etc": true
-                            }
-                        ],
-                        "filters": {
-                            "components": [
-                                {
-                                    "component": "DateRangePicker",
-                                    "children": [{ "name": "from", "$etc": true }, { "name": "to", "$etc": true }],
-                                    "$etc": true
-                                },
-                                { "name": "category_id", "$etc": true }
-                            ],
-                            "$etc": true
-                        },
-                        "$etc": true
-                    },
-                    "widget:audience-overview": {
-                        "stats": [
-                            {
-                                "label": "New subscribers",
-                                "chart": [
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any",
-                                    "$any"
-                                ],
-                                "comparison": { "days": 30, "$etc": true },
-                                "$etc": true
-                            },
-                            {
-                                "label": "Pending comments",
-                                "url": "http://localhost/admin/forge/comments?tab=pending",
-                                "$etc": true
-                            },
-                            { "label": "Upcoming meetups", "$etc": true }
-                        ],
-                        "$etc": true
-                    },
-                    "$etc": true
-                }
-            }
+            "$etc": true
+          },
+          "widget:audience-overview": {
+            "stats": [
+              {
+                "label": "New subscribers",
+                "chart": [
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any",
+                  "$any"
+                ],
+                "comparison": { "days": 30, "$etc": true },
+                "range": "$absent",
+                "ranges": "$absent",
+                "$etc": true
+              },
+              {
+                "label": "Pending comments",
+                "url": "http://localhost/admin/forge/comments?tab=pending",
+                "$etc": true
+              },
+              { "label": "Upcoming meetups", "$etc": true }
+            ],
+            "$etc": true
+          },
+          "$etc": true
         }
-    ]
+      }
+    }
+  ]
 }

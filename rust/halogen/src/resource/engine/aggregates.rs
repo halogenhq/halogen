@@ -15,8 +15,8 @@ use crate::schema::{Interval, StatComparison, StatRange};
 use crate::table::TableSpec;
 use crate::trace::Trace;
 use crate::widgets::{
-    Aggregate, Function, GroupRow, Groups, Held, OTHER, PartitionValue, TrendValue, arranged, compared, last_buckets,
-    zero_for_no_sum,
+    Aggregate, Covers, Function, GroupRow, Groups, Held, OTHER, PartitionValue, TrendValue, arranged, compared,
+    last_buckets, zero_for_no_sum,
 };
 
 /// What [`ResourceReads::aggregate`](crate::macro_support::ResourceReads::aggregate) computes over the
@@ -254,9 +254,13 @@ async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) ->
             comparison: None,
         },
         NamedSplit::Recent { date, days } => {
-            let (value, comparison) = compared(aggregate, date.0, date.1, StatRange::days(days), |within| {
-                model.aggregate(matching.clone(), aggregate, Some(within))
-            })
+            let (value, comparison) = compared(
+                aggregate,
+                date.0,
+                date.1,
+                Covers::Range(StatRange::days(days)),
+                |within| model.aggregate(matching.clone(), aggregate, Some(within)),
+            )
             .await?;
             Aggregated::Figure {
                 value,

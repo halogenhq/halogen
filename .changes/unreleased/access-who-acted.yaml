@@ -1,0 +1,3 @@
+kind: Added
+body: The activity log names the admin beside the colleague that they act as, such as "Sam Rivera, by Minh Nguyen", and `Origin` has an `impersonation` kind with the admin's ID.
+time: 2027-01-01T21:06:00.000000+07:00

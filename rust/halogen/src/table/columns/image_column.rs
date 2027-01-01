@@ -413,7 +413,7 @@ pub(crate) mod tests {
         fn from(photo: Photo) -> Self {
             Self {
                 name: photo.file,
-                url: None,
+                ..Self::default()
             }
         }
     }

@@ -1,92 +1,101 @@
 {
-    "$schema": "../case.schema.json",
-    "description": "A chart's values and a table widget lead to the records behind them. Each status of the audience's pie opens the subscribers of that status, a section of the dashboard's doughnut opens its published posts, and the pending comments open the comments' list. The doughnut's values lead nowhere once the dashboard keeps some days of publication, which the posts list has no filter for.",
-    "persona": "admin",
-    "steps": [
-        {
-            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
-            "response": { "status": 200, "component": "Halogen/Resources/Index" }
-        },
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge/subscribers",
-                "inertia": true,
-                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:subscribers-by-status"] }
-            },
-            "response": {
-                "status": 200,
-                "component": "Halogen/Resources/Index",
-                "props": {
-                    "widget:subscribers-by-status": {
-                        "datasets": [
-                            {
-                                "label": "Subscribers",
-                                "data": "$any",
-                                "urls": [
-                                    "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=pending",
-                                    "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=subscribed",
-                                    "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=unsubscribed",
-                                    "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=bounced"
-                                ]
-                            }
-                        ],
-                        "$etc": true
-                    }
-                }
-            }
-        },
-        {
-            "request": { "method": "GET", "path": "/admin/forge" },
-            "response": { "status": 200, "component": "Halogen/Dashboard" }
-        },
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge",
-                "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:posts-by-category", "widget:pending-comments"] }
-            },
-            "response": {
-                "status": 200,
-                "component": "Halogen/Dashboard",
-                "props": {
-                    "widget:posts-by-category": {
-                        "datasets": [
-                            {
-                                "label": "Posts",
-                                "data": "$any",
-                                "urls": {
-                                    "$contains": [
-                                        "http://localhost/admin/forge/posts?filter%5Bpublished%5D=true&filter%5Bcategory%5D=1"
-                                    ]
-                                }
-                            }
-                        ],
-                        "$etc": true
-                    },
-                    "widget:pending-comments": { "listUrl": "http://localhost/admin/forge/comments", "$etc": true }
-                }
-            }
-        },
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge",
-                "query": { "filters[from]": "2026-10-01", "filters[to]": "2026-10-07" },
-                "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:posts-by-category"] }
-            },
-            "response": {
-                "status": 200,
-                "component": "Halogen/Dashboard",
-                "props": {
-                    "widget:posts-by-category": {
-                        "datasets": [{ "label": "Posts", "data": "$any" }],
-                        "$etc": true
-                    }
-                }
-            }
+  "$schema": "../case.schema.json",
+  "description": "A chart's values and a table widget lead to the records behind them. Each status of the audience's pie opens the subscribers of that status, a section of the dashboard's doughnut opens its published posts, and the pending comments open the comments' list. The doughnut's values lead nowhere once the dashboard keeps a period of publication, which the posts list has no filter for.",
+  "persona": "admin",
+  "steps": [
+    {
+      "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+      "response": { "status": 200, "component": "Halogen/Resources/Index" }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/subscribers",
+        "inertia": true,
+        "partial": {
+          "component": "Halogen/Resources/Index",
+          "only": ["widget:subscribers-by-status"]
         }
-    ]
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/Index",
+        "props": {
+          "widget:subscribers-by-status": {
+            "datasets": [
+              {
+                "label": "Subscribers",
+                "data": "$any",
+                "urls": [
+                  "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=pending",
+                  "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=subscribed",
+                  "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=unsubscribed",
+                  "http://localhost/admin/forge/subscribers?filter%5Bstatus%5D=bounced"
+                ]
+              }
+            ],
+            "$etc": true
+          }
+        }
+      }
+    },
+    {
+      "request": { "method": "GET", "path": "/admin/forge" },
+      "response": { "status": 200, "component": "Halogen/Dashboard" }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge",
+        "inertia": true,
+        "partial": {
+          "component": "Halogen/Dashboard",
+          "only": ["widget:posts-by-category", "widget:pending-comments"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": {
+          "widget:posts-by-category": {
+            "datasets": [
+              {
+                "label": "Posts",
+                "data": "$any",
+                "urls": {
+                  "$contains": [
+                    "http://localhost/admin/forge/posts?filter%5Bpublished%5D=true&filter%5Bcategory%5D=1"
+                  ]
+                }
+              }
+            ],
+            "$etc": true
+          },
+          "widget:pending-comments": {
+            "listUrl": "http://localhost/admin/forge/comments",
+            "$etc": true
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge",
+        "query": { "filters[period]": "week" },
+        "inertia": true,
+        "partial": { "component": "Halogen/Dashboard", "only": ["widget:posts-by-category"] }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": {
+          "widget:posts-by-category": {
+            "datasets": [{ "label": "Posts", "data": "$any" }],
+            "$etc": true
+          }
+        }
+      }
+    }
+  ]
 }

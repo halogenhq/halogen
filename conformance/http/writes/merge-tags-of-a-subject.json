@@ -1,0 +1,52 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "An issue's subject offers the reader's first name as a merge tag, which the send fills in for each reader. An editor who misspells the tag is told which one the subject doesn't take, and the tag that it offers is stored as it was typed.",
+  "persona": "editor",
+  "steps": [
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/admin/forge/issues/6",
+        "headers": { "if-match": "*" },
+        "json": {
+          "subject": "{{first_name}}, {{ name }}: the year in review",
+          "status": "draft",
+          "track_opens": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "json": {
+          "message": "$any",
+          "errors": { "subject": ["Trường tiêu đề thư không nhận thẻ trộn {{ name }}."] }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/admin/forge/issues/6",
+        "headers": { "if-match": "*" },
+        "inertia": true,
+        "from": "/admin/forge/issues/6/edit",
+        "json": {
+          "subject": "{{first_name}}, the year in review",
+          "status": "draft",
+          "track_opens": true
+        }
+      },
+      "response": { "status": 303, "redirect": "/admin/forge/issues/6/edit" }
+    },
+    {
+      "request": { "method": "GET", "path": "/admin/forge/issues/6/edit" },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/Edit",
+        "props": {
+          "record": { "id": 6, "subject": "{{first_name}}, the year in review", "$etc": true },
+          "$etc": true
+        }
+      }
+    }
+  ]
+}

@@ -1552,6 +1552,9 @@ type SelectOption struct {
 	// at the tree's root, and among the option labels of a list's items, the type of a polymorphic
 	// relationship's record, since records of two types may share a key.
 	Parent *string `json:"parent,omitzero"`
+	// Props is what the option carries for a component of the host's own, such as a file's dimensions.
+	// It marshals to JSON, for any user who finds the option to read. No renderer draws it.
+	Props any `json:"props,omitzero"`
 	// Value is the value that the field submits.
 	Value string `json:"value"`
 }
@@ -2001,6 +2004,10 @@ type TextInput struct {
 	MaxLength *int64 `json:"maxLength,omitzero"`
 	// MaxValue is the largest number a number input takes.
 	MaxValue *float64 `json:"maxValue,omitzero"`
+	// MergeTags is the merge tags that a menu beside the input inserts at the caret. The value holds a
+	// tag as the text `{{ name }}`, which the application fills, and a value with a tag that isn't
+	// listed is invalid.
+	MergeTags []MergeTag `json:"mergeTags,omitzero"`
 	// MinLength is the fewest characters the value may have.
 	MinLength *int64 `json:"minLength,omitzero"`
 	// MinValue is the smallest number a number input takes.

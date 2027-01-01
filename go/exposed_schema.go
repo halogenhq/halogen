@@ -85,7 +85,7 @@ func writeSchemaOf(inputs []bind.Input, props map[string]map[string]jsontext.Val
 			continue
 		}
 		required := creates && slices.Contains(input.RequiredOn, operation)
-		if kept.Holds(column) || input.Upload != nil || !creates && access.IsLocked(column) {
+		if kept.Holds(column) || input.Upload != nil || handsFiles(input) || !creates && access.IsLocked(column) {
 			if required {
 				requires = append(requires, column)
 			}
@@ -255,7 +255,7 @@ func itemSchema(list bind.Input, props map[string]map[string]jsontext.Value, acc
 		within := access.Items(list.Field.Column, kind.Block)
 		for _, input := range kind.Inputs {
 			column := input.Field.Column
-			if input.Upload == nil && !input.CurrentPassword && !within.IsHidden(column) {
+			if input.Upload == nil && !handsFiles(input) && !input.CurrentPassword && !within.IsHidden(column) {
 				properties[column] = fieldSchema(input, props[column], within)
 			}
 		}

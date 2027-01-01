@@ -13,6 +13,13 @@ final class Option
     /** @internal */
     public private(set) ?string $image = null;
 
+    /**
+     * @internal
+     *
+     * @var array<string, mixed>|null
+     */
+    public private(set) ?array $props = null;
+
     /** @internal */
     public private(set) bool $isDisabled = false;
 
@@ -34,6 +41,14 @@ final class Option
     public function image(string $url): self
     {
         $this->image = $url;
+
+        return $this;
+    }
+
+    /** @param array<string, mixed> $props What a component of your own takes beside the label, for any user who finds the option to read. */
+    public function props(array $props): self
+    {
+        $this->props = $props;
 
         return $this;
     }

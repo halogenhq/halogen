@@ -958,6 +958,7 @@ var inputScenes = map[string]func() resource{
 	"forms/text-input/minor-units":           inputForm(textinput.RefundFields),
 	"forms/text-input/money-from":            inputForm(textinput.RepaymentFields),
 	"forms/text-input/7":                     inputForm(textinput.RevealableFields),
+	"forms/text-input/merge-tags":            inputForm(textinput.NewsletterFields),
 }
 
 var pageScenes = map[string]pageScene{

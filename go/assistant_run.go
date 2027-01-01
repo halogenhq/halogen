@@ -1092,10 +1092,18 @@ func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (ass
 	arguments := call.Arguments
 	switch tool.name {
 	// A create's and an update's check write nothing, where the toolbox's own call would save.
-	case createRecord:
-		proposed, err = x.toolbox().proposeCreate(r, call.Arguments)
-	case updateRecord:
-		proposed, err = x.toolbox().proposeUpdate(r, call.Arguments)
+	case createRecord, updateRecord:
+		b := x.toolbox()
+		if tool.name == createRecord {
+			proposed, err = b.proposeCreate(r, call.Arguments)
+		} else {
+			proposed, err = b.proposeUpdate(r, call.Arguments)
+		}
+		outcome := AIToolOutcomeProposed
+		if err != nil {
+			outcome = outcomeOf(r, err)
+		}
+		b.tell(r, tool.name, call.Arguments, outcome, len(proposed.Records))
 	default:
 		var reply toolReply
 		reply, err = x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
@@ -1281,11 +1289,8 @@ func refusedInput(field, message string) error {
 // names, and the request that the call runs under it.
 func (x *run) callSpan(r *web.Request, call assistant.ToolCall) (*web.Request, tracing.Span) {
 	about := []any{"halogen.tool", spannedTool(call.Name)}
-	var asked struct {
-		Resource string `json:"resource"`
-	}
-	if json.Unmarshal(call.Arguments, &asked) == nil && x.panel.resourceBySlug(asked.Resource) != nil {
-		about = append(about, "halogen.resource", asked.Resource)
+	if slug := x.panel.resourceNamed(call.Arguments); slug != "" {
+		about = append(about, "halogen.resource", slug)
 	}
 	ctx, span := tracing.Start(r.Context(), "halogen.assistant.call", about...)
 

@@ -354,6 +354,52 @@ pub mod copyable {
     }
 }
 
+pub mod merge_tags {
+    //#region forms/text-input/merge-tags
+    use halogen::HasOptions;
+    use halogen::form::{Form, TextInput};
+    use serde::{Deserialize, Serialize};
+
+    /// What the shop fills in for each customer a newsletter goes to.
+    #[derive(
+        Clone, Copy, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions,
+    )]
+    #[serde(rename_all = "snake_case")]
+    pub enum CustomerTag {
+        FirstName,
+        Country,
+    }
+
+    #[derive(halogen::Input, Serialize, Deserialize)]
+    pub struct Newsletter {
+        pub subject: String,
+    }
+
+    pub fn form(form: Form<Newsletter>) -> Form<Newsletter> {
+        form.components([TextInput::new(Newsletter::subject)
+            .required()
+            .merge_tags(CustomerTag::options())])
+    }
+    //#endregion forms/text-input/merge-tags
+}
+
+pub mod fill_merge_tags {
+    use super::merge_tags::CustomerTag;
+    use crate::models::Customer;
+
+    //#region forms/text-input/fill-merge-tags
+    use halogen::rich_content::fill_merge_tags;
+
+    /// The newsletter's subject for `customer`.
+    pub fn subject(text: &str, customer: &Customer) -> String {
+        fill_merge_tags(text, |tag: CustomerTag| match tag {
+            CustomerTag::FirstName => customer.name.split(' ').next().unwrap_or_default(),
+            CustomerTag::Country => customer.country.as_str(),
+        })
+    }
+    //#endregion forms/text-input/fill-merge-tags
+}
+
 pub mod suffix_action {
     //#region forms/text-input/22
     use halogen::action::FormAction;

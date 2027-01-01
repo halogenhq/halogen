@@ -1,0 +1,3 @@
+kind: Fixed
+body: Escape takes back a drag in the crop editor of the Media library plugin and keeps the editor open.
+time: 2027-01-01T20:31:00+07:00

@@ -186,6 +186,18 @@ export function runEditors({ mount }: EditorsOptions): void {
                 expect(form.requests).toHaveLength(2);
             });
 
+            it('keeps the place of an image while the user writes on below it', async () => {
+                const release = uploads();
+                await form.field(notes, 'Look\nHere');
+                const box = (await editor()) as HTMLTextAreaElement;
+                box.setSelectionRange(5, 5);
+                await paste(box, image('shot.png'));
+                fireEvent.input(box, { target: { value: 'Look\nHere it is' } });
+                await release();
+                await waitFor(() => expect(box.value).toBe('Look\n![shot.png](tok1)\nHere it is'));
+                expect(box.selectionEnd).toBe(box.value.length);
+            });
+
             it('keeps a dropped file from the browser, and attaches nothing, without its button', async () => {
                 await form.field({ ...notes, toolbarButtons: [['bold']] }, 'Look');
                 expect(await drop(await editor(), image('shot.png'))).toBe(true);

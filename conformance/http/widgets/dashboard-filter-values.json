@@ -1,26 +1,88 @@
 {
-    "$schema": "../case.schema.json",
-    "description": "A dashboard names the filters that its query sets, a date as its day, and none without a query.",
-    "persona": "editor",
-    "steps": [
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge"
+  "$schema": "../case.schema.json",
+  "description": "A dashboard names the filters that its query sets, a date as its day and a period as its name, and none without a query. The period of the home dashboard covers its days up to today: the new subscribers, their line and their chart have one for each.",
+  "persona": "editor",
+  "steps": [
+    {
+      "request": { "method": "GET", "path": "/admin/forge" },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": { "filters": {}, "$etc": true }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/audience",
+        "query": { "filters[from]": "2026-10-01", "filters[to]": "2026-10-07" }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": { "filters": { "from": "2026-10-01", "to": "2026-10-07" }, "$etc": true }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge",
+        "query": { "filters[period]": "week" }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": {
+          "filters": { "period": "week" },
+          "filterErrors": {},
+          "widget:audience-overview": {
+            "stats": {
+              "$contains": [
+                {
+                  "label": "Người đăng ký mới",
+                  "value": "$any",
+                  "chart": ["$any", "$any", "$any", "$any", "$any", "$any", "$any"],
+                  "comparison": { "change": "$any", "days": 7 },
+                  "$etc": true
+                }
+              ]
             },
-            "response": { "status": 200, "component": "Halogen/Dashboard", "props": { "filters": {}, "$etc": true } }
-        },
-        {
-            "request": {
-                "method": "GET",
-                "path": "/admin/forge",
-                "query": { "filters[from]": "2026-10-01", "filters[to]": "2026-10-07" }
-            },
-            "response": {
-                "status": 200,
-                "component": "Halogen/Dashboard",
-                "props": { "filters": { "from": "2026-10-01", "to": "2026-10-07" }, "$etc": true }
-            }
+            "$etc": true
+          },
+          "$etc": true
         }
-    ]
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge",
+        "query": { "filters[period]": "week" },
+        "inertia": true,
+        "partial": { "component": "Halogen/Dashboard", "only": ["widget:new-subscribers"] }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": {
+          "widget:new-subscribers": {
+            "labels": ["$any", "$any", "$any", "$any", "$any", "$any", "$any"],
+            "$etc": true
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge",
+        "query": { "filters[period]": "decade" }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Dashboard",
+        "props": { "filterErrors": { "period": "$any" }, "$etc": true }
+      }
+    }
+  ]
 }
