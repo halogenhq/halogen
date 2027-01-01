@@ -184,7 +184,7 @@ describe('a record', () => {
         const grid = createPlannerGrid(target, draw, optionsOf());
         expect(card().tagName).toBe('A');
         expect(card().getAttribute('href')).toBe('/admin/visits/1/edit');
-        expect(card().getAttribute('aria-label')).toMatch(/^Checkup, Room A, Wednesday, January 6, 2027/);
+        expect(card().getAttribute('aria-label')).toBe('Checkup, 9 AM, Room A, Wednesday, January 6, 2027');
         expect(card().getAttribute('aria-describedby')).toBe('instructions');
         const go = vi.spyOn(router, 'visit').mockImplementation(() => undefined as never);
         card().click();

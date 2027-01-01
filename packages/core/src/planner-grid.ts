@@ -27,7 +27,8 @@ type GridRow = { id: string };
 
 // A record's card: a link, a button where a click opens the preview or the keyboard moves the record, or neither.
 type CardProps = {
-    words: string;
+    row: string;
+    days: string;
     color: Color | undefined;
     url: string | undefined;
     isPressed: boolean;
@@ -163,10 +164,12 @@ export function createPlannerGrid<Row extends CalendarRow>(
     }
 
     const rowOf = (key: string | number | undefined) => model.states.get(String(key));
-    const whenOf = (span: CalendarSpan) => spanWords(options.planner, span, model.zone, options.locale);
+    const laneLabel = ({ lane }: PlannerPlace) => options.lanes.find(({ key }) => key === lane)?.label ?? '';
+    const whenOf = (span: CalendarSpan, withoutTime = options.planner.withoutTime) =>
+        spanWords({ ...options.planner, withoutTime }, span, model.zone, options.locale);
     const wordsOf = (row: Row, place: PlannerPlace) => ({
         label: model.shows.titleOf(row),
-        row: options.lanes.find(({ key }) => key === place.lane)?.label ?? '',
+        row: laneLabel(place),
         when: whenOf(place),
     });
 
@@ -204,7 +207,8 @@ export function createPlannerGrid<Row extends CalendarRow>(
                         startEditable: canMove,
                         durationEditable: canResize,
                         extendedProps: {
-                            words: t('table.planner.move', wordsOf(rowOf(key)!, place)),
+                            row: laneLabel(place),
+                            days: whenOf(place, true),
                             color,
                             url,
                             isPressed: isOpened || canMove,
@@ -341,11 +345,13 @@ export function createPlannerGrid<Row extends CalendarRow>(
         );
         const line = 'sticky start-[calc(var(--ec-sidebar-width)+0.5rem)] max-w-full self-start truncate';
         card.append(element('span', `${line} font-medium`, String(title)));
-        if (!options.planner.withoutTime)
-            card.append(element('span', `${line} text-muted-foreground tabular-nums`, timeText));
+        const time = options.planner.withoutTime ? '' : timeText;
+        if (time) card.append(element('span', `${line} text-muted-foreground tabular-nums`, time));
         if (!props) return card;
         card.dataset.event = String(id);
-        card.setAttribute('aria-label', props.words);
+        // What the card shows opens its name, in the same order, for who says it to click the card.
+        const label = [title, time].filter(Boolean).join(', ');
+        card.setAttribute('aria-label', options.t('table.planner.move', { label, row: props.row, when: props.days }));
         if (props.canMove) card.setAttribute('aria-describedby', options.instructions);
         if (card instanceof HTMLAnchorElement) {
             card.href = props.url!;

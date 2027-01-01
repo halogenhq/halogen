@@ -18,6 +18,9 @@ function another(day: string): string {
 const week = (date: string) => `/admin/forge/meetups?layout=planner&planner=week&date=${date}`;
 const meetup = (page: Page) => page.getByRole('main').locator('[data-event]').filter({ hasText: TITLE });
 
+// The name of the meetup's card at a venue, which says what the card shows first.
+const at = ({ name }: { name: string }) => new RegExp(`^${TITLE}, .*[AP]M, ${name}, `);
+
 const written = (page: Page) =>
     page.waitForResponse(
         (response) => response.request().method() === 'PATCH' && response.url().endsWith('/columns/starts_at'),
@@ -58,18 +61,18 @@ test.describe('an organiser', () => {
         await expect(page.getByRole('main').getByText(VENUE.name, { exact: true })).toBeVisible();
 
         await page.goto(week(date));
-        await expect(meetup(page)).toHaveAccessibleName(new RegExp(`^${TITLE}, ${VENUE.name}, `));
+        await expect(meetup(page)).toHaveAccessibleName(at(VENUE));
         let saved = written(page);
         await drag(page, another(date), OTHER.name);
         const { value, row } = (await saved).request().postDataJSON();
         expect([value.slice(0, 10), row]).toEqual([another(date), OTHER.id]);
         await page.reload();
-        await expect(meetup(page)).toHaveAccessibleName(new RegExp(`^${TITLE}, ${OTHER.name}, `));
+        await expect(meetup(page)).toHaveAccessibleName(at(OTHER));
 
         saved = written(page);
         await drag(page, date, VENUE.name);
         expect((await saved).request().postDataJSON()).toMatchObject({ row: VENUE.id });
-        await expect(meetup(page)).toHaveAccessibleName(new RegExp(`^${TITLE}, ${VENUE.name}, `));
+        await expect(meetup(page)).toHaveAccessibleName(at(VENUE));
         await audit(page, "the meetups' planner");
     });
 
@@ -81,17 +84,21 @@ test.describe('an organiser', () => {
         await page.keyboard.press('Escape');
         await expect(meetup(page)).toBeFocused();
 
-        // The venues stand by name, the loft's last.
-        for (const [key, { name, id }] of [
-            ['ArrowUp', OTHER],
-            ['ArrowDown', VENUE],
-        ] as const) {
+        // Other scenarios add venues of their own between the two.
+        const names = page.getByRole('main').locator('.ec-row-head');
+        for (const [from, venue] of [
+            [VENUE, OTHER],
+            [OTHER, VENUE],
+        ]) {
+            const venues = (await names.allTextContents()).map((name) => name.trim());
+            const steps = venues.indexOf(venue.name) - venues.indexOf(from.name);
             const saved = written(page);
             await page.keyboard.press('Space');
-            await page.keyboard.press(key);
-            await expect(meetup(page)).toHaveAccessibleName(new RegExp(`^${TITLE}, ${name}, `));
+            for (let step = 0; step < Math.abs(steps); step++)
+                await page.keyboard.press(steps < 0 ? 'ArrowUp' : 'ArrowDown');
+            await expect(meetup(page)).toHaveAccessibleName(at(venue));
             await page.keyboard.press('Enter');
-            expect((await saved).request().postDataJSON()).toMatchObject({ row: id });
+            expect((await saved).request().postDataJSON()).toMatchObject({ row: venue.id });
             await expect(meetup(page)).toBeFocused();
         }
     });

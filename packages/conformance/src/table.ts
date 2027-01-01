@@ -1105,7 +1105,7 @@ export function runTable({ mount }: TableOptions): void {
 
             it('names each row, the records in it and the time that it is not free', async () => {
                 await planner('week');
-                const checkup = await get('link', /^Checkup, Room A, .*December 30, 2026/);
+                const checkup = await get('link', /^Checkup, .*Room A, Wednesday, December 30, 2026$/);
                 expect(link(checkup)).toMatch(/^\/admin\/posts\/1/);
                 for (const text of ['None', 'Room A', 'Room B', 'Not free: Wednesday, December 30, 2026'])
                     await find({ text });
@@ -1126,7 +1126,7 @@ export function runTable({ mount }: TableOptions): void {
 
             it('goes to the period beside it, to another view and to today', async () => {
                 await planner('week');
-                await get('group', 'December 28, 2026 – January 3, 2027');
+                await get('group', 'Dec 27, 2026 – Jan 2, 2027');
                 await click(await get('button', 'Next'));
                 expect(query()).toMatchObject({ layout: 'planner', planner: 'week', date: '2027-01-06' });
                 const views = within(await get('group', 'View'));
