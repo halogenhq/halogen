@@ -175,7 +175,7 @@ it('lets an admin see a writer\'s panel, and nobody another admin\'s', function 
     actingAs(persona(Role::Editor));
     postJson("/admin/forge/staff/{$an->id}/actions/impersonate")->assertForbidden();
     $second = User::query()->where('role', Role::Viewer)->firstOrFail();
-    $second->forceFill(['role' => Role::Admin, 'locale' => 'en'])->save();
+    $second->forceFill(['role' => Role::Admin, 'locale' => 'en', 'app_authentication_secret' => 'KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO'])->save();
 
     actingAs($admin);
     postJson("/admin/forge/staff/{$second->id}/actions/impersonate")->assertForbidden();
