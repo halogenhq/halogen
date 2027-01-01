@@ -659,7 +659,6 @@
     "imports.file.too_large_unpacked": "The file is larger than :max MB once opened. Split it.",
     "imports.file.too_many_rows": "The file has over :max rows. Split it and import each part.",
     "imports.file.too_many_columns": "The file has over :max columns. Remove some.",
-    "imports.file.cell_too_long": "A cell in row :row is too long. Shorten it.",
     "imports.file.running": "Your last import is still running. Wait for it to finish.",
     "imports.mapping.required": "Choose the file's column for :column",
     "imports.mapping.repeated": "The file has several \":header\" columns. Rename all but one.",
