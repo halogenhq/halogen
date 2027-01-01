@@ -453,9 +453,14 @@ pub(crate) mod actions {
         let input: Map<String, Value> = request.json()?;
         let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let related = panel.related_resources(&*manager);
-        let version = ExpectedVersion::of_request(request.headers(), &related_key);
         let input = RunInput::sent(input, Precognition::current());
         let checks = input.is_check();
+        // Validating isn't running, so a save since the page opened is no conflict yet.
+        let version = if checks {
+            ExpectedVersion::Any
+        } else {
+            ExpectedVersion::of_request(request.headers(), &related_key)
+        };
         let ran = manager
             .actions()
             .run_action(&user, &related_key, &action, input, &version, &related)

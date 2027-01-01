@@ -4,7 +4,7 @@
 
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use app::admin::resources::CommentResource;
-use app::models::{Comment, CommentStatus, Role, User};
+use app::models::{Comment, CommentStatus, Role};
 use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
 use halogen::{Color, Status};
