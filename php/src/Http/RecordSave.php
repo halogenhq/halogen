@@ -28,6 +28,9 @@ final class RecordSave implements ValidatesWhenResolved
     /** The button beside the form's own save that sent it. */
     public private(set) ?SaveButton $button = null;
 
+    /** The one that the update goes over, or null for any. */
+    public private(set) ?string $version = null;
+
     private ?StaleRecord $overtaken = null;
 
     /** @var \Halogen\Resource<Model> */
@@ -55,13 +58,14 @@ final class RecordSave implements ValidatesWhenResolved
             $this->button = array_find($this->resource->resolveForm()->saveButtons, fn (SaveButton $button): bool => $button->name === $name);
             abort_if($this->button === null, 404);
         }
+        // Validating isn't saving, so it goes over no version.
+        if ($this->record !== null && ! $this->request->isAttemptingPrecognition()) {
+            $this->version = RecordVersion::seen($this->resource, $this->record, $this->request->headers->get('If-Match'));
+        }
         try {
             $this->form->submit($this->request, $this->resource, $this->record, button: $this->button);
         } catch (ValidationException $invalid) {
-            // Validating isn't saving, so a save since the page opened is no conflict yet.
-            $this->overtaken = $this->record === null || $this->request->isAttemptingPrecognition()
-                ? null
-                : $this->writer->overtaken($this->resource, $this->record, $this->request->input('version'));
+            $this->overtaken = $this->record === null ? null : $this->writer->overtaken($this->resource, $this->record, $this->version);
             if ($this->overtaken === null) {
                 throw $invalid;
             }

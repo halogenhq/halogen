@@ -307,7 +307,7 @@ async fn a_private_collections_edit_page_saves_after_its_links_change(app: Appli
             .await
             .assert_halogen();
         let read = |path| page.prop(path).cloned().expect(path);
-        (read("record.scans.0.url"), read("record.version"))
+        (read("record.scans.0.url"), read("record.$version"))
     };
 
     let (link, version) = opened().await;
@@ -320,7 +320,9 @@ async fn a_private_collections_edit_page_saves_after_its_links_change(app: Appli
     panel
         .update::<MeetupResource>(
             meetup.id,
-            FormData::new().set(Meetup::title, "Go meetup").version(version),
+            FormData::new()
+                .set(Meetup::title, "Go meetup")
+                .version(version.as_str().expect("the record's version")),
         )
         .acting_as(&ada())
         .from(&edit)

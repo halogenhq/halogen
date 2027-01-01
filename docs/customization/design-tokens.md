@@ -17,7 +17,13 @@ A CSS hook is an attribute on one part of the panel, such as `data-halogen-card`
 
 This page lists all of them. You may use both in a [theme](themes.md), and the tokens in your [own components](custom-components.md). To change only a color or a font, use [the methods of the panel](../panels/appearance.md) instead.
 
-The tokens have the same names as those of [shadcn/ui](https://ui.shadcn.com/docs/theming), so you may use a palette made for it. Halogen adds a few more, such as `--success` and `--warning`.
+The tokens have the same names as those of [shadcn/ui](https://ui.shadcn.com/docs/theming), so a palette made for it changes the panel too. Delete a few of its lines first:
+
+- `--primary`, `--primary-foreground`, `--ring` and `--chart-1`. Set the main color with [the `colors` method](../panels/appearance.md#colors) instead, which also makes the shade for text.
+- `--destructive`, unless it's readable as text. Halogen uses it for error messages and for the background of a button.
+- `--font-sans`, `--font-mono` and `--font-serif`, unless your application [loads those fonts](../panels/appearance.md#changing-the-fonts).
+
+Halogen adds a few tokens that such a palette doesn't have, such as `--success` and `--warning`. [Check the contrast](#checking-the-contrast) after you paste it, in both modes.
 
 ## Changing a token
 
@@ -191,17 +197,19 @@ The [density of the panel](../panels/appearance.md#changing-the-spacing) sets it
 | Comfortable | `0.25rem` | 2rem high |
 | Compact | `0.21875rem` | 1.75rem high |
 
-To change the value for one density only, select its attribute:
+To change the value of a compact panel only, select the attribute on its layout:
 
 ```css {title="public/brand/theme.css"}
 @media (pointer: fine) {
-    [data-halogen-density='compact'] {
+    [data-halogen-layout][data-halogen-density='compact'] {
         --spacing: 0.2rem;
     }
 }
 ```
 
 On a device that is mainly used with a finger, such as a phone, a compact panel keeps the comfortable spacing, and buttons and fields are 2.75rem high. Keep the `@media` rule above, so that your value doesn't make them harder to press there.
+
+A table has the attribute too, with [a density of its own](../tables/layout.md#styling-the-rows), which is compact by default. To change the rows of every compact table as well, select `[data-halogen-density='compact']` alone. On the pages for guests, such as the login page, the attribute is beside `data-halogen-auth-page`.
 
 You may also give one area of a page its own density, by adding the attribute to an element of yours:
 
@@ -243,6 +251,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 | `data-halogen-layout` | Everything around the page | | |
 | `data-halogen-density` | An area with its own density | `comfortable` or `compact` | |
 | `data-halogen-sidebar` | The sidebar | | `expanded`, `collapsed` |
+| `data-halogen-brand-logo` | One of the two logos, in a panel that has [a second one for dark mode](../panels/appearance.md#setting-the-name-and-logo) | `light` or `dark` | |
 | `data-halogen-topbar` | The bar at the top | | |
 | `data-halogen-environment` | The mark of the environment | `line` or `badge` | |
 | `data-halogen-navigation` | The links in the sidebar or the top bar | | |

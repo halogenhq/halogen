@@ -84,11 +84,16 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
     if let Some(limit) = ended_after {
         props.insert("idleTimeout", limit);
     }
+    let has_expired = idle::has_expired(&session);
+    if has_expired {
+        props.insert("hasExpired", true);
+    }
     let page = inertia::render(PageComponent::AuthLogin, props).without_ssr();
     // Each tab keeps a history of its own.
-    match ended_after {
-        Some(_) => page.clear_history(),
-        None => page,
+    if has_expired || ended_after.is_some() {
+        page.clear_history()
+    } else {
+        page
     }
 }
 
@@ -167,7 +172,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
     let input: Map<String, Value> = request.parse()?;
-    let write = Write::sent(WriteKind::Form, input, Precognition::current());
+    let write = Write::unversioned(WriteKind::Form, input).asking(Precognition::current());
     let (data, values) = validate(&login_form::<P>(&panel), write).await?;
     let credentials = credentials?;
     let remember = panel.auth.remembers(credentials.remember);

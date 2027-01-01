@@ -79,9 +79,10 @@ async fn a_conflict_holds_the_values_as_the_edit_page_shows_them(app: Applicatio
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let meetup = sold_out().await?;
-    let save = async |values: Value| {
+    let save = async |values: Value, version: &str| {
         app.halogen()
             .tenant(&forge)
+            .versions([(meetup.id, version)])
             .update_raw::<BoxOfficeResource>(meetup.id, values)
             .acting_as_past_challenge(&editor)
             .from(&format!("/admin/forge/box-offices/{}/edit", meetup.id))
@@ -90,7 +91,7 @@ async fn a_conflict_holds_the_values_as_the_edit_page_shows_them(app: Applicatio
             .assert_halogen()
     };
 
-    let conflict = save(json!({ "title": "Mine", "price": 150, "reserved_seats": 0, "version": "stale" })).await;
+    let conflict = save(json!({ "title": "Mine", "price": 150, "reserved_seats": 0 }), "stale").await;
     let flash = serde_json::to_value(&conflict.page().flash)?;
     let (theirs, version) = (&flash["conflict"]["theirs"], &flash["conflict"]["version"]);
     assert_eq!(
@@ -102,8 +103,7 @@ async fn a_conflict_holds_the_values_as_the_edit_page_shows_them(app: Applicatio
     // The form takes their price for the one that the user didn't change, and sends it back.
     let mut merged = theirs.clone();
     merged["title"] = json!("Mine");
-    merged["version"] = version.clone();
-    save(merged).await;
+    save(merged, version.as_str().expect("the record's version")).await;
     let saved = Meetup::find_or_fail(meetup.id).await?;
     assert_eq!((saved.title.as_str(), saved.price), ("Mine", Some(150_000)));
     assert_eq!(saved.keywords.as_deref(), Some("rust, hanoi"));

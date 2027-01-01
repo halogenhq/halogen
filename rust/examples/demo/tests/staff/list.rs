@@ -301,6 +301,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     assert_eq!(
         attributes(edit.prop("record")),
         [
+            "$version",
             "avatar",
             "bio",
             "categories",
@@ -309,8 +310,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
             "multi_factor_authentication",
             "name",
             "role",
-            "timezone",
-            "version"
+            "timezone"
         ],
         "the form's fields and entries, without the passwords, and the record's version"
     );

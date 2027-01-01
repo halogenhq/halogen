@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Network;
 
+use GuzzleHttp\Psr7\Uri;
 use Illuminate\Http\Client\ConnectionException;
+use InvalidArgumentException;
+use Psr\Http\Message\UriInterface;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\IpUtils;
 
@@ -35,11 +38,12 @@ final readonly class PublicNetwork
      */
     public function check(string $url, array $allowedHosts = []): void
     {
-        $host = $this->hostOf($url, $allowedHosts);
+        $uri = self::parse($url);
+        $host = self::hostOf($uri, $allowedHosts);
         if (self::isAddress($host) && ! self::isAllowed($host, $allowedHosts) && self::isSpecial($host)) {
             throw new AddressRefused(AddressProblem::NotPublic, "`{$url}` isn't a public address");
         }
-        if (parse_url($url, PHP_URL_USER) !== null || parse_url($url, PHP_URL_PASS) !== null) {
+        if ($uri->getUserInfo() !== '') {
             throw new AddressRefused(AddressProblem::UserInfo, 'The address holds a user name or a password');
         }
     }
@@ -56,15 +60,17 @@ final readonly class PublicNetwork
      */
     public function options(string $url, array $allowedHosts = []): array
     {
-        $host = $this->hostOf($url, $allowedHosts);
-        $options = ['allow_redirects' => false, 'proxy' => ''];
+        $uri = self::parse($url);
+        $host = self::hostOf($uri, $allowedHosts);
+        $options = ['allow_redirects' => false, 'proxy' => '', ...(self::isInternational($uri->getHost()) ? ['idn_conversion' => true] : [])];
         if (self::isAllowed($host, $allowedHosts)) {
             return $options;
         }
         if (! $this->dns->isPinned()) {
             throw new RuntimeException('Halogen has curl connect to the address that it checked: install the PHP extension ext-curl.');
         }
-        $addresses = self::isAddress($host) ? [$host] : $this->dns->addresses($host);
+        $name = rtrim($host, '.');
+        $addresses = self::isAddress($host) ? [$host] : $this->dns->addresses($name);
         if ($addresses === []) {
             throw new ConnectionException("No address of [{$host}] was found.");
         }
@@ -75,35 +81,54 @@ final readonly class PublicNetwork
         if (self::isAddress($host)) {
             return $options;
         }
-        $port = parse_url($url, PHP_URL_PORT) ?? 443;
+        $port = $uri->getPort() ?? 443;
         $pinned = implode(',', array_map(fn (string $address): string => str_contains($address, ':') ? "[{$address}]" : $address, $addresses));
 
-        // A second lookup could answer with another address.
-        return [...$options, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$pinned}"]]];
+        // A second lookup could answer with another address. Some versions of curl look a name up without its last dot.
+        return [...$options, 'curl' => [CURLOPT_RESOLVE => array_map(fn (string $name): string => "{$name}:{$port}:{$pinned}", array_values(array_unique([$host, $name])))]];
     }
 
-    /** @internal Whether curl looks up the name as it is written: it decodes any other, and reads a number as an address. */
-    public static function isName(string $host): bool
+    // As the HTTP client reads the URL.
+    private static function parse(string $url): UriInterface
     {
-        return strlen($host) <= 253 && preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/iD', $host) === 1;
-    }
-
-    /** @param list<string> $allowedHosts */
-    private function hostOf(string $url, array $allowedHosts): string
-    {
-        $parts = parse_url($url);
-        $host = trim($parts['host'] ?? '', '[]');
-        if (! self::isAddress($host) && ! self::isName($host)) {
-            throw preg_match('/(?:^|\.)(?:\d+|0x[0-9a-f]*)\.?$/iD', $host) === 1
-                ? new AddressRefused(AddressProblem::NotPublic, "`{$url}` writes its host as a number")
-                : new AddressRefused(AddressProblem::NotUrl, "`{$url}` isn't a URL with a plain host name");
+        try {
+            return new Uri($url);
+        } catch (InvalidArgumentException) {
+            throw new AddressRefused(AddressProblem::NotUrl, "`{$url}` isn't a URL");
         }
-        $scheme = strtolower($parts['scheme'] ?? '');
-        if ($scheme !== 'https' && ! ($scheme === 'http' && self::isAllowed($host, $allowedHosts))) {
-            throw new AddressRefused(AddressProblem::NotHttps, "`{$url}` isn't an HTTPS URL");
+    }
+
+    /**
+     * The host in the form that curl looks up, where an international name is in ASCII.
+     *
+     * @param  list<string>  $allowedHosts
+     */
+    private static function hostOf(UriInterface $uri, array $allowedHosts): string
+    {
+        $host = trim($uri->getHost(), '[]');
+        if (self::isInternational($host)) {
+            // The conversion that `idn_conversion` has the HTTP client make.
+            $host = (string) idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
+        }
+        if (! self::isAddress($host)) {
+            if (preg_match('/(?:^|\.)(?:\d+|0x[0-9a-f]*)\.?$/iD', $host) === 1) {
+                throw new AddressRefused(AddressProblem::NotPublic, "`{$uri}` writes its host as a number");
+            }
+            // curl decodes any other name, and pins none that starts with a hyphen.
+            if (strlen($host) > 254 || preg_match('/^[a-z0-9_][a-z0-9_-]*(?:\.[a-z0-9_][a-z0-9_-]*)*\.?$/iD', $host) !== 1) {
+                throw new AddressRefused(AddressProblem::NotUrl, "`{$uri}` isn't a URL with a host name");
+            }
+        }
+        if ($uri->getScheme() !== 'https' && ! ($uri->getScheme() === 'http' && self::isAllowed($host, $allowedHosts))) {
+            throw new AddressRefused(AddressProblem::NotHttps, "`{$uri}` isn't an HTTPS URL");
         }
 
         return $host;
+    }
+
+    private static function isInternational(string $host): bool
+    {
+        return preg_match('/[\x80-\xff]/', $host) === 1;
     }
 
     /** @param list<string> $allowedHosts */

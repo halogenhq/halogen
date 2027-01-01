@@ -410,13 +410,14 @@ async fn prune_panel(
             }
         }
     }
+    let at = if files.place.is_empty() { "/" } else { &files.place };
     for part in &files.added {
         match (part.run)().await {
-            Ok(deleted) => console.success(format!("Deleted {deleted} {}.", part.name)),
+            Ok(deleted) => console.success(format!("Deleted {deleted} {} of the panel at `{at}`.", part.name)),
             Err(error) => {
                 laravel::report(error);
                 console.error(format!(
-                    "The {} couldn't be deleted, as the error log reports.",
+                    "The {} of the panel at `{at}` couldn't be deleted, as the error log reports.",
                     part.name
                 ));
                 failed = true;

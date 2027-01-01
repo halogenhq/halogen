@@ -79,7 +79,7 @@ func TestAnIndexOverEveryTitleTellsNothingOfTheAnvilsTag(t *testing.T) {
 	for _, send := range []func(*webtest.Client) *webtest.Response{
 		func(browser *webtest.Client) *webtest.Response { return browser.PostJSON(list, theirs) },
 		func(browser *webtest.Client) *webtest.Response {
-			return browser.PatchJSON(list+"/"+strconv.FormatInt(own.ID, 10), theirs)
+			return browser.WithHeader("If-Match", "*").PatchJSON(list+"/"+strconv.FormatInt(own.ID, 10), theirs)
 		},
 	} {
 		send(editor.From(list).WithoutRedirects()).AssertFound()

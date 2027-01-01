@@ -8,11 +8,23 @@
             "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
         },
         {
-            "request": { "method": "PATCH", "path": "/admin/forge/posts/1/columns/category_id", "from": "/admin/forge/posts", "headers": { "Accept": "application/json" }, "json": { "value": null } },
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/1/columns/category_id",
+                "from": "/admin/forge/posts",
+                "headers": { "if-match": "*", "Accept": "application/json" },
+                "json": { "value": null }
+            },
             "response": { "status": 422, "json": { "errors": { "subcategory_id": "$any", "$etc": true }, "$etc": true } }
         },
         {
-            "request": { "method": "PATCH", "path": "/admin/forge/posts/9/columns/category_id", "from": "/admin/forge/posts", "headers": { "Accept": "application/json" }, "json": { "value": null } },
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/9/columns/category_id",
+                "from": "/admin/forge/posts",
+                "headers": { "if-match": "*", "Accept": "application/json" },
+                "json": { "value": null }
+            },
             "response": { "status": 302, "redirect": "/admin/forge/posts" }
         },
         {

@@ -167,6 +167,7 @@ fn is_special_use_v6(ip: Ipv6Addr) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use laravel::Application;
     use laravel::http::client::Client;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
@@ -220,12 +221,15 @@ mod tests {
 
     #[test]
     fn an_address_that_a_user_typed_is_checked() {
-        let allowed = ["erp.internal".to_owned(), "10.0.0.5".to_owned()];
+        let allowed = ["erp.internal", "10.0.0.5", "erp_api"].map(str::to_owned);
         for (url, checked) in [
             ("https://shop.example/hooks", Ok(())),
             ("https://1.1.1.1:8443/hooks", Ok(())),
             ("http://ERP.internal:8080/hooks", Ok(())),
             ("http://10.0.0.5/hooks", Ok(())),
+            ("http://erp_api/hooks", Ok(())),
+            ("https://münchen.example/hooks", Ok(())),
+            ("https://shop.example./hooks", Ok(())),
             ("shop.example", Err(AddressError::NotUrl)),
             ("http://shop.example/hooks", Err(AddressError::NotHttps)),
             ("ftp://erp.internal/hooks", Err(AddressError::NotHttps)),
@@ -239,8 +243,14 @@ mod tests {
         }
     }
 
-    #[laravel::test]
-    async fn a_request_reaches_a_private_host_only_when_it_is_allowed() {
+    fn application() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_request_reaches_a_private_host_only_when_it_is_allowed(_app: Application) {
         let server = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let url = format!("http://localhost:{}", server.local_addr().unwrap().port());
         tokio::spawn(async move {

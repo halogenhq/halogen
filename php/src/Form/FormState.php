@@ -16,7 +16,6 @@ use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use LogicException;
@@ -57,7 +56,7 @@ final class FormState
         $values = $this->valuesOf($level);
 
         /** @var TValue|null */
-        return $field === null ? null : $this->form->read($this->resource, $field, $values[$name] ?? null, $values);
+        return $field === null ? null : $this->form->read($this->resource, $field, $this->changes->listed($level->path.$name, $values[$name] ?? null), $values);
     }
 
     /**
@@ -105,10 +104,8 @@ final class FormState
      */
     public function eachItem(Relation $relation, Closure $each): self
     {
-        foreach ($this->itemStates($relation) as [$state, $class]) {
-            /** @var Columns<TItem> $columns */
-            $columns = new Columns($class);
-            $each($state, $columns);
+        foreach ($this->itemStates($relation) as $state) {
+            $each($state, $state->recordColumns($relation));
         }
 
         return $this;
@@ -127,11 +124,94 @@ final class FormState
      */
     public function eachItemIn(Column $column, string $item, Closure $each): self
     {
-        foreach ($this->itemStates($column) as [$state, $class]) {
-            if ($class !== $item) {
-                throw new LogicException("The items of [{$column->name()}] are of ".class_basename($class).', and eachItemIn() names '.class_basename($item).'.');
+        foreach ($this->itemStates($column) as $state) {
+            $each($state, $state->inputColumns($column, $item));
+        }
+
+        return $this;
+    }
+
+    /**
+     * Adds an item at the end of a `Repeater::hasMany()`, and runs a closure on it as `eachItem()` does:
+     *
+     *     $state->addItem($order->items, fn (FormState $line, Columns $item) => $line->set($item->product_id, $product->id))
+     *
+     * It starts at its fields' defaults, as an item that the user adds does. False where the list already holds its
+     * `maxItems()`, or the user can't change it.
+     *
+     * @template TItem of Model
+     *
+     * @param  Relation<HasMany<TItem, covariant Model>>  $relation
+     * @param  (Closure(self, Columns<TItem>): mixed)|null  $fill
+     */
+    public function addItem(Relation $relation, ?Closure $fill = null): bool
+    {
+        $added = $this->added($relation);
+        if ($added !== null && $fill !== null) {
+            $fill($added, $added->recordColumns($relation));
+        }
+
+        return $added !== null;
+    }
+
+    /**
+     * As `addItem()` does, for a `Repeater::make()`, by its column and the class of its items.
+     *
+     * @template TItem of Input
+     *
+     * @param  Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  class-string<TItem>  $item
+     * @param  (Closure(self, Columns<TItem>): mixed)|null  $fill
+     */
+    public function addItemIn(Column $column, string $item, ?Closure $fill = null): bool
+    {
+        $added = $this->added($column);
+        if ($added !== null && $fill !== null) {
+            $fill($added, $added->inputColumns($column, $item));
+        }
+
+        return $added !== null;
+    }
+
+    /**
+     * Removes each item of a `Repeater::hasMany()` for which a closure is true, which takes what that of `eachItem()` does:
+     *
+     *     $state->removeItems($order->items, fn (FormState $line, Columns $item): bool => $line->get($item->quantity) === 0)
+     *
+     * A save checks the list's `minItems()` and what the user may delete, as for an item that they delete. A list that the
+     * user can't change keeps its items.
+     *
+     * @template TItem of Model
+     *
+     * @param  Relation<HasMany<TItem, covariant Model>>  $relation
+     * @param  Closure(self, Columns<TItem>): bool  $when
+     */
+    public function removeItems(Relation $relation, Closure $when): self
+    {
+        foreach ($this->itemStates($relation) as $index => $state) {
+            if ($when($state, $state->recordColumns($relation))) {
+                $this->remove($relation, $index);
             }
-            $each($state, new Columns($item));
+        }
+
+        return $this;
+    }
+
+    /**
+     * As `removeItems()` does, for a `Repeater::make()`, by its column and the class of its items.
+     *
+     * @template TItem of Input
+     *
+     * @param  Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  class-string<TItem>  $item
+     * @param  Closure(self, Columns<TItem>): bool  $when
+     */
+    public function removeItemsIn(Column $column, string $item, Closure $when): self
+    {
+        foreach ($this->itemStates($column) as $index => $state) {
+            if ($when($state, $state->inputColumns($column, $item))) {
+                $this->remove($column, $index);
+            }
         }
 
         return $this;
@@ -150,7 +230,7 @@ final class FormState
     {
         $level = $this->levelOf($column);
         $field = $level->fields[$column->name()] ?? null;
-        if ($field !== null && $level->isOpen && $field->isSetOn($this->operation)) {
+        if ($field !== null && $this->isOpen($level, $field)) {
             $this->changes->set($level->path.$column->name(), $this->form->shown($this->resource, $field, $value));
         }
 
@@ -221,10 +301,10 @@ final class FormState
     }
 
     /**
-     * Each item of a repeater as the hook of its field has it, with the class that the item's fields name their columns of.
+     * Each item of a repeater as the hook of its field has it, by what the changes name it.
      *
      * @param  Relation<*>|Column<Model|Input, mixed>  $list
-     * @return list<array{self, class-string<Model|Input>}>
+     * @return array<int|string, self>
      */
     private function itemStates(Relation|Column $list): array
     {
@@ -236,20 +316,94 @@ final class FormState
         $states = [];
         foreach ($this->itemsOf($around, $field) as $index => $item) {
             $form = $field->itemForm($item);
-            if ($form === null || ! is_array($item)) {
-                continue;
+            if ($form !== null && is_array($item)) {
+                $states[$index] = $this->itemState($around, $field, $form, $index, $item);
             }
-            $fields = array_filter($form->fields, fn (Field $field): bool => $field->showsOn($this->operation));
-            $states[] = [$this->at(new FormLevel(
-                array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields),
-                $form->around($this->valuesOf($around)) + $form->values($item),
-                $around->path.$form->path($field->name(), $index),
-                $form->class,
-                isOpen: $around->isOpen && $field->isSetOn($this->operation),
-            )), $form->class];
         }
 
         return $states;
+    }
+
+    /**
+     * @param  Repeater<*>  $list
+     * @param  array<array-key, mixed>  $item
+     */
+    private function itemState(FormLevel $around, Repeater $list, ItemForm $form, int|string $index, array $item): self
+    {
+        $fields = array_filter($form->fields, fn (Field $field): bool => $field->showsOn($this->operation));
+
+        return $this->at(new FormLevel(
+            array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields),
+            $form->around($this->valuesOf($around)) + $form->values($item),
+            $around->path.$form->path($list->name(), $index),
+            $form->class,
+            isOpen: $this->isOpen($around, $list),
+        ));
+    }
+
+    /**
+     * The columns of the record that the state is of, an item of a relation.
+     *
+     * @template TItem of Model
+     *
+     * @param  Relation<HasMany<TItem, covariant Model>>  $relation
+     * @return Columns<TItem>
+     */
+    private function recordColumns(Relation $relation): Columns
+    {
+        /** @var class-string<TItem> $class */
+        $class = $this->level->item ?? throw new LogicException("[{$relation->name()}] holds no item.");
+
+        return new Columns($class);
+    }
+
+    /**
+     * The columns of the item that the state is of, which a column holds.
+     *
+     * @template TItem of Input
+     *
+     * @param  Column<Model|Input, mixed>  $column
+     * @param  class-string<TItem>  $item
+     * @return Columns<TItem>
+     */
+    private function inputColumns(Column $column, string $item): Columns
+    {
+        if ($this->level->item !== $item) {
+            throw new LogicException("The items of [{$column->name()}] are of ".class_basename($this->level->item ?? '').', not '.class_basename($item).'.');
+        }
+
+        return new Columns($item);
+    }
+
+    /** Whether the user may change the field, and each list that holds it. */
+    private function isOpen(FormLevel $level, Field $field): bool
+    {
+        return $level->isOpen && $field->isSetOn($this->operation);
+    }
+
+    /** @param Relation<*>|Column<Model|Input, mixed> $list */
+    private function added(Relation|Column $list): ?self
+    {
+        $around = $this->levelOf($list);
+        $field = self::repeater($around, $list);
+        $held = $field === null ? [] : array_keys($this->itemsOf($around, $field));
+        if ($field === null || ! $this->isOpen($around, $field) || ! $field->takesItemAfter(count($held))) {
+            return null;
+        }
+        $start = $field->startingItem($this->operation);
+        $index = $this->changes->add($around->path.$field->name(), $held, $start);
+
+        return $this->itemState($around, $field, $field->itemForms()[0], $index, $start);
+    }
+
+    /** @param Relation<*>|Column<Model|Input, mixed> $list */
+    private function remove(Relation|Column $list, int|string $index): void
+    {
+        $around = $this->levelOf($list);
+        $field = self::repeater($around, $list);
+        if ($field !== null && $this->isOpen($around, $field)) {
+            $this->changes->remove($around->path.$field->name(), array_keys($this->itemsOf($around, $field)), $index);
+        }
     }
 
     /**
@@ -288,14 +442,6 @@ final class FormState
     /** @return array<string, mixed> The browser's values under what the hooks set. */
     private function valuesOf(FormLevel $level): array
     {
-        $values = $level->values;
-        foreach ($this->changes->values as $path => $value) {
-            if (str_starts_with($path, $level->path)) {
-                Arr::set($values, substr($path, strlen($level->path)), $value);
-            }
-        }
-
-        /** @var array<string, mixed> */
-        return $values;
+        return $this->changes->over($level->values, $level->path);
     }
 }

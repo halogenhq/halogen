@@ -334,6 +334,14 @@ impl Crate {
         self.structs.get(name)
     }
 
+    /// The resource `name` of a model.
+    pub(super) fn resource(&self, name: &str) -> Option<(&str, &Declared)> {
+        self.structs
+            .get_key_value(name)
+            .filter(|(_, declared)| declared.argument("model").is_some())
+            .map(|(name, declared)| (name.as_str(), declared))
+    }
+
     /// The module that exports the crate's `User`.
     pub(super) fn user_module(&self) -> &str {
         self.find("User").map_or("crate::models", |user| user.module.as_str())
@@ -389,9 +397,16 @@ impl Crate {
 
     /// The resource of `model` that a file under `directory` declares, with its name.
     pub(super) fn resource_under(&self, directory: &str, model: &str) -> Option<(&str, &Declared)> {
+        self.resources_under(directory, model).next()
+    }
+
+    /// The resources of `model` in `directory`.
+    pub(super) fn resources_under(&self, directory: &str, model: &str) -> impl Iterator<Item = (&str, &Declared)> {
         self.structs
             .iter()
-            .find(|(_, declared)| declared.file.starts_with(directory) && declared.argument("model") == Some(model))
+            .filter(move |(_, declared)| {
+                declared.file.starts_with(directory) && declared.argument("model") == Some(model)
+            })
             .map(|(name, declared)| (name.as_str(), declared))
     }
 }

@@ -23,6 +23,9 @@ pub struct AuthLoginProps {
     /// Only until the next login.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_timeout: Option<u64>,
+    /// Whether the user's login reached the panel's limit on how long one lasts. Only until the next login.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub has_expired: bool,
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
     #[serde(
         default,
@@ -262,13 +265,19 @@ pub struct PasswordConfirmationStatus {
     pub confirmed: bool,
 }
 
-/// How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an
-/// `idleTimeout`. Asking isn't an activity.
+/// How long the user stays logged in, from `GET {path}/idle` on a panel with an `idleTimeout` or a
+/// `loginSecondsLeft`. Asking isn't an activity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct IdleStatus {
-    /// The whole seconds until the limit.
-    pub seconds_left: u64,
+    /// The whole seconds until the login ends if the user does nothing. Absent on a panel without an
+    /// `idleTimeout`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seconds_left: Option<u64>,
+    /// The whole seconds until the login ends, whatever the user does. Absent on a panel without such a
+    /// limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_seconds_left: Option<u64>,
 }
 
 /// A provider of a multi-factor challenge, as the page offers it.

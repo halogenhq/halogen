@@ -7,7 +7,7 @@ import type { Translator } from './i18n';
 export { changeOptionLabel, changeParts, type ChangeParts, heldItems, type ItemChange } from './activity-items';
 export { valueText } from './field-text';
 
-// With the client that acted as them: "Minh Nguyen via Claude".
+// With who or what acted as them: "Minh Nguyen via Claude", "Sam Rivera, by Minh Nguyen".
 export function actorName(entry: ActivityEntry, t: Translator): string {
     const name = entry.actor?.name ?? t('activity.system');
     switch (entry.origin?.kind) {
@@ -17,6 +17,10 @@ export function actorName(entry: ActivityEntry, t: Translator): string {
             return t('activity.via_api', { name });
         case 'assistant':
             return t('activity.via_assistant', { name });
+        case 'impersonation':
+            return entry.origin.impersonator
+                ? t('activity.by', { name, impersonator: entry.origin.impersonator })
+                : t('activity.by_someone_else', { name });
         default:
             return name;
     }

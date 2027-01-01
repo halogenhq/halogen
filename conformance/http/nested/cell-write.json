@@ -11,6 +11,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/agenda-items/19/columns/confirmed",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/6/agenda-items",
                 "json": { "value": true }

@@ -166,7 +166,9 @@ func (m *makePageCommand) Run(ctx context.Context, c *console.Console) error {
 	if setter == "" {
 		setter = "Pages"
 	}
-	c.Infof("List it with `.%s(%sPage())` on the panel.", setter, name)
+	if err := (line{method: setter, item: name + "Page()", isSingle: setter != "Pages"}).addToPanel(c, base, m.dir); err != nil {
+		return err
+	}
 	if tenant {
 		c.Warnf("The page reads `models.%[1]s`'s Name and Slug, its `users` relation, and `policies.Create%[1]s` and `policies.Update%[1]s`: adjust it to the tenant model's own.", data["Tenant"])
 	}
@@ -216,11 +218,12 @@ func (m *makePageCommand) makeCustom(ctx context.Context, c *console.Console, ba
 		return err
 	}
 	c.Successf("Created `%s`.", component)
-	load, err := target.register(c, base, registration{name: name, tag: tag, file: component, page: true})
-	if err != nil {
+	if err := (line{method: "CustomPages", item: "halogen.NewCustomPage(" + name + "Page{})"}).addToPanel(c, base, m.dir); err != nil {
 		return err
 	}
-	c.Infof("List it with `.CustomPages(halogen.NewCustomPage(%sPage{}))` on the panel, and load the module with `%s`.", name, load)
+	if err := target.register(c, base, m.dir, registration{name: name, tag: tag, file: component, page: true}); err != nil {
+		return err
+	}
 	c.Warnf("Describe `%sProps` in %s, from which `%s` generates its TypeScript.", name, filepath.ToSlash(schema), target.typesCommand())
 
 	return nil

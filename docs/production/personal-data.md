@@ -57,7 +57,7 @@ Three more places aren't in these tables:
 
 | Table | The person is in |
 |---|---|
-| :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] | `user_id` for who did it. `record_key`, `record_title` and `changes` for whom it is about. |
+| :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] | `user_id` for who did it, and `origin` for who [acted as them](../users/impersonation.md). `record_key`, `record_title` and `changes` for whom it is about. |
 | `halogen_conversations` | `user_id` |
 | `halogen_conversation_messages` | The conversation of `conversation_id` |
 | `halogen_conversation_tokens`, `halogen_screens`, `saved_views`, `dashboard_layouts` | `user_id` |
@@ -215,6 +215,8 @@ WHERE (resource = 'users' AND record_key = '7')
 :::
 
 The second condition may find another record with the same number, so read `changes` before you delete an entry by its `id`.
+
+If the user [acted as colleagues](../users/impersonation.md), the `origin` of those entries holds their ID as `impersonator`. The panel then shows "by another user" in place of their name.
 
 ### Cleaning up after every user who leaves
 

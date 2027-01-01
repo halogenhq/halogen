@@ -205,7 +205,7 @@ type recordOutput struct {
 	Title      string                `json:"title"`
 	URL        *string               `json:"url"`
 	Attributes schema.ResourceRecord `json:"attributes"`
-	Version    *schema.RecordVersion `json:"version"`
+	Version    *schema.StoredVersion `json:"version"`
 	Related    []RelatedRecord       `json:"related"`
 }
 
@@ -359,7 +359,7 @@ type savedOutput struct {
 	// null for a record that keeps none.
 	URL     *string               `json:"url"`
 	Saved   bool                  `json:"saved"`
-	Version *schema.RecordVersion `json:"version"`
+	Version *schema.StoredVersion `json:"version"`
 }
 
 func (e exposed) saved(ctx context.Context, about, slug string, record any) (toolReply, error) {

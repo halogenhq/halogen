@@ -69,6 +69,8 @@ type treeMove struct {
 	Key    string  `json:"key"`
 	Parent *string `json:"parent"`
 	Before *string `json:"before"`
+	// The version at which another parent takes the record.
+	Version string `json:"version"`
 }
 
 // move puts one record of the tree under another, or under none, before one of those there or after them all. It writes
@@ -78,17 +80,8 @@ func (r *resource) move(req *web.Request, trace trace, tree *bind.Tree) (bool, e
 	if err := req.ValidateInto(&input, validate.Worded(rule.Field(&input.Key, rule.Required), rule.Field(&input.Parent, rule.Present), rule.Field(&input.Before, rule.Present))...); err != nil {
 		return false, err
 	}
-	// The validator takes no JSON as it is, which a version, a text or a number, is read from.
-	sent, err := validate.Values(req)
-	if err != nil {
-		return false, err
-	}
-	version, _, err := versionIn(sent)
-	if err != nil {
-		return false, err
-	}
 	changed := false
-	err = db.TransactionWithAttempts(req, 3, func(ctx context.Context) error {
+	err := db.TransactionWithAttempts(req, 3, func(ctx context.Context) error {
 		changed = false
 		record, err := r.lockedPlace(ctx, input.Key)
 		if err != nil {
@@ -113,7 +106,7 @@ func (r *resource) move(req *web.Request, trace trace, tree *bind.Tree) (bool, e
 			changed = true
 			return nil
 		}
-		moved, err := r.moveUnder(req.WithContext(ctx), trace, tree, record, parent, version)
+		moved, err := r.moveUnder(req.WithContext(ctx), trace, tree, record, parent, input.Version)
 		if err != nil {
 			return err
 		}
@@ -236,7 +229,7 @@ func (r *resource) lastPlace(ctx context.Context, above any) (reflect.Value, err
 
 // moveUnder writes record's parent as a cell of the list writes, through the form's field and with the policy's Update, or
 // reports false for a parent that the tree doesn't take.
-func (r *resource) moveUnder(req *web.Request, trace trace, tree *bind.Tree, record, parent any, version string) (bool, error) {
+func (r *resource) moveUnder(req *web.Request, trace trace, tree *bind.Tree, record, parent any, named string) (bool, error) {
 	var above any
 	if parent != nil {
 		above = tree.KeyOf(parent)
@@ -258,6 +251,10 @@ func (r *resource) moveUnder(req *web.Request, trace trace, tree *bind.Tree, rec
 	}
 	if access.IsLocked(tree.Parent.Column) {
 		return false, web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+	version, err := r.expected(named, record)
+	if err != nil {
+		return false, err
 	}
 	value, err := json.Marshal(above)
 	if err != nil {

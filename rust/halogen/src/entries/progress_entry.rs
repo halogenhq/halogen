@@ -222,11 +222,11 @@ mod tests {
         let record = ErasedRecord::new("meetups", &MEETUP);
         let shown = |is_staff| {
             let access = ready(form.spec.access(&Reader { is_staff })).unwrap();
-            let mut shown = form
+            let attributes = attributes();
+            let states = form
                 .spec
-                .entry_states(Operation::Edit, &record, &attributes(), &access)
-                .unwrap()
-                .values;
+                .entry_states(Operation::Edit, &record, &attributes, &access, true);
+            let mut shown = ready(states).unwrap().values;
             access.unseen().leave_out_of(&mut shown);
             shown[MAX_VALUES].clone()
         };

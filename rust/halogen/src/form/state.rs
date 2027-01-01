@@ -1,4 +1,5 @@
 use std::any::{Any, type_name};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
@@ -7,6 +8,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::fields::repeater::Items;
 use super::{
     Field, FieldAccess, FormSpec, FormValue, IntoInput, ItemList, Operation, fields_of_page, item_form_fields,
     relation_name,
@@ -30,15 +32,35 @@ pub struct FormState<M> {
     operation: Operation,
     values: Map<String, Value>,
     patch: FormStatePatch,
+    lists: Lists,
     model: PhantomData<fn() -> M>,
 }
 
+// Those of the repeaters that the user sees in a form, by name.
+type Lists = Arc<BTreeMap<&'static str, List>>;
+
+#[derive(Debug)]
+struct List {
+    // The values that an added item starts with.
+    start: Map<String, Value>,
+    // Whether the user may not change the list.
+    is_locked: bool,
+    max: Option<usize>,
+    lists: Lists,
+}
+
 impl<M> FormState<M> {
-    pub(crate) fn new(operation: Operation, values: Map<String, Value>) -> Self {
+    // One whose lists take no item.
+    pub(crate) fn empty() -> Self {
+        Self::new(Operation::Create, Map::new(), Lists::default())
+    }
+
+    fn new(operation: Operation, values: Map<String, Value>, lists: Lists) -> Self {
         Self {
             operation,
             values,
             patch: FormStatePatch::default(),
+            lists,
             model: PhantomData,
         }
     }
@@ -73,8 +95,8 @@ impl<M> FormState<M> {
     /// )
     /// ```
     ///
-    /// They are copies: [`items_mut`](Self::items_mut) sets their fields. Empty where the user may
-    /// not see the repeater.
+    /// They are copies: [`items_mut`](Self::items_mut) changes them. Empty where the user may not see
+    /// the repeater.
     pub fn items<L, By>(&self, list: L) -> Vec<FormState<L::Item>>
     where
         L: ItemsIn<M, By>,
@@ -82,8 +104,8 @@ impl<M> FormState<M> {
         self.placed_items(list.list_name()).map(|(_, item)| item).collect()
     }
 
-    /// The [`items`](Self::items) of `list`, whose fields the hook sets, as in a repeater's hook that
-    /// numbers its lines:
+    /// The [`items`](Self::items) of `list`, whose fields the hook sets and to which it
+    /// [`add`](ItemsMut::add)s, as in a repeater's hook that numbers its lines:
     ///
     /// ```ignore
     /// Repeater::has_many(Order::lines).schema(line).after_state_updated(
@@ -103,11 +125,13 @@ impl<M> FormState<M> {
         L: ItemsIn<M, By>,
     {
         let name = list.list_name();
-        let (places, items) = self.placed_items::<L::Item>(name).unzip();
+        let (places, items) = self.placed_items(name).map(|(place, item)| (Some(place), item)).unzip();
         ItemsMut {
             items,
             places,
             name,
+            operation: self.operation,
+            list: self.lists.get(name),
             values: &mut self.values,
             patch: &mut self.patch,
         }
@@ -115,12 +139,20 @@ impl<M> FormState<M> {
 
     fn placed_items<R>(&self, name: &str) -> impl Iterator<Item = (usize, FormState<R>)> {
         let operation = self.operation;
+        let lists = self
+            .lists
+            .get(name)
+            .map(|list| Arc::clone(&list.lists))
+            .unwrap_or_default();
         let items = self.values.get(name).and_then(Value::as_array);
         items
             .into_iter()
             .flatten()
             .enumerate()
-            .filter_map(move |(place, item)| Some((place, FormState::new(operation, item.as_object()?.clone()))))
+            .filter_map(move |(place, item)| {
+                let values = item.as_object()?.clone();
+                Some((place, FormState::new(operation, values, Arc::clone(&lists))))
+            })
     }
 
     /// Sets the value of `column`'s field, of the type its field writes, as in
@@ -133,8 +165,7 @@ impl<M> FormState<M> {
         let value = <C::Value as FormValue>::encode(value.into_input());
         let name = column.name();
         // What was set of the items of a list goes with the items that it replaces.
-        self.patch.state.retain(|path, _| !is_in(path, name));
-        self.patch.fields.retain(|path, _| !is_in(path, name));
+        drop_items(&mut self.patch, name);
         self.values.insert(name.to_owned(), value.clone());
         self.patch.state.insert(name.to_owned(), value);
     }
@@ -196,6 +227,7 @@ impl<M> FormState<M> {
             operation: self.operation,
             values: self.values,
             patch: self.patch,
+            lists: self.lists,
             model: PhantomData,
         }
     }
@@ -214,6 +246,13 @@ impl<M> fmt::Debug for FormState<M> {
 // Whether `path` is that of a field in an item of the list `name`.
 fn is_in(path: &str, name: &str) -> bool {
     path.strip_prefix(name).is_some_and(|rest| rest.starts_with('.'))
+}
+
+// Leaves out what `patch` says of the items of the list `name`, as its items are other ones.
+fn drop_items(patch: &mut FormStatePatch, name: &str) {
+    patch.state.retain(|path, _| !is_in(path, name));
+    patch.fields.retain(|path, _| !is_in(path, name));
+    patch.items.retain(|path, _| path != name && !is_in(path, name));
 }
 
 /// A list that a [`Repeater`](crate::form::Repeater) repeats in a form of `M`: a has-many relation,
@@ -262,14 +301,54 @@ where
     }
 }
 
-/// The items of a list that a hook sets the fields of, which [`FormState::items_mut`] gives: a slice
-/// of their states, which the form takes back when the hook lets go of it.
+/// The items of a list as a hook changes them, which [`FormState::items_mut`] gives: a slice of their
+/// states, to which it [`add`](Self::add)s and of which it [`retain`](Self::retain)s some. The form
+/// takes them back when the hook lets go of it.
 pub struct ItemsMut<'a, R> {
     items: Vec<FormState<R>>,
-    places: Vec<usize>,
+    // Where each was in the list, or none for an added one.
+    places: Vec<Option<usize>>,
     name: &'static str,
+    operation: Operation,
+    list: Option<&'a List>,
     values: &'a mut Map<String, Value>,
     patch: &'a mut FormStatePatch,
+}
+
+impl<R> ItemsMut<'_, R> {
+    /// Adds an item at the end, which starts at its fields' defaults as one that the user adds does,
+    /// for the hook to fill:
+    ///
+    /// ```ignore
+    /// if let Some(line) = state.items_mut(Order::lines).add() {
+    ///     line.set(OrderLine::product_id, product.id);
+    /// }
+    /// ```
+    ///
+    /// `None` when the list already holds its repeater's [`max_items`](crate::form::Repeater::max_items),
+    /// or the user may not change it.
+    pub fn add(&mut self) -> Option<&mut FormState<R>> {
+        let list = self.list.filter(|list| !list.is_locked)?;
+        if list.max.is_some_and(|max| self.items.len() >= max) {
+            return None;
+        }
+        let item = FormState::new(self.operation, list.start.clone(), Arc::clone(&list.lists));
+        self.places.push(None);
+        self.items.push(item);
+        self.items.last_mut()
+    }
+
+    /// Keeps the items for which `keep` holds and removes the others, as in
+    /// `retain(|line| line.get(OrderLine::quantity) != Some(0))`. The save checks what the user may
+    /// delete and the repeater's [`min_items`](crate::form::Repeater::min_items), as it does for an
+    /// item that the user deletes. A list that the user may not change keeps its items.
+    pub fn retain(&mut self, mut keep: impl FnMut(&FormState<R>) -> bool) {
+        if self.list.is_none_or(|list| list.is_locked) {
+            return;
+        }
+        let items = self.items.drain(..).zip(self.places.drain(..));
+        (self.items, self.places) = items.filter(|(item, _)| keep(item)).unzip();
+    }
 }
 
 impl<R> Deref for ItemsMut<'_, R> {
@@ -294,22 +373,127 @@ impl<R> fmt::Debug for ItemsMut<'_, R> {
 
 impl<R> Drop for ItemsMut<'_, R> {
     fn drop(&mut self) {
-        let Some(list) = self.values.get_mut(self.name).and_then(Value::as_array_mut) else {
-            return;
+        let sent = match self.values.get_mut(self.name) {
+            Some(Value::Array(list)) => std::mem::take(list),
+            _ if self.items.is_empty() => return,
+            _ => Vec::new(),
         };
-        for (item, place) in self.items.drain(..).zip(&self.places) {
-            let patch = within(&format!("{}.{place}", self.name), item.patch);
-            self.patch.state.extend(patch.state);
-            for (path, shown) in patch.fields {
-                let field = self.patch.fields.entry(path).or_default();
-                field.options = shown.options.or(field.options.take());
-                field.hidden = shown.hidden.or(field.hidden);
-                field.required = shown.required.or(field.required);
-                field.disabled = shown.disabled.or(field.disabled);
+        let mut changed = FormStatePatch::default();
+        let mut items = self.items.drain(..).zip(self.places.drain(..)).peekable();
+        let mut from = Vec::new();
+        let mut list = Vec::new();
+        let mut put = |place, value, patch| {
+            extend(&mut changed, within(&format!("{}.{}", self.name, list.len()), patch));
+            from.push(place);
+            list.push(value);
+        };
+        let count = sent.len();
+        for (place, value) in sent.into_iter().enumerate() {
+            match items.next_if(|(_, kept)| *kept == Some(place)) {
+                Some((item, _)) => put(Some(place), Value::Object(item.values), item.patch),
+                // What is no item stays, as the save refuses it.
+                None if !value.is_object() => put(Some(place), value, FormStatePatch::default()),
+                None => {}
             }
-            list[*place] = Value::Object(item.values);
+        }
+        for (item, _) in items {
+            put(None, Value::Object(item.values), item.patch);
+        }
+        if !from.iter().copied().eq((0..count).map(Some)) {
+            changed.items.insert(self.name.to_owned(), from);
+        }
+        self.values.insert(self.name.to_owned(), Value::Array(list));
+        then(self.patch, changed, self.values);
+    }
+}
+
+// Adds to `patch` what a hook changed after it, whose paths name the items by where that one left them, and which left
+// the form with `values`.
+fn then(patch: &mut FormStatePatch, mut next: FormStatePatch, values: &Map<String, Value>) {
+    for list in next.state.keys() {
+        drop_items(patch, list);
+    }
+    let items = std::mem::take(&mut next.items);
+    // The outer lists come first, whose places the paths of the others name.
+    for (list, from) in &items {
+        place_items(patch, list, from);
+    }
+    let whole: Vec<String> = patch
+        .state
+        .keys()
+        .filter(|list| items.keys().any(|path| path == *list || is_in(path, list)))
+        .cloned()
+        .collect();
+    extend(patch, next);
+    // A list that was set whole goes whole again.
+    for list in whole {
+        drop_items(patch, &list);
+        if let Some(value) = value_at(values, &list) {
+            patch.state.insert(list, value.clone());
         }
     }
+}
+
+fn extend(patch: &mut FormStatePatch, next: FormStatePatch) {
+    patch.state.extend(next.state);
+    patch.items.extend(next.items);
+    patch.icon_nodes.extend(next.icon_nodes);
+    for (path, shown) in next.fields {
+        let field = patch.fields.entry(path).or_default();
+        field.options = shown.options.or(field.options.take());
+        field.hidden = shown.hidden.or(field.hidden);
+        field.required = shown.required.or(field.required);
+        field.disabled = shown.disabled.or(field.disabled);
+    }
+}
+
+// Names what `patch` says of the items of `list` by the places that they have after a change of them, `from` which each
+// comes.
+fn place_items(patch: &mut FormStatePatch, list: &str, from: &[Option<usize>]) {
+    let moved = |path: &str| {
+        let Some(rest) = path.strip_prefix(list).and_then(|rest| rest.strip_prefix('.')) else {
+            return Some(path.to_owned());
+        };
+        let (place, rest) = rest.split_once('.')?;
+        let place = Some(place.parse().ok()?);
+        let after = from.iter().position(|before| *before == place)?;
+        Some(format!("{list}.{after}.{rest}"))
+    };
+    patch.state = std::mem::take(&mut patch.state)
+        .into_iter()
+        .filter_map(|(path, value)| Some((moved(&path)?, value)))
+        .collect();
+    patch.fields = std::mem::take(&mut patch.fields)
+        .into_iter()
+        .filter_map(|(path, field)| Some((moved(&path)?, field)))
+        .collect();
+    patch.items = std::mem::take(&mut patch.items)
+        .into_iter()
+        .filter_map(|(path, items)| Some((moved(&path)?, items)))
+        .collect();
+    let from = match patch.items.get(list) {
+        Some(before) => from.iter().map(|place| before[(*place)?]).collect(),
+        None => from.to_vec(),
+    };
+    patch.items.insert(list.to_owned(), from);
+}
+
+fn value_at<'v>(values: &'v Map<String, Value>, path: &str) -> Option<&'v Value> {
+    match path.split_once('.') {
+        Some((name, rest)) => values.get(name)?.pointer(&pointer(rest)),
+        None => values.get(path),
+    }
+}
+
+fn value_at_mut<'v>(values: &'v mut Map<String, Value>, path: &str) -> Option<&'v mut Value> {
+    match path.split_once('.') {
+        Some((name, rest)) => values.get_mut(name)?.pointer_mut(&pointer(rest)),
+        None => values.get_mut(path),
+    }
+}
+
+fn pointer(path: &str) -> String {
+    format!("/{}", path.replace('.', "/"))
 }
 
 /// A field's [`after_state_updated`](crate::form::TextInput::after_state_updated) hook: an
@@ -356,7 +540,7 @@ impl StateHook {
                         format!("{owner} takes a `{}`, not the panel's user", type_name::<U>()),
                     )
                 })?;
-                let mut typed = std::mem::replace(state, FormState::new(Operation::Create, Map::new())).of::<M>();
+                let mut typed = std::mem::replace(state, FormState::empty()).of::<M>();
                 let updated = hook(&mut typed, user).await;
                 *state = typed.of();
                 updated
@@ -425,9 +609,7 @@ impl<'a> Reach<'a> {
         let Some((list, rest)) = path.split_once('.') else {
             return is(self, path);
         };
-        let field = fields_of_page(self.fields.iter().copied(), self.operation)
-            .into_iter()
-            .find(|field| field.name() == list);
+        let field = self.shown_fields().find(|field| field.name() == list);
         let items = field.and_then(Field::items);
         let (Some(kind), Some((_, rest))) = (items.and_then(|items| items.kinds().pop()), rest.split_once('.')) else {
             return false;
@@ -436,9 +618,66 @@ impl<'a> Reach<'a> {
         is(self, list) && Reach::new(&fields, self.access.items(list), self.operation).holds(rest, is)
     }
 
-    pub(crate) fn state(&self, input: Map<String, Value>) -> FormState<()> {
+    /// The form of `input` as a hook of `user`'s reads and changes it.
+    pub(crate) async fn state(
+        &self,
+        input: Map<String, Value>,
+        user: &(dyn Any + Send + Sync),
+    ) -> laravel::Result<FormState<()>> {
         let values = input.into_iter().filter(|(name, _)| self.is_shown(name)).collect();
-        FormState::new(self.operation, values)
+        Ok(FormState::new(self.operation, values, self.lists(user, false).await?))
+    }
+
+    fn shown_fields(&self) -> impl Iterator<Item = &'a Field> {
+        fields_of_page(self.fields.iter().copied(), self.operation)
+            .into_iter()
+            .filter(|field| self.is_shown(field.name()))
+    }
+
+    // Boxed, since an item has lists of its own.
+    fn lists<'s>(&'s self, user: &'s (dyn Any + Send + Sync), is_locked: bool) -> BoxFuture<'s, Lists> {
+        Box::pin(async move {
+            let mut lists = BTreeMap::new();
+            for field in self.shown_fields() {
+                let items = field.items();
+                let (Some(counts), Some(kind)) = (
+                    items.and_then(Items::counts),
+                    items.and_then(|items| items.kinds().pop()),
+                ) else {
+                    continue;
+                };
+                let fields: Vec<&Field> = kind.form.fields().collect();
+                let item = Reach::new(&fields, self.access.items(field.name()), self.operation);
+                let is_locked = is_locked || !self.is_settable(field.name());
+                let nested = item.lists(user, is_locked).await?;
+                let list = List {
+                    start: item.start(&nested, user).await?,
+                    is_locked,
+                    max: counts.max,
+                    lists: nested,
+                };
+                lists.insert(field.name(), list);
+            }
+            Ok(Arc::new(lists))
+        })
+    }
+
+    // What an added item starts with.
+    async fn start(&self, lists: &Lists, user: &(dyn Any + Send + Sync)) -> laravel::Result<Map<String, Value>> {
+        let mut values = Map::new();
+        for field in self.shown_fields() {
+            let value = match (lists.get(field.name()), field.items().and_then(Items::counts)) {
+                (Some(list), Some(counts)) if counts.start > 0 => {
+                    Some(vec![Value::Object(list.start.clone()); counts.start].into())
+                }
+                _ => match field.hydrated_default(user).await? {
+                    Some(value) => Some(value),
+                    None => field.default_value().cloned(),
+                },
+            };
+            values.extend(value.map(|value| (field.name().to_owned(), value)));
+        }
+        Ok(values)
     }
 
     pub(crate) fn patch(&self, state: FormState<()>) -> FormStatePatch {
@@ -480,7 +719,8 @@ pub(crate) async fn update_state(
     user: &(dyn Any + Send + Sync),
 ) -> laravel::Result<FormStatePatch> {
     access.unseen().leave_out_of(&mut input);
-    update_in(fields, access, operation, field, input, user, false).await
+    let (patch, _) = update_in(fields, access, operation, field, input, user, false).await?;
+    Ok(patch)
 }
 
 impl FormSpec {
@@ -496,6 +736,7 @@ impl FormSpec {
     }
 }
 
+// What the hooks changed, and the form's values after them.
 fn update_in<'a>(
     fields: &'a [&'a Field],
     access: &'a FieldAccess,
@@ -504,7 +745,7 @@ fn update_in<'a>(
     input: Map<String, Value>,
     user: &'a (dyn Any + Send + Sync),
     locked: bool,
-) -> BoxFuture<'a, FormStatePatch> {
+) -> BoxFuture<'a, (FormStatePatch, Map<String, Value>)> {
     Box::pin(async move {
         let reach = Reach::new(fields, access, operation);
         let shown = |name: &str| {
@@ -519,9 +760,7 @@ fn update_in<'a>(
             if locked || !reach.is_writable(field) {
                 return Err(laravel::abort(403));
             }
-            let mut state = reach.state(input);
-            hook.run(&mut state, user).await?;
-            return Ok(reach.patch(state));
+            return reach.run(hook, input, user).await;
         };
         let field = shown(list)?;
         let items = field.items().ok_or_else(|| laravel::abort(404))?;
@@ -531,7 +770,7 @@ fn update_in<'a>(
             .ok_or_else(|| laravel::abort(404))?;
         let item_fields: Vec<&Field> = item.form.fields().collect();
         let locked = locked || !reach.is_writable(list);
-        let patch = update_in(
+        let (patch, values) = update_in(
             &item_fields,
             item.access,
             operation,
@@ -541,41 +780,67 @@ fn update_in<'a>(
             locked,
         )
         .await?;
-        let mut patch = within(&item.path, patch);
+        let path = item.path;
+        let mut patch = within(&path, patch);
+        let mut input = input;
+        if let Some(item) = value_at_mut(&mut input, &path) {
+            *item = Value::Object(values);
+        }
         // The change of an item is one of its list too.
         if let Some(hook) = field.state_hook() {
-            let mut state = reach.state(with_items_set(input, &patch.state));
-            hook.run(&mut state, user).await?;
-            let of_list = reach.patch(state);
-            // A list that its hook set whole holds what the item's own set.
-            if of_list.state.contains_key(list) {
-                patch.state.retain(|path, _| !is_in(path, list));
-            }
-            patch.state.extend(of_list.state);
-            patch.fields.extend(of_list.fields);
-            patch.icon_nodes.extend(of_list.icon_nodes);
+            let (of_list, values) = reach.run(hook, input, user).await?;
+            then(&mut patch, of_list, &values);
+            input = values;
         }
-        Ok(patch)
+        Ok((patch, input))
     })
 }
 
-// `set` is by the paths of the items' fields, as `sections.1.data.title`.
-fn with_items_set(input: Map<String, Value>, set: &Map<String, Value>) -> Map<String, Value> {
-    let mut input = Value::Object(input);
-    for (path, value) in set {
-        let item = path.rsplit_once('.').and_then(|(item, name)| {
-            let values = input
-                .pointer_mut(&format!("/{}", item.replace('.', "/")))?
-                .as_object_mut()?;
-            Some((values, name))
-        });
-        if let Some((values, name)) = item {
-            values.insert(name.to_owned(), value.clone());
+impl Reach<'_> {
+    async fn run(
+        &self,
+        hook: &StateHook,
+        input: Map<String, Value>,
+        user: &(dyn Any + Send + Sync),
+    ) -> laravel::Result<(FormStatePatch, Map<String, Value>)> {
+        let mut state = self.state(input.clone(), user).await?;
+        hook.run(&mut state, user).await?;
+        let lists = Arc::clone(&state.lists);
+        let patch = self.patch(state);
+        let values = applied(input, &patch, &lists);
+        Ok((patch, values))
+    }
+}
+
+// `values` with what `patch` changed in them, as the page shows them.
+fn applied(mut values: Map<String, Value>, patch: &FormStatePatch, lists: &Lists) -> Map<String, Value> {
+    for (path, from) in &patch.items {
+        let start = list_at(lists, path).map(|list| Value::Object(list.start.clone()));
+        if let Some(items) = value_at_mut(&mut values, path) {
+            let sent = items.take();
+            let item = |place: &Option<usize>| place.map_or(start.clone(), |place| sent.get(place).cloned());
+            *items = from.iter().filter_map(item).collect();
         }
     }
-    match input {
-        Value::Object(input) => input,
-        _ => Map::new(),
+    for (path, value) in &patch.state {
+        let (item, name) = path.rsplit_once('.').unzip();
+        let item = match item {
+            Some(item) => value_at_mut(&mut values, item).and_then(Value::as_object_mut),
+            None => Some(&mut values),
+        };
+        if let Some(item) = item {
+            item.insert(name.unwrap_or(path).to_owned(), value.clone());
+        }
+    }
+    values
+}
+
+fn list_at<'l>(lists: &'l Lists, path: &str) -> Option<&'l List> {
+    let mut segments = path.splitn(3, '.');
+    let list = lists.get(segments.next()?)?;
+    match segments.nth(1) {
+        Some(rest) => list_at(&list.lists, rest),
+        None => Some(list),
     }
 }
 
@@ -590,6 +855,11 @@ fn within(path: &str, patch: FormStatePatch) -> FormStatePatch {
             .fields
             .into_iter()
             .map(|(name, field)| (format!("{path}.{name}"), field))
+            .collect(),
+        items: patch
+            .items
+            .into_iter()
+            .map(|(name, items)| (format!("{path}.{name}"), items))
             .collect(),
         ..patch
     }
@@ -1032,6 +1302,168 @@ mod tests {
         assert_eq!(
             Value::Object(patch.state),
             json!({ "speakers.0.role": "Welcome, Ada", "speakers.1.role": "Welcome, Grace" })
+        );
+    }
+
+    #[derive(Debug, Serialize, Deserialize)]
+    struct Talk {
+        title: String,
+    }
+
+    impl Talk {
+        const TITLE: InputField<Self, String> = InputField::new("title");
+    }
+
+    impl Input for Talk {}
+
+    impl FormValue for Talk {
+        type Input = Self;
+
+        fn decode(value: Value) -> Option<Self> {
+            serde_json::from_value(value).ok()
+        }
+
+        fn encode(input: Self) -> Value {
+            serde_json::to_value(input).unwrap()
+        }
+    }
+
+    impl Speaker {
+        const TALKS: InputField<Self, Json<Vec<Talk>>> = InputField::new("talks");
+    }
+
+    fn split(names: &str, mut add: impl FnMut(&str) -> bool) {
+        for name in names.split(',').map(str::trim) {
+            if !add(name) {
+                break;
+            }
+        }
+    }
+
+    // Gives each name of a row its own, and drops the rows without one.
+    async fn tidy(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<()> {
+        let typed = state.get(Post::TITLE).unwrap_or_default();
+        let mut speakers = state.items_mut(Speakers);
+        speakers.retain(|speaker| speaker.get(Speaker::NAME).is_some_and(|name| !name.is_empty()));
+        split(&typed, |name| {
+            let Some(speaker) = speakers.add() else { return false };
+            speaker.set(Speaker::NAME, name);
+            speaker.set_required(Speaker::ROLE, true);
+            speaker
+                .items_mut(Speaker::TALKS)
+                .add()
+                .is_some_and(|talk| talk.get(Talk::TITLE).as_deref() == Some("Untitled"))
+        });
+        drop(speakers);
+        let roles = state.items(Speakers).into_iter();
+        let roles: Vec<String> = roles.filter_map(|speaker| speaker.get(Speaker::ROLE)?).collect();
+        state.set(Post::BODY, roles.join(" "));
+        Ok(())
+    }
+
+    fn tidied() -> Form<Post> {
+        Form::new().components((
+            TextInput::new(Post::TITLE).after_state_updated(tidy),
+            TextInput::new(Post::BODY),
+            Repeater::new(Speakers)
+                .max_items(3)
+                .schema(|item| {
+                    item.components((
+                        TextInput::new(Speaker::NAME).after_state_updated(fill_role),
+                        TextInput::new(Speaker::ROLE).default("guest"),
+                        TextInput::new(Speaker::BIO),
+                        Repeater::new(Speaker::TALKS)
+                            .default_items(1)
+                            .schema(|talk| talk.components((TextInput::new(Talk::TITLE).default("Untitled"),))),
+                    ))
+                })
+                .after_state_updated(tidy),
+        ))
+    }
+
+    #[test]
+    fn a_hook_adds_items_up_to_the_lists_most_and_removes_some() {
+        let state = json!({
+            "title": "Ada, Grace, Linus",
+            "speakers": [{ "name": "" }, { "name": "Niklaus", "role": "host" }],
+        });
+        let patch = update(&tidied(), &FieldAccess::default(), "title", state.clone()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&patch).unwrap(),
+            json!({
+                "items": { "speakers": [1, null, null], "speakers.1.talks": [0, null], "speakers.2.talks": [0, null] },
+                "state": { "speakers.1.name": "Ada", "speakers.2.name": "Grace", "body": "host guest guest" },
+                "fields": { "speakers.1.role": { "required": true }, "speakers.2.role": { "required": true } },
+            }),
+            "an added item starts at its fields' defaults"
+        );
+
+        let locked = FieldAccess {
+            read_only: vec!["speakers"],
+            ..FieldAccess::default()
+        };
+        assert_eq!(
+            serde_json::to_value(update(&tidied(), &locked, "title", state.clone()).unwrap()).unwrap(),
+            json!({ "state": { "body": "host" } }),
+            "a list that the user may not change keeps its items"
+        );
+        let hidden = FieldAccess {
+            hidden: crate::resource::unseen::Unseen::hiding(&["speakers"]),
+            ..FieldAccess::default()
+        };
+        assert_eq!(
+            serde_json::to_value(update(&tidied(), &hidden, "title", state).unwrap()).unwrap(),
+            json!({ "state": { "body": "" } }),
+            "a list that the user may not see takes none"
+        );
+    }
+
+    #[test]
+    fn a_lists_hook_moves_what_its_items_own_set() {
+        let state = json!({ "title": "Ada", "speakers": [{ "name": "" }, { "name": "Grace" }] });
+        let patch = update(&tidied(), &FieldAccess::default(), "speakers.1.name", state.clone()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&patch).unwrap(),
+            json!({
+                "items": { "speakers": [1, null], "speakers.1.talks": [0, null] },
+                "state": {
+                    "speakers.0.role": "Grace speaks",
+                    "speakers.0.bio": "written",
+                    "speakers.1.name": "Ada",
+                    "body": "Grace speaks guest",
+                },
+                "fields": { "speakers.0.bio": { "hidden": true }, "speakers.1.role": { "required": true } },
+            }),
+        );
+        let of_removed = update(&tidied(), &FieldAccess::default(), "speakers.0.name", state).unwrap();
+        assert_eq!(
+            of_removed.state.keys().collect::<Vec<_>>(),
+            ["speakers.1.name", "body"],
+            "what it set goes with an item that the list's hook removes"
+        );
+    }
+
+    async fn replace(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<()> {
+        announce(state, &Editor).await?;
+        let mut speakers = state.items_mut(Speakers);
+        let grace = speakers.add().unwrap();
+        grace.set(Speaker::NAME, "Grace");
+        grace.set_disabled(Speaker::BIO, true);
+        Ok(())
+    }
+
+    #[test]
+    fn a_list_that_a_hook_sets_whole_goes_whole_with_the_items_that_it_adds_then() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).after_state_updated(replace),
+            Repeater::new(Speakers).schema(|item| item.components((TextInput::new(Speaker::NAME),))),
+        ));
+        let patch = update(&form, &FieldAccess::default(), "title", speakers()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&patch).unwrap(),
+            json!({
+                "state": { "speakers": [{ "name": "Ada", "role": "host", "bio": "Unpublished" }, { "name": "Grace" }] },
+            }),
         );
     }
 

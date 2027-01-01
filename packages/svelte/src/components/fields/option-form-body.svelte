@@ -1,4 +1,9 @@
 <script module lang="ts">
+    import { lazyPart } from '@/lib/lazy';
+
+    // Loaded with the first save that another overtook.
+    const ConflictDialog = lazyPart(() => import('@/components/form/conflict-dialog.svelte'), 'ConflictDialog');
+
     // Keeps the option form's errors off the fields of the page's own form.
     const ERROR_BAG = 'optionForm';
 
@@ -13,6 +18,7 @@
     import { Button } from '@/components/patterns/button';
     import { DIALOG_BODY } from '@/components/patterns/responsive-dialog';
     import SubmitButton from '@/components/submit-button.svelte';
+    import Suspense from '@/components/suspense.svelte';
     import { DialogFooter } from '@/components/ui/dialog';
     import { FieldGroup } from '@/components/ui/field';
     import { useTranslator } from '@/lib/i18n';
@@ -57,6 +63,7 @@
         draft: starting,
     }));
     const processing = useFormSelector(store, (state) => state.processing);
+    const conflicts = useFormSelector(store, (state) => state.conflicts);
     $effect(() => {
         busy = processing.current;
     });
@@ -112,4 +119,13 @@
             {t(record ? 'resources.form.save' : 'resources.form.create')}
         </SubmitButton>
     </DialogFooter>
+    {#if conflicts.current.length > 0}
+        <Suspense>
+            <ConflictDialog
+                conflicts={conflicts.current}
+                onResolve={store.resolveConflicts}
+                onDismiss={store.dismissConflicts}
+            />
+        </Suspense>
+    {/if}
 </form>

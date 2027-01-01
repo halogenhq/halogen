@@ -127,8 +127,11 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
 }
 
 impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
-    // Why the login page shows, where the panel logged the user out for doing nothing.
+    // Why the login page shows, where a limit of the panel ended the login.
     fn idle_reason(&self, page: &RootPage<'_>) -> String {
+        if page.page().props.get("hasExpired").is_some() {
+            return self.0.trans("auth.login.expired", &[]);
+        }
         let limit = page.page().props.get("idleTimeout").and_then(Value::as_u64);
         limit.map_or_else(String::new, |seconds| {
             let minutes = usize::try_from(seconds / 60).unwrap_or(usize::MAX);
@@ -224,9 +227,13 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         if member.is_some() && self.0.tenancy.domain.is_none() {
             panel = panel.with("passwordConfirmationUrl", self.0.root_url(confirmation::PATH));
         }
-        if member.is_some() {
+        if let Some(user) = &member {
             if let Some(limit) = self.0.auth.idle_timeout {
                 panel = panel.with("idleTimeout", limit);
+            }
+            if self.0.auth.login_lifetime.is_some() {
+                let status = idle::status(&self.0, request.session()?, user)?;
+                panel = panel.with("loginSecondsLeft", status.login_seconds_left);
             }
             if idle::is_counted(&self.0).await? {
                 panel = panel.with("reportsActivity", true);

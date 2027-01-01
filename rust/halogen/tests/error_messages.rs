@@ -405,7 +405,7 @@ async fn an_error_page_has_the_id_of_a_request_that_the_server_failed(app: Appli
 async fn a_queued_run_keeps_what_the_errors_author_wrote_for_the_user(_app: Application) -> laravel::Result<()> {
     let run: QueuedRun = serde_json::from_value(json!({
         "id": "run", "resource": "stock", "action": "reserve", "label": "Reserve", "owner": EDITOR.id.to_string(),
-        "kind": { "Record": { "version": null } }, "keys": ["tea"], "versions": {}, "input": {}, "chunk": 1,
+        "kind": { "Record": { "version": "Any" } }, "keys": ["tea"], "versions": {}, "input": {}, "chunk": 1,
     }))?;
     run_chunk(&EDITOR, &run, 0).await?;
     let outcomes: Value = laravel::cache::get("halogen.queued-run.run.0")

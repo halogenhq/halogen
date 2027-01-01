@@ -8,13 +8,16 @@ import {
     type Page,
     type VisitOptions,
 } from '@inertiajs/core';
+import { announce } from '@ui-sdk/core';
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component, FormAction, Operation, SaveButton } from './contract.gen';
 import { optionParent } from './form-around';
 import { isHidden } from './form-layout';
 import { createFormSession, type FormSessionOptions } from './form-session';
+import { changeField, leaveField } from './form-store';
 import { translator } from './i18n';
+import { itemKeys, listEdits } from './list-fields';
 import { endSession } from './session-ended';
 import { shownPanel } from './toast';
 import { isVisitingConfirmation } from './writes';
@@ -29,6 +32,11 @@ vi.mock('./writes', async (original) => ({
         inFlight.listeners.add(listener);
         return () => inFlight.listeners.delete(listener);
     },
+}));
+
+vi.mock('@ui-sdk/core', async (original) => ({
+    ...(await original<typeof import('@ui-sdk/core')>()),
+    announce: vi.fn(),
 }));
 
 vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
@@ -166,6 +174,8 @@ function drop(visit: Visit) {
     visit.options.onNetworkError?.(new Error('dropped'));
     visit.options.onFinish?.({} as never);
 }
+
+const ifMatchOf = (visit: Visit) => visit.options.headers?.['If-Match'];
 
 const live = { url: '/admin/meetups/form-state', action: 'create' } as const;
 const meetup = [text('venue', { live: {} }), text('capacity', { type: 'number' }), text('notes')];
@@ -309,9 +319,9 @@ describe("a changed field's error", () => {
         session.setErrors({ speakers: 'Too few', ...first, 'speakers.1.name': 'Taken' });
         session.item('speakers', 0).setValue('name', 'An');
         expect(form().errors).toEqual({ 'speakers.0.role': 'Required', 'speakers.1.name': 'Taken' });
-        session.moveItems('speakers', [1, 0]);
+        session.moveItems('speakers', [1, 0], () => {});
         expect(form().errors).toEqual({ 'speakers.1.role': 'Required', 'speakers.0.name': 'Taken' });
-        session.moveItems('speakers', [1]);
+        session.moveItems('speakers', [1], () => {});
         expect(form().errors).toEqual({ 'speakers.0.role': 'Required' });
     });
 });
@@ -411,6 +421,23 @@ describe('an entry with HTML', () => {
         expect(drawn({}, 'view')).toBe(html);
         const hidden = { hiddenOn: ['edit'] };
         expect(drawn(hidden, 'edit', entry({ html: true, ...hidden }))).toEqual(entry(hidden));
+    });
+
+    it('keeps it beside a field of its name where the server rendered it', () => {
+        const components = [text('bio'), html];
+        const shown = (rendered: Record<string, string>) =>
+            open({ components, record: { ...record, $html: rendered }, entryStatesOn: 'edit' }).form().components;
+        expect(shown({ bio: 'Ada' })).toBe(components);
+        expect(shown({ title: 'Ada' })).toEqual([text('bio'), entry()]);
+    });
+
+    it('sends what the field holds, not what the entry shows', () => {
+        const { form } = open({
+            components: [text('bio'), html],
+            record: { bio: '*Ada*', $html: { bio: '<em>Ada</em>' } },
+            entryStatesOn: 'edit',
+        });
+        expect(form().submitted).toEqual({ bio: '*Ada*' });
     });
 
     it('shows text in an item and in a related record, whatever the form holds', () => {
@@ -706,9 +733,157 @@ describe("a session's live fields", () => {
         } as Component;
         const { session, form } = open({ components: [speakers], live });
         session.updateState('speakers.0.name');
-        session.moveItems('speakers', [1, 0]);
+        session.moveItems('speakers', [1, 0], () => {});
         await asked[0].answer({ fields: { 'speakers.0.bio': { hidden: true } } });
         expect(form().patches).toEqual({ 'speakers.1.bio': { hidden: true } });
+    });
+
+    describe('whose hook adds and removes items', () => {
+        const speakers = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            children: [
+                text('name', { live: {} }),
+                text('role', { default: 'Speaker' }),
+                { component: 'Repeater', name: 'links', label: 'Links', required: false, children: [text('url')] },
+            ],
+        } as unknown as Component;
+        const record = {
+            speakers: [
+                { name: 'Ada', role: 'Host', links: [{ url: '/ada' }, { url: '/a' }] },
+                { name: '', role: '', links: [] },
+                { name: 'Grace', role: 'Host', links: [] },
+            ],
+        };
+        const show = () => {
+            const opened = open({ components: [speakers, text('notes')], record, operation: 'edit', live });
+            const keys = () => itemKeys(opened.form(), 'speakers');
+            return { ...opened, keys };
+        };
+
+        it('puts them where the answer says, and sets and patches them by their places after the change', async () => {
+            const { session, form, keys } = show();
+            const before = keys();
+            session.setErrors({ 'speakers.2.role': 'Taken' });
+            session.updateState('speakers.0.name');
+            await asked[0].answer({
+                items: { speakers: [0, 2, null], 'speakers.0.links': [1, null] },
+                state: { 'speakers.2.name': 'Linus', 'speakers.0.links.1.url': '/new' },
+                fields: { 'speakers.1.role': { disabled: true } },
+            });
+            expect(form().values.speakers).toEqual([
+                { name: 'Ada', role: 'Host', links: [{ url: '/a' }, { url: '/new' }] },
+                { name: 'Grace', role: 'Host', links: [] },
+                { name: 'Linus', role: 'Speaker', links: [] },
+            ]);
+            expect(form().patches).toEqual({ 'speakers.1.role': { disabled: true } });
+            expect(form().errors).toEqual({ 'speakers.1.role': 'Taken' });
+            expect(keys().slice(0, 2)).toEqual([before[0], before[2]]);
+            expect(new Set([...before, ...keys()]).size).toBe(4);
+            const said = vi.mocked(announce).mock.lastCall![0];
+            expect(said.split('. ')).toEqual([
+                'forms.fields.repeater.items_added',
+                'forms.fields.repeater.items_removed',
+                'forms.fields.repeater.items_added',
+                'forms.fields.repeater.items_removed',
+            ]);
+        });
+
+        it("moves another field's waiting change with its item, and drops one of an item that goes", async () => {
+            vi.useFakeTimers();
+            for (const [item, field] of [
+                [2, 'speakers.1.name'],
+                [1, undefined],
+            ] as const) {
+                asked = [];
+                const { session } = show();
+                session.updateState('speakers.0.name');
+                session.updateState(`speakers.${item}.name`, 500);
+                await asked[0].answer({ items: { speakers: [0, 2] } });
+                vi.advanceTimersByTime(500);
+                expect(asked[1]?.config.data).toEqual(field && expect.objectContaining({ field }));
+            }
+        });
+
+        it('moves an upload under way with its item, and stops that of an item that goes', async () => {
+            const { session, form } = show();
+            const [blank, grace] = [new AbortController(), new AbortController()];
+            session.item('speakers', 1).holdUpload('role', { name: 'b.png', controller: blank });
+            const upload = session.item('speakers', 2).holdUpload('role', { name: 'g.png', controller: grace });
+            session.updateState('speakers.0.name');
+            await asked[0].answer({ items: { speakers: [0, 2, null] } });
+            expect(Object.keys(form().uploads)).toEqual(['speakers.1.role']);
+            expect([blank.signal.aborted, grace.signal.aborted]).toEqual([true, false]);
+            upload.finish(() => 'stored/g.png');
+            expect(form().values.speakers).toMatchObject([{ name: 'Ada' }, { role: 'stored/g.png' }, { name: '' }]);
+        });
+
+        it('leaves the list alone that the user edited since, with all that the answer says of its items', async () => {
+            const { session, form } = show();
+            session.updateState('speakers.0.name');
+            session.item('speakers', 2).setValue('name', 'Grace H');
+            const mine = form().values.speakers;
+            await asked[0].answer({
+                items: { speakers: [2, null] },
+                state: { 'speakers.0.role': 'Guest', notes: 'Checked' },
+                fields: { 'speakers.0.role': { disabled: true } },
+            });
+            expect(form().values).toEqual({ speakers: mine, notes: 'Checked' });
+            expect(form().patches).toEqual({});
+        });
+    });
+
+    it('asks the hook of a list that waits for a field of an item once the user leaves it, or changes the items', async () => {
+        const list = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            live: { onBlur: true },
+            children: [text('name')],
+        } as unknown as Component;
+        const { session } = open({ components: [list], record: { speakers: [{ name: 'Ada' }] }, live });
+        const ada = session.item('speakers', 0);
+        changeField(ada, text('name') as never, 'Ada L');
+        expect(asked).toHaveLength(0);
+        leaveField(ada, text('name') as never, 'create');
+        await asked[0].answer({});
+        listEdits(session, () => list as never).insert(1, { name: '' });
+        expect(asked.map(({ config }) => (config.data as { field: string }).field)).toEqual(['speakers', 'speakers']);
+    });
+
+    it('tells of an edit of a list once its items and their keys are both there', () => {
+        const list = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            children: [text('name')],
+        } as unknown as Component;
+        const { session, form } = open({ components: [list], record: { speakers: [{ name: 'Ada' }, { name: '' }] } });
+        const heard: unknown[] = [];
+        stops.push(session.subscribe(() => heard.push([itemKeys(form(), 'speakers'), form().values.speakers])));
+        const edits = listEdits(session, () => list as never);
+        const [ada, blank] = itemKeys(form(), 'speakers');
+        const added = edits.insert(1, { name: 'Grace' });
+        expect(edits.remove(2)).toEqual({ name: '' });
+        edits.reorder([added, ada]);
+        expect(heard).toEqual([
+            [
+                [ada, added, blank],
+                [{ name: 'Ada' }, { name: 'Grace' }, { name: '' }],
+            ],
+            [
+                [ada, added],
+                [{ name: 'Ada' }, { name: 'Grace' }],
+            ],
+            [
+                [added, ada],
+                [{ name: 'Grace' }, { name: 'Ada' }],
+            ],
+        ]);
     });
 });
 
@@ -809,7 +984,7 @@ describe("a session's save", () => {
     });
 
     const post = [text('title'), text('excerpt')];
-    const record = { title: 'Hello', excerpt: 'Short', version: 1 };
+    const record = { title: 'Hello', excerpt: 'Short', $version: '"v1"' };
 
     it('merges a save that overtook it and saves again under its version', async () => {
         const { session } = open({
@@ -820,10 +995,41 @@ describe("a session's save", () => {
         });
         session.setValue('title', 'Mine');
         session.submit('patch', '/admin/posts/1');
-        expect(visits[0].data).toEqual({ title: 'Mine', excerpt: 'Short', version: 1 });
-        await land(visits[0], page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Theirs' }, version: 2 } }));
+        expect(visits[0].data).toEqual({ title: 'Mine', excerpt: 'Short' });
+        expect(ifMatchOf(visits[0])).toBe('"v1"');
+        await land(
+            visits[0],
+            page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Theirs' }, version: '"v2"' } }),
+        );
         expect(visits).toHaveLength(2);
-        expect(visits[1].data).toEqual({ title: 'Mine', excerpt: 'Theirs', version: 2 });
+        expect(visits[1].data).toEqual({ title: 'Mine', excerpt: 'Theirs' });
+        expect(ifMatchOf(visits[1])).toBe('"v2"');
+    });
+
+    it('saves a field named version like any other, beside the version of the record', async () => {
+        const { session, form } = open({
+            components: [text('version')],
+            operation: 'edit',
+            record: { version: '1.0', $version: '"v1"' },
+            endpoint: { method: 'patch', url: '/releases/1' },
+        });
+        session.setValue('version', '2.0');
+        session.submit('patch', '/releases/1');
+        expect(visits[0].data).toEqual({ version: '2.0' });
+        expect(ifMatchOf(visits[0])).toBe('"v1"');
+        await land(visits[0], page({}, { conflict: { theirs: { version: '1.5' }, version: '"v2"' } }));
+        expect(form().conflicts.map(({ mine, theirs }) => [mine, theirs])).toEqual([['2.0', '1.5']]);
+        session.resolveConflicts([]);
+        expect(visits[1].data).toEqual({ version: '2.0' });
+        expect(ifMatchOf(visits[1])).toBe('"v2"');
+    });
+
+    it("names no version for a field named version that an action's modal fills", () => {
+        const { session } = open({ components: [text('version')], record: { version: '1.0' } });
+        session.setValue('version', '2.0');
+        session.submit('post', '/releases/1/actions/tag');
+        expect(visits[0].data).toEqual({ version: '2.0' });
+        expect(ifMatchOf(visits[0])).toBeUndefined();
     });
 
     it('lists the fields that both changed, and saves nothing until the user chooses', async () => {
@@ -835,13 +1041,17 @@ describe("a session's save", () => {
         });
         session.setValue('title', 'Mine');
         session.submit('patch', '/admin/posts/1');
-        await land(visits[0], page({}, { conflict: { theirs: { title: 'Theirs', excerpt: 'Short' }, version: 2 } }));
+        await land(
+            visits[0],
+            page({}, { conflict: { theirs: { title: 'Theirs', excerpt: 'Short' }, version: '"v2"' } }),
+        );
         expect(form().conflicts.map(({ field, mine, theirs }) => [field.name, mine, theirs])).toEqual([
             ['title', 'Mine', 'Theirs'],
         ]);
         expect(visits).toHaveLength(1);
         session.resolveConflicts(['title']);
-        expect(visits[1].data).toEqual({ title: 'Theirs', excerpt: 'Short', version: 2 });
+        expect(visits[1].data).toEqual({ title: 'Theirs', excerpt: 'Short' });
+        expect(ifMatchOf(visits[1])).toBe('"v2"');
     });
 
     it("keeps the user's values when the save failed", async () => {
@@ -903,8 +1113,7 @@ describe("a session's save", () => {
 
     it.each([
         ['an edit whose version the server checks', record, 2],
-        ['no edit without a version', { title: 'Hello', excerpt: 'Short' }, 1],
-        ['no edit of a resource that checks none', { ...record, version: null }, 1],
+        ['no edit of a resource that checks none', { title: 'Hello', excerpt: 'Short' }, 1],
     ])('sends again by itself, once its answer was lost, %s', (_, edited, sent) => {
         const { session } = open({
             components: post,
@@ -953,12 +1162,12 @@ describe("a session's save", () => {
         vi.advanceTimersByTime(1000);
         expect(visits[0].url).toBe('/p/1?_autosave=1');
         session.setValue('excerpt', 'Short, and more');
-        await land(visits[0], page({ record: { title: 'Hello, world', excerpt: 'Short', version: 2 } }));
+        await land(visits[0], page({ record: { title: 'Hello, world', excerpt: 'Short', $version: '"v2"' } }));
         expect(form().autosave).toBe('saved');
         expect(form().values).toEqual({ title: 'Hello, world', excerpt: 'Short, and more' });
         expect(form().isDirty).toBe(true);
         session.submit('patch', '/admin/posts/1');
-        expect(visits[1].data).toMatchObject({ version: 2 });
+        expect(ifMatchOf(visits[1])).toBe('"v2"');
     });
 
     it('starts over from the record as saved, and keeps what the user typed while the save ran', async () => {
@@ -966,11 +1175,12 @@ describe("a session's save", () => {
         session.setValue('title', 'Hello, world');
         session.submit('patch', '/admin/posts/1');
         session.setValue('excerpt', 'Short, and more');
-        await land(visits[0], page({ record: { title: 'Hello, World', excerpt: 'Short', version: 2 } }));
+        await land(visits[0], page({ record: { title: 'Hello, World', excerpt: 'Short', $version: '"v2"' } }));
         expect(form().values).toEqual({ title: 'Hello, World', excerpt: 'Short, and more' });
         expect(form().isDirty).toBe(true);
         session.submit('patch', '/admin/posts/1');
-        expect(visits[1].data).toEqual({ title: 'Hello, World', excerpt: 'Short, and more', version: 2 });
+        expect(visits[1].data).toEqual({ title: 'Hello, World', excerpt: 'Short, and more' });
+        expect(ifMatchOf(visits[1])).toBe('"v2"');
     });
 
     it("saves nothing again on its own that the user's save was refused, until the next change", async () => {
@@ -1011,7 +1221,7 @@ describe("a session's save", () => {
         const { session, form } = open({
             components: fields,
             operation: 'edit',
-            record: { name: 'Tess', version: 1 },
+            record: { name: 'Tess', $version: '"v1"' },
             endpoint: { method: 'patch', url: '/staff/1' },
         });
         session.setValue('name', 'Tessa');
@@ -1019,9 +1229,10 @@ describe("a session's save", () => {
         session.saveAlone(['password']);
         expect(visits[0]).toMatchObject({
             url: '/staff/1?_section=1',
-            data: { password: 'correct horse', version: 1 },
+            data: { password: 'correct horse' },
         });
-        await land(visits[0], page({ record: { name: 'Tess', version: 2 } }));
+        expect(ifMatchOf(visits[0])).toBe('"v1"');
+        await land(visits[0], page({ record: { name: 'Tess', $version: '"v2"' } }));
         expect(form().values).toEqual({ name: 'Tessa', password: '' });
     });
 
@@ -1036,9 +1247,13 @@ describe("a session's save", () => {
         session.saveAlone(['title']);
         session.setValue('title', 'Mine, and more');
         session.setValue('excerpt', 'Typed meanwhile');
-        await land(visits[0], page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Short' }, version: 2 } }));
+        await land(
+            visits[0],
+            page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Short' }, version: '"v2"' } }),
+        );
         expect(session.getSnapshot().values).toEqual({ title: 'Mine, and more', excerpt: 'Typed meanwhile' });
-        expect(visits[1].data).toEqual({ title: 'Mine, and more', version: 2 });
+        expect(visits[1].data).toEqual({ title: 'Mine, and more' });
+        expect(ifMatchOf(visits[1])).toBe('"v2"');
     });
 
     describe('with items that the user changes while it runs', () => {
@@ -1051,7 +1266,7 @@ describe("a session's save", () => {
         } as unknown as Component;
         const one = { id: 1, title: 'One', cover: null };
         const added = { title: 'Two', cover: 'token' };
-        const saved = { chapters: [one, { id: 2, title: 'Two', cover: 'covers/two.jpg' }], version: 2 };
+        const saved = { chapters: [one, { id: 2, title: 'Two', cover: 'covers/two.jpg' }], $version: '"v2"' };
 
         // The autosave of a chapter that the user added goes, `edit` runs, and the save lands.
         async function during(edit: (session: ReturnType<typeof open>['session']) => void) {
@@ -1059,12 +1274,11 @@ describe("a session's save", () => {
             const { session, form } = open({
                 components: [chapters],
                 operation: 'edit',
-                record: { chapters: [one], version: 1 },
+                record: { chapters: [one], $version: '"v1"' },
                 endpoint: { method: 'patch', url: '/p/1' },
                 autosave: { delay: 1000 },
             });
-            session.moveItems('chapters', [0, -1]);
-            session.setValue('chapters', [one, added]);
+            session.moveItems('chapters', [0, -1], () => session.setValue('chapters', [one, added]));
             vi.advanceTimersByTime(1000);
             expect(visits[0].data.chapters).toEqual([one, added]);
             edit(session);
@@ -1079,24 +1293,23 @@ describe("a session's save", () => {
 
         it('follows a moved item', async () => {
             const kept = await during((session) => {
-                session.moveItems('chapters', [1, 0]);
-                session.setValue('chapters', [added, one]);
+                session.moveItems('chapters', [1, 0], () => session.setValue('chapters', [added, one]));
             });
             expect(kept).toEqual([saved.chapters[1], one]);
         });
 
         it('gives an item added before another no key', async () => {
             const kept = await during((session) => {
-                session.moveItems('chapters', [-1, 0, 1]);
-                session.setValue('chapters', [{ title: 'Preface', cover: null }, one, added]);
+                session.moveItems('chapters', [-1, 0, 1], () =>
+                    session.setValue('chapters', [{ title: 'Preface', cover: null }, one, added]),
+                );
             });
             expect(kept).toEqual([{ title: 'Preface', cover: null }, one, saved.chapters[1]]);
         });
 
         it('leaves out a deleted item', async () => {
             const kept = await during((session) => {
-                session.moveItems('chapters', [1]);
-                session.setValue('chapters', [added]);
+                session.moveItems('chapters', [1], () => session.setValue('chapters', [added]));
             });
             expect(kept).toEqual([saved.chapters[1]]);
         });
@@ -1108,14 +1321,14 @@ describe("a session's save", () => {
         const { session, form } = open({
             components: [body],
             operation: 'edit',
-            record: { body: '', version: 1 },
+            record: { body: '', $version: '"v1"' },
             endpoint: { method: 'patch', url: '/p/1' },
             autosave: { delay: 1000 },
         });
         session.setValue('body', 'See ![a](token)');
         vi.advanceTimersByTime(1000);
         session.setValue('body', 'See ![a](token) and');
-        await land(visits[0], page({ record: { body: 'See ![a](/storage/a.jpg)', version: 2 } }));
+        await land(visits[0], page({ record: { body: 'See ![a](/storage/a.jpg)', $version: '"v2"' } }));
         expect(form().values.body).toBe('See ![a](/storage/a.jpg) and');
     });
 });
@@ -1129,7 +1342,7 @@ describe("a session's save buttons", () => {
         text('excerpt', { visibleWhen: { op: 'eq', field: 'status', value: 'live' } }),
     ];
     const endpoint = { method: 'patch' as const, url: '/admin/posts/1?tab=mine' };
-    const record = { title: 'Rust', status: 'draft', slug: 'rust', excerpt: null, version: 3 };
+    const record = { title: 'Rust', status: 'draft', slug: 'rust', excerpt: null, $version: '"v3"' };
     const names = (form: { saveButtons: SaveButton[] }) => form.saveButtons.map(({ name }) => name);
 
     it("sends the form's own values and those of the fields that the button opens", () => {
@@ -1140,8 +1353,9 @@ describe("a session's save buttons", () => {
         expect(visits[0]).toMatchObject({
             method: 'patch',
             url: '/admin/posts/1?tab=mine&_button=publish',
-            data: { title: 'Rust', status: 'draft', slug: 'rust-1', excerpt: '', version: 3 },
+            data: { title: 'Rust', status: 'draft', slug: 'rust-1', excerpt: '' },
         });
+        expect(ifMatchOf(visits[0])).toBe('"v3"');
     });
 
     it('shows what a refused save asks for, and keeps the values, until another answer', async () => {
@@ -1158,7 +1372,8 @@ describe("a session's save buttons", () => {
 
         session.setValue('excerpt', 'Fast');
         session.submit('patch', endpoint.url);
-        expect(visits[1].data).toEqual({ title: 'Rust', status: 'draft', slug: 'rust', version: 3 });
+        expect(visits[1].data).toEqual({ title: 'Rust', status: 'draft', slug: 'rust' });
+        expect(ifMatchOf(visits[1])).toBe('"v3"');
         await visits[1].options.onSuccess?.(page({ record }), {} as never);
         expect(form().states.get('excerpt')?.hidden).toBe(true);
     });
@@ -1167,10 +1382,11 @@ describe("a session's save buttons", () => {
         const { session } = open({ operation: 'edit', record, components, endpoint, saveButtons: [publish] });
 
         session.saveWith(publish);
-        const conflict = { version: 4, theirs: { title: 'Rust 2', status: 'draft', slug: 'rust', excerpt: null } };
+        const conflict = { version: '"v4"', theirs: { title: 'Rust 2', status: 'draft', slug: 'rust', excerpt: null } };
         await visits[0].options.onSuccess?.(page({}, { conflict }), {} as never);
         visits[0].options.onFinish?.({} as never);
-        expect(visits[1]).toMatchObject({ url: '/admin/posts/1?tab=mine&_button=publish', data: { version: 4 } });
+        expect(visits[1].url).toBe('/admin/posts/1?tab=mine&_button=publish');
+        expect(ifMatchOf(visits[1])).toBe('"v4"');
 
         visits[1].options.onNetworkError?.(new Error('Offline') as never);
         visits[1].options.onFinish?.({} as never);
@@ -1210,19 +1426,19 @@ describe("a session's record that another user saved", () => {
         const { session, form } = open({
             components: post,
             operation: 'edit',
-            record: { title: 'Hello', excerpt: 'Short', version: 1 },
+            record: { title: 'Hello', excerpt: 'Short', $version: '"v1"' },
             endpoint: { method: 'patch', url: '/admin/posts/1' },
         });
         session.setValue('title', 'Mine');
         const snapshot = form().values;
-        session.mergeRecord({ title: 'Theirs', excerpt: 'New', version: 3 }, snapshot);
+        session.mergeRecord({ title: 'Theirs', excerpt: 'New', $version: '"v3"' }, snapshot);
         expect(form().values).toEqual({ title: 'Mine', excerpt: 'New' });
         expect(form().recordConflicts.map(({ field }) => field.name)).toEqual(['title']);
         session.resolveRecordConflicts(['title']);
         expect(form().values.title).toBe('Theirs');
         expect(form().recordConflicts).toEqual([]);
         session.submit('patch', '/admin/posts/1');
-        expect(visits[0].data).toMatchObject({ version: 3 });
+        expect(ifMatchOf(visits[0])).toBe('"v3"');
     });
 });
 
@@ -1238,7 +1454,7 @@ describe("a session's suggestions", () => {
         excerpt: 'Short',
         fee: '10',
         chapters: [{ title: 'One' }, { title: 'Two' }],
-        version: 1,
+        $version: '"v1"',
     };
     const edit = {
         components: post,
@@ -1294,7 +1510,8 @@ describe("a session's suggestions", () => {
         session.suggest([{ field: 'excerpt', label: 'Excerpt', value: 'A year of it' }]);
         session.acceptSuggestion('excerpt');
         session.submit('patch', '/admin/posts/1');
-        expect(visits[0].data).toMatchObject({ excerpt: 'A year of it', version: 1 });
+        expect(visits[0].data).toMatchObject({ excerpt: 'A year of it' });
+        expect(ifMatchOf(visits[0])).toBe('"v1"');
     });
 
     it('dismisses a suggestion, and every one at once', () => {

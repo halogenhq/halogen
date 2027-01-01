@@ -8,17 +8,18 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "record": { "id": 5, "title": "TypeScript 6 in practice", "version": 0, "$etc": true }, "$etc": true }
+                "props": { "record": { "id": 5, "title": "TypeScript 6 in practice", "$version": { "$capture": "read" }, "$etc": true }, "$etc": true }
             }
         },
         {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "{read}" },
                 "persona": "editor",
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6, in practice", "version": 0 }
+                "json": { "title": "TypeScript 6, in practice" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -26,9 +27,10 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "{read}" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 at work", "version": 0 }
+                "json": { "title": "TypeScript 6 at work" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -37,8 +39,8 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "flash": { "conflict": { "version": 1, "theirs": { "title": "TypeScript 6, in practice", "$etc": true } } },
-                "props": { "record": { "id": 5, "title": "TypeScript 6, in practice", "version": 1, "$etc": true }, "$etc": true }
+                "flash": { "conflict": { "version": "$any", "theirs": { "title": "TypeScript 6, in practice", "$etc": true } } },
+                "props": { "record": { "id": 5, "title": "TypeScript 6, in practice", "$version": "$any", "$etc": true }, "$etc": true }
             }
         }
     ]

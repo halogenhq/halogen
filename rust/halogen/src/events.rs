@@ -32,7 +32,8 @@
 //! or [`PanelActionRan`], by where the action shows.
 //!
 //! Each carries its [`Origin`]: the panel's own pages, an AI client through the panel's MCP server,
-//! a client of its HTTP API, or the panel's assistant, which all write through the same handlers.
+//! a client of its HTTP API, the panel's assistant, or a user who acts as the actor, which all write
+//! through the same handlers.
 //!
 //! # Queued actions
 //!
@@ -59,6 +60,7 @@
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
 //! | [`PasswordChanged`] | A user changed their password on the profile | `info` |
 //! | [`LoggedOutForInactivity`] | A user who did nothing for as long as the panel allows, once their browser asks for a page again | `info` |
+//! | [`LoginExpired`] | A login that lasted for as long as the panel allows, once their browser asks for a page again | `info` |
 //! | [`OtherDevicesLoggedOut`] | A user logged out their other devices on the profile | `info` |
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
@@ -118,8 +120,8 @@ pub const ACTOR: &str = "halogen.actor";
 pub const PANEL: &str = "halogen.panel";
 
 /// The hidden context value that holds the [`Origin`] of a request's writes, as JSON, which the
-/// panel's MCP server, its HTTP API and its assistant keep for their calls, so the jobs and
-/// workflows that a write starts read it too. Without one, the writes are the panel's own.
+/// panel's MCP server, its HTTP API, its assistant and an impersonation keep for their requests, so the
+/// jobs and workflows that a write starts read it too. Without one, the writes are the panel's own.
 pub const ORIGIN: &str = "halogen.origin";
 
 const IP: &str = "halogen.ip";
@@ -134,9 +136,9 @@ pub(crate) fn current_ip() -> Option<String> {
 }
 
 /// Where a write comes from (D25, D49): the panel's own pages, an AI client through the panel's MCP
-/// server, a client of its HTTP API, or the panel's assistant. The write events and
-/// [`AuthorizationDenied`] carry it, and the activity log shows it, as "Minh Nguyen via Claude". It
-/// names a credential by its ID, never by its secret.
+/// server, a client of its HTTP API, the panel's assistant, or a user who acts as the actor. The write
+/// events and [`AuthorizationDenied`] carry it, and the activity log shows it, as "Minh Nguyen via
+/// Claude". It names a credential by its ID, never by its secret.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[non_exhaustive]
@@ -163,6 +165,11 @@ pub enum Origin {
     Assistant {
         /// The ID of the conversation in which the user approved the write.
         conversation: String,
+    },
+    /// Another user, who acts as the actor on the panel's own pages.
+    Impersonation {
+        /// The key of the user who impersonates.
+        impersonator: Value,
     },
 }
 
@@ -589,6 +596,9 @@ pub struct SecondFactorFailed {
     pub factor: String,
     /// The client's IP address.
     pub ip: String,
+    /// Whether the panel refused an answer to the same challenge before. The activity log keeps the first one alone.
+    #[serde(default)]
+    pub repeated: bool,
 }
 
 impl SecurityEvent for SecondFactorFailed {
@@ -761,6 +771,26 @@ impl SecurityEvent for LoggedOutForInactivity {
     }
 }
 
+/// The panel logged a user out because their login lasted for as long as its
+/// [`login_lifetime`](crate::Panel::login_lifetime) allows. It is dispatched as their browser next asks
+/// for a page or saves, so a browser that never comes back dispatches none. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
+pub struct LoginExpired {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key, or the key of the one who acted as them.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for LoginExpired {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel login expired");
+    }
+}
+
 /// The panel denied a logged-in user's request: a `403` from its access rule, a policy, a field they
 /// may not change or a signed link that doesn't hold, or a save that the policy denies, which goes
 /// back to its form with the denial as a toast. Logged at `warn`.
@@ -781,17 +811,19 @@ pub struct AuthorizationDenied {
 
 impl SecurityEvent for AuthorizationDenied {
     fn log(&self) {
-        let (origin, client) = match &self.origin {
-            Origin::Panel => ("panel", None),
-            Origin::Mcp { client, .. } => ("mcp", Some(client.as_str())),
-            Origin::Api { client, .. } => ("api", Some(client.as_str())),
-            Origin::Assistant { .. } => ("assistant", None),
+        let (origin, client, impersonator) = match &self.origin {
+            Origin::Panel => ("panel", None, None),
+            Origin::Mcp { client, .. } => ("mcp", Some(client.as_str()), None),
+            Origin::Api { client, .. } => ("api", Some(client.as_str()), None),
+            Origin::Assistant { .. } => ("assistant", None, None),
+            Origin::Impersonation { impersonator } => ("impersonation", None, Some(impersonator.to_string())),
         };
         tracing::warn!(
             panel = %self.panel,
             actor = %self.actor,
             origin,
             client,
+            impersonator,
             method = %self.method,
             path = %self.path,
             "Panel authorization denied"
@@ -1391,6 +1423,10 @@ mod tests {
             .unwrap(),
             json!({ "kind": "assistant", "conversation": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
         );
+        let impersonation = Origin::Impersonation { impersonator: json!(1) };
+        let kept = json!({ "kind": "impersonation", "impersonator": 1 });
+        assert_eq!(serde_json::to_value(&impersonation).unwrap(), kept);
+        assert_eq!(serde_json::from_value::<Origin>(kept).unwrap(), impersonation);
         assert_eq!(
             serde_json::from_value::<Origin>(json!({ "kind": "panel" })).unwrap(),
             Origin::Panel

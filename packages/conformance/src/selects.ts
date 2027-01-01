@@ -485,6 +485,42 @@ export function runSelects({ mount }: SelectsOptions): void {
                 });
             });
 
+            it('asks which value to keep once another save of the chosen record came first', async () => {
+                const name = { component: 'TextInput', name: 'name', label: 'Name', required: true };
+                const venue = {
+                    ...tag,
+                    heading: 'Edit venue',
+                    resource: 'venues',
+                    resourceUrl: '/admin/venues',
+                    form: { columns: {}, components: [name] },
+                    record: { name: 'Toong Hub', $version: '"v1"' },
+                    recordKey: 'toong-hub',
+                };
+                form.answers(({ url }) => (url.includes('/option-form') ? venue : []));
+                await fieldOf({ ...author, editOptionForm: true }, held('7', 'Toong Hub'));
+                await click(await get('button', 'Edit the record chosen for Title'));
+                const dialog = within(await get('dialog', 'Edit venue'));
+                await type(await dialog.findByRole('textbox', { name: /Name/ }), 'Toong Tower');
+                await click(dialog.getByRole('button', { name: 'Save changes' }));
+                await waitFor(() => expect(form.visits).toHaveLength(1));
+                const { method, data, options } = form.visits[0];
+                expect([method, data, options.headers]).toEqual([
+                    'patch',
+                    { name: 'Toong Tower' },
+                    { 'If-Match': '"v1"' },
+                ]);
+                const flash = { conflict: { theirs: { name: 'Toong Embassy' }, version: '"v2"' } };
+                await options.onSuccess?.({ props: {}, flash } as never, {} as never);
+                options.onFinish?.({} as never);
+                const merge = within(await get('alertdialog', 'Someone else saved changes first'));
+                merge.getByText('Toong Embassy');
+                await form.audit();
+                await click(merge.getByRole('button', { name: 'Save' }));
+                await waitFor(() => expect(form.visits).toHaveLength(2));
+                expect(form.visits[1].data).toEqual({ name: 'Toong Tower' });
+                expect(form.visits[1].options.headers).toEqual({ 'If-Match': '"v2"' });
+            });
+
             it('edits the chosen record from inside the field, and offers nothing on a read-only one', async () => {
                 await fieldOf({ ...author, editOptionForm: true }, held('3', 'Toong Hub'));
                 await get('button', 'Edit the record chosen for Title');

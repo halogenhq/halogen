@@ -59,6 +59,8 @@ php artisan queue:restart
 
 :rust[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:go[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:php[A queued export is put together in the worker's temporary directory, which `sys_temp_dir` in your `php.ini` names. Make sure it has room.]
 
+To see your queues and failed jobs in the panel, and to retry a job there, use the [Operations plugin](https://halogenhq.dev/plugins/operations).
+
 A job checks access again when it runs. If somebody loses their access after they start a [queued action](../actions/queued-actions.md), the job skips the records they may not change any more.
 
 ## Preparing for imports

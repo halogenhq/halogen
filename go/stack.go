@@ -148,7 +148,7 @@ func (p *panel) stack() web.Stack {
 		web.MiddlewareFunc(p.accounts.Scope),
 		web.MiddlewareFunc(p.answerMaintenance),
 	)
-	stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
+	stack = append(stack, web.MiddlewareFunc(p.refuseUnversioned), web.MiddlewareFunc(p.expirePage(csrf)))
 
 	return append(stack, p.serving.middleware...)
 }
@@ -319,6 +319,9 @@ func (p *panel) Admits(ctx context.Context, user auth.Authenticatable) (bool, er
 
 // AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.
 func (p *panel) admit(r *web.Request, next web.Next) *web.Response {
+	if by := accountflows.AtTheKeyboard(r); by != auth.ID(r) {
+		r = r.WithContext(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindImpersonation, Impersonator: by}))
+	}
 	denied := func() {
 		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Origin: OriginOf(r), Method: r.Method, Path: r.URL.Path})
 	}

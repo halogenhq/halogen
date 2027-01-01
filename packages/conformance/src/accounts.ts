@@ -76,6 +76,12 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 await scene.audit();
             });
 
+            it('says that the login reached its limit', async () => {
+                await login({ hasExpired: true });
+                await find({ text: 'You were logged out because your login reached its time limit.' });
+                await scene.audit();
+            });
+
             it('takes the error of wrong details away as the user types the password again', async () => {
                 const wrong = 'Your login details are wrong. Check them and try again.';
                 await login();
@@ -87,6 +93,19 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 await scene.audit();
                 await type(await labelled(/^Password/), 'right');
                 expect(screen.queryByText(wrong)).toBeNull();
+            });
+
+            it('says that the server gave the login no answer', async () => {
+                await login();
+                // The notification speaks the language of the visit that showed the page.
+                const page = scenePage({ toasts: [] });
+                document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page } }));
+                const visit = { url: new URL('/admin/login', location.href), method: 'post', prefetch: false };
+                document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
+                const error = new HttpNetworkError('Network error', visit.url.href);
+                document.dispatchEvent(new CustomEvent('inertia:networkError', { detail: { error } }));
+                document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
+                await find({ text: "The server didn't answer. Try again in a moment." });
             });
 
             it('shows the other ways to log in alone where there is no password, or says that it has none', async () => {
@@ -346,7 +365,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
 
         const settings = {
             page: { slug: 'settings', title: 'Settings', submit: true, form: { columns: {}, components: [siteName] } },
-            record: { site_name: 'The Forge', version: 'v1' },
+            record: { site_name: 'The Forge', $version: '"v1"' },
             fileUrls: {},
             downloadUrls: {},
             entryUrls: {},
@@ -376,13 +395,15 @@ export function runAccounts({ mount }: AccountsOptions): void {
 
             it('asks which value to keep once another save came first, and saves it on that version', async () => {
                 await write('The Anvil');
-                expect((await sent()).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
-                await accept({ conflict: { theirs: { site_name: 'The Kiln' }, version: 'v2' } });
+                expect((await sent()).data).toEqual({ site_name: 'The Anvil' });
+                expect((await sent()).options.headers).toEqual({ 'If-Match': '"v1"' });
+                await accept({ conflict: { theirs: { site_name: 'The Kiln' }, version: '"v2"' } });
                 const dialog = await get('alertdialog', 'Someone else saved changes first');
                 await scene.audit();
                 await click(within(dialog).getByRole('radio', { name: 'Use theirs' }));
                 await click(within(dialog).getByRole('button', { name: 'Save' }));
-                expect((await sent(2)).data).toEqual({ site_name: 'The Kiln', version: 'v2' });
+                expect((await sent(2)).data).toEqual({ site_name: 'The Kiln' });
+                expect((await sent(2)).options.headers).toEqual({ 'If-Match': '"v2"' });
             });
 
             it('says that the server gave a save no answer, and sends it again as the user asks', async () => {
@@ -395,7 +416,8 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 await waitFor(() => expect(screen.getAllByRole('alert').map(said).join()).toContain("didn't answer"));
                 await scene.audit();
                 await click(await get('button', 'Try again'));
-                expect((await sent(2)).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
+                expect((await sent(2)).data).toEqual({ site_name: 'The Anvil' });
+                expect((await sent(2)).options.headers).toEqual({ 'If-Match': '"v1"' });
                 expect(document.activeElement).toBe(await get('button', 'Save changes'));
             });
         });
@@ -879,6 +901,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
         let secondsLeft: number;
         let isOnline: boolean;
         let isFollowed: boolean;
+        let status: () => object;
         let stop: () => void;
 
         beforeEach(() => {
@@ -895,9 +918,10 @@ export function runAccounts({ mount }: AccountsOptions): void {
             };
             vi.stubGlobal('BroadcastChannel', quiet);
             [secondsLeft, isOnline] = [58, true];
+            status = () => ({ secondsLeft });
             answers(({ method }) => {
                 if (!isOnline) throw new HttpNetworkError('offline');
-                return method === 'get' ? { secondsLeft } : undefined;
+                return method === 'get' ? status() : undefined;
             });
             stop = followPage();
         });
@@ -914,7 +938,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
             document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: scenePage(shown) } }));
             await scene.show(shown);
             await settle();
-            if ('idleTimeout' in limit) await waitFor(() => expect(isFollowed).toBe(true), { timeout: 5000 });
+            if (Object.keys(limit).length) await waitFor(() => expect(isFollowed).toBe(true), { timeout: 5000 });
         };
         const pass = async (seconds: number) => {
             await vi.advanceTimersByTimeAsync(seconds * 1000);
@@ -957,6 +981,21 @@ export function runAccounts({ mount }: AccountsOptions): void {
             release();
             await click(await get('button', 'Log out'));
             expect(visits.map(({ method, path }) => [method, path])).toEqual([['post', '/admin/logout']]);
+        });
+
+        it('tells of a login that ends anyway, and leaves the last minute to the user', async () => {
+            status = () => ({ loginSecondsLeft: secondsLeft });
+            await show({ loginSecondsLeft: LIMIT });
+            await pass(LIMIT - 58);
+            const dialog = await get('alertdialog', 'Your login is about to end');
+            expect(said(dialog)).toMatch(/You'll be logged out in 5\d seconds\./);
+            expect(within(dialog).queryByRole('button', { name: 'Stay logged in' })).toBeNull();
+            await scene.audit();
+            await click(await get('button', 'Close'));
+            await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+            await pass(30);
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual(['get /admin/idle']);
         });
 
         it('covers the page of a computer that slept until the server answers', async () => {

@@ -14,7 +14,7 @@ const props = defineProps<ResourceFormProps>();
 const draftKey = formDraftKey(props.resource.slug, props.record && recordKey(props.resource, props.record));
 const draft = useBrowserState(
     () => undefined,
-    () => restoreDraft(draftKey, props.record?.version),
+    () => restoreDraft(draftKey, props.record?.$version),
 );
 </script>
 

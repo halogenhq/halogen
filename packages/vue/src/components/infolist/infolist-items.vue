@@ -78,6 +78,7 @@ const items = computed(() =>
                 :component="item.component"
                 :value="context.values[item.component.name]"
                 :url="context.urls[item.component.name]"
+                :id-prefix="context.idPrefix"
             />
         </div>
         <div
@@ -117,6 +118,7 @@ const items = computed(() =>
                 :component="item.component"
                 :value="context.values[item.component.name]"
                 :url="context.urls[item.component.name]"
+                :id-prefix="context.idPrefix"
                 :values="context.values"
                 :fallback="fallbackLocale(context.values, item.component.name)"
                 :nested="context.nested"
@@ -134,6 +136,7 @@ const items = computed(() =>
                                 ...context,
                                 values: schema.states.values,
                                 urls: schema.states.urls,
+                                idPrefix: `${context.idPrefix ?? ''}${item.component.name}.${schema.index}.`,
                                 suffixAction: undefined,
                             }"
                         />

@@ -7,7 +7,6 @@ use super::declaration::{StoreResource, page_url};
 use super::typed::{StoreTyped, fill_form, member};
 use super::{Capability, RecordStore, Stored, record_key};
 use crate::RecordAbility;
-use crate::action::version_text;
 use crate::form::input::FormInput;
 use crate::macro_support::reading;
 use crate::resource::Declared;
@@ -25,6 +24,7 @@ use crate::schema::BuiltinActionName;
 use crate::schema::props::ColumnSummaries;
 use crate::table::{Row, SortDirection, SourceQuery, TableSource, TableSpec};
 use crate::trace::Trace;
+use crate::version::version_text;
 
 // How many records a walk of a store's list reads at a time.
 const READ_PAGE: u64 = 100;

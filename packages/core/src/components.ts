@@ -348,11 +348,19 @@ function withChildren<T extends { children: Component[] }>(parent: T, children: 
 }
 
 // `components` for the values that the server sent for `operation`'s page, which has no state of an entry that it hides. On
-// create and edit, a field that shows keeps its own value there, so the entry of its name shows it as text.
+// create and edit, a field that shows keeps its own value there, so the entry of its name shows the HTML of the record's
+// `$html`, which has the names `rendered`, and text without one.
 /** @internal */
-export function entriesBesideFields(components: Component[], operation: Operation): Component[] {
+export function entriesBesideFields(
+    components: Component[],
+    operation: Operation,
+    rendered: readonly string[] = [],
+): Component[] {
     const fields = new Set(operation === 'view' ? [] : shownFields(components, operation).map(({ name }) => name));
-    return entriesAsText(components, ({ name, hiddenOn }) => fields.has(name) || !!hiddenOn?.includes(operation));
+    return entriesAsText(
+        components,
+        ({ name, hiddenOn }) => (fields.has(name) && !rendered.includes(name)) || !!hiddenOn?.includes(operation),
+    );
 }
 
 // The fields inside layouts too, built-ins and the host's. Entries write nothing, and the fields of a repeater's items

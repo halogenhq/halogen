@@ -111,18 +111,19 @@ async fn a_save_that_another_overtook_writes_nothing_and_brings_theirs(app: Appl
             .page::<SettingsPage>()
             .acting_as_past_challenge(&editor)
     };
-    let save = |site_name: &str, version: &Value| {
+    let save = |site_name: &str, version: &str| {
         app.halogen()
             .tenant(&forge)
-            .submit::<SettingsPage>(settings(site_name, "{}").version(version.clone()))
+            .submit::<SettingsPage>(settings(site_name, "{}").version(version))
             .acting_as_past_challenge(&editor)
             .from(&url)
     };
-    let opened = open().await.assert_halogen().prop("record.version").cloned();
+    let page = open().await.assert_halogen();
+    let opened = page.prop("record.$version").and_then(Value::as_str);
     let opened = opened.expect("the page's record has a version");
 
-    save("The Anvil", &opened).await.assert_redirect_to(&url);
-    let late = save("The Kiln", &opened).follow_redirects().await.assert_halogen();
+    save("The Anvil", opened).await.assert_redirect_to(&url);
+    let late = save("The Kiln", opened).follow_redirects().await.assert_halogen();
     late.flash("conflict.theirs.site_name", "The Anvil")
         .missing_flash("toasts");
     // The page reads the group's row. The group's `load` would answer this test's second read from its first,
@@ -131,7 +132,9 @@ async fn a_save_that_another_overtook_writes_nothing_and_brings_theirs(app: Appl
 
     // The merged save carries the version that the conflict brought.
     let current = &late.page().flash["conflict"]["version"];
-    save("The Kiln", current).await.assert_redirect_to(&url);
+    save("The Kiln", current.as_str().expect("the page's version"))
+        .await
+        .assert_redirect_to(&url);
     open().await.assert_halogen().equals("record.site_name", "The Kiln");
     Ok(())
 }

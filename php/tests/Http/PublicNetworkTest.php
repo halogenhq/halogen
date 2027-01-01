@@ -36,12 +36,15 @@ function problemOf(Closure $refused): ?AddressProblem
 
 it('says what is wrong with an address that a user typed', function (string $url, ?AddressProblem $problem) {
     $network = network();
-    expect(problemOf(fn () => $network->check($url, ['erp.internal', '10.0.0.5'])))->toBe($problem);
+    expect(problemOf(fn () => $network->check($url, ['erp.internal', '10.0.0.5', 'erp_api'])))->toBe($problem);
 })->with([
     ['https://shop.example/hooks', null],
     ['https://1.1.1.1:8443/hooks', null],
     ['http://ERP.internal:8080/hooks', null],
     ['http://10.0.0.5/hooks', null],
+    ['http://erp_api/hooks', null],
+    ['https://münchen.example/hooks', null],
+    ['https://shop.example./hooks', null],
     ['shop.example', AddressProblem::NotUrl],
     ['https:///hooks', AddressProblem::NotUrl],
     ['http://shop.example/hooks', AddressProblem::NotHttps],
@@ -51,6 +54,9 @@ it('says what is wrong with an address that a user typed', function (string $url
     ['https://[::1]/hooks', AddressProblem::NotPublic],
     ['https://2130706433/hooks', AddressProblem::NotPublic],
     ['https://0x7f.1/hooks', AddressProblem::NotPublic],
+    ['https://１２７.0.0.1/hooks', AddressProblem::NotPublic],
+    ['https://a%2eb.example/hooks', AddressProblem::NotUrl],
+    ['https://-shop.example/hooks', AddressProblem::NotUrl],
 ]);
 
 it('sends a request to the address that it checked, without a redirect or a proxy', function () {
@@ -58,6 +64,13 @@ it('sends a request to the address that it checked, without a redirect or a prox
         'allow_redirects' => false, 'proxy' => '', 'curl' => [CURLOPT_RESOLVE => ['shop.example:443:93.184.215.14']],
     ]);
 });
+
+it('has curl look up the name that it checked', function (string $url, array $options) {
+    expect(network()->options($url))->toBe(['allow_redirects' => false, 'proxy' => '', ...$options]);
+})->with([
+    'an international name' => ['https://münchen.example/hooks', ['idn_conversion' => true, 'curl' => [CURLOPT_RESOLVE => ['xn--mnchen-3ya.example:443:93.184.215.14']]]],
+    'a name with a last dot' => ['https://shop.example.:8443/hooks', ['curl' => [CURLOPT_RESOLVE => ['shop.example.:8443:93.184.215.14', 'shop.example:8443:93.184.215.14']]]],
+]);
 
 it('refuses a host with a private address, and not one that the application allows', function () {
     $network = network(['93.184.215.14', '10.0.0.6']);

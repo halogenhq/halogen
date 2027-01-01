@@ -6,6 +6,7 @@ use super::{Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, truncat
 use crate::PanelUser;
 use crate::ai::Operation;
 use crate::records::{ResourceError, StaleRecord};
+use crate::version::ExpectedVersion;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -37,7 +38,10 @@ pub(super) async fn call<U: PanelUser>(
     let resource = toolbox.resource(&slug, parent, Operation::Update).await?;
     let records = toolbox.records(&*resource);
     if approval.asks_every_write() && !approval.is_given().await? {
-        let changes = match records.preview_update(&key, Some(version), values.clone()).await {
+        let changes = match records
+            .preview_update(&key, ExpectedVersion::of_program(Some(version)), values.clone())
+            .await
+        {
             Err(ResourceError::Stale(record)) => return Err(stale(*record, toolbox.reads(&*resource))),
             changes => changes?,
         };

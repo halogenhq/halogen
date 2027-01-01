@@ -261,9 +261,8 @@ type Input struct {
 	// follow, in order, which a write checks its choice against.
 	Parents []string
 	// StateUpdated, when set, runs the field's AfterStateUpdated over the
-	// form's state on operation's page, the values by column, and returns
-	// what it changed.
-	StateUpdated func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
+	// form's state and returns what it changed.
+	StateUpdated func(ctx context.Context, state FormState) (schema.FormStatePatch, error)
 	// OptionLabels, when set, finds the labels of the options that a
 	// record's value chooses, which the edit and view pages preload. A
 	// relationship's are of the records of base, the related model's query

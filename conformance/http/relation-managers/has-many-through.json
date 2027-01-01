@@ -54,6 +54,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/categories/opinion/relations/comments/11/actions/mark-as-spam",
+                "headers": { "if-match": "*" },
                 "from": "/admin/forge/categories/opinion/comments",
                 "json": {}
             },

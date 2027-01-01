@@ -140,21 +140,21 @@ A field's `pattern` comes from the setters that declare one, such as `alpha_dash
 
 Both `200` answers carry a weak `ETag` and `Vary: Accept-Encoding`, and a matching `If-None-Match` gets a `304`. The route needs no session, since the login page loads the module too. The document links it as its first `modulepreload`, with the request's nonce. A renderer waits for it before it draws the page.
 
-## End an idle login
+## End a login
 
-A panel with an `idleTimeout` logs a member out after that many seconds without an activity. The server alone keeps the time, in the session.
+A panel with an `idleTimeout` logs a member out after that many seconds without an activity. A panel may also limit how long a login lasts, whatever the member does, and `loginSecondsLeft` counts to its end. The server alone keeps both times, in the session.
 
 | Request | What it does |
 |---|---|
 | A visit, a search that the user starts on the page, a write, `POST {path}/idle` | Counts as an activity |
 | A poll, a deferred or prefetched prop, a request for JSON that only reads, `GET {path}/idle` | Doesn't |
 | `POST {path}/idle` | `204` |
-| `GET {path}/idle` | `IdleStatus`, the seconds that are left |
+| `GET {path}/idle` | `IdleStatus`, the seconds that are left until each limit |
 
 - Every panel of the application counts the activity, and each checks its own limit, before it answers any request.
-- The count starts with the login. A login that only a "Remember me" cookie made has none, so a panel with a limit refuses it. Its login page has no "Remember me".
-- Past the limit, a request that doesn't count gets a `401` with the `reason` `idle` and leaves the session as it is. Any other ends the login in this browser. A write gets the same `401`. A visit leads to the login page, which has the `idleTimeout` that ended the login and keeps no way back to the page.
-- The renderer sends `POST {path}/idle` at once, or a minute after the last one, so a login may end up to a minute after its limit.
+- Both counts start with the login. A login that only a "Remember me" cookie made has none, so a panel with a limit refuses it. Its login page has no "Remember me".
+- Past either limit, a request that doesn't count gets a `401` with the `reason` `idle` and leaves the session as it is. Any other ends the login in this browser. A write gets the same `401`. A visit leads to the login page, which has the `idleTimeout` that ended the login, or `hasExpired`, and keeps no way back to the page.
+- The renderer sends `POST {path}/idle` at once, or a minute after the last one, so a login may end up to a minute after the `idleTimeout`. Nothing moves the other limit.
 - An impersonation ends with the login of the user who started it.
 
 ## Encode a table query
@@ -253,6 +253,34 @@ A form may have two fields on one column, one for each page. The field that the 
 
 An upload names its page the same way.
 
+## Name the version that a write edits
+
+A write on a record whose resource checks versions names the one that the user saw. The version goes beside whatever names the record, never among the record's fields:
+
+| What names the record | Where its version goes | The writes |
+|---|---|---|
+| The URL | The `If-Match` header | A save of an Edit page, a modal, a relation manager's form, a related page and an option form, a cell's write, a move on a board or a calendar, a record action's run, a restore from the activity log, and a page with a form of its own |
+| `key` in the body | `version` beside it | A move in a tree |
+| `keys` in the body | `versions`, by key | A bulk action's run |
+| `record` or `records[]` in a link | `version`, or `versions[key]` | The run of the action that the link opens |
+
+A page shows a version as `$version` in `record`, in `recordVersions` by key, and as `version` in an action's state, in a restore's preview and in a `conflict`. Each is a `RecordVersion`: the strong entity tag that the HTTP API sends as its `ETag`, as text with its quotes. It is opaque to a client, which sends it back as it came. The three backends needn't write the same tag for a record. The tag of a page with a form of its own names the page.
+
+| The request names | The answer |
+|---|---|
+| The record's version | The write runs |
+| `*` | The write runs over whichever version the record has |
+| Another version, a weak tag or another record's tag | Nothing is written. A form's save goes back with the flash `conflict`, and any other write with a danger toast |
+| None | `428`, and nothing is written. An Inertia visit goes back to its page with a danger toast, and a JSON request gets the `message` |
+
+- **The reader's rights come first.** A request that may not write gets its `401`, `403` or `404`, whatever version it names. The `428` comes next, then the comparison, then the validation.
+- **The comparison reads the record again under the write's lock,** and the policy answers again for what it read.
+- **Every form save needs a version,** and so do a cell's write, a board's or a calendar's move and a restore. A page with a form of its own that shows none takes a save without one. An action needs one when it `requiresVersion`, so a notification's `runUrl` and the undo of a run never name such an action, and another compares one that it receives. A tree's move needs one when it changes the parent, and reads none otherwise.
+- **A bulk run that requires versions needs `versions`.** A record that they leave out is skipped, as one that changed since is.
+- **The Edit page gives its Delete a version** in the action's state. A list's Delete has none.
+- **A validation alone needs none.** Precognition, a form's state and a field's own requests read no version, and neither does a `GET`. A browser repeats the header on the `GET` that a redirect leads to, which answers as it would without it.
+- **A resource that checks no versions shows none,** and ignores one that it receives.
+
 ## Carry a list to its records
 
 A link from a list to a record's Edit or View page has the list's query under one key. The page's previous and next records follow that list.
@@ -301,7 +329,7 @@ An address can open the modal of an action that its page shows. A notification's
 | `action`, `record` | The action of a row or of the record page's header, on the record of that route key |
 | `action`, `records[]` | The toolbar's bulk action, on the records of those route keys, which the list selects |
 | `action` | The action of the page's header or of the toolbar that runs on no record |
-| `version`, `versions[key]` | With either of the first two, the version that the run sends of each record, for an action that requires one |
+| `version`, `versions[key]` | With either of the first two, [the version](#name-the-version-that-a-write-edits) that the run sends of each record, for an action that requires one |
 
 A link runs nothing: an action without a modal asks for confirmation. A renderer takes the keys out of the address as it opens the modal.
 

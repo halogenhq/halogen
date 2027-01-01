@@ -27,6 +27,7 @@ async fn registration_closes_as_long_before_a_meetup_that_moves(app: Application
     .await?;
 
     app.patch(format!("/admin/forge/meetups/{}/columns/starts_at", meetup.id))
+        .header("if-match", "*")
         .acting_as_past_challenge(&moderator)
         .json(json!({ "value": "2027-03-10T11:00:00Z", "end": "2027-03-10T13:00:00Z" }))
         .await

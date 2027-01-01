@@ -159,7 +159,7 @@
                 },
                 "origin": {
                     "$ref": "#/$defs/ActivityOrigin",
-                    "description": "Where the entry comes from, when it isn't the panel's own pages: a client that acted as the\nactor."
+                    "description": "Where the entry comes from, when it isn't the actor on the panel's own pages: a client, or a\nuser, that acted as them."
                 },
                 "recordKey": {
                     "description": "The record's key, when the entry has a record.",
@@ -269,7 +269,7 @@
         },
         "ActivityOrigin": {
             "additionalProperties": false,
-            "description": "Where an entry of the activity log comes from, when it isn't the panel's own pages.",
+            "description": "Where an entry of the activity log comes from, when it isn't the actor on the panel's own pages.",
             "properties": {
                 "client": {
                     "description": "The client's name, such as `Claude`, for an MCP or an API client.",
@@ -279,9 +279,13 @@
                     "description": "The ID of the conversation in which the user approved the write, for the assistant.",
                     "type": "string"
                 },
+                "impersonator": {
+                    "description": "The name of the user who acted as the actor, when the account still exists, for an impersonation.",
+                    "type": "string"
+                },
                 "kind": {
                     "$ref": "#/$defs/ActivityOriginKind",
-                    "description": "What the client is."
+                    "description": "What acted as the actor."
                 }
             },
             "required": [
@@ -303,6 +307,10 @@
                 {
                     "const": "assistant",
                     "description": "The panel's assistant."
+                },
+                {
+                    "const": "impersonation",
+                    "description": "Another user, on the panel's own pages."
                 }
             ]
         },
@@ -329,7 +337,7 @@
         },
         "ActivityRestorePreview": {
             "additionalProperties": false,
-            "description": "What Restore would write on the record as it stands, which `GET {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its value now as `old` and the value it puts back as `new`, and the record's version, which the restore sends back.",
+            "description": "What Restore would write on the record as it stands, which `GET {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its value now as `old` and the value it puts back as `new`, and the record's version, which the restore sends in `If-Match`.",
             "properties": {
                 "changes": {
                     "description": "The fields that the restore changes, in the form's order: none when the record holds their old values already.",
@@ -354,7 +362,7 @@
         },
         "ActivityRestoreWrite": {
             "additionalProperties": false,
-            "description": "The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back, and the version that its preview read.",
+            "description": "The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back. `If-Match` holds the version that its preview read.",
             "properties": {
                 "fields": {
                     "description": "The fields, as the entry's changes name them, such as `title` or a locale's `summary.vi`.",
@@ -363,10 +371,6 @@
                     },
                     "minItems": 1,
                     "type": "array"
-                },
-                "version": {
-                    "$ref": "./records.schema.json#/$defs/RecordVersion",
-                    "description": "The version that the preview gave, which a save since refuses."
                 }
             },
             "required": [
@@ -701,6 +705,10 @@
                         "form": {
                             "$ref": "./schema.schema.json#/$defs/Form",
                             "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others. Absent with `url` on a panel without a password login, which shows its other buttons alone."
+                        },
+                        "hasExpired": {
+                            "description": "Whether the user's login reached the panel's limit on how long one lasts. Only until the next login.",
+                            "type": "boolean"
                         },
                         "idleTimeout": {
                             "description": "The panel's limit in seconds, which logged the user out because they weren't active for as long. Only\nuntil the next login.",
@@ -2702,19 +2710,22 @@
             ]
         },
         "IdleStatus": {
-            "description": "How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an\n`idleTimeout`. Asking isn't an activity.",
+            "description": "How long the user stays logged in, from `GET {path}/idle` on a panel with an `idleTimeout` or a\n`loginSecondsLeft`. Asking isn't an activity.",
             "type": "object",
             "properties": {
+                "loginSecondsLeft": {
+                    "description": "The whole seconds until the login ends, whatever the user does. Absent on a panel without such a limit.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                },
                 "secondsLeft": {
-                    "description": "The whole seconds until the limit.",
+                    "description": "The whole seconds until the login ends if the user does nothing. Absent on a panel without an\n`idleTimeout`.",
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
                 }
             },
-            "required": [
-                "secondsLeft"
-            ],
             "additionalProperties": false
         },
         "PasswordConfirmationStatus": {
@@ -2926,7 +2937,7 @@
                 },
                 "recordVersions": {
                     "$ref": "./records.schema.json#/$defs/RecordVersions",
-                    "description": "The version of each record that a toolbar action requiring versions may select."
+                    "description": "The versions of the page's records. Absent where no write needs one, and for a resource that checks no versions."
                 },
                 "records": {
                     "$ref": "./paginator.schema.json#/$defs/Records",
@@ -3425,7 +3436,7 @@
                                     "type": "null"
                                 }
                             ],
-                            "description": "The version of each record that a bulk action requiring versions may select."
+                            "description": "The versions of the page's records. Absent where no write needs one, and for a resource that checks no versions."
                         },
                         "records": {
                             "$ref": "./paginator.schema.json#/$defs/Records",

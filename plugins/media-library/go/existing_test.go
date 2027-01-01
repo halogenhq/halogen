@@ -68,7 +68,7 @@ func labels(options []schema.SelectOption) []string {
 }
 
 func save(b *webtest.Client, m meetup, photos ...any) *webtest.Response {
-	return writer(b).PatchJSON(record(m), map[string]any{"title": m.Title, "photos": photos})
+	return writer(b).WithHeader("If-Match", "*").PatchJSON(record(m), map[string]any{"title": m.Title, "photos": photos})
 }
 
 func names(t *testing.T, client *laraveltest.Client, m meetup) []string {
@@ -156,6 +156,21 @@ func TestWhoMayNotOpenTheMediaPageChoosesNone(t *testing.T) {
 	save(editor, pier, copyOf(boat, "Boat")).AssertUnprocessable().AssertInvalidMessage("photos.0", gone)
 	if got := names(t, client, pier); len(got) != 0 {
 		t.Errorf("Dan copied %v", got)
+	}
+}
+
+func TestAPanelWithoutTheMediaPageKeepsTheFieldAlone(t *testing.T) {
+	client := newApp(t, medialibrary.New[user]().WithoutMediaPage())
+	harbour := newMeetup(t, client, "Harbour night")
+	addPhoto(t, client, harbour, "Boat")
+	editor := browser(client, &ada)
+	editor.Get("/admin/media-library").AssertNotFound()
+	page := halogentest.ReadFormPage(t, editor.Get(record(harbour)+"/edit").AssertOK())
+	if got := page.Field("photos")["props"].(map[string]any)["existing"]; got != false {
+		t.Errorf("the field says %v", got)
+	}
+	if got := found(editor, "photos", ""); len(got) != 0 {
+		t.Errorf("Ada chooses among %v", got)
 	}
 }
 
@@ -272,7 +287,7 @@ func TestAFileThatTheFieldDoesntTakeIsRefusedAtItsPlace(t *testing.T) {
 	} {
 		save(editor, pier, refused.photos...).AssertUnprocessable().AssertInvalidMessage(refused.at, refused.message)
 	}
-	writer(editor).PatchJSON(record(pier), map[string]any{"title": pier.Title, "scans": []any{copyOf(boat, "Boat")}}).
+	writer(editor).WithHeader("If-Match", "*").PatchJSON(record(pier), map[string]any{"title": pier.Title, "scans": []any{copyOf(boat, "Boat")}}).
 		AssertUnprocessable().AssertInvalidMessage("scans.0", gone)
 
 	if err := storage.Use("public").Delete(client.Context(), boat.OriginalPath); err != nil {
@@ -297,7 +312,7 @@ func TestASaveTakesAtMost500ExistingFilesInOneField(t *testing.T) {
 		{500, "scans.0", gone},
 	} {
 		scans := slices.Repeat([]any{copyOf(boat, "Boat")}, refused.count)
-		writer(editor).PatchJSON(record(pier), map[string]any{"title": pier.Title, "scans": scans}).
+		writer(editor).WithHeader("If-Match", "*").PatchJSON(record(pier), map[string]any{"title": pier.Title, "scans": scans}).
 			AssertUnprocessable().AssertInvalidMessage(refused.at, refused.message)
 	}
 	if got := media(t, client, pier, "scans"); len(got) != 0 {
@@ -324,7 +339,7 @@ func TestASaveThatRollsBackLeavesNoCopy(t *testing.T) {
 	harbour, pier := newMeetup(t, client, "Harbour night"), newMeetup(t, client, "Pier day")
 	boat := addPhoto(t, client, harbour, "Boat")
 	before := files(t, client, "public")
-	editor.From(record(pier)+"/edit").PatchJSON(record(pier), map[string]any{"title": refused, "photos": []any{copyOf(boat, "Boat")}}).AssertOK()
+	editor.From(record(pier)+"/edit").WithHeader("If-Match", "*").PatchJSON(record(pier), map[string]any{"title": refused, "photos": []any{copyOf(boat, "Boat")}}).AssertOK()
 	if after := files(t, client, "public"); !slices.Equal(before, after) {
 		t.Errorf("the rolled-back save left %v, not %v", after, before)
 	}

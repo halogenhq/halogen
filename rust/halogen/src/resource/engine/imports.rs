@@ -65,13 +65,13 @@ pub fn import_row<'a>(
                 Some(record) => {
                     // The update writes the file's columns alone, and the record keeps the rest.
                     let key = model.record().route_key_of(&record)?;
-                    update_record(engine, writer, &key, Write::new(WriteKind::Import, input, None)).await?;
+                    update_record(engine, writer, &key, Write::unversioned(WriteKind::Import, input)).await?;
                 }
                 None if update_only => return Ok(false),
                 None => {
                     importer.fill(&mut input);
                     input.extend(fills);
-                    store_record(engine, writer, form, Write::new(WriteKind::Import, input, None)).await?;
+                    store_record(engine, writer, form, Write::unversioned(WriteKind::Import, input)).await?;
                 }
             }
             laravel::Result::Ok(true)

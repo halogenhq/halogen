@@ -70,6 +70,7 @@ export {
     isConfirmationRequired,
     errorMessage,
     fieldErrors,
+    ifMatch,
 } from './writes';
 
 // What only a renderer runs. Each has `@internal` where it is declared, which its type in `dist` keeps.
@@ -164,7 +165,16 @@ export {
     backCrumb,
     countTone,
 } from './navigation';
-export { listUrl, recordUrl, breadcrumbItems, inCurrency, ownCurrency, peekUrl, createPageProps } from './record';
+export {
+    listUrl,
+    recordUrl,
+    breadcrumbItems,
+    entryValue,
+    inCurrency,
+    ownCurrency,
+    peekUrl,
+    createPageProps,
+} from './record';
 export { listOf, withList } from './record-navigation';
 export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
@@ -210,6 +220,7 @@ export { UNDO_ACTION } from './undo';
 export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
 export { followDownloads } from './action-downloads';
 export { followSession } from './session-ended';
+export { followGateway } from './gateway';
 export { MAX_WIDTHS, PHONE_SHEET, fieldWidth, modalWidth, pageWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
 export {

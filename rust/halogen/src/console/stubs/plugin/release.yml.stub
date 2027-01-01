@@ -1,6 +1,6 @@
 name: release
 
-# A version's tag, such as `v0.1.0`, releases every package of the {{ kind }} at that version, once each one is ready for it.
+# A version's tag, such as `v0.1.0`, releases every package of the plugin at that version, once each one is ready for it.
 on:
   push:
     tags: ['v*']

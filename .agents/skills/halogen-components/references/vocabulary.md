@@ -141,6 +141,7 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 |---|---|---|
 | interface locale | The language of the panel's controls and messages. Core supplies English (`en`) and Vietnamese (`vi`) | content locale, region |
 | catalog | Messages indexed by key for each locale the catalog supplies | translations, lang file, dictionary |
+| community language | A language whose words the community keeps in `lang`, which `halogen:lang` copies into an application's file. English and Vietnamese are the official ones | unofficial language, language pack |
 | label | English words, read in the request's locale | title, caption, name |
 | preferred locale | The recipient's language for a database or broadcast notification | sender's locale, content locale |
 | content locale | The language a user reads or edits a record's translated values in, selected by `?locale=vi` for Vietnamese | interface locale, panel language |
@@ -357,6 +358,7 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | A form's input without a column | `TextInput::new(StaffInput::password_confirmation)`, a struct of inputs | `TextInput::make($user->input('password_confirmation'))`. `mutateBeforeCreate()` and `mutateBeforeSave()` read it among the values, and nothing stores it |
 | A live field | A field with `after_state_updated` | The same: `afterStateUpdated()` makes it live, and `liveOnBlur()` or `liveDebounced()` says when it sends |
 | The items that a hook changes | `state.items_mut(Order::items)`, a guard over each item's own `FormState` | `$state->eachItem($order->items, ..)`, or `eachItemIn($customer->addresses, Address::class, ..)` for a JSON column, which run a closure on each |
+| The items that a hook adds and removes | `add()` and `retain(..)` of that guard, as a `Vec` has | `$state->addItem($order->items, ..)` and `removeItems($order->items, ..)`, or `addItemIn` and `removeItemsIn` for a JSON column. Go has `AddItem` and `RemoveItem` |
 | Dashboard | `dashboard::<SalesDashboard>()` on the panel | One of the panel's `pages()`, since a dashboard is a page. An empty `slug()` makes it the home |
 | A stat over a query | `Stat::of(query).label("Fees").sum(Post::fee)` | `Stat::sum(__('Fees'), $query, $post->fee)`. The constructor takes the column, so analysis checks it and nothing runs until the widget shows |
 | A chart's filter | An enum that `Context::chart_filter` reads | `filters()` of the widget, an array by value, and `$context->filter` |

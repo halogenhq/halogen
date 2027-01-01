@@ -130,9 +130,10 @@ export function formPage(mount: Mount) {
         async written(name = 'title'): Promise<unknown> {
             return (await saved())[name];
         },
-        // Writes `state` from elsewhere than its fields, as the hook of a live field does.
-        async set(state: Record<string, unknown>) {
-            answers(({ url }) => (url.endsWith('/form-state') ? { state, fields: {} } : []));
+        // Writes `state` from elsewhere than its fields, as the hook of a live field does. `items` are the lists whose
+        // items the hook changed.
+        async set(state: Record<string, unknown>, items?: Record<string, (number | null)[]>) {
+            answers(({ url }) => (url.endsWith('/form-state') ? { state, items, fields: {} } : []));
             const count = requests.length;
             const input = await labelled(ELSEWHERE);
             await type(input, `${input.value}.`);

@@ -35,6 +35,7 @@ final readonly class AccountSettings
         public ?string $profile = null,
         public ?int $confirmationSeconds = null,
         public ?int $idleSeconds = null,
+        public ?int $lifetimeSeconds = null,
         public bool $deletesAccounts = false,
         public ?string $deletionAbility = null,
         public ?Closure $onDeletion = null,
@@ -54,6 +55,12 @@ final readonly class AccountSettings
         // Longer than a password's hash takes to check.
         public int $timeboxMilliseconds = 500,
     ) {}
+
+    /** A remembered login would outlast the panel's limits. */
+    public function remembers(): bool
+    {
+        return $this->idleSeconds === null && $this->lifetimeSeconds === null;
+    }
 
     public function resetsPasswords(): bool
     {

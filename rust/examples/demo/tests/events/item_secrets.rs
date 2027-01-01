@@ -294,7 +294,8 @@ async fn an_entry_of_an_earlier_release_shows_and_restores_no_password(app: Appl
     let restores = async |fields: Value| {
         app.post(&restore)
             .header("accept", "application/json")
-            .json(json!({ "fields": fields, "version": preview["version"] }))
+            .header("if-match", preview["version"].as_str().expect("the meetup's version"))
+            .json(json!({ "fields": fields }))
             .acting_as_past_challenge(&admin)
             .await
     };

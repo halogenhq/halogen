@@ -15,6 +15,9 @@ func TestAnAddressThatAUserTypedIsChecked(t *testing.T) {
 		"https://1.1.1.1:8443/hooks":      nil,
 		"http://ERP.internal:8080/hooks":  nil,
 		"http://10.0.0.5/hooks":           nil,
+		"http://erp_api/hooks":            nil,
+		"https://münchen.example/hooks":   nil,
+		"https://shop.example./hooks":     nil,
 		"shop.example":                    ErrNotURL,
 		"https:///hooks":                  ErrNotURL,
 		"http://shop.example/hooks":       ErrNotHTTPS,
@@ -25,7 +28,7 @@ func TestAnAddressThatAUserTypedIsChecked(t *testing.T) {
 		"https://2130706433/hooks":        ErrNotPublic,
 		"https://0x7f.1/hooks":            ErrNotPublic,
 	} {
-		if err := Check(address, "erp.internal", "10.0.0.5"); !errors.Is(err, want) || (want == nil) != (err == nil) {
+		if err := Check(address, "erp.internal", "10.0.0.5", "erp_api"); !errors.Is(err, want) || (want == nil) != (err == nil) {
 			t.Errorf("%s is checked with %v, not %v", address, err, want)
 		}
 	}

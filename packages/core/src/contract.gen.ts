@@ -1383,7 +1383,7 @@ export interface HalogenContractV1Errors {
     [k: string]: unknown;
 }
 /**
- * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead. A `401` past the panel's `idleTimeout` has the `reason` `idle`, and the renderer leaves the page for the login even over a form that isn't saved.
+ * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead. A `401` past the panel's `idleTimeout`, or past the end of the login that `loginSecondsLeft` counts to, has the `reason` `idle`, and the renderer leaves the page for the login even over a form that isn't saved.
  *
  * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
  * via the `definition` "ErrorResponse".
@@ -1493,7 +1493,7 @@ export interface Conflict {
         [k: string]: unknown;
     };
     /**
-     * The current version, which the next save sends back.
+     * The current version, which the next save sends in `If-Match`.
      */
     version: RecordVersion;
 }
@@ -3897,7 +3897,7 @@ export type ActivityKind = 'created' | 'updated' | 'deleted' | 'action' | 'bulkA
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOriginKind".
  */
-export type ActivityOriginKind = 'mcp' | 'api' | 'assistant';
+export type ActivityOriginKind = 'mcp' | 'api' | 'assistant' | 'impersonation';
 /**
  * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
  * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
@@ -3940,6 +3940,10 @@ export type AuthLoginProps = SharedProps & {
      * sets others. Absent with `url` on a panel without a password login, which shows its other buttons alone.
      */
     form?: Form;
+    /**
+     * Whether the user's login reached the panel's limit on how long one lasts. Only until the next login.
+     */
+    hasExpired?: boolean;
     /**
      * The panel's limit in seconds, which logged the user out because they weren't active for as long. Only
      * until the next login.
@@ -4626,7 +4630,7 @@ export type ResourcesIndexProps = SharedProps & {
      */
     recordUrls?: RecordUrls | null;
     /**
-     * The version of each record that a bulk action requiring versions may select.
+     * The versions of the page's records. Absent where no write needs one, and for a resource that checks no versions.
      */
     recordVersions?: RecordVersions | null;
     /**
@@ -5341,8 +5345,8 @@ export interface ActivityEntry {
      */
     label: string;
     /**
-     * Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
-     * actor.
+     * Where the entry comes from, when it isn't the actor on the panel's own pages: a client, or a
+     * user, that acted as them.
      */
     origin?: ActivityOrigin;
     /**
@@ -5367,7 +5371,7 @@ export interface ActivityEntry {
     restoredFrom?: ActivityRestoredFrom;
 }
 /**
- * Where an entry of the activity log comes from, when it isn't the panel's own pages.
+ * Where an entry of the activity log comes from, when it isn't the actor on the panel's own pages.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOrigin".
@@ -5382,7 +5386,11 @@ export interface ActivityOrigin {
      */
     conversation?: string;
     /**
-     * What the client is.
+     * The name of the user who acted as the actor, when the account still exists, for an impersonation.
+     */
+    impersonator?: string;
+    /**
+     * What acted as the actor.
      */
     kind: ActivityOriginKind;
 }
@@ -5420,7 +5428,7 @@ export interface ActivityPage {
     iconNodes?: IconNodes;
 }
 /**
- * What Restore would write on the record as it stands, which `GET {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its value now as `old` and the value it puts back as `new`, and the record's version, which the restore sends back.
+ * What Restore would write on the record as it stands, which `GET {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its value now as `old` and the value it puts back as `new`, and the record's version, which the restore sends in `If-Match`.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityRestorePreview".
@@ -5440,7 +5448,7 @@ export interface ActivityRestorePreview {
     version?: RecordVersion;
 }
 /**
- * The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back, and the version that its preview read.
+ * The JSON body of a restore, `POST {restoreUrl}`: the fields whose old values it puts back. `If-Match` holds the version that its preview read.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityRestoreWrite".
@@ -5452,10 +5460,6 @@ export interface ActivityRestoreWrite {
      * @minItems 1
      */
     fields: [string, ...string[]];
-    /**
-     * The version that the preview gave, which a save since refuses.
-     */
-    version?: RecordVersion;
 }
 /**
  * A user's AI access as one page shows it: their tokens and connected clients, with New token on
@@ -6458,7 +6462,7 @@ export interface RelationManagerTable {
      */
     recordUrls?: RecordUrls;
     /**
-     * The version of each record that a toolbar action requiring versions may select.
+     * The versions of the page's records. Absent where no write needs one, and for a resource that checks no versions.
      */
     recordVersions?: RecordVersions;
     /**
@@ -6516,17 +6520,22 @@ export interface OauthServer {
     url: string;
 }
 /**
- * How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an
- * `idleTimeout`. Asking isn't an activity.
+ * How long the user stays logged in, from `GET {path}/idle` on a panel with an `idleTimeout` or a
+ * `loginSecondsLeft`. Asking isn't an activity.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "IdleStatus".
  */
 export interface IdleStatus {
     /**
-     * The whole seconds until the limit.
+     * The whole seconds until the login ends, whatever the user does. Absent on a panel without such a limit.
      */
-    secondsLeft: number;
+    loginSecondsLeft?: number;
+    /**
+     * The whole seconds until the login ends if the user does nothing. Absent on a panel without an
+     * `idleTimeout`.
+     */
+    secondsLeft?: number;
 }
 /**
  * Whether the user confirmed it's them within the panel's timeout, from
@@ -7234,7 +7243,7 @@ export type BulkSelection =
            */
           keys: string[];
           /**
-           * The selected records' versions as the page showed them, for an action that requires them.
+           * The selected records' versions as the page showed them, for an action that requires them: a run without them is refused, and a record that they leave out is one that changed since.
            */
           versions?: RecordVersions;
       }
@@ -7277,12 +7286,12 @@ export type RecordAbility = 'view' | 'update' | 'delete';
  */
 export type RecordKey = number | string;
 /**
- * A record's version, which a save that requires one sends back: an integer, or a string such as a timestamp.
+ * The version of a record, or of the page whose own form it is: the strong entity tag that the panel's HTTP API sends as its `ETag`, quotes included. It is opaque, so send it back as it came. Where a request names a version, `*` stands for whichever the record has.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "RecordVersion".
  */
-export type RecordVersion = number | string;
+export type RecordVersion = string;
 
 /**
  * A record's values as the pages carry them, the keys and versions of records, what each record of a page allows, and what a bulk action's run did with a record.
@@ -7321,8 +7330,7 @@ export interface BulkActionNames {
     [k: string]: string[];
 }
 /**
- * The version token (D24) of each record of a table's page that a bulk action requiring versions
- * may select, by route key, which the action's run sends back for the selected records.
+ * The version of each record of a table's page, by route key, which a cell's write, a move and a bulk action's run send back. A table that writes no cell and moves no record holds only those that an action requiring versions may select.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "RecordVersions".
@@ -7592,6 +7600,12 @@ export interface ResourceRecord {
         [k: string]: string;
     };
     /**
+     * The HTML that the server rendered and sanitized for each text entry with `html` beside a field of its name, by name, on a create or edit page, where the record holds the field's own value under the name. An entry without a text isn't among them, nor one of a translatable field, which holds a text for each locale: it shows the field's value as text.
+     */
+    $html?: {
+        [k: string]: string;
+    };
+    /**
      * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
      */
     $locales?: {
@@ -7609,6 +7623,10 @@ export interface ResourceRecord {
     $peeks?: {
         [k: string]: string;
     };
+    /**
+     * The record's version, which a save of its form sends in `If-Match`. Absent for a resource that checks no versions.
+     */
+    $version?: RecordVersion;
     /**
      * The record's title, which its pages and toasts show in place of its title attribute: what the resource's `record_title` gives the record, or the value of a title attribute that the translation driver translates, in the content locale that the page shows or the driver's fallback, and empty where neither holds one.
      */
@@ -12800,8 +12818,7 @@ export interface RecordActionState {
      */
     url?: string;
     /**
-     * The record's version as the page or the row shows it, which the run of an action that
-     * requires one sends back as `?version=`: an integer, or text.
+     * The record's version as the page or the row shows it, which the action's run sends in `If-Match`: for an action that requires one, and for the Delete of an Edit page.
      */
     version?: RecordVersion;
 }
@@ -14691,6 +14708,16 @@ export interface FormStatePatch {
      */
     iconNodes?: IconNodes;
     /**
+     * The lists that the hook added items to or removed some from, by field, or by the path of an
+     * item's list. Each names its items in order, by the place that an item had in the state that the
+     * browser sent, or `null` for an added one. That one starts at its fields' defaults, as an item
+     * that the user adds does. The paths here, in `state` and in `fields` name an item by the place it
+     * has after the change.
+     */
+    items?: {
+        [k: string]: (number | null)[];
+    };
+    /**
      * The values set, by field, or by the path of an item's field, as the fields submit them.
      */
     state?: {
@@ -14900,7 +14927,7 @@ export interface OptionForm {
      */
     optionLabels: OptionLabels;
     /**
-     * The record that the form edits, by field, without the fields that the user may not see, or
+     * The record that the form edits, by field, without the fields that the user may not see, and its version as `$version`, or
      * none for a create.
      */
     record?: {} | null;
@@ -15369,7 +15396,7 @@ export interface Table {
      * `POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and
      * `key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null
      * for the top, and `before`, the sibling that it goes before, null for the last place, beside the record's
-     * `version` when the page has it.
+     * `version`, which a move to another parent needs.
      */
     reorderable?: boolean;
     /**
@@ -17074,6 +17101,11 @@ export interface Panel {
      * The user attribute that the login form asks for, such as `email`.
      */
     loginField: string;
+    /**
+     * The seconds until the panel ends the member's login, whatever they do. The renderer warns them a minute
+     * before. Absent on a panel without such a limit.
+     */
+    loginSecondsLeft?: number;
     /**
      * Where a guest logs in, which the error page links to. Only a guest receives it.
      */

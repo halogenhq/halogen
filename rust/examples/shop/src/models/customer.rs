@@ -6,7 +6,7 @@ use laravel::model::{
 use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Order, OrderItem, User};
+use crate::models::{Order, OrderItem, OrderStatus, User};
 
 //#region resources/enums/descriptions
 /// An email that the shop sends to the customers who asked for it.
@@ -110,6 +110,11 @@ pub struct Customer {
 
     #[has_many]
     pub orders: HasMany<Order>,
+    //#region tables/relationship-columns/open-orders
+    /// The orders that still wait to leave the warehouse.
+    #[has_many(filter = Order::status.is_in([OrderStatus::Pending, OrderStatus::Processing]))]
+    pub open_orders: HasMany<Order>,
+    //#endregion tables/relationship-columns/open-orders
     /// What the customer bought: the items of their orders.
     #[has_many_through(Customer::orders, Order::items)]
     pub items: HasManyThrough<OrderItem>,

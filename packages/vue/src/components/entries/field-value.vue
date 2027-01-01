@@ -16,13 +16,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 // A View page without an infolist shows its form's fields this way, with no control, hint, placeholder or toolbar.
 // `optionLabel` names what a relationship field chose.
-const { component, value, optionLabel, resourceUrl, recordKey } = defineProps<{
+const { component, value, optionLabel, resourceUrl, recordKey, idPrefix } = defineProps<{
     component: PresentedField;
     value: unknown;
     optionLabel?: OptionLabel;
     // Of the resource whose form holds the field, which previews an editor's custom blocks.
     resourceUrl?: string;
     recordKey?: string;
+    idPrefix?: string;
 }>();
 
 const shown = computed(() => entryOf(component, value, optionLabel));
@@ -42,9 +43,9 @@ const editor = computed(() => {
 <template>
     <BrowserSuspense v-if="editor">
         <RichText v-slot="{ html }" v-bind="editor">
-            <EntryView :component="shown.component" :value="html || null" />
+            <EntryView :component="shown.component" :value="html || null" :id-prefix="idPrefix" />
         </RichText>
         <template #fallback><Skeleton aria-hidden="true" class="h-16 w-full" /></template>
     </BrowserSuspense>
-    <EntryView v-else v-bind="shown" />
+    <EntryView v-else v-bind="shown" :id-prefix="idPrefix" />
 </template>

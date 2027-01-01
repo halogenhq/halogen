@@ -77,4 +77,19 @@ final class WireNames
     {
         return array_map(self::key(...), array_values($records));
     }
+
+    /**
+     * What a run on the records sends.
+     *
+     * @param  array<Model|int|string>  $records
+     * @param  array<string>  $versions  By key.
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function selection(array $records, array $versions, array $input): array
+    {
+        $keys = self::keys($records);
+
+        return ['keys' => $keys, 'versions' => (object) array_replace(array_fill_keys($keys, '*'), $versions), 'input' => (object) $input];
+    }
 }

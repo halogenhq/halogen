@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -41,6 +42,13 @@ import (
 // other save's values.
 type conflictError struct {
 	Conflict schema.Conflict
+	// The version that Conflict's is the tag over.
+	version schema.StoredVersion
+}
+
+// flash sends the conflict to the page that the save goes back to.
+func (e *conflictError) flash(r *web.Request) {
+	inertia.Flash(r, "conflict", e.Conflict)
 }
 
 // Error says that the record changed.
@@ -1175,14 +1183,14 @@ func (s maskedValue) shown() jsontext.Value {
 
 // The rows of a related value that the edit page's version hashes change without the record, so the version is a hash
 // of the record's own and of its attributes, which hold them.
-func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
+func (r *resource) formVersion(ctx context.Context, record any) (schema.StoredVersion, error) {
 	version, err := r.recordVersion(ctx, record)
 	if err != nil || !r.hashesRelated() {
 		return version, err
 	}
 	attributes, err := r.versionedAttributes(ctx, record, true)
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 
 	return hashVersion(ctx, []any{version, attributes})
@@ -1190,7 +1198,7 @@ func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVe
 
 // A cell of the list and an undo carry the record's own version, since they write no value that the page's version
 // hashes beside it.
-func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema.RecordVersion, bool, error) {
+func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema.StoredVersion, bool, error) {
 	version, err := r.formVersion(ctx, record)
 	if err != nil || version.String() == w.version || !r.hashesRelated() {
 		return version, version.String() == w.version, err
@@ -1205,7 +1213,7 @@ func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema
 
 // The version column, or else updated_at, or else a hash of the record's attributes as they version it. A record is
 // encoded only when neither its store, its version's column nor its updated_at versions it.
-func (r *resource) recordVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
+func (r *resource) recordVersion(ctx context.Context, record any) (schema.StoredVersion, error) {
 	if version, ok := r.records.versionOf(record); ok {
 		return version, nil
 	}
@@ -1216,7 +1224,7 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 	if r.resolved.updatedAt != nil {
 		encoded, err := json.Marshal(fields.FieldByIndex(r.resolved.updatedAt.Index).Interface())
 		if err != nil {
-			return schema.RecordVersion{}, err
+			return schema.StoredVersion{}, err
 		}
 		var stamp string
 		if json.Unmarshal(encoded, &stamp) == nil && stamp != "" {
@@ -1225,7 +1233,7 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 	}
 	attributes, err := r.versionedAttributes(ctx, record, false)
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 
 	return hashVersion(ctx, attributes)
@@ -1233,15 +1241,15 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 
 // A client that could compute the hash would check its guesses at a value that it doesn't see, so the application's key
 // keys it: the oldest of its keys, so that a form which was open as they rotated still saves.
-func hashVersion(ctx context.Context, of any) (schema.RecordVersion, error) {
+func hashVersion(ctx context.Context, of any) (schema.StoredVersion, error) {
 	// A raw value, such as a join row's, holds its members in the order its map gave them.
 	encoded, err := json.Marshal(of, json.Deterministic(true), jsontext.ReorderRawObjects(true))
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 	encrypter, err := crypt.From(ctx)
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 	keys := encrypter.Keys()
 	hash := hmac.New(sha256.New, keys[len(keys)-1])

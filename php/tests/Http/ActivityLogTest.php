@@ -176,7 +176,7 @@ it('logs what an action reported beyond the record\'s columns, under its label',
         ]);
 
     $restore = "/ledger/posts/{$one->id}/activity/".logged()[0]->id.'/restore';
-    postJson($restore, ['fields' => ['licence_key'], 'version' => getJson($restore)->assertOk()->json('version')])->assertUnprocessable();
+    postJson($restore, ['fields' => ['licence_key']])->assertUnprocessable();
     expect(data_get(getJson($restore)->json(), 'changes.*.new'))->toBe(['Rust in production']);
     expect(fn () => (new License)->handle($one))->toThrow(LogicException::class, 'nothing runs on one record here');
 });
@@ -316,9 +316,9 @@ it('restores what the user may still write, over the version that they saw', fun
         ->and(getJson("{$url}?field=fee")->json('changes.*.field'))->toBe(['fee'])
         ->and($post->refresh()->title)->toBe('Rubbish');
 
-    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title'], 'version' => 'stale'])->assertRedirect("/ledger/posts/{$post->id}");
+    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title']], ['If-Match' => etag($post, 'stale')])->assertRedirect("/ledger/posts/{$post->id}");
     expect($post->refresh()->title)->toBe('Rubbish');
-    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title'], 'version' => $preview->json('version')])->assertRedirect("/ledger/posts/{$post->id}");
+    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title']], ['If-Match' => $preview->json('version')])->assertRedirect("/ledger/posts/{$post->id}");
     expect($post->refresh()->only('title', 'fee'))->toBe(['title' => 'Rust in production', 'fee' => '1.00']);
 
     [$restored, , $source] = entriesOf("posts/{$post->id}");

@@ -15,9 +15,10 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 in practice", "category_id": 8, "subcategory_id": null, "version": 0 }
+                "json": { "title": "TypeScript 6 in practice", "category_id": 8, "subcategory_id": null }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -28,7 +29,7 @@
                 "component": "Halogen/Resources/Edit",
                 "errors": { "category_id": "Chuyên mục đã chọn không hợp lệ." },
                 "props": {
-                    "record": { "id": 5, "category_id": 1, "subcategory_id": 2, "version": 0, "$etc": true },
+                    "record": { "id": 5, "category_id": 1, "subcategory_id": 2, "$etc": true },
                     "$etc": true
                 }
             }

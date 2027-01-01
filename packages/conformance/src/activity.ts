@@ -71,7 +71,7 @@ export function runActivity({ mount }: ActivityOptions): void {
                 ...entry,
             };
             await scene.show({}, { page: 'view', props: { hasActivity: true, activity: { data: [updated] } } });
-            const [actor] = await find({ text: 'Linh Tran' });
+            const [actor] = await find({ text: /^Linh Tran/ });
             return within(actor.closest('li')!);
         };
         const crossed = (element: Element) => [Boolean(element.closest('del')), Boolean(element.closest('ins'))];
@@ -83,6 +83,12 @@ export function runActivity({ mount }: ActivityOptions): void {
                 expect(crossed(entry.getByText('Draft'))).toEqual([true, false]);
                 expect(crossed(entry.getByText('Final'))).toEqual([false, true]);
                 await scene.audit();
+            });
+
+            it('who acted as the actor', async () => {
+                const origin = { kind: 'impersonation', impersonator: 'Minh Nguyen' } as const;
+                const entry = await show([change({ old: 'Draft', new: 'Final' })], { origin });
+                entry.getByText('Linh Tran, by Minh Nguyen');
             });
 
             it('that a secret value changed, and neither value', async () => {
@@ -169,7 +175,7 @@ export function runActivity({ mount }: ActivityOptions): void {
             };
 
             it('one field, of those that the viewer may restore', async () => {
-                answers(() => ({ changes: back, version: 4 }));
+                answers(() => ({ changes: back, version: '"v4"' }));
                 const dialog = await open('Restore Excerpt');
                 expect(screen.queryByRole('button', { name: 'Restore Tags' })).toBeNull();
                 expect(requests.map(({ url, params }) => [url, params])).toEqual([[restoreUrl, { field: 'excerpt' }]]);
@@ -182,20 +188,20 @@ export function runActivity({ mount }: ActivityOptions): void {
             });
 
             it('the earlier values that the user keeps chosen, at the version that the preview read', async () => {
-                answers(() => ({ changes: back, version: 4 }));
+                answers(() => ({ changes: back, version: '"v4"' }));
                 const dialog = await open();
                 const earlier = dialog.getAllByRole('radio', { name: 'Restore earlier' });
                 expect(earlier.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'true']);
                 await scene.audit();
                 await click(dialog.getAllByRole('radio', { name: 'Keep current' })[1]);
                 await click(dialog.getByRole('button', { name: 'Restore' }));
-                expect(visits.map(({ method, path, data }) => [method, path, data])).toEqual([
-                    ['post', restoreUrl, { fields: ['title'], version: 4 }],
+                expect(visits.map(({ method, path, data, options }) => [method, path, data, options.headers])).toEqual([
+                    ['post', restoreUrl, { fields: ['title'] }, { 'If-Match': '"v4"' }],
                 ]);
             });
 
             it('no field that the server refuses, and says why under it', async () => {
-                answers(() => ({ changes: back, version: 4 }));
+                answers(() => ({ changes: back, version: '"v4"' }));
                 const dialog = await open();
                 await click(dialog.getByRole('button', { name: 'Restore' }));
                 await visits[0].options.onError?.({ title: "You can't change Title" });

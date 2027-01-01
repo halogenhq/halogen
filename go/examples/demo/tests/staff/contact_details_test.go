@@ -40,15 +40,15 @@ func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 		t.Errorf("the sub-navigation is %+v", items)
 	}
 
-	editor.From(path).PatchJSON(path, map[string]any{"email": writer.Email, "timezone": "Europe/Berlin"}).AssertRedirect(path)
-	editor.From(path).PatchJSON(path, map[string]any{"email": "editor@example.com"}).AssertUnprocessable().AssertJSONPath("errors.email.0", "Email này đã được dùng")
-	editor.From(path).PatchJSON(path, map[string]any{"email": "freelance.desk@example.com", "timezone": "Europe/Berlin"}).
+	editor.From(path).WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"email": writer.Email, "timezone": "Europe/Berlin"}).AssertRedirect(path)
+	editor.From(path).WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"email": "editor@example.com"}).AssertUnprocessable().AssertJSONPath("errors.email.0", "Email này đã được dùng")
+	editor.From(path).WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"email": "freelance.desk@example.com", "timezone": "Europe/Berlin"}).
 		AssertRedirect(path)
 	moved := client.Find[models.User](writer.ID)
 	if moved.Email != "freelance.desk@example.com" || moved.Timezone == nil || *moved.Timezone != "Europe/Berlin" {
 		t.Errorf("the writer's details are %q in %v", moved.Email, moved.Timezone)
 	}
-	editor.From(path).PatchJSON(path, map[string]any{"email": "freelance.desk@example.com", "timezone": "Mars/Olympus"}).
+	editor.From(path).WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"email": "freelance.desk@example.com", "timezone": "Mars/Olympus"}).
 		AssertUnprocessable()
 
 	// A viewer reads the details but can't change them.

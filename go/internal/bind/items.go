@@ -31,6 +31,10 @@ type Items struct {
 	// Blocks is whether each item is a builder's block, { "type", "data" },
 	// whose data the form of its type fills.
 	Blocks bool
+	// Start is how many items a form without a value starts a repeater with.
+	Start int
+	// MaxItems is the most items that a repeater takes, or nil for any.
+	MaxItems *int
 	// MaxItemsForProcessing is how many items a write reads at most, past
 	// which it fails with a 413 before any item is read, or nil for any.
 	MaxItemsForProcessing *int

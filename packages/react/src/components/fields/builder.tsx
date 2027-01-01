@@ -56,13 +56,13 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
     const instructions = useId();
     const types = useFormSelector(store, (form) => itemsOf(form, name).map(blockType));
     const count = types.length;
-    const [keys, setKeys, initial] = useItemKeys(count);
+    const [keys, initial] = useItemKeys(store, name);
     const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
     const offered = (block: BuilderBlock) =>
         block.maxItems == null || types.filter((type) => type === block.name).length < block.maxItems;
     const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
     can.add &&= blocks.some(offered);
-    const [edit, root] = useListEdits<Block>(store, component, keys, setKeys);
+    const [edit, root] = useListEdits<Block>(store, component, keys);
     const showForm = (key: string) => setEditing((all) => new Set([...all, key]));
     // The block's form shows at once.
     const add = (index: number) => (block: BuilderBlock) =>

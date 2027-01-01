@@ -22,8 +22,8 @@ These endpoints belong to the whole panel:
 | `GET` the panel's path | Shows the dashboard. |
 | `GET global-search?search=…` | Finds records for the command palette. |
 | `GET saved-views` | Lists the [saved views](../tables/tabs-and-saved-views.md) that the command palette finds. |
-| `GET idle` | Answers `secondsLeft`, the time before an [idle login](renderer-contract.md#when-the-user-is-idle) ends. `404` if the panel has no limit. |
-| `POST idle` | Counts as the user's activity. Answers `204`, or `404` if no panel of the application has a limit. |
+| `GET idle` | Answers `secondsLeft`, the time before an [idle login](renderer-contract.md#when-the-user-is-idle) ends, and `loginSecondsLeft`, the time before the login ends anyway. Each is missing if the panel has no such limit. `404` if it has neither. |
+| `POST idle` | Counts as the user's activity. Answers `204`, or `404` if no panel of the application logs out idle users. |
 | `GET activity` | Shows the activity log. |
 | `POST activity/exports` | Exports the activity log, if its table has an `exporter`. Answers with a signed link to the file. |
 | `PUT locale` | Changes the language of the user. |
@@ -93,9 +93,9 @@ These paths start at a resource, such as `orders`. A [lens](../resources/lenses.
 | `GET` the resource's path | Shows the list. |
 | `GET create`, `POST` the resource's path | Shows the form for a record, and creates it. |
 | `GET {key}`, `GET {key}/edit` | Shows a record, or its form. |
-| `PATCH {key}` | Saves a record. |
-| `PATCH {key}/columns/{column}` | Saves one cell of the table. |
-| `POST reorderings` | Saves the order of the rows. `keys` lists the key of every row in its place. A tree sends one move: `key`, `parent`, `before` and the `version` of the row, where the page has one. Without a parent, the row is at the top, and without `before`, it is the last under its parent. |
+| `PATCH {key}` | Saves a record, at the [version](#versions) that the user saw. |
+| `PATCH {key}/columns/{column}` | Saves one cell of the table, as `value`. It needs the version too. |
+| `POST reorderings` | Saves the order of the rows. `keys` lists the key of every row in its place. A tree sends one move: `key`, `parent`, `before` and the [`version`](#versions) of the row, which a move to another parent needs. Without a parent, the row is at the top, and without `before`, it is the last under its parent. |
 | `GET columns/{column}/options`, `GET filters/{filter}/options` | Finds options for a select in a cell or a filter. |
 | `GET filters/{filter}/fields/{field}/options` | Finds options for a select in the form of a filter. |
 | `POST saved-views`, `PATCH saved-views/{id}`, `DELETE saved-views/{id}` | Saves, changes or deletes a view of the list. |
@@ -109,13 +109,13 @@ A button on the page runs an action with one of these:
 | Request | Runs |
 |---|---|
 | `POST actions/{action}` | An action of the header or the toolbar. |
-| `POST {key}/actions/{action}` | An action on one record. `delete` is one of them. |
+| `POST {key}/actions/{action}` | An action on one record. `delete` is one of them. If its state in the page has a [`version`](#versions), send it. |
 | `POST bulk-actions/{action}` | An action on several records. |
 | `POST form-actions/{action}` | An action of the form. |
 | `POST undo/{id}` | Undoes the last action. |
 | `DELETE undo/{id}` | Gives up the chance to undo it. |
 
-A bulk action takes the form of its modal in `input`, and the rows in one of two ways. Name them in `keys`, with their `versions` if you have them. Or send `all: true` for every row that matches the list, with the ones to leave out in `except`, if there are any. If you send both, the answer is `400`. The user sees one toast for all the rows.
+A bulk action takes the form of its modal in `input`, and the rows in one of two ways. Name them in `keys`, with their [`versions`](#versions) if the action has `requiresVersion`. Or send `all: true` for every row that matches the list, with the ones to leave out in `except`, if there are any. If you send both, the answer is `400`. The user sees one toast for all the rows.
 
 An action may make a file. The answer then sends the browser to a signed link that works once. Follow the address that the server gives, and don't build it yourself.
 
@@ -144,7 +144,7 @@ Some parts of a page load on their own, as JSON. Each one checks the user's acce
 | `GET {key}/expansion` | The content below a row that the user opened. |
 | `GET {key}/record-view` | The record for the side panel. |
 | `GET {key}/peek?entries[]=…` | A few entries of the record for the card beside a related value. Without names, those outside the lazy sections. The answer is a `RecordPeek`. |
-| `GET {key}/activity/{entry}/restore` | What restoring an earlier value would change. A `POST` restores it. |
+| `GET {key}/activity/{entry}/restore` | What restoring an earlier value would change, and the record's `version`. A `POST` with the names of the `fields` restores them, at [that version](#versions). |
 
 An action may open another one from its modal. Name both with a dot, as in `publish.schedule-post`, and send the values of the first modal as a JSON object in `input`. If the JSON is broken the answer is `400`, and if a value is refused it is `422`.
 
@@ -158,7 +158,7 @@ A field of a form may need the server while the user types. These paths start wi
 | `GET table` | Shows the table to choose a record from. |
 | `GET mentions` | Finds people to mention in a rich text. |
 | `GET`, `POST option-form` | Shows the form that creates an option, and creates it. |
-| `GET`, `PATCH option-form/{key}` | Shows the form that edits an option, and saves it. |
+| `GET`, `PATCH option-form/{key}` | Shows the form that edits an option, and saves it at its [version](#versions). |
 | `GET`, `POST blocks/{block}` | Shows the form of a block in a rich text, and draws its preview. |
 | `POST blocks/{block}/preview` | Draws a block that is already in the text. |
 
@@ -168,7 +168,7 @@ On an edit page, add the key of the record to the query, as in `fields/customer_
 
 ### Related records
 
-A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it. Actions, bulk actions, fields, filters, imports and exports work as they do above.
+A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it at its [version](#versions). Actions, bulk actions, fields, filters, imports and exports work as they do above.
 
 ### Discussions and shared editing
 
@@ -193,7 +193,7 @@ A custom page or a dashboard has its own path. The page of a record is under `{k
 | Request | Does |
 |---|---|
 | `GET` the page's path | Shows the page. |
-| `PATCH` the page's path | Saves its form. |
+| `PATCH` the page's path | Saves its form. If its `record` has a [`$version`](#versions), send it. |
 | `POST {page}/{handler}` | Calls a function that the developer wrote for the page. |
 | `POST {page}/actions/{action}`, `POST {page}/form-actions/{action}` | Runs an action of the header or the form. |
 | `POST {page}/form-state`, `GET {page}/fields/{field}/options` | Works out the form, and finds options. |
@@ -232,6 +232,34 @@ The [screens](../ai-and-api/assistant-screens.md) that a user saved have these e
 
 A screen always shows the data of the person who looks at it. Only its owner may change it. The assistant's conversations have [a page of their own](assistant-protocol.md).
 
+## Versions
+
+Two people may open the same record. So that the second save doesn't overwrite the first, a write names the version that the user saw.
+
+A page shows the version of its record as `$version` in `record`, those of the rows in `recordVersions`, and the one that an action needs in `version` of the action's state. Each is a text with quotes, such as `"WyI1IiwzXQ"`. Send it back exactly as you received it, and never read into it.
+
+If the URL names the record, send its version in the `If-Match` header:
+
+```http
+PATCH /admin/posts/5
+If-Match: "WyI1IiwzXQ"
+
+{ "title": "TypeScript 6.1" }
+```
+
+If the body names the record, the version goes beside its key. The move of a row in a tree has `version` beside `key`. A bulk action has `versions` beside `keys`, with the version of each record by its key.
+
+| Version | Answer |
+|---|---|
+| The record's own | Halogen writes. |
+| An older one, or the one of another record | [Nothing is written](#a-save-that-comes-too-late). |
+| `*` | Halogen writes over whatever is there. |
+| None | `428`, and nothing is written. An Inertia visit returns to its page with a toast. |
+
+In core, `ifMatch(version)` returns the header, or none for a record without a version.
+
+A resource may turn the check off. Its pages then have no versions, and it doesn't need any. A request that only validates doesn't need one either.
+
 ## Messages after a save [#flash-and-errors]
 
 Most requests that write answer with a redirect, and Inertia loads the page again. A few answer with JSON, such as an upload, a discussion message or a shared text. After a redirect, the page may carry a message in Inertia's `flash`. Show it once:
@@ -250,7 +278,7 @@ A toast has a `title` and a `status`, which is `success`, `warning`, `danger` or
 
 ### A save that comes too late
 
-If someone else saved the record while the user was typing, nothing is written. `conflict.theirs` holds the current values, and `conflict.version` the current version. Show the user both, and send that version when they save again.
+If someone else saved the record while the user was typing, nothing is written. `conflict.theirs` holds the current values, and `conflict.version` the current version. Show the user both, and send that version when they save again. Any other write, such as an action or a cell, returns with a `danger` toast.
 
 The conflict comes first. If a value was refused too, its error comes with the next save.
 
@@ -261,11 +289,12 @@ These are the answers that you may receive in place of the usual one:
 | Status | Meaning |
 |---|---|
 | `400` | The request makes no sense, such as a bulk action with both `keys` and `all`. |
-| `401` | The session has ended. Ask the user to log in again. If the JSON has `reason: "idle"`, the user was idle for too long. |
+| `401` | The session has ended. Ask the user to log in again. If the JSON has `reason: "idle"`, the user was idle for too long or the login reached its limit. |
 | `403` | The user may not do this. With the header `X-CSRF-Error: token-mismatch`, the page is too old. An Inertia visit then returns to the page with a toast. |
 | `404` | It doesn't exist, or the user can't reach it. |
 | `422` | A value was refused. |
 | `423` | The user must confirm who they are first. If the answer has `Retry-After`, another request is using the session, so try again. |
+| `428` | The request needs the [version](#versions) of the record. |
 | `429` | Too many requests. `Retry-After` says how many seconds to wait. |
 
 When a visit fails, the server answers with the page `Halogen/Error`. From `500` on, the page and the toast of a failed save have a `requestId`, the ID that the server's log has of the request. Show it, so a user can send it to the people who run the panel. For a `429`, stay on the page and show the toasts of the answer, so the user loses nothing. `refusalToast` in core returns a toast for the other refusals that shouldn't replace the page, or nothing when the error page should show. The HTTP API uses another format, [problem details](https://github.com/halogenhq/halogen/blob/main/contract/v1/errors.schema.json).

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use laravel::http::HeaderMap;
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
@@ -22,6 +23,7 @@ use crate::resource::decisions::reading_erased;
 use crate::resource::{Write, WriteKind, outside_trash};
 use crate::schema::{IconNodes, PageComponent, Status, SubNavigationItem};
 use crate::tenancy::Segments;
+use crate::version::{ExpectedVersion, etag};
 use crate::{ErasedRecord, Notification, Panel, RecordAbility, Resource, ResourcePage};
 use crate::{PanelId, PanelUser};
 
@@ -42,6 +44,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                 let owner = outside_trash(&*resource, owner)?;
                 enter_record_page(PageComponent::PagesShow, &*resource, &owner);
                 let version = resource.reads().record_version(&owner).await?;
+                let version = version.map(|version| etag(&key, &version));
                 let title = record_page.label();
                 let frame = RecordFrame {
                     slug: record_page_path(resource.identity().slug(), &key, &page),
@@ -76,11 +79,13 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
+    headers: HeaderMap,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.resource_at(&user, &slug).await?;
     let record_page = find_record_page(&*resource, &page)?;
-    let write = Write::sent(WriteKind::Form, input, Precognition::current());
+    let version = ExpectedVersion::of_request(&headers, &key);
+    let write = Write::new(WriteKind::Form, input, version).asking(Precognition::current());
     let checks = write.check.is_some();
     let submitted = record_page.update(&panel, &user, &*resource, &key, write).await?;
     if checks {
@@ -96,7 +101,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
             Ok(Redirect::to(redirect.unwrap_or_else(|| panel.url(&format!("/{path}")))).into_response())
         }
         Ok(Submitted::Conflict(conflict)) => {
-            inertia::flash("conflict", conflict)?;
+            inertia::flash("conflict", conflict.flashed(&key))?;
             Ok(Redirect::back().into_response())
         }
         Err(error) => resources::respond(&panel, Err::<(), _>(error), String::new(), |()| Redirect::back()),

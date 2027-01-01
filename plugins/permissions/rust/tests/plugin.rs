@@ -383,6 +383,7 @@ async fn a_role_editor_cannot_grant_an_ability_they_lack(app: Application) -> la
     let writers = role("writers", &["PostPolicy::view_any"]).await?;
 
     app.patch(format!("/admin/roles/{}", writers.id))
+        .header("if-match", "*")
         .json(json!({ "name": "writers", "abilities": ["PostPolicy::view_any", "PostPolicy::delete"] }))
         .acting_as(&bao)
         .await
@@ -390,6 +391,7 @@ async fn a_role_editor_cannot_grant_an_ability_they_lack(app: Application) -> la
     assert_eq!(abilities_of(&writers).await?, ["PostPolicy::view_any"]);
 
     app.patch(format!("/admin/roles/{}", writers.id))
+        .header("if-match", "*")
         .json(json!({ "name": "writers", "abilities": ["PostPolicy::view_any", "PostPolicy::update"] }))
         .acting_as(&bao)
         .await
@@ -597,6 +599,7 @@ async fn a_grant_takes_effect_on_the_next_request(app: Application) -> laravel::
 
     abilities.push("PostPolicy::create".to_owned());
     app.patch(format!("/admin/roles/{}", editors.id))
+        .header("if-match", "*")
         .json(json!({ "name": "editors", "abilities": abilities }))
         .acting_as(&ada)
         .await
@@ -605,6 +608,7 @@ async fn a_grant_takes_effect_on_the_next_request(app: Application) -> laravel::
 
     abilities.retain(|name| name != "PostPolicy::create");
     app.patch(format!("/admin/roles/{}", editors.id))
+        .header("if-match", "*")
         .json(json!({ "name": "editors", "abilities": abilities }))
         .acting_as(&ada)
         .await
@@ -619,6 +623,7 @@ async fn the_activity_log_records_who_changed_a_roles_grants(app: Application) -
     let writers = role("writers", &["PostPolicy::view_any"]).await?;
     let events = event::fake();
     app.patch(format!("/admin/roles/{}", writers.id))
+        .header("if-match", "*")
         .json(json!({ "name": "writers", "abilities": ["PostPolicy::view_any", "PostPolicy::create"] }))
         .acting_as(&ada)
         .await
@@ -725,6 +730,7 @@ async fn names_that_the_panel_no_longer_checks_show_apart_and_can_be_removed(app
     );
 
     app.patch(format!("/admin/roles/{}", writers.id))
+        .header("if-match", "*")
         .json(json!({ "name": "writers", "abilities": ["PostPolicy::view_any"] }))
         .acting_as(&bao)
         .await
@@ -740,6 +746,7 @@ async fn a_save_keeps_the_grants_that_the_editor_does_not_hold(app: Application)
 
     // Bao renames the role and leaves the delete that he can't grant out of what he sends.
     app.patch(format!("/admin/roles/{}", publishers.id))
+        .header("if-match", "*")
         .json(json!({ "name": "desk", "abilities": [] }))
         .acting_as(&bao)
         .await
@@ -790,6 +797,7 @@ async fn nobody_renames_or_deletes_the_super_admin_role(app: Application) -> lar
         .await?;
 
     app.patch(format!("/admin/roles/{}", super_admin.id))
+        .header("if-match", "*")
         .json(json!({ "name": "owners", "abilities": [] }))
         .acting_as(&ada)
         .await

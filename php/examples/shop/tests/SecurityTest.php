@@ -18,6 +18,7 @@ use Tests\TestCase;
 
 use function Pest\Laravel\call;
 use function Pest\Laravel\get;
+use function Pest\Laravel\withServerVariables;
 
 it('allows the images of the CDN', function () {
     ServesPanel::serve(AdminPanelProvider::class);
@@ -35,6 +36,14 @@ it('says where the browser reports', function (Panel $panel, string $header, str
     [fn (): Panel => Snippets::collected(), 'Content-Security-Policy', 'https://reports.example.com/csp'],
     [fn (): Panel => Snippets::trial(), 'Content-Security-Policy-Report-Only', '/admin/csp-reports'],
 ]);
+
+it("opens from the shop's network alone", function (string $ip, int $status) {
+    ServesPanel::serve(Snippets::network());
+
+    withServerVariables(['REMOTE_ADDR' => $ip])->get('/admin/login')->assertStatus($status);
+    ServesPanel::signIn(Role::Admin);
+    withServerVariables(['REMOTE_ADDR' => $ip])->get('/admin')->assertStatus($status);
+})->with([['203.0.113.10', 200], ['198.51.100.7', 403]]);
 
 it('limits what a user has waiting', function () {
     expect(Snippets::uploads()->definition()->maxPendingUploadBytes)->toBe(209_715_200);
@@ -63,7 +72,6 @@ it('takes a product off the home page once its stock is gone', function () {
     $products = $this->panel()->resource(ProductResource::class);
     $save = function (int $stock) use ($products, $product): void {
         $input = $products->edit($product)->prop('record');
-        unset($input['version']);
         $products->update($product, [...$input, 'stock' => $stock])->assertSaved();
     };
 

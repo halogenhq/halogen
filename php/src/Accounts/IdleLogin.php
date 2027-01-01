@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Accounts;
 
 use Halogen\Events\LoggedOutForInactivity;
+use Halogen\Events\LoginExpired;
 use Halogen\Http\PanelGuard;
 use Halogen\Http\SessionUse;
 use Halogen\PanelDefinition;
@@ -16,8 +17,8 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
 /**
- * How long the user logged in has done nothing. The session keeps the time for all of the application's panels, and each ends
- * the login after its own limit.
+ * How long the user logged in has done nothing, and how long their login has lasted. The session keeps both times for all of the
+ * application's panels, and each ends the login after its own limits.
  *
  * @internal
  */
@@ -25,7 +26,12 @@ final readonly class IdleLogin
 {
     private const string ACTIVE = 'halogen.active';
 
+    // When one whom the application logged in for a request came into the session, whose login nobody noted.
+    private const string ENTERED = 'halogen.entered';
+
     private const string ENDED = 'halogen.idle_logout';
+
+    private const string EXPIRED = 'halogen.login_expired';
 
     public function __construct(private PanelDefinition $panel, private Panels $panels, private PanelGuard $guard) {}
 
@@ -38,40 +44,54 @@ final readonly class IdleLogin
     /** Counts the request, or ends the login that it came too late for, and tells whether it did. */
     public function check(Request $request): bool
     {
-        if (Auth::user() === null || ! $this->isHeld($request) || ! $this->isCounted()) {
+        if (Auth::user() === null || ! $this->isHeld($request) || ! $this->isLimited()) {
             return false;
         }
-        $limit = $this->panel->accounts->idleSeconds;
-        $activeAt = $this->activeAt($request);
-        if ($limit !== null && ($activeAt === null || self::since($activeAt) >= $limit)) {
-            $this->end($request, $activeAt === null ? null : $limit);
+        [$limit, $lifetime] = [$this->panel->accounts->idleSeconds, $this->panel->accounts->lifetimeSeconds];
+        [$activeAt, $loggedInAt] = [$this->activeAt($request), $this->loggedInAt($request)];
+        // A "Remember me" cookie alone made a login whose time nobody knows.
+        $isUnknown = $limit !== null && $activeAt === null || $lifetime !== null && $loggedInAt === null;
+        $hasIdled = $limit !== null && $activeAt !== null && self::since($activeAt) >= $limit;
+        $hasExpired = $lifetime !== null && $loggedInAt !== null && self::since($loggedInAt) >= $lifetime;
+        if ($isUnknown || $hasIdled || $hasExpired) {
+            $this->end($request, match (true) {
+                $hasIdled => LoggedOutForInactivity::class,
+                $hasExpired => LoginExpired::class,
+                default => null,
+            });
 
             return true;
         }
         if ($activeAt !== null && ! SessionUse::isReadOnly($request)) {
-            $this->start($request, $this->user($request));
+            $this->note($request, self::ACTIVE, $this->user($request));
         }
 
         return false;
     }
 
+    private function isLimited(): bool
+    {
+        return $this->panel->accounts->lifetimeSeconds !== null || $this->isCounted();
+    }
+
     /** The user whom the application logs in for each request, as a test does. They aren't in the session, though another user may be, and are never idle. */
     public function acting(Request $request): ?string
     {
-        return Auth::user() === null || $this->isHeld($request) || ! $this->isCounted() ? null : $this->user($request);
+        return Auth::user() === null || $this->isHeld($request) || ! $this->isLimited() ? null : $this->user($request);
     }
 
     /** An impersonation puts one who acts in the session, whose time counts from there. */
     public function startActing(Request $request, string $user): void
     {
         if ($this->isHeld($request)) {
-            $this->start($request, $user);
+            $this->note($request, self::ENTERED, $user);
+            $this->note($request, self::ACTIVE, $user);
         }
     }
 
-    private function start(Request $request, string $user): void
+    private function note(Request $request, string $key, string $user): void
     {
-        $request->session()->put($this->key(), ['user' => $user, 'at' => now()->getTimestamp()]);
+        $request->session()->put($this->key($key), ['user' => $user, 'at' => now()->getTimestamp()]);
     }
 
     private function isHeld(Request $request): bool
@@ -89,6 +109,14 @@ final readonly class IdleLogin
         return $limit === null ? null : $limit - self::since($this->activeAt($request) ?? now()->getTimestamp());
     }
 
+    /** Until the login ends, whatever the user does. The whole limit for one whom the application logs in for each request. */
+    public function loginSecondsLeft(Request $request): ?int
+    {
+        $limit = $this->panel->accounts->lifetimeSeconds;
+
+        return $limit === null ? null : max(1, $limit - self::since($this->loggedInAt($request) ?? now()->getTimestamp()));
+    }
+
     /** The limit that ended this browser's last login. */
     public static function endedAfter(Request $request): ?int
     {
@@ -97,24 +125,37 @@ final readonly class IdleLogin
         return is_int($seconds) ? $seconds : null;
     }
 
+    /** Whether this browser's last login reached the panel's limit. */
+    public static function hasExpired(Request $request): bool
+    {
+        return $request->hasSession() && $request->session()->has(self::EXPIRED);
+    }
+
     public static function forgetEnd(Request $request): void
     {
-        $request->session()->forget(self::ENDED);
+        $request->session()->forget([self::ENDED, self::EXPIRED]);
     }
 
     /** Null where a "Remember me" cookie alone made the login. */
     private function activeAt(Request $request): ?int
     {
-        $user = $this->user($request);
-        $held = $request->session()->get($this->key());
-        $at = is_array($held) && ($held['user'] ?? null) === $user && is_int($held['at'] ?? null) ? $held['at'] : null;
-        $loggedInAt = PasswordConfirmation::loggedInAt($request, $this->panel->guard, $user);
-
-        return max($at, $loggedInAt);
+        return max($this->notedAt($request, self::ACTIVE), $this->loggedInAt($request));
     }
 
-    /** @param int|null $limit Null where the login had no time to run out. */
-    private function end(Request $request, ?int $limit): void
+    private function loggedInAt(Request $request): ?int
+    {
+        return max($this->notedAt($request, self::ENTERED), PasswordConfirmation::loggedInAt($request, $this->panel->guard, $this->user($request)));
+    }
+
+    private function notedAt(Request $request, string $key): ?int
+    {
+        $held = $request->session()->get($this->key($key));
+
+        return is_array($held) && ($held['user'] ?? null) === $this->user($request) && is_int($held['at'] ?? null) ? $held['at'] : null;
+    }
+
+    /** @param class-string<LoggedOutForInactivity|LoginExpired>|null $event Null where the login had no time to run out. */
+    private function end(Request $request, ?string $event): void
     {
         // The session stays as it was, for the visit that follows.
         if (SessionUse::isReadOnly($request)) {
@@ -128,9 +169,10 @@ final readonly class IdleLogin
         $request->session()->flush();
         $request->session()->regenerateToken();
         Inertia::clearHistory();
-        if ($limit !== null) {
-            $request->session()->put(self::ENDED, $limit);
-            Dispatch::event(new LoggedOutForInactivity($this->panel->id, $user === null ? null : RecordKey::of($user->getAuthIdentifier()), $request->ip()));
+        if ($event !== null) {
+            $isIdle = $event === LoggedOutForInactivity::class;
+            $request->session()->put($isIdle ? self::ENDED : self::EXPIRED, $isIdle ? $this->panel->accounts->idleSeconds : true);
+            Dispatch::event(new $event($this->panel->id, $user === null ? null : RecordKey::of($user->getAuthIdentifier()), $request->ip()));
         }
     }
 
@@ -140,9 +182,9 @@ final readonly class IdleLogin
         return Impersonation::by($this->panel->guard, $request->session()) ?? (string) $this->guard->guard()->id();
     }
 
-    private function key(): string
+    private function key(string $name): string
     {
-        return self::ACTIVE.".{$this->panel->guard}";
+        return "{$name}.{$this->panel->guard}";
     }
 
     private static function since(int $at): int

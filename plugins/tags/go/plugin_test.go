@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
@@ -231,7 +232,7 @@ func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
 		AssertProp("record.topics", []string{"Rust"})
 	// Bao chooses among the topics that exist, and no field attaches a tag of another type.
 	for _, topics := range [][]string{{"Rust", "Go"}, {"Rust", "admin"}} {
-		client.ActingAs(&bao).PatchJSON(url, map[string]any{"title": "Rust Hanoi", "topics": topics}).
+		client.ActingAs(&bao).WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"title": "Rust Hanoi", "topics": topics}).
 			AssertInvalid("topics.1")
 	}
 	held, err := spatie.For(ctx, &saved)
@@ -341,6 +342,28 @@ func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
 	}
 }
 
+func TestTheTopicsPageAddsATagOfItsType(t *testing.T) {
+	client := newApp(t, panel())
+	ctx := client.Context()
+	if _, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "Rust"}, new("role")); err != nil {
+		t.Fatal(err)
+	}
+	add := func(name string) *webtest.Response {
+		return client.ActingAs(&ada).WithoutRedirects().PostJSON("/admin/topic-tags", map[string]any{"tag_name": name})
+	}
+	add(" Rust ").AssertFound()
+	added, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic")}).Get(ctx)
+	if err != nil || len(added) != 1 || added[0].Name.V["en"] != "Rust" || added[0].Slug.V["en"] != "rust" {
+		t.Errorf("the topics are %+v: %v", added, err)
+	}
+	add("Rust").AssertInvalid("tag_name")
+	add("").AssertInvalid("tag_name")
+	client.ActingAs(&bao).WithoutRedirects().PostJSON("/admin/topic-tags", map[string]any{"tag_name": "Go"}).AssertFound()
+	if count, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic")}).Count(ctx); err != nil || count != 1 {
+		t.Errorf("a user who can't manage the tags added one: %d topics, %v", count, err)
+	}
+}
+
 func TestTheTopicsPageIsForWhomTagsUserLets(t *testing.T) {
 	client := newApp(t, panel())
 	ctx := client.Context()
@@ -367,6 +390,10 @@ func TestEachPublicationKeepsItsOwnTopicsAndSharesTheLanguages(t *testing.T) {
 		"topics":    []string{"Rust"},
 		"languages": []string{"Vietnamese"},
 	}).AssertFound()
+	client.ActingAs(&ada).WithoutRedirects().PostJSON("/admin/anvil/topic-tags", map[string]any{"tag_name": "Rust"}).AssertFound()
+	if deleted, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic:publication:" + key(anvil.ID))}).Delete(ctx); err != nil || deleted != 1 {
+		t.Errorf("The Anvil had %d topics: %v", deleted, err)
+	}
 	rust, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic:publication:" + key(forge.ID))}).Get(ctx)
 	if err != nil || len(rust) != 1 {
 		t.Fatalf("The Forge's topics are %+v: %v", rust, err)

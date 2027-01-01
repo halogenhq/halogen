@@ -30,6 +30,7 @@ use crate::panel::{AbilityList, Decider};
 use crate::records::StaleRecord;
 use crate::resource::engine::managers::needs_update;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn, ReplacedDelete, ReplacedSave};
+use crate::version::{ExpectedVersion, VersionMissing};
 use crate::{NotificationAction, PanelUser, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
@@ -473,7 +474,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     ///
     /// # Errors
     ///
-    /// Fails for an action that collects input or opens a URL, which a toast can't run.
+    /// Fails for an action that collects input, opens a URL or requires a version, which a toast can't run.
     pub(crate) async fn undo_offer(
         &self,
         user: &U,
@@ -481,10 +482,10 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         url: &str,
     ) -> laravel::Result<Option<NotificationAction>> {
         match &self.kind {
-            Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() => {}
+            Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() && !self.requires_version => {}
             _ => {
                 return Err(laravel::Error::msg(format!(
-                    "the action `{}` undoes a run from its toast, which can't open a modal or a page",
+                    "the action `{}` undoes a run from its toast, which can't open a modal or a page, nor name a version",
                     self.name()
                 )));
             }
@@ -757,26 +758,33 @@ impl<U: Send + Sync + 'static> Run<U> {
 }
 
 impl<U: PanelUser> RecordAction<U> {
-    /// Refuses a run when `sent`, the version that the page or a client read, isn't `current`, the
+    /// Refuses a run when `expected`, the version that the page or a client read, isn't `current`, the
     /// locked record's: a `409` whose message, "The post has changed. Reload and try again.", names the
-    /// record by `model_label`, and which the page shows as a danger toast. The page sends a version
-    /// for an action that requires it, and an API client for any delete that its `If-Match` names. A
-    /// run that sends no version passes.
+    /// record by `model_label`, and which the page shows as a danger toast. An action that requires a
+    /// version refuses a run that names none, and any other runs, as a delete does. A resource that checks
+    /// no versions has no `current`.
     pub(crate) async fn check_version(
         &self,
-        sent: Option<&str>,
+        expected: &ExpectedVersion,
         current: Option<&Value>,
         model_label: &str,
     ) -> laravel::Result<()> {
-        let Some(sent) = sent else {
+        let Some(current) = current else {
             return Ok(());
         };
-        if current.is_some_and(|current| version_text(current) == sent) {
+        if *expected == ExpectedVersion::Missing {
+            return if self.requires_version {
+                Err(VersionMissing::error())
+            } else {
+                Ok(())
+            };
+        }
+        if expected.allows(current) {
             return Ok(());
         }
         let panel = crate::panel::current::<U>().await?;
         let message = panel.trans("actions.changed_since_opened", &[("label", &model_label)]);
-        Err(StaleRecord::new(message, current.cloned()).into_error())
+        Err(StaleRecord::new(message, Some(current.clone())).into_error())
     }
 
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
@@ -803,12 +811,5 @@ impl<U: PanelUser> RecordAction<U> {
             check,
         )
         .await
-    }
-}
-
-pub(crate) fn version_text(version: &Value) -> String {
-    match version {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
     }
 }

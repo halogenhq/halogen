@@ -155,7 +155,7 @@ A cell saves without the form, so test who may change it. In Shop, staff can't f
 
 ::include[../../php/examples/shop/tests/Samples/FeatureAProductTest.php#tables/editable-cells/5]{meta='title="tests/Feature/FeatureAProductTest.php"'}
 
-If the list sends the version of each record, pass it on :rust[with `versions`]:go[as the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call :rust[`move_record`]:go[`Move`]:php[`move`] with the record's new parent.
+If the list sends the version of each record, pass it on :rust[with `versions`]:go[as the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. Without one, the kit writes over any version. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call :rust[`move_record`]:go[`Move`]:php[`move`] with the record's new parent.
 
 ### Testing rows from another source
 
@@ -171,7 +171,7 @@ If your table reads its rows from [another source](../tables/custom-data.md), th
 
 ### Creating, editing and deleting
 
-Read the record again after each save. :rust[Start an edit from `submitted`, which holds everything that the open form would send.]:go[Start an edit from `Submitted`, which holds everything that the open form would send.]:php[Send every field of the form, as the browser does, and check the save with `assertSaved`.] :go[It leaves out the version of the record, so [add it](#testing-a-stale-save) if the save must notice other changes. ]Shop's test adds, renames and deletes a customer:
+Read the record again after each save. :rust[Start an edit from `submitted`, which holds everything that the open form would send.]:go[Start an edit from `Submitted`, which holds everything that the open form would send.]:php[Start an edit from `submitted`, which holds everything that the open form would send, and check the save with `assertSaved`.] :go[It leaves out the version of the record, so [add it](#testing-a-stale-save) if the save must notice other changes. ]:php[It leaves out the version of the record, so [pass it](#testing-a-stale-save) if the save must notice other changes. ]Shop's test adds, renames and deletes a customer:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/3]{meta='title="tests/customers.rs"'}
 
@@ -362,7 +362,7 @@ Use `upload` for the Create form and `edit_upload` for the Edit form. An action 
 
 ### Testing a stale save
 
-Two people may edit the same order at once. To test this, keep the version from the first page, change the order, then save with the old version:
+Two people may edit the same order at once. To test this, keep `record.$version` from the first page, change the order, then save :rust[with that version, using `version` on the form data]:go[with that version, using `AtVersion`]:php[with that version as the last argument]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/6]{meta='title="tests/orders.rs"'}
 
@@ -370,7 +370,7 @@ Two people may edit the same order at once. To test this, keep the version from 
 
 ::include[../../php/examples/shop/tests/Samples/StaleOrderTest.php#test-and-deploy/test-resources/6]{meta='title="tests/Feature/StaleOrderTest.php"'}
 
-The save must write nothing. The values that the other person saved are in `conflict.theirs`.
+The save must write nothing. The values that the other person saved are in `conflict.theirs`. Without a version, the kit saves over any version, as `If-Match: *` does.
 
 ### Filling the form from a link
 
@@ -644,11 +644,11 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Global search | `global_search`, `assert_global_search`, `assert_global_search_group`, `assert_global_search_group_missing`, `assert_global_search_result`, `assert_global_search_result_missing`, `assert_global_search_result_url` | `GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL`, `AssertGlobalSearchResultMissing` | `globalSearch` | Search the whole panel. |
 | Rows | `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records` | `AssertCanSeeTableRecords`, `AssertCanNotSeeTableRecords`, `AssertCountTableRecords`, `Keys` | `assertCanSeeTableRecords`, `assertCanNotSeeTableRecords`, `assertCountTableRecords`, `recordKeys` | Check the rows and how many match. |
 | Columns, filters | `assert_table_column_exists`, `assert_computed_column_exists`, `assert_table_filter_exists` | `AssertTableColumnExists`, `AssertTableFilterExists` | `assertTableColumnExists`, `assertTableColumnDoesNotExist`, `assertTableFilterExists`, `assertTableColumnState` | Check what the list has. |
-| Late rows | `load_table`, `reload_only` | `LoadTable` | | Load what the page leaves for later. |
+| Late rows | `load_table`, `reload_only` | `LoadTable` | `index` | Load what the page leaves for later. |
 | Saved views | `save_view`, `update_view`, `delete_view`, `saved_view`, `saved_views`, `assert_saved_view_missing` | `SaveView`, `UpdateView`, `DeleteView`, `SavedView`, `SavedViews`, `AssertSavedViewMissing` | `saveView`, `updateView`, `deleteView`, `savedView`, `savedViews`, `assertSavedViewMissing` | Test a saved view. |
 | Cells, order | `update_column`, `reorder`, `move_record`, `versions` | `UpdateColumn`, `Reorder`, `Move`, `TableRecordVersion` | `updateColumn`, `reorder`, `move` | Change a cell, the order of the rows or a row's place in a tree. |
 | Save | `store`, `update`, `store_raw`, `update_raw`, `autosave` | `Store`, `Update`, `Autosave` | `store`, `update`, `autosave`, `assertSaved` | Save a record. |
-| Form values | `submitted`, `submitted_from` | `Submitted`, `SubmittedFrom` | | Send the form as the browser does. |
+| Form values | `submitted`, `submitted_from` | `Submitted`, `SubmittedFrom` | `submitted` | Send the form as the browser does. |
 | Errors | `assert_has_form_errors`, `assert_has_no_form_errors`, `assert_halogen_invalid` | `AssertHasFormErrors`, `AssertHasNoFormErrors` | `assertInvalid` | Check the messages on the form. |
 | Check without saving | `precognitive`, `precognitive_only`, `assert_precognition_invalid`, `assert_precognition_link_invalid` | `WithPrecognition` | `validate` | Validate and save nothing. |
 | Field | `form_field`, `assert_form_field_exists`, `assert_form_field_does_not_exist` | `Field`, `AssertFormFieldExists`, `AssertFormFieldDoesNotExist` | `assertFormFieldExists`, `assertFormFieldDoesNotExist` | Read a field, or check that it's there. |
