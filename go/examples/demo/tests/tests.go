@@ -16,8 +16,10 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/schema"
 	"go.laravel.com/webtest"
 
 	medialibrary "github.com/spatie/laravel-medialibrary-go"
@@ -77,6 +79,18 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		t.Fatal(err)
 	}
 	return client
+}
+
+// Alter changes table for the rest of the test. MySQL and MariaDB commit the test's transaction as they change a table,
+// so the test is skipped there.
+func Alter(t testing.TB, ctx context.Context, table string, change func(*schema.Blueprint)) {
+	t.Helper()
+	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+		t.Skip("the database commits as it alters a table")
+	}
+	if err := schema.Alter(ctx, table, change); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Grant gives each persona's role abilities, by their names, that a fixture's

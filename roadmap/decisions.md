@@ -681,7 +681,7 @@ Why: a workflow that is skipped leaves its required check pending. The browser s
 ### D97: CI is three workflows of tests, decided by paths
 
 - **`ci.yml`** has the jobs of a pull request, of a push to `main` and of a push to a line. Changed paths decide them, on `main` since its last green run. A line runs them all but the browser suite.
-- **`nightly.yml`** has what a release waits for, joined by a job that is named `ci` too, and a report that holds back no release: WebKit, the frameworks' `0.x`, the upgrade from the last release and the links on the web.
+- **`nightly.yml`** has what a release waits for, joined by a job that is named `ci` too, and a report that holds back no release: WebKit, Firefox, the frameworks' `0.x`, the upgrade from the last release and the links on the web.
 - **An ordinary night leaves out** what the pushes to `main` ran, what a second renderer or language can't show and the report of breaking changes. A release and a run by hand with `full` run everything.
 - **`browser.yml`** is the suite that both call. A pull request runs it in Chromium against the Rust Forge, with the renderers that its paths pick.
 - **A pull request runs on PostgreSQL.** The night has the other engines.

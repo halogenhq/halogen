@@ -72,9 +72,7 @@ func TestAnIndexOverEveryTitleTellsNothingOfTheAnvilsTag(t *testing.T) {
 	}
 	create(t, ctx, &models.Tag{PublicationID: anvil.ID, Name: "Soldering", Handle: "soldering"})
 	own := create(t, ctx, &models.Tag{PublicationID: forge.ID, Name: "Lifetimes", Handle: "lifetimes"})
-	if err := dbschema.Alter(ctx, "post_tags", func(table *dbschema.Blueprint) { table.Unique("handle") }); err != nil {
-		t.Fatal(err)
-	}
+	tests.Alter(t, ctx, "post_tags", func(table *dbschema.Blueprint) { table.Unique("handle") })
 	editor := tests.AsUser(client, tests.Hire(t, ctx, models.RoleEditor, "lan@example.com"))
 	list, theirs := "/admin/forge/tags", map[string]any{"name": "Boards", "handle": "soldering"}
 

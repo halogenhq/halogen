@@ -65,7 +65,7 @@ If you changed the icons, also run `go generate ./schema` in `go/` and `composer
 
 ## Checking your change
 
-You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The other databases, the other versions of Laravel and WebKit run each night on `main`.
+You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The other databases, the other versions of Laravel, WebKit and Firefox run each night on `main`.
 
 ### Checking the frontend
 

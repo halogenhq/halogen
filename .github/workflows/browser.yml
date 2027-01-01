@@ -19,7 +19,7 @@ on:
         type: string
         default: '[]'
       browser:
-        description: The browser whose projects run, chromium or webkit.
+        description: The browser whose projects run, chromium, webkit or firefox.
         type: string
         default: chromium
       parts:
