@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Plot, Point } from '@halogenhq/core/chart-layout';
+import { markClicks } from '@halogenhq/core/chart-shape';
 import { ref } from 'vue';
 import ChartTip from './chart-tip.vue';
 import type { Hover, Tip } from './hover';
@@ -22,9 +23,15 @@ const hover = defineModel<Hover>('hover');
 // The category that the keyboard was last on.
 const stepped = ref(0);
 
-function point(event: { clientX: number; clientY: number }, element: EventTarget | null) {
+function under(event: { clientX: number; clientY: number }, element: EventTarget | null) {
     const { left, top } = (element as HTMLElement).getBoundingClientRect();
-    hover.value = locate({ x: event.clientX - left, y: event.clientY - top });
+    return locate({ x: event.clientX - left, y: event.clientY - top });
+}
+
+const clicks = markClicks();
+function open(event: MouseEvent) {
+    const mark = under(event, event.currentTarget);
+    if (mark?.url) clicks.open(mark.url, mark.row, event);
 }
 
 function step(to: number) {
@@ -47,10 +54,12 @@ function press({ key }: KeyboardEvent) {
         :role="rows === undefined ? 'img' : 'application'"
         :aria-label="name"
         :tabindex="rows === undefined ? undefined : 0"
-        class="absolute inset-0 outline-none"
-        @mousemove="point($event, $event.currentTarget)"
+        :class="['absolute inset-0 outline-none', hover?.url && 'cursor-pointer']"
+        @pointerdown="clicks.press($event.pointerType)"
+        @click="open"
+        @mousemove="hover = under($event, $event.currentTarget)"
         @mouseleave="hover = undefined"
-        @touchmove.passive="point($event.touches[0], $event.currentTarget)"
+        @touchmove.passive="hover = under($event.touches[0], $event.currentTarget)"
         @focus="!hover && step(0)"
         @blur="hover = undefined"
         @keydown="press"

@@ -15,7 +15,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
     import { usePanel } from '@/lib/panel-context.svelte';
-    import { useActionKeyBindings } from '@/lib/use-action-key-bindings.svelte';
+    import { useHeaderKeyBindings } from '@/lib/use-action-key-bindings.svelte';
     import DockedActionBar from './docked-action-bar.svelte';
 
     // The page's address may name an action's modal as a deep link.
@@ -62,7 +62,7 @@
             toast,
         ),
     );
-    useActionKeyBindings(
+    useHeaderKeyBindings(
         () => actionsOf(actions),
         () => shown,
     );

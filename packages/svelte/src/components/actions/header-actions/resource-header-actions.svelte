@@ -6,7 +6,7 @@
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { toast } from '@/lib/toast';
-    import { useActionKeyBindings } from '@/lib/use-action-key-bindings.svelte';
+    import { useHeaderKeyBindings } from '@/lib/use-action-key-bindings.svelte';
     import { useActionLink } from '@/lib/use-action-link.svelte';
     import HeaderActionBar from './header-action-bar.svelte';
     import ResourceDialogs from './resource-dialogs.svelte';
@@ -50,8 +50,9 @@
         if (denial) return void toast({ status: 'danger', title: denial });
         resourceActions.run(action, trigger);
     }
-    useActionKeyBindings(
-        () => flat,
+    // An empty list offers some of its header's again, which stay out.
+    useHeaderKeyBindings(
+        () => (deepLinks ? flat : []),
         () => ({ states, run, running }),
     );
     useActionLink((link) => {
