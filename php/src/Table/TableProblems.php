@@ -237,7 +237,7 @@ final readonly class TableProblems
     {
         $at .= $column instanceof RelatedColumn ? " [{$column->relation()}.{$column->name()}]" : " [{$column->name()}]";
         if ($column->model() !== $resource->model()) {
-            $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+            $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
 
             return;
         }
@@ -260,7 +260,7 @@ final readonly class TableProblems
             ? $this->check->columns->relatedColumn($at, $holder, $name, $name === $column->name() ? [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date] : ValueKind::cases())
             : $this->check->columns->column($at, $holder, $name, ValueKind::cases());
         if (in_array($name, $holder->getHidden(), true)) {
-            $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+            $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides. Name another column, or take it off `$hidden`.';
         }
     }
 
@@ -345,7 +345,7 @@ final readonly class TableProblems
             if ($constraint->column instanceof ModelColumn) {
                 $this->named($resource, "{$at}: the constraint", $constraint->column);
             } elseif ($constraint->column->model() !== $resource->model()) {
-                $this->check->problems[] = "{$at}: the constraint names a relation of {$constraint->column->model()}, but the resource's model is {$resource->model()}.";
+                $this->check->problems[] = "{$at}: the constraint names a relation of {$constraint->column->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
             } else {
                 $model = new ($resource->model());
                 $relation = $model->{$constraint->column->name()}();

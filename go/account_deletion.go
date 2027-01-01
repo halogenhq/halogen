@@ -54,7 +54,7 @@ func (p *Panel[U]) AccountDeletion() *Panel[U] {
 // fails to boot without a Profile.
 func (p *Panel[U]) AccountDeletionFor[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	if ability == nil {
-		p.engine.checks.problem(errors.New("AccountDeletionFor needs an ability"))
+		p.engine.checks.problem(errors.New("AccountDeletionFor needs an ability: give it the function that makes one, or call AccountDeletion"))
 	}
 
 	return p.deletesAccounts(users.NamedOf(ability))

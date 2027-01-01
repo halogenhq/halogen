@@ -13,8 +13,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use app::admin::actions::{ClearMyDrafts, SubmitForReview};
 use app::admin::panel;
 use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
+use app::admin::topics::topics;
 use app::admin::widgets::NextMeetupData;
-use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
+use app::models::{Category, CategoryPolicy, Meetup, MeetupPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
 use halogen::accounts::social::Provider;
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
@@ -401,6 +402,18 @@ impl halogen::ResourceHooks for PaidPostResource {
     }
 }
 
+/// Names a plugin's column as one of the meetup's own.
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "titled-meetups")]
+impl halogen::ResourceHooks for TitledMeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title), topics().column("title")))
+    }
+}
+
 /// Shows the counter of a post's saves in its form, as a field that the editor would fill in.
 #[halogen::resource(
     model = Post,
@@ -478,7 +491,8 @@ fn a_problem_names_the_line_that_a_developer_changes() {
             .renderer::<React>()
             .navigation_items([NavigationItem::resource::<UploadsResource>()])
             .resource::<CategoryTreeResource>()
-            .resource::<PaidPostResource>(),
+            .resource::<PaidPostResource>()
+            .resource::<TitledMeetupResource>(),
     );
     let source: Vec<&str> = include_str!("boot_check.rs").lines().collect();
     for (problem, line) in [
@@ -493,6 +507,10 @@ fn a_problem_names_the_line_that_a_developer_changes() {
         (
             "PaidPostResource's relationship select of `fee`",
             "#[halogen::resource(model = Post",
+        ),
+        (
+            "TitledMeetupResource's table has two columns named `title`",
+            "topics().column(\"title\")",
         ),
         ("`UploadsResource`", "NavigationItem::resource::<UploadsResource>()"),
     ] {

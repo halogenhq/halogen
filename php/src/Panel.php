@@ -1456,8 +1456,9 @@ final class Panel
     }
 
     /**
-     * Lets each user mute a thread, from its first message's menu, and turn the emails of `discussionMail()` off on their
-     * profile. A mention tells a user in a muted thread too, and the bell shows what the emails leave out.
+     * Lets each user mute a thread they wrote in, with a button on its first message, and turn the emails of
+     * `discussionMail()` off on their profile. A mention tells a user in a muted thread too, and the bell shows what the
+     * emails leave out.
      */
     public function discussionMutes(): self
     {

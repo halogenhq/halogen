@@ -5,7 +5,7 @@ description: Read the report of a panel that doesn't start, and the errors you s
 
 ## Introduction
 
-Halogen checks your panel before anyone opens it. If something can't work, a message names the part and says what to change. This page shows how to read these messages.
+Halogen checks your panel before anyone opens it. If something can't work, a message names the part and what is wrong with it. This page shows how to read these messages.
 
 Suppose the form of an order lets your team choose a customer. Halogen checks this field at three moments:
 
@@ -31,7 +31,7 @@ The last check has no message. If a field is missing for one user, look at [who 
 
 ## Reading the report
 
-If the panel can't start, you get every problem at once. Each line describes one problem, and ends with what to do about it:
+If the panel can't start, you get every problem at once. Each line describes one problem, and most end with what to do about it:
 
 :::rust
 ```text

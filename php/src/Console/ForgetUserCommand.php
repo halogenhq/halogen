@@ -46,7 +46,7 @@ final class ForgetUserCommand extends Command
         foreach ($forgotten as $store => $rows) {
             $this->components->twoColumnDetail($store, (string) $rows);
         }
-        $this->components->info("The panels hold nothing that is the user's.");
+        $this->components->info("The user is erased from the panels' tables. Entries about them in the activity log, names in text and your own tables are yours to check.");
 
         return self::SUCCESS;
     }

@@ -393,7 +393,7 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Lets each user mute a thread they wrote in, from its first message's menu, and turn the emails of
+    /// Lets each user mute a thread they wrote in, with a button on its first message, and turn the emails of
     /// [`discussion_mail`](Self::discussion_mail) off on their profile. The model `S`, which
     /// `#[derive(halogen::DiscussionMuteStore)]` declares and `halogen:install --discussions` writes, keeps
     /// what they chose:

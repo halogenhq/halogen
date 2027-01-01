@@ -213,7 +213,7 @@ The [install command](#set-up-discussions) writes the table that stores their ch
 
 Your users then have two choices:
 
-- **Mute a thread.** The menu of its first message has **Mute thread**. They hear of no reply there until they unmute it. A mention still reaches them.
+- **Mute a thread.** Someone who wrote in a thread finds **Mute thread** on its first message. They hear of no reply there until they unmute it. A mention still reaches them.
 - **Turn off the emails.** Their [profile](../users/profile.md) has a switch for the emails of this panel, and each email links to it. The notification bell still tells them.
 
 ### Testing

@@ -153,7 +153,7 @@ final readonly class ResourceProblems
             $this->check->problems[] = "{$at} counts the saves, which hasVersionCheck() doesn't check. Remove one of them.";
         }
         if ($column->model() !== $resource->model()) {
-            $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+            $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
 
             return;
         }

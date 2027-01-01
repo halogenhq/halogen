@@ -38,7 +38,10 @@ pub(super) async fn forget_user(
         }
     }
     if is_complete {
-        console.success("The panels hold nothing that is the user's.");
+        console.success(
+            "The user is erased from the panels' tables. Entries about them in the activity log, names in text and your \
+             own tables are yours to check.",
+        );
     }
     Ok(u8::from(!is_complete))
 }

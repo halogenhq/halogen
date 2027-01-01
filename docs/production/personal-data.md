@@ -186,7 +186,7 @@ Deleting a user through a resource doesn't make this call. Make it in :rust[its 
 The call only reaches rows that hold the user's ID. These are yours to check:
 
 - **Names in text.** Somebody may have written the user's name in a message, a notification or a shared draft. No column says who a shared draft or a notification is about. Drafts go when their period ends.
-- **Files.** The files of their exports and imports stay until their period ends.
+- **Files.** The files of their exports, imports and actions stay until their period ends.
 - **Your own tables,** and those of your plugins.
 - **The places outside the tables,** such as [your log](#what-the-panel-stores) and [your backups](#what-stays-outside-the-panel).
 

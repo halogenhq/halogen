@@ -158,7 +158,7 @@ it('lists every problem that the models show in PHP, with no query', function ()
         'table(): SelectFilter [title] has no options.',
         'table(): SelectFilter [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'table(): SelectFilter [author.password]: the panel has no resource of User, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/User`.',
-        'table(): SelectFilter [author.password] would tell what User hides.',
+        'table(): SelectFilter [author.password] would tell what User hides. Name another column, or take it off `$hidden`.',
         "table(): SelectFilter [author.password] can't have an emptyOption() with multiple().",
         'table(): SelectFilter [status] offers no live for its default().',
         'table(): two filters are [title]. Give one a name() of its own.',
@@ -189,7 +189,7 @@ it('lists the columns that the tables lack too', function () {
         'table(): SelectFilter [title] has no options.',
         'table(): SelectFilter [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'table(): SelectFilter [author.password]: the panel has no resource of User, whose query and policy say which records it offers. Create one with `php artisan make:halogen-resource Halogen/Tests/Fixtures/Models/User`.',
-        'table(): SelectFilter [author.password] would tell what User hides.',
+        'table(): SelectFilter [author.password] would tell what User hides. Name another column, or take it off `$hidden`.',
         "table(): SelectFilter [author.password] can't have an emptyOption() with multiple().",
         'table(): SelectFilter [status] offers no live for its default().',
         'table(): two filters are [title]. Give one a name() of its own.',
@@ -238,12 +238,12 @@ it('lists what contradicts in a list', function () {
         'table(): TextColumn [title]: description() [summary]: the table [posts] has no column [summary].',
         'table(): TextColumn [author_sum_name] takes a number, and the column holds text. Take another column, or cast it in the model.',
         'table(): TextColumn [author_avg_password] takes a number, and the column holds text. Take another column, or cast it in the model.',
-        'table(): TextColumn [author_avg_password] would tell what User hides.',
+        'table(): TextColumn [author_avg_password] would tell what User hides. Name another column, or take it off `$hidden`.',
         "table(): TextColumn [author_avg_password] can't be searchable(), since the database computes it.",
         "table(): TextColumn [byline] can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy().",
         "table(): TextColumn [byline] can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy().",
         "table(): TextColumn [byline]: sortableBy() [comments.id] can't order the list, since comments() is a HasMany.",
-        'table(): TextColumn [byline]: searchableBy() [author.password] would tell what User hides.',
+        'table(): TextColumn [byline]: searchableBy() [author.password] would tell what User hides. Name another column, or take it off `$hidden`.',
         "table(): IconColumn [comments_exists] can't be sortable(), since it only tells whether there are related records. Sort by a count of them.",
         'table(): ImageColumn [fee] takes text or JSON, and the column holds a number. Take another column, or cast it in the model.',
         'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the page says what they show.',
@@ -268,7 +268,7 @@ it('lists what contradicts in a list', function () {
         'table(): two tabs have one name.',
         'table(): defaultTab() [drafts] is none of the tabs.',
         'table(): searchable() [author.nickname]: the table [users] has no column [nickname].',
-        'table(): searchable() [author.password] would tell what User hides.',
+        'table(): searchable() [author.password] would tell what User hides. Name another column, or take it off `$hidden`.',
         'table(): the tab [live] [stage]: the table [posts] has no column [stage].',
         "table(): [author_sum_name] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [comments_count] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
@@ -400,7 +400,7 @@ it('reports a relation given for a column, and a column of another model', funct
 
     expect($problems)->toHaveCount(2)
         ->and($problems[0])->toEndWith('::form(): [author] is a relation. TextInput takes a column of the model itself.')
-        ->and($problems[1])->toEndWith("TextInput [name] names a column of User, but the resource's model is Post.");
+        ->and($problems[1])->toEndWith("TextInput [name] names a column of User, but the resource's model is Post. Take it from the method's argument.");
 });
 
 it('names the constructor that takes the column', function (Closure $build, string $reason) {

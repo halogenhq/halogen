@@ -33,9 +33,9 @@ type DiscussionMuteStore interface {
 	HasTable(ctx context.Context) (bool, error)
 }
 
-// DiscussionMutes lets each user mute a thread, from its first message's
-// menu, and turn the emails of DiscussionMail off on their profile, and keeps
-// what they chose in store:
+// DiscussionMutes lets each user mute a thread they wrote in, with a button on
+// its first message, and turn the emails of DiscussionMail off on their
+// profile, and keeps what they chose in store:
 //
 //	panel.Discussions(discussions.New[models.User]("halogen_discussion_messages")).
 //		DiscussionMutes(discussions.NewMutes("halogen_discussion_mutes"))

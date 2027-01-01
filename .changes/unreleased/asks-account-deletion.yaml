@@ -1,3 +1,3 @@
 kind: Changed
-body: "A user who deletes their account leaves nothing in Halogen's tables: their messages in the discussions are emptied, and in PHP their access tokens, connected apps and notifications go too."
+body: "When users delete their own account, Halogen erases them from its tables: their messages in the discussions are emptied, and their access tokens, connected apps and notifications go with the account. The entries of the activity log stay."
 time: 2027-01-01T22:11:00+07:00

@@ -99,7 +99,7 @@ final readonly class FieldProblems
 
         if ($column !== null && ! $column instanceof Computed) {
             if ($column->model() !== $resource->model()) {
-                $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+                $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
 
                 return;
             }
@@ -198,7 +198,7 @@ final readonly class FieldProblems
             }
         }
         if (($item instanceof Filter || $item instanceof Column && ($item->isSearchable || $item->isSortable)) && in_array($name, $holder->getHidden(), true)) {
-            $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+            $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides. Name another column, or take it off `$hidden`.';
         }
 
         return true;
@@ -283,7 +283,7 @@ final readonly class FieldProblems
         if ($column instanceof RelatedColumn) {
             // A page has no model of its own.
             if ($column->model() !== $resource->model() && ! $resource instanceof PageResource) {
-                $this->check->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}.";
+                $this->check->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
             } else {
                 $this->check->columns->related($at, $column, $field);
             }

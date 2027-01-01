@@ -295,7 +295,7 @@ You may want to keep what the user worked on. :rust[Do it in `delete_account`, b
 
 Everything runs in one database transaction. If your code :rust[returns an error]:go[returns an error]:php[throws an exception], the account stays and so do the orders. That also happens here when there is no other admin.
 
-:rust[Halogen dispatches `halogen::events::AccountDeleted` in the same transaction.]:go[Halogen dispatches `accounts.AccountDeleted` in the same transaction.]:php[Halogen dispatches `Halogen\Events\AccountDeleted` once the account is gone.]
+:rust[Halogen dispatches `halogen::events::AccountDeleted` in the same transaction, before it erases the user from its own tables. `delete_account` runs after that, so use a [listener](../reference/events.md) of the event to hand over what these tables hold, such as the user's saved views.]:go[Halogen dispatches `accounts.AccountDeleted` in the same transaction.]:php[Halogen dispatches `Halogen\Events\AccountDeleted` once the account is gone.]
 
 ## Available methods
 

@@ -72,7 +72,7 @@ func (f *forgetUserCommand) Run(ctx context.Context, c *console.Console) error {
 	if !isComplete {
 		return console.Exit(1)
 	}
-	c.Successf("The panels hold nothing that is the user's.")
+	c.Successf("The user is erased from the panels' tables. Entries about them in the activity log, names in text and your own tables are yours to check.")
 
 	return nil
 }
