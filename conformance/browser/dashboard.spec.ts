@@ -1,21 +1,15 @@
 // The dashboard, the editor-in-chief's morning: the audience figures show with the page, against the 30 days before,
-// the new subscribers cover the range that the user picks, which a reload keeps, and the pending comments lead to the
-// moderation queue; the other widgets load after it, from skeletons, and the charts once they scroll into view; the
-// new subscribers' chart with its table of values, which the days narrow; the posts of a section behind its count; the
-// pending comments in the moderation queue's own table, which opens the queue, and whose pages keep apart from the
-// page's query; the next meetup with its place on the map; the writer fees and the subscribers' chart, which only
-// those allowed see; an invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle;
-// and axe finds no violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
+// and the pending comments lead to the moderation queue; one period drives the new subscribers and their chart; the
+// other widgets load after it, from skeletons, and the charts once they scroll into view; the new subscribers' chart
+// with its table of values; the posts of a section behind its count; the pending comments in the moderation queue's own
+// table, which opens the queue, and whose pages keep apart from the page's query; the next meetup with its place on the
+// map; the writer fees and the subscribers' chart, which only those allowed see; an invalid filter shows its error; the
+// posts' weekly chart follows the list's "My posts" toggle; and axe finds no violation (WCAG 2.2 AA) in light and dark
+// mode. Above the subscribers, the new ones cover the range that the user picks, which a reload keeps. It changes no
+// data.
 import type { Locator, Page } from '@playwright/test';
 
 import { audit, dashboardReady, expect, openDashboard, signIn, test } from './support';
-
-/** The ISO date `days` from today. */
-function day(days: number) {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return date.toISOString().slice(0, 10);
-}
 
 /** Waits until the widgets have loaded, and none shows its skeleton. */
 async function loaded(page: Page, region: string) {
@@ -40,7 +34,8 @@ async function drawCharts(page: Page) {
 
 test('the new subscribers cover the range that the user picks, which a reload keeps', async ({ page }) => {
     await signIn(page, 'admin');
-    await openDashboard(page);
+    await page.goto('/admin/forge/subscribers');
+    await dashboardReady(page);
 
     const picker = page.getByRole('combobox', { name: 'Range of New subscribers' });
     await expect(picker, 'the figure covers the last 30 days until the user picks another range').toHaveText(
@@ -55,7 +50,7 @@ test('the new subscribers cover the range that the user picks, which a reload ke
         'Quarter to date',
     ]);
     await page.getByRole('option', { name: 'Month to date' }).click();
-    await page.waitForURL((url) => url.searchParams.get('audience-overview[range]') === 'mtd');
+    await page.waitForURL((url) => url.searchParams.get('sign-ups[range]') === 'mtd');
     await expect(picker, 'the widget reloads with the month so far').toHaveText('Month to date');
     await expect(page.getByText('vs the previous 30 days'), 'and compares it with the month before').toHaveCount(0);
 
@@ -157,20 +152,24 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     ).toHaveCount(0);
     await expect(author.getByRole('region', { name: 'New subscribers' }), 'and no subscribers').toHaveCount(0);
 
-    // The filters narrow the charts to their days, and an end before the start is an error.
-    await page.goto(`/admin/forge?filters[from]=${day(-6)}&filters[to]=${day(0)}`);
+    // The period covers the new subscribers and their chart, and a value that it doesn't offer is an error.
+    const filters = page.getByRole('form', { name: 'Filters' });
+    const period = filters.getByRole('combobox', { name: 'Period' });
+    await period.click();
+    await page.getByRole('option', { name: 'Last 7 days' }).click();
+    await filters.getByRole('button', { name: 'Apply' }).click();
+    await page.waitForURL((url) => url.searchParams.get('filters[period]') === 'week');
+    await expect(page.getByText('vs the previous 7 days'), 'the figure compares with the 7 days before').toHaveCount(1);
     const week = page.getByRole('region', { name: 'New subscribers' });
     await drawCharts(page);
     await week.getByRole('button', { name: 'Show the data' }).click();
-    await expect(week.getByRole('table').getByRole('row'), 'From and To narrow the chart to their days').toHaveCount(8);
-    await page.goto(`/admin/forge?filters[from]=${day(0)}&filters[to]=${day(-6)}`);
-    const filters = page.getByRole('form', { name: 'Filters' });
-    const to = filters.getByRole('textbox', { name: 'To' });
+    await expect(week.getByRole('table').getByRole('row'), 'and the chart has a row for each of them').toHaveCount(8);
+    await page.goto('/admin/forge?filters[period]=decade');
     await page.getByRole('region', { name: 'New subscribers' }).waitFor();
-    await expect(to, 'an end before the start shows its error').toHaveAttribute('aria-invalid', 'true');
+    await expect(period, 'a period that is not offered shows its error').toHaveAttribute('aria-invalid', 'true');
     await filters.getByRole('button', { name: 'Reset' }).click();
     await page.waitForURL('/admin/forge');
-    await expect(to, 'Reset clears the filters and their errors').not.toHaveAttribute('aria-invalid', 'true');
+    await expect(period, 'Reset clears the filters and their errors').not.toHaveAttribute('aria-invalid', 'true');
 
     // The posts' weekly chart counts what the list shows, so the "My posts" toggle, applied from the filters' modal,
     // reloads it with the records.

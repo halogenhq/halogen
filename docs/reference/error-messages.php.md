@@ -107,6 +107,7 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | Message | What to do |
 |---|---|
 | `a public disk, where anyone reads them` | Choose a private disk. If anyone may download the files, call `allowPublicFilesDisk`. |
+| `names a disk that config/filesystems.php lacks` | Add the disk to your configuration, or choose one it has. |
 | `name messages that Halogen doesn't have` | Remove or correct these keys. |
 | `leave out its own language` | Add the panel's `locale` to its `locales`. |
 | `is no language tag` | Use a dash, as in `vi-VN`. |

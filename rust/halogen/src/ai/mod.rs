@@ -71,6 +71,7 @@ pub struct Mcp {
     pub(crate) write_rate_limit: u32,
     pub(crate) actions: Vec<&'static str>,
     pub(crate) without_screens: bool,
+    pub(crate) instructions: Option<String>,
 }
 
 impl Default for Mcp {
@@ -83,6 +84,7 @@ impl Default for Mcp {
             write_rate_limit: DEFAULT_WRITE_RATE_LIMIT,
             actions: Vec::new(),
             without_screens: false,
+            instructions: None,
         }
     }
 }
@@ -106,6 +108,13 @@ impl Mcp {
     /// Every token expires, after this lifetime unless its user picks a shorter one.
     pub fn max_token_lifetime(mut self, lifetime: impl Into<ZonedDateTimeArithmetic>) -> Self {
         self.max_token_lifetime = lifetime.into();
+        self
+    }
+
+    /// What a client's model reads about the application as it connects, after Halogen's own sentences, such as how an
+    /// order ships. It widens nothing that a call may do.
+    pub fn instructions(mut self, instructions: impl Into<String>) -> Self {
+        self.instructions = Some(instructions.into());
         self
     }
 

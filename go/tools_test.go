@@ -268,6 +268,22 @@ func TestAStoresRecordsAreOutOfReachOnlyOutsideATenant(t *testing.T) {
 	}
 }
 
+func TestAnAnswerCountsItsRecordsByWhatItLists(t *testing.T) {
+	for answer, count := range map[string]int{
+		`{"resource":"posts","records":[{},{}],"count":40}`:                       2,
+		`{"results":[{},{},{}]}`:                                                  3,
+		`{"resource":"posts","outcomes":[{"key":"1"}],"data":null}`:               1,
+		`{"resource":"posts","queued":true,"records":250}`:                        250,
+		`{"resource":"posts","key":"1","field":"body","value":[1,2]}`:             1,
+		`{"parts":[{"figures":[{}]},{"records":[{},{}]},{"record":{"key":"1"}}]}`: 3,
+		`{"resources":[{}],"panelActions":[]}`:                                    0,
+	} {
+		if got := recordsIn(jsontext.Value(answer)); got != count {
+			t.Errorf("%s holds %d records, not %d", answer, got, count)
+		}
+	}
+}
+
 func TestListRecordsSaysHowToCountWithoutReadingEveryRecord(t *testing.T) {
 	for _, tool := range aiTools {
 		if tool.name == listRecords && !strings.Contains(tool.description, "ask for one with `per_page` 1 and read `count`") {

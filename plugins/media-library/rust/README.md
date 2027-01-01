@@ -159,11 +159,11 @@ Files on the disk named `public` are public. Files on any other disk are private
 - A public file shows at its disk's URL.
 - A private file shows at a link that expires after thirty minutes, and only people who can see the record get the link. This works on every disk, also on one that can't sign URLs.
 
-If the files are on another host, such as S3, allow the host as an image source:
+The browser loads files from another host, such as S3, only if the panel allows the host. The plugin allows the disks of `MEDIA_DISK` and `MEDIA_CONVERSIONS_DISK`. If a collection keeps its files on any other disk, allow that disk too:
 
 ```rust
 Panel::new(AdminPolicy::view_panel)
-    .content_security_policy(Directive::ImgSrc, ["https://media.example.com"])
+    .content_security_policy_disk("scans")
 ```
 
 ## The Media page

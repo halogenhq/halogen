@@ -300,9 +300,9 @@ fn admitted<U: PanelUser, I: PanelId>(
 
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // Outside every middleware that answers on its own, so that the maintenance page, a 419 and a 423 carry it too.
-    let csp = csp::SendContentSecurityPolicy(
+    let csp = csp::SendContentSecurityPolicy::new(
         Arc::clone(&panel.http.content_security_policy),
-        panel.url_prefix().to_owned().into(),
+        panel.url_prefix().to_owned(),
     );
     let web = MiddlewareGroup::new()
         .with(compression())

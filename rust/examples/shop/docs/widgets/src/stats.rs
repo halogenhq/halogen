@@ -314,6 +314,34 @@ pub mod ranges {
     }
 }
 
+pub mod given_days {
+    use crate::models::{Customer, User};
+    use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
+    use laravel::time::civil;
+    #[derive(Widget)]
+    pub struct W;
+    impl Widget for W {
+        type User = User;
+        type Filters = ();
+        type Content = StatsOverviewWidget;
+        async fn content(
+            context: &Context<'_, Self>,
+        ) -> laravel::Result<StatsOverviewWidget> {
+            //#region widgets/stats/given-days
+            let first = civil::date(2026, 11, 20);
+            let last = civil::date(2026, 11, 30);
+
+            let stat = Stat::of(context.scope::<Customer>(Customer::query()))
+                .label("New customers during the sale")
+                .compare_between(Customer::created_at, first, last)
+                .count()
+                .await?;
+            //#endregion widgets/stats/given-days
+            Ok(StatsOverviewWidget::new([stat]))
+        }
+    }
+}
+
 pub mod money {
     use halogen::widgets::Stat;
     pub fn stat() -> Stat {

@@ -198,6 +198,20 @@ You may show how a figure has changed using the :rust[`compare_previous`]:go[`Co
 
 If the days before gave zero or no value, there is nothing to compare with, and the change doesn't appear. The shortest period is one day.:go[ A negative number makes the widget fail when it loads.]
 
+### Comparing the days you name [#given-days]
+
+To cover two dates instead of a number of days, use the :rust[`compare_between`]:go[`CompareBetween`]:php[`compareBetween`] method. It takes the date column, the first day and the last day. In this example, the stat counts the customers of a sale that ran for 11 days, and compares them with the 11 days before it:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/given-days]{meta='title="src/admin/widgets/shop_overview.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/given-days]{meta='title="admin/widgets/stats.go"'}
+
+::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/given-days]{meta='title="app/Admin/Widgets/ShopOverview.php"'}
+
+Both days count in full, from midnight to midnight in the [user's time zone](../panels/languages.md#time-zones). If the last day is today or later, both figures stop at the current time of day, so a morning is compared with a morning. A [trend](charts.md#trends) between the same dates covers the same days.
+
+The dates may come from the [filters of a dashboard](dashboards.md#period). A stat with two dates can't offer ranges, because the dates already say what it covers.
+
 ### Letting the user choose the days [#ranges]
 
 You may offer several periods using the :rust[`ranges`]:go[`Ranges`]:php[`ranges`] method. The user picks one in the corner of the card:
@@ -339,6 +353,7 @@ These methods read a figure from your records.
 | Query | `Stat::of` | `NewStatAggregate` | Second argument of `Stat::count` | Starts from the records of a query. |
 | Label | `label` | `Label` | First argument of `Stat::count` | Replaces the label of the model or column. |
 | Comparison | `compare_previous` | `ComparePrevious` | `comparePrevious` | Compares with the same number of days before. |
+| Days you name | `compare_between` | `CompareBetween` | `compareBetween` | Covers the days between two dates, and compares with as many days before. |
 | Ranges | `ranges` | `Ranges` | `ranges` | Lets the user choose the period. |
 | Range choices | `StatRange::days`, `MonthToDate`, `QuarterToDate`, `YearToDate` | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeQuarterToDate`, `StatRangeYearToDate` | `StatRange::days`, `monthToDate`, `quarterToDate`, `yearToDate` | Name a period. |
 | Count | `count` | `Count` | `Stat::count` | Counts the records. |

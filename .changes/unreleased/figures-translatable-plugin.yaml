@@ -1,0 +1,3 @@
+kind: Changed
+body: In PHP, a plugin may set the panel's `translationDriver`. `halogen/translatable` is a plugin, so replace its driver with `plugins([Translatable::make()])`.
+time: 2027-01-01T21:20:00+07:00

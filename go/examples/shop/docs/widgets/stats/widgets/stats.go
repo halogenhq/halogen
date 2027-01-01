@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
@@ -128,6 +129,22 @@ func NewCustomersByRange(ctx context.Context, c *widgets.Context[models.User, st
 }
 
 //#endregion widgets/stats/ranges
+
+//#region widgets/stats/given-days
+
+// SaleCustomers counts the customers of the sale, against the 11 days before
+// it.
+func SaleCustomers(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
+	first := date.Date{Year: 2026, Month: time.November, Day: 20}
+	last := date.Date{Year: 2026, Month: time.November, Day: 30}
+
+	return widgets.NewStatAggregate(c.Scope(model.Query[models.Customer]())).
+		CompareBetween(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }, first, last).
+		Label("New customers during the sale").
+		Count(ctx)
+}
+
+//#endregion widgets/stats/given-days
 
 //#region widgets/stats/9
 
