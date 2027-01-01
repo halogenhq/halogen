@@ -717,6 +717,24 @@ test("the skills of the languages name the same pages", () => {
   }
 });
 
+// The pages that the upgrade skill reads, with a minor's guide as its example.
+const upgradeSkills = {
+  rust: "rust/halogen/resources/agents/upgrading-halogen/SKILL.md",
+  go: "go/console/agents/upgrading-halogen/SKILL.md",
+  php: "php/resources/boost/skills/upgrading-halogen/SKILL.md",
+};
+
+test("the upgrade skill of each language names pages that exist", () => {
+  for (const language of slugs) {
+    const skill = upgradeSkills[language];
+    const text = readFileSync(join(repository, skill), "utf8");
+    const named = [...text.matchAll(/prologue\/upgrade\/[a-z0-9-]+(?=\.md)/g)].map(([page]) => page);
+    assert.ok(named.length > 0, skill);
+    const missing = named.filter((page) => !renderings.get(language).has(page));
+    assert.deepEqual(missing, [], skill);
+  }
+});
+
 test("a page renders each language’s blocks, spans, includes and links", () => {
   const file = join(docs, "widgets", "stats.md");
   const page = [

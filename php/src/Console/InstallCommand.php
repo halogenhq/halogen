@@ -30,7 +30,7 @@ final class InstallCommand extends Command
 
     protected $signature = 'halogen:install
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
-    {--agents : Also writes the skill that tells a coding agent how a panel is written, and prints its server\'s command}
+    {--agents : Also writes the skills that tell a coding agent how a panel is written and upgraded, and prints its server\'s command}
     {--notifications : Shows a bell with the messages that the application keeps for each user}
     {--activity-log : Keeps who changed which record}
     {--saved-views : Keeps the views that each user saves of a list}
@@ -44,6 +44,8 @@ final class InstallCommand extends Command
     protected $description = 'Create an admin panel';
 
     private const string SKILL = 'skills/halogen-development/SKILL.md';
+
+    private const string UPGRADE_SKILL = 'skills/upgrading-halogen/SKILL.md';
 
     private const array RENDERERS = ['react' => 'React', 'vue' => 'Vue', 'svelte' => 'Svelte'];
 
@@ -253,10 +255,12 @@ final class InstallCommand extends Command
         $this->components->info("[{$shown}] created.");
     }
 
-    // The skill that Boost installs, for an application without it.
+    // The skills that Boost installs, for an application without it.
     private function agents(Filesystem $files): void
     {
-        $this->create($files, $this->laravel->basePath('.agents/'.self::SKILL), fn (): string => $files->get(dirname(__DIR__, 2).'/resources/boost/'.self::SKILL));
+        foreach ([self::SKILL, self::UPGRADE_SKILL] as $skill) {
+            $this->create($files, $this->laravel->basePath(".agents/{$skill}"), fn (): string => $files->get(dirname(__DIR__, 2)."/resources/boost/{$skill}"));
+        }
         $this->components->bulletList([
             ...(InstalledVersions::isInstalled('laravel/mcp') ? [] : ['Install what the development server runs on with [composer require --dev laravel/mcp].']),
             'Register the server [halogen] with your coding agent, to start from the application\'s root: [php artisan halogen:mcp].',

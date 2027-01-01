@@ -67,14 +67,15 @@ Make sure that you can go back before you change anything:
 
 ## Upgrading your application
 
-Do these steps for each guide, on your own machine:
+Do these steps for each guide, on your own machine. Halogen also has a [skill](../../getting-started/ai-coding-agents.md#upgrading-with-your-agent) that lets your coding agent do them.
 
 1. Update :rust[`halogen` and the crate of your renderer, such as `halogen-react`, together]:go[the module `halogenhq.dev/halogen`]:php[the package `halogen/halogen`], and update your plugins to releases that support it. :rust[Keep your database driver's Cargo feature enabled.]:go[Keep the drivers in `laravel.Options.Drivers`.]:php[Then run `php artisan vendor:publish --tag=halogen-assets --force`, which copies the panel's files to `public`.]
 2. If you use `@halogenhq/core` or the npm package of your renderer, such as `@halogenhq/react`, install the same version. Then update the lock files.
 3. Change your code as the guide says. :rust[Fix the errors of the compiler.]:go[Run `go mod tidy`, `go build ./...` and `go vet ./...`, and read what changed in `go.mod` and `go.sum`.]:php[If you use Larastan, run PHPStan and fix its errors.]
-4. Build your assets and the application again, and look at the files that a command generated.
-5. Run the migrations on a test database, and start the application. Fix the errors that it reports.
-6. Run your [tests](../../testing/index.md). The [smoke test](../../testing/index.md#smoke-tests) opens every page of a resource and tries to save as each role. The [schema snapshot](../../testing/resources.md#comparing-what-each-role-sees) shows what an upgrade changed for each role. Then try your actions and your custom components in the browser.
+4. Look for the old code that still :rust[compiles]:go[compiles]:php[runs] but does something else. The guide has a line that starts with **Search for** under each change of this kind. Search your whole project for what it names, and read each place.
+5. Build your assets and the application again, and look at the files that a command generated.
+6. Run the migrations on a test database, and start the application. Fix the errors that it reports.
+7. Run your [tests](../../testing/index.md). The [smoke test](../../testing/index.md#smoke-tests) opens every page of a resource and tries to save as each role. The [schema snapshot](../../testing/resources.md#comparing-what-each-role-sees) shows what an upgrade changed for each role. Then try your actions and your custom components in the browser.
 
 ## Deploying the upgrade
 

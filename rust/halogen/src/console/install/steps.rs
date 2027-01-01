@@ -8,7 +8,8 @@ use laravel::time::Timestamp;
 use super::features::{Feature, IMPORTED_ROWS, Migration, UserKey, WORKFLOWS};
 use super::user::{unset_columns, user_command};
 use super::{
-    CONSOLE, MIGRATIONS, MODELS, PANEL, POLICIES, POLICY, RESOURCES, SKILL, SKILL_SOURCE, USER_COMMAND, USER_MODEL,
+    CONSOLE, MIGRATIONS, MODELS, PANEL, POLICIES, POLICY, RESOURCES, SKILL, SKILL_SOURCE, UPGRADE_SKILL,
+    UPGRADE_SKILL_SOURCE, USER_COMMAND, USER_MODEL,
 };
 use crate::console::edit;
 use crate::console::model::{Crate, Model};
@@ -158,18 +159,21 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// Writes the agent skill, preserving any application edits.
+    /// Writes the agent skills, preserving any application edits.
     pub(super) fn agents(&self, notes: &mut Vec<Note>) -> Result<(), String> {
-        if !self.exists(SKILL) {
-            self.write(SKILL, SKILL_SOURCE)?;
-            notes.push(Note::Done(format!(
-                "Created {SKILL}, the skill that points coding agents at Halogen's documentation."
-            )));
-        } else if self.read(SKILL)? != SKILL_SOURCE {
-            notes.push(Note::Warn(format!(
-                "Left {SKILL} as it is, which differs from this Halogen's. Delete it and run `halogen:install \
-                 --agents` again to replace it."
-            )));
+        for (skill, source, purpose) in [
+            (SKILL, SKILL_SOURCE, "points coding agents at Halogen's documentation"),
+            (UPGRADE_SKILL, UPGRADE_SKILL_SOURCE, "upgrades Halogen"),
+        ] {
+            if !self.exists(skill) {
+                self.write(skill, source)?;
+                notes.push(Note::Done(format!("Created {skill}, the skill that {purpose}.")));
+            } else if self.read(skill)? != source {
+                notes.push(Note::Warn(format!(
+                    "Left {skill} as it is, which differs from this Halogen's. Delete it and run `halogen:install \
+                     --agents` again to replace it."
+                )));
+            }
         }
         Ok(())
     }

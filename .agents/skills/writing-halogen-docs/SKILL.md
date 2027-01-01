@@ -50,7 +50,7 @@ Check a fact in each backend before writing it. Describe a difference between th
 | Guide | What you will build, what you need, then each step with its code and how to check it. Put a failure beside the step that causes it. |
 | Tutorial chapter | Start from the last chapter's Shop. Name each step for what appears on screen. Show the complete change, its result and the next chapter. |
 | Reference | One searchable heading or row for each item, with an example of its use. |
-| Upgrade guide | One page for each minor, for the languages that had a release before it. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
+| Upgrade guide | One page for each minor, for the languages that had a release before it. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. Where old code still compiles, add a line that starts with **Search for:** and has each language's names, since the skill `upgrading-halogen` searches an application for them. |
 
 - Name a heading for the task: "Grouping options", "Searching on the server". Use sentence case.
 - In an upgrade guide, make a migration with `make:migration` and give the file's body. Never write a date in its name: migrations run in name order, so a fixed date can run before the migration that creates the table, and `migrate` then fails on every empty database.

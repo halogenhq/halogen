@@ -8,12 +8,12 @@ description: Give your coding agent the docs of your version and a way to inspec
 A coding agent often knows an older version of a library, or guesses. Halogen gives yours three things to work from:
 
 - The **docs** of your version, as Markdown files in Halogen's :rust[crate]:go[module]:php[package].
-- A **skill**, which tells the agent how Halogen code is written and where those files are.
+- Two **skills**. One tells the agent how Halogen code is written and where those files are. The other upgrades Halogen.
 - A **development server**, which searches the docs and lets the agent look at your own panel.
 
 All three help you write code, and none can read your panel's records. To let an AI app work with the records, turn on the [MCP server](../ai-and-api/mcp-server.md) instead.
 
-## Installing the skill
+## Installing the skills
 
 :::rust
 Pass `--agents` to the installer:
@@ -22,9 +22,9 @@ Pass `--agents` to the installer:
 laravel halogen:install --agents
 ```
 
-This writes `.agents/skills/halogen/SKILL.md`, and prints the command that starts the development server. If your agent reads its skills from another directory, link the skill there.
+This writes the skills `halogen` and `upgrading-halogen` to `.agents/skills`, and prints the command that starts the development server. If your agent reads its skills from another directory, link them there.
 
-After you update Halogen, run the command again. If you have edited the skill, the installer keeps your version. To get the latest one, delete the file first.
+After you update Halogen, run the command again. If a skill differs from the latest one, the installer keeps yours. To get the latest one, delete the file first.
 :::
 
 :::go
@@ -34,19 +34,19 @@ Once you have [a panel](installation.md), pass `--agents` to the installer. If t
 laravel halogen:install --agents
 ```
 
-This writes `.agents/skills/halogen/SKILL.md`, and prints the command that starts the development server. If your agent reads its skills from another directory, link the skill there.
+This writes the skills `halogen` and `upgrading-halogen` to `.agents/skills`, and prints the command that starts the development server. If your agent reads its skills from another directory, link them there.
 
-After you update Halogen, run the command again. If you have edited the skill, the installer keeps your version. To get the latest one, delete the file first.
+After you update Halogen, run the command again. If a skill differs from the latest one, the installer keeps yours. To get the latest one, delete the file first.
 :::
 
 :::php
-If your application uses [Laravel Boost](https://laravel.com/docs/boost), it finds the skill in Halogen's package. Run Boost's installer, and choose `halogen/halogen` when it asks about third-party packages:
+If your application uses [Laravel Boost](https://laravel.com/docs/boost), it finds the skills in Halogen's package. Run Boost's installer, and choose `halogen/halogen` when it asks about third-party packages:
 
 ```sh
 php artisan boost:install
 ```
 
-Boost puts the skill where your agent looks for it, and adds a few lines about Halogen to the agent's guidelines. After you update Halogen, run `php artisan boost:update`.
+Boost puts the skills where your agent looks for it, and adds a few lines about Halogen to the agent's guidelines. After you update Halogen, run `php artisan boost:update`.
 
 Without Boost, pass `--agents` to Halogen's installer once you have [a panel](installation.md):
 
@@ -54,12 +54,18 @@ Without Boost, pass `--agents` to Halogen's installer once you have [a panel](in
 php artisan halogen:install --agents
 ```
 
-This writes `.agents/skills/halogen-development/SKILL.md`, and prints the command that starts the development server. If your panel isn't called `admin`, add its ID, as in `halogen:install office --agents`. If your agent reads its skills from another directory, link the skill there.
+This writes the skills `halogen-development` and `upgrading-halogen` to `.agents/skills`, and prints the command that starts the development server. If your panel isn't called `admin`, add its ID, as in `halogen:install office --agents`. If your agent reads its skills from another directory, link them there.
 
 The installer never changes a skill that you already have. To get the latest one after an update, delete the file and run the command again.
 :::
 
 When your application keeps other skills in `.agents/skills`, the installer ends with this command:php[, unless you have Boost].
+
+### Upgrading with your agent
+
+Ask your agent to upgrade Halogen. The skill `upgrading-halogen` takes it from one minor release to the next: it raises the versions, changes your code as the [upgrade guide](../prologue/upgrade/index.md) says and runs your checks. At the end, it lists what is left for you, such as the files that your team imports and the deployment.
+
+If you come from 0.10 or earlier, run the installer's command above first, since those releases don't have the skill.
 
 ## Finding the docs of your version
 

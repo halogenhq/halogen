@@ -313,7 +313,8 @@ async fn an_installed_application_adds_what_the_doctor_and_the_skill_ask_for() {
     app.command("halogen:install --agents")
         .await
         .assert_successful()
-        .assert_error_output_contains("Created .agents/skills/halogen/SKILL.md");
+        .assert_error_output_contains("Created .agents/skills/halogen/SKILL.md")
+        .assert_error_output_contains("Created .agents/skills/upgrading-halogen/SKILL.md");
     assert_eq!(skeleton.read("src/admin/mod.rs"), panel);
 }
 

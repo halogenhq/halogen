@@ -234,7 +234,7 @@ func TestInstallAddsToAPanelThatExistsWithoutItsRenderer(t *testing.T) {
 	}
 }
 
-func TestInstallWritesTheAgentSkillOnceAndKeepsAnEditedOne(t *testing.T) {
+func TestInstallWritesTheAgentSkillsOnceAndKeepsAnEditedOne(t *testing.T) {
 	client, base := application(t)
 	const register = "go run -tags halogen_dev_mcp . halogen:mcp"
 
@@ -242,6 +242,7 @@ func TestInstallWritesTheAgentSkillOnceAndKeepsAnEditedOne(t *testing.T) {
 		AssertErrorOutputContains("Created `.agents/skills/halogen/SKILL.md`").
 		AssertErrorOutputContains(register)
 	written := read(t, base, skillFile)
+	assertHolds(t, read(t, base, upgradeSkillFile), "name: upgrading-halogen\n")
 	assertHolds(t, written, "name: halogen\n", register, "https://halogenhq.dev/llms.mdx/go/docs/0.x/llms.txt")
 
 	client.Command("halogen:install --renderer example.com/renderer --agents").AssertSuccessful().

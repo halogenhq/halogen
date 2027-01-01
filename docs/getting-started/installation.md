@@ -272,7 +272,7 @@ You may run the installer again at any time to add another feature.
 | `--imports` | [Imports](../resources/importing.md) that run in the background. |
 | `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
 | `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. |
-| `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
+| `--agents` | The skills for your [coding agent](ai-coding-agents.md). It needs no migration. |
 :::
 
 :::go
@@ -289,7 +289,7 @@ You may run the installer again at any time to add another feature.
 | `--imports` | [Imports](../resources/importing.md) that run in the background. |
 | `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
 | `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. |
-| `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
+| `--agents` | The skills for your [coding agent](ai-coding-agents.md). It needs no migration. |
 :::
 
 :::php
@@ -305,7 +305,7 @@ You may run the installer again at any time to add another feature.
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md). |
 | `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
 | `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. It needs the `laravel/ai` package. |
-| `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
+| `--agents` | The skills for your [coding agent](ai-coding-agents.md). It needs no migration. |
 :::
 
 ## Creating a user

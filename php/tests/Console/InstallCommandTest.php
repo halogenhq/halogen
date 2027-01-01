@@ -87,14 +87,16 @@ it("names the command of a coding agent's skill where the application keeps skil
     ScratchTestCase::command('halogen:install', ['panel' => 'office', '--renderer' => PlainRenderer::class, '--agents' => true])->doesntExpectOutputToContain('For your coding agent')->assertSuccessful();
 });
 
-it("writes a coding agent's skill, for a panel that exists too", function () {
+it("writes a coding agent's skills, for a panel that exists too", function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
     ScratchTestCase::command('halogen:install', ['--agents' => true])
         ->expectsOutputToContain('[.agents/skills/halogen-development/SKILL.md] created.')
+        ->expectsOutputToContain('[.agents/skills/upgrading-halogen/SKILL.md] created.')
         ->expectsOutputToContain('php artisan halogen:mcp')
         ->doesntExpectOutputToContain('AdminPanelProvider')
         ->assertSuccessful();
-    expect(File::get(base_path('.agents/skills/halogen-development/SKILL.md')))->toStartWith("---\nname: halogen-development\n");
+    expect(File::get(base_path('.agents/skills/halogen-development/SKILL.md')))->toStartWith("---\nname: halogen-development\n")
+        ->and(File::get(base_path('.agents/skills/upgrading-halogen/SKILL.md')))->toStartWith("---\nname: upgrading-halogen\n");
 
     File::put(base_path('.agents/skills/halogen-development/SKILL.md'), 'mine');
     ScratchTestCase::command('halogen:install', ['--agents' => true])->expectsOutputToContain('exists, and stays as it is')->assertSuccessful();

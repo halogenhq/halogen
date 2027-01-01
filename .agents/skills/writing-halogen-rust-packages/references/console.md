@@ -72,6 +72,6 @@ A component's generator writes three files and a registration:
 
 Each generator's output is tested beside it in `console/`. `rust/halogen/tests/console.rs` runs the commands as an application does, `rust/examples/demo/tests/generate.rs` runs `make:halogen-resource` on The Forge's tables, and the `first-install` job of `nightly.yml` compiles what they write in a real application.
 
-## The skill that a host gets
+## The skills that a host gets
 
-`halogen:install` writes `rust/halogen/resources/agents/halogen/SKILL.md` to the host's `.agents/skills/halogen/`. It teaches an application's agents the panel and links each topic to the docs' Markdown on halogenhq.dev. A docs page that moves changes its link here.
+`halogen:install --agents` writes the skills in `rust/halogen/resources/agents/` to the host's `.agents/skills/`. `upgrading-halogen` reads the upgrade guides in the docs of the installed version. `halogen` teaches an application's agents the panel and links each topic to the docs' Markdown on halogenhq.dev. A docs page that moves changes its link here.

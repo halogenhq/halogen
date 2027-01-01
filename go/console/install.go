@@ -35,9 +35,9 @@ import (
 // tokens and the OAuth server with which AI clients act as the users (--ai),
 // the assistant's conversations (--assistant), and the tables that run the
 // imports (--imports). --agents writes the
-// halogen agent skill to .agents/skills/halogen and prints the command that a
-// coding agent starts the development server with. Once the panel exists,
-// these flags need no --renderer.
+// agent skills halogen and upgrading-halogen to .agents/skills and prints the
+// command that a coding agent starts the development server with. Once the
+// panel exists, these flags need no --renderer.
 type installCommand struct {
 	dir      string
 	renderer string
@@ -48,12 +48,16 @@ type installCommand struct {
 }
 
 const (
-	skillFile     = ".agents/skills/halogen/SKILL.md"
-	serverCommand = "go run -tags halogen_dev_mcp . halogen:mcp"
+	skillFile        = ".agents/skills/halogen/SKILL.md"
+	upgradeSkillFile = ".agents/skills/upgrading-halogen/SKILL.md"
+	serverCommand    = "go run -tags halogen_dev_mcp . halogen:mcp"
 )
 
 //go:embed agents/halogen/SKILL.md
 var skill []byte
+
+//go:embed agents/upgrading-halogen/SKILL.md
+var upgradeSkill []byte
 
 // Name returns the command's name.
 func (*installCommand) Name() string { return "halogen:install" }
@@ -72,7 +76,7 @@ func (i *installCommand) Flags(flags *flag.FlagSet) {
 			i.stores[store.flag] = flags.Bool(store.flag, false, store.usage)
 		}
 	}
-	flags.BoolVar(&i.agents, "agents", false, "Write the agent skill, and print the command that a coding agent starts the development server with")
+	flags.BoolVar(&i.agents, "agents", false, "Write the agent skills, and print the command that a coding agent starts the development server with")
 }
 
 type store struct {
@@ -252,7 +256,7 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	if i.agents {
-		if err := installSkill(c, base); err != nil {
+		if err := installSkills(c, base); err != nil {
 			return err
 		}
 	}
@@ -375,20 +379,30 @@ func (i *installCommand) installStore(ctx context.Context, c *console.Console, b
 	return listMigration(c, base, name, store.function, "")
 }
 
-func installSkill(c *console.Console, base string) error {
-	path := filepath.Join(base, filepath.FromSlash(skillFile))
-	switch err := create(path, skill); {
-	case err == nil:
-		c.Successf("Created `%s`, the skill that points coding agents at Halogen's documentation.", skillFile)
-	case !exists(err):
-		return err
-	default:
+func installSkills(c *console.Console, base string) error {
+	for _, skill := range []struct {
+		file, purpose string
+		source        []byte
+	}{
+		{skillFile, "points coding agents at Halogen's documentation", skill},
+		{upgradeSkillFile, "upgrades Halogen", upgradeSkill},
+	} {
+		path := filepath.Join(base, filepath.FromSlash(skill.file))
+		err := create(path, skill.source)
+		if err == nil {
+			c.Successf("Created `%s`, the skill that %s.", skill.file, skill.purpose)
+
+			continue
+		}
+		if !exists(err) {
+			return err
+		}
 		written, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		if !bytes.Equal(written, skill) {
-			c.Warnf("Left `%s` as it is, which differs from this Halogen's. Delete it and run `halogen:install --agents` again to replace it.", skillFile)
+		if !bytes.Equal(written, skill.source) {
+			c.Warnf("Left `%s` as it is, which differs from this Halogen's. Delete it and run `halogen:install --agents` again to replace it.", skill.file)
 		}
 	}
 	c.Note("Register the server `halogen` with your coding agent, to start from the application's root", serverCommand)

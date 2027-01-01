@@ -26,11 +26,13 @@ const MIGRATIONS: &str = "database/migrations";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
+const UPGRADE_SKILL: &str = ".agents/skills/upgrading-halogen/SKILL.md";
 const SKILLS: &str = ".agents/skills";
 const QUICKSTART: &str = "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart";
 
 /// The agent skill points at the documentation shared by people and coding agents.
 const SKILL_SOURCE: &str = include_str!("../../../resources/agents/halogen/SKILL.md");
+const UPGRADE_SKILL_SOURCE: &str = include_str!("../../../resources/agents/upgrading-halogen/SKILL.md");
 /// What starts the development server, which the developer registers in their agent's own configuration.
 const SERVER_COMMAND: &str = "cargo run --features halogen/dev-mcp -- halogen:mcp";
 
@@ -69,8 +71,8 @@ pub(super) async fn install(
     /// assistant, and of the screens that they save from it.
     #[arg(long)]
     assistant: bool,
-    /// Also write the `halogen` agent skill to `.agents/skills/halogen`, and print the command that
-    /// a coding agent starts the development server with.
+    /// Also write the agent skills `halogen` and `upgrading-halogen` to `.agents/skills`, and print
+    /// the command that a coding agent starts the development server with.
     #[arg(long)]
     agents: bool,
     console: &mut Console,
@@ -145,7 +147,7 @@ pub(crate) struct Options {
     pub(crate) ai: bool,
     /// The tables of the users' conversations with the assistant, and of their saved screens.
     pub(crate) assistant: bool,
-    /// The agent skill.
+    /// The agent skills.
     pub(crate) agents: bool,
 }
 

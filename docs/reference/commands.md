@@ -117,7 +117,7 @@ The panel is called `admin` unless you pass another name, as in `php artisan hal
 | `--imports` | A table that remembers which rows an [import](../resources/importing.md) has written. An import also needs the workflow tables, which the command adds if you have none. |
 | `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md). |
 | `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. |
-| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
+| `--agents` | The skills for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
 :::
 
 :::go
@@ -132,7 +132,7 @@ The panel is called `admin` unless you pass another name, as in `php artisan hal
 | `--imports` | A table that remembers which rows an [import](../resources/importing.md) has written. An import also needs the workflow tables, which you add with the line that the command prints. |
 | `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md), with the [MCP server](../ai-and-api/mcp-server.md). |
 | `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. |
-| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
+| `--agents` | The skills for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
 :::
 
 :::php
@@ -146,7 +146,7 @@ The panel is called `admin` unless you pass another name, as in `php artisan hal
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
 | `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md). |
 | `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. It needs the `laravel/ai` package. |
-| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
+| `--agents` | The skills for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
 :::
 
 The command ends with the steps that are left and the address of your panel. The [installation guide](../getting-started/installation.md) goes through them one by one.

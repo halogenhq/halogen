@@ -951,7 +951,7 @@ fn the_user_id_points_at_the_users_own_table() {
 }
 
 #[test]
-fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
+fn writes_the_agent_skills_once_and_keeps_an_edited_one() {
     let project = skeleton();
 
     let notes = install(
@@ -972,6 +972,11 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
         "{skill}"
     );
     assert_eq!(skill, SKILL_SOURCE);
+    let upgrade = project.read(UPGRADE_SKILL);
+    assert!(
+        upgrade.starts_with("---\nname: upgrading-halogen\ndescription: "),
+        "{upgrade}"
+    );
     assert!(
         notes
             .iter()
@@ -1003,6 +1008,7 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
         },
     );
     assert_eq!(project.read(SKILL), edited);
+    assert_eq!(project.read(UPGRADE_SKILL), upgrade);
     assert!(
         matches!(&notes[..], [Note::Warn(warning), Note::Snippet(..)]
             if warning.starts_with(&format!("Left {SKILL} as it is"))),
