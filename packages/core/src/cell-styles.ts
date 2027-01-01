@@ -63,7 +63,9 @@ export function cellStyles<TableColumn extends PlacedColumn>({
             const width = fixedWidth(column);
             const own = schemaColumns.get(column.id)?.width;
             return {
-                ...(width === undefined ? own && { width: own } : { width: `${width}px`, minWidth: `${width}px` }),
+                ...(width === undefined
+                    ? own && { width: own, minWidth: own }
+                    : { width: `${width}px`, minWidth: `${width}px` }),
                 ...pinnedInset(column),
             };
         },
