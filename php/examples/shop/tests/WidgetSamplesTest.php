@@ -30,6 +30,7 @@ use Docs\Widgets\Filters\Remembered;
 use Docs\Widgets\Heading;
 use Docs\Widgets\OnResources;
 use Docs\Widgets\OnResources\Options;
+use Docs\Widgets\Period;
 use Docs\Widgets\Placed;
 use Docs\Widgets\Tables;
 use Docs\Widgets\Visible;
@@ -256,6 +257,13 @@ it('answers the filters of the address', function () {
         ->and(stats($panel->widgetData(Filters\StockLevels::class, 'reports'))['Active products'])->toBe($active->count())
         ->and(stats($panel->widgetData(Filters\StockLevels::class, "reports?filters[category_id]={$category->id}"))['Active products'])->toBe($active->clone()->where('category_id', $category->id)->count());
 });
+
+it('covers the period of the filter', function (string $query, int $days) {
+    /** @var TestCase $this */
+    $stat = data_get(serveDashboards($this, [Period\SalesDashboard::class])->widgetData(Period\SalesOverview::class, "sales{$query}"), 'stats.0');
+
+    expect(data_get($stat, 'comparison.days'))->toBe($days)->and(data_get($stat, 'chart'))->toHaveCount($days);
+})->with([['', 30], ['?filters[period]=week', 7], ['?filters[period]=quarter', 90]]);
 
 it('cancels the orders that nobody paid for', function () {
     /** @var TestCase $this */

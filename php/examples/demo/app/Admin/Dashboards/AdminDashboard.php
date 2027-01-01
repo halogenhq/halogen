@@ -17,7 +17,6 @@ use App\Models\Subscriber;
 use Halogen\Attributes\Slug;
 use Halogen\Dashboard;
 use Halogen\Eloquent\Columns;
-use Halogen\Form\DateRangePicker;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Health\HealthSummary;
@@ -37,7 +36,7 @@ final class AdminDashboard extends Dashboard
         return 'view-panel';
     }
 
-    /** They look at the same days and section each morning, from wherever they open the panel. */
+    /** They look at the same period and section each morning, from wherever they open the panel. */
     public function shouldPersistFilters(): bool
     {
         return true;
@@ -46,7 +45,7 @@ final class AdminDashboard extends Dashboard
     public function filtersForm(Columns $filters): Form
     {
         return Form::make([
-            DateRangePicker::make($filters->from, $filters->to)->label(__('Days'))->startLabel(__('From'))->endLabel(__('To'))->withoutTime(),
+            Select::enum($filters->period)->label(__('Period'))->nullable(),
             Select::relationship((new Columns(Post::class))->category->name)->label(__('Section'))->placeholder(__('Every section'))->nullable()->visibleFor('view-sections'),
         ])->columns(2);
     }

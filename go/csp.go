@@ -51,6 +51,7 @@ const (
 
 type contentSecurityPolicy struct {
 	sources    map[string][]string
+	disks      []string
 	problems   []error
 	reports    string
 	reportOnly bool
@@ -79,7 +80,7 @@ func (c *contentSecurityPolicy) add(directive Directive, sources ...string) {
 }
 
 func (c *contentSecurityPolicy) clone() *contentSecurityPolicy {
-	copied := &contentSecurityPolicy{problems: slices.Clone(c.problems), sources: map[string][]string{}, reports: c.reports, reportOnly: c.reportOnly}
+	copied := &contentSecurityPolicy{disks: slices.Clone(c.disks), problems: slices.Clone(c.problems), sources: map[string][]string{}, reports: c.reports, reportOnly: c.reportOnly}
 	for directive, sources := range c.sources {
 		copied.sources[directive] = slices.Clone(sources)
 	}
@@ -183,7 +184,7 @@ func (p *panel) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Re
 	if p.served.reportOnly {
 		name = "Content-Security-Policy-Report-Only"
 	}
-	sources := p.served.sources
+	sources := p.allowed()
 	if url, isRunning := devServer(r); isRunning {
 		// The socket of Vite's client. A policy can't name [::1], which Vite may listen on.
 		socket := "ws:"

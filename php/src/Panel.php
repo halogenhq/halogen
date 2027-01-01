@@ -1572,6 +1572,17 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Allows the addresses that serve the files of a disk to the panel's images, audio and video: its public URL's and, for a
+     * private bucket, the one that signs its temporary URLs. A local disk needs no call, since the application serves its files.
+     */
+    public function contentSecurityPolicyDisk(string $disk): self
+    {
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allowDisk($disk);
+
+        return $this;
+    }
+
     /** Writes to the application's log what the browsers refuse, without the page's query. */
     public function contentSecurityPolicyReportToPanel(): self
     {

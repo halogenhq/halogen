@@ -206,12 +206,12 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 ### What an argument takes
 
 - **Words for a person** take `impl Into<Label>` in Rust or `T i18n.Words` in Go. Keep the label until the request resolves it. This applies to constructors as well as setters, including layout headings, tabs, descriptions, placeholders, hints, tooltips, prefixes, suffixes, validation messages, option groups, action and modal labels, chart datasets, stats and assistant suggestions. Markdown in helper text, hints and text slots takes `Text::markdown(label)` through `impl Into<form::Text>`, or `form.Markdown(label)` in Go.
-- **Words for the model** take `impl Into<String>` or `string`. This includes assistant `instructions` and a resource's or action tool's AI `description`. The assistant's own `description` is a label for the user.
+- **Words for the model** take `impl Into<String>` or `string`. This includes the `instructions` of the assistant and the MCP server and a resource's or action tool's AI `description`. The assistant's own `description` is a label for the user.
 - **Data and identities** such as option values, storage names, URLs, CSS lengths and formats stay strings. Keep the identity of a translated control stable across locales.
 - **Lengths of time** take `impl Into<laravel::time::ZonedDateTimeArithmetic>`, including a `Span` such as `30.days()` or a `std::time::Duration`, and `time.Duration` in Go. Use `code_expiry` and `CodeExpiry`, `retention` and `Retention`. Leave units out of names.
 - **Other units** belong in the argument too. `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`. `daily_token_budget` and `DailyTokenBudget` count tokens.
 - **Called again**, a setter of one value replaces the first, such as `max_length` or `MinDate`, on the page and in the rule that the server runs. A setter of a list adds to it, such as `options`, `swatches` or `DisabledDates`.
-- **Additive settings** collect one contribution at a time, including navigation groups, plugin assets and `content_security_policy(directive, sources)` or `ContentSecurityPolicy(directive, sources...)`. A plugin can't replace a host's single choice such as `content_security_policy_report_to` or `content_security_policy_report_to_panel`.
+- **Additive settings** collect one contribution at a time, including navigation groups, plugin assets and `content_security_policy(directive, sources)` or `ContentSecurityPolicy(directive, sources...)`, and `content_security_policy_disk(disk)`. A plugin can't replace a host's single choice such as `content_security_policy_report_to` or `content_security_policy_report_to_panel`.
 - **Only the host** may weaken security or send panel data out. Reject a plugin's `guest_access`, `without_session_lock` or `assistant` at boot with `BootChecks::host_only` or `bootChecks.hostOnly`.
 
 ### Methods and types

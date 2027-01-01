@@ -23,15 +23,20 @@
 //!     .content_security_policy(Directive::ImgSrc, ["https://cdn.example.com"])
 //!     .content_security_policy_report_to_panel()
 //! ```
+//!
+//! A disk whose files the panel shows from an address of their own is named with
+//! [`content_security_policy_disk`](crate::Panel::content_security_policy_disk).
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use laravel::config::filesystems::{DiskConfig, Filesystems};
 use laravel::http::header::{CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_REPORT_ONLY, HeaderName, HeaderValue};
 use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 use serde_json::Value;
+use tokio::sync::OnceCell;
 
 pub(crate) const REPORTS_PATH: &str = "/csp-reports";
 
@@ -92,6 +97,7 @@ enum Reports {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ContentSecurityPolicy {
     sources: BTreeMap<Directive, Vec<String>>,
+    disks: Vec<String>,
     reports: Option<Reports>,
     is_report_only: bool,
 }
@@ -116,6 +122,57 @@ impl ContentSecurityPolicy {
             self.sources.entry(directive).or_default().push(source);
         }
         self
+    }
+
+    pub(crate) fn add_disk(mut self, disk: impl Into<String>) -> Self {
+        self.disks.push(disk.into());
+        self
+    }
+
+    pub(crate) fn disks(&self) -> &[String] {
+        &self.disks
+    }
+
+    async fn with_disks(&self, filesystems: &Filesystems) -> Self {
+        let mut origins: Vec<String> = Vec::new();
+        let mut stores = BTreeMap::new();
+        for name in &self.disks {
+            collect_stores(filesystems, name, &mut stores);
+        }
+        for (name, disk) in stores {
+            let (public, bucket) = match disk {
+                DiskConfig::S3(disk) => (
+                    &disk.public_url,
+                    DiskConfig::S3(disk.clone().credentials("halogen", "halogen")),
+                ),
+                DiskConfig::LaravelCloud(disk) => (&disk.public_url, DiskConfig::LaravelCloud(disk.clone())),
+                // The application's own origin serves the files of a local disk.
+                DiskConfig::Local(_) | DiskConfig::ReadThrough(_) => continue,
+            };
+            let signed = match signed_url(bucket).await {
+                Ok(url) => Some(url),
+                Err(error) => {
+                    tracing::warn!(
+                        disk = name,
+                        %error,
+                        "the panel's Content Security Policy can't tell the address of the disk's signed URLs"
+                    );
+                    None
+                }
+            };
+            for origin in public.iter().chain(&signed).filter_map(|url| origin_of(url)) {
+                if !origins.iter().any(|found| found == origin) {
+                    origins.push(origin.to_owned());
+                }
+            }
+        }
+        let policy = self.clone();
+        if origins.is_empty() {
+            return policy;
+        }
+        policy
+            .add(Directive::ImgSrc, origins.iter())
+            .add(Directive::MediaSrc, origins.iter())
     }
 
     #[track_caller]
@@ -223,6 +280,30 @@ impl ContentSecurityPolicy {
     }
 }
 
+// The disks that hold the files of the disk `name`: itself, and both of one that reads through to another.
+fn collect_stores<'a>(filesystems: &'a Filesystems, name: &'a str, found: &mut BTreeMap<&'a str, &'a DiskConfig>) {
+    let Some(disk) = filesystems.disks.get(name) else {
+        return;
+    };
+    if found.insert(name, disk).is_none()
+        && let DiskConfig::ReadThrough(disk) = disk
+    {
+        collect_stores(filesystems, &disk.primary, found);
+        collect_stores(filesystems, &disk.fallback, found);
+    }
+}
+
+// Signed on the machine, without a request.
+async fn signed_url(bucket: DiskConfig) -> laravel::Result<String> {
+    laravel::storage::build(bucket)?.temporary_url("file", 1.minute()).await
+}
+
+fn origin_of(url: &str) -> Option<&str> {
+    let (scheme, rest) = url.split_once("://")?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    url.get(..scheme.len() + "://".len() + host.len())
+}
+
 /// The URL of the application's running Vite dev server, which serves no page outside of debug mode.
 pub(crate) fn dev_server() -> Option<String> {
     let app = &laravel::config().app;
@@ -240,7 +321,21 @@ fn assert_source(source: &str, name: &str) {
     );
 }
 
-pub(crate) struct SendContentSecurityPolicy(pub(crate) Arc<ContentSecurityPolicy>, pub(crate) Cow<'static, str>);
+pub(crate) struct SendContentSecurityPolicy {
+    policy: Arc<ContentSecurityPolicy>,
+    with_disks: OnceCell<ContentSecurityPolicy>,
+    path: Cow<'static, str>,
+}
+
+impl SendContentSecurityPolicy {
+    pub(crate) fn new(policy: Arc<ContentSecurityPolicy>, path: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            policy,
+            with_disks: OnceCell::new(),
+            path: path.into(),
+        }
+    }
+}
 
 impl Middleware for SendContentSecurityPolicy {
     fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
@@ -248,8 +343,14 @@ impl Middleware for SendContentSecurityPolicy {
             let nonce = laravel::str::random(32);
             laravel::view::use_csp_nonce(&nonce);
             let mut response = next.run(request).await;
-            let report_url = self.0.report_url(&self.1);
-            let mut policy = Cow::Borrowed(self.0.as_ref());
+            let report_url = self.policy.report_url(&self.path);
+            let mut policy = Cow::Borrowed(if self.policy.disks.is_empty() {
+                self.policy.as_ref()
+            } else {
+                self.with_disks
+                    .get_or_init(|| async { self.policy.with_disks(&laravel::config().filesystems).await })
+                    .await
+            });
             // The socket of Vite's client. A policy can't name `[::1]`, which Vite may listen on.
             if let Some(url) = dev_server() {
                 let socket = if url.starts_with("https:") { "wss:" } else { "ws:" };
@@ -258,7 +359,7 @@ impl Middleware for SendContentSecurityPolicy {
             let policy = HeaderValue::from_str(&policy.header(&nonce, report_url.as_deref()))?;
             let headers = response.headers_mut();
             // Appended, so that a page that forbids more, as the consent page forbids every frame, keeps its own policy.
-            headers.append(self.0.header_name(), policy);
+            headers.append(self.policy.header_name(), policy);
             if let Some(url) = report_url {
                 let endpoints = HeaderValue::from_str(&format!("{REPORT_GROUP}=\"{url}\""))?;
                 headers.insert(HeaderName::from_static("reporting-endpoints"), endpoints);
@@ -347,6 +448,8 @@ fn without_query(url: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use laravel::config::filesystems::{LaravelCloudDisk, LocalDisk, ReadThroughDisk};
+    use laravel::testing::prelude::*;
     use serde_json::json;
 
     use super::*;
@@ -402,6 +505,56 @@ mod tests {
             "{policy}"
         );
         assert!(!policy.contains("worker-src"), "{policy}");
+    }
+
+    fn app() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_config(|config, _| {
+                let bucket =
+                    |name: &str| LaravelCloudDisk::new(name, format!("https://{name}.r2.example.com"), "key", "secret");
+                config
+                    .filesystems
+                    .add_disk("uploads", LocalDisk::new("storage/app/uploads"))
+                    .add_disk("drafts", bucket("drafts"))
+                    .add_disk("media", bucket("media").public_url("https://media.example.com/files"))
+                    .add_disk("moving", ReadThroughDisk::new("media", "uploads"));
+            })
+            .create()
+    }
+
+    async fn header_with(disks: &[&str]) -> String {
+        disks
+            .iter()
+            .fold(ContentSecurityPolicy::default(), |policy, disk| policy.add_disk(*disk))
+            .with_disks(&laravel::config().filesystems)
+            .await
+            .header("abc", None)
+    }
+
+    #[laravel::test(app = app)]
+    async fn a_disk_allows_its_public_and_its_signed_address_to_images_and_media(_app: Application) {
+        let private = header_with(&["drafts"]).await;
+        assert!(
+            private.contains("; img-src 'self' data: blob: https://drafts.r2.example.com;"),
+            "{private}"
+        );
+        assert!(
+            private.contains("; media-src 'self' https://drafts.r2.example.com;"),
+            "{private}"
+        );
+
+        let public = header_with(&["moving", "media"]).await;
+        assert!(
+            public.contains("; img-src 'self' data: blob: https://media.example.com https://media.r2.example.com;"),
+            "{public}"
+        );
+
+        assert_eq!(
+            header_with(&["uploads"]).await,
+            ContentSecurityPolicy::default().header("abc", None),
+            "the application serves a local disk's files"
+        );
     }
 
     #[test]

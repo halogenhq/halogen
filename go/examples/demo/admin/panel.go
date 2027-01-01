@@ -39,6 +39,9 @@ import (
 // panels declares what this package's panel shows its users.
 var panels = halogen.For[models.User]()
 
+// workflow is what the assistant and the staff's AI clients read of how the newsroom works.
+const workflow = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it."
+
 type (
 	// Resource is a resource of the records M in this package's panel.
 	Resource[M any] = halogen.Resource[M, models.User]
@@ -73,6 +76,7 @@ func Panel() *halogen.Panel[models.User] {
 	subscribers.HeaderWidgets(
 		halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
 		halogenwidgets.New(widgets.SubscribersByStatus{Subscribers: subscribers, Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
+		halogenwidgets.New(widgets.SignUps{}).On(halogenwidgets.PageIndex),
 	)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose
@@ -195,7 +199,7 @@ func Panel() *halogen.Panel[models.User] {
 		// a client from their account. An admin's agent purges the page cache
 		// from Settings, once the admin confirms it.
 		OAuth(OAuth).
-		MCP(mcp.New().Action[PurgeCache]()).
+		MCP(mcp.New().Instructions(workflow).Action[PurgeCache]()).
 		// The newsroom's scripts, the weekly digest and the moderators'
 		// hourly sweep, call /admin/{publication}/api with a staff member's
 		// personal access token. A client that a member connects with OAuth
@@ -213,7 +217,7 @@ func Panel() *halogen.Panel[models.User] {
 				return NewLive(provider, script.For(user)), nil
 			}
 			return script.For(user), nil
-		}).Instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.").
+		}).Instructions(workflow).
 			SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogExport(policies.ExportActivity).ActivityLogRetention(365*24*time.Hour).

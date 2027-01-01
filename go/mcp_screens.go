@@ -189,6 +189,13 @@ func (s *mcpServer) showScreen(r *web.Request, arguments jsontext.Value) (mcpwir
 	if err := s.panel.countCall(r, s.caller, false, settings.RateLimit, settings.WriteRateLimit, "halogen.mcp"); err != nil {
 		return mcpwire.Result{}, err
 	}
+	result, err := s.card(r, arguments)
+	s.toolbox().tell(r, showScreen, nil, outcomeOf(r, err), recordsIn(result.Structured))
+
+	return result, err
+}
+
+func (s *mcpServer) card(r *web.Request, arguments jsontext.Value) (mcpwire.Result, error) {
 	var screen schema.Screen
 	if err := json.Unmarshal(arguments, &screen); err != nil {
 		return mcpwire.Result{}, invalidArguments(err.Error())
