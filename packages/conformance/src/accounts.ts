@@ -99,7 +99,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 const error = new HttpNetworkError('Network error', visit.url.href);
                 document.dispatchEvent(new CustomEvent('inertia:networkError', { detail: { error } }));
                 document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
-                await find({ text: "The server didn't answer. Check whether it was saved before you try again." });
+                await find({ text: "The server didn't answer. Try again in a moment." });
             });
 
             it('shows the other ways to log in alone where there is no password, or says that it has none', async () => {

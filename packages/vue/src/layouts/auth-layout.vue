@@ -19,7 +19,7 @@ const panel = usePanel();
 </script>
 
 <template>
-    <NetworkStatus />
+    <NetworkStatus write-failed="network.request_failed" />
     <main
         :data-halogen-density="panel.density"
         data-halogen-auth-page=""

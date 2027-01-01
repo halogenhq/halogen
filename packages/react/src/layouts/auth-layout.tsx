@@ -29,7 +29,7 @@ function Shell({ title, description, children }: Props) {
 
     return (
         <>
-            <NetworkStatus />
+            <NetworkStatus writeFailed="network.request_failed" />
             <main
                 data-halogen-density={panel.density}
                 data-halogen-auth-page=""
