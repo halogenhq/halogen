@@ -64,13 +64,16 @@ impl ExpectedVersion {
     pub(crate) fn of_request(headers: &HeaderMap, key: &str) -> Self {
         // Bytes that aren't text name no version of the record.
         match headers.get(header::IF_MATCH) {
-            Some(named) => Self::named(named.to_str().unwrap_or_default(), key),
+            Some(named) => named.to_str().map_or(Self::Other, |text| Self::named(text, key)),
             None => Self::Missing,
         }
     }
 
     /// The version that `text`, a tag or `*`, names of the record whose route key is `key`.
     pub(crate) fn named(text: &str, key: &str) -> Self {
+        if text.trim().is_empty() {
+            return Self::Missing;
+        }
         match IfMatch::parse(text) {
             IfMatch::Any => Self::Any,
             tags => tags.version_of(key, &Value::Null).map_or(Self::Other, Self::Read),
@@ -236,9 +239,10 @@ mod tests {
         );
         assert_eq!(sent("*"), ExpectedVersion::Any);
         assert_eq!(sent(&etag("12", &json!(3))), ExpectedVersion::Read(json!(3)));
-        for other in [&etag("13", &json!(3)), &format!("W/{}", etag("12", &json!(3))), "3", ""] {
+        for other in [&etag("13", &json!(3)), &format!("W/{}", etag("12", &json!(3))), "3"] {
             assert_eq!(sent(other), ExpectedVersion::Other, "{other}");
         }
+        assert_eq!(sent(" "), ExpectedVersion::Missing);
     }
 
     #[test]
