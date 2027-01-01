@@ -75,9 +75,11 @@ There the key is the English text, as in every JSON language file of Laravel. Me
 This file has the `one` and the `other` of a message, as English does. If your language has more cases, such as the `few` and `many` of Russian, write those in the file that you pass to `translations`.
 :::
 
+A coding agent can fill this file for you. Ask it to translate each key, and to keep the words that start with a colon as they are. Then let someone who speaks the language read the panel.
+
 If a message is missing, the user sees it in English. If a key doesn't exist, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel's test fails], so you notice a typing mistake.
 
-If a language of the panel has no messages at all, the whole panel is in English, and [`halogen:doctor`](../production/health-checks.md#settings) tells you.
+If a language of the panel has no messages at all, the whole panel is in English. The [`halogen:doctor`](../production/health-checks.md#settings) command tells you. It also names each translation that lost a word such as `:count`.
 
 ### Languages written from right to left
 

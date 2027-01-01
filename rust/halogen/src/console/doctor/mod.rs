@@ -457,6 +457,8 @@ impl PanelDoctor {
             let panel = Arc::clone(&panel);
             Box::pin(async move {
                 let mut report = checkup(&panel, Depth::Doctor).await?;
+                let misfilled = panel.localization.translator.misfilled();
+                report.panel.extend(misfilled.into_iter().map(Finding::Advice));
                 report.untranslated = panel
                     .untranslated()
                     .into_iter()

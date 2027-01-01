@@ -162,6 +162,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
+- A translation of one of Halogen's messages lost a placeholder, such as `:count`, so your team doesn't see the value. [Write it back](../panels/languages.md#translations).
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `halogen:ssr` and restart Node.
 :::
 
@@ -173,6 +174,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The application is built with another minor of Laravel than Halogen runs on. [Upgrade the two together](../prologue/upgrade/index.md).
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
+- A translation of one of Halogen's messages lost a placeholder, such as `:count`, so your team doesn't see the value. [Write it back](../panels/languages.md#translations).
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `halogen:ssr` and restart Node.
 :::
 
@@ -186,6 +188,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The scripts in `public/vendor` belong to another release. Run `php artisan vendor:publish --tag=halogen-assets --force`.
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `php artisan halogen:ssr` and restart Node.
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
+- A translation of one of Halogen's messages lost a placeholder, such as `:count`, so your team doesn't see the value. [Write it back](../panels/languages.md#translations).
 - An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because the installed OpenSpout is too old. It still reads CSV files.
 
 If your application has a `phpstan.neon`, the command also says on your own machine, where `APP_ENV` is `local`, what PHPStan lacks to find a wrong column in your resources: [Larastan](../getting-started/installation.md), level 5 or higher, Halogen's extension or `parseModelCastsMethod`. This is advice only: `--strict` still succeeds.
