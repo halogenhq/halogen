@@ -15,6 +15,12 @@ trait ResolvesStubs
         return is_file($published) ? $published : dirname(__DIR__, 2)."/stubs/{$name}.stub";
     }
 
+    /** @param class-string $class */
+    private static function import(string $source, string $class): string
+    {
+        return str_contains($source, "use {$class};") ? $source : (string) preg_replace('/^use /m', "use {$class};\nuse ", $source, 1);
+    }
+
     /** @param string $stub */
     protected function sortImports($stub): string
     {

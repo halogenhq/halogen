@@ -122,10 +122,10 @@
                         summary={summaryPlace(run.group) === 'heading' ? summary : undefined}
                     />
                     {#snippet fallback()}
-                        <PlainGroupRow columns={layout.columns.length} title={groupProps(run.group!).title} />
+                        <PlainGroupRow columns={layout.columns.length} {...groupProps(run.group!)} />
                     {/snippet}
                     {#snippet failed()}
-                        <PlainGroupRow columns={layout.columns.length} title={groupProps(run.group!).title} />
+                        <PlainGroupRow columns={layout.columns.length} {...groupProps(run.group!)} />
                     {/snippet}
                 </Suspense>
             {/if}

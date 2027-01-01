@@ -13,6 +13,7 @@ use Halogen\Assistant\Assistant;
 use Halogen\Collaboration\CollaborationSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\GlobalSearch\GlobalSearchSettings;
+use Halogen\I18n\Catalogs;
 use Halogen\I18n\LanguageSettings;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
@@ -102,7 +103,18 @@ final readonly class PanelDefinition
 
     public function info(): PanelInfo
     {
-        return new PanelInfo($this->id, $this->path, $this->guard, $this->tenant, $this->resources, $this->pages);
+        return new PanelInfo(
+            $this->id,
+            $this->path,
+            $this->guard,
+            $this->tenant,
+            $this->resources,
+            $this->pages,
+            $this->serving->domain,
+            Catalogs::tag($this->languages->locale ?? config()->string('app.locale')),
+            // The application's own languages are files to read, and a provider hears of its panel on every request.
+            fn (): array => array_keys(app(Catalogs::class)->all($this)),
+        );
     }
 
     /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */

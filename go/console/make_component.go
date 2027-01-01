@@ -145,11 +145,9 @@ func (m *makeComponentCommand) Run(ctx context.Context, c *console.Console) erro
 		return err
 	}
 	c.Successf("Created `%s`.", component)
-	load, err := target.register(c, base, registration{name: name, tag: tag, file: component})
-	if err != nil {
+	if err := target.register(c, base, m.dir, registration{name: name, tag: tag, file: component}); err != nil {
 		return err
 	}
-	c.Infof("Load the module with `%s` on the panel.", load)
 	switch kind {
 	case "field", "column", "entry":
 		c.Infof("Use it as `%s(&p.Field)`.", name)

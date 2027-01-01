@@ -11,8 +11,7 @@ import (
 type {{.Name}}Props struct{}
 
 // {{.Page}} is a page of the panel that the {{.Name}} component of the
-// asset module renders. List it with
-// `.CustomPages(halogen.NewCustomPage({{.Page}}{}))` on the panel.
+// asset module renders.
 type {{.Page}} struct{}
 
 // Component returns the name that the asset module registers the page's

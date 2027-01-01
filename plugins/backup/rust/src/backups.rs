@@ -8,11 +8,19 @@ use laravel::lang;
 use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
 use std::marker::PhantomData;
+use std::time::Duration;
 
 use crate::destinations;
 use crate::runs;
 use crate::widgets::{DestinationCards, LastRun};
 use crate::{Archive, Archives, BackupPolicy, BackupUser};
+
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(6 * 60 * 60);
+
+tokio::task_local! {
+    // An action's definition takes no setting, so the plugin sets its own around the resource that it builds.
+    pub(crate) static LIMIT: Duration;
+}
 
 #[halogen::resource(
     store = Archives,
@@ -83,8 +91,9 @@ impl<U: BackupUser> halogen::StoreHooks for BackupResource<U> {
     }
 }
 
-/// Makes a whole backup on the `backups` queue, as `backup:run --isolated` makes it, one at a time and for six hours
-/// at most. The page follows it, and its notification says how it went.
+/// Makes a whole backup on the `backups` queue, as `backup:run --isolated` makes it, one at a time and for as
+/// long as [`Backup::timeout`](crate::Backup::timeout) says, six hours by default. The page follows it, and its
+/// notification says how it went.
 #[derive(Action)]
 pub struct BackUpNow;
 
@@ -99,7 +108,7 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
             .requires_confirmation()
             .modal_description("The databases and the files are backed up in the background. You may leave this page.")
             .queue("backups")
-            .timeout(6.hours())
+            .timeout(LIMIT.try_with(Clone::clone).unwrap_or(TIMEOUT))
             .without_overlapping()
     }
 

@@ -213,6 +213,19 @@ impl Stat {
         self
     }
 
+    /// Reads the value and its [`target`](Self::target) in the minor unit of the [`money`](Self::money)'s
+    /// currency, as a sum of a column stored in cents: 500 shows as $5.00 in US dollars and as ¥500 in
+    /// yen. A value without a currency shows as it is.
+    ///
+    /// # Panics
+    ///
+    /// When the value is [`Formatted`].
+    #[track_caller]
+    pub fn minor_units(mut self) -> Self {
+        self.number_format("minor_units").minor_units = true;
+        self
+    }
+
     /// Writes the value in the BCP 47 locale `locale`, such as `"vi-VN"`, rather than in the page's
     /// formatting locale, as for an amount that its readers know in one country's form.
     ///

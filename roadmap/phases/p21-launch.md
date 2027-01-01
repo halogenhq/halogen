@@ -3,7 +3,7 @@
 - **Status:** in progress: T21.4 and T21.5 are done; T21.1 to T21.3 and T21.6 to T21.9 wait for the gate
 - **Effort:** about 12 lane-days (estimate) beside the fixes, which land in the phases that own them: the gate's ledger 0.5, the release candidate on CI 2, the audits 4, the Rust docs 1, 0.3.0 0.5, the changelog and guides 1.5, 1.0 0.5, the website and the demo 1.5, the announcements 0.5
 - **Source:** D8, D16, D38, D60, D62, D63; the parity research's sections 5 and 6, whose addition for P21 is that 1.0 is published only after the gate; the roadmap's Releases section; `.craft.yml` and `.github/workflows/release.yml`
-- **Milestone:** Halogen 1.0, step 6 of [the roadmap](../README.md#6-halogen-10). D91 sets when it comes: on Laravel 1.0 or later, after a candidate held for four weeks and outside use.
+- **Milestone:** Halogen 1.0, step 6 of [the roadmap](../README.md#6-halogen-10). D91 sets when it comes: on Laravel 1.0 or later, after a candidate held for four weeks and outside use, which the maintainer reviews on 2027-04-01.
 - **Depends on:** the gate: each phase of [the list](README.md) done but this one and P70, with P18 T18.6's freeze of the contract last, on a commit whose night is green on every engine and under each renderer.
 - **Upstream:** none of its own. T55.1 waits on modelcontextprotocol/conformance#453. T45.3's SQLite folding has no open ask, since U23 was closed on 2026-12-18 without a change, and T42.1 and T73.21 have none filed: T21.1 records the maintainer's decision on each under D38. Only Go's provider layer of P56 waits on an AI SDK, under D60's exception (P70 T70.60).
 - **Priority:** the launch (D8, D16)
@@ -30,7 +30,7 @@
 
 **T21.1 notes**
 - **Every must-v1 phase is `done`** in its spec and in the roadmap's table: every phase but P21 and P70, Go parity (D16). A task left open is done, superseded with its reason, or decided below.
-- **Provider support (D60).** Count T56.17 as decided while U41 is open. The ledger records both MCP servers as stable (D68).
+- **Provider support (D60).** 1.0 waits for P84 T84.59, which puts the assistant on Laravel's AI SDKs. The ledger records both MCP servers as stable (D68).
 - **Blocked tasks (D38).** For each task still waiting on an upstream ask, the maintainer decides whether 1.0 waits for it or ships it as a documented limitation; a limitation is stated on the docs page of its feature, and the task stays `blocked` in its phase, which the ledger then counts as decided.
 - **The Backlog.** Each row is taken by a phase and done, or kept for after 1.0 by the maintainer's decision, written on its row.
 - **The schema.** P18 T18.6 has re-frozen schema v1: the corpus matches its checksums, and builder parity and the contract's suites pass in Rust and in whatever Go builds.
@@ -61,7 +61,7 @@
 - **`CHANGELOG.md`'s `[1.0.0]`** describes every package that 1.0 publishes, the Go module among them.
 - **`upgrade/1-0`** takes a host from the last 0.x release to 1.0 in each language, with its row in `docs/prologue/upgrade/meta.json`, and `upgrade/index` lists it.
 - **The support terms** that `docs/prologue/support-policy.md` gives from 1.0 on are D105's, and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
-- **Compatibility (D60, D68).** AI access, the panel's MCP server, the assistant, dev-time MCP and the HTTP API are stable at 1.0 in both languages. Only Go's assistant provider layer is experimental, until Laravel Go's AI SDK replaces it (P70 T70.60). Its API may change in a minor release until then.
+- **Compatibility (D60, D68).** AI access, the panel's MCP server, the assistant, dev-time MCP and the HTTP API are stable at 1.0 in every language. So is the assistant's provider layer, which moves onto Laravel's AI SDKs before then (P84 T84.59).
 
 **T21.7 notes**
 - **The release:** with T21.1 to T21.6 done on the candidate, the workflow releases 1.0.0 as [Releasing](../README.md#releasing) says: the crates, the npm packages, the Go module, the Composer package and the official plugins at one version, with a GitHub release that isn't a prerelease.
@@ -73,7 +73,7 @@
 
 **T21.9 notes**
 - **Drafts only; the maintainer edits and posts them** from their own accounts: a thread for X in English with the link in a reply, a post for the website's blog, a submission to Laravel News Links, an entry for This Week in Rust's updates, and the awesome-laravel-rust entry's text for 1.0.
-- Each draft states what 1.0 is in plain words, with facts checked against the released packages and the docs (versions, what ships, what is experimental, the state of Halogen for Laravel Go), friendly to Filament and naming nothing that hasn't shipped as shipped. No draft is committed to this repository.
+- Each draft states what 1.0 is in plain words, with facts checked against the released packages and the docs (versions, what ships, the state of each language), friendly to Filament and naming nothing that hasn't shipped as shipped. No draft is committed to this repository.
 
 **Acceptance**
 - Every must-v1 phase is `done`, each blocked task and Backlog row is decided, and schema v1 is frozen (T21.1).

@@ -74,7 +74,12 @@ type PanelReport struct {
 // --json prints them.
 type Reports struct {
 	Panels []PanelReport `json:"panels"`
-	// Problems is how many problems the panels' reports hold together.
+	// Advisories are Halogen's advisories that name its version, with
+	// halogen:doctor --advisories, and nil without it or for a version that
+	// isn't known.
+	Advisories []Advisory `json:"advisories,omitzero"`
+	// Problems is how many problems the panels' reports and the advisories
+	// hold together.
 	Problems int `json:"problems"`
 }
 
@@ -82,6 +87,12 @@ type Reports struct {
 func (r *Reports) Add(id string, report Report) {
 	r.Panels = append(r.Panels, PanelReport{ID: id, Report: report})
 	r.Problems += report.Count()
+}
+
+// Advise adds the advisories that name Halogen's version.
+func (r *Reports) Advise(advisories []Advisory) {
+	r.Advisories = advisories
+	r.Problems += len(advisories)
 }
 
 // Plugin is one of the panel's plugins, which a plugin's issue template asks
@@ -107,10 +118,11 @@ type Plugin struct {
 	Advisories []Advisory `json:"advisories,omitzero"`
 }
 
-// Advisory is one of the plugin directory's advisories that names the
-// version of an installed plugin.
+// Advisory is one of the plugin directory's or of Halogen's advisories that
+// names an installed version.
 type Advisory struct {
-	// ID is its ID in the directory, such as HALOGEN-2026-0001.
+	// ID is its ID in the directory, such as HALOGEN-2026-0001, or on GitHub,
+	// such as GHSA-6q8m-h592-r27r.
 	ID string `json:"id"`
 	// Severity is low, medium, high or critical.
 	Severity string `json:"severity"`

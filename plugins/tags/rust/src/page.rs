@@ -3,10 +3,13 @@ use std::marker::PhantomData;
 
 use halogen::action::{Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction};
 use halogen::cluster::ClusterInfo;
-use halogen::form::{Form, FormData, KeyValue};
+use halogen::form::{Form, FormData, KeyValue, TextInput};
 use halogen::i18n::Label;
 use halogen::table::{Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, Cluster, Icon, Input, Placement, ResourceConfiguration};
+use halogen::{
+    Action, ActionDefinition, ActionResult, Cluster, Icon, Input, ModelResource, Placement, ResourceConfiguration,
+    ResourcePage,
+};
 use laravel::auth::Access;
 use laravel::db::{self, Builder, Json, col};
 use laravel::lang;
@@ -14,15 +17,15 @@ use laravel::model::Model;
 use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use spatie_tags::{Config, TagModel};
 
-use crate::{TagsModel, TagsUser, types};
+use crate::{TagsModel, TagsPlugin, TagsUser, types};
 
 /// The page of one type's tags, which [`TagsPlugin::page`](crate::TagsPlugin::page) adds to the panel: the tags with
 /// how many records carry them, in the order that Spatie keeps, where the users whom [`TagsUser::can_manage_tags`]
-/// lets rename a tag in each language, put the tags in order and delete one, which takes it off every record. Under a
-/// tenant it lists the tenant's own tags of the type, unless the plugin shares the type.
+/// lets add a tag, rename one in each language, put the tags in order and delete one, which takes it off every record.
+/// Under a tenant it lists the tenant's own tags of the type, unless the plugin shares the type.
 ///
 /// ```ignore
 /// TagsPage::of_type("topic").model_label("topic").plural_model_label("topics").navigation_label("Topics")
@@ -36,6 +39,7 @@ pub struct TagsPage {
     plural_model_label: Label,
     navigation_label: Label,
     placement: Placement,
+    cluster: Option<&'static str>,
     navigation_sort: Option<i32>,
 }
 
@@ -73,6 +77,7 @@ impl TagsPage {
             plural_model_label: "tags".into(),
             navigation_label: "Tags".into(),
             placement: Placement::default(),
+            cluster: None,
             navigation_sort: None,
         }
     }
@@ -104,6 +109,7 @@ impl TagsPage {
     /// Files the page in the application's cluster `C`, under its path and in its sub-navigation.
     pub fn cluster<C: Cluster>(mut self) -> Self {
         self.placement = self.placement.cluster::<C>();
+        self.cluster = Some(C::SLUG);
         self
     }
 
@@ -121,6 +127,14 @@ impl TagsPage {
 
     pub(crate) fn tag_type(&self) -> Option<&str> {
         self.tag_type.as_deref()
+    }
+
+    // Where the page's URL ends.
+    fn path(&self) -> String {
+        match self.cluster {
+            Some(cluster) => format!("/{cluster}/{}", self.slug),
+            None => format!("/{}", self.slug),
+        }
     }
 
     fn stored_type(&self) -> Option<String> {
@@ -156,15 +170,10 @@ impl ResourceConfiguration for TagsPage {
     fn navigation_sort(&self) -> Option<i32> {
         self.navigation_sort
     }
-
-    // A field creates the tags, for a user whom it lets.
-    fn has_create_page(&self) -> bool {
-        false
-    }
 }
 
-/// Who manages a type's tags: the users whom [`TagsUser::can_manage_tags`] lets. Nobody creates a tag here, or edits
-/// one past its names, which [`RenameTag`] changes.
+/// Who manages a type's tags: the users whom [`TagsUser::can_manage_tags`] lets. Nobody edits a
+/// tag past its names, which [`RenameTag`] changes.
 pub struct TagPolicy;
 
 impl TagPolicy {
@@ -172,12 +181,12 @@ impl TagPolicy {
         manages(user)
     }
 
-    pub fn create<U: TagsUser>(_user: &U) -> Access {
-        Access::deny(lang::get!("A field creates the tags, and the page renames them."))
+    pub fn create<U: TagsUser>(user: &U) -> Access {
+        manages(user)
     }
 
     pub fn update<U: TagsUser, T>(_user: &U, _tag: &T) -> Access {
-        Access::deny(lang::get!("A field creates the tags, and the page renames them."))
+        Access::deny(lang::get!("The page changes a tag's names alone."))
     }
 
     pub fn delete<U: TagsUser, T>(user: &U, _tag: &T) -> Access {
@@ -201,12 +210,21 @@ fn manages<U: TagsUser>(user: &U) -> Access {
     }
 }
 
+/// What the page's New button asks for. A column of the tag has the name `name`.
+#[derive(Input, Serialize, Deserialize)]
+pub struct NewTag {
+    pub tag_name: String,
+}
+
 /// A type's tags, with how many records carry each, in their order, of Spatie's `Tag` or the application's own tag
 /// model.
 #[halogen::resource(
     model = T,
     policy = TagPolicy,
     without_tenant_scope,
+    simple,
+    without_edit_page,
+    input = NewTag,
     navigation_icon = Icon::Tags,
     configuration = TagsPage
 )]
@@ -222,7 +240,10 @@ impl<U: TagsUser, T: TagsModel> halogen::ResourceHooks for TagResource<U, T> {
     }
 
     fn form(form: Form<T>) -> Form<T> {
-        form
+        form.components((TextInput::new(NewTag::tag_name)
+            .label("Name")
+            .required()
+            .max_length(255),))
     }
 
     /// Every tag on one page, in Spatie's order, which a drag changes. A search looks in the names of the reader's
@@ -248,13 +269,36 @@ impl<U: TagsUser, T: TagsModel> halogen::ResourceHooks for TagResource<U, T> {
         actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
     }
 
-    // A field creates the tags, and the policy lets nobody create one here.
-    async fn create_record(_data: FormData<T>, _input: &(), _user: &U) -> laravel::Result<T> {
-        Err(laravel::abort(403))
+    /// Names the tag in the reader's language, as a field does. [`RenameTag`] names it in the others.
+    async fn create_record(_data: FormData<T>, input: &NewTag, _user: &U) -> laravel::Result<T> {
+        // The hook takes no configuration, and the request's URL tells which page it is.
+        let url = <Self as ModelResource>::page_url(ResourcePage::Index)?;
+        let page = halogen::plugin::<TagsPlugin<T>>()
+            .await?
+            .pages()
+            .filter(|page| url.ends_with(&page.path()))
+            .max_by_key(|page| page.path().len())
+            .ok_or_else(|| laravel::abort(404))?;
+        let (locale, tag_type) = (halogen::i18n::locale(), page.stored_type());
+        let tags = spatie_tags::Tags::for_model::<T>(locale.as_str())?;
+        if tags.matching(&input.tag_name, tag_type.as_deref()).exists().await? {
+            let mut errors = InvalidInput::new();
+            errors.add(
+                "tag_name",
+                lang::get!(
+                    "Another tag of this type is named :name in `:language`.",
+                    name = input.tag_name,
+                    language = locale
+                ),
+            );
+            return Err(errors.into());
+        }
+        tags.create(json!({ locale: input.tag_name }), tag_type.as_deref())
+            .await
     }
 
-    // The form has no field, and `RenameTag` renames a tag.
-    async fn save_record(tag: T, _data: FormData<T>, _input: &(), _user: &U) -> laravel::Result<T> {
+    // The page has no edit form, and `RenameTag` renames a tag.
+    async fn save_record(tag: T, _data: FormData<T>, _input: &NewTag, _user: &U) -> laravel::Result<T> {
         Ok(tag)
     }
 }

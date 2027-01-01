@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -41,12 +42,39 @@ type panelExtensions struct {
 	boot               []func(PanelInfo) error
 	routes, members    []func(*routing.Router)
 	stylesheets, links []string
+	prune              []prunePart
+}
+
+type prunePart struct {
+	name  string
+	prune func(context.Context) (int64, error)
 }
 
 // OnBoot runs after the installed plugins boot. An error stops registration.
 func (p *Panel[U]) OnBoot(boot func(PanelInfo) error) *Panel[U] {
 	p.engine.extensions.boot = append(p.engine.extensions.boot, boot)
 	return p
+}
+
+// OnPrune adds a part to the panel's Prune, which halogen:prune and the
+// panel's hourly task run: prune deletes what is old and returns how many it
+// deleted, and name says what they are, as in "webhook deliveries".
+func (p *Panel[U]) OnPrune(name string, prune func(context.Context) (int64, error)) *Panel[U] {
+	p.engine.extensions.prune = append(p.engine.extensions.prune, prunePart{name, prune})
+	return p
+}
+
+func (p *panel) pruneExtensions(ctx context.Context, deleted func(name string, count int64)) error {
+	var failed []error
+	for _, part := range p.extensions.prune {
+		count, err := part.prune(ctx)
+		if err != nil {
+			failed = append(failed, fmt.Errorf("the %s couldn't be deleted: %w", part.name, err))
+			continue
+		}
+		deleted(part.name, count)
+	}
+	return errors.Join(failed...)
 }
 
 func (p *panel) bootExtensions(app *laravel.Registrar) error {

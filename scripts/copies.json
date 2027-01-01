@@ -78,6 +78,15 @@
         "writer": "ci"
     },
     {
+        "source": "lang",
+        "targets": {
+            "rust": "rust/halogen/resources/lang/community",
+            "go": "go/internal/lang/community",
+            "php": "php/resources/lang/community"
+        },
+        "writer": "ci"
+    },
+    {
         "source": "node_modules/lucide-static/icon-nodes.json",
         "targets": {
             "rust": "rust/halogen/resources/icon-nodes.json",
