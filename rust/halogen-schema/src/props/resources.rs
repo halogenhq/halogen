@@ -1070,6 +1070,9 @@ pub struct FileDetails {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NamedImage {
+    /// The text under the image in an [`ImageEntry`](crate::ImageEntry), such as who took it. A column and a
+    /// stack draw none.
+    pub caption: Option<String>,
     /// The image's text alternative.
     pub name: String,
     /// The URL that shows the image. Absent for a file that has no picture, which shows as an icon.

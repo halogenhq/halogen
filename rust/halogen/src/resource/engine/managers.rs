@@ -14,7 +14,7 @@ use crate::action::run::RunInput;
 use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
 use crate::form::save_buttons_problem;
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields};
+use crate::form::{FormInput, FormSpec, Operation, item_form_fields, takes_uploads};
 use crate::model_type::ModelType;
 use crate::panel::AbilityList;
 use crate::relation_manager::HeaderActions;
@@ -372,7 +372,7 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
             ));
         }
     }
-    if has_uploads(form) {
+    if takes_uploads(form) {
         problems.push(format!(
             "{manager}'s `join_row_form` has a file field, which a relation manager's modal doesn't upload"
         ));

@@ -72,7 +72,7 @@ class GazetteArticleResource extends Resource
     public function table(Columns $article): Table
     {
         return Table::make([TextColumn::make($article->title), TextColumn::loaded('quota', (new Quota)->load(...))->visibleFor('annotate'), CustomColumn::loaded('stickers', 'StickerList', (new Stickers)->load(...))])
-            ->recordActions([EditAction::make(), ReplicateAction::make()->excludedAttributes([$article->input('slots')])]);
+            ->recordActions([EditAction::make(), FilePrint::class, ReplicateAction::make()->excludedAttributes([$article->input('slots')])]);
     }
 
     public function import(Columns $article): Importer
@@ -87,11 +87,11 @@ class GazetteArticleResource extends Resource
 
     public function api(Columns $article): ApiAccess
     {
-        return ApiAccess::read()->create()->update();
+        return ApiAccess::read()->create()->update()->action(FilePrint::class);
     }
 
     public function ai(Columns $article): AiAccess
     {
-        return AiAccess::read()->create()->update();
+        return AiAccess::read()->create()->update()->action(FilePrint::class);
     }
 }

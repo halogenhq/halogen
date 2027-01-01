@@ -73,7 +73,7 @@ final class CustomField extends Field implements DrawnByHost, TakesUploads
         return $this;
     }
 
-    /** Lets the component upload files, which the related value takes as the record saves. */
+    /** Lets the component upload files, which the related value takes as the record saves, and an action with `Upload::take()` as it runs. */
     public function uploads(FileRules $rules): self
     {
         $this->fileRules = $rules;
@@ -111,10 +111,7 @@ final class CustomField extends Field implements DrawnByHost, TakesUploads
     /** @internal */
     public function problems(): array
     {
-        return [
-            ...($this->fileRules !== null && $this->related === null ? ['uploads files, which only `CustomField::related()` has a class to take.'] : []),
-            ...$this->fileRules?->problems() ?? [],
-        ];
+        return $this->fileRules?->problems() ?? [];
     }
 
     protected function isScalar(mixed $value): bool

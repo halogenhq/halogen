@@ -252,6 +252,18 @@ Write your own rules under `@media print`. This one leaves out the charts and st
 
 To leave out a part of your own component, give it the class `print:hidden`, if you [compile your stylesheet](#compiling-your-own-stylesheet), or a rule of its own under `@media print`.
 
+### Printing one part alone
+
+A component may draw something that goes on paper by itself, such as a sheet of labels. Give that part the class `halogen-prints-alone`. The title of the page, the space around it and everything else stay off the paper:
+
+```html
+<div class="halogen-prints-alone">
+    <!-- The sheet of labels -->
+</div>
+```
+
+If several parts have the class, they print one after another. The browser still adds the margins of the sheet. To print up to the edge, write `@page { margin: 0 }` in the stylesheet of your component.
+
 ## Writing a theme to share [#write-a-theme-crate]
 
 To use your CSS in several applications, or share it with others, put it in a package:

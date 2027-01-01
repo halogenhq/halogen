@@ -2,7 +2,9 @@
 
 // `@halogenhq/core/chart-shape`: the rows and the series that a chart's drawing gives its library. Only the drawing
 // imports it, which loads on its own, so it is an entry apart from the widget's (`@halogenhq/core/chart`).
+import { router } from '@inertiajs/core';
 import type { Chart } from './contract.gen';
+import { isBrowserClick } from './url';
 
 // `row` is the place of the row's label, or of its dataset among a scatter's points, and the figures are under
 // `seriesKey` and its like.
@@ -106,3 +108,33 @@ export function chartSlices(chart: Chart, marks: string[]): ChartSlice[] {
         fill: marks[row],
     }));
 }
+
+// The list of the records behind a bar or a slice: the dataset at `index` over the label at `row`.
+export function markUrl(chart: Chart, index: number, row: number): string | undefined {
+    return chart.datasets[index]?.urls?.[row] ?? undefined;
+}
+
+// A mouse reads a mark's value before it clicks. A finger hasn't, so its first tap on a row shows the value and its next
+// one opens the records. `press` takes each press on the drawing, which comes before its click.
+export function markClicks() {
+    let isTouch = false;
+    let shown: number | undefined;
+    let tapped: number | undefined;
+    return {
+        press: (pointerType: string) => {
+            isTouch = pointerType === 'touch';
+            shown = tapped;
+            tapped = undefined;
+        },
+        open: (url: string, row: number, event: MouseEvent) => {
+            tapped = row;
+            if (isTouch && shown !== row) return;
+            if (isBrowserClick(event)) window.open(url, '_blank', 'noopener');
+            else router.visit(url);
+        },
+    };
+}
+
+// The widest bar, in pixels, so that few of them across a wide card stay bars rather than blocks. One that says its
+// total is narrower.
+export const widestBar = (withTotals: boolean) => (withTotals ? 56 : 64);

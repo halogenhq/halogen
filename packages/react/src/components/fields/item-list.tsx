@@ -1,5 +1,5 @@
 import { hasError, type FormAction, type FormStore } from '@halogenhq/core';
-import { itemKeys, listEdits, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
+import { itemKeys, listEdits, type Fold, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
@@ -230,6 +230,20 @@ export function AddButton({ id, onClick, children }: { id?: string; onClick: () 
             <PlusIcon aria-hidden="true" data-icon="inline-start" />
             {children}
         </Button>
+    );
+}
+
+export function FoldButtons({ onFold }: { onFold: (fold: Fold) => void }) {
+    const t = useTranslator();
+    return (
+        <div className="flex flex-wrap justify-end gap-1">
+            <Button type="button" variant="ghost" size="sm" onClick={() => onFold({ open: false })}>
+                {t('forms.fields.repeater.collapse_all')}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => onFold({ open: true })}>
+                {t('forms.fields.repeater.expand_all')}
+            </Button>
+        </div>
     );
 }
 

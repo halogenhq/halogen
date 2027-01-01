@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::{FieldBase, is_false};
 use crate::props::TableQuery;
@@ -197,6 +198,9 @@ pub struct SelectOption {
     /// root, and among the option labels of a list's items, the type of a polymorphic relation's record,
     /// since records of two types may share a key.
     pub parent: Option<String>,
+    /// What the option carries for a component of the host's own, such as a file's dimensions. No renderer
+    /// draws it.
+    pub props: Option<Value>,
 }
 
 impl SelectOption {

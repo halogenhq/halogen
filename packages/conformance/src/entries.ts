@@ -213,6 +213,9 @@ export function runEntries({ mount }: EntriesOptions): void {
                     'Front.pdf',
                 );
                 await get('img', 'Back');
+                const taken = [{ name: 'Front', url: '/front.png', caption: 'Photo by Ada Lovelace' }];
+                expect(await shows(cover, taken)).toBe('Photo by Ada Lovelace');
+                expect(await shows({ ...cover, stacked: true }, taken)).toBe('');
             });
         });
 

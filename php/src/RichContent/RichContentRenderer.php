@@ -7,6 +7,7 @@ namespace Halogen\RichContent;
 use Closure;
 use Halogen\Files\FileStorage;
 use Halogen\Files\FileVisibility;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -31,7 +32,7 @@ final class RichContentRenderer
     /** @var list<string> */
     private array $schemes = [];
 
-    /** @var (Closure(string): (string|null))|null */
+    /** @var (Closure(string): (string|Htmlable|null))|null */
     private ?Closure $mergeTags = null;
 
     private FileStorage $storage;
@@ -79,9 +80,10 @@ final class RichContentRenderer
     }
 
     /**
-     * Gives each merge tag its value, which the page escapes. `null` leaves the tag's name.
+     * Gives each merge tag its value: text, which the page escapes, or trusted HTML, such as a view. `null` leaves the
+     * tag's name.
      *
-     * @param  Closure(string): (string|null)  $value
+     * @param  Closure(string): (string|Htmlable|null)  $value
      */
     public function mergeTagsUsing(Closure $value): self
     {
@@ -138,7 +140,7 @@ final class RichContentRenderer
         return $html->replace(
             $attached,
             fn (CustomBlock $block): string => $block->render()->toHtml(),
-            fn (string $name): ?string => $this->mergeTags === null ? null : ($this->mergeTags)($name),
+            fn (string $name): string|Htmlable|null => $this->mergeTags === null ? null : ($this->mergeTags)($name),
         );
     }
 

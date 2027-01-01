@@ -156,7 +156,7 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 	ready := models.Issue{
 		PublicationID: forge.ID,
 		Number:        102,
-		Subject:       "Rust 1.92 lands",
+		Subject:       "{{ first_name }}, Rust 1.92 lands",
 		Intro:         &greeting,
 		Sections: db.JSON[[]models.IssueSection]{V: []models.IssueSection{
 			{Type: models.IssueSectionHeading, Data: map[string]any{"content": "This week"}},
@@ -189,10 +189,11 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 		AssertRedirect(view).
 		AssertFlash("toasts.0.title", "Đã gửi bản thử đến "+editor.Email).
 		AssertFlash("toasts.0.status", "success")
-	// The note greets the editor, as it will greet each reader.
+	// The subject and the note greet the editor, as they will greet each
+	// reader.
 	firstName := strings.Fields(editor.Name)[0]
 	sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
-		return email.HasTo(editor.Email) && email.Subject == "[Thử] Rust 1.92 lands" &&
+		return email.HasTo(editor.Email) && email.Subject == "[Thử] "+firstName+", Rust 1.92 lands" &&
 			strings.Contains(email.HTML, "<p>Hi "+firstName+", the release is here.</p>") &&
 			strings.Contains(email.HTML, "<h2>This week</h2>") &&
 			strings.Contains(email.Text, "Rust 1.92")

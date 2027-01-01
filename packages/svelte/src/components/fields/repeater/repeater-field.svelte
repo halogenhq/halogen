@@ -9,10 +9,17 @@
 <script lang="ts">
     import { errorId, initialValues, shownFields, type FormValues } from '@halogenhq/core';
     import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-    import { listAbilities, itemsOf } from '@halogenhq/core/list-fields';
+    import { foldsTogether, listAbilities, itemsOf, type Fold } from '@halogenhq/core/list-fields';
     import { untrack } from 'svelte';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-    import { AddButton, ItemList, useItemKeys, useListEdits, type ListFieldProps } from '@/components/fields/item-list';
+    import {
+        AddButton,
+        FoldButtons,
+        ItemList,
+        useItemKeys,
+        useListEdits,
+        type ListFieldProps,
+    } from '@/components/fields/item-list';
     import { SortableInstructions } from '@/components/fields/sortable';
     import { SharedTips } from '@/components/patterns/tip';
     import { FieldError, FieldSet } from '@/components/ui/field';
@@ -33,6 +40,7 @@
     const t = useTranslator();
     const instructions = $props.id();
     let root = $state<HTMLElement>();
+    let fold = $state.raw<Fold>();
 
     const count = useFormSelector(store, (form) => itemsOf(form, component.name).length);
     const keys = useItemKeys(store, () => component.name);
@@ -87,6 +95,7 @@ field past its column rather than cut their headings short. -->
         aria-labelledby={`${id}-legend`}
         class="grid grid-cols-1 gap-3 outline-none"
     >
+        {#if foldsTogether(component, count.current)}<FoldButtons onFold={(next) => (fold = next)} />{/if}
         {#if count.current > 0}
             <SharedTips>
                 {#if component.table?.length}
@@ -115,6 +124,7 @@ field past its column rather than cut their headings short. -->
                             <CardItem
                                 row={row(index, key, sortable)}
                                 collapsed={!!component.collapsed && keys.initial.has(key)}
+                                {fold}
                                 addsBetween={can.add && !!component.addBetween && !grid && index < count.current - 1}
                                 onAdd={() => add(index + 1)}
                             />

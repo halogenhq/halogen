@@ -5,7 +5,7 @@ use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::{Color, Icon};
 use laravel::lang;
 
-use crate::models::{Issue, IssueStatus, Meetup, Post, User};
+use crate::models::{Issue, IssueStatus, Meetup, Post, SubscriberTag, User};
 
 /// The issues that lead with a post, on the post's pages. An editor drafts the issue that leads
 /// with the post from here, or makes a draft lead with it, and lets it go. The issue's
@@ -25,7 +25,10 @@ impl halogen::RelationManagerHooks for PostIssuesRelationManager {
                 .min_value(1)
                 .unique()
                 .disabled_on(Operation::Edit),
-            TextInput::new(Issue::subject).required().max_length(150),
+            TextInput::new(Issue::subject)
+                .required()
+                .max_length(150)
+                .merge_tags([(SubscriberTag::FirstName, "First name")]),
         ))
     }
 
@@ -77,7 +80,10 @@ impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
                 .min_value(1)
                 .unique()
                 .disabled_on(Operation::Edit),
-            TextInput::new(Issue::subject).required().max_length(150),
+            TextInput::new(Issue::subject)
+                .required()
+                .max_length(150)
+                .merge_tags([(SubscriberTag::FirstName, "First name")]),
         ))
     }
 

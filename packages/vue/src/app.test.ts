@@ -40,6 +40,7 @@ vi.mock('@halogenhq/core', async (original) => {
             core.followVersion(show)
         ),
         followGateway: () => (boot.push('followGateway'), core.followGateway()),
+        followElementVisits: () => (boot.push('followElementVisits'), core.followElementVisits()),
     };
 });
 
@@ -122,6 +123,7 @@ describe('the app', () => {
             'followSession',
             'followVersion',
             'followGateway',
+            'followElementVisits',
             'createInertiaApp',
         ]);
     });

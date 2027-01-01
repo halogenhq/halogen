@@ -14,5 +14,7 @@ final readonly class SelectOption extends WireObject
         public CustomIcon|Icon|Absent $icon = Absent::Property,
         public string|Absent $image = Absent::Property,
         public string|Absent $parent = Absent::Property,
+        /** @var Map<mixed>|Absent */
+        public Map|Absent $props = Absent::Property,
     ) {}
 }

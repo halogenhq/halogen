@@ -8,6 +8,6 @@ const { component, value } = defineProps<{ component: ImageEntry; value: unknown
 
 <template>
     <div :class="cn('flex text-sm', NARROW_VALUES)">
-        <ImageValue :format="component" :value="value" :size="128" :placeholder="component.placeholder" />
+        <ImageValue :format="component" :value="value" :size="128" captions :placeholder="component.placeholder" />
     </div>
 </template>
