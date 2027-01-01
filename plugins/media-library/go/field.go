@@ -38,7 +38,6 @@ const mediaUploadComponent = "MediaUpload"
 //
 //	medialibrary.NewMediaUpload(&m.Photos, photos).Label("Photos")
 func NewMediaUpload[M any](field *[]MediaItem, collection *MediaCollection[M]) *form.CustomField {
-	declare(collection.properties)
 	upload := form.NewRelatedCustomField[M](field, mediaUploadComponent, collection).
 		Props(collection.props(mediaTexts{properties: collection.properties})).
 		Uploads(collection.rules())

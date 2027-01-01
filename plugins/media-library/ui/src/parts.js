@@ -52,6 +52,8 @@ export function dialog({
 }) {
     const typed = (event) => {
         event.stopPropagation();
+        // The Enter that ends an input method's word, which Safari sends after the word has ended, with its key code.
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
         event.preventDefault();
         onEnter?.();

@@ -98,6 +98,7 @@ func (c *MediaCollection[M]) ExistingMedia() *MediaCollection[M] {
 // alternative text and its credit.
 func (c *MediaCollection[M]) Properties(properties ...*MediaProperty) *MediaCollection[M] {
 	c.properties = properties
+	declare(properties)
 
 	return c
 }

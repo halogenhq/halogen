@@ -468,6 +468,16 @@ func TestTheMediaPageFindsTheTextsAndTheImagesWithoutOne(t *testing.T) {
 	}
 }
 
+// An application may have the column of a collection and no field for it.
+func TestACollectionOfAColumnAloneShowsItsAlternativeText(t *testing.T) {
+	medialibrary.NewMediaCollection[album](spatie.Collection{Name: "covers"}).Properties(medialibrary.NewAlternativeText().Key("depiction"))
+
+	boat := medialibrary.MediaItem{Name: "Boat", Properties: map[string]any{"depiction": "A red boat"}}
+	if got := boat.NamedImage(t.Context()).Name; got != "A red boat" {
+		t.Errorf("the image says %q", got)
+	}
+}
+
 func TestAMediaPageWithoutTextsEditsTheNameAlone(t *testing.T) {
 	client := newApp(t, medialibrary.New[user]())
 	editor := browser(client, &ada)

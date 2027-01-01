@@ -194,7 +194,8 @@ export class MediaList {
     details(entry) {
         const { image = false, properties = [] } = this.#host.props ?? {};
         const held = entry.source ?? entry.option?.props;
-        const type = entry.file?.type ?? held?.mimeType;
+        // The browser gives a file whose type it doesn't know an empty one.
+        const type = entry.file?.type || held?.mimeType;
         const fields = fieldsOf(properties, held, typeof type === 'string' ? type.startsWith('image/') : image);
         const texts = { ...held, ...entry.texts, properties: { ...held?.properties, ...entry.texts?.properties } };
         return { fields, texts: textsOf(fields, texts) };

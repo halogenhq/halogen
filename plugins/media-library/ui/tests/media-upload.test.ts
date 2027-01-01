@@ -671,6 +671,31 @@ describe('the window of a media\'s texts', () => {
         ]);
     });
 
+    it('describes an image whose type the browser does not know', async () => {
+        const { picker } = await mount({ value: [], props: { properties } });
+        choose(picker, photo('hall.heic', 2048, ''));
+        await waitFor(() => expect(changes.at(-1)?.at(-1)).toEqual({ upload: 'token-1', name: 'hall' }));
+        const dialog = await open('hall');
+        expect(dialog.getByRole('textbox', { name: 'Alternative text' })).toBeTruthy();
+    });
+
+    it("takes the Enter of an input's text, and leaves an input method its own", async () => {
+        await mount({ value, props: { properties } });
+        const dialog = await open('stage.jpg');
+        const input = dialog.getByRole('textbox', { name: 'Alternative text' });
+        type(input, '満員の');
+        fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+        fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+        expect(changes).toEqual([]);
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(changes.at(-1)?.[0]).toEqual({
+            ...stage,
+            properties: { ...none, alt: '満員の', credit: 'Lan Phan' },
+            decorative: false,
+        });
+    });
+
     it('marks the media that lack a text', async () => {
         await mount({
             value: [
