@@ -26,9 +26,9 @@ Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-
 
 ### 1. Halogen 0.7.0
 
-The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with the Vue and Svelte renderers ([P71](phases/p71-vue-and-svelte-renderers.md)). It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
+The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with the Vue and Svelte renderers. It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
 
-It came out on 2026-12-26, and the eight official plugins' 0.3.0 on the same day, with the PHP half of each. Left: a green night of the browser suite under each renderer, against the three Forges.
+It came out on 2026-12-26, and the eight official plugins' 0.3.0 on the same day, with the PHP half of each.
 
 ### 2. Halogen 0.8.0
 
@@ -117,7 +117,7 @@ The [release workflow](../.github/workflows/release.yml) has two stages, `prepar
 1. **Raise Lucide** for a minor, in a pull request of its own: `lucide-static` and each renderer's Lucide package, at the newest release that is a week old, with the contract's icon names and each language's constants.
 2. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release. For a minor, that pull request also raises the version that `docs/getting-started/installation.md` installs in Rust and in Go. A patch gathers its changelog on its line's branch. When those files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`.
 3. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
-4. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit and the links, holds nothing back.
+4. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit, Firefox and the links, holds nothing back.
 5. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
 6. **Write the date** in [Order](#order) as `released YYYY-MM-DD` and in [Releases](#releases). The site's roadmap page reads both.
 7. **Update the site,** halogenhq/website: move its submodules to the release's line, `main` and the plugin directory's bundle, check each fact of `data/compare.ts` at its source and set `checkedOn`. The maintainer deploys it by hand.
