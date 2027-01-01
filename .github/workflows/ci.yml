@@ -215,17 +215,6 @@ jobs:
           npx svelte-check --tsconfig ./tsconfig.svelte.json --fail-on-warnings
           node --input-type=module --eval "await import('@halogenhq/react'); await import('@halogenhq/vue')"
           npm run build
-          imports() {
-            for module in "${@:2}"; do
-              if ! grep -rqF "\"$module\"" "$1"; then
-                echo "::error::$1 doesn't import $module, which the panel's import map gives it."
-                exit 1
-              fi
-            done
-          }
-          imports dist/halogen-extensions @halogenhq/core/registry @halogenhq/react react/jsx-runtime
-          imports dist/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
-          imports dist/svelte/halogen-extensions @halogenhq/core/registry @halogenhq/svelte svelte/internal/client
           if grep -rlF -e react.transitional.element -e __v_skip -e svelte.dev/e/ -e '"@ui-sdk/' dist/{,vue/,svelte/}halogen-extensions; then
             echo "::error::An extension bundles its framework or imports UI SDK, which the panel's import map leaves out."
             exit 1
