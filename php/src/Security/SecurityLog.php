@@ -69,7 +69,7 @@ final readonly class SecurityLog
             $event instanceof PasswordConfirmationFailed => $this->log->warning('Panel password confirmation failed', get_object_vars($event)),
             $event instanceof PasswordConfirmed => $this->log->info('Panel password confirmed', get_object_vars($event)),
             $event instanceof ImportEnded => $this->log->log($event->end === ImportEnd::Finished ? LogLevel::INFO : LogLevel::WARNING, 'Panel import '.strtolower($event->end->name), Arr::except(get_object_vars($event), 'end')),
-            $event instanceof SecondFactorFailed => $this->log->warning('Panel second factor failed', get_object_vars($event)),
+            $event instanceof SecondFactorFailed => $this->log->warning('Panel second factor failed', Arr::except(get_object_vars($event), 'isRepeated')),
             $event instanceof SecondFactorChanged => $this->log->log($event->isEnabled ? LogLevel::INFO : LogLevel::WARNING, 'Panel second factor '.($event->isEnabled ? 'enabled' : 'disabled'), get_object_vars($event)),
             $event instanceof ImportStarted => $this->log->info('Panel import started', get_object_vars($event)),
             $event instanceof ExportDownloaded => $this->log->info('Panel export downloaded', get_object_vars($event)),

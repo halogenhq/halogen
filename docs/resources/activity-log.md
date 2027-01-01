@@ -17,7 +17,7 @@ The log covers these events:
 - starting and finishing an import, and downloading an export
 - failing to delete the files of a record that's gone
 - being refused access, if the user is signed in
-- signing in and out, and every [change to how a user signs in](#changes-to-an-account)
+- signing in and out, a failed second step, and every [change to how a user signs in](#changes-to-an-account)
 
 An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
 
@@ -56,6 +56,7 @@ Someone who takes over an account often changes its password or adds a passkey o
 | Changed their password | A user sets a new password on their [profile](../users/profile.md). | |
 | Reset their password | A user sets one through a [reset link](../users/password-reset.md). | |
 | Turned on two-factor authentication, Turned off two-factor authentication | A user changes their [second factors](../users/multi-factor-authentication.md). | Which factor |
+| Failed the second step of a login | Someone gives the right password and then a wrong code or passkey. Further wrong answers in the same login add no entry. | Which factor |
 | Replaced their recovery codes | A user asks for a fresh set. | |
 | Added a passkey, Removed a passkey | A user changes their passkeys. | |
 | Asked to change their email address | The new address gets its link. | |

@@ -132,6 +132,7 @@
     "activity.event.account_deleted": "Một tài khoản đã bị xóa",
     "activity.event.password_changed": "Đã đổi mật khẩu",
     "activity.event.other_devices_logged_out": "Đã đăng xuất các thiết bị khác",
+    "activity.event.second_factor_failed": "Không qua được bước thứ hai khi đăng nhập",
     "activity.event.second_factor_enabled": "Đã bật xác thực hai lớp",
     "activity.event.second_factor_disabled": "Đã tắt xác thực hai lớp",
     "activity.event.recovery_codes_regenerated": "Đã thay mã khôi phục",

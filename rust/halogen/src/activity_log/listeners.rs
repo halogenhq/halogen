@@ -20,7 +20,7 @@ use crate::events::{
     EmailChanged, ExportDownloaded, FieldChange, FilesNotDeleted, ImpersonationStarted, ImpersonationStopped,
     ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, LoggedOutForInactivity, Origin, OtherDevicesLoggedOut,
     PageActionRan, PageSaved, PanelActionRan, PasswordChanged, PasswordReset, RecordCreated, RecordDeleted,
-    RecordUpdated, RecoveryCodesRegenerated, ResourceActionRan, SecondFactorChanged,
+    RecordUpdated, RecoveryCodesRegenerated, ResourceActionRan, SecondFactorChanged, SecondFactorFailed,
 };
 use crate::panel::{AnyPanel, RowsPlace};
 use crate::schema::BuiltinActionName;
@@ -159,12 +159,15 @@ pub(crate) fn listen<U: PanelUser>(
     }
 
     macro_rules! security {
-        ($($event:ty => |$e:ident| $name:expr, $resource:expr, $details:expr;)*) => {
+        ($($event:ty => |$e:ident| $name:expr, $resource:expr, $details:expr $(, unless $left_out:expr)?;)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen(move |$e: Event<$event>| {
                     let log = Arc::clone(&log);
                     async move {
+                        $(if $left_out {
+                            return Ok(());
+                        })?
                         let path: Option<String> = $resource;
                         let resource = path.map(|path| log.names.name(&path));
                         if !log.records(&$e.panel, resource.as_deref()) || $e.actor.is_null() {
@@ -198,6 +201,8 @@ pub(crate) fn listen<U: PanelUser>(
         PasswordChanged => |event| "password_changed", None, [detail("ip", json!(event.ip))];
         OtherDevicesLoggedOut => |event| "other_devices_logged_out", None,
             [detail("ip", json!(event.ip))];
+        SecondFactorFailed => |event| "second_factor_failed", None,
+            [factor(&event.factor), vec![detail("ip", json!(event.ip))]].concat(), unless event.repeated;
         SecondFactorChanged => |event| factor_changed(&event), None, factor_details(&event);
         RecoveryCodesRegenerated => |event| "recovery_codes_regenerated", None,
             [detail("ip", json!(event.ip))];
@@ -276,6 +281,14 @@ fn factor_changed(event: &SecondFactorChanged) -> &'static str {
 fn factor_details(event: &SecondFactorChanged) -> Vec<FieldChange> {
     let factor = (event.factor != "passkey").then(|| detail("factor", json!(event.factor)));
     factor.into_iter().chain([detail("ip", json!(event.ip))]).collect()
+}
+
+// A wrong answer may be to a factor that the user hasn't turned on.
+fn factor(id: &str) -> Vec<FieldChange> {
+    (!id.is_empty())
+        .then(|| detail("factor", json!(id)))
+        .into_iter()
+        .collect()
 }
 
 fn address(ip: Option<&str>) -> Vec<FieldChange> {

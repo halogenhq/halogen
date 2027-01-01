@@ -43,7 +43,7 @@ var writeEvents = []loggedWrite{
 
 var securityEvents = []string{
 	"logged_in", "logged_out", "logged_out_for_inactivity", "password_reset", "password_changed", "other_devices_logged_out",
-	"second_factor_enabled", "second_factor_disabled",
+	"second_factor_failed", "second_factor_enabled", "second_factor_disabled",
 	"recovery_codes_regenerated", "passkey_added", "passkey_removed", "email_change_requested", "email_changed", "email_change_reverted",
 	"impersonation_started", "impersonation_stopped", "access_token_created", "access_token_revoked", "ai_client_authorized",
 	"ai_client_revoked", "ai_scope_elevated", "account_deleted", "authorization_denied", "export_downloaded", "import_started",
@@ -572,9 +572,9 @@ func activityOrigin(origin Origin) *schema.ActivityOrigin {
 }
 
 func (p *panel) wordedFactor(ctx context.Context, d FieldChange) jsontext.Value {
-	for _, factor := range []string{appFactor, emailFactor} {
-		if d.Field == "factor" && string(d.New) == strconv.Quote(factor) {
-			worded, _ := json.Marshal(p.trans(ctx, "auth.multi_factor."+factor+".label", nil))
+	for _, factor := range []string{appFactor + ".label", emailFactor + ".label", passkeyFactor + ".label", "recovery_code"} {
+		if d.Field == "factor" && string(d.New) == strconv.Quote(strings.TrimSuffix(factor, ".label")) {
+			worded, _ := json.Marshal(p.trans(ctx, "auth.multi_factor."+factor, nil))
 			return worded
 		}
 	}

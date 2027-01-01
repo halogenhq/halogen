@@ -126,7 +126,7 @@ fixtures! {
     LoginFailed { login, reason: LoginFailure::Credentials, ip }
     SecondFactorChanged { actor, factor, enabled, ip }
     RecoveryCodesRegenerated { actor, ip }
-    SecondFactorFailed { actor, factor, ip }
+    SecondFactorFailed { actor, factor, ip, repeated }
     Lockout { login, ip }
     LoggedIn { actor, ip, remembered }
     LoggedOut { actor }

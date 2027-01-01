@@ -431,7 +431,12 @@ final readonly class ActivityReader
 
     private static function worded(string $detail, mixed $value): mixed
     {
-        return $detail === 'factor' && in_array($value, ['app', 'email'], true) ? Catalog::current()->message("auth.multi_factor.{$value}.label") : $value;
+        return match (true) {
+            $detail !== 'factor' => $value,
+            $value === 'recovery_code' => Catalog::current()->message('auth.multi_factor.recovery_code'),
+            in_array($value, ['app', 'email', 'passkey'], true) => Catalog::current()->message("auth.multi_factor.{$value}.label"),
+            default => $value,
+        };
     }
 
     private static function cursor(Request $request): ?Cursor

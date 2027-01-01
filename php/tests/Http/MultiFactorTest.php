@@ -693,6 +693,18 @@ it('logs who came in and who left, with the address that they came from', functi
     ]);
 });
 
+it('logs the first wrong answer to the second step of a login', function () {
+    $ada = keeper();
+    foreach (range(1, 2) as $_) {
+        passesPassword();
+        post('/vault/multi-factor-authentication/challenge', ['code' => wrongCode($ada)])->assertSessionHasErrors('code');
+        post('/vault/multi-factor-authentication/challenge', ['recovery_code' => 'another-code'])->assertSessionHasErrors('recovery_code');
+    }
+
+    $entry = ['second_factor_failed', (string) $ada->id, [['field' => 'factor', 'old' => null, 'new' => 'app'], ['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]];
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toEqual([$entry, $entry]);
+});
+
 it('logs what a user changes of their own way in, and none of its secrets', function () {
     $log = Log::spy();
     $ada = Keeper::join();

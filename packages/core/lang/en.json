@@ -134,6 +134,7 @@
     "activity.event.account_deleted": "An account was deleted",
     "activity.event.password_changed": "Changed their password",
     "activity.event.other_devices_logged_out": "Logged out their other devices",
+    "activity.event.second_factor_failed": "Failed the second step of a login",
     "activity.event.second_factor_enabled": "Turned on two-factor authentication",
     "activity.event.second_factor_disabled": "Turned off two-factor authentication",
     "activity.event.recovery_codes_regenerated": "Replaced their recovery codes",

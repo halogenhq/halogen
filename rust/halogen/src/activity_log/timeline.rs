@@ -45,13 +45,14 @@ pub(crate) const WRITES: [(&str, ActivityKind, &str); 6] = [
     (PAGE_SAVED, ActivityKind::Updated, "activity.event.page_saved"),
 ];
 
-pub(crate) const SECURITY: [(&str, &str); 28] = [
+pub(crate) const SECURITY: [(&str, &str); 29] = [
     ("logged_in", "activity.event.logged_in"),
     ("logged_out", "activity.event.logged_out"),
     ("logged_out_for_inactivity", "activity.event.logged_out_for_inactivity"),
     ("password_reset", "activity.event.password_reset"),
     ("password_changed", "activity.event.password_changed"),
     ("other_devices_logged_out", "activity.event.other_devices_logged_out"),
+    ("second_factor_failed", "activity.event.second_factor_failed"),
     ("second_factor_enabled", "activity.event.second_factor_enabled"),
     ("second_factor_disabled", "activity.event.second_factor_disabled"),
     (
@@ -96,9 +97,11 @@ const DETAILS: [(&str, &str); 14] = [
     ("refused", "activity.detail.refused"),
 ];
 
-const FACTORS: [(&str, &str); 2] = [
+const FACTORS: [(&str, &str); 4] = [
     ("app", "auth.multi_factor.app.label"),
     ("email", "auth.multi_factor.email.label"),
+    ("passkey", "auth.multi_factor.passkey.label"),
+    ("recovery_code", "auth.multi_factor.recovery_code"),
 ];
 
 const PER_PAGE: u64 = 20;

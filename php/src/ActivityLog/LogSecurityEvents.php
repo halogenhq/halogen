@@ -25,6 +25,7 @@ use Halogen\Events\OtherDevicesLoggedOut;
 use Halogen\Events\PasswordChanged;
 use Halogen\Events\RecoveryCodesRegenerated;
 use Halogen\Events\SecondFactorChanged;
+use Halogen\Events\SecondFactorFailed;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
@@ -46,17 +47,17 @@ final readonly class LogSecurityEvents
         AccessTokenCreated::class, AccessTokenRevoked::class, AiClientAuthorized::class, AiClientRevoked::class, AiScopeElevated::class,
         AccountDeleted::class, AuthorizationDenied::class, EmailChanged::class, EmailChangeRequested::class, EmailChangeReverted::class,
         ExportDownloaded::class, ImpersonationStarted::class, ImpersonationStopped::class, ImportEnded::class, ImportStarted::class,
-        LoggedOutForInactivity::class, Login::class, Logout::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class,
+        LoggedOutForInactivity::class, Login::class, Logout::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class, SecondFactorFailed::class,
     ];
 
     public function __construct(private Application $app, private Panels $panels, private ActivityRecorder $recorder) {}
 
-    public function handle(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
+    public function handle(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged|SecondFactorFailed $event): void
     {
         rescue(fn () => $this->log($event));
     }
 
-    private function log(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
+    private function log(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged|SecondFactorFailed $event): void
     {
         if ($event instanceof Login || $event instanceof Logout || $event instanceof PasswordReset) {
             $this->account($event);
@@ -64,7 +65,7 @@ final readonly class LogSecurityEvents
             return;
         }
         $panel = $this->panels->get($event->panel);
-        if ($panel->activityLog === null) {
+        if ($panel->activityLog === null || $event instanceof SecondFactorFailed && $event->isRepeated) {
             return;
         }
         match (true) {
@@ -85,6 +86,7 @@ final readonly class LogSecurityEvents
             $event instanceof PasswordChanged => $this->recorder->security($panel, LoggedEvent::PasswordChanged, $event->actor, ['ip' => $event->ip]),
             $event instanceof RecoveryCodesRegenerated => $this->recorder->security($panel, LoggedEvent::RecoveryCodesRegenerated, $event->actor, ['ip' => $event->ip]),
             $event instanceof SecondFactorChanged => $this->factor($panel, $event),
+            $event instanceof SecondFactorFailed => $this->recorder->security($panel, LoggedEvent::SecondFactorFailed, $event->actor, self::known(['factor' => $event->factor, 'ip' => $event->ip])),
             $event instanceof ExportDownloaded => $this->transfer($panel, LoggedEvent::ExportDownloaded, $event, ['file' => $event->file]),
             $event instanceof ImportStarted => $this->transfer($panel, LoggedEvent::ImportStarted, $event, ['rows' => $event->rows]),
             $event instanceof ImportEnded => $this->transfer($panel, match ($event->end) {

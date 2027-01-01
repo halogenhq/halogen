@@ -589,6 +589,9 @@ pub struct SecondFactorFailed {
     pub factor: String,
     /// The client's IP address.
     pub ip: String,
+    /// Whether the panel refused an answer to the same challenge before. The activity log keeps the first one alone.
+    #[serde(default)]
+    pub repeated: bool,
 }
 
 impl SecurityEvent for SecondFactorFailed {

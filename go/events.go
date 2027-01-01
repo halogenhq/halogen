@@ -265,6 +265,9 @@ type SecondFactorFailed struct {
 	// recovery_code. It is empty for one that the user hasn't turned on.
 	Factor string
 	IP     string
+	// Repeated is whether the panel refused an answer to the same challenge
+	// before. The activity log keeps the first one alone.
+	Repeated bool
 }
 
 // LoggedIn is a user who logged in to the panel, or who came back to it with

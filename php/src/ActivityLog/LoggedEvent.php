@@ -24,6 +24,7 @@ enum LoggedEvent: string
     case PasswordReset = 'password_reset';
     case PasswordChanged = 'password_changed';
     case OtherDevicesLoggedOut = 'other_devices_logged_out';
+    case SecondFactorFailed = 'second_factor_failed';
     case SecondFactorEnabled = 'second_factor_enabled';
     case SecondFactorDisabled = 'second_factor_disabled';
     case RecoveryCodesRegenerated = 'recovery_codes_regenerated';

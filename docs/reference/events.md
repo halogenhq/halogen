@@ -195,7 +195,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | Event | Sent when | Holds |
 |---|---|---|
 | `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | `login`, `reason`, `ip` |
-| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip` |
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip`, `repeated` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `enabled`, `ip` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `actor`, `ip` |
 | `Lockout` | Too many attempts stopped a login. | `login`, `ip` |
@@ -224,7 +224,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | Event | Sent when | Holds |
 |---|---|---|
 | `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | `Login`, `Reason`, `IP` |
-| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `Actor`, `Factor`, `IP` |
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `Actor`, `Factor`, `IP`, `Repeated` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `Actor`, `Factor`, `Enabled`, `IP` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `Actor`, `IP` |
 | `Lockout` | Too many attempts stopped a login. | `Login`, `IP` |
@@ -263,7 +263,7 @@ The others are Halogen's, in `Halogen\Events`. Each holds the panel's ID and the
 
 | Event | Sent when | Holds |
 |---|---|---|
-| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip` |
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip`, `isRepeated` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `isEnabled`, `ip` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `actor`, `ip` |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `actor`, `ip` |
@@ -332,6 +332,8 @@ Someone who logs in with a passkey or another service types no address, so the `
 ### Reading a second factor
 
 `SecondFactorChanged` and `SecondFactorFailed` name the factor: `app`, `email` or `passkey`. After a wrong recovery code, it is `recovery_code`. A [factor of your own](../users/multi-factor-authentication.md) has the ID you gave it when it fails. Its own actions turn it on, so dispatch `SecondFactorChanged` there yourself.
+
+:rust[`repeated`]:go[`Repeated`]:php[`isRepeated`] is true if the same login had a wrong answer before. To email the user about a failed second step, skip those, so that they get one email for each login.
 
 ### Account events
 
