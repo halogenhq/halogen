@@ -362,7 +362,7 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it('names the record as it asks, and sends the version that the row showed', async () => {
-                await onRow([{ ...review, requiresVersion: true }], { publish: { version: 3 } });
+                await onRow([{ ...review, requiresVersion: true }], { publish: { version: '"v3"' } });
                 await push('Publish');
                 const dialog = within(await get('alertdialog', 'Publish “Rust in production”'));
                 const submit = dialog.getByRole('button', { name: 'Publish' });
@@ -370,7 +370,7 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(visits).toEqual([]);
                 await click(submit);
                 expect(ran()).toEqual(['/admin/posts/1/actions/publish']);
-                expect(runs()[0].query.get('version')).toBe('3');
+                expect(runs()[0].options.headers).toEqual({ 'If-Match': '"v3"' });
             });
 
             it('starts on Cancel as it asks to delete the record, by its title and in its own words', async () => {
@@ -656,7 +656,7 @@ export function runActions({ mount }: ActionsOptions): void {
                 });
 
                 it('asks before it runs one without a modal, with the version that the link carries', async () => {
-                    address('/admin/posts?page=2&action=archive&record=12&version=3');
+                    address('/admin/posts?page=2&action=archive&record=12&version=%22v3%22');
                     await index({ recordActions: [archive] });
                     const dialog = within(await get('alertdialog'));
                     expect(vi.mocked(router.replace).mock.calls.map(([page]) => page)).toContainEqual(
@@ -665,7 +665,7 @@ export function runActions({ mount }: ActionsOptions): void {
                     expect(runs()).toEqual([]);
                     await click(dialog.getByRole('button', { name: 'Archive' }));
                     expect(ran()).toEqual(['/admin/posts/12/actions/archive']);
-                    expect(runs()[0].query.get('version')).toBe('3');
+                    expect(runs()[0].options.headers).toEqual({ 'If-Match': '"v3"' });
                 });
 
                 it('is left alone where the link is for another part of the page', async () => {
@@ -1278,10 +1278,10 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it("sends the versions of the rows, which every match can't", async () => {
-                await bulk({ requiresVersion: true }, { recordVersions: { '1': 3 } });
+                await bulk({ requiresVersion: true }, { recordVersions: { '1': '"v3"' } });
                 await select('Rust in production', 'Zero-cost futures');
                 await click((await bar()).getByRole('button', { name: 'Publish selected' }));
-                expect(runs()[0].data).toEqual({ keys: ['1', '3'], versions: { '1': 3 }, input: {} });
+                expect(runs()[0].data).toEqual({ keys: ['1', '3'], versions: { '1': '"v3"' }, input: {} });
                 await scene.clear();
                 await bulk({ requiresVersion: true });
                 await every();
@@ -1307,14 +1307,14 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it("opens on the records that the page's address names, and selects them", async () => {
-                address('/admin/posts?tab=draft&action=publish&records[]=1&records[]=7&versions[1]=3');
+                address('/admin/posts?tab=draft&action=publish&records[]=1&records[]=7&versions[1]=%22v3%22');
                 await bulk({ requiresVersion: true });
                 const dialog = within(await get('alertdialog', 'Publish selected (2 posts)'));
                 await find({ text: '2 selected' });
                 expect(runs()).toEqual([]);
                 await click(dialog.getByRole('button', { name: 'Publish selected' }));
                 expect(runs().map(({ path, data }) => [path, data])).toEqual([
-                    ['/admin/posts/bulk-actions/publish', { keys: ['1', '7'], versions: { '1': '3' }, input: {} }],
+                    ['/admin/posts/bulk-actions/publish', { keys: ['1', '7'], versions: { '1': '"v3"' }, input: {} }],
                 ]);
             });
         });

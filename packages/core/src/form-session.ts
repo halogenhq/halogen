@@ -56,6 +56,7 @@ import type { PendingUpload } from './upload';
 import {
     errorMessage,
     failed,
+    ifMatch,
     isConfirmationRequired,
     isUnauthenticated,
     isVisiting,
@@ -66,7 +67,6 @@ import {
 } from './writes';
 import type {
     Component,
-    Conflict,
     EditSuggestion,
     FieldPatch,
     Flash,
@@ -77,6 +77,7 @@ import type {
     Notification,
     Operation,
     RecordActionState,
+    RecordVersion,
     Resource,
     ResourceRecord,
     SaveButton,
@@ -103,7 +104,7 @@ export type ActionsEndpoint = LiveEndpoint & { states: Record<string, RecordActi
 export type FormSessionOptions = {
     components: Component[];
     operation: Operation;
-    record?: Record<string, unknown>;
+    record?: ResourceRecord;
     // The page for which the server rendered the entries' states that `record` holds. The entries of a form without one
     // show Markdown and HTML as text.
     entryStatesOn?: Operation;
@@ -154,7 +155,7 @@ type Submission = {
 
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
 // version of the record it started from, and when another save changed the record since, the server writes nothing and
-// flashes a `conflict` (D24), which the form merges, saving again when no field conflicts.
+// flashes a `conflict`, which the form merges, saving again when no field conflicts.
 /** @internal */
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
@@ -188,9 +189,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // edited the field since.
     let suggestions: Record<string, FieldSuggestion> = {};
     let suggestedOver: Record<string, unknown> = {};
-    let version = options.record?.version as Conflict['version'] | undefined;
+    let version = options.record?.$version;
     // The version of another user's save, which the form takes once the user has chosen.
-    let savedVersion: Conflict['version'] | undefined;
+    let savedVersion: RecordVersion | undefined;
     // The live fields whose changes go once no write runs, and the one whose change waits for the user to stop typing
     // or to leave it.
     let changed: string[] = [];
@@ -284,8 +285,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const { draftKey, record } = options;
         if (draftKey === undefined || listeners.size === 0) return;
         const unsaved = !processing && !sameValues(values, defaults);
-        if (!unsaved && !restoreDraft(draftKey, record?.version)) return;
-        rememberDraft(draftKey, fieldsOf(), unsaved ? values : null, record?.version);
+        if (!unsaved && !restoreDraft(draftKey, record?.$version)) return;
+        rememberDraft(draftKey, fieldsOf(), unsaved ? values : null, record?.$version);
     };
 
     const flushDraft = () => {
@@ -679,7 +680,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             const kept = only
                 ? keepEdits({ fields, base, mine, latest: values, saved: landed, values: saved, only, moves: since })
                 : keepLater({ fields, mine, latest: values, saved, moves: since });
-            version = landed.version as Conflict['version'] | undefined;
+            version = landed.$version;
             recordConflicts = [];
             startFrom(saved, kept);
             emit();
@@ -699,7 +700,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const open = resource.form.locked ? [] : fields.filter((field) => !isLocked(field, 'edit'));
         const later = keepLater({ fields: open, mine, latest: values, saved, moves: since });
         if (sameValues(later, saved)) return undefined;
-        return passDraft(formDraftKey(resource.slug, recordKey(resource, record)), fields, later, record.version);
+        return passDraft(formDraftKey(resource.slug, recordKey(resource, record)), fields, later, record.$version);
     };
 
     // A form in no modal gives up the question as it leaves the page.
@@ -741,11 +742,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         saving = sent;
         const all = button ? savedWith(button) : resolved().values;
         const chosen = only ? Object.fromEntries(Object.entries(all).filter(([name]) => only.includes(name))) : all;
-        const submitted = version === undefined ? chosen : { ...chosen, version };
         defaultsSet = false;
         let endPass: ((hasShown: boolean) => void) | undefined;
         const callbacks: VisitOptions = {
             ...visit,
+            headers: { ...visit?.headers, ...ifMatch(version) },
             onBeforeUpdate: (page) => {
                 endPass = passLater(page, mine, sent);
                 return visit?.onBeforeUpdate?.(page);
@@ -796,7 +797,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 return visit?.onFinish?.(active);
             },
         };
-        router[method](url, (wrap ? wrap(submitted) : submitted) as RequestPayload, callbacks);
+        router[method](url, (wrap ? wrap(chosen) : chosen) as RequestPayload, callbacks);
     };
 
     const precognition = (): Validator => {
@@ -893,7 +894,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     // The server may have run a save whose answer was lost, and only an edit's version tells it from its repeat.
     const resume = () => {
-        const isRepeatable = options.operation === 'edit' && (version ?? null) !== null;
+        const isRepeatable = options.operation === 'edit' && version !== undefined;
         if (failedSave === 'offline' || (failedSave === 'unreachable' && isRepeatable)) retry();
     };
 
@@ -989,7 +990,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
-    const mergeRecord = (record: Record<string, unknown>, snapshot: FormValues) => {
+    const mergeRecord = (record: ResourceRecord, snapshot: FormValues) => {
         if (!options.endpoint || options.operation !== 'edit') return;
         const merge = mergeSaved({
             fields: fieldsOf(),
@@ -998,7 +999,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             latest: values,
             theirs: record,
         });
-        const next = record.version as Conflict['version'] | undefined;
+        const next = record.$version;
         if (merge.conflicts.length === 0) {
             version = next;
         } else {

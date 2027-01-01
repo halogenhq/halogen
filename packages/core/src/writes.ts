@@ -10,7 +10,7 @@ import {
     type VisitOptions,
     type PageProps,
 } from '@inertiajs/core';
-import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
+import type { ErrorResponse, Flash, RecordVersion, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import { RECORD_PROPS } from './record-props';
@@ -352,10 +352,18 @@ export function failed(page: Page): boolean {
     return (page.flash as Flash | undefined)?.toasts?.some((toast) => toast.status === 'danger') ?? false;
 }
 
+// Names the version of the record at a write's URL, or none for a resource that checks no versions.
+/** @internal */
+export function ifMatch(version: RecordVersion | undefined): Record<string, string> {
+    return version === undefined ? {} : { 'If-Match': version };
+}
+
 /** @internal */
 export type RecordWrite = {
     method: 'patch' | 'post';
     url: string;
+    // That of the record at `url`, read as `data` is.
+    version?: () => RecordVersion | undefined;
     // Read as the write starts, once the visits before it end.
     data: () => Record<string, string | string[] | number | null>;
     // The page's props with the write made, which go back when the server refuses it.

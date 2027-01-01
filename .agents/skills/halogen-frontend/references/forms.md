@@ -50,6 +50,7 @@ The session owns both timers. A renderer passes `draftKey` and `autosave`, and d
 
 - **What is sent** is `submitted`: never a locked or disabled field, nor one that a condition hides unless it has `dehydratedWhenHidden`. A field whose conditions never settle is left out and shows an error.
 - **What the user types while a save runs** stays, unsaved, over the record as saved (`keepLater`), after a save of the user's own and an autosave alike. An item of a list merges field by field (`withSavedItems`), so that a password in it starts blank again.
+- **The record's version** is `record.$version`. An edit sends it in `If-Match` as it came (`ifMatch`), never in the body, so a field may have any name.
 - **A conflict** is the server's answer to a stale version (D24). The session merges, saves again when no field conflicts, and leaves the rest to the user's choice.
 - **Precognition** validates over the save's own endpoint with its `wrap`, for a wizard's step and as the user leaves a field.
 - **A save that failed** leaves its reason in `failure`: `offline`, `unreachable` or `refused`. `retry` sends the same save again with the latest values, as the user asks. `resume` does it as the browser is back online, for a save that never left (`offline`) or an edit whose version the server checks: an `unreachable` create may have been saved.

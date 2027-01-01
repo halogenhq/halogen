@@ -235,6 +235,7 @@ export {
     trackVisits,
     withRecordOrder,
     failed,
+    ifMatch,
     isVisitingConfirmation,
     type RecordWrite,
 } from './writes';
