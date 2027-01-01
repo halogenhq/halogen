@@ -1,0 +1,3 @@
+kind: Changed
+body: "A notification's button refuses an action that requires a version when your code builds it, since it names none."
+time: 2027-01-01T14:17:00+07:00

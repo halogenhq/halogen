@@ -218,6 +218,7 @@ func TestAnEntryOfAnEarlierReleaseShowsAndRestoresNoPassword(t *testing.T) {
 	if len(preview.Changes) != 1 || preview.Changes[0].Field != "title" {
 		t.Errorf("the restore offers %s", encoded(t, preview))
 	}
+	browser = browser.WithHeader("If-Match", string(*preview.Version))
 	browser.PostJSON(restore, map[string]any{"fields": []string{"keywords", "speakers"}}).AssertInvalid("keywords", "speakers")
 	browser.PostJSON(restore, map[string]any{"fields": []string{"title"}}).AssertFound()
 

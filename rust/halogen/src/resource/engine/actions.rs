@@ -378,7 +378,8 @@ async fn run_locked(
     transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         authorize(engine, run, trace, &record).await?;
-        if run.requires_version() || version.is_compared() {
+        // Validating isn't running, so a save since the page opened is no conflict yet.
+        if !input.is_check() && (run.requires_version() || version.is_compared()) {
             let current = engine.edit_form().version_beside(&record, version).await?;
             run.check_version(version, current.as_ref()).await?;
         }

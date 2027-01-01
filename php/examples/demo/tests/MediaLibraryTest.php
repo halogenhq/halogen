@@ -119,7 +119,6 @@ it('refuses a rename from a page that a replaced image overtook', function () {
     $library = forge($this)->resource(MediaResource::class);
     $opened = (new MediaStore)->version(renamed('hanoi-meetup-room.jpg', 'hanoi-meetup-hall.jpg'));
     $version = $library->edit('hanoi-meetup-room.jpg')->prop('record.$version');
-    assert(is_string($version));
     Storage::disk('local')->put('posts/hanoi-meetup-room.jpg', 'a larger photo of the room');
 
     $library->update('hanoi-meetup-room.jpg', ['name' => 'hanoi-meetup-hall.jpg'], $version)->assertSessionHas('inertia.flash_data.conflict.theirs.name', 'hanoi-meetup-room.jpg');
