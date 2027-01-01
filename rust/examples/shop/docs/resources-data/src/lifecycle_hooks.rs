@@ -147,6 +147,97 @@ pub mod change_forms_values_theyre {
     //#endregion resources/lifecycle-hooks/3
 }
 
+pub mod check_other_records {
+    //#region resources/lifecycle-hooks/overlap
+    use halogen::form::{DateTimePicker, Form, FormData, Select, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use laravel::validation::InvalidInput;
+
+    use crate::models::{Category, Product, ProductPolicy, User};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name,
+        database_transactions = true
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        async fn mutate_before_create(
+            data: &mut FormData<Product>,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            check_sale(data, None).await
+        }
+
+        async fn mutate_before_save(
+            data: &mut FormData<Product>,
+            product: &Product,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            check_sale(data, Some(product)).await
+        }
+
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((
+                TextInput::new(Product::name).required().max_length(255),
+                Select::relationship(Product::category_id, Category::name).required(),
+                DateTimePicker::new(Product::sale_starts_at),
+                DateTimePicker::new(Product::sale_ends_at),
+            ))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name).sortable().searchable()])
+        }
+    }
+
+    /// Refuses a sale while another product of the category is on sale.
+    async fn check_sale(
+        data: &FormData<Product>,
+        product: Option<&Product>,
+    ) -> laravel::Result<()> {
+        // A move on a calendar sends the dates alone. The product has the rest.
+        let category = data
+            .get(Product::category_id)
+            .or(product.map(|product| product.category_id));
+        let starts_at = data
+            .get(Product::sale_starts_at)
+            .unwrap_or(product.and_then(|product| product.sale_starts_at));
+        let ends_at = data
+            .get(Product::sale_ends_at)
+            .unwrap_or(product.and_then(|product| product.sale_ends_at));
+        let (Some(category), Some(starts_at), Some(ends_at)) =
+            (category, starts_at, ends_at)
+        else {
+            return Ok(());
+        };
+
+        // Another sale of the category waits here until this one is saved.
+        Category::query()
+            .filter(Category::id.eq(category))
+            .lock_for_update()
+            .first()
+            .await?;
+        let other = Product::query()
+            .filter(Product::category_id.eq(category))
+            .filter(Product::id.ne(product.map_or(0, |product| product.id)))
+            .filter(Product::sale_starts_at.lt(ends_at))
+            .filter(Product::sale_ends_at.gt(starts_at))
+            .lock_for_update()
+            .first()
+            .await?;
+        if let Some(other) = other {
+            return Err(InvalidInput::new()
+                .with("sale_starts_at", format!("{} is on sale then.", other.name))
+                .into());
+        }
+        Ok(())
+    }
+    //#endregion resources/lifecycle-hooks/overlap
+}
+
 pub mod change_form_shows {
     //#region resources/lifecycle-hooks/4
     use halogen::form::{DateTimePicker, Form, FormData, TextInput};

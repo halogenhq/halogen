@@ -3,10 +3,12 @@ package samples
 import (
 	"strconv"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -17,6 +19,7 @@ import (
 	"shop/database/factories"
 	hooks "shop/docs/resources/lifecycle-hooks/admin"
 	filled "shop/docs/resources/lifecycle-hooks/filled"
+	overlap "shop/docs/resources/lifecycle-hooks/overlap"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"
@@ -45,6 +48,38 @@ func TestTheHooksKeepACustomerAndDateAShipment(t *testing.T) {
 	if shipped := client.Find[models.Order](pending.ID); shipped.ShippedAt == nil {
 		t.Error("a shipment without a time isn't dated")
 	}
+}
+
+func TestACategoryHasOneSaleAtATime(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+			DatabaseTransactions().
+			Resources(admin.Orders(), admin.Customers(), admin.OrderItems(), overlap.Products(), admin.Categories(), admin.Tags())
+		options.Packages = []laravel.Package{panel}
+	}))
+	manager := client.Create(factories.User)
+	browser := client.ActingAs(&manager).Client.WithoutRedirects()
+	noon := time.Date(2026, time.November, 10, 12, 0, 0, 0, time.UTC)
+	kettle := client.Create(factories.Product, func(p *models.Product) {
+		p.Name, p.SaleStartsAt, p.SaleEndsAt = "Kettle", new(noon), new(noon.Add(48*time.Hour))
+	})
+	toaster := client.Create(factories.Product, func(p *models.Product) { p.CategoryID = kettle.CategoryID })
+	sell := func(product models.Product, category int64, startsAt time.Time) *webtest.Response {
+		t.Helper()
+		return halogentest.ResourceAt("/admin/products").Update(t, browser, product.Slug, map[string]any{
+			"name": product.Name, "category_id": category, "sale_starts_at": startsAt, "sale_ends_at": startsAt.Add(24 * time.Hour),
+		})
+	}
+
+	sell(toaster, kettle.CategoryID, noon.Add(24*time.Hour)).AssertUnprocessable().AssertInvalidMessage("sale_starts_at", "Kettle is on sale then.")
+	if stored := client.Find[models.Product](toaster.ID); stored.SaleStartsAt != nil {
+		t.Errorf("the refused sale starts at %v", stored.SaleStartsAt)
+	}
+
+	// After the other sale, in another category, and the sale's own new dates.
+	sell(toaster, kettle.CategoryID, noon.Add(48*time.Hour)).AssertValid()
+	sell(kettle, kettle.CategoryID, noon.Add(12*time.Hour)).AssertValid()
+	sell(toaster, client.Create(factories.Category).ID, noon).AssertValid()
 }
 
 func TestAnOrderThatLeftWithoutATimeShowsItsPlacement(t *testing.T) {

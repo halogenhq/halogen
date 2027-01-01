@@ -103,8 +103,11 @@ A move saves the dates like an [editable column](editable-columns.md#saving-a-ch
 - the rules of those fields check the dates
 - the end can't come before the start
 - the user needs the :rust[`update`]:go[`Update`]:php[`update`] ability for the record
+- the user may see both dates
 
 If the server refuses the move, the record goes back and the user reads why.
+
+To refuse a move onto days that another record takes, [compare it with the other records](../resources/lifecycle-hooks.md#comparing-with-other-records).
 
 ### Keeping records in place
 
