@@ -47,6 +47,7 @@ final readonly class Panel extends WireObject
         public Map|Absent $icons = Absent::Property,
         public int|Absent $idleTimeout = Absent::Property,
         public array|Absent $locales = Absent::Property,
+        public int|Absent $loginSecondsLeft = Absent::Property,
         public string|Absent $loginUrl = Absent::Property,
         public Width|Absent $maxContentWidth = Absent::Property,
         public array|Absent $navigation = Absent::Property,

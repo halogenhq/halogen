@@ -50,9 +50,9 @@ func RequirePasswordConfirmation(ctx context.Context) error {
 // Within the panel's PasswordConfirmation window, the login stands for a
 // confirmation when the panel forces the user to set up their first second
 // factor, and for a user who has neither a password nor a second factor to
-// confirm with. A panel with an IdleTimeout counts from it, and refuses a
-// login without one.
+// confirm with. A panel with an IdleTimeout or a LoginLifetime counts from
+// it, and refuses a login without one.
 func RecordLogin(r *web.Request, user auth.Authenticatable) {
-	r.Session().Forget(accountsession.IdleLogoutKey)
+	accountsession.ForgetEnd(r.Session())
 	accountsession.PutConfirmed(r.Session(), accountsession.LoggedInKey, user, date.Now(r))
 }
