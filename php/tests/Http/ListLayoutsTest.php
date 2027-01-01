@@ -309,7 +309,9 @@ it('keeps a run on every match to the records of the layout', function () {
 
     postJson('/workshop/repairs/bulk-actions/delete?layout=board', ['all' => true])->assertRedirect();
     expect(Repair::query()->pluck('id')->all())->toBe([$done->id]);
-    postJson('/workshop/repairs/bulk-actions/delete?layout=calendar', ['all' => true]);
+    foreach (['layout=calendar', 'calendar=decade', 'planner=year', 'date=2031-02-30'] as $unread) {
+        postJson("/workshop/repairs/bulk-actions/delete?{$unread}", ['all' => true]);
+    }
     expect(Repair::query()->count())->toBe(1);
 });
 

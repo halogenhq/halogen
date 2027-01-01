@@ -1,505 +1,505 @@
 {
-  "$schema": "../case.schema.json",
-  "description": "The meetups' planner has a row for the meetups without a venue, and one for each venue, by name. It reads the records of the month, the week or the day around its date, in the panel's time zone, and takes the list's search. A moderator moves a meetup to another evening and another venue in one request, through the route of the start's column with its new end and its new row beside the value, and takes it out of its venue with a row of null. A venue that the form doesn't offer is invalid, and a writer may not move a meetup.",
-  "persona": "moderator",
-  "steps": [
-    {
-      "request": {
-        "method": "PATCH",
-        "path": "/admin/forge/meetups/6/columns/starts_at",
-        "headers": {
-          "if-match": "*"
-        },
-        "json": {
-          "value": "2031-03-04T17:30:00Z",
-          "end": "2031-03-04T19:00:00Z",
-          "row": "2"
-        }
-      },
-      "response": {
-        "status": 302
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/meetups",
-        "query": {
-          "layout": "planner",
-          "date": "2031-03-15"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "resource": {
-            "table": {
-              "planner": {
-                "start": "starts_at",
-                "end": "ends_at",
-                "row": "venue_id",
-                "title": "title",
-                "color": "custom:chlorine",
-                "defaultView": "month"
-              },
-              "$etc": true
+    "$schema": "../case.schema.json",
+    "description": "The meetups' planner has a row for the meetups without a venue, and one for each venue, by name. It reads the records of the month, the week or the day around its date, in the panel's time zone, and takes the list's search. A moderator moves a meetup to another evening and another venue in one request, through the route of the start's column with its new end and its new row beside the value, and takes it out of its venue with a row of null. A venue that the form doesn't offer is invalid, and a writer may not move a meetup.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/starts_at",
+                "headers": {
+                    "if-match": "*"
+                },
+                "json": {
+                    "value": "2031-03-04T17:30:00Z",
+                    "end": "2031-03-04T19:00:00Z",
+                    "row": "2"
+                }
             },
-            "$etc": true
-          },
-          "plannerRows": [
-            {
-              "value": null
-            },
-            {
-              "value": "3",
-              "label": "Han River Studio"
-            },
-            {
-              "value": "4",
-              "label": "Marina Commons"
-            },
-            {
-              "value": "2",
-              "label": "Saigon Assembly Hall"
-            },
-            {
-              "value": "1",
-              "label": "The Forge Loft"
+            "response": {
+                "status": 302
             }
-          ],
-          "records": {
-            "data": [
-              {
-                "id": 6,
-                "venue_id": 2,
-                "starts_at": "2031-03-04T17:30:00Z",
-                "ends_at": "2031-03-04T19:00:00Z",
-                "$etc": true
-              }
-            ],
-            "total": 1,
-            "$etc": true
-          },
-          "query": {
-            "layout": "planner",
-            "planner": "month",
-            "date": "2031-03-15",
-            "page": null,
-            "$etc": true
-          },
-          "$etc": true
         },
-        "php": {
-          "replace": {
-            "/props/records/data/0/starts_at": "2031-03-04T17:30:00.000000Z",
-            "/props/records/data/0/ends_at": "2031-03-04T19:00:00.000000Z"
-          },
-          "note": "Laravel PHP writes a moment with its microseconds."
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/meetups",
-        "query": {
-          "layout": "planner",
-          "planner": "week",
-          "date": "2031-03-10"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "plannerRows": [
-            {
-              "value": null
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "planner",
+                    "date": "2031-03-15"
+                }
             },
-            {
-              "value": "3",
-              "label": "Han River Studio"
-            },
-            {
-              "value": "4",
-              "label": "Marina Commons"
-            },
-            {
-              "value": "2",
-              "label": "Saigon Assembly Hall"
-            },
-            {
-              "value": "1",
-              "label": "The Forge Loft"
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "planner": {
+                                "start": "starts_at",
+                                "end": "ends_at",
+                                "row": "venue_id",
+                                "title": "title",
+                                "color": "custom:chlorine",
+                                "defaultView": "month"
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "plannerRows": [
+                        {
+                            "value": null
+                        },
+                        {
+                            "value": "3",
+                            "label": "Han River Studio"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Marina Commons"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Saigon Assembly Hall"
+                        },
+                        {
+                            "value": "1",
+                            "label": "The Forge Loft"
+                        }
+                    ],
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "venue_id": 2,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T19:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "planner",
+                        "planner": "month",
+                        "date": "2031-03-15",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/props/records/data/0/starts_at": "2031-03-04T17:30:00.000000Z",
+                        "/props/records/data/0/ends_at": "2031-03-04T19:00:00.000000Z"
+                    },
+                    "note": "Laravel PHP writes a moment with its microseconds."
+                }
             }
-          ],
-          "records": {
-            "data": [
-              {
-                "id": 6,
-                "venue_id": 2,
-                "starts_at": "2031-03-04T17:30:00Z",
-                "ends_at": "2031-03-04T19:00:00Z",
-                "$etc": true
-              }
-            ],
-            "total": 1,
-            "$etc": true
-          },
-          "query": {
-            "layout": "planner",
-            "planner": "week",
-            "date": "2031-03-10",
-            "page": null,
-            "$etc": true
-          },
-          "$etc": true
         },
-        "php": {
-          "replace": {
-            "/props/records/data/0/starts_at": "2031-03-04T17:30:00.000000Z",
-            "/props/records/data/0/ends_at": "2031-03-04T19:00:00.000000Z"
-          },
-          "note": "Laravel PHP writes a moment with its microseconds."
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/meetups",
-        "query": {
-          "layout": "planner",
-          "planner": "day",
-          "date": "2031-03-05"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "plannerRows": [
-            {
-              "value": null
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "planner",
+                    "planner": "week",
+                    "date": "2031-03-10"
+                }
             },
-            {
-              "value": "3",
-              "label": "Han River Studio"
-            },
-            {
-              "value": "4",
-              "label": "Marina Commons"
-            },
-            {
-              "value": "2",
-              "label": "Saigon Assembly Hall"
-            },
-            {
-              "value": "1",
-              "label": "The Forge Loft"
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "plannerRows": [
+                        {
+                            "value": null
+                        },
+                        {
+                            "value": "3",
+                            "label": "Han River Studio"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Marina Commons"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Saigon Assembly Hall"
+                        },
+                        {
+                            "value": "1",
+                            "label": "The Forge Loft"
+                        }
+                    ],
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "venue_id": 2,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T19:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "planner",
+                        "planner": "week",
+                        "date": "2031-03-10",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/props/records/data/0/starts_at": "2031-03-04T17:30:00.000000Z",
+                        "/props/records/data/0/ends_at": "2031-03-04T19:00:00.000000Z"
+                    },
+                    "note": "Laravel PHP writes a moment with its microseconds."
+                }
             }
-          ],
-          "records": {
-            "data": [
-              {
-                "id": 6,
-                "venue_id": 2,
-                "starts_at": "2031-03-04T17:30:00Z",
-                "ends_at": "2031-03-04T19:00:00Z",
-                "$etc": true
-              }
-            ],
-            "total": 1,
-            "$etc": true
-          },
-          "query": {
-            "layout": "planner",
-            "planner": "day",
-            "date": "2031-03-05",
-            "page": null,
-            "$etc": true
-          },
-          "$etc": true
         },
-        "php": {
-          "replace": {
-            "/props/records/data/0/starts_at": "2031-03-04T17:30:00.000000Z",
-            "/props/records/data/0/ends_at": "2031-03-04T19:00:00.000000Z"
-          },
-          "note": "Laravel PHP writes a moment with its microseconds."
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/meetups",
-        "query": {
-          "layout": "planner",
-          "planner": "day",
-          "date": "2031-03-04"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "plannerRows": [
-            {
-              "value": null
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "planner",
+                    "planner": "day",
+                    "date": "2031-03-05"
+                }
             },
-            {
-              "value": "3",
-              "label": "Han River Studio"
-            },
-            {
-              "value": "4",
-              "label": "Marina Commons"
-            },
-            {
-              "value": "2",
-              "label": "Saigon Assembly Hall"
-            },
-            {
-              "value": "1",
-              "label": "The Forge Loft"
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "plannerRows": [
+                        {
+                            "value": null
+                        },
+                        {
+                            "value": "3",
+                            "label": "Han River Studio"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Marina Commons"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Saigon Assembly Hall"
+                        },
+                        {
+                            "value": "1",
+                            "label": "The Forge Loft"
+                        }
+                    ],
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "venue_id": 2,
+                                "starts_at": "2031-03-04T17:30:00Z",
+                                "ends_at": "2031-03-04T19:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "planner",
+                        "planner": "day",
+                        "date": "2031-03-05",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/props/records/data/0/starts_at": "2031-03-04T17:30:00.000000Z",
+                        "/props/records/data/0/ends_at": "2031-03-04T19:00:00.000000Z"
+                    },
+                    "note": "Laravel PHP writes a moment with its microseconds."
+                }
             }
-          ],
-          "records": {
-            "data": [],
-            "total": 0,
-            "$etc": true
-          },
-          "query": {
-            "layout": "planner",
-            "planner": "day",
-            "date": "2031-03-04",
-            "page": null,
-            "$etc": true
-          },
-          "$etc": true
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/meetups",
-        "query": {
-          "layout": "planner",
-          "planner": "month",
-          "date": "2031-04-01"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "plannerRows": [
-            {
-              "value": null
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "planner",
+                    "planner": "day",
+                    "date": "2031-03-04"
+                }
             },
-            {
-              "value": "3",
-              "label": "Han River Studio"
-            },
-            {
-              "value": "4",
-              "label": "Marina Commons"
-            },
-            {
-              "value": "2",
-              "label": "Saigon Assembly Hall"
-            },
-            {
-              "value": "1",
-              "label": "The Forge Loft"
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "plannerRows": [
+                        {
+                            "value": null
+                        },
+                        {
+                            "value": "3",
+                            "label": "Han River Studio"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Marina Commons"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Saigon Assembly Hall"
+                        },
+                        {
+                            "value": "1",
+                            "label": "The Forge Loft"
+                        }
+                    ],
+                    "records": {
+                        "data": [],
+                        "total": 0,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "planner",
+                        "planner": "day",
+                        "date": "2031-03-04",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
-          ],
-          "records": {
-            "data": [],
-            "total": 0,
-            "$etc": true
-          },
-          "query": {
-            "layout": "planner",
-            "planner": "month",
-            "date": "2031-04-01",
-            "page": null,
-            "$etc": true
-          },
-          "$etc": true
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/meetups",
-        "query": {
-          "layout": "planner",
-          "planner": "day",
-          "date": "2031-03-05",
-          "search": "social"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "plannerRows": [
-            {
-              "value": null
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "planner",
+                    "planner": "month",
+                    "date": "2031-04-01"
+                }
             },
-            {
-              "value": "3",
-              "label": "Han River Studio"
-            },
-            {
-              "value": "4",
-              "label": "Marina Commons"
-            },
-            {
-              "value": "2",
-              "label": "Saigon Assembly Hall"
-            },
-            {
-              "value": "1",
-              "label": "The Forge Loft"
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "plannerRows": [
+                        {
+                            "value": null
+                        },
+                        {
+                            "value": "3",
+                            "label": "Han River Studio"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Marina Commons"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Saigon Assembly Hall"
+                        },
+                        {
+                            "value": "1",
+                            "label": "The Forge Loft"
+                        }
+                    ],
+                    "records": {
+                        "data": [],
+                        "total": 0,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "planner",
+                        "planner": "month",
+                        "date": "2031-04-01",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
-          ],
-          "records": {
-            "data": [],
-            "total": 0,
-            "$etc": true
-          },
-          "query": {
-            "layout": "planner",
-            "planner": "day",
-            "date": "2031-03-05",
-            "page": null,
-            "$etc": true
-          },
-          "$etc": true
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "PATCH",
-        "path": "/admin/forge/meetups/6/columns/starts_at",
-        "headers": {
-          "if-match": "*"
         },
-        "json": {
-          "value": "2031-03-06T17:30:00Z",
-          "end": "2031-03-06T19:00:00Z",
-          "row": "999"
-        },
-        "inertia": false
-      },
-      "response": {
-        "status": 422
-      }
-    },
-    {
-      "request": {
-        "method": "PATCH",
-        "path": "/admin/forge/meetups/6/columns/starts_at",
-        "persona": "author",
-        "json": {
-          "value": "2031-03-06T17:30:00Z",
-          "end": "2031-03-06T19:00:00Z",
-          "row": "1"
-        }
-      },
-      "response": {
-        "status": 403
-      }
-    },
-    {
-      "request": {
-        "method": "PATCH",
-        "path": "/admin/forge/meetups/6/columns/starts_at",
-        "headers": {
-          "if-match": "*"
-        },
-        "json": {
-          "value": "2031-03-06T17:30:00Z",
-          "end": "2031-03-06T19:00:00Z",
-          "row": null
-        }
-      },
-      "response": {
-        "status": 302
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/meetups",
-        "query": {
-          "layout": "planner",
-          "planner": "day",
-          "date": "2031-03-07"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "plannerRows": [
-            {
-              "value": null
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "planner",
+                    "planner": "day",
+                    "date": "2031-03-05",
+                    "search": "social"
+                }
             },
-            {
-              "value": "3",
-              "label": "Han River Studio"
-            },
-            {
-              "value": "4",
-              "label": "Marina Commons"
-            },
-            {
-              "value": "2",
-              "label": "Saigon Assembly Hall"
-            },
-            {
-              "value": "1",
-              "label": "The Forge Loft"
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "plannerRows": [
+                        {
+                            "value": null
+                        },
+                        {
+                            "value": "3",
+                            "label": "Han River Studio"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Marina Commons"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Saigon Assembly Hall"
+                        },
+                        {
+                            "value": "1",
+                            "label": "The Forge Loft"
+                        }
+                    ],
+                    "records": {
+                        "data": [],
+                        "total": 0,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "planner",
+                        "planner": "day",
+                        "date": "2031-03-05",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
-          ],
-          "records": {
-            "data": [
-              {
-                "id": 6,
-                "venue_id": null,
-                "starts_at": "2031-03-06T17:30:00Z",
-                "ends_at": "2031-03-06T19:00:00Z",
-                "$etc": true
-              }
-            ],
-            "total": 1,
-            "$etc": true
-          },
-          "query": {
-            "layout": "planner",
-            "planner": "day",
-            "date": "2031-03-07",
-            "page": null,
-            "$etc": true
-          },
-          "$etc": true
         },
-        "php": {
-          "replace": {
-            "/props/records/data/0/starts_at": "2031-03-06T17:30:00.000000Z",
-            "/props/records/data/0/ends_at": "2031-03-06T19:00:00.000000Z"
-          },
-          "note": "Laravel PHP writes a moment with its microseconds."
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/starts_at",
+                "headers": {
+                    "if-match": "*"
+                },
+                "json": {
+                    "value": "2031-03-06T17:30:00Z",
+                    "end": "2031-03-06T19:00:00Z",
+                    "row": "999"
+                },
+                "inertia": false
+            },
+            "response": {
+                "status": 422
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/starts_at",
+                "persona": "author",
+                "json": {
+                    "value": "2031-03-06T17:30:00Z",
+                    "end": "2031-03-06T19:00:00Z",
+                    "row": "1"
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/columns/starts_at",
+                "headers": {
+                    "if-match": "*"
+                },
+                "json": {
+                    "value": "2031-03-06T17:30:00Z",
+                    "end": "2031-03-06T19:00:00Z",
+                    "row": null
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": {
+                    "layout": "planner",
+                    "planner": "day",
+                    "date": "2031-03-07"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "plannerRows": [
+                        {
+                            "value": null
+                        },
+                        {
+                            "value": "3",
+                            "label": "Han River Studio"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Marina Commons"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Saigon Assembly Hall"
+                        },
+                        {
+                            "value": "1",
+                            "label": "The Forge Loft"
+                        }
+                    ],
+                    "records": {
+                        "data": [
+                            {
+                                "id": 6,
+                                "venue_id": null,
+                                "starts_at": "2031-03-06T17:30:00Z",
+                                "ends_at": "2031-03-06T19:00:00Z",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "query": {
+                        "layout": "planner",
+                        "planner": "day",
+                        "date": "2031-03-07",
+                        "page": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": {
+                        "/props/records/data/0/starts_at": "2031-03-06T17:30:00.000000Z",
+                        "/props/records/data/0/ends_at": "2031-03-06T19:00:00.000000Z"
+                    },
+                    "note": "Laravel PHP writes a moment with its microseconds."
+                }
+            }
         }
-      }
-    }
-  ]
+    ]
 }
