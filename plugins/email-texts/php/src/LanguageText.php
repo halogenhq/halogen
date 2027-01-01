@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property TextState $state
  * @property Carbon|null $updated_at When the team last changed the text, null for the default.
  * @property class-string<Mailable&HasEmailText> $email
+ * @property string $version That of the team's text, 0 for the default.
  * @property string|null $notice Why the text isn't sent.
  * @property string $default_subject
  * @property string $default_body

@@ -34,11 +34,11 @@ func TestAReaderAddedByTheTeamIsLowercasedAndAskedToConfirm(t *testing.T) {
 	emails := mailtest.New(client)
 	ctx := client.Context()
 	// The admin reads the panel in English.
-	admin := tests.As(t, client, models.RoleAdmin)
+	owner := tests.As(t, client, models.RoleAdmin)
 
 	// The team adds one reader after another, so the create returns to the
 	// list, with the reader's address and a link to their record.
-	list := admin.From("/admin/forge/subscribers/create").
+	list := owner.From("/admin/forge/subscribers/create").
 		PostJSON("/admin/forge/subscribers", map[string]any{"email": "  Mai.Pham@Example.com ", "first_name": "Mai"}).
 		AssertRedirect("/admin/forge/subscribers").
 		AssertInertia("Halogen/Resources/Index")
@@ -80,7 +80,7 @@ func TestAReaderAddedByTheTeamIsLowercasedAndAskedToConfirm(t *testing.T) {
 	}
 
 	// "Create and add another" stays on the create page.
-	admin.WithoutRedirects().
+	owner.WithoutRedirects().
 		PostJSON("/admin/forge/subscribers?_another=1", map[string]any{"email": "an.nguyen@example.com", "first_name": "An"}).
 		AssertRedirect("/admin/forge/subscribers/create")
 

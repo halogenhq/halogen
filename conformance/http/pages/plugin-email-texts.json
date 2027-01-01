@@ -13,14 +13,14 @@
                         "data": [
                             {
                                 "locale": "en",
-                                "language": "English",
+                                "language": "Tiếng Anh",
                                 "subject": "Confirm your subscription to {{ publication }}",
                                 "state": "default",
                                 "$etc": true
                             },
                             {
                                 "locale": "vi",
-                                "language": "Vietnamese",
+                                "language": "Tiếng Việt",
                                 "subject": "Xác nhận đăng ký bản tin {{ publication }}",
                                 "state": "default",
                                 "$etc": true

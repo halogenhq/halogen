@@ -575,8 +575,13 @@ async fn each_tenant_has_texts_of_its_own_over_the_applications(app: Application
         .await
         .assert_ok()
         .assert_halogen()
-        .equals("record.subject", "Everyone's")
         .equals("record.state", "default");
+    app.get(format!("{url}/edit"))
+        .acting_as(&ADA)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.subject", "Everyone's");
     save(&app, url, "*", "The Forge's", &body("The Forge's"))
         .await
         .assert_redirect();

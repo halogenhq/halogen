@@ -437,7 +437,8 @@ func TestEachTenantHasTextsOfItsOwnOverTheApplications(t *testing.T) {
 	}
 	a.leave("en", "Everyone's", body("Everyone's"))
 	url := "/admin/forge/email-texts/order-shipped/en"
-	a.ActingAs(&ada).Get(url).AssertOK().AssertProp("record.subject", "Everyone's").AssertProp("record.state", "default")
+	a.ActingAs(&ada).Get(url).AssertOK().AssertProp("record.state", "default")
+	a.ActingAs(&ada).Get(url+"/edit").AssertOK().AssertProp("record.subject", "Everyone's")
 	a.save(url, "*", "The Forge's", body("The Forge's")).AssertFound()
 
 	a.assertSubject(orderShipped{team: 1}, "en", "The Forge's")
