@@ -448,10 +448,13 @@ The value that `Info` returns also has `HasTenancy`, and finds a resource by its
 |---|---|
 | `id` | The ID of the panel. |
 | `path` | Its path, without slashes around it. |
+| `domain` | The host it answers on, or `null` if it answers on every host. |
 | `guard` | The guard its users log in with. |
 | `tenant` | The model of its tenants, or `null`. |
 | `resources` | The classes of its resources, with those of its plugins. |
 | `pages` | The classes of its pages. |
+| `locale` | The language it starts in. |
+| `locales` | The languages it has texts for. |
 
 To check that a panel starts, use `assertPanelBoots` [in a test](../testing/index.md#starting-the-panel).
 :::

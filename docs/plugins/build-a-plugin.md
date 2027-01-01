@@ -425,17 +425,17 @@ The :rust[`AnyPanel`]:go[`PanelInfo`]:php[`PanelInfo`] value describes the finis
 
 | To read | Rust | Go | PHP |
 |---|---|---|---|
-| Its name and address | `id`, `path`, `domain` | `ID`, `Path`, `Domain`, `BrandName` | `id`, `path` |
+| Its name and address | `id`, `path`, `domain` | `ID`, `Path`, `Domain`, `BrandName` | `id`, `path`, `domain` |
 | What draws it | `renderer` | `Renderer` | |
 | Who logs in | | | `guard` |
-| Its languages | `locale`, `locales` | `Locale`, `Locales` | |
+| Its languages | `locale`, `locales` | `Locale`, `Locales` | `locale`, `locales` |
 | Its tenants | `has_tenancy`, `tenant_model` | `HasTenancy`, `TenantModel` | `tenant` |
 | Its resources | `resources`, `has_resource` | `Resources`, `HasResource` | `resources` |
 | Its pages | | | `pages` |
 | Its plugins | `plugin_ids`, `has_plugin` | `Plugins`, `HasPlugin` | |
 
 :::php
-`tenant` is the class of the tenant's model, or `null`. `resources` and `pages` are lists of classes.
+`domain` is `null` for a panel that answers on every host. `tenant` is the class of the tenant's model, or `null`. `resources` and `pages` are lists of classes.
 :::
 
 :::go

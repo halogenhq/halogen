@@ -7,6 +7,7 @@ use Halogen\Http\AssetModules;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
 use Halogen\Panel;
+use Halogen\PanelInfo;
 use Halogen\Schema\RenderHook;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Models\Post;
@@ -110,6 +111,14 @@ it("runs the application's routes on the panel's own stack", function () {
 
 it('tells the application of the panel once it boots', function () {
     expect(config('studio.annex'))->toBe(['annex', [StoryResource::class], true]);
+});
+
+it('tells a plugin the address and the languages of its panel', function () {
+    $info = fn (Panel $panel): PanelInfo => $panel->renderer(PlainRenderer::class)->accessFor('open-admin')->definition()->info();
+
+    expect($info(Panel::make('press')->domain('press.example')->locale('pt_BR')))
+        ->toMatchObject(['domain' => 'press.example', 'locale' => 'pt_BR', 'locales' => ['en', 'vi', 'pt-BR']])
+        ->and($info(Panel::make('press')))->toMatchObject(['domain' => null, 'locale' => 'en', 'locales' => ['en', 'vi']]);
 });
 
 it('reports a component that the panel can\'t render', function () {
