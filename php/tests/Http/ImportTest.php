@@ -234,7 +234,8 @@ it('reads the pairs that an export wrote, and never as a list', function () {
     });
     import("Reference,Email,Tags\nF-1,a@example.com,\"{\"\"Color\"\":\"\"Red, blue\"\",\"\"Size\"\":\"\"M\"\"}\"\nF-2,b@example.com,\"Color, Size\"");
 
-    expect(Order::query()->pluck('tags', 'reference')->all())->toBe(['F-1' => ['Color' => 'Red, blue', 'Size' => 'M']])
+    // MySQL stores the keys of a JSON object in an order of its own.
+    expect(Order::query()->pluck('tags', 'reference')->all())->toEqual(['F-1' => ['Color' => 'Red, blue', 'Size' => 'M']])
         ->and(array_column(failed($editor), 0))->toBe(['Reference', 'F-2']);
 });
 
