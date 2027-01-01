@@ -96,7 +96,8 @@ func (c *Calendar) Without(out func(name string) bool) *Calendar {
 		return nil
 	case c.End != "" && out(c.End):
 		shown := *c
-		shown.End = ""
+		// Without the end that it doesn't show, a move would leave it where it was.
+		shown.End, shown.Editable = "", nil
 		return &shown
 	}
 
@@ -110,7 +111,7 @@ func ShownCalendar(declared *schema.Calendar, out func(name string) bool) *schem
 	}
 	shown := *declared
 	if shown.End != "" && out(shown.End) {
-		shown.End = ""
+		shown.End, shown.WithoutMoves = "", new(true)
 	}
 	if shown.Title != "" && out(shown.Title) {
 		shown.Title = ""
