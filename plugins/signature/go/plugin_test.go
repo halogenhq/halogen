@@ -25,7 +25,7 @@ func TestThePluginConforms(t *testing.T) {
 }
 
 func TestThePanelServesThePluginsModule(t *testing.T) {
-	newApp(t, panel(), integers).Get("/vendor/signature-panel/signature.js").AssertOK()
+	newApp(t, panel()).Get("/vendor/signature-panel/signature.js").AssertOK()
 }
 
 func TestThePicturesNeedAPrivateDiskThatSignsURLs(t *testing.T) {
@@ -68,7 +68,7 @@ func TestThePanelAllowsTheAddressOfThePicturesBucket(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			admin := halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(test.plugin).Resources(deliveries())
-			client := newApp(t, admin, integers, laraveltest.Env(map[string]string{
+			client := newApp(t, admin, laraveltest.Env(map[string]string{
 				"FILESYSTEM_DISK":       test.disk,
 				"AWS_BUCKET":            "deliveries",
 				"AWS_DEFAULT_REGION":    "eu-west-1",
