@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/google/uuid v1.6.0
 	github.com/halogenhq/halogen-backup/go v0.3.0
-	github.com/halogenhq/halogen-documents/go v0.3.0
+	github.com/halogenhq/halogen-documents/go v0.0.0
 	github.com/halogenhq/halogen-health/go v0.3.0
 	github.com/halogenhq/halogen-maps/go v0.3.0
 	github.com/halogenhq/halogen-media-library/go v0.3.0
