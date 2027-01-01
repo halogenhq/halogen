@@ -330,9 +330,9 @@ Why: an exact count is correct, and cheap on most tables. Each engine keeps its 
 
 ### D24: Stale-write protection is on by default
 
-Every edit carries a version token: a `version` column, else `updated_at`, else a hash of the form's columns. `update` reads the row again under a lock, in the write's transaction. On a mismatch nothing is written, and the response redirects back with a typed `conflict` that holds only fields that the user may see. The form merges field by field. A resource can opt out.
+Every edit carries a version token: a `version` column, else `updated_at`, else a hash of the form's columns. The token goes beside whatever names the record: in `If-Match` when the URL does, beside `key` when the body does. The browser receives it as `record.$version`, an opaque entity tag, the same as the HTTP API's `ETag`. `update` reads the row again under a lock, in the write's transaction. A save without a token writes nothing and answers a 428, and `*` overwrites on purpose. On a mismatch nothing is written, and the response redirects back with a typed `conflict` that holds only fields that the user may see. The form merges field by field. A resource can opt out.
 
-Why: the last write would silently win. The answer is never a 409 or 423, since Inertia keeps 409 for versions and locations and opens its error modal for the others.
+Why: the last write would silently win. In the body, the token would share its names with the form's columns, and a form that forgets an optional token overwrites in silence. The answer to a mismatch is never a 409, 412 or 423, since Inertia keeps 409 for versions and locations and opens its error modal for the others.
 
 ### D25: Write events are a core contract
 
