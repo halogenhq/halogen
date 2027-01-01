@@ -1703,7 +1703,8 @@ describe("a session's actions", () => {
         const { session: modal } = open({ components: [text('hours')] });
         const onDone = vi.fn();
         const quote = { name: 'quote', schema: [text('hours')] } as FormAction;
-        const run = () => session.runAction(quote, { form: modal, onDone });
+        const { signal } = new AbortController();
+        const run = () => session.runAction(quote, { form: modal, signal, onDone });
 
         run();
         expect(asked[0].config.data).toMatchObject({ action: 'create', input: { hours: '' } });
@@ -1723,6 +1724,53 @@ describe("a session's actions", () => {
         await asked[2].answer({ state: { title: '3 hours' } });
         expect(onDone).toHaveBeenCalledOnce();
         expect(form().values.title).toBe('3 hours');
+        expect(modal.getSnapshot().processing).toBe(false);
+    });
+
+    it("shows an error of the page's own field beside those of the modal", async () => {
+        const { session } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { quote: {} } },
+        });
+        const { session: modal } = open({ components: [text('hours')] });
+        const { signal } = new AbortController();
+        session.runAction({ name: 'quote' } as FormAction, { form: modal, signal, onDone: vi.fn() });
+        await asked[0].refuse(422, 'Invalid.', { hours: ['Enter the hours.'], title: ['Name the post first.'] });
+        expect(modal.getSnapshot().errors).toEqual({ hours: 'Enter the hours.' });
+        expect(notify).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title: 'Name the post first.' });
+    });
+
+    it('runs what a modal submits during a save once the save lands, unless the modal has closed', async () => {
+        const { session } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { quote: {} } },
+        });
+        const { session: modal } = open({ components: [text('hours')] });
+        const closing = new AbortController();
+        const run = () =>
+            session.runAction({ name: 'quote' } as FormAction, {
+                form: modal,
+                signal: closing.signal,
+                onDone: vi.fn(),
+            });
+        const save = () => {
+            session.submit('post', '/admin/posts');
+            visits.at(-1)!.options.onStart?.({} as never);
+        };
+
+        save();
+        run();
+        expect(asked).toHaveLength(0);
+        expect(modal.getSnapshot().processing).toBe(true);
+        drop(visits[0]);
+        expect(asked).toHaveLength(1);
+        await asked[0].answer({ state: {} });
+
+        save();
+        run();
+        closing.abort();
+        drop(visits[1]);
+        expect(asked).toHaveLength(1);
         expect(modal.getSnapshot().processing).toBe(false);
     });
 

@@ -404,7 +404,11 @@ function ActionForm(props: ActionFormProps) {
                     if (options.form) {
                         // React carries the submit through its own tree to the page's form around the action.
                         event.stopPropagation();
-                        return options.form.runAction(action, { form: store, onDone: () => succeeded(props) });
+                        return options.form.runAction(action, {
+                            form: store,
+                            signal: loaded.signal,
+                            onDone: () => succeeded(props),
+                        });
                     }
                     if (loading) return;
                     if (options.optimistic) return optimistically(props, t);

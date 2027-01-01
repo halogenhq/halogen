@@ -119,7 +119,9 @@ const succeeded = () => {
 };
 
 function send() {
-    if (options.form) return options.form.runAction(action, { form: store, onDone: succeeded });
+    if (options.form) {
+        return options.form.runAction(action, { form: store, signal: loaded.signal, onDone: succeeded });
+    }
     if (loaded.loading) return;
     if (options.optimistic)
         return optimistically({ action, url, slug, options, loaded }, () => emit('update:open', false), t);

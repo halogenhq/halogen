@@ -97,9 +97,9 @@ export type FieldSnapshot = {
     suggestion: FieldSuggestion | undefined;
 };
 
-// The modal of a form action: what it holds, which takes the server's errors in it, and what closes it once the action
-// has run.
-export type FormActionModal = { form: FormStore; onDone: () => void };
+// The modal of a form action: what it holds, which takes the server's errors in it, the signal that aborts as it closes,
+// and what closes it once the action has run.
+export type FormActionModal = { form: FormStore; signal: AbortSignal; onDone: () => void };
 
 // A form, the same object for as long as it lives, which a renderer follows through `subscribe`.
 export type FormStore = {
