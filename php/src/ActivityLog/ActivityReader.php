@@ -177,6 +177,7 @@ final readonly class ActivityReader
         $actor = $users[$entry->user_id ?? ''] ?? null;
 
         $origin = Origin::from($entry->origin);
+        $impersonator = $users[$origin->impersonator ?? ''] ?? null;
 
         return new ActivityEntry(
             changes: $isSecurity ? self::details($entry) : $changes,
@@ -187,7 +188,7 @@ final readonly class ActivityReader
             label: $event === null ? $this->ran($entry->event, $projection->actions[$entry->event] ?? null) : Catalog::current()->message("activity.event.{$event->value}"),
             actor: $actor === null ? Absent::Property : $this->shared->user($actor),
             batchSize: $event === null && $entry->batch !== null ? $sizes[$entry->batch] ?? 1 : Absent::Property,
-            origin: $origin === null ? Absent::Property : new ActivityOrigin($origin->kind, $origin->client ?? Absent::Property, $origin->conversation ?? Absent::Property),
+            origin: $origin === null ? Absent::Property : new ActivityOrigin($origin->kind, $origin->client ?? Absent::Property, $origin->conversation ?? Absent::Property, $impersonator === null ? Absent::Property : $this->shared->user($impersonator)->name),
             recordKey: $entry->record_key ?? Absent::Property,
             recordUrl: $recordUrl ?? Absent::Property,
             resource: $entry->resource ?? Absent::Property,
@@ -333,7 +334,9 @@ final readonly class ActivityReader
      */
     public function users(array $entries): array
     {
-        return $this->usersOf(array_values(array_unique(array_filter(array_map(fn (ActivityLogEntry $entry): ?string => $entry->user_id, $entries), is_string(...)))));
+        $keys = array_merge(...array_map(fn (ActivityLogEntry $entry): array => [$entry->user_id, $entry->origin['impersonator'] ?? null], $entries));
+
+        return $this->usersOf(array_values(array_unique(array_filter($keys, is_string(...)))));
     }
 
     /**

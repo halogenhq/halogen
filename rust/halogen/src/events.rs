@@ -32,7 +32,8 @@
 //! or [`PanelActionRan`], by where the action shows.
 //!
 //! Each carries its [`Origin`]: the panel's own pages, an AI client through the panel's MCP server,
-//! a client of its HTTP API, or the panel's assistant, which all write through the same handlers.
+//! a client of its HTTP API, the panel's assistant, or a user who acts as the actor, which all write
+//! through the same handlers.
 //!
 //! # Security events
 //!
@@ -112,8 +113,8 @@ pub const ACTOR: &str = "halogen.actor";
 pub const PANEL: &str = "halogen.panel";
 
 /// The hidden context value that holds the [`Origin`] of a request's writes, as JSON, which the
-/// panel's MCP server, its HTTP API and its assistant keep for their calls, so the jobs and
-/// workflows that a write starts read it too. Without one, the writes are the panel's own.
+/// panel's MCP server, its HTTP API, its assistant and an impersonation keep for their requests, so the
+/// jobs and workflows that a write starts read it too. Without one, the writes are the panel's own.
 pub const ORIGIN: &str = "halogen.origin";
 
 const IP: &str = "halogen.ip";
@@ -128,9 +129,9 @@ pub(crate) fn current_ip() -> Option<String> {
 }
 
 /// Where a write comes from (D25, D49): the panel's own pages, an AI client through the panel's MCP
-/// server, a client of its HTTP API, or the panel's assistant. The write events and
-/// [`AuthorizationDenied`] carry it, and the activity log shows it, as "Minh Nguyen via Claude". It
-/// names a credential by its ID, never by its secret.
+/// server, a client of its HTTP API, the panel's assistant, or a user who acts as the actor. The write
+/// events and [`AuthorizationDenied`] carry it, and the activity log shows it, as "Minh Nguyen via
+/// Claude". It names a credential by its ID, never by its secret.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[non_exhaustive]
@@ -157,6 +158,11 @@ pub enum Origin {
     Assistant {
         /// The ID of the conversation in which the user approved the write.
         conversation: String,
+    },
+    /// Another user, who acts as the actor on the panel's own pages.
+    Impersonation {
+        /// The key of the user who impersonates.
+        impersonator: Value,
     },
 }
 
@@ -775,17 +781,19 @@ pub struct AuthorizationDenied {
 
 impl SecurityEvent for AuthorizationDenied {
     fn log(&self) {
-        let (origin, client) = match &self.origin {
-            Origin::Panel => ("panel", None),
-            Origin::Mcp { client, .. } => ("mcp", Some(client.as_str())),
-            Origin::Api { client, .. } => ("api", Some(client.as_str())),
-            Origin::Assistant { .. } => ("assistant", None),
+        let (origin, client, impersonator) = match &self.origin {
+            Origin::Panel => ("panel", None, None),
+            Origin::Mcp { client, .. } => ("mcp", Some(client.as_str()), None),
+            Origin::Api { client, .. } => ("api", Some(client.as_str()), None),
+            Origin::Assistant { .. } => ("assistant", None, None),
+            Origin::Impersonation { impersonator } => ("impersonation", None, Some(impersonator.to_string())),
         };
         tracing::warn!(
             panel = %self.panel,
             actor = %self.actor,
             origin,
             client,
+            impersonator,
             method = %self.method,
             path = %self.path,
             "Panel authorization denied"
@@ -1321,6 +1329,10 @@ mod tests {
             .unwrap(),
             json!({ "kind": "assistant", "conversation": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
         );
+        let impersonation = Origin::Impersonation { impersonator: json!(1) };
+        let kept = json!({ "kind": "impersonation", "impersonator": 1 });
+        assert_eq!(serde_json::to_value(&impersonation).unwrap(), kept);
+        assert_eq!(serde_json::from_value::<Origin>(kept).unwrap(), impersonation);
         assert_eq!(
             serde_json::from_value::<Origin>(json!({ "kind": "panel" })).unwrap(),
             Origin::Panel

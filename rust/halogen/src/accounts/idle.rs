@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::PanelUser;
 use crate::accounts::confirmation::{Confirmed, LOGGED_IN};
-use crate::accounts::impersonation::{IMPERSONATOR, Impersonation};
+use crate::accounts::impersonation::{IMPERSONATOR, impersonator_of};
 use crate::accounts::marks;
 use crate::events::{LoggedOutForInactivity, dispatch_security};
 use crate::http::middleware::{is_session_read_only, request_auth};
@@ -162,9 +162,9 @@ fn active_at<U: PanelUser>(session: &Session, id: &Value) -> Option<i64> {
 
 // The one who acts as another, or the user themselves.
 fn at_the_keyboard<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<Value> {
-    match (session.get::<Value>(IMPERSONATOR), Impersonation::of(session)) {
-        (Some(id), Some(impersonation)) if impersonation.is_as(user)? => Ok(id),
-        _ => Ok(serde_json::to_value(user.auth_id())?),
+    match impersonator_of(session, user)? {
+        Some(id) => Ok(id),
+        None => Ok(serde_json::to_value(user.auth_id())?),
     }
 }
 

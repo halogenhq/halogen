@@ -644,6 +644,10 @@ func (p *panel) actorName(ctx context.Context, entry schema.ActivityEntry) strin
 		return p.trans(ctx, "activity.via_api", map[string]string{"name": name})
 	case origin.Kind == schema.ActivityOriginKindAssistant:
 		return p.trans(ctx, "activity.via_assistant", map[string]string{"name": name})
+	case origin.Kind == schema.ActivityOriginKindImpersonation && origin.Impersonator != nil:
+		return p.trans(ctx, "activity.by", map[string]string{"name": name, "impersonator": *origin.Impersonator})
+	case origin.Kind == schema.ActivityOriginKindImpersonation:
+		return p.trans(ctx, "activity.by_someone_else", map[string]string{"name": name})
 	case origin.Client == nil:
 		return name
 	default:

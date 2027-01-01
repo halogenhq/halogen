@@ -92,6 +92,8 @@
     "activity.via": ":name qua :client",
     "activity.via_api": ":name qua API",
     "activity.via_assistant": ":name qua trợ lý",
+    "activity.by": ":name, do :impersonator thao tác",
+    "activity.by_someone_else": ":name, do người dùng khác thao tác",
     "activity.changed": "đã đổi",
     "activity.empty_value": "Trống",
     "activity.show_change": "Xem thay đổi",

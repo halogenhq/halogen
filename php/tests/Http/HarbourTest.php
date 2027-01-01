@@ -19,6 +19,7 @@ use Halogen\Events\EmailChangeRequested;
 use Halogen\Events\EmailChangeReverted;
 use Halogen\Events\ImpersonationStarted;
 use Halogen\Events\ImpersonationStopped;
+use Halogen\Events\Origin;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
@@ -461,6 +462,25 @@ describe('an impersonation', function () {
         Event::assertDispatched(ImpersonationStopped::class, fn (ImpersonationStopped $event): bool => [$event->actor, $event->impersonated] === [$ada->id, $bob->id]);
         Event::assertNotDispatched(Login::class);
         expect(ActivityLogEntry::query()->where('event', 'logged_in')->exists())->toBeFalse();
+    });
+
+    it('is the origin of what the impersonator does as the other user', function () {
+        $ada = captain();
+        $bob = Sailor::join('bob');
+        actAs($bob);
+        $during = null;
+        Event::listen(function (AuthorizationDenied $event) use (&$during): void {
+            $during = Origin::current();
+        });
+        post("/harbour/sailors/{$ada->id}/actions/impersonate")->assertForbidden();
+        delete('/harbour/impersonation')->assertRedirect('/harbour');
+
+        $origins = ActivityLogEntry::query()->pluck('origin', 'event');
+        expect($during)->toEqual(Origin::ofImpersonation((string) $ada->id))
+            ->and(Origin::current())->toBeNull()
+            ->and($origins['authorization_denied'])->toBe(['kind' => 'impersonation', 'impersonator' => (string) $ada->id])
+            ->and($origins['impersonation_started'])->toBeNull()
+            ->and($origins['impersonation_stopped'])->toBeNull();
     });
 
     it('is logged, and starts though a listener of it fails', function () {

@@ -21,6 +21,8 @@ The log covers these events:
 
 An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
 
+While an admin [acts as a colleague](../users/impersonation.md), each entry names both: "Sam Rivera, by Minh Nguyen".
+
 An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
 
 An entry names the resource by its whole slug. A resource in a [cluster](../panels/navigation.md) has the cluster's slug first, as in `catalog/products`. A [nested resource](nested-resources.md) has its parent's, as in `orders/order-items`.
@@ -361,7 +363,7 @@ If you read the table yourself, each entry has these parts:
 | Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
 | Record title | What the record was called when the entry was written. It is empty for an entry without a record, and for a title that is secret. |
 | Actor | The person who made the change. While an admin acts as a colleague, it is the colleague. |
-| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. |
+| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. While an admin acts as a colleague, it has the admin's ID. |
 | Batch | A key shared by the entries of one bulk action. |
 | Tenant | The tenant in which the change was made. |
 | Changes | Each field with its value before and after, and the titles of the related records that it names. In a list of related records, a record that the save didn't change is only its key. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |

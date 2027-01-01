@@ -3897,7 +3897,7 @@ export type ActivityKind = 'created' | 'updated' | 'deleted' | 'action' | 'bulkA
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOriginKind".
  */
-export type ActivityOriginKind = 'mcp' | 'api' | 'assistant';
+export type ActivityOriginKind = 'mcp' | 'api' | 'assistant' | 'impersonation';
 /**
  * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
  * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
@@ -5341,8 +5341,8 @@ export interface ActivityEntry {
      */
     label: string;
     /**
-     * Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
-     * actor.
+     * Where the entry comes from, when it isn't the actor on the panel's own pages: a client, or a
+     * user, that acted as them.
      */
     origin?: ActivityOrigin;
     /**
@@ -5367,7 +5367,7 @@ export interface ActivityEntry {
     restoredFrom?: ActivityRestoredFrom;
 }
 /**
- * Where an entry of the activity log comes from, when it isn't the panel's own pages.
+ * Where an entry of the activity log comes from, when it isn't the actor on the panel's own pages.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOrigin".
@@ -5382,7 +5382,11 @@ export interface ActivityOrigin {
      */
     conversation?: string;
     /**
-     * What the client is.
+     * The name of the user who acted as the actor, when the account still exists, for an impersonation.
+     */
+    impersonator?: string;
+    /**
+     * What acted as the actor.
      */
     kind: ActivityOriginKind;
 }

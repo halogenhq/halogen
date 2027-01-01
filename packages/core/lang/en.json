@@ -92,6 +92,8 @@
     "activity.via": ":name via :client",
     "activity.via_api": ":name via the API",
     "activity.via_assistant": ":name via the assistant",
+    "activity.by": ":name, by :impersonator",
+    "activity.by_someone_else": ":name, by another user",
     "activity.changed": "changed",
     "activity.empty_value": "Empty",
     "activity.show_change": "Show the change",

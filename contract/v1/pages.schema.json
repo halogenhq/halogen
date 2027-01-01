@@ -159,7 +159,7 @@
                 },
                 "origin": {
                     "$ref": "#/$defs/ActivityOrigin",
-                    "description": "Where the entry comes from, when it isn't the panel's own pages: a client that acted as the\nactor."
+                    "description": "Where the entry comes from, when it isn't the actor on the panel's own pages: a client, or a\nuser, that acted as them."
                 },
                 "recordKey": {
                     "description": "The record's key, when the entry has a record.",
@@ -269,7 +269,7 @@
         },
         "ActivityOrigin": {
             "additionalProperties": false,
-            "description": "Where an entry of the activity log comes from, when it isn't the panel's own pages.",
+            "description": "Where an entry of the activity log comes from, when it isn't the actor on the panel's own pages.",
             "properties": {
                 "client": {
                     "description": "The client's name, such as `Claude`, for an MCP or an API client.",
@@ -279,9 +279,13 @@
                     "description": "The ID of the conversation in which the user approved the write, for the assistant.",
                     "type": "string"
                 },
+                "impersonator": {
+                    "description": "The name of the user who acted as the actor, when the account still exists, for an impersonation.",
+                    "type": "string"
+                },
                 "kind": {
                     "$ref": "#/$defs/ActivityOriginKind",
-                    "description": "What the client is."
+                    "description": "What acted as the actor."
                 }
             },
             "required": [
@@ -303,6 +307,10 @@
                 {
                     "const": "assistant",
                     "description": "The panel's assistant."
+                },
+                {
+                    "const": "impersonation",
+                    "description": "Another user, on the panel's own pages."
                 }
             ]
         },

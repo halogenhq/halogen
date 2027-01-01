@@ -175,7 +175,7 @@ The changes leave out what your model lists in `$hidden`, such as a password. Th
 
 ### Reading the origin
 
-The origin tells you whether the user clicked in the panel or let something else work for them:
+The origin tells you whether the user clicked in the panel, or who or what worked in their name:
 
 | Origin | The change came from |
 |---|---|
@@ -183,8 +183,9 @@ The origin tells you whether the user clicked in the panel or let something else
 | :rust[`Origin::Mcp`]:go[`schema.ActivityOriginKindMCP`]:php[`ActivityOriginKind::Mcp`] | An AI app, with its name and the ID of its token. |
 | :rust[`Origin::Api`]:go[`schema.ActivityOriginKindAPI`]:php[`ActivityOriginKind::Api`] | The HTTP API, with the client's name and the ID of its token. |
 | :rust[`Origin::Assistant`]:go[`schema.ActivityOriginKindAssistant`]:php[`ActivityOriginKind::Assistant`] | The panel's assistant, with the ID of the conversation. |
+| :rust[`Origin::Impersonation`]:go[`schema.ActivityOriginKindImpersonation`]:php[`ActivityOriginKind::Impersonation`] | The panel's own pages, while another user [acts as them](../users/impersonation.md). It has the ID of that other user. |
 
-You may read the origin anywhere in your code with :rust[`Origin::current()`]:go[`halogen.OriginOf(ctx)`]:php[`Origin::current()`]. A queued job keeps the origin of the request that started it.:php[ The `kind` is the one in the table, and `client` and `token` hold the name and the ID.] :rust[When you match on it, add a `_` arm, since more kinds may follow.]
+You may read the origin anywhere in your code with :rust[`Origin::current()`]:go[`halogen.OriginOf(ctx)`]:php[`Origin::current()`]. A queued job keeps the origin of the request that started it.:php[ The `kind` is the one in the table, `client` and `token` hold the name and the ID, and `impersonator` holds the ID of the other user.] :rust[When you match on it, add a `_` arm, since more kinds may follow.]
 
 ## Security events [#security-events]
 

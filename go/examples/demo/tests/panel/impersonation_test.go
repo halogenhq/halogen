@@ -16,7 +16,9 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/halogentest/conformance"
+	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/policies"
 	"demo/tests"
@@ -32,6 +34,20 @@ func acting(t *testing.T, client *laraveltest.Client) *webtest.Client {
 	halogentest.AssertImpersonating(t, browser.Get("/admin/forge").AssertOK(), "An Pham (Author)", "http://example.com/admin/impersonation")
 
 	return browser
+}
+
+func TestWhatAnAdminChangesAsAWriterNamesThemBoth(t *testing.T) {
+	client := tests.New(t, laraveltest.Queue("database"))
+	browser := acting(t, client)
+	browser.WithHeader("If-Match", "*").PatchJSON("/admin/forge/posts/5/columns/reading_time", map[string]any{"value": 12}).AssertFound()
+	client.Command("queue:work --stop-when-empty").AssertSuccessful()
+
+	want := halogen.Origin{Kind: schema.ActivityOriginKindImpersonation, Impersonator: "1"}
+	for _, event := range []string{"updated", "reindexed"} {
+		halogentest.AssertActivityLogged(t, client.Context(), admin.Activity, "/admin", "posts", 5, func(e halogen.StoredActivity[models.User]) bool {
+			return e.Event == event && e.Actor == "3" && e.Origin == want && e.Impersonator != nil && e.Impersonator.ID == 1
+		})
+	}
 }
 
 func change(t *testing.T, client *laraveltest.Client, values map[string]any) {

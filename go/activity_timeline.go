@@ -564,7 +564,7 @@ func changesOfRelated(layout schema.Component, old, current jsontext.Value) []sc
 
 // A client shows by its name, never its token.
 func activityOrigin(origin Origin) *schema.ActivityOrigin {
-	if !slices.Contains([]schema.ActivityOriginKind{schema.ActivityOriginKindMCP, schema.ActivityOriginKindAPI, schema.ActivityOriginKindAssistant}, origin.Kind) {
+	if !slices.Contains([]schema.ActivityOriginKind{schema.ActivityOriginKindMCP, schema.ActivityOriginKindAPI, schema.ActivityOriginKindAssistant, schema.ActivityOriginKindImpersonation}, origin.Kind) {
 		return nil
 	}
 
@@ -590,6 +590,13 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 			return e, err
 		}
 		e.Actor = &actor
+	}
+	if e.Origin != nil && stored.impersonator != nil {
+		impersonator, err := p.panelUser(ctx, stored.impersonator)
+		if err != nil {
+			return e, err
+		}
+		e.Origin.Impersonator = &impersonator.Name
 	}
 	isSecurity := stored.RecordKey == "" && slices.Contains(securityEvents, stored.Event)
 	if pr != nil && !isSecurity {

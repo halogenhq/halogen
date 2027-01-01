@@ -87,8 +87,8 @@ type ActivityEntry struct {
 	Kind ActivityKind `json:"kind"`
 	// Label is what happened, in the panel's words: "Created", or an action's label.
 	Label string `json:"label"`
-	// Origin is where the entry comes from, when it isn't the panel's own pages: a client that acted
-	// as the actor.
+	// Origin is where the entry comes from, when it isn't the actor on the panel's own pages: a
+	// client, or a user, that acted as them.
 	Origin *ActivityOrigin `json:"origin,omitzero"`
 	// RecordKey is the record's key, when the entry has a record.
 	RecordKey *string `json:"recordKey,omitzero"`
@@ -147,15 +147,18 @@ const (
 	ActivityKindSecurity ActivityKind = "security"
 )
 
-// ActivityOrigin is where an entry of the activity log comes from, when it isn't the panel's own
-// pages.
+// ActivityOrigin is where an entry of the activity log comes from, when it isn't the actor on the
+// panel's own pages.
 type ActivityOrigin struct {
 	// Client is the client's name, such as `Claude`, for an MCP or an API client.
 	Client *string `json:"client,omitzero"`
 	// Conversation is the ID of the conversation in which the user approved the write, for the
 	// assistant.
 	Conversation *string `json:"conversation,omitzero"`
-	// Kind is what the client is.
+	// Impersonator is the name of the user who acted as the actor, when the account still exists, for
+	// an impersonation.
+	Impersonator *string `json:"impersonator,omitzero"`
+	// Kind is what acted as the actor.
 	Kind ActivityOriginKind `json:"kind"`
 }
 
@@ -170,6 +173,8 @@ const (
 	ActivityOriginKindAPI ActivityOriginKind = "api"
 	// The panel's assistant.
 	ActivityOriginKindAssistant ActivityOriginKind = "assistant"
+	// Another user, on the panel's own pages.
+	ActivityOriginKindImpersonation ActivityOriginKind = "impersonation"
 )
 
 // ActivityPage is a page of a record's timeline, newest first: an infinite scroll prop, whose

@@ -727,10 +727,9 @@ pub(crate) fn entry<U: PanelUser>(
     opened: &[String],
     record_url: Option<String>,
 ) -> laravel::Result<schema::ActivityEntry> {
-    let actor = match &stored.actor {
-        Some(actor) => Some(panel_user(panel, actor, &serde_json::to_value(actor)?)?),
-        None => None,
-    };
+    let shown = |user: &U| panel_user(panel, user, &serde_json::to_value(user)?);
+    let actor = stored.actor.as_ref().map(shown).transpose()?;
+    let impersonator = stored.impersonator.as_ref().map(shown).transpose()?;
     let security = SECURITY.iter().find(|(name, _)| *name == stored.event);
     let (kind, label) = if let Some((_, kind, key)) = WRITES.iter().find(|(name, ..)| *name == stored.event) {
         (*kind, panel.trans(key, &[]))
@@ -765,7 +764,7 @@ pub(crate) fn entry<U: PanelUser>(
         event: stored.event,
         label,
         actor,
-        origin: origin(stored.origin),
+        origin: origin(stored.origin, impersonator.map(|user| user.name)),
         resource: stored.resource,
         record_key: stored.record_key,
         record_url,
@@ -778,17 +777,19 @@ pub(crate) fn entry<U: PanelUser>(
 }
 
 // A client shows by its name, never its token.
-fn origin(origin: Origin) -> Option<ActivityOrigin> {
+fn origin(origin: Origin, impersonator: Option<String>) -> Option<ActivityOrigin> {
     let (kind, client, conversation) = match origin {
         Origin::Mcp { client, .. } => (ActivityOriginKind::Mcp, Some(client), None),
         Origin::Api { client, .. } => (ActivityOriginKind::Api, Some(client), None),
         Origin::Assistant { conversation } => (ActivityOriginKind::Assistant, None, Some(conversation)),
+        Origin::Impersonation { .. } => (ActivityOriginKind::Impersonation, None, None),
         Origin::Panel => return None,
     };
     Some(ActivityOrigin {
         kind,
         client,
         conversation,
+        impersonator,
     })
 }
 
@@ -802,6 +803,10 @@ pub(crate) fn actor_name<U: PanelUser>(panel: &AnyPanel<U>, entry: &schema::Acti
         (ActivityOriginKind::Mcp, None) => name,
         (ActivityOriginKind::Api, _) => panel.trans("activity.via_api", &[("name", &name)]),
         (ActivityOriginKind::Assistant, _) => panel.trans("activity.via_assistant", &[("name", &name)]),
+        (ActivityOriginKind::Impersonation, _) => match &origin.impersonator {
+            Some(impersonator) => panel.trans("activity.by", &[("name", &name), ("impersonator", impersonator)]),
+            None => panel.trans("activity.by_someone_else", &[("name", &name)]),
+        },
     })
 }
 
