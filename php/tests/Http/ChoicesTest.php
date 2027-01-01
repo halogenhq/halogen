@@ -14,6 +14,7 @@ use Halogen\Icons\IconDrawings;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
@@ -188,7 +189,7 @@ it('names a limit that loads nothing, or counts no related record', function () 
 
     expect(TreeSelect::relationship($series->parent->title, $series->parent->parent_id)->optionsLimit(0)->problems())->toBe(['loads no options: give `optionsLimit()` one at least.'])
         ->and(CheckboxList::belongsToMany($series->editors->name)->optionsLimit(0)->problems())->toBe(['loads no options: give `optionsLimit()` one at least.'])
-        ->and(CheckboxList::make($series->desk)->options(['news' => 'News'])->optionsLimit(5)->problems())->toContain('shows no related record, which `optionsLimit()` counts: start it with `CheckboxList::belongsToMany()`.');
+        ->and(CheckboxList::make((new Columns(Meetup::class))->rooms)->options([1 => 'First floor'])->optionsLimit(5)->problems())->toContain('shows no related record, which `optionsLimit()` counts: start it with `CheckboxList::belongsToMany()`.');
 });
 
 it("refuses another tenant's record in every field that chooses one", function () {
