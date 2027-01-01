@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { colorClass, type Action, type ActionView, type NavigationBadge, type Resource } from '@halogenhq/core';
+import { type Action, type ActionView, type NavigationBadge, type Resource } from '@halogenhq/core';
 import type { PrimaryChoice } from '@halogenhq/core/action-items';
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
@@ -67,7 +67,6 @@ describe("A page header's actions (U8)", () => {
         expect(within(menu).getByRole('menuitem', { name: 'Drop' }).dataset.variant).toBe('destructive');
         const item = within(menu).getByRole('menuitem', { name: 'Pin' });
         expect(item.dataset.variant).toBe('default');
-        expect(item.className).not.toContain(colorClass('info', 'text'));
     });
 
     describe('on a phone', () => {

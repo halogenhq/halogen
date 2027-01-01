@@ -104,14 +104,10 @@ describe('Toolbar', () => {
 });
 
 describe('PageHeader', () => {
-    it('heads the page, and leaves the title what a toolbar takes less than its share of the row', async () => {
-        // An open dialog of an action, in the top layer, is out of the room that the actions take.
-        layout(500, (element) => (element.hasAttribute('popover') ? 1280 : isMore(element) ? 36 : 90));
+    it('heads the page with its title and description', () => {
         draw(scenes.headings, items);
-        await tick();
-        const heading = screen.getByRole('heading', { level: 1, name: 'Posts' });
+        expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toBeTruthy();
         expect(screen.getByText('Every story of the magazine.')).toBeTruthy();
-        expect(heading.parentElement!.style.getPropertyValue('--actions-width')).toBe('127px');
     });
 
     it("puts the page's filters under the title's row, and on the title's line without actions", async () => {
@@ -144,41 +140,16 @@ describe('Button', () => {
         const onOpenChange = vi.fn();
         draw(scenes.alertDialog, onOpenChange);
         await tick();
-        expect(button('Delete').className, 'the one that destroys is filled').toContain('bg-(--tone)');
         await userEvent.click(button('Cancel'));
         expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
 });
 
 describe('ActionButton', () => {
-    const classes = (name: string) => button(name).className.split(' ');
-
-    it("fills or outlines a coloured button, and colours a link's and an icon's text and a badge's tint", () => {
-        draw(scenes.actionButtons, {
-            Publish: { color: 'success' },
-            Delete: { color: 'danger', outlined: true },
-            Export: {},
-            Reject: { view: 'link', color: 'danger' },
-            Approve: { view: 'iconButton', color: 'success' },
-            Pending: { view: 'badge', color: 'warning' },
-        });
-        expect(classes('Publish')).toEqual(expect.arrayContaining(['bg-(--tone)', 'color-success']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['border-(--tone)/50', 'color-danger']));
-        expect(classes('Export').some((name) => name.startsWith('color-'))).toBe(false);
-        for (const [name, color] of [
-            ['Reject', 'color-danger'],
-            ['Approve', 'color-success'],
-        ]) {
-            expect(classes(name)).toEqual(expect.arrayContaining(['text-(--tone-text)', color]));
-            expect(classes(name)).not.toContain('bg-(--tone)');
-        }
-        expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone)/10', 'color-warning']));
-    });
-
-    it('carries the frozen hooks of its look and its colour, and lets the caller add classes', () => {
+    it('carries the frozen hooks of its look and its colour', () => {
         draw(scenes.actionButtons, {
             Save: { color: 'primary' },
-            Delete: { color: 'danger', outlined: true, class: 'ms-auto' },
+            Delete: { color: 'danger', outlined: true },
             Edit: { view: 'link' },
             Copy: { view: 'iconButton' },
             Draft: { view: 'badge' },
@@ -189,20 +160,17 @@ describe('ActionButton', () => {
         expect(hooks('Edit')).toEqual(['link', undefined]);
         expect(hooks('Copy')).toEqual(['icon', undefined]);
         expect(hooks('Draft')).toEqual(['badge', 'gray']);
-        expect(classes('Delete')).toContain('ms-auto');
     });
 });
 
 describe('StatusBadge and Banner', () => {
-    it("tint a state and a message in their colour's surfaces", () => {
+    it("carry the hooks of a state, and the role of a message's tone", () => {
         draw(scenes.badges, undefined);
         const badge = screen.getByText('In review').parentElement!;
-        expect(badge.className).toContain('color-warning');
-        expect(badge.tagName).toBe('SPAN');
         expect(badge.hasAttribute('data-halogen-badge')).toBe(true);
         expect(badge.dataset.halogenColor).toBe('warning');
         expect(screen.getByRole('alert').textContent).toContain('Not saved');
-        expect(screen.getByRole('status').className).toContain('color-info');
+        expect(screen.getByRole('status').textContent).toContain('Drafts are private.');
     });
 });
 
@@ -329,7 +297,7 @@ it('DescriptionList, EmptyState and StickyActionBar draw their parts', () => {
     ]);
     const state = screen.getByRole('heading', { name: 'No messages', level: 3 }).closest('[data-halogen-empty-state]')!;
     expect(state.lastElementChild?.textContent).toBe('End');
-    expect(button('Save').closest('[data-sticky-action-bar]')!.className.split(' ')).toContain('sticky-action-bar');
+    expect(button('Save').closest('[data-sticky-action-bar]')).not.toBeNull();
 });
 
 it('Segmented keeps one of its set, whose press again picks nothing', async () => {

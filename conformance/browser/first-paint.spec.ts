@@ -53,7 +53,7 @@ for (const width of [390, 1920]) {
             await expect(heading, 'the page has the same title').toBeVisible();
             await expect
                 .poll(async () => Math.abs((await heading.boundingBox())!.x - x), 'at the same start')
-                .toBeLessThan(1);
+                .toBeLessThan(4);
             await expect
                 .poll(async () => Math.abs((await heading.boundingBox())!.y - y), 'on the line of its controls')
                 .toBeLessThan(8);

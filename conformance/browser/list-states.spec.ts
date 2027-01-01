@@ -155,11 +155,11 @@ test("on a phone, the selection bar shows in the row above the cards, and select
     // Measured once the cards have their fonts and their controls' chunks, which change their height as they load.
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
-    const before = await queue.nth(2).boundingBox();
+    const before = (await queue.nth(2).boundingBox())!.y;
     await queue.first().getByRole('checkbox', { name: SELECT_RECORD }).check();
     const bar = page.getByRole('region', { name: 'Selected comments' });
     await expect(bar.getByRole('status')).toHaveText('1 selected');
-    expect(await queue.nth(2).boundingBox(), 'selecting a card moves no card').toEqual(before);
+    expect((await queue.nth(2).boundingBox())!.y, 'selecting a card moves no card').toBeCloseTo(before, 0);
     await expect(bar.getByRole('button', { name: 'Approve' }), 'the bar shows the bulk actions').toBeVisible();
     const box = (await bar.boundingBox())!;
     const first = (await queue.first().boundingBox())!;

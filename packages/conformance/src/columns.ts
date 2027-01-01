@@ -189,6 +189,24 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(await tip('Ada')).toBe('ada@example.com');
             });
 
+            it("shows a value's icon in place of the column's own, and the row's in place of both", async () => {
+                const icons = [{ value: 'review', icon: 'eye' }];
+                const icon = async (column: object, value: unknown, record: object = {}) => {
+                    const shown = await cell({ icon: 'circle', icons, ...column }, value, record);
+                    await waitFor(() => expect(shown.querySelectorAll('svg')).toHaveLength(1));
+                    return shown.querySelector('svg')!.innerHTML;
+                };
+                const own = await icon({}, 'draft');
+                const eye = await icon({}, 'review');
+                expect(eye).not.toBe(own);
+                expect(await icon({ badge: true }, 'review')).toBe(eye);
+                expect(await icon({ badge: true, icon: undefined }, ['review', 'draft']), 'one badge has none').toBe(
+                    eye,
+                );
+                const carried = await icon({}, 'review', { $cells: { value: { icon: 'zap' } } });
+                expect([own, eye]).not.toContain(carried);
+            });
+
             it('copies its value', async () => {
                 await cell({ copyable: true }, 'Ada');
                 await get('button', 'Copy Value');
@@ -296,6 +314,8 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 const views = { component: 'SparklineColumn', placeholder: 'No views' };
                 await cell(views, [2, 1200, 5]);
                 await get('img', 'Lowest 2, highest 1,200, last 5');
+                await cell(views, [7]);
+                await get('img', 'Lowest 7, highest 7, last 7');
                 expect(await shows(views, [])).toBe('No views');
             });
 

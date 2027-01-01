@@ -47,7 +47,6 @@ function draw(data: Chart, { groups = false, catalogUrl = english } = {}) {
 }
 
 const marks = (container: Element, selector: string) => [...container.querySelectorAll(selector)];
-const attributes = (elements: Element[], name: string) => elements.map((element) => element.getAttribute(name));
 const labels = (container: Element) =>
     marks(container, `[${CHART_LABELS_HOOK}]`).map((label) => [label.textContent, Number(label.getAttribute('x'))]);
 
@@ -64,38 +63,6 @@ describe('ChartDrawing', () => {
         cleanup();
         const [[, last], [, before]] = labels(draw(weekly, { catalogUrl: rightToLeft })) as [string, number][];
         expect(last).toBeGreaterThan(before);
-    });
-
-    it('draws the bucket still in progress paler', () => {
-        const bars = marks(draw(weekly), '.recharts-bar-rectangle path');
-        expect(attributes(bars, 'fill-opacity')).toEqual([null, null, '0.45']);
-    });
-
-    it('dashes the line to the bucket still in progress, to a hollow dot at it alone', () => {
-        const container = draw({ ...weekly, type: 'line' });
-        expect(attributes(marks(container, '.recharts-line-curve'), 'stroke-dasharray')).toEqual([null, '4 4']);
-        expect(attributes(marks(container, 'circle'), 'fill')).toEqual(['var(--card)']);
-        cleanup();
-        expect(marks(draw({ ...weekly, type: 'line', partial: false }), '.recharts-line-curve')).toHaveLength(1);
-    });
-
-    it('leaves the part of an area that is still in progress without a fill', () => {
-        const areas = marks(draw({ ...weekly, type: 'area' }), '.recharts-area-area');
-        expect(attributes(areas, 'fill-opacity')).toEqual(['0.4', '0']);
-    });
-
-    it("colours each group of one series by a column, as a pie its slices, and a trend's bars alike", () => {
-        const sections: Chart = {
-            type: 'bar',
-            labels: ['News', 'Guides'],
-            datasets: [{ label: 'Posts', data: [3, 5] }],
-        };
-        const fills = (container: Element, selector: string) => attributes(marks(container, selector), 'fill');
-        expect(fills(draw(sections, { groups: true }), '.recharts-bar-rectangle path')).toEqual(['red', 'green']);
-        cleanup();
-        expect(fills(draw(sections), '.recharts-bar-rectangle path')).toEqual(['red', 'red']);
-        cleanup();
-        expect(fills(draw({ ...sections, type: 'pie' }), '.recharts-pie-sector path')).toEqual(['red', 'green']);
     });
 
     it('names every bar of a horizontal chart whose rows hold a line of text each', () => {

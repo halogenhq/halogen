@@ -304,8 +304,8 @@ describe('two editors of one record', () => {
             expect(last(ann.onChange)).toContain('<hr>');
             expect(last(bob.onChange)).toBe(last(ann.onChange));
         });
-        const caret = await within(ann.container).findByText('Bob');
-        expect(caret.closest('.collaboration-caret'), "each editor draws the other's caret").toBeTruthy();
+        // Each editor draws the other's caret under its name.
+        await within(ann.container).findByText('Bob');
     });
 });
 

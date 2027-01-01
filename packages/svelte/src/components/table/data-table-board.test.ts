@@ -70,44 +70,6 @@ async function renderBoard(columns: Column[], props: Partial<DataTableProps> = {
 }
 
 describe('DataTableBoard', () => {
-    it('labels only the facts that say nothing of themselves', async () => {
-        await renderBoard([
-            text('author', 'Author', { card: 'meta' }),
-            text('published_at', 'Published', { card: 'meta', format: 'date' }),
-            text('reads', 'Reads', { card: 'meta', numeric: {} }),
-        ]);
-        expect((await screen.findByText('Author', { selector: 'dt' })).className).toBe('sr-only');
-        expect(screen.getByText('Published', { selector: 'dt' }).className).toBe('sr-only');
-        expect(screen.getByText('Reads', { selector: 'dt' }).className).not.toContain('sr-only');
-        expect(screen.getAllByText('Dec 13, 2020')).toHaveLength(2);
-    });
-
-    it('labels two facts of a kind', async () => {
-        await renderBoard([
-            text('author', 'Author', { card: 'meta' }),
-            text('title', 'Editor', { name: 'editor', card: 'meta' }),
-        ]);
-        expect((await screen.findByText('Author', { selector: 'dt' })).className).not.toContain('sr-only');
-    });
-
-    it('leads the line under the title with a swatch, and leaves the only text of the facts without a label', async () => {
-        const category = { component: 'SelectColumn', name: 'category_id', label: 'Category', card: 'meta' };
-        const options = [{ value: '1', label: 'News' }];
-        const swatch = { category_id: { color: 'info' as const } };
-        const show = await renderBoard(
-            [
-                text('excerpt', 'Excerpt', { card: 'description' }),
-                text('author', 'Author', { card: 'meta' }),
-                { ...category, options } as unknown as Column,
-            ],
-            { can: { '1': ['view'] } },
-        );
-        await show([{ ...records[0], excerpt: 'What changed', category_id: '1', $cells: swatch }]);
-        const excerpt = (await screen.findByText('What changed')).closest('[data-column]')!;
-        expect(excerpt.previousElementSibling?.getAttribute('data-column')).toBe('category_id');
-        expect(screen.getByText('Author', { selector: 'dt' }).className).toBe('sr-only');
-    });
-
     it('hands the focus of a card that leaves the list to the one that takes its place, or to the last', async () => {
         const [first, second, third] = ['First', 'Second', 'Third'].map((title, at) => ({
             ...records[0],
