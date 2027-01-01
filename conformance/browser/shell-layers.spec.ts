@@ -1,6 +1,7 @@
 // The shell's sticky layers and loading, which jsdom can't lay out: a control that Tab or Shift+Tab focuses never sits
 // under the top bar, a table's header, the form's section links or the action bar (WCAG 2.4.11), and the rich editor's
-// toolbar sticks under the section links; the user menu leaves the top bar's actions where they were, in WebKit too;
+// toolbar sticks under the section links; the page, its bars and its sheets stay clear of a phone's notch and home
+// indicator; the user menu leaves the top bar's actions where they were, in WebKit too;
 // the loading shell's sidebar is the app's, and the Redirects plugin's notice paints with the post's edit page rather
 // than pushing it down; an error page leads a logged-in user home by its name; and a table's header stays above the rows
 // that scroll under it, its pinned cells above the cells that scroll beside them, every cell of it opaque. It changes no
@@ -93,6 +94,21 @@ async function walk(page: Page, count: number, key = 'Tab') {
     }
 }
 
+/** Scrolls `control` under what sticks at the window's `edge`, and gives it the focus, which scrolls it clear. */
+async function focusUnder(page: Page, control: Locator, edge: 'top' | 'bottom') {
+    await control.evaluate((element: HTMLElement, at) => {
+        const box = element.getBoundingClientRect();
+        window.scrollBy({ top: at === 'top' ? box.top : box.bottom - window.innerHeight, behavior: 'instant' });
+        element.focus({ preventScroll: true });
+    }, edge);
+    expect(await hiddenFocus(page), `a bar covers the control at the window's ${edge}`).toBeGreaterThan(0);
+    await control.blur();
+    await control.focus();
+    await expect
+        .poll(() => hiddenFocus(page), `the focused control shows whole at the window's ${edge}`)
+        .toBe(0);
+}
+
 test('the focus stays clear of the sticky layers', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, 'admin');
@@ -119,6 +135,69 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
             nav!.y + nav!.height - 1,
         );
     }).toPass({ timeout: 5000 });
+
+    const title = page.getByLabel('Title', { exact: true });
+    await focusUnder(page, title, 'top');
+    await focusUnder(page, page.getByRole('combobox', { name: 'Category', exact: true }), 'bottom');
+    await title.focus();
+    await walk(page, 40);
+    await walk(page, 40, 'Shift+Tab');
+});
+
+// A phone's notch and home indicator, which only Chromium's protocol can give a window.
+test('the page, its bars and its sheets stay clear of a notch and the home indicator', async ({ page }) => {
+    const [NOTCH, SIDE, HOME] = [47, 44, 34];
+    const phone = { width: 390, height: 844 };
+    const protocol = await page.context().newCDPSession(page);
+    const inset = (insets: { top?: number; right?: number; bottom?: number; left?: number }) =>
+        protocol.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    const above = async (control: Locator, what: string) => {
+        await control.waitFor();
+        // A sheet slides in from under the window.
+        await expect
+            .poll(async () => {
+                const box = (await control.boundingBox())!;
+                return box.y + box.height;
+            }, `${what} ends above the home indicator`)
+            .toBeLessThanOrEqual(phone.height - HOME);
+    };
+
+    await page.setViewportSize(phone);
+    await signIn(page, 'admin');
+    await inset({ top: NOTCH, bottom: HOME });
+    await page.goto('/admin/forge/posts');
+    const create = page.getByRole('group', { name: 'Page actions' }).getByRole('link', { name: 'New post', exact: true });
+    await above(create, "the list's main action");
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    await above(filters.getByRole('button', { name: /^Apply/ }), "the filters' Apply");
+    await filters.getByRole('button', { name: 'Close' }).click();
+    await expect(filters).toBeHidden();
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).first().click();
+    const search = page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox');
+    await search.waitFor();
+    await expect
+        .poll(async () => (await search.boundingBox())!.y, "the palette's search starts under the notch")
+        .toBeGreaterThanOrEqual(NOTCH);
+    await page.getByRole('option', { name: 'Ask the assistant' }).click();
+    const assistant = page.getByRole('dialog', { name: 'Assistant' });
+    await above(assistant.getByRole('textbox').last(), "the assistant's question");
+
+    await page.goto('/admin/forge/posts/58/edit');
+    await above(page.getByRole('button', { name: 'Save changes' }), "the form's Save");
+
+    // On its side, the notch is at one end of the window, and the corners are round at both.
+    await page.setViewportSize({ width: phone.height, height: phone.width });
+    await inset({ left: SIDE, right: SIDE });
+    await page.goto('/admin/forge/posts');
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
+    for (const start of [toggle, page.getByRole('heading', { level: 1 })]) {
+        await expect
+            .poll(async () => (await start.boundingBox())!.x, 'the page starts beside the notch')
+            .toBeGreaterThanOrEqual(SIDE);
+    }
+    const end = (await create.boundingBox())!;
+    expect(end.x + end.width, 'the page ends before the other side').toBeLessThanOrEqual(phone.height - SIDE);
 });
 
 test("a row that takes the focus stays clear of its table's header", async ({ page }) => {
