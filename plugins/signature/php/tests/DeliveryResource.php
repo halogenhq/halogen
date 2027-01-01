@@ -50,6 +50,11 @@ final class DeliveryResource extends Resource
         return AiAccess::read()->create()->update();
     }
 
+    public function afterCreate(Model $record): void
+    {
+        $this->afterSave($record);
+    }
+
     public function afterSave(Model $record): void
     {
         if ($record->title === 'Doomed') {

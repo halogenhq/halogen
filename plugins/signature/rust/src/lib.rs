@@ -143,9 +143,6 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Signatures {
 // What keeps the disk `name` from holding pictures that only the panel's pages show. An S3 bucket's policy, out of the
 // plugin's sight, decides who reads its files, whether it has a public URL or not.
 fn disk_problem(disks: &Filesystems, name: &str, depth: usize) -> Option<String> {
-    if depth > disks.disks.len() {
-        return Some(format!("the disk `{name}` reads through itself"));
-    }
     let open = || Some(format!("anybody reads the files of the disk `{name}`"));
     match disks.disks.get(name) {
         None => Some(format!("the application has no disk named `{name}`")),
@@ -154,6 +151,9 @@ fn disk_problem(disks: &Filesystems, name: &str, depth: usize) -> Option<String>
             Some(format!("the disk `{name}` signs no URLs without a mount"))
         }
         Some(DiskConfig::LaravelCloud(disk)) if disk.public_url.is_some() => open(),
+        Some(DiskConfig::ReadThrough(_)) if depth > disks.disks.len() => {
+            Some(format!("the disk `{name}` reads through itself"))
+        }
         Some(DiskConfig::ReadThrough(disk)) => {
             disk_problem(disks, &disk.primary, depth + 1).or_else(|| disk_problem(disks, &disk.fallback, depth + 1))
         }

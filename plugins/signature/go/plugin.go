@@ -165,9 +165,6 @@ func (p *Plugin[U]) Boot(app *laravel.Registrar, _ halogen.PanelInfo) error {
 // An S3 bucket's policy, out of the plugin's sight, decides who reads its
 // files, whether it has a URL or not.
 func diskProblem(disks config.Filesystems, name string, depth int) string {
-	if depth > len(disks.Disks) {
-		return "the disk " + strconv.Quote(name) + " reads through itself"
-	}
 	disk, ok := disks.Disks[name]
 	if !ok {
 		return "the application has no disk named " + strconv.Quote(name)
@@ -186,6 +183,9 @@ func diskProblem(disks config.Filesystems, name string, depth int) string {
 			return open
 		}
 	case config.ReadThroughDisk:
+		if depth > len(disks.Disks) {
+			return "the disk " + strconv.Quote(name) + " reads through itself"
+		}
 		return cmp.Or(diskProblem(disks, disk.Primary, depth+1), diskProblem(disks, disk.Fallback, depth+1))
 	}
 
