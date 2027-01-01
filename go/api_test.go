@@ -9,6 +9,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -16,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -126,6 +128,25 @@ func TestAPanelWithoutUIAnswersItsAPIAloneAndNeverALoginPage(t *testing.T) {
 		client.Client.NewBrowser().Get(path).AssertNotFound()
 	}
 	halogentest.AssertProblemStatus(t, client.Client.NewBrowser().Get("/admin/api/openapi.json"), http.StatusUnauthorized)
+}
+
+func TestANetworkMakesAsManyCallsAsThePanelGivesAUser(t *testing.T) {
+	for name, test := range map[string]struct {
+		limit rate.Limit
+		want  string
+	}{
+		"a user makes fewer":  {rate.PerMinute(120), "600"},
+		"a user makes more":   {rate.PerMinute(1_000), "1000"},
+		"more in each second": {rate.PerSecond(20), "1200"},
+		"fewer in each hour":  {rate.PerHour(1_000), "600"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			panel := scripted().WithoutUI().API(api.New().RateLimit(test.limit)).MCP(mcp.New().RateLimit(test.limit))
+			client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+			client.Client.NewBrowser().Get("/admin/api/posts").AssertUnauthorized().AssertHeader("X-RateLimit-Limit", test.want)
+			client.Client.NewBrowser().PostJSON("/admin/mcp", listTools).AssertUnauthorized().AssertHeader("X-RateLimit-Limit", test.want)
+		})
+	}
 }
 
 func TestAnAPIServesBesideTheImpersonationLink(t *testing.T) {

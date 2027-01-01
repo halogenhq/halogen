@@ -305,6 +305,15 @@ fn beside_pages() -> Panel<User> {
         .api(Api::new().action::<Reindex>())
 }
 
+/// A panel whose users each make more calls of its API than one network makes by default.
+fn api_for_a_sync_app() -> Application {
+    support::create(
+        api_only()
+            .api(Api::new().rate_limit(Limit::per_minute(610)))
+            .mcp(Mcp::new()),
+    )
+}
+
 fn api_only_app() -> Application {
     support::create(api_only())
 }
@@ -542,6 +551,38 @@ async fn a_user_over_their_limit_gets_a_429_problem(app: Application) {
     }
     let refused = api.openapi().await;
     refused.assert_problem_status(429).assert_header_present("retry-after");
+}
+
+#[laravel::test(app = api_for_a_sync_app)]
+async fn a_network_makes_as_many_calls_as_the_panel_gives_a_user(app: Application) {
+    app.freeze_time();
+    app.post("/admin/mcp")
+        .await
+        .assert_status(401)
+        .assert_header("x-ratelimit-limit", "600");
+    app.get("/admin/api/books")
+        .await
+        .assert_status(401)
+        .assert_header("x-ratelimit-limit", "610");
+    for _ in 1..610 {
+        app.get("/admin/api/books").await.assert_status(401);
+    }
+    app.get("/admin/api/books").await.assert_status(429);
+}
+
+#[laravel::test(app = api_only_app)]
+async fn a_network_makes_600_calls_where_a_user_makes_fewer(app: Application) {
+    app.freeze_time();
+    for _ in 0..600 {
+        app.get("/admin/api/books")
+            .await
+            .assert_status(401)
+            .assert_header("x-ratelimit-limit", "600");
+    }
+    app.get("/admin/api/books")
+        .await
+        .assert_status(429)
+        .assert_header("retry-after", "1");
 }
 
 #[laravel::test(app = api_in_vietnamese_app)]

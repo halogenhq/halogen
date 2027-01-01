@@ -20,6 +20,7 @@ mod require_tenant_subscription;
 mod session_ended;
 mod set_locale;
 mod share_navigation;
+mod throttle_network;
 
 pub(crate) use account_gates::{AccountGates, AllowRequiredSetUp, RequireRecentConfirmation, SET_UP_PATH};
 pub(crate) use authenticate::{AllowGuests, Authenticate};
@@ -40,6 +41,7 @@ pub(crate) use redirect_if_authenticated::RedirectIfAuthenticated;
 pub(crate) use request_context::RequestContext;
 pub(crate) use require_tenant_subscription::RequireTenantSubscription;
 pub(crate) use session_ended::{SessionEnded, unauthenticated};
+pub(crate) use throttle_network::ThrottleNetwork;
 
 // tower-http's default predicate leaves out bodies under 32 bytes, images, gRPC and event streams. A WOFF2 font is
 // Brotli already.

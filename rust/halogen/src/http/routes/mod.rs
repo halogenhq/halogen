@@ -13,6 +13,7 @@ use laravel::prelude::*;
 use laravel::routing::Handler;
 use laravel::session::StartSession;
 
+use crate::ai::Mcp;
 use crate::api::handlers::not_allowed;
 use crate::cluster::InCluster;
 use crate::collaboration;
@@ -35,7 +36,7 @@ use crate::http::middleware::{
     AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
     PageResponse, PreventRequestsDuringMaintenance, ReadSession, RedirectIfAuthenticated, ReportMaintenance,
     RequestContext, RequireRecentConfirmation, RequireTenantSubscription, SCHEME_COOKIE, SET_UP_PATH, SessionEnded,
-    SessionLoaded, WriteSession, compression,
+    SessionLoaded, ThrottleNetwork, WriteSession, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -450,9 +451,9 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
 
-    if panel.ai.mcp.is_some() {
-        mcp_routes::<U, I>(route, panel.url_prefix());
-        tenant_mcp_route::<U, I>(route, panel);
+    if let Some(mcp) = &panel.ai.mcp {
+        mcp_routes::<U, I>(route, panel.url_prefix(), mcp_middleware(panel, mcp));
+        tenant_mcp_route(route, panel, mcp_middleware(panel, mcp));
     }
     if ai.has_oauth {
         oauth_routes::<U, I>(route, panel.url_prefix(), ai);
@@ -814,17 +815,22 @@ struct AiRoutes {
     has_registration: bool,
 }
 
-fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+fn mcp_middleware<U: PanelUser, I: PanelId>(panel: &Panel<U, I>, mcp: &Mcp) -> MiddlewareGroup {
+    MiddlewareGroup::new()
+        .with(ThrottleNetwork::new(
+            "halogen.mcp",
+            &panel.channel_path(),
+            mcp.rate_limit,
+        ))
+        .with(LimitBody::bytes(4 << 20))
+        .with(ReportMaintenance)
+}
+
+fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>, middleware: MiddlewareGroup) {
     let tenancy = &panel.tenancy;
     if !tenancy.is_enabled() {
         return;
     }
-    let middleware = || {
-        MiddlewareGroup::new()
-            .with(Throttle::per_minute(600).bucket("halogen.mcp"))
-            .with(LimitBody::bytes(4 << 20))
-            .with(ReportMaintenance)
-    };
     // Each tenant's URL has its own metadata, since a client checks that it names the very URL that it called.
     let metadata = |route: &mut Router, path: &str| {
         route
@@ -839,13 +845,13 @@ fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<
             let path = format!("{}/mcp", panel.url_prefix());
             route.domain(domain).group(|route| {
                 metadata(route, &path);
-                post_alone(route, &path, protected_resource::store::<U, I>, middleware());
+                post_alone(route, &path, protected_resource::store::<U, I>, middleware);
             });
         }
         None => {
             let path = format!("{}{}/mcp", panel.url_prefix(), tenancy.route_path());
             metadata(route, &path);
-            post_alone(route, &path, protected_resource::store::<U, I>, middleware());
+            post_alone(route, &path, protected_resource::store::<U, I>, middleware);
         }
     }
 }
@@ -866,17 +872,13 @@ async fn refuse_other_methods() -> laravel::Error {
     not_allowed("POST")
 }
 
-fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str) {
+fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, middleware: MiddlewareGroup) {
     route
         .get(
             &format!("/.well-known/oauth-protected-resource{path}/mcp"),
             protected_resource::show::<U, I>,
         )
         .middleware(Throttle::per_minute(60).bucket("halogen.mcp-metadata"));
-    let middleware = MiddlewareGroup::new()
-        .with(Throttle::per_minute(600).bucket("halogen.mcp"))
-        .with(LimitBody::bytes(4 << 20))
-        .with(ReportMaintenance);
     post_alone(
         route,
         &format!("{path}/mcp"),

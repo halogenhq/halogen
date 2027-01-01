@@ -3,11 +3,15 @@ package halogen
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/middleware"
+	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -23,8 +27,9 @@ const (
 	apiPath = "/api"
 	// RFC 9728, section 3.1: the well-known path precedes the resource's own.
 	protectedResourcePath = "/.well-known/oauth-protected-resource"
-	// The limit per network, which the limits per user narrow once the credential is read (D49).
-	apiPerNetwork = 600
+	// How many calls a minute one network makes at least, which the limits per user narrow once the credential is
+	// read (D49).
+	perNetwork = 600
 )
 
 // The API's own paths beat a resource's, so a resource that the API opens takes none of them as its slug.
@@ -42,6 +47,19 @@ var apiDepths = []string{"", "/{s1}", "/{s1}/{s2}", "/{s1}/{s2}/{s3}", "/{s1}/{s
 var apiMethods = []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
 
 type apiCallerKey struct{}
+
+// networkLimit returns how many calls a minute one network makes before anyone reads its token: the larger of perNetwork
+// and what the panel gives a user. A [rate.Limit] tells its number in its text alone, as in 120/1m0s.
+func networkLimit(limit rate.Limit) int {
+	most, every, _ := strings.Cut(limit.String(), "/")
+	calls, err := strconv.ParseFloat(most, 64)
+	span, spanErr := time.ParseDuration(every)
+	if err != nil || spanErr != nil || span <= 0 {
+		return perNetwork
+	}
+
+	return max(perNetwork, int(math.Ceil(calls*time.Minute.Seconds()/span.Seconds())))
+}
 
 // A panel with tenants serves its API under each tenant, through the tenant's path or its host. Every path under the
 // API's root answers past the credential's check, so that none falls through to the panel's pages and their login.
@@ -62,7 +80,7 @@ func (p *panel) apiRoutes(route *routing.Router) {
 		Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.api-metadata")).Limits(web.Limits{Body: oauthBody})
 	api := routes.Middleware(
 		web.MiddlewareFunc(httpapi.Problems),
-		middleware.ThrottlePerMinute(apiPerNetwork).WithBucket("halogen.api"),
+		middleware.ThrottlePerMinute(networkLimit(p.ai.api.RateLimit)).WithBucket("halogen.api"),
 		web.MiddlewareFunc(maintenance.Report),
 		web.MiddlewareFunc(p.authenticateAPI),
 	).Limits(web.Limits{Body: programBody, Fields: web.NoLimit})
