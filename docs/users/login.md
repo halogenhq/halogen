@@ -114,6 +114,28 @@ If users log in on [a page of your application](#using-your-applications-login-p
 
 Halogen dispatches `LoggedOutForInactivity` when the browser of such a user next opens a page. A browser that never comes back sends none.
 
+## Limiting how long a login lasts [#login-lifetime]
+
+Someone who works all day is never idle, so their login doesn't end. You may end every login after a set time, however busy the user is, using the :rust[`login_lifetime`]:go[`LoginLifetime`]:php[`loginLifetime`, in seconds,] method:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/login-lifetime]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/login/lifetime/panel.go#users-and-access/login/login-lifetime]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/login-lifetime]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+One minute before the end, a dialog says that the login is about to end. The user may close it, save their work and log in again. The login page says why they were logged out.
+
+The time counts from the login, and nothing moves it, not even [confirming a password](profile.md#what-counts-as-a-confirmation). The limit is at least two minutes. It may be longer than `SESSION_LIFETIME`, which only ends a login that nobody uses. These are common recommendations:
+
+| Source | Limit |
+|---|---|
+| [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration), for an application that someone uses all day at work | 4 to 8 hours |
+| [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html), for a login with two factors (AAL2) | 24 hours at most |
+| NIST SP 800-63B, for its highest level (AAL3) | 12 hours at most |
+
+A panel may have both limits. Like the idle one, this limit [takes "Remember me" away](#what-else-a-limit-changes), and the next login opens the panel's first page. Halogen dispatches `LoginExpired` when the browser of such a user next opens a page.
+
 ## Hiding what is typed
 
 A button in the password field shows the password as it is typed. If your team works at a shared counter, you may remove it using :rust[`without_revealable_passwords`]:go[`WithoutRevealablePasswords`]:php[`withoutRevealablePasswords`]:
@@ -281,7 +303,7 @@ When your page has checked who the user is, log them in. Then call `record_login
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/record-login]{meta='title="src/http.rs"'}
 
-`record_login` notes the time of the login. A panel that [logs out idle users](#idle-timeout) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+`record_login` notes the time of the login. A panel that [logs out idle users](#idle-timeout) or [limits how long a login lasts](#login-lifetime) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
 If your application has [Laravel's two-factor authentication](https://laravel.com/rust/docs/0.x/two-factor-authentication), write `auth.login(&user).with_two_factor().await?` instead. A user who turned it on is then asked for their code.
 ::::
@@ -291,7 +313,7 @@ When your page has checked who the user is, log them in. Then call `accounts.Rec
 
 ::include[../../go/examples/shop/docs/users-and-access/login/own/enter.go#users-and-access/login/record-login]{meta='title="handlers/login.go"'}
 
-`accounts.RecordLogin` notes the time of the login. A panel that [logs out idle users](#idle-timeout) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+`accounts.RecordLogin` notes the time of the login. A panel that [logs out idle users](#idle-timeout) or [limits how long a login lasts](#login-lifetime) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
 If your application has [Laravel's two-factor authentication](https://laravel.com/go/docs/0.x/two-factor-authentication), call `auth.LoginWithTwoFactor` instead of `auth.Login`. A user who turned it on is then asked for their code.
 
@@ -311,7 +333,7 @@ You may keep a record of logins, or warn a user about one, by listening for an e
 :::rust
 - `LoggedIn` after a login, once the user has passed any second factor. Its `remembered` field says whether "Remember me" brought the user back.
 - `LoggedOut` after they leave.
-- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout).
+- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
@@ -323,7 +345,7 @@ Signing up also logs the user in, but dispatches [`Registered`](registration.md#
 :::go
 - `LoggedIn` after a login, once the user has passed any second factor. Its `Remembered` field says whether "Remember me" brought the user back.
 - `LoggedOut` after they leave.
-- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout).
+- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
@@ -336,7 +358,7 @@ Signing up also logs the user in, but dispatches [`Registered`](registration.md#
 - `Failed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
-Halogen adds `LoggedOutForInactivity`, in `Halogen\Events`, after the panel [logged out an idle user](#idle-timeout).
+Halogen adds two in `Halogen\Events`: `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 :::
 
 ## Available methods
@@ -347,6 +369,7 @@ These are the methods of the panel:
 |---|---|---|---|---|
 | Login column | `#[auth(username)]` | `LoginField` | `loginField` | Choose the column users log in with. |
 | Idle logout | `idle_timeout` | `IdleTimeout` | `idleTimeout` | Log out a user who does nothing for this long. |
+| Login lifetime | `login_lifetime` | `LoginLifetime` | `loginLifetime` | End a login after this long. |
 | Reveal button | `without_revealable_passwords` | `WithoutRevealablePasswords` | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | Network limit | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Set how many logins may fail from one network. |
 | Answer time | `timebox` | `Timebox` | `timebox` | Set the least time a login takes. |

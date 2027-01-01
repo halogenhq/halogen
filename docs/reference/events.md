@@ -205,6 +205,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `PasswordReset` | A user saves a new password from the link. | `actor`, `ip` |
 | `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | `actor`, `ip` |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `actor`, `ip` |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime), once the browser opens a page again. | `actor`, `ip` |
 | `OtherDevicesLoggedOut` | A user [logs out their other devices](../users/profile.md#devices). | `actor`, `ip` |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | `actor`, `origin`, `method`, `path` |
 | `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |
@@ -234,6 +235,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `PasswordReset` | A user saves a new password from the link. | `Actor`, `IP` |
 | `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | `Actor`, `IP` |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `Actor`, `IP` |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime), once the browser opens a page again. | `Actor`, `IP` |
 | `OtherDevicesLoggedOut` | A user [logs out their other devices](../users/profile.md#devices). | `Actor`, `IP` |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | `Actor`, `Origin`, `Method`, `Path` |
 | `ExportDownloaded` | A user downloads an export. | `Resource`, `Actor`, `File` |
@@ -267,6 +269,7 @@ The others are Halogen's, in `Halogen\Events`. Each holds the panel's ID and the
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `isEnabled`, `ip` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `actor`, `ip` |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `actor`, `ip` |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime), once the browser opens a page again. | `actor`, `ip` |
 | `OtherDevicesLoggedOut` | A user [logs out their other devices](../users/profile.md#devices). | `actor`, `ip` |
 | `AuthorizationDenied` | A user tries something they may not do, or your access rule refuses them. | `actor`, `method`, `path` |
 | `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |

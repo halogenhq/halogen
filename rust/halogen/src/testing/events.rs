@@ -7,11 +7,11 @@ use crate::events::{
     AccessTokenCreated, AccessTokenRevoked, AccountDeleted, ActionRan, AiClientAuthorized, AiClientRevoked,
     AiGrantRefused, AiScopeElevated, AuthorizationDenied, BulkActionRan, EmailChangeRequested, EmailChangeReverted,
     EmailChanged, ExportDownloaded, FilesNotDeleted, ImpersonationStarted, ImpersonationStopped, ImportEnd,
-    ImportEnded, ImportStarted, Lockout, LoggedIn, LoggedOut, LoggedOutForInactivity, LoginFailed, LoginFailure,
-    OtherDevicesLoggedOut, PageActionRan, PageSaved, PanelActionRan, PasswordChanged, PasswordConfirmationFailed,
-    PasswordConfirmed, PasswordReset, PasswordResetRequested, RecordCreated, RecordDeleted, RecordUpdated,
-    RecoveryCodesRegenerated, Registered, ResourceActionRan, SecondFactorChanged, SecondFactorFailed, SecurityEvent,
-    WriteEvent,
+    ImportEnded, ImportStarted, Lockout, LoggedIn, LoggedOut, LoggedOutForInactivity, LoginExpired, LoginFailed,
+    LoginFailure, OtherDevicesLoggedOut, PageActionRan, PageSaved, PanelActionRan, PasswordChanged,
+    PasswordConfirmationFailed, PasswordConfirmed, PasswordReset, PasswordResetRequested, RecordCreated, RecordDeleted,
+    RecordUpdated, RecoveryCodesRegenerated, Registered, ResourceActionRan, SecondFactorChanged, SecondFactorFailed,
+    SecurityEvent, WriteEvent,
 };
 
 /// Assert that the panel dispatched a write event of type `E` that `matches`, as the framework's
@@ -135,6 +135,7 @@ fixtures! {
     PasswordChanged { actor, ip }
     OtherDevicesLoggedOut { actor, ip }
     LoggedOutForInactivity { actor, ip }
+    LoginExpired { actor, ip }
     AuthorizationDenied { actor, origin, method, path }
     ExportDownloaded { resource, actor, file }
     ImportEnded { resource, actor, end: ImportEnd::Finished, written, refused }

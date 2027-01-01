@@ -22,6 +22,7 @@ use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
 use Halogen\Events\LoggedOutForInactivity;
+use Halogen\Events\LoginExpired;
 use Halogen\Events\OtherDevicesLoggedOut;
 use Halogen\Events\PasswordChanged;
 use Halogen\Events\PasswordConfirmationFailed;
@@ -57,7 +58,7 @@ final readonly class SecurityLog
         AccessTokenCreated::class, AccessTokenRevoked::class, AiClientAuthorized::class, AiClientRevoked::class, AiGrantRefused::class, AiScopeElevated::class,
         AccountDeleted::class, AuthorizationDenied::class, EmailChanged::class, EmailChangeRequested::class, EmailChangeReverted::class,
         ExportDownloaded::class, ImpersonationStarted::class, ImpersonationStopped::class, ImportEnded::class, ImportStarted::class,
-        LoggedOutForInactivity::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordConfirmationFailed::class, PasswordConfirmed::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class, SecondFactorFailed::class,
+        LoggedOutForInactivity::class, LoginExpired::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordConfirmationFailed::class, PasswordConfirmed::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class, SecondFactorFailed::class,
     ];
 
     public function __construct(private Application $app, private LoggerInterface $log) {}
@@ -74,6 +75,7 @@ final readonly class SecurityLog
             $event instanceof ImportStarted => $this->log->info('Panel import started', get_object_vars($event)),
             $event instanceof ExportDownloaded => $this->log->info('Panel export downloaded', get_object_vars($event)),
             $event instanceof LoggedOutForInactivity => $this->log->info('Panel logout for inactivity', get_object_vars($event)),
+            $event instanceof LoginExpired => $this->log->info('Panel login expired', get_object_vars($event)),
             $event instanceof OtherDevicesLoggedOut => $this->log->info('Panel other devices logged out', get_object_vars($event)),
             $event instanceof PasswordChanged => $this->log->info('Panel password changed', get_object_vars($event)),
             $event instanceof RecoveryCodesRegenerated => $this->log->info('Panel recovery codes regenerated', get_object_vars($event)),

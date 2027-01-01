@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\IdleLogin;
+use Halogen\Schema\Absent;
 use Halogen\Schema\IdleStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,10 @@ final readonly class IdleController
 
     public function show(Request $request): JsonResponse
     {
-        return new JsonResponse(new IdleStatus($this->idle->secondsLeft($request) ?? abort(404)), headers: ['Cache-Control' => 'no-store']);
+        [$idle, $login] = [$this->idle->secondsLeft($request), $this->idle->loginSecondsLeft($request)];
+        abort_if($idle === null && $login === null, 404);
+
+        return new JsonResponse(new IdleStatus($login ?? Absent::Property, $idle ?? Absent::Property), headers: ['Cache-Control' => 'no-store']);
     }
 
     /** The middleware counted the request. */

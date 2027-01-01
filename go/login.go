@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
@@ -65,8 +66,9 @@ func (p *panel) showLogin(r *web.Request) *web.Response {
 		RegistrationURL:         p.accounts.RegistrationURL(r),
 		SocialProviders:         p.accounts.SocialButtons(r),
 		IdleTimeout:             idleLogout(r),
+		HasExpired:              accountsession.HasExpired(r.Session()),
 	}
-	if page.IdleTimeout != nil {
+	if page.IdleTimeout != nil || page.HasExpired {
 		// Each tab keeps a history of its own.
 		inertia.ClearHistory(r)
 	}

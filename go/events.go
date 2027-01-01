@@ -426,6 +426,10 @@ func (e LoggedOutForInactivity) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel logout for inactivity", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
 }
 
+func (e LoginExpired) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel login expired", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+}
+
 func (e OtherDevicesLoggedOut) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel other devices logged out", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
 }

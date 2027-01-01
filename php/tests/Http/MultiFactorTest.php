@@ -373,7 +373,7 @@ describe('a confirmation', function () {
         DB::table('users')->update(['password' => '']);
         actingAs($ada->refresh());
         getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423);
-        Session::put('halogen.logged_in', ['user' => "web:{$ada->id}", 'at' => now()->getTimestamp()]);
+        Session::put('halogen.logged_in.web', ['user' => "web:{$ada->id}", 'at' => now()->getTimestamp()]);
         getJson('/vault/multi-factor-authentication/app/create')->assertOk();
         travel(4)->hours();
         getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423);

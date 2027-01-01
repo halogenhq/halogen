@@ -54,6 +54,7 @@
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
 //! | [`PasswordChanged`] | A user changed their password on the profile | `info` |
 //! | [`LoggedOutForInactivity`] | A user who did nothing for as long as the panel allows, once their browser asks for a page again | `info` |
+//! | [`LoginExpired`] | A login that lasted for as long as the panel allows, once their browser asks for a page again | `info` |
 //! | [`OtherDevicesLoggedOut`] | A user logged out their other devices on the profile | `info` |
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
@@ -761,6 +762,26 @@ pub struct LoggedOutForInactivity {
 impl SecurityEvent for LoggedOutForInactivity {
     fn log(&self) {
         tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel logout for inactivity");
+    }
+}
+
+/// The panel logged a user out because their login lasted for as long as its
+/// [`login_lifetime`](crate::Panel::login_lifetime) allows. It is dispatched as their browser next asks
+/// for a page or saves, so a browser that never comes back dispatches none. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
+pub struct LoginExpired {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key, or the key of the one who acted as them.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for LoginExpired {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel login expired");
     }
 }
 

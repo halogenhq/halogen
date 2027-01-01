@@ -335,6 +335,9 @@ type AuthLoginProps struct {
 	// the page sets others. Absent with URL on a panel without a password login, which shows its other
 	// buttons alone.
 	Form *Form `json:"form,omitzero"`
+	// HasExpired is whether the user's login reached the panel's limit on how long one lasts. Only
+	// until the next login.
+	HasExpired *bool `json:"hasExpired,omitzero"`
 	// IdleTimeout is the panel's limit in seconds, which logged the user out because they weren't
 	// active for as long. Only until the next login.
 	IdleTimeout *int64 `json:"idleTimeout,omitzero"`
@@ -686,11 +689,15 @@ type HiddenResource struct {
 	PolicyMethod *string `json:"policyMethod,omitzero"`
 }
 
-// IdleStatus is how long the user stays logged in without doing anything, from `GET {path}/idle` on
-// a panel with an `idleTimeout`. Asking isn't an activity.
+// IdleStatus is how long the user stays logged in, from `GET {path}/idle` on a panel with an
+// `idleTimeout` or a `loginSecondsLeft`. Asking isn't an activity.
 type IdleStatus struct {
-	// SecondsLeft is the whole seconds until the limit.
-	SecondsLeft int64 `json:"secondsLeft"`
+	// LoginSecondsLeft is the whole seconds until the login ends, whatever the user does. Absent on a
+	// panel without such a limit.
+	LoginSecondsLeft *int64 `json:"loginSecondsLeft,omitzero"`
+	// SecondsLeft is the whole seconds until the login ends if the user does nothing. Absent on a
+	// panel without an `idleTimeout`.
+	SecondsLeft *int64 `json:"secondsLeft,omitzero"`
 }
 
 // HomeGuide is the first steps in an empty panel, in the words of the backend's language.

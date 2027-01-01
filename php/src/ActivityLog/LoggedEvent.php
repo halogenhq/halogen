@@ -21,6 +21,7 @@ enum LoggedEvent: string
     case LoggedIn = 'logged_in';
     case LoggedOut = 'logged_out';
     case LoggedOutForInactivity = 'logged_out_for_inactivity';
+    case LoginExpired = 'login_expired';
     case PasswordReset = 'password_reset';
     case PasswordChanged = 'password_changed';
     case OtherDevicesLoggedOut = 'other_devices_logged_out';
