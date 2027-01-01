@@ -5,7 +5,7 @@
 //! form doesn't have, a relationship select of a column that no relation holds its key in, links to
 //! one of several related records and to a record that the panel has no resource for, two actions of
 //! one page on one key binding, actions placed where they can't run, option forms in a relation
-//! manager's form, and a component that no asset module lists.
+//! manager's form, a form field of the version column, and a component that no asset module lists.
 
 use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -386,6 +386,25 @@ impl halogen::ResourceHooks for PaidPostResource {
     }
 }
 
+/// Shows the counter of a post's saves in its form, as a field that the editor would fill in.
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    without_tenant_scope,
+    user = User,
+    slug = "counted-posts",
+    version = Post::lock_version
+)]
+impl halogen::ResourceHooks for CountedPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title), TextInput::new(Post::lock_version)))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+}
+
 /// Assigns a category to a staff member, whose model this panel has no resource of.
 #[derive(Action)]
 pub struct AssignCategory;
@@ -514,6 +533,22 @@ impl halogen::ResourceHooks for MisplacedPostResource {
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.add_export()
     }
+}
+
+#[test]
+fn a_form_field_of_the_version_column_fails_the_boot() {
+    let report = boot_report(
+        &Panel::new(any_user)
+            .renderer::<React>()
+            .resource::<CountedPostResource>(),
+    );
+    assert!(
+        report.contains(
+            "CountedPostResource can't show a field of `lock_version`, the version column that counts its saves: leave \
+             it out of the form"
+        ),
+        "{report}"
+    );
 }
 
 #[test]

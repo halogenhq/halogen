@@ -7,6 +7,7 @@ use app::models::{Role, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 #[laravel::test]
 async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> laravel::Result<()> {
@@ -23,8 +24,9 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version");
     let save = |name: &str| {
         FormData::new()

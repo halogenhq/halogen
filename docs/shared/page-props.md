@@ -94,7 +94,7 @@ The names in this table start with `Halogen/`:
 | `Pages/Show` | A `page` that the developer built from fields, with its `record`, `formActions` and `table`. The profile is one, and has `isProfile`. Leave out the section that changes the password if `withoutPasswordLogin` is `true`. |
 | `Resources/Index` | A list: the `records`, what the user may do with them in `can`, and the `query` that found them. `canCreate` shows the create button. |
 | `Resources/Create` | An empty form, with `formActions`. |
-| `Resources/Edit` | The form with its `record`, and the tabs of `relationManagers` below it. |
+| `Resources/Edit` | The form with its `record`, whose `$version` a save [sends back](routes.md#versions), and the tabs of `relationManagers` below it. |
 | `Resources/View` | The entries of a `record`, and its timeline if `hasActivity` is `true`. |
 | `Resources/Related` | One `relation` of a record, on a page of its own. |
 | `Activity/Index` | The activity log, which is a list like the others. Show an export button if its table has an `exporter`. |

@@ -63,7 +63,7 @@ func TestAConflictHoldsTheValuesAsTheEditPageShowsThem(t *testing.T) {
 	record := "/box-office/forge/box-offices/" + strconv.FormatInt(meetup.ID, 10)
 	editor := tests.As(t, client, models.RoleEditor).From(record + "/edit")
 
-	conflict := editor.PatchJSON(record, map[string]any{"title": "Mine", "price": 150, "version": "stale"}).AssertOK().
+	conflict := editor.WithHeader("If-Match", `"stale"`).PatchJSON(record, map[string]any{"title": "Mine", "price": 150}).AssertOK().
 		AssertFlash("conflict.theirs.price", 150).
 		AssertFlash("conflict.theirs.keywords", "withheld")
 	if strings.Contains(conflict.Body, "rust, hanoi") {
@@ -71,8 +71,8 @@ func TestAConflictHoldsTheValuesAsTheEditPageShowsThem(t *testing.T) {
 	}
 
 	// The form takes their price for the one that the user didn't change, and sends it back.
-	version := editor.Get(record + "/edit").AssertOK().Prop[any]("record.version")
-	editor.WithoutRedirects().PatchJSON(record, map[string]any{"title": "Mine", "price": 150, "keywords": "withheld", "version": version}).AssertFound()
+	version := editor.Get(record + "/edit").AssertOK().Prop[string]("record.$version")
+	editor.WithoutRedirects().WithHeader("If-Match", version).PatchJSON(record, map[string]any{"title": "Mine", "price": 150, "keywords": "withheld"}).AssertFound()
 	saved := client.Find[models.Meetup](meetup.ID)
 	if saved.Title != "Mine" || saved.Price == nil || *saved.Price != 150_000 || saved.Keywords == nil || *saved.Keywords != "rust, hanoi" {
 		t.Errorf("the merged save wrote %q, %v and %v", saved.Title, saved.Price, saved.Keywords)

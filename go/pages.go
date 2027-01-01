@@ -812,7 +812,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 		return isAllowed(pg.authorize(r, schema.RecordAbilityView, record))
 	})
 	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
-		return pg.actionStates(r, pg.placed(placeEditHeader), record)
+		return pg.editStates(r, record)
 	})
 	formActions := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
 		return pg.formActionStates(r, schema.OperationEdit, record)
@@ -920,12 +920,15 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	if sent.check != nil {
 		return precognitionResponse(writes.update(r, record, sent))
 	}
+	if sent, err = writes.atVersion(r, record, sent); err != nil {
+		return pg.failed(r, err)
+	}
 	sent.replaced = pg.editWrite()
 	ctx, attached := upload.WithAttached(r.Context())
 	r = r.WithContext(ctx)
 	err = pg.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
-		inertia.Flash(r, "conflict", conflict.Conflict)
+		conflict.flash(r)
 		return web.Back()
 	}
 	if err != nil {
@@ -1091,15 +1094,16 @@ func (pg *resourcePages) viewURL(r *web.Request, can []schema.RecordAbility, key
 	return &location, nil
 }
 
-// Every row's version where the table writes cells or moves its rows in a tree, or else that of each row that allows a bulk action which requires it.
+// Every row's version where the table writes cells or moves its rows in a tree, or else that of each row that allows a bulk
+// action which requires it: none for a resource that checks no versions.
 func (pg *resourcePages) recordVersions(r *web.Request, rows []any, allowed schema.BulkActionNames, editable bool) (schema.Nullable[schema.RecordVersions], error) {
 	var versioned []string
 	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
-		if requiresVersion(action) {
+		if pg.takesVersion(action) {
 			versioned = append(versioned, action.Schema.Name)
 		}
 	}
-	if !editable && len(versioned) == 0 {
+	if !pg.resource.checksVersion() || !editable && len(versioned) == 0 {
 		return schema.Nullable[schema.RecordVersions]{}, nil
 	}
 	versions := schema.RecordVersions{}
@@ -1111,7 +1115,11 @@ func (pg *resourcePages) recordVersions(r *web.Request, rows []any, allowed sche
 		if !editable && !slices.ContainsFunc(allowed[key], func(name string) bool { return slices.Contains(versioned, name) }) {
 			continue
 		}
-		if versions[key], err = pg.resource.recordVersion(r, row); err != nil {
+		version, err := pg.resource.recordVersion(r, row)
+		if err != nil {
+			return schema.Nullable[schema.RecordVersions]{}, err
+		}
+		if versions[key], err = tagOf(key, version); err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err
 		}
 	}

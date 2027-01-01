@@ -171,7 +171,7 @@ A button may also run an [action](../actions/index.md) of a resource on a record
 
 Halogen checks that the user may run the action when they press the button, and shows its result. The action's rate limit applies too. The first message stays open unless you add :rust[`close`]:go[`Close`]:php[`close`].
 
-It runs at once, without a confirmation or a form, so only use it for actions that need neither.:php[ An action with a form is refused when you ask for its address.]
+It runs at once, without a confirmation or a form, so only use it for actions that need neither. An action that [requires a version](../actions/results-and-undo.md#requiring-the-version-the-user-saw) doesn't work here either, because a message doesn't say which version the user saw. :rust[`run` returns an error for it.]:go[`RunURL` returns an error for it, and for an action with a form.]:php[`runUrl` throws an exception for it, and for an action with a form.]
 
 ## Keeping notifications in the bell [#database]
 

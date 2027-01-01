@@ -319,14 +319,14 @@ func TestASaveOfTheGenresAloneMovesTheHashThatVersionsACollection(t *testing.T) 
 	p := newPublisher(t)
 	browser := p.ActingAs(&p.editor).WithoutRedirects()
 	record := strings.TrimSuffix(p.edit, "/edit")
-	version := browser.Get(p.edit).AssertOK().Prop[any]("record.version")
+	version := browser.Get(p.edit).AssertOK().Prop[string]("record.$version")
 	save := func(genre Genre) map[string]any {
-		return map[string]any{"title": "Deltas", "genres": []string{genre.ID.String()}, "version": version}
+		return map[string]any{"title": "Deltas", "genres": []string{genre.ID.String()}}
 	}
 	rivers, travel := p.genres[0], p.genres[1]
 
-	browser.From(p.edit).PatchJSON(record, save(rivers)).AssertRedirect(p.edit)
-	p.ActingAs(&p.editor).From(p.edit).PatchJSON(record, save(travel)).
+	browser.From(p.edit).WithHeader("If-Match", version).PatchJSON(record, save(rivers)).AssertRedirect(p.edit)
+	p.ActingAs(&p.editor).From(p.edit).WithHeader("If-Match", version).PatchJSON(record, save(travel)).
 		AssertFlash("conflict.theirs.genres", []any{rivers.ID.String()})
 	collection := p.collection
 	if err := model.Load(p.Context(), &collection, "genres"); err != nil {

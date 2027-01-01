@@ -59,7 +59,7 @@ func TestAnOrganiserPinsAVenueOnTheMapThatItsViewPageShows(t *testing.T) {
 	halogentest.AssertCustomProps(t, "MapsEntry", mapSchema(t, "maps-entry"), view.Prop[any]("resource"))
 
 	organiser.WithHeader("Accept", "application/json").
-		PatchJSON("/admin/forge/venues/"+itoa(hall.ID), venue("Hue Hall", "Huế", map[string]any{"latitude": 16.4637, "longitude": nil})).
+		WithHeader("If-Match", "*").PatchJSON("/admin/forge/venues/"+itoa(hall.ID), venue("Hue Hall", "Huế", map[string]any{"latitude": 16.4637, "longitude": nil})).
 		AssertUnprocessable().
 		AssertInvalid("longitude")
 }

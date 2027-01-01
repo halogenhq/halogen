@@ -336,6 +336,7 @@ async fn a_field_writes_its_own_type_and_creates_a_tag_for_whom_it_lets(app: App
     // Bao chooses among the topics that exist, and no field attaches a tag of another type.
     for topics in [json!(["Rust", "Go"]), json!(["Rust", "admin"])] {
         app.patch(format!("/admin/meetups/{}", meetup.id))
+            .header("if-match", "*")
             .json(json!({ "title": "Rust Hanoi", "topics": topics }))
             .acting_as(&bao())
             .await
@@ -355,6 +356,7 @@ async fn a_tag_without_a_name_in_the_users_language_stays_the_one_that_the_meetu
     let rust = topic("Rust").await?;
     let meetup = meetup("Rust Hanoi", &[&community]).await?;
     app.patch(format!("/admin/meetups/{}", meetup.id))
+        .header("if-match", "*")
         .json(json!({ "title": "Rust Hanoi", "topics": ["Rust", "Cộng đồng"] }))
         .acting_as(&bao())
         .await

@@ -99,9 +99,9 @@ func TestTheTagPickerChecksAndSavesTheTagsItSearches(t *testing.T) {
 	}
 	edit := "/admin/products/" + product.Slug
 	editor := client.ActingAs(&user).Client.WithoutRedirects()
-	editor.PatchJSON(edit, map[string]any{"name": "Vase", "stock": 1, "tag_slugs": []string{"zebra-print"}}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"name": "Vase", "stock": 1, "tag_slugs": []string{"zebra-print"}}).AssertFound()
 	client.AssertDatabaseHas("product_tag", db.Values{"product_id": product.ID})
-	editor.PatchJSON(edit, map[string]any{"name": "Vase", "stock": 1, "tag_slugs": []string{"nowhere"}}).AssertUnprocessable()
+	editor.WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"name": "Vase", "stock": 1, "tag_slugs": []string{"nowhere"}}).AssertUnprocessable()
 }
 
 func TestTheStockSliderKeepsWhatLiesBetweenItsThumbs(t *testing.T) {
@@ -215,10 +215,10 @@ func TestAnEditsCheckReadsTheRecordThatTheEditChanges(t *testing.T) {
 	browser := client.ActingAs(&staff).WithoutRedirects()
 	pinning := func(order int64) map[string]any { return map[string]any{"name": "Ada", "pinned_order": order} }
 
-	browser.PatchJSON(edit, pinning(theirs.ID)).AssertUnprocessable().AssertInvalidMessage("pinned_order", "Pin one of the customer's own orders.")
+	browser.WithHeader("If-Match", "*").PatchJSON(edit, pinning(theirs.ID)).AssertUnprocessable().AssertInvalidMessage("pinned_order", "Pin one of the customer's own orders.")
 	browser.WithPrecognition().PatchJSON(edit, pinning(theirs.ID)).AssertUnprocessable().AssertInvalid("pinned_order")
 	browser.WithPrecognition().PatchJSON(edit, pinning(order.ID)).AssertSuccessfulPrecognition()
-	browser.PatchJSON(edit, pinning(order.ID)).AssertFound()
+	browser.WithHeader("If-Match", "*").PatchJSON(edit, pinning(order.ID)).AssertFound()
 }
 
 func TestACustomEntryShowsWhatARelatedValuesFieldLoads(t *testing.T) {
@@ -277,9 +277,9 @@ func TestTheEditPagesVersionHoldsWhatARelatedValueVersions(t *testing.T) {
 	save := func(name string, change func()) *webtest.Response {
 		page := browser.Get(edit).AssertOK()
 		input := halogentest.ReadFormPage(t, page).Submitted()
-		input["name"], input["version"] = name, page.Prop[any]("record.version")
+		input["name"] = name
 		change()
-		return halogentest.ResourceAt("/admin/cardholders").SubmittedFrom(t, page).Update(t, browser, customer.ID, input)
+		return halogentest.ResourceAt("/admin/cardholders").SubmittedFrom(t, page).AtVersion(page.Prop[schema.RecordVersion]("record.$version")).Update(t, browser, customer.ID, input)
 	}
 
 	// The save reads the card again, with a link that it signs again.
@@ -470,8 +470,8 @@ func TestARelatedValueGoesThroughEveryWriteOfItsRecord(t *testing.T) {
 	edit := fmt.Sprintf("/admin/stores/%d/edit", store.ID)
 	page := browser.Get(edit).AssertOK()
 	input := halogentest.ReadFormPage(t, page).Submitted()
-	input["name"], input["staff"], input["version"] = "Hanoi Old Quarter", []string{"ada@example.com"}, page.Prop[any]("record.version")
-	stores.SubmittedFrom(t, page).Update(t, browser.From(edit), store.ID, input).AssertFlashMissing("conflict")
+	input["name"], input["staff"] = "Hanoi Old Quarter", []string{"ada@example.com"}
+	stores.SubmittedFrom(t, page).AtVersion(page.Prop[schema.RecordVersion]("record.$version")).Update(t, browser.From(edit), store.ID, input).AssertFlashMissing("conflict")
 	if want := []string{"Hanoi", "Hanoi Old Quarter"}; !slices.Equal(named, want) {
 		t.Errorf("the team's saves found the store's row named %v, not %v", named, want)
 	}
@@ -482,14 +482,12 @@ func TestARelatedValueGoesThroughEveryWriteOfItsRecord(t *testing.T) {
 	// A save of the team alone moves the version, so the page opened before it conflicts.
 	page = browser.Get(edit).AssertOK()
 	opened := halogentest.ReadFormPage(t, page).Submitted()
-	opened["version"] = page.Prop[any]("record.version")
 	alone := maps.Clone(opened)
 	alone["staff"] = []string{"bea@example.com"}
-	delete(alone, "version")
 	client.Travel(time.Minute)
 	stores.Update(t, browser.WithoutRedirects(), store.ID, alone).AssertFound()
 	opened["staff"] = []string{"ada@example.com", "bea@example.com"}
-	stores.SubmittedFrom(t, page).Update(t, browser.From(edit), store.ID, opened).AssertFlash("conflict.theirs.staff", []any{"bea@example.com"})
+	stores.SubmittedFrom(t, page).AtVersion(page.Prop[schema.RecordVersion]("record.$version")).Update(t, browser.From(edit), store.ID, opened).AssertFlash("conflict.theirs.staff", []any{"bea@example.com"})
 	if got, err := staffOf(ctx, store.ID); err != nil || !slices.Equal(got, []string{"bea@example.com"}) {
 		t.Fatalf("the stale save left the team %v, %v", got, err)
 	}

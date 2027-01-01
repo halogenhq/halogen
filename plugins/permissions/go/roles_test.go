@@ -34,7 +34,7 @@ func TestNobodyRenamesOrDeletesTheSuperAdminRole(t *testing.T) {
 	superAdmin := findRole(t, ctx, "admin", "super-admin")
 	url := "/admin/roles/" + key(superAdmin.ID)
 
-	client.ActingAs(&ada).PatchJSON(url, map[string]any{"name": "root"}).AssertInvalid("name")
+	client.ActingAs(&ada).WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "root"}).AssertInvalid("name")
 	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/roles").AssertOK()).AssertRecordForbidden(schema.RecordAbilityDelete, superAdmin.ID)
 	halogentest.CallAction(client.ActingAs(&ada).WithoutRedirects().Client, url, "delete", nil)
 	if kept := findRole(t, ctx, "admin", "super-admin"); kept.ID != superAdmin.ID {
@@ -43,7 +43,7 @@ func TestNobodyRenamesOrDeletesTheSuperAdminRole(t *testing.T) {
 	// Nor does another role take its name.
 	client.ActingAs(&bao).PostJSON("/admin/roles", map[string]any{"name": "super-admin"}).AssertInvalid("name")
 	editor := findRole(t, ctx, "admin", "editor")
-	client.ActingAs(&ada).PatchJSON("/admin/roles/"+key(editor.ID), map[string]any{"name": "super-admin"}).AssertInvalid("name")
+	client.ActingAs(&ada).WithHeader("If-Match", "*").PatchJSON("/admin/roles/"+key(editor.ID), map[string]any{"name": "super-admin"}).AssertInvalid("name")
 }
 
 func TestARoleEditorCannotDeleteARoleThatHoldsAnAbilityTheyLack(t *testing.T) {
@@ -97,7 +97,7 @@ func TestARoleEditorCreatesRenamesAndDeletesARole(t *testing.T) {
 	client.ActingAs(&bao).PostJSON("/admin/roles", map[string]any{"name": "writer"}).AssertInvalid("name")
 
 	url := "/admin/roles/" + key(reviewer.ID)
-	client.ActingAs(&bao).WithoutRedirects().PatchJSON(url, map[string]any{"name": "copy editor"}).AssertFound()
+	client.ActingAs(&bao).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "copy editor"}).AssertFound()
 	findRole(t, ctx, "admin", "copy editor")
 	halogentest.CallAction(client.ActingAs(&bao).WithoutRedirects().Client, url, "delete", nil).AssertFound()
 	if _, err := spatie.From(ctx).FindRole(ctx, spatie.ID(reviewer.ID), "admin"); err == nil {
@@ -236,12 +236,12 @@ func TestAGlobalRoleIsReadOnlyToATenantsAdmin(t *testing.T) {
 	halogentest.ReadList(t, client.ActingAs(&bao).Get("/admin/forge/roles").AssertOK()).
 		AssertCanSeeTableRecords(staff.ID).AssertRecordForbidden(schema.RecordAbilityUpdate, staff.ID).AssertRecordForbidden(schema.RecordAbilityDelete, staff.ID)
 	client.ActingAs(&bao).Get(url + "/edit").AssertForbidden()
-	client.ActingAs(&bao).WithoutRedirects().PatchJSON(url, map[string]any{"name": "everyone"})
+	client.ActingAs(&bao).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "everyone"})
 	halogentest.CallAction(client.ActingAs(&bao).WithoutRedirects().Client, url, "delete", nil)
 	if names := roleNames(t, ctx); !slices.Equal(names, []string{"editor", "staff", "super-admin"}) {
 		t.Errorf("the roles are %v", names)
 	}
-	client.ActingAs(&ada).WithoutRedirects().PatchJSON(url, map[string]any{"name": "everyone"}).AssertFound()
+	client.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "everyone"}).AssertFound()
 	if names := roleNames(t, ctx); !slices.Contains(names, "everyone") {
 		t.Errorf("the roles are %v", names)
 	}

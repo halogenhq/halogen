@@ -10,8 +10,8 @@ Carry what the caller wants to check with the submission. One request can produc
 
 In `precognition.go`, `handlePrecognitiveRequests` reads `Precognition-Validate-Only` and removes it before Laravel tries to match field names. It puts the parsed check on the request context for the handler. `precognitionOf(r)` returns a `*validate.Precognition` or nil. Only the request handler should use that context to decide what this submission checks.
 
-- For a resource page, `sentWrite` in `write.go` puts the check in `write.check` alongside the kind, JSON values, version and upload session. Send that value to `store` or `update`. Preserve numbers with `map[string]jsontext.Value`.
-- For an action modal, `sentRun` in `run.go` fills `actionRun.check` alongside the bound action, modal values, version and upload session. For a bulk run it reads the modal's `input` separately from the selection.
+- For a resource page, `sentWrite` in `write.go` puts the check in `write.check` alongside the kind, JSON values and upload session. `atVersion` in `versions.go` adds the version that the save's `If-Match` names, and refuses one that names none. Send that value to `store` or `update`. Preserve numbers with `map[string]jsontext.Value`.
+- For an action modal, `sentRun` in `run.go` fills `actionRun.check` alongside the bound action, modal values and upload session. `versionToRun` in `action_runs.go` reads the version of a run on one record. For a bulk run it reads the modal's `input` separately from the selection.
 - For a schema page, pass the check to its form at the handler. Keep request handling for account flows at their own boundary too. Programs and jobs can supply values directly. A nil check means an ordinary save or run, even when the context carried a check for another submission.
 
 Use `writeKind` for differences between writers. `writeForm` and `writeReplica` cover the whole input. On update, `writeSection`, `writeCell`, `writeProgram`, `writeUndo` and `writeImport` write only the fields supplied. `isFormless` accounts for an import or replica that had no extra form to fill. Keep these choices on the value. Avoid synthesizing a page request for a program.
@@ -76,7 +76,7 @@ Pages, programs, queued jobs and download links call `pg.run`. Put the target in
 | Call                                   | What it runs on                                                                                                                                                                          |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pg.run(r, run.at(place))`             | No record. The `runPlace` identifies the resource, page or panel and supplies its scope. There is no record lock. Use a transaction in `Handle` if several writes must succeed together. |
-| `pg.run(r, run.onRecord(key, record))` | One record. Read the current row again and compare a supplied version under lock for `RequiresVersion`.                                                                                  |
+| `pg.run(r, run.onRecord(key, record))` | One record. Read the current row again and compare the version under lock for `RequiresVersion`, and for a Delete that names one.                                                         |
 | `pg.run(r, run.onKeys(keys))`          | A selection. A collection handler receives the records together. Otherwise `Atomic` selects one transaction for the batch and `runEach` handles records independently.                   |
 
 Store the modal's files before running the handler and settle them with its outcome. Return the action result or per-record outcomes in `runAnswer`. The HTTP API's `unlinkEach` calls `runEach` directly so a refusal to detach or dissociate one record leaves the others eligible.

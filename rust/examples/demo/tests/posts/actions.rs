@@ -13,7 +13,7 @@ use app::models::{Category, DatabaseNotification, Post, PostPolicy, Role, Stage,
 use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
-use halogen::macro_support::{ResourceCapabilities, RunInput};
+use halogen::macro_support::{ExpectedVersion, ResourceCapabilities, RunInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
@@ -31,7 +31,7 @@ use laravel::{notification, queue};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::support::{edit_of, forge, staff};
+use crate::support::{edit_of, forge, staff, version_tag};
 
 #[laravel::test]
 async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {
@@ -90,9 +90,10 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
         .assert_halogen();
     let reviewed = list
         .prop(&format!("recordActions.{}.publish.version", post.id))
-        .cloned()
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the row's Publish carries the post's version");
-    assert_eq!(reviewed, json!(0), "the version is the save counter");
+    assert_eq!(reviewed, version_tag(post.id, 0), "the version is the save counter");
 
     // The writer saves a change after the editor opened the post.
     app.halogen()
@@ -106,7 +107,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
         .await
         .assert_redirect();
 
-    let publish = |version: Value| {
+    let publish = |version: String| {
         app.halogen()
             .tenant(&forge)
             .versions([(post.id, version)])
@@ -128,7 +129,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
     assert!(events.dispatched::<ActionRan>().is_empty());
 
     // Once the editor reads the rewrite, the post publishes.
-    publish(json!(1))
+    publish(version_tag(post.id, 1))
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Published");
@@ -146,6 +147,7 @@ async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Re
     // Neither a phrase nor a day before the magazine was founded is a time to publish at.
     for published_at in ["next week", "2018-12-31T10:00:00Z"] {
         app.post(&url)
+            .header("if-match", "*")
             .json(json!({ "published_at": published_at }))
             .acting_as_past_challenge(&editor)
             .await
@@ -570,7 +572,14 @@ async fn run_handover(user: &User, post: &Post, action: &str, input: Value) -> l
     let related: [(&str, &dyn Resource<User>); 1] = [("user_id", &staff)];
     HandedPostResource::new()
         .actions()
-        .run_action(user, &post.id.to_string(), action, RunInput::new(input), None, &related)
+        .run_action(
+            user,
+            &post.id.to_string(),
+            action,
+            RunInput::new(input),
+            &ExpectedVersion::Any,
+            &related,
+        )
         .await
 }
 
@@ -728,7 +737,7 @@ fn with_handed_over_posts() -> Application {
 }
 
 #[laravel::test(app = with_handed_over_posts)]
-async fn a_save_without_a_version_is_authorized_again_once_it_holds_the_post(app: Application) -> laravel::Result<()> {
+async fn a_save_over_any_version_is_authorized_again_once_it_holds_the_post(app: Application) -> laravel::Result<()> {
     let (author, editor, post) = contested().await?;
 
     app.halogen()
@@ -766,7 +775,7 @@ async fn a_record_action_checks_the_record_again_once_it_holds_its_lock(_app: Ap
             &post.id.to_string(),
             "publish-contested",
             RunInput::default(),
-            None,
+            &ExpectedVersion::Any,
             &[],
         )
         .await;

@@ -222,7 +222,7 @@ type ListedRecord struct {
 	Attributes schema.ResourceRecord `json:"attributes"`
 	// Version is the record's version where an action of the list requires one,
 	// which the run sends back, and the zero value elsewhere.
-	Version schema.RecordVersion `json:"version,omitzero"`
+	Version schema.StoredVersion `json:"version,omitzero"`
 }
 
 // List returns the page of the records that query asks for, as the resource's
@@ -261,7 +261,7 @@ type RecordValues struct {
 	// Version is the record's version, which a write carries so that it never
 	// overwrites another's. It is the zero value for a resource
 	// WithoutVersionCheck.
-	Version schema.RecordVersion
+	Version schema.StoredVersion
 	// Related are the records that its foreign keys name, of those that the
 	// user reaches.
 	Related []RelatedRecord
@@ -386,7 +386,7 @@ func checked(err error) error {
 // as they are. It fails with a [StaleRecordError] when the record isn't at
 // version, the one that Read gave, and with the zero version it saves whatever
 // another save wrote since.
-func (u *UserRecords) Update(ctx context.Context, key string, version schema.RecordVersion, values map[string]any) (*WrittenRecord, error) {
+func (u *UserRecords) Update(ctx context.Context, key string, version schema.StoredVersion, values map[string]any) (*WrittenRecord, error) {
 	r, record, err := u.update(ctx, key, version, values, nil)
 	if err != nil {
 		return nil, err
@@ -399,13 +399,13 @@ func (u *UserRecords) Update(ctx context.Context, key string, version schema.Rec
 // of key, without saving them: the policy, the form's lock, its rules and the
 // records that its relationships choose. A save since version is no conflict
 // until the update runs.
-func (u *UserRecords) CheckUpdate(ctx context.Context, key string, version schema.RecordVersion, values map[string]any) error {
+func (u *UserRecords) CheckUpdate(ctx context.Context, key string, version schema.StoredVersion, values map[string]any) error {
 	_, _, err := u.update(ctx, key, version, values, &validate.Precognition{})
 
 	return checked(err)
 }
 
-func (u *UserRecords) update(ctx context.Context, key string, version schema.RecordVersion, values map[string]any, check *validate.Precognition) (*web.Request, any, error) {
+func (u *UserRecords) update(ctx context.Context, key string, version schema.StoredVersion, values map[string]any, check *validate.Precognition) (*web.Request, any, error) {
 	r, err := u.request(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -421,7 +421,7 @@ func (u *UserRecords) update(ctx context.Context, key string, version schema.Rec
 	err = u.of.update(r, record, body, version.String(), check)
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		stale := u.changedSinceOpened(r)
-		stale.Version, stale.Values = conflict.Conflict.Version, conflict.Conflict.Theirs
+		stale.Version, stale.Values = conflict.version, conflict.Conflict.Theirs
 		err = stale
 	}
 
@@ -433,7 +433,7 @@ func (u *UserRecords) update(ctx context.Context, key string, version schema.Rec
 type StaleRecordError struct {
 	// Version is the version that the record has, which the next call carries.
 	// It is the zero value when several records of a run changed.
-	Version schema.RecordVersion
+	Version schema.StoredVersion
 	// Values are, after an update, what the record holds in the form's fields
 	// that the user reads.
 	Values schema.ResourceRecord
@@ -456,7 +456,7 @@ func (u *UserRecords) changedSinceOpened(r *web.Request) *StaleRecordError {
 // Delete deletes the record of key, as the resource's Delete action does. It
 // fails with a [StaleRecordError] when the record isn't at version, and with
 // the zero version it deletes the record whatever another save wrote.
-func (u *UserRecords) Delete(ctx context.Context, key string, version schema.RecordVersion) error {
+func (u *UserRecords) Delete(ctx context.Context, key string, version schema.StoredVersion) error {
 	r, run, err := u.readyDelete(ctx, key, version)
 	if err != nil {
 		return err
@@ -471,13 +471,13 @@ func (u *UserRecords) Delete(ctx context.Context, key string, version schema.Rec
 
 // CheckDelete answers what [UserRecords.Delete] would, without deleting the
 // record.
-func (u *UserRecords) CheckDelete(ctx context.Context, key string, version schema.RecordVersion) error {
+func (u *UserRecords) CheckDelete(ctx context.Context, key string, version schema.StoredVersion) error {
 	_, _, err := u.readyDelete(ctx, key, version)
 
 	return err
 }
 
-func (u *UserRecords) readyDelete(ctx context.Context, key string, version schema.RecordVersion) (*web.Request, func() error, error) {
+func (u *UserRecords) readyDelete(ctx context.Context, key string, version schema.StoredVersion) (*web.Request, func() error, error) {
 	r, err := u.request(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -524,7 +524,7 @@ type RunTarget struct {
 	Key string
 	// Version is the version at which the run expects the record, or the zero
 	// value to run on it whatever it is.
-	Version schema.RecordVersion
+	Version schema.StoredVersion
 	// Selection is the records that a bulk action runs on.
 	Selection *RecordSelection
 }
@@ -536,7 +536,7 @@ type RecordSelection struct {
 	Keys []string
 	// Versions are the versions at which the run expects the records of Keys,
 	// by route key. It runs on one without a version whatever it is.
-	Versions map[string]schema.RecordVersion
+	Versions map[string]schema.StoredVersion
 	// All selects the records that the list matches.
 	All bool
 	// Tab is a tab of the list, by name.

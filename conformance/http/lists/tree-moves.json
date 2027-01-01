@@ -47,7 +47,7 @@
                 "path": "/admin/forge/categories/reorderings",
                 "inertia": true,
                 "from": "/admin/forge/categories",
-                "json": { "key": "releases", "parent": "tutorials", "before": "databases" }
+                "json": { "key": "releases", "parent": "tutorials", "before": "databases", "version": "*" }
             },
             "response": { "status": 302, "redirect": "/admin/forge/categories" }
         },
@@ -85,7 +85,7 @@
                 "path": "/admin/forge/categories/reorderings",
                 "inertia": true,
                 "from": "/admin/forge/categories",
-                "json": { "key": "tutorials", "parent": "tutorials", "before": null },
+                "json": { "key": "tutorials", "parent": "tutorials", "before": null, "version": "*" },
                 "persona": "admin"
             },
             "response": { "status": 302, "redirect": "/admin/forge/categories" }
@@ -126,7 +126,7 @@
                 "path": "/admin/forge/categories/reorderings",
                 "inertia": true,
                 "from": "/admin/forge/categories",
-                "json": { "key": "tutorials", "parent": "news", "before": null },
+                "json": { "key": "tutorials", "parent": "news", "before": null, "version": "*" },
                 "persona": "admin"
             },
             "response": { "status": 302, "redirect": "/admin/forge/categories" }
@@ -226,7 +226,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/categories/reorderings",
-                "json": { "key": "web", "parent": "boards", "before": null }
+                "json": { "key": "web", "parent": "boards", "before": null, "version": "*" }
             },
             "response": { "status": 404 }
         },
@@ -234,7 +234,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/categories/reorderings",
-                "json": { "key": "web", "parent": "news", "before": "boards" }
+                "json": { "key": "web", "parent": "news", "before": "boards", "version": "*" }
             },
             "response": { "status": 404 }
         },
@@ -253,7 +253,7 @@
                 "path": "/admin/forge/categories/reorderings",
                 "inertia": true,
                 "from": "/admin/forge/categories",
-                "json": { "key": "industry", "parent": null, "before": null }
+                "json": { "key": "industry", "parent": null, "before": null, "version": "*" }
             },
             "response": { "status": 302, "redirect": "/admin/forge/categories" }
         },

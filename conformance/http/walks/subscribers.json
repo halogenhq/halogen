@@ -46,6 +46,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/subscribers/1",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/subscribers/1/edit",
                 "json": {

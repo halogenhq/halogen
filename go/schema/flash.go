@@ -5,7 +5,7 @@ package schema
 type Conflict struct {
 	// Theirs is the current values of the fields that the form shows, by column.
 	Theirs ResourceRecord `json:"theirs"`
-	// Version is the current version, which the next save sends back.
+	// Version is the current version, which the next save sends in `If-Match`.
 	Version RecordVersion `json:"version"`
 }
 

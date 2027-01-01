@@ -89,7 +89,7 @@ func TestAnEditReordersRenamesCropsAndDeletes(t *testing.T) {
 	renamed["name"] = "The hall"
 	cropped["crop"] = map[string]any{"x": 0, "y": 0, "width": 10, "height": 10}
 
-	writer(editor).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": []any{renamed, cropped}}).AssertFound()
+	writer(editor).WithHeader("If-Match", "*").PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": []any{renamed, cropped}}).AssertFound()
 
 	stored := media(t, client, m, "photos")
 	if len(stored) != 2 || stored[0].UUID != hall.UUID || stored[0].Name != "The hall" || stored[1].UUID != stage.UUID || stored[1].Name != "stage.png" {
@@ -113,7 +113,7 @@ func TestAMediaThatIsntTheRecordsIsTheFieldsErrorAtItsPlace(t *testing.T) {
 	mine := newMeetup(t, client, "Go meetup")
 	taking := map[string]any{"title": "Go meetup", "photos": []any{foreign}}
 	writer(editor).WithPrecognition().PatchJSON(record(mine), taking).AssertUnprocessable().AssertInvalid("photos.0")
-	writer(editor).PatchJSON(record(mine), taking).AssertUnprocessable().AssertInvalid("photos.0")
+	writer(editor).WithHeader("If-Match", "*").PatchJSON(record(mine), taking).AssertUnprocessable().AssertInvalid("photos.0")
 	if found := media(t, client, mine, "photos"); len(found) != 0 {
 		t.Errorf("the meetup took %+v", found)
 	}
@@ -132,7 +132,7 @@ func TestTheCountCountsTheKeptMediaAndTheNewFiles(t *testing.T) {
 	}
 	items = append(items, uploads(t, editor, "photos", m.ID, "hall.png", "bar.png")...)
 
-	writer(editor).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": items}).
+	writer(editor).WithHeader("If-Match", "*").PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": items}).
 		AssertUnprocessable().AssertInvalidMessage("photos", "The gallery field holds at most 3 files.")
 	if found := media(t, client, m, "photos"); len(found) != 2 {
 		t.Errorf("the meetup has %d photos", len(found))
@@ -146,7 +146,7 @@ func TestASaveThatRollsBackLeavesNoFile(t *testing.T) {
 	editor := browser(client, &ada)
 	m := newMeetup(t, client, "Rust meetup")
 	photographed := uploads(t, editor, "photos", m.ID, "stage.png")
-	refusal := editor.From(record(m)+"/edit").PatchJSON(record(m), map[string]any{"title": refused, "photos": photographed}).AssertOK()
+	refusal := editor.From(record(m)+"/edit").WithHeader("If-Match", "*").PatchJSON(record(m), map[string]any{"title": refused, "photos": photographed}).AssertOK()
 	halogentest.AssertNotified(t, refusal, schema.StatusDanger, "Refused.")
 
 	if found := media(t, client, m, "photos"); len(found) != 0 {
@@ -180,7 +180,7 @@ func TestTheRecordsPolicyDecidesWhoChangesItsMedia(t *testing.T) {
 	m := createWithPhotos(t, client, browser(client, &ada), "stage.png")
 
 	// The panel answers a refused write with the list and a toast that says why.
-	writer(browser(client, &cam)).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": []any{}}).AssertRedirect("/admin/meetups")
+	writer(browser(client, &cam)).WithHeader("If-Match", "*").PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": []any{}}).AssertRedirect("/admin/meetups")
 	if found := media(t, client, m, "photos"); len(found) != 1 {
 		t.Errorf("the refused edit left the meetup %d photos", len(found))
 	}
@@ -190,7 +190,7 @@ func TestAPrivateFilesLinkIsSignedAndExpires(t *testing.T) {
 	client := newApp(t, medialibrary.New[user]())
 	editor := browser(client, &ada)
 	m := newMeetup(t, client, "Rust meetup")
-	writer(editor).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "scans": uploads(t, editor, "scans", m.ID, "ticket.png")}).AssertFound()
+	writer(editor).WithHeader("If-Match", "*").PatchJSON(record(m), map[string]any{"title": "Rust meetup", "scans": uploads(t, editor, "scans", m.ID, "ticket.png")}).AssertFound()
 
 	link := editor.Get(record(m) + "/edit").AssertOK().Prop[string]("record.scans.0.url")
 	if !strings.Contains(link, "/media-library/files/") || !strings.Contains(link, "signature=") {
@@ -210,7 +210,7 @@ func TestAPrivateCollectionsEditPageSavesAfterItsLinksChange(t *testing.T) {
 	client := newApp(t, medialibrary.New[user]())
 	editor := browser(client, &ada)
 	m := newMeetup(t, client, "Rust meetup")
-	writer(editor).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "scans": uploads(t, editor, "scans", m.ID, "ticket.png")}).AssertFound()
+	writer(editor).WithHeader("If-Match", "*").PatchJSON(record(m), map[string]any{"title": "Rust meetup", "scans": uploads(t, editor, "scans", m.ID, "ticket.png")}).AssertFound()
 	edit := record(m) + "/edit"
 
 	opened := editor.Get(edit).AssertOK()
@@ -219,12 +219,12 @@ func TestAPrivateCollectionsEditPageSavesAfterItsLinksChange(t *testing.T) {
 	if opened.Prop[string]("record.scans.0.url") == reopened.Prop[string]("record.scans.0.url") {
 		t.Fatal("the scan's link isn't signed again")
 	}
-	version := opened.Prop[any]("record.version")
-	if again := reopened.Prop[any]("record.version"); again != version {
+	version := opened.Prop[string]("record.$version")
+	if again := reopened.Prop[string]("record.$version"); again != version {
 		t.Errorf("the version moved from %v to %v", version, again)
 	}
 
-	editor.From(edit).PatchJSON(record(m), map[string]any{"title": "Go meetup", "version": version}).AssertOK().AssertFlashMissing("conflict")
+	editor.From(edit).WithHeader("If-Match", version).PatchJSON(record(m), map[string]any{"title": "Go meetup"}).AssertOK().AssertFlashMissing("conflict")
 	if saved := latestMeetup(t, client); saved.Title != "Go meetup" {
 		t.Errorf("the meetup is titled %q", saved.Title)
 	}

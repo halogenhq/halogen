@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/admin"
@@ -91,10 +92,10 @@ func TestAManagerWithoutReadOnlyWritesFromTheViewPage(t *testing.T) {
 	tab := halogentest.NewRelationManager(base, "posts")
 	version := tab.Edit(as, post.ID).AssertOK().JSON[struct {
 		Record struct {
-			Version any `json:"version"`
+			Version schema.RecordVersion `json:"$version"`
 		} `json:"record"`
 	}]().Record.Version
-	tab.Update(as.WithoutRedirects(), post.ID, map[string]any{"title": "After", "version": version}).AssertFound()
+	tab.AtVersion(version).Update(as.WithoutRedirects(), post.ID, map[string]any{"title": "After"}).AssertFound()
 
 	saved, err := model.Find[models.Post](ctx, post.ID)
 	if err != nil {

@@ -281,7 +281,7 @@ function onFocusout(event: FocusEvent) {
 }
 
 function discardDraft() {
-    rememberDraft(draftKey, fields.value, null, record?.version);
+    rememberDraft(draftKey, fields.value, null, record?.$version);
     emit('discard');
 }
 

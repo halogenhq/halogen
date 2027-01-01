@@ -391,8 +391,8 @@ func TestASectionsParentSelectLeavesOutTheSectionBeingEdited(t *testing.T) {
 	if edit := offered("?record=news"); slices.Contains(edit, "News") || !slices.Contains(edit, "Opinion") {
 		t.Errorf("the edit page of News offers %v", edit)
 	}
-	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": news.ID}).AssertUnprocessable().AssertInvalid("parent_id")
-	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": opinion.ID}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": news.ID}).AssertUnprocessable().AssertInvalid("parent_id")
+	editor.WithHeader("If-Match", "*").PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": opinion.ID}).AssertFound()
 	if saved := category(t, client, "news"); saved.ParentID == nil || *saved.ParentID != opinion.ID {
 		t.Errorf("News sits under %v, not Opinion", saved.ParentID)
 	}

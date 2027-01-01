@@ -1,0 +1,152 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The settings of the publication are saved at the version that their page shows. A save without one writes nothing, and the same version twice is a conflict the second time. One over any version is written.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "record": { "site_name": "The Forge", "$version": { "$capture": "read" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Weekly",
+                    "tagline": null,
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null
+                }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "inertia": true,
+                "from": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Weekly",
+                    "tagline": null,
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/website/settings" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "This page is out of date, so nothing was changed. Reload it and try again.",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "props": { "record": { "site_name": "The Forge", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Weekly",
+                    "tagline": null,
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/website/settings" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/website/settings",
+                "headers": { "if-match": "{read}" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "record": { "site_name": "The Forge Weekly", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Daily",
+                    "tagline": null,
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/website/settings" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "flash": {
+                    "conflict": { "version": "$any", "theirs": { "site_name": "The Forge Weekly", "$etc": true } }
+                },
+                "props": { "record": { "site_name": "The Forge Weekly", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "headers": { "if-match": "*" },
+                "inertia": true,
+                "from": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Daily",
+                    "tagline": null,
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/website/settings" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "record": { "site_name": "The Forge Daily", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -24,6 +24,7 @@ import (
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/etag"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
@@ -348,7 +349,7 @@ func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T
 	editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.toolbarActions.0.name", "renote")
 	editor.From("/admin/clippings").PostJSON("/admin/clippings/bulk-actions/renote", map[string]any{
 		"keys":     []string{"hanoi.png", "hue.png", "halong.png"},
-		"versions": map[string]string{"hanoi.png": "7:1024", "hue.png": "2:2048"},
+		"versions": map[string]string{"hanoi.png": versionTag(t, "hanoi.png", "7:1024"), "hue.png": versionTag(t, "hue.png", "2:2048")},
 		"input":    map[string]any{},
 	}).AssertOK()
 	if store.rows[0].Note != "Seen" || store.rows[1].Note != "Citadel" {
@@ -360,10 +361,20 @@ func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T
 		t.Errorf("a run on every matching clipping noted %+v", store.rows)
 	}
 
-	stale := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=2%3A2048", map[string]any{}).AssertOK()
+	stale := halogentest.CallActionAsShown(editor.From("/admin/clippings").Client, "/admin/clippings/hue.png", "star", schema.RecordVersion(versionTag(t, "hue.png", "2:2048")), nil).AssertOK()
 	halogentest.AssertNotified(t, stale, schema.StatusDanger, "The clipping has changed. Reload and try again.")
-	current := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=3%3A2048", map[string]any{}).AssertOK()
+	current := halogentest.CallActionAsShown(editor.From("/admin/clippings").Client, "/admin/clippings/hue.png", "star", schema.RecordVersion(versionTag(t, "hue.png", "3:2048")), nil).AssertOK()
 	halogentest.AssertNotNotified(t, current)
+}
+
+func versionTag(t *testing.T, key, version string) string {
+	t.Helper()
+	tag, err := etag.Of(key, schema.StringVersion(version))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return tag
 }
 
 type listedClippings struct{}
@@ -391,18 +402,18 @@ func TestAStoreResourceSavesThroughItsStoreAndRefusesAStaleSave(t *testing.T) {
 	editor.Get("/admin/clippings").AssertOK().AssertProp("records.total", 2)
 	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().
 		AssertProp("record.note", "Old Quarter").
-		AssertProp("record.version", "7:1024")
+		AssertProp("record.$version", versionTag(t, "hanoi.png", "7:1024"))
 	editor.Get("/admin/clippings/hanoi.png").AssertNotFound()
 	editor.Get("/admin/clippings/halong.png/edit").AssertNotFound()
 
-	editor.From("/admin/clippings/hanoi.png/edit").PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm", "version": "6:1024"}).
+	editor.From("/admin/clippings/hanoi.png/edit").WithHeader("If-Match", versionTag(t, "hanoi.png", "6:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).
 		AssertOK().
 		AssertFlash("conflict.theirs.note", "Old Quarter").
-		AssertFlash("conflict.version", "7:1024")
+		AssertFlash("conflict.version", versionTag(t, "hanoi.png", "7:1024"))
 	if store.rows[0].Note != "Old Quarter" {
 		t.Errorf("a stale save wrote %q", store.rows[0].Note)
 	}
-	editor.From("/admin/clippings/hanoi.png/edit").WithoutRedirects().PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm", "version": "7:1024"}).
+	editor.From("/admin/clippings/hanoi.png/edit").WithoutRedirects().WithHeader("If-Match", versionTag(t, "hanoi.png", "7:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).
 		AssertRedirectContains("/admin/clippings/hanoi.png/edit")
 	if store.rows[0].Note != "Hoàn Kiếm" {
 		t.Errorf("the save wrote %q", store.rows[0].Note)
@@ -436,11 +447,11 @@ func TestAStoresConflictHoldsTheValuesAsTheEditPageShowsThem(t *testing.T) {
 	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().
 		AssertProp("record.note", "Old Quarter").
 		AssertProp("record.$title", "Clipping hanoi.png")
-	editor.PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm", "version": "6:1024"}).
+	editor.WithHeader("If-Match", versionTag(t, "hanoi.png", "6:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).
 		AssertOK().
 		AssertFlash("conflict.theirs.note", "Old Quarter")
 	// The form takes their note for the one that the user didn't change, and sends it back.
-	editor.WithoutRedirects().PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Old Quarter", "version": "7:1024"}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", versionTag(t, "hanoi.png", "7:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Old Quarter"}).AssertFound()
 	if store.rows[0].Note != tag+"Old Quarter" {
 		t.Errorf("the save wrote %q", store.rows[0].Note)
 	}
@@ -556,7 +567,7 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 
 	first := *rows[0].Path
 	replaced := token("receipt")
-	editor.WithoutRedirects().PatchJSON("/admin/scans/receipt", map[string]any{"name": "receipt", "path": replaced}).AssertStatus(http.StatusFound)
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/scans/receipt", map[string]any{"name": "receipt", "path": replaced}).AssertStatus(http.StatusFound)
 	if rows[0].Path == nil || *rows[0].Path == replaced || *rows[0].Path == first {
 		t.Fatalf("the store saved %v from the upload %s", rows[0].Path, replaced)
 	}
@@ -798,7 +809,7 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 
 	editor.Get(page).AssertOK().
 		AssertProp("page.title", "Note on hanoi.png: Old Quarter").
-		AssertProp("record.version", "7:1024").
+		AssertProp("record.$version", versionTag(t, "hanoi.png", "7:1024")).
 		AssertProp("subNavigation.2.url", page)
 	reader := client.ActingAs(&staffer{ID: 2})
 	reader.Get(page).AssertForbidden()
@@ -806,14 +817,14 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 		t.Errorf("a staffer whom the page denies sees %+v", items)
 	}
 
-	editor.From(page).PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "6:1024"}).
+	editor.From(page).WithHeader("If-Match", versionTag(t, "hanoi.png", "6:1024")).PatchJSON(page, map[string]any{"note": "Hoàn Kiếm"}).
 		AssertOK().
 		AssertFlash("conflict.theirs.note", "Old Quarter").
-		AssertFlash("conflict.version", "7:1024")
+		AssertFlash("conflict.version", versionTag(t, "hanoi.png", "7:1024"))
 	if store.rows[0].Note != "Old Quarter" {
 		t.Errorf("a stale save wrote %q", store.rows[0].Note)
 	}
-	editor.From(page).WithoutRedirects().PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "7:1024"}).AssertRedirectContains(page)
+	editor.From(page).WithoutRedirects().WithHeader("If-Match", versionTag(t, "hanoi.png", "7:1024")).PatchJSON(page, map[string]any{"note": "Hoàn Kiếm"}).AssertRedirectContains(page)
 	if store.rows[0].Note != "Hoàn Kiếm" {
 		t.Errorf("the save wrote %q", store.rows[0].Note)
 	}
@@ -900,7 +911,7 @@ func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 		t.Errorf("the View page offers %+v", actions)
 	}
 	editor.Get("/admin/clippings/hanoi.png/edit").AssertNotFound()
-	editor.PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).AssertNotFound()
+	editor.WithHeader("If-Match", "*").PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).AssertNotFound()
 
 	err := hooks(clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewEditAction())).Boot()
 	if want := "its record actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage"; err == nil || !strings.Contains(err.Error(), want) {

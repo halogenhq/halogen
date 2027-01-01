@@ -25,9 +25,9 @@ type actionRun struct {
 	// The modal's values by field, as JSON, and the input that prepare makes of them.
 	values map[string]jsontext.Value
 	input  any
-	// The version of the record as the user saw it, or nothing to compare none, and those of a selection's records.
+	// The record's own version as the user saw it, or nothing to compare none, and those of a selection's records by key.
 	version  string
-	versions map[string]any
+	versions map[string]string
 	// The session that uploaded the files whose tokens the values hold.
 	session string
 	// What a Precognition request asks to validate, or nil for a run.
@@ -98,12 +98,7 @@ func sentRun(r *web.Request, action *bind.Action) (actionRun, error) {
 		values, err = validate.Members(values[inputMember(action)])
 	}
 
-	run := actionRun{action: action, values: values, session: upload.SessionOf(r), check: precognitionOf(r)}
-	if requiresVersion(action) {
-		run.version = r.URL.Query().Get("version")
-	}
-
-	return run, err
+	return actionRun{action: action, values: values, session: upload.SessionOf(r), check: precognitionOf(r)}, err
 }
 
 // prepare validates the run's values into its input.
@@ -321,6 +316,10 @@ func (pg *resourcePages) ownPage(r *web.Request, place runPlace) (string, bool) 
 
 // answerOnRecord answers the request for a run on record, which the user may run action on.
 func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key string, record any) *web.Response {
+	version, err := pg.versionToRun(r, action, record)
+	if err != nil {
+		return pg.actionFailed(r, err)
+	}
 	// A download counts as its link runs it.
 	if !action.Downloads {
 		if err := pg.throttleRun(r, action, key); err != nil {
@@ -334,6 +333,7 @@ func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key
 	if err != nil {
 		return web.Fail(err)
 	}
+	run.version = version
 	if isQueued(action) {
 		return pg.queue(r, run, queuedRecord, []string{key})
 	}

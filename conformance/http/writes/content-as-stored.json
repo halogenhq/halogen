@@ -28,6 +28,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/23",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/23/edit",
                 "json": {

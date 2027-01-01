@@ -98,14 +98,20 @@ func TestAWriterCreatesEditsAndDeletesTheirPosts(t *testing.T) {
 	modal.AssertJSONPath("record.title", "From the manager")
 	version := modal.JSON[struct {
 		Record struct {
-			Version any `json:"version"`
+			Version schema.RecordVersion `json:"$version"`
 		} `json:"record"`
 	}]().Record.Version
-	posts.Update(browser.WithoutRedirects(), created.ID, map[string]any{"title": "Renamed", "stage": "draft", "version": version}).AssertFound()
+	posts.AtVersion(version).Update(browser.WithoutRedirects(), created.ID, map[string]any{"title": "Renamed", "stage": "draft"}).AssertFound()
 	renamed := client.Find[models.Post](created.ID)
 	if renamed.Title != "Renamed" || renamed.Stage != models.StageDraft {
 		t.Fatalf("the save left %+v", renamed)
 	}
+
+	// A Delete over a version that the save overtook deletes nothing.
+	remove := staffURL(author) + "/relations/posts/" + strconv.FormatInt(created.ID, 10) + "/actions/delete"
+	stale := browser.From(posts.PageURL()).WithHeader("If-Match", string(version)).PostJSON(remove, map[string]any{}).AssertOK()
+	halogentest.AssertNotified(t, stale, schema.StatusDanger, "The post has changed. Reload and try again.")
+	client.Find[models.Post](created.ID)
 
 	posts.CallAction(browser.WithoutRedirects(), created.ID, "delete", nil).AssertFound()
 	if count, err := model.Query[models.Post]().WhereEq("id", created.ID).Count(ctx); err != nil || count != 0 {
@@ -131,10 +137,10 @@ func TestAPostWrittenUnderAStaffRecordNeverTakesAnotherPostsAddress(t *testing.T
 	kept := draft(t, ctx, author, nil, "Kept")
 	version := posts.Edit(browser, kept.ID).AssertOK().JSON[struct {
 		Record struct {
-			Version any `json:"version"`
+			Version schema.RecordVersion `json:"$version"`
 		} `json:"record"`
 	}]().Record.Version
-	posts.Update(browser.WithoutRedirects(), kept.ID, map[string]any{"title": "Taken", "stage": "draft", "version": version}).AssertFound()
+	posts.AtVersion(version).Update(browser.WithoutRedirects(), kept.ID, map[string]any{"title": "Taken", "stage": "draft"}).AssertFound()
 	halogentest.AssertNotified(t, posts.Page(browser), schema.StatusDanger, refused)
 	if post := client.Find[models.Post](kept.ID); post.Slug != "kept" {
 		t.Fatalf("the refused save moved the post to the address %s", post.Slug)

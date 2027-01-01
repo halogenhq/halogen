@@ -110,7 +110,7 @@ func TestTheEditorInChiefNarrowsAPersonasRoleForTheirNextRequest(t *testing.T) {
 	author.Get("/admin/forge/posts/create").AssertOK()
 	chief.Get(url + "/edit").AssertOK()
 	narrowed := slices.DeleteFunc(grantsOf(t, ctx, role), func(name string) bool { return name == "PostPolicy::create" })
-	chief.PatchJSON(url, map[string]any{"name": "author", "abilities": narrowed}).AssertFound()
+	chief.WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"name": "author", "abilities": narrowed}).AssertFound()
 	author.Get("/admin/forge/posts/create").AssertForbidden()
 	if slices.Contains(grantsOf(t, ctx, role), "PostPolicy::create") {
 		t.Error("the author's role still holds PostPolicy::create")

@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
 use crate::http::precognition::Precognition;
+use crate::version::ExpectedVersion;
 
 /// What a page, a program or a job has a resource save. Its kind decides what sets one apart from
 /// another, and its check whether it saves, so nothing about it travels in the request's context.
@@ -9,10 +10,12 @@ pub struct Write {
     pub(crate) kind: WriteKind,
     /// The form's values, by field.
     pub(crate) values: Map<String, Value>,
-    /// The version of the record that the writer read. Without one, no version is compared.
-    pub(crate) version: Option<Value>,
+    /// The version of the record that the write is for.
+    pub(crate) version: ExpectedVersion,
     /// What a Precognition request asks to validate, in place of a save.
     pub(crate) check: Option<Precognition>,
+    /// The field of a cell that refuses the value, and why, which the save tells once the version holds.
+    pub(crate) refusal: Option<(String, String)>,
     /// The name of the save button that sent the form, in place of its own save.
     pub(crate) button: Option<String>,
 }
@@ -36,24 +39,25 @@ pub(crate) enum WriteKind {
 }
 
 impl Write {
-    pub(crate) fn new(kind: WriteKind, values: Map<String, Value>, version: Option<Value>) -> Self {
+    pub(crate) fn new(kind: WriteKind, values: Map<String, Value>, version: ExpectedVersion) -> Self {
         Self {
             kind,
             values,
-            version: version.filter(|version| !version.is_null()),
+            version,
             check: None,
+            refusal: None,
             button: None,
         }
     }
 
-    /// The write that a page's form sends, whose `version` is beside its fields, with `check`, what
-    /// its request's Precognition headers ask, which the handler reads.
-    pub(crate) fn sent(kind: WriteKind, values: Map<String, Value>, check: Option<Precognition>) -> Self {
-        let version = values.get("version").cloned();
-        Self {
-            check,
-            ..Self::new(kind, values, version)
-        }
+    /// The write of `values` that is over no version: a create, or one whose record nobody else saves.
+    pub(crate) fn unversioned(kind: WriteKind, values: Map<String, Value>) -> Self {
+        Self::new(kind, values, ExpectedVersion::Any)
+    }
+
+    /// The write with `check`, what its request's Precognition headers ask, which the handler reads.
+    pub(crate) fn asking(self, check: Option<Precognition>) -> Self {
+        Self { check, ..self }
     }
 
     /// The write as the save button that the request's `_button` names sends it.
@@ -65,11 +69,8 @@ impl Write {
     }
 
     /// The write of `values` that checks them as the write would, and writes nothing.
-    pub(crate) fn checking(kind: WriteKind, values: Map<String, Value>, version: Option<Value>) -> Self {
-        Self {
-            check: Some(Precognition::whole()),
-            ..Self::new(kind, values, version)
-        }
+    pub(crate) fn checking(kind: WriteKind, values: Map<String, Value>) -> Self {
+        Self::unversioned(kind, values).asking(Some(Precognition::whole()))
     }
 
     /// The fields that an update writes, when the record keeps the rest.

@@ -148,7 +148,7 @@ func (p *panel) stack() web.Stack {
 		web.MiddlewareFunc(p.accounts.Scope),
 		web.MiddlewareFunc(p.answerMaintenance),
 	)
-	stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
+	stack = append(stack, web.MiddlewareFunc(p.refuseUnversioned), web.MiddlewareFunc(p.expirePage(csrf)))
 
 	return append(stack, p.serving.middleware...)
 }

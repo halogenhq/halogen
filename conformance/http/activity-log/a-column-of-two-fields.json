@@ -7,12 +7,12 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
                 "json": {
                     "title": "TypeScript 6 in practice",
-                    "content": "<p>Rewritten.</p>",
-                    "version": 0
+                    "content": "<p>Rewritten.</p>"
                 }
             },
             "response": {

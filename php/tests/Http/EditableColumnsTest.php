@@ -34,9 +34,9 @@ use function Pest\Laravel\postJson;
 uses(WorkshopTestCase::class);
 
 /** @return TestResponse<Response> */
-function writeCell(Repair $repair, string $column, mixed $value, mixed ...$beside): TestResponse
+function writeCell(Repair $repair, string $column, mixed $value, string $version = '*', mixed ...$beside): TestResponse
 {
-    return patchJson("/workshop/repairs/{$repair->id}/columns/{$column}", ['value' => $value, ...$beside]);
+    return patchJson("/workshop/repairs/{$repair->id}/columns/{$column}", ['value' => $value, ...$beside], ['If-Match' => $version]);
 }
 
 beforeEach(function () {
@@ -118,6 +118,7 @@ it('writes nothing for a user whom the table is read-only for', function () {
 it('refuses a write over a version that another one replaced', function () {
     $repair = repair(['minutes' => 5]);
     $version = data_get(bench(), "recordVersions.{$repair->id}");
+    assert(is_string($version));
     writeCell($repair, 'minutes', 6, version: $version)->assertRedirect()->assertSessionHas('inertia.flash_data.toasts.0.status', 'success');
     Session::forget('inertia.flash_data');
     writeCell($repair, 'minutes', 7, version: $version)->assertRedirect()->assertSessionHas('inertia.flash_data.toasts.0.status', 'danger');

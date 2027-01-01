@@ -1,0 +1,3 @@
+kind: Fixed
+body: "The Delete button of an Edit page keeps a record that someone else saved after the page was opened."
+time: 2027-01-01T14:14:00+07:00

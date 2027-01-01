@@ -1,0 +1,101 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A move to another parent changes the section, so it needs the version that the list showed: a script's without one gets a 428, and the list's goes back with a toast. A move among the sections of one parent changes only their order and needs none.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordParents": {
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "releases": "news",
+                        "web": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "json": { "key": "industry", "parent": null, "before": "tutorials" }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "industry", "parent": null, "before": "tutorials" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "This page is out of date, so nothing was changed. Reload it and try again.",
+                            "$etc": true
+                        }
+                    ],
+                    "$etc": true
+                },
+                "props": {
+                    "recordParents": {
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "releases": "news",
+                        "web": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "industry", "parent": "news", "before": "releases" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories/reorderings",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "key": "industry", "parent": null, "before": "tutorials", "version": "*" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordParents": { "databases": "tutorials", "releases": "news", "web": "tutorials" },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

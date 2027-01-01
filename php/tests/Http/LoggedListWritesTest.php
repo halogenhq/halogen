@@ -69,7 +69,7 @@ it('writes a cell and moves a card through the save of the resource, once in the
     $course = course(academy('chief'));
     Event::fake([RecordUpdated::class]);
 
-    teach("courses/{$course->id}/columns/title{$query}", ['value' => 'Go', 'version' => 0], 'patch')->assertRedirect()->assertSessionHasNoErrors();
+    teach("courses/{$course->id}/columns/title{$query}", ['value' => 'Go'], 'patch', etag($course, 0))->assertRedirect()->assertSessionHasNoErrors();
 
     expect($course->refresh()->only('title', 'stage', 'revision'))->toBe(['title' => 'Go', 'stage' => 'edited', 'revision' => 1])
         ->and(data_get(app(CourseResource::class), 'saves'))->toBe(1)
@@ -77,7 +77,7 @@ it('writes a cell and moves a card through the save of the resource, once in the
     Event::assertDispatchedOnce(RecordUpdated::class);
 
     // The version that the list showed is one save behind.
-    teach("courses/{$course->id}/columns/title{$query}", ['value' => 'Rust', 'version' => 0], 'patch')->assertRedirect();
+    teach("courses/{$course->id}/columns/title{$query}", ['value' => 'Rust'], 'patch', etag($course, 0))->assertRedirect();
     expect($course->refresh()->title)->toBe('Go')->and(loggedChanges())->toHaveCount(1);
 })->with(['a cell' => '', 'a card' => '?layout=board'])->with('saves of the host');
 
@@ -133,9 +133,9 @@ it('writes an order in one statement and logs one record, however many make room
 it('puts back what a cell wrote, over the version that the user saw', function () {
     countedCourses(fn (Course $course) => $course->saveOrFail());
     $course = course(academy());
-    teach("courses/{$course->id}/columns/title", ['value' => 'Go', 'version' => 0], 'patch')->assertSessionHasNoErrors();
+    teach("courses/{$course->id}/columns/title", ['value' => 'Go'], 'patch', etag($course, 0))->assertSessionHasNoErrors();
     $entry = ActivityLogEntry::query()->sole()->id;
-    $restore = fn (int $version) => from('/')->post("/academy/forge/courses/{$course->id}/activity/{$entry}/restore", ['fields' => ['title'], 'version' => $version])->assertRedirect();
+    $restore = fn (int $version) => from('/')->post("/academy/forge/courses/{$course->id}/activity/{$entry}/restore", ['fields' => ['title']], ['If-Match' => etag($course, $version)])->assertRedirect();
 
     $restore(0);
     expect($course->refresh()->title)->toBe('Go');

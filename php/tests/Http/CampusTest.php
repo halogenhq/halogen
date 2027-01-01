@@ -32,7 +32,7 @@ beforeEach(fn () => Event::fake([NavigationChanged::class, NotificationBroadcast
  */
 function onCampus(string $path, array $sent = [], string $method = 'post', string $list = 'courses'): TestResponse
 {
-    return from("http://localhost/campus/forge/{$list}")->call($method, "/campus/forge/{$path}", $sent, files: array_filter($sent, fn (mixed $value): bool => $value instanceof UploadedFile), server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('campus'), 'HTTP_X_SOCKET_ID' => SOCKET]);
+    return from("http://localhost/campus/forge/{$list}")->call($method, "/campus/forge/{$path}", $sent, files: array_filter($sent, fn (mixed $value): bool => $value instanceof UploadedFile), server: ['HTTP_IF_MATCH' => '*', 'HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('campus'), 'HTTP_X_SOCKET_ID' => SOCKET]);
 }
 
 /** @param list<string> $rows */

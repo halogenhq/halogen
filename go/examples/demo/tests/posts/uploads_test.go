@@ -240,11 +240,11 @@ func TestTheContentHasNoH1AndKeepsItsImagesPrivate(t *testing.T) {
 	other := "/admin/forge/posts/" + strconv.FormatInt(titled(t, ctx, "Other").ID, 10)
 	for _, id := range []string{path, "forged"} {
 		author.WithHeader("Accept", "application/json").
-			PatchJSON(other, map[string]any{"title": "Other", "content": `<img data-id="` + id + `">`}).
+			WithHeader("If-Match", "*").PatchJSON(other, map[string]any{"title": "Other", "content": `<img data-id="` + id + `">`}).
 			AssertUnprocessable().
 			AssertInvalidMessage("content", "The selected content is invalid.")
 	}
-	author.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Illustrated", "content": "<p>Gone</p>"}).
+	author.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "Illustrated", "content": "<p>Gone</p>"}).
 		AssertRedirect(edit + "/edit")
 	client.Disk("local").AssertMissing(path)
 }

@@ -63,9 +63,9 @@ function series(Issue $issue, string $title, array $more = []): Series
  * @param  array<string, mixed>  $input
  * @return TestResponse<Response>
  */
-function relate(string $path, array $input = [], string $method = 'post'): TestResponse
+function relate(string $path, array $input = [], string $method = 'post', string $version = '*'): TestResponse
 {
-    return from('/newsroom/forge/issues')->json($method, "/newsroom/forge/{$path}", $input, ['Accept' => 'text/html']);
+    return from('/newsroom/forge/issues')->json($method, "/newsroom/forge/{$path}", $input, ['Accept' => 'text/html', 'If-Match' => $version]);
 }
 
 /** @return array<string, mixed> */

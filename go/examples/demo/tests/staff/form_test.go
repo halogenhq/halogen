@@ -41,18 +41,18 @@ func TestAPasswordIsTypedTwiceMaskedAndHashed(t *testing.T) {
 		return map[string]any{"password": password, "password_confirmation": confirmation}
 	}
 	section := record + "?_section=1"
-	admin.From(record+"/edit").PatchJSON(section, save("", "")).AssertFound()
+	admin.From(record+"/edit").WithHeader("If-Match", "*").PatchJSON(section, save("", "")).AssertFound()
 	if stored() != before {
 		t.Error("a blank password replaced the stored hash")
 	}
 	// The last is longer than bcrypt hashes.
 	for _, typed := range [][2]string{{"short", "short"}, {"correct horse", "correct hoarse"}, {strings.Repeat("a", 73), strings.Repeat("a", 73)}} {
-		admin.PatchJSON(section, save(typed[0], typed[1])).AssertUnprocessable().AssertInvalid("password")
+		admin.WithHeader("If-Match", "*").PatchJSON(section, save(typed[0], typed[1])).AssertUnprocessable().AssertInvalid("password")
 	}
 	admin.WithPrecognition().
-		PatchJSON(section, save("correct horse", "correct hoarse")).AssertUnprocessable().AssertInvalid("password")
+		WithHeader("If-Match", "*").PatchJSON(section, save("correct horse", "correct hoarse")).AssertUnprocessable().AssertInvalid("password")
 
-	admin.PatchJSON(section, save("correct horse", "correct horse")).AssertFound()
+	admin.WithHeader("If-Match", "*").PatchJSON(section, save("correct horse", "correct horse")).AssertFound()
 	if got := stored(); got == "correct horse" || !hash.Check("correct horse", got) {
 		t.Errorf("the stored password is %q", got)
 	}

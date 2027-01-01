@@ -142,7 +142,7 @@ func create(t *testing.T, client *laraveltest.Client, title string) post {
 // As the writer, through the posts' edit page.
 func rename(t *testing.T, client *laraveltest.Client, p post, title string) {
 	t.Helper()
-	client.ActingAs(writer).WithoutRedirects().PatchJSON("/admin/posts/"+strconv.FormatInt(p.ID, 10), map[string]any{"title": title}).AssertFound()
+	client.ActingAs(writer).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/posts/"+strconv.FormatInt(p.ID, 10), map[string]any{"title": title}).AssertFound()
 }
 
 func TestThePluginConformsBesideTheHostsPosts(t *testing.T) {
@@ -178,7 +178,7 @@ func TestAnotherPostsOldLinkRefusesTheTitleAndKeepsTheSave(t *testing.T) {
 	rename(t, client, renamed, "Rust in 2027")
 
 	refused := client.ActingAs(writer).From("/admin/posts").
-		PatchJSON("/admin/posts/"+strconv.FormatInt(other.ID, 10), map[string]any{"title": "Rust in 2026"}).AssertOK()
+		WithHeader("If-Match", "*").PatchJSON("/admin/posts/"+strconv.FormatInt(other.ID, 10), map[string]any{"title": "Rust in 2026"}).AssertOK()
 	halogentest.AssertNotified(t, refused, haloschema.StatusDanger, `The address "/posts/rust-in-2026" is an old link that leads to /posts/rust-in-2027. Choose another title.`)
 	client.AssertDatabaseHas("posts", db.Values{"id": other.ID, "title": "Go in 2026"}).
 		AssertDatabaseHas("redirects", db.Values{"from_path": "/posts/rust-in-2026", "post_id": renamed.ID})

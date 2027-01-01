@@ -708,10 +708,10 @@ func TestAnEntryThatHidesAFieldTakesItOutOfTheTimelineAndARepresentation(t *test
 			return api.NewReadAccess().Representation(func(p *models.Post) priced { return priced{p.ID, p.Title, p.Slug, p.Fee} })
 		}))
 	const page = "/feed/posts/2"
-	tests.As(t, client, models.RoleViewer).WithoutRedirects().PatchJSON(page, map[string]any{"title": "Not theirs to write"})
+	tests.As(t, client, models.RoleViewer).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(page, map[string]any{"title": "Not theirs to write"})
 	halogentest.AssertActivityNotLogged(t, client.Context(), admin.Activity, "/feed", "posts", 2)
 	tests.As(t, client, models.RoleAdmin).WithoutRedirects().
-		PatchJSON(page, map[string]any{"title": "The compiler handbook", "fee": 1500000}).AssertFound()
+		WithHeader("If-Match", "*").PatchJSON(page, map[string]any{"title": "The compiler handbook", "fee": 1500000}).AssertFound()
 
 	for role, want := range map[models.Role]struct {
 		fee    bool
@@ -798,7 +798,7 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 			}
 			page := "/feed/gatherings/" + itoa(meetup.ID)
 			const phone = "+84 24 3936 0000"
-			tests.As(t, client, models.RoleAdmin).WithoutRedirects().PatchJSON(page, map[string]any{"venue": map[string]any{
+			tests.As(t, client, models.RoleAdmin).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(page, map[string]any{"venue": map[string]any{
 				"id": venue.ID, "name": "The Old Barn", "address": venue.Address, "city": venue.City,
 				"country_code": venue.CountryCode, "capacity": venue.Capacity, "phone": phone,
 			}}).AssertFound()

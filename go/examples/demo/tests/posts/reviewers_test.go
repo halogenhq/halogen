@@ -80,14 +80,14 @@ func TestTheReviewerAnEditChoosesIsNotifiedUnlessTheyChoseThemselves(t *testing.
 
 	// Choosing oneself tells nobody.
 	notifications := notificationtest.New(client)
-	editor.PatchJSON(edit, map[string]any{"title": "In review", "reviewer_id": me.ID}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "In review", "reviewer_id": me.ID}).AssertFound()
 	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, me)
 
-	editor.PatchJSON(edit, map[string]any{"title": "In review", "reviewer_id": reviewer.ID}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "In review", "reviewer_id": reviewer.ID}).AssertFound()
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, reviewer, func(n schema.Notification) bool { return reviews(n, post) })
 
 	// A save that keeps the reviewer tells them nothing again.
-	editor.PatchJSON(edit, map[string]any{"title": "Retitled", "reviewer_id": reviewer.ID}).AssertFound()
+	editor.WithHeader("If-Match", "*").PatchJSON(edit, map[string]any{"title": "Retitled", "reviewer_id": reviewer.ID}).AssertFound()
 	told := 0
 	for _, sent := range notifications.Sent[*halogen.Notification]() {
 		if sent.To(reviewer) {

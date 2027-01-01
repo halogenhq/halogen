@@ -404,13 +404,16 @@ export function runList({ mount }: ListOptions): void {
                 };
                 const table = { ...posts.table, columns: [posts.table.columns[0], featured] };
                 const rows = records.map((record) => ({ ...record, featured: false }));
-                await scene.show({ resource: { ...posts, table } as Resource, records: rows });
+                const props = { page: { recordVersions: { '1': '"v3"' } } };
+                const resource = { ...posts, table } as Resource;
+                await scene.show({ resourcePage: 'index', resource, records: rows, headerActions: [], props });
                 const first = within(await row('Rust in production'));
                 await click(await first.findByRole('switch', { name: 'Featured' }));
                 await waitFor(() => expect(visits).toHaveLength(1));
                 const [{ method, path, data, options }] = visits;
                 expect([method, path]).toEqual(['patch', '/admin/posts/1/columns/featured']);
-                expect(data).toMatchObject({ value: true });
+                expect(data).toEqual({ value: true });
+                expect(options.headers).toEqual({ 'If-Match': '"v3"' });
                 expect(options).not.toHaveProperty('only');
                 expect(options).not.toHaveProperty('preserveUrl');
             });
@@ -462,7 +465,8 @@ export function runList({ mount }: ListOptions): void {
 
         describe('its calendar', () => {
             it('draws an event wherever the arrows move it, back on Escape, and writes where the user drops it', async () => {
-                await scene.show(calendar);
+                const props = { ...calendar.props, page: { recordVersions: { '1': '"v3"' } } };
+                await scene.show({ ...calendar, resourcePage: 'index', headerActions: [], props });
                 const starts = (time: string) =>
                     waitFor(async () => expect((await event('Rust in production')).textContent).toContain(time));
                 // The calendar prevents the default of each key that it takes, once it listens for it.
@@ -489,10 +493,8 @@ export function runList({ mount }: ListOptions): void {
                 await waitFor(() => expect(visits).toHaveLength(1));
                 const [write] = visits;
                 expect([write.method, write.path]).toEqual(['patch', '/admin/posts/1/columns/starts_at']);
-                expect(write.data).toMatchObject({
-                    value: '2026-12-30T09:15:00.000Z',
-                    end: '2026-12-30T10:15:00.000Z',
-                });
+                expect(write.data).toEqual({ value: '2026-12-30T09:15:00.000Z', end: '2026-12-30T10:15:00.000Z' });
+                expect(write.options.headers).toEqual({ 'If-Match': '"v3"' });
                 await scene.audit();
             });
         });

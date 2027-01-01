@@ -10,12 +10,12 @@ use super::{Call, Place, RouteParams, body};
 use crate::PanelUser;
 use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::Operation;
-use crate::api::etag::IfMatch;
 use crate::api::problem;
 use crate::panel::AnyPanel;
 use crate::records::{ExposedAction, RecordSelection, ResourceError, RunResult, RunTarget};
 use crate::schema::{AcceptedRun, ActionRunResult};
 use crate::table::option_text;
+use crate::version::IfMatch;
 
 // With `If-Match`, the selection takes keys alone, and a record changed since is a `412` before any runs.
 pub(crate) async fn store<U: PanelUser>(

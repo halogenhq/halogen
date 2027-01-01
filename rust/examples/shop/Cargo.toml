@@ -50,3 +50,9 @@ harness = false
 name = "home"
 path = "tests/home.rs"
 harness = false
+
+# The cases of a model with a column named `version`, `conformance/http/releases`, on the same harness.
+[[test]]
+name = "releases"
+path = "tests/releases.rs"
+harness = false
