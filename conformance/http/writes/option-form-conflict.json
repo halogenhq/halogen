@@ -43,7 +43,9 @@
                     "capacity": 80,
                     "address": "12 Lý Thái Tổ",
                     "city": "Ha Noi",
-                    "country_code": "VN"
+                    "country_code": "VN",
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/meetups/create" }
@@ -60,7 +62,9 @@
                     "capacity": 80,
                     "address": "12 Lý Thái Tổ",
                     "city": "Hanoi",
-                    "country_code": "VN"
+                    "country_code": "VN",
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/meetups/create" }
@@ -92,7 +96,9 @@
                     "capacity": 80,
                     "address": "12 Lý Thái Tổ",
                     "city": "Hanoi",
-                    "country_code": "VN"
+                    "country_code": "VN",
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/meetups/create" }
