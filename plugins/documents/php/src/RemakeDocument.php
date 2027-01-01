@@ -39,6 +39,7 @@ abstract class RemakeDocument extends Action
         $action->name("remake-{$this->document()->id()}")
             ->label($document->remakeLabel ?? __('Make again'))
             ->icon(Icon::RefreshCw)
+            ->withoutDatabaseTransactions()
             ->requiresConfirmation()
             ->modalDescription(__('It is made from the record as it is, and opens from then on. The older file stays.'));
         if ($document->keys !== null) {

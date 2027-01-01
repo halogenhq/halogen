@@ -50,10 +50,10 @@ type DocumentRow struct {
 // for the request's tenant.
 type DocumentFiles[U User] struct{}
 
-// Capabilities returns the columns that the list sorts by, its filter, and that
+// Capabilities returns the columns that the list sorts by, its filters, and that
 // it searches.
 func (DocumentFiles[U]) Capabilities() halogen.SourceCapabilities {
-	return halogen.SourceCapabilities{Sortable: []string{"id", "name"}, Searchable: true, Filterable: []string{"document"}}
+	return halogen.SourceCapabilities{Sortable: []string{"id", "name"}, Searchable: true, Filterable: []string{"document", "made_at"}}
 }
 
 // Records returns the page of kept documents that query asks for.
@@ -61,6 +61,13 @@ func (DocumentFiles[U]) Records(ctx context.Context, query halogen.SourceQuery, 
 	kept := inTenant(ctx).WhereContainsIf(query.Search != "", "name", query.Search)
 	if document, ok := query.Filters["document"]; ok {
 		kept = kept.WhereEq("document", document.Value)
+	}
+	from, until := table.Period(ctx, query.Filters["made_at"])
+	if from != nil {
+		kept = kept.Where("created_at", ">=", *from)
+	}
+	if until != nil {
+		kept = kept.Where("created_at", "<=", *until)
 	}
 	total, err := kept.Count(ctx)
 	if err != nil {
@@ -219,7 +226,8 @@ func documentsResource[U User](viewAny ability.Ability[U]) *halogen.StoreResourc
 						}
 
 						return plugin.options(ctx), nil
-					})).
+					}),
+					table.NewDateFilter(&d.MadeAt).Label("Made")).
 				DefaultSort(&d.ID, table.SortDirectionDesc).
 				EmptyStateHeading("No documents").
 				EmptyStateDescription("A document that the panel keeps comes here once someone opens it.").
@@ -319,5 +327,5 @@ func (EmailKeptDocument[U]) Handle(ctx context.Context, row *DocumentRow, user *
 		return action.Danger(lang.Get(ctx, "The record no longer exists.")), nil
 	}
 
-	return onItsWay(ctx), nil
+	return onItsWay(ctx, input.To)
 }

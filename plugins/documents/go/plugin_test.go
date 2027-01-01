@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/lang"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
@@ -34,6 +35,7 @@ import (
 	"halogenhq.dev/halogen/table"
 
 	documents "github.com/halogenhq/halogen-documents/go"
+	"github.com/halogenhq/halogen-documents/go/documentstest"
 )
 
 // Order is an order of the shop, which prints as an invoice.
@@ -124,6 +126,17 @@ func (invoice) Data(ctx context.Context, order *Order, _ string) (any, error) {
 	}
 
 	return map[string]any{"Title": title, "Number": order.Number, "Customer": order.Customer, "Total": order.Total}, nil
+}
+
+// rivalInvoice is an invoice that someone else makes again while it prints.
+type rivalInvoice struct{ invoice }
+
+func (rivalInvoice) Data(ctx context.Context, order *Order, key string) (any, error) {
+	if _, err := documents.Remake(ctx, invoice{}, order, key); err != nil {
+		return nil, err
+	}
+
+	return invoice{}.Data(ctx, order, key)
 }
 
 // statement is a customer's statement of a month, which each opening makes
@@ -237,12 +250,13 @@ func keep(t testing.TB, client *laraveltest.Client, order *Order) *documents.Kep
 // newest returns the newest kept invoice of order, which must exist.
 func newest(t testing.TB, client *laraveltest.Client, order *Order) *documents.KeptDocument {
 	t.Helper()
-	kept, err := documents.Kept(client.Context(), invoice{}, order, "")
-	if err != nil || kept == nil {
-		t.Fatalf("the order has the invoice %v: %v", kept, err)
-	}
 
-	return kept
+	return documentstest.AssertDocumentKept(t, client.Context(), invoice{}, order, "")
+}
+
+// tells reports whether an action reported that an email went to the address.
+func tells(changes []halogen.ActionChange, to string) bool {
+	return len(changes) == 1 && changes[0].Name == "recipient" && changes[0].Label == "Email address" && string(changes[0].New) == strconv.Quote(to)
 }
 
 func as(client *laraveltest.Client, user member) *webtest.Client {
@@ -310,7 +324,6 @@ func TestAnInvoiceOpensOverThePageAndStaysAsItWasMade(t *testing.T) {
 	if first.Version != 1 || first.MadeBy == nil || *first.MadeBy != "Ada" {
 		t.Errorf("the kept file is %+v", first)
 	}
-	client.Disk("local").AssertExists(first.Path)
 	open(client, order)
 	client.AssertDatabaseCount(kept, 1)
 
@@ -332,6 +345,17 @@ func TestTheInvoiceIsMadeAgainAsTheNextVersionAndTheOlderFileStays(t *testing.T)
 	if version := newest(t, client, order).Version; version != 2 {
 		t.Errorf("the newest invoice is version %d", version)
 	}
+}
+
+func TestAnInvoiceThatTwoUsersMakeAgainAtOnceGetsAVersionForEach(t *testing.T) {
+	client, _ := newApp(t)
+	order := linh(t, client)
+	keep(t, client, order)
+	made, err := documents.Remake(client.Context(), rivalInvoice{}, order, "")
+	if err != nil || made.Version != 3 {
+		t.Fatalf("the invoice is made again as %+v: %v", made, err)
+	}
+	client.AssertDatabaseCount(kept, 3)
 }
 
 func TestTheViewEscapesTheRecordAndSpeaksItsLanguage(t *testing.T) {
@@ -387,7 +411,7 @@ func TestAUserOpensNoDocumentOfARecordThatTheyMayNot(t *testing.T) {
 
 func TestAnEmailCarriesTheKeptInvoiceAndIsRemembered(t *testing.T) {
 	client, _ := newApp(t)
-	emails := mailtest.New(client)
+	emails, events := mailtest.New(client), eventtest.New(client)
 	order := linh(t, client)
 
 	run := halogentest.CallAction(as(client, bao), page(order), "email-invoice", map[string]any{"to": "accounts@example.com"})
@@ -395,14 +419,16 @@ func TestAnEmailCarriesTheKeptInvoiceAndIsRemembered(t *testing.T) {
 	emails.AssertQueued(func(_ mail.Message, email mail.QueuedEmail) bool {
 		return email.HasTo("accounts@example.com") && len(email.Attachments) == 1 && email.Attachments[0].Name() == "Invoice 1001.pdf"
 	})
-	client.AssertDatabaseHas(sent, db.Values{
-		"document_id": newest(t, client, order).ID, "recipient": "accounts@example.com", "sent_by": "Bao",
-	})
+	send := documentstest.AssertDocumentSent(t, client.Context(), invoice{}, order, "", "accounts@example.com")
+	if send.SentBy == nil || *send.SentBy != "Bao" {
+		t.Errorf("the email is remembered as %+v", send)
+	}
+	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool { return tells(e.ActionChanges, "accounts@example.com") })
 }
 
 func TestASelectionIsEmailedToEachRecordsOwnAddress(t *testing.T) {
 	client, _ := newApp(t)
-	emails := mailtest.New(client)
+	emails, events := mailtest.New(client), eventtest.New(client)
 	first, nobody := linh(t, client), order(t, client, Order{Number: "1002", Customer: "Walk-in"})
 
 	halogentest.CallBulkAction(as(client, ada), "/admin/orders", "email-selected-invoice", []any{first.ID, nobody.ID}, nil).
@@ -410,6 +436,7 @@ func TestASelectionIsEmailedToEachRecordsOwnAddress(t *testing.T) {
 	emails.AssertQueuedTimes[mail.Message](1)
 	emails.AssertQueued(func(_ mail.Message, email mail.QueuedEmail) bool { return email.HasTo("linh@example.com") })
 	client.AssertDatabaseCount(sent, 1)
+	halogentest.AssertActionEvent(t, events, func(e halogen.BulkActionRan) bool { return tells(e.ActionChanges, "linh@example.com") })
 }
 
 func TestTheDocumentsPageListsOpensEmailsAndDeletesTheKeptFiles(t *testing.T) {
@@ -427,6 +454,8 @@ func TestTheDocumentsPageListsOpensEmailsAndDeletesTheKeptFiles(t *testing.T) {
 		AssertProp("records.data.0.label", "Invoice").
 		AssertProp("records.data.0.record", "1001")
 	as(client, bao).Get(documents+"?filter[document]=statement").AssertOK().AssertProp("records.total", 0)
+	as(client, bao).Get(documents+"?filter[made_at]=today").AssertOK().AssertProp("records.total", 1)
+	as(client, bao).Get(documents+"?filter[made_at]=yesterday").AssertOK().AssertProp("records.total", 0)
 
 	opened := halogentest.CallAction(as(client, bao), at, "open-kept-document", nil).AssertFound().Flash[schema.FileDetails]("file")
 	if opened.Name != "Invoice 1001.pdf" {

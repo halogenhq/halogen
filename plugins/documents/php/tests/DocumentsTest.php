@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Halogen\Documents\Tests;
 
+use Halogen\Action\ActionChange;
 use Halogen\Action\Definition;
 use Halogen\Documents\DocumentResource;
 use Halogen\Documents\Documents;
 use Halogen\Documents\DocumentSend;
 use Halogen\Documents\KeptDocument;
 use Halogen\Documents\KeptDocuments;
+use Halogen\Events\ActionRan;
+use Halogen\Events\BulkActionRan;
 use Halogen\Schema\Status;
 use Halogen\Testing\ResourceTester;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
@@ -79,9 +84,8 @@ final class DocumentsTest extends TestCase
         $this->assertIsString($file['url']);
         $this->get($file['url'])->assertOk()->assertHeader('Content-Type', 'application/pdf');
 
-        $kept = KeptDocument::query()->sole();
+        $kept = self::assertDocumentKept(Invoice::class, $order);
         $this->assertSame([1, 'Ada', 'invoice'], [$kept->version, $kept->made_by, $kept->document]);
-        Storage::disk('local')->assertExists($kept->path);
         $this->orders()->callAction(OpenInvoice::class, $order);
         $this->assertDatabaseCount('halogen_documents', 1);
 
@@ -99,7 +103,15 @@ final class DocumentsTest extends TestCase
         $this->as('Ada');
         $this->orders()->callAction('remake-invoice', $order)->assertNotified(Status::Success, 'The document is made again.');
         $this->assertDatabaseCount('halogen_documents', 2);
-        $this->assertSame(2, app(KeptDocuments::class)->newest(Invoice::class, $order)?->version);
+        $this->assertSame(2, self::assertDocumentKept(Invoice::class, $order)->version);
+    }
+
+    public function test_an_invoice_that_two_users_make_again_at_once_gets_a_version_for_each(): void
+    {
+        $order = $this->order();
+        $this->keep($order);
+        $this->assertSame(3, app(KeptDocuments::class)->remake(RivalInvoice::class, $order)->version);
+        $this->assertSame([1, 2, 3], KeptDocument::query()->orderBy('version')->pluck('version')->all());
     }
 
     public function test_the_view_escapes_the_record_and_speaks_its_language(): void
@@ -138,12 +150,14 @@ final class DocumentsTest extends TestCase
     public function test_an_email_carries_the_kept_invoice_and_is_remembered(): void
     {
         Mail::fake();
+        Event::fake([ActionRan::class]);
         $order = $this->order();
         $this->as('Bao');
         $this->orders()->callAction('email-invoice', $order, ['to' => 'accounts@example.com'])->assertNotified(Status::Success, 'The email is on its way.');
+        $this->assertSame('Bao', self::assertDocumentSent(Invoice::class, $order, 'accounts@example.com')->sent_by);
         $kept = KeptDocument::query()->sole();
         Mail::assertQueued(InvoiceMail::class, fn (InvoiceMail $mail): bool => $mail->hasTo('accounts@example.com') && $mail->file->is($kept));
-        $this->assertDatabaseHas('halogen_document_sends', ['document_id' => $kept->id, 'recipient' => 'accounts@example.com', 'sent_by' => 'Bao']);
+        Event::assertDispatched(fn (ActionRan $event): bool => self::namesAddress($event->actionChanges, 'accounts@example.com'));
     }
 
     public function test_an_email_attaches_the_file_from_its_disk(): void
@@ -156,9 +170,33 @@ final class DocumentsTest extends TestCase
     public function test_a_selection_is_emailed_to_each_records_own_address(): void
     {
         Mail::fake();
+        Event::fake([BulkActionRan::class]);
         $this->orders()->callBulkAction('email-selected-invoice', [$this->order(), $this->order(['number' => '1002', 'email' => null])]);
         Mail::assertQueued(InvoiceMail::class, 1);
         $this->assertSame('linh@example.com', DocumentSend::query()->sole()->recipient);
+        Event::assertDispatched(fn (BulkActionRan $event): bool => self::namesAddress($event->actionChanges, 'linh@example.com'));
+    }
+
+    public function test_an_email_waits_for_no_transaction(): void
+    {
+        Mail::fake();
+        $order = $this->order();
+        $kept = $this->keep($order);
+        /** @var list<int> $levels */
+        $levels = [];
+        DocumentSend::creating(function () use (&$levels): void {
+            $levels[] = DB::transactionLevel();
+        });
+        $this->orders()->callAction('email-invoice', $order, ['to' => 'accounts@example.com']);
+        $this->orders()->callBulkAction('email-selected-invoice', [$order]);
+        $this->documents()->callAction('email-kept-document', $kept, ['to' => 'accounts@example.com']);
+        $this->assertSame(array_fill(0, 3, DB::transactionLevel()), $levels);
+    }
+
+    /** @param list<ActionChange> $changes */
+    private static function namesAddress(array $changes, string $address): bool
+    {
+        return array_map(fn (ActionChange $change): array => [$change->name, $change->label, $change->old, $change->new], $changes) === [['recipient', 'Email address', null, $address]];
     }
 
     public function test_the_page_lists_opens_emails_and_deletes_the_kept_files(): void
@@ -176,6 +214,8 @@ final class DocumentsTest extends TestCase
             ->assertTableColumnState('label', 'Invoice', $kept)
             ->assertTableColumnState('record', '1001', $kept);
         $this->panel()->list('generated-documents?filter[document]=statement')->assertCountTableRecords(0);
+        $this->panel()->list('generated-documents?filter[created_at]=today')->assertCountTableRecords(1);
+        $this->panel()->list('generated-documents?filter[created_at]=yesterday')->assertCountTableRecords(0);
         $this->documents()->callAction('open-kept-document', $kept)->assertRedirect();
         $this->assertSame('Invoice 1001.pdf', $this->opened()['name']);
         $this->documents()->callAction('email-kept-document', $kept, ['to' => 'accounts@example.com'])->assertForbidden();

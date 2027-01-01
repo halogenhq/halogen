@@ -1,12 +1,14 @@
 use std::marker::PhantomData;
 
-use halogen::action::{ActionName, BulkAction, BulkCollectionAction, InputField, Skip};
+use halogen::action::{self, ActionName, BulkAction, BulkCollectionAction, InputField, Skip};
+use halogen::events::ActionChange;
 use halogen::form::{SearchResults, Select, TextInput};
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::http::Download;
 use laravel::lang;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::document::{Document, DocumentDefinition, Made, define, file_name, make};
 use crate::kept::{keep_by, remake_by, send};
@@ -246,7 +248,7 @@ impl<D: Document> Action for EmailDocument<D> {
         let sent_by = halogen::user_name(user).await?;
         Ok(
             match email::<D>(&define::<D>(), record, &input.key, &input.to, sent_by).await {
-                Ok(()) => on_its_way(),
+                Ok(()) => on_its_way(&input.to)?,
                 Err(error) => not_sent(error),
             },
         )
@@ -294,7 +296,8 @@ impl<D: Document> BulkAction for EmailDocuments<D> {
             return Err(Skip(lang::get!("no email address")).into());
         };
         let sent_by = halogen::user_name(user).await?;
-        email::<D>(&document, record, &input.key, &recipient, sent_by).await
+        email::<D>(&document, record, &input.key, &recipient, sent_by).await?;
+        log(&recipient)
     }
 }
 
@@ -456,8 +459,14 @@ fn not_made(error: laravel::Error) -> ActionResult {
     ))
 }
 
-pub(crate) fn on_its_way() -> ActionResult {
-    ActionResult::success(lang::get!("The email is on its way."))
+pub(crate) fn on_its_way(recipient: &str) -> laravel::Result<ActionResult> {
+    log(recipient)?;
+    Ok(ActionResult::success(lang::get!("The email is on its way.")))
+}
+
+// The activity log says to whom the email went.
+fn log(recipient: &str) -> laravel::Result<()> {
+    action::changed(ActionChange::new("recipient", "Email address", Value::Null, recipient))
 }
 
 pub(crate) fn not_sent(error: laravel::Error) -> ActionResult {

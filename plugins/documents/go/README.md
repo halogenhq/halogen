@@ -171,7 +171,7 @@ MailFunc(func(_ context.Context, order *models.Order, invoice mail.Attachment) m
 })
 ```
 
-The email goes through your queue. The Documents page shows who it was last sent to.
+The email goes through your queue. The Documents page shows who it was last sent to. The [activity log](https://halogenhq.dev/go/docs/0.x/resources/activity-log), if the panel has one, holds each address.
 
 ## Print elsewhere
 
@@ -216,6 +216,17 @@ documents.New[models.User](func(config *pdf.Config) {
 
 html := fake.Requests()[0].HTML
 ```
+
+Check what the plugin kept, and the address that it went to:
+
+```go
+import "github.com/halogenhq/halogen-documents/go/documentstest"
+
+invoice := documentstest.AssertDocumentKept(t, client.Context(), Invoice{}, &order, "")
+documentstest.AssertDocumentSent(t, client.Context(), Invoice{}, &order, "", "linh@example.com")
+```
+
+The empty text is the key, for a document without [`KeysFunc`](#options).
 
 ## Languages
 

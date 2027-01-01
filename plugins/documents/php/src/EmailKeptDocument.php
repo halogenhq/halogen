@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Documents;
 
 use Halogen\Action\Action;
+use Halogen\Action\ActionChange;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Eloquent\Columns;
@@ -32,6 +33,7 @@ final class EmailKeptDocument extends Action
     {
         return $action->label(__('Send by email'))
             ->icon(Icon::Mail)
+            ->withoutDatabaseTransactions()
             ->visibleUsing(fn (KeptDocument $document): bool => $this->plugin->document($document->document)?->defined()->mail !== null)
             ->schema(EmailInput::class, fn (Columns $input): array => [TextInput::make($input->to)->label(__('Email address'))->email()->required()->maxLength(255)])
             ->fillUsing(fn (KeptDocument $document): EmailInput => new EmailInput(to: $document->lastSend->recipient ?? ''));
@@ -52,6 +54,7 @@ final class EmailKeptDocument extends Action
 
             return ActionResult::danger(__("The email couldn't be sent. Try again, or tell an administrator."));
         }
+        $this->changed(ActionChange::make('recipient', __('Email address'), null, $input->to));
 
         return ActionResult::success(__('The email is on its way.'));
     }

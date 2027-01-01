@@ -4,17 +4,19 @@
 //! SQLite, or on the database that `DATABASE_URL` names.
 
 use halogen::action::{Actions, BulkActions, DeleteAction};
+use halogen::events::{ActionChange, ActionRan, BulkActionRan};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{AssertableHalogenPage, assert_plugin_conforms, plugin_app};
+use halogen::testing::{AssertableHalogenPage, assert_plugin_conforms, assert_write_event, plugin_app};
 use halogen::{Cluster, Panel, Status, any_user};
 use halogen_documents::spatie_pdf::testing::{FakeDriver, PdfFake};
 use halogen_documents::spatie_pdf::{PdfBuilder, PdfFactory};
+use halogen_documents::testing::{assert_document_kept, assert_document_sent};
 use halogen_documents::{
     CheckUser, Document, DocumentDefinition, DocumentResource, DocumentSend, Documents, DocumentsUser, EmailDocument,
     EmailDocuments, EmailInput, EmailKeptDocument, EmailKeptInput, KeptDocument, KeyInput, OpenDocument, OpenDocuments,
-    OpenKeptDocument, RemakeDocument, keep, kept, kept_files,
+    OpenKeptDocument, RemakeDocument, keep, kept_files, remake,
 };
 use halogen_react::React;
 use laravel::Application;
@@ -24,7 +26,7 @@ use laravel::mail::{self, Attachment, Message};
 use laravel::model::model;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
-use laravel::{lang, storage};
+use laravel::{event, lang, storage};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -165,6 +167,28 @@ impl Document for Invoice {
     }
 }
 
+/// An invoice that someone else makes again while it prints.
+struct RivalInvoice;
+
+impl Document for RivalInvoice {
+    const ID: &'static str = Invoice::ID;
+    type Model = Order;
+    type User = Member;
+
+    fn definition(document: DocumentDefinition<Order>) -> DocumentDefinition<Order> {
+        document.view("documents.invoice").kept()
+    }
+
+    async fn authorize(user: &Member, order: &Order) -> laravel::Result<Access> {
+        Invoice::authorize(user, order).await
+    }
+
+    async fn data(order: &Order, key: &str) -> laravel::Result<Value> {
+        remake::<Invoice>(order, key).await?;
+        Invoice::data(order, key).await
+    }
+}
+
 /// A customer's statement of a month, which each opening makes again.
 struct Statement;
 
@@ -254,6 +278,11 @@ async fn order(number: &str, customer: &str) -> laravel::Result<Order> {
         .await
 }
 
+// What the activity log holds of an email.
+fn emailed(to: &str) -> ActionChange {
+    ActionChange::new("recipient", "Email address", Value::Null, to)
+}
+
 fn file(page: &AssertableHalogenPage) -> Value {
     page.page().flash.get("file").expect("the file").clone()
 }
@@ -295,7 +324,7 @@ fn two_documents_never_share_an_id() {
 
 #[laravel::test(app = create)]
 async fn an_invoice_opens_over_the_page_and_stays_as_it_was_made(app: Application) -> laravel::Result<()> {
-    let local = storage::fake("local")?;
+    let _local = storage::fake("local")?;
     let order = order("1001", "Linh").await?;
 
     let invoice = file(&open(&app, &order).await);
@@ -309,9 +338,8 @@ async fn an_invoice_opens_over_the_page_and_stays_as_it_was_made(app: Applicatio
         .assert_ok()
         .assert_header("content-type", "application/pdf");
 
-    let first = kept::<Invoice>(&order, "").await?.expect("the kept file");
+    let first = assert_document_kept::<Invoice>(&order, "").await;
     assert_eq!((first.version, first.made_by.as_deref()), (1, Some("Ada")));
-    assert!(local.exists(&first.path).await?);
     open(&app, &order).await;
     assert_eq!(KeptDocument::query().count().await?, 1);
 
@@ -340,7 +368,19 @@ async fn the_invoice_is_made_again_as_the_next_version_and_the_older_file_stays(
         .assert_halogen()
         .assert_notified(Status::Success, "The document is made again.");
     assert_eq!(KeptDocument::query().count().await?, 2);
-    assert_eq!(kept::<Invoice>(&order, "").await?.expect("the newest").version, 2);
+    assert_eq!(assert_document_kept::<Invoice>(&order, "").await.version, 2);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn an_invoice_that_two_users_make_again_at_once_gets_a_version_for_each(
+    _app: Application,
+) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let order = order("1001", "Linh").await?;
+    keep::<Invoice>(&order, "").await?;
+    assert_eq!(remake::<RivalInvoice>(&order, "").await?.version, 3);
+    assert_eq!(KeptDocument::query().count().await?, 3);
     Ok(())
 }
 
@@ -415,6 +455,7 @@ async fn a_user_opens_no_document_of_a_record_that_they_may_not(app: Application
 async fn an_email_carries_the_kept_invoice_and_is_remembered(app: Application) -> laravel::Result<()> {
     let _local = storage::fake("local")?;
     let emails = mail::fake();
+    let events = event::fake().only::<ActionRan>();
     let order = order("1001", "Linh").await?;
     let input = EmailInput {
         key: String::new(),
@@ -429,15 +470,11 @@ async fn an_email_carries_the_kept_invoice_and_is_remembered(app: Application) -
         .assert_halogen()
         .assert_notified(Status::Success, "The email is on its way.");
     emails.assert_queued_to::<Message>("accounts@example.com");
-    let send = DocumentSend::query().first().await?.expect("the email");
-    assert_eq!(
-        (send.recipient.as_str(), send.sent_by.as_deref()),
-        ("accounts@example.com", Some("Bao"))
-    );
-    assert_eq!(
-        kept::<Invoice>(&order, "").await?.map(|kept| kept.id),
-        Some(send.document_id)
-    );
+    let send = assert_document_sent::<Invoice>(&order, "", "accounts@example.com").await;
+    assert_eq!(send.sent_by.as_deref(), Some("Bao"));
+    assert_write_event::<ActionRan>(&events, |event| {
+        event.action_changes == [emailed("accounts@example.com")]
+    });
     Ok(())
 }
 
@@ -445,6 +482,7 @@ async fn an_email_carries_the_kept_invoice_and_is_remembered(app: Application) -
 async fn a_selection_is_emailed_to_each_record_s_own_address(app: Application) -> laravel::Result<()> {
     let _local = storage::fake("local")?;
     let emails = mail::fake();
+    let events = event::fake().only::<BulkActionRan>();
     let linh = order("1001", "Linh").await?;
     let nobody = Order::create()
         .number("1002".to_owned())
@@ -458,6 +496,7 @@ async fn a_selection_is_emailed_to_each_record_s_own_address(app: Application) -
         .assert_redirect();
     emails.assert_queued_to::<Message>("linh@example.com");
     assert_eq!(DocumentSend::query().count().await?, 1);
+    assert_write_event::<BulkActionRan>(&events, |event| event.action_changes == [emailed("linh@example.com")]);
     Ok(())
 }
 
@@ -483,6 +522,15 @@ async fn the_documents_page_lists_opens_emails_and_deletes_the_kept_files(app: A
         .equals("records.data.0.name", "Invoice 1001.pdf")
         .equals("records.data.0.label", "Invoice")
         .equals("records.data.0.record", "1001");
+    for (range, total) in [("today", 1), ("yesterday", 0)] {
+        panel
+            .index::<DocumentResource<Member>>()
+            .query([("filter[made_at]", range)])
+            .acting_as(&bao())
+            .await
+            .assert_halogen()
+            .equals("records.total", total);
+    }
 
     let opened = panel
         .call_action::<DocumentResource<Member>, OpenKeptDocument<Member>>(invoice.id, ())

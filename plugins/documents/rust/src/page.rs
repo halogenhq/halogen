@@ -5,7 +5,7 @@ use halogen::action::{Actions, BulkActions, DeleteAction};
 use halogen::form::TextInput;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{
-    FilterValue, SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
+    DateFilter, FilterValue, SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
 };
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Placement};
 use laravel::auth::Access;
@@ -118,7 +118,7 @@ impl<U: DocumentsUser> TableSource<U> for DocumentFiles {
 
     const SORTABLE: &'static [&'static str] = &["id", "name"];
     const SEARCHABLE: bool = true;
-    const FILTERABLE: &'static [&'static str] = &["document"];
+    const FILTERABLE: &'static [&'static str] = &["document", "made_at"];
 
     async fn records(&self, query: &SourceQuery, user: &U) -> laravel::Result<SourcePage<DocumentRow>> {
         let mut kept = in_tenant();
@@ -127,6 +127,13 @@ impl<U: DocumentsUser> TableSource<U> for DocumentFiles {
         }
         if let Some(document) = query.filters.get("document").and_then(FilterValue::as_str) {
             kept = kept.filter(KeptDocument::document.eq(document));
+        }
+        let (from, until) = query.period("made_at");
+        if let Some(from) = from {
+            kept = kept.filter(KeptDocument::created_at.ge(from));
+        }
+        if let Some(until) = until {
+            kept = kept.filter(KeptDocument::created_at.le(until));
         }
         for &(field, direction) in &query.sort {
             kept = kept.order_by(match (field, direction) {
@@ -210,12 +217,15 @@ impl<U: DocumentsUser> halogen::StoreHooks for DocumentResource<U> {
                     .date_time_tooltip()
                     .toggleable_hidden_by_default(),
             ))
-            .filters((SelectFilter::new(DocumentRow::document)
-                .label("Document")
-                .options_with(|_user: U| async {
-                    let plugin = halogen::plugin::<Documents>().await?;
-                    Ok(plugin.names())
-                }),))
+            .filters((
+                SelectFilter::new(DocumentRow::document)
+                    .label("Document")
+                    .options_with(|_user: U| async {
+                        let plugin = halogen::plugin::<Documents>().await?;
+                        Ok(plugin.names())
+                    }),
+                DateFilter::new(DocumentRow::made_at).label("Made"),
+            ))
             .default_sort(DocumentRow::id, SortDirection::Desc)
             .empty_state_heading("No documents")
             .empty_state_description("A document that the panel keeps comes here once someone opens it.")
@@ -306,7 +316,7 @@ impl<U: DocumentsUser> Action for EmailKeptDocument<U> {
         };
         let sent_by = halogen::user_name(user).await?;
         Ok(match document.email(&kept, &input.to, sent_by).await {
-            Ok(true) => on_its_way(),
+            Ok(true) => on_its_way(&input.to)?,
             Ok(false) => ActionResult::danger(lang::get!("The record no longer exists.")),
             Err(error) => not_sent(error),
         })

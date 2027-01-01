@@ -71,7 +71,7 @@ Three more places aren't in these tables:
 | `halogen_collaboration_drafts` | No column names a writer. `resource` and `record_key` name the record. |
 | `halogen_access_tokens` | :rust[`user_id`]:go[`user_id`]:php[`tokenable_id`, with the model in `tokenable_type`] |
 | `halogen_documents` | No column holds a user's ID. `record_type` and `record_key` name the record, `made_by` the user, and `name` the file, which may hold a name. |
-| `halogen_document_sends` | `recipient` for the address, and `sent_by` for the name of the user who sent it. |
+| `halogen_document_sends` | `recipient` for the address, and `sent_by` for the name of the user who sent it. The activity log holds the address too. |
 | `halogen_redirects` | No column names a person, but `from_path` and `to_path` may hold a name. |
 | `halogen_missing_pages` | No column names a person, but `path` and `linked_from` may hold a name. |
 | `halogen_signatures` | `signer` for who signed, and `collected_by` for the ID of the user who was signed in on the device, or of the one who [acted as them](../users/impersonation.md). The picture is the file at `path` on the disk in `disk`. |

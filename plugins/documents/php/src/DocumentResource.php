@@ -14,6 +14,7 @@ use Halogen\RecordLink;
 use Halogen\RecordLinks;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
+use Halogen\Table\DateFilter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -120,7 +121,10 @@ final class DocumentResource extends Resource
             TextColumn::computed('sent_to', fn (KeptDocument $one): ?string => $one->lastSend?->recipient)->label(__('Last sent to'))->placeholder(__('Not sent'))->toggleable(),
             TextColumn::computed('sent_at', fn (KeptDocument $one): mixed => $one->lastSend?->created_at)->label(__('Sent'))->since()->toggleableHiddenByDefault(),
         ])
-            ->filters([SelectFilter::make($document->document)->label(__('Document'))->options($labels)])
+            ->filters([
+                SelectFilter::make($document->document)->label(__('Document'))->options($labels),
+                DateFilter::make($document->created_at)->label(__('Made')),
+            ])
             ->defaultSort($document->id, SortDirection::Descending)
             ->recordActions([OpenKeptDocument::class, EmailKeptDocument::class, DeleteAction::make()])
             // A document is a record's own paper, so the page deletes one at a time.

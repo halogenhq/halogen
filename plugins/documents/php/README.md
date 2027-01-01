@@ -220,7 +220,7 @@ final class InvoiceMail extends Mailable
 }
 ```
 
-The email goes through your queue. The Documents page shows who it was last sent to.
+The email goes through your queue. The Documents page shows who it was last sent to. The [activity log](https://halogenhq.dev/php/docs/0.x/resources/activity-log), if the panel has one, holds each address.
 
 ## Print elsewhere
 
@@ -262,6 +262,17 @@ $this->panel()->resource(OrderResource::class)->callAction(OpenInvoice::class, $
 Pdf::assertViewIs('documents.invoice');
 Pdf::assertSee('Invoice 1001');
 ```
+
+Use `InteractsWithDocuments` in your test case to check what the plugin kept, and the address that it went to:
+
+```php
+use Halogen\Documents\Testing\InteractsWithDocuments;
+
+$invoice = $this->assertDocumentKept(Invoice::class, $order);
+$this->assertDocumentSent(Invoice::class, $order, 'linh@example.com');
+```
+
+Both take a key as their last argument, for a document with [`keysUsing`](#options).
 
 ## Languages
 

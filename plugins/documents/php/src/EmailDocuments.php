@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Documents;
 
+use Halogen\Action\ActionChange;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
 use Halogen\Action\NoInput;
@@ -41,6 +42,7 @@ abstract class EmailDocuments extends BulkAction
             ->icon(Icon::Mail)
             ->requiresConfirmation()
             ->modalDescription(__('Each one goes to the address of its own record.'))
+            ->withoutDatabaseTransactions()
             ->deselectRecordsAfterCompletion();
         if ($document->isQueued) {
             $action->queued();
@@ -58,5 +60,6 @@ abstract class EmailDocuments extends BulkAction
             throw new Skip(__('no email address'));
         }
         $this->email($record, $input instanceof KeyInput ? $input->key : '', $address);
+        $this->changed(ActionChange::make('recipient', __('Email address'), null, $address));
     }
 }

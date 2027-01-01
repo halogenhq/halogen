@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Documents;
 
 use Halogen\Action\Action;
+use Halogen\Action\ActionChange;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Eloquent\Columns;
@@ -40,6 +41,7 @@ abstract class EmailDocument extends Action
         return $action->name("email-{$this->document()->id()}")
             ->label($document->emailLabel ?? __('Send by email'))
             ->icon(Icon::Mail)
+            ->withoutDatabaseTransactions()
             ->schema(EmailInput::class, fn (Columns $input): array => [
                 ...($document->keys === null ? [] : [self::keyField($input->key, $document)]),
                 self::emailField($input->to),
@@ -57,6 +59,7 @@ abstract class EmailDocument extends Action
 
             return ActionResult::danger(__("The email couldn't be sent. Try again, or tell an administrator."));
         }
+        $this->changed(ActionChange::make('recipient', __('Email address'), null, $input->to));
 
         return ActionResult::success(__('The email is on its way.'));
     }

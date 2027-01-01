@@ -252,7 +252,7 @@ func (a emailAction[M, U]) Handle(ctx context.Context, record *M, user *U, input
 		return notSent(ctx, err), nil
 	}
 
-	return onItsWay(ctx), nil
+	return onItsWay(ctx, input.To)
 }
 
 type emailBulkAction[M any, U auth.Authenticatable] struct{ *source[M, U] }
@@ -285,7 +285,11 @@ func (a emailBulkAction[M, U]) Handle(ctx context.Context, record *M, user *U, i
 		return err
 	}
 
-	return a.email(ctx, record, input.Key, recipient, &sentBy)
+	if err := a.email(ctx, record, input.Key, recipient, &sentBy); err != nil {
+		return err
+	}
+
+	return logSent(ctx, recipient)
 }
 
 type remakeAction[M any, U auth.Authenticatable] struct{ *source[M, U] }
@@ -390,8 +394,17 @@ func notMade(ctx context.Context, err error) *action.Result {
 	return action.Danger(lang.Get(ctx, "The document couldn't be opened. Try again, or tell an administrator."))
 }
 
-func onItsWay(ctx context.Context) *action.Result {
-	return action.Success(lang.Get(ctx, "The email is on its way."))
+func onItsWay(ctx context.Context, recipient string) (*action.Result, error) {
+	if err := logSent(ctx, recipient); err != nil {
+		return nil, err
+	}
+
+	return action.Success(lang.Get(ctx, "The email is on its way.")), nil
+}
+
+// logSent has the activity log say to whom the email went.
+func logSent(ctx context.Context, recipient string) error {
+	return action.Changed(ctx, action.NewChange("recipient", "Email address", nil, recipient))
 }
 
 func notSent(ctx context.Context, err error) *action.Result {

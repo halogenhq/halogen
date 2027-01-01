@@ -13,6 +13,9 @@ use serde_json::Value;
 use crate::document::{Document, DocumentDefinition, define, in_locale, make};
 use crate::{DocumentsConfig, PDF};
 
+// How often a version that another user took meanwhile is counted again.
+const ATTEMPTS: u32 = 5;
+
 /// A file that the plugin keeps: one version of a record's document.
 #[model(table = "halogen_documents")]
 pub struct KeptDocument {
@@ -151,10 +154,18 @@ pub(crate) async fn keep_by<D: Document>(
     if let Some(kept) = kept::<D>(record, key).await? {
         return Ok(kept);
     }
-    match store::<D>(document, record, key, 1, made_by).await {
-        // Another opening made the first version meanwhile, which both then open.
-        Err(error) if db::is_unique_violation(&error) => kept::<D>(record, key).await?.ok_or(error),
-        kept => kept,
+    let printed = print::<D>(document, record, key).await?;
+    match printed.keep::<D>(record, key, 1, made_by).await {
+        Ok(kept) => Ok(kept),
+        Err(error) => {
+            printed.discard().await;
+            // Another opening made the first version meanwhile, which both then open.
+            if db::is_unique_violation(&error) {
+                kept::<D>(record, key).await?.ok_or(error)
+            } else {
+                Err(error)
+            }
+        }
     }
 }
 
@@ -164,43 +175,84 @@ pub(crate) async fn remake_by<D: Document>(
     key: &str,
     made_by: Option<String>,
 ) -> laravel::Result<KeptDocument> {
-    let newest = versions::<D>(record, key)?.max(KeptDocument::version).await?;
-    store::<D>(document, record, key, newest.unwrap_or(0) + 1, made_by).await
+    let printed = print::<D>(document, record, key).await?;
+    let mut attempts = ATTEMPTS;
+    loop {
+        attempts -= 1;
+        let newest = versions::<D>(record, key)?.max(KeptDocument::version).await?;
+        let version = newest.unwrap_or(0) + 1;
+        match printed.keep::<D>(record, key, version, made_by.clone()).await {
+            // Another user made this version meanwhile.
+            Err(error) if attempts > 0 && db::is_unique_violation(&error) => {}
+            Err(error) => {
+                printed.discard().await;
+                return Err(error);
+            }
+            kept => return kept,
+        }
+    }
 }
 
-async fn store<D: Document>(
+/// A printed file on its disk, which has no row yet.
+struct Printed {
+    disk: String,
+    path: String,
+    name: String,
+    size: i64,
+}
+
+async fn print<D: Document>(
     document: &DocumentDefinition<D::Model>,
     record: &D::Model,
     key: &str,
-    version: i64,
-    made_by: Option<String>,
-) -> laravel::Result<KeptDocument> {
+) -> laravel::Result<Printed> {
     let made = make::<D>(document, record, key).await?;
-    let name = disk();
-    let disk = storage::disk(&name)?;
+    let disk = disk();
     // No one guesses the path, and a version never writes over another's file.
     let path = format!("documents/{}/{}.pdf", D::ID, str::ulid());
     let size = i64::try_from(made.bytes.len())?;
-    disk.put(&path, made.bytes).await?;
-    let kept = KeptDocument::create()
-        .document(D::ID.to_owned())
-        .record_type(D::Model::META.morph.to_owned())
-        .record_key(key_of(record)?)
-        .tenant(tenant())
-        .document_key(key.to_owned())
-        .version(version)
-        .disk(name)
-        .path(path.clone())
-        .name(made.name)
-        .size(size)
-        .made_by(made_by)
-        .await;
-    if kept.is_err()
-        && let Err(error) = disk.delete(&path).await
-    {
-        laravel::report(error);
+    storage::disk(&disk)?.put(&path, made.bytes).await?;
+    Ok(Printed {
+        disk,
+        path,
+        name: made.name,
+        size,
+    })
+}
+
+impl Printed {
+    async fn keep<D: Document>(
+        &self,
+        record: &D::Model,
+        key: &str,
+        version: i64,
+        made_by: Option<String>,
+    ) -> laravel::Result<KeptDocument> {
+        KeptDocument::create()
+            .document(D::ID.to_owned())
+            .record_type(D::Model::META.morph.to_owned())
+            .record_key(key_of(record)?)
+            .tenant(tenant())
+            .document_key(key.to_owned())
+            .version(version)
+            .disk(self.disk.clone())
+            .path(self.path.clone())
+            .name(self.name.clone())
+            .size(self.size)
+            .made_by(made_by)
+            .await
     }
-    kept
+
+    async fn discard(&self) {
+        if let Err(error) = self.delete().await {
+            laravel::report(error);
+        }
+    }
+
+    async fn delete(&self) -> laravel::Result<()> {
+        storage::disk(&self.disk)?.delete(&self.path).await?;
+        Ok(())
+    }
 }
 
 /// Emails `kept` to `recipient` with the application's own words, and keeps when it went to whom.
@@ -256,7 +308,8 @@ pub(crate) fn in_tenant() -> Builder<KeptDocument> {
     KeptDocument::query().filter(KeptDocument::tenant.eq(tenant()))
 }
 
-/// The record of `M` whose key reads `key`.
+/// The record of `M` whose key reads `key`, unless it is in the trash: a model of Laravel Rust says nothing of soft
+/// deletes, whose column is `deleted_at` by the framework's own `soft_deletes` of a migration.
 pub(crate) async fn record<M: Model>(key: &str) -> laravel::Result<Option<M>> {
     let Some(key) = decode::<M::Key>(key) else {
         return Ok(None);
@@ -265,7 +318,12 @@ pub(crate) async fn record<M: Model>(key: &str) -> laravel::Result<Option<M>> {
         Some(connection) => db::table(M::META.table).connection(connection),
         None => db::table(M::META.table),
     };
-    table.filter(col(M::META.key.name()).eq(key)).first().await
+    let found = table.filter(col(M::META.key.name()).eq(key));
+    if M::META.columns.iter().any(|column| column.name == "deleted_at") {
+        found.filter(col("deleted_at").is_null()).first().await
+    } else {
+        found.first().await
+    }
 }
 
 /// The key of `record` as the table and a file's name hold it.

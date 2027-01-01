@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Documents\Tests;
 
 use Halogen\Documents\DocumentsServiceProvider;
+use Halogen\Documents\Testing\InteractsWithDocuments;
 use Halogen\HalogenServiceProvider;
 use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Foundation\Application;
@@ -21,7 +22,7 @@ use Spatie\LaravelPdf\PdfServiceProvider;
 #[WithMigration('laravel')]
 abstract class TestCase extends Testbench
 {
-    use InteractsWithPanels, RefreshDatabase;
+    use InteractsWithDocuments, InteractsWithPanels, RefreshDatabase;
 
     protected FakePdfBuilder $pdf;
 

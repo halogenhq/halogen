@@ -27,6 +27,7 @@ mod merge;
 mod page;
 mod policy;
 mod registry;
+pub mod testing;
 
 use std::sync::Arc;
 

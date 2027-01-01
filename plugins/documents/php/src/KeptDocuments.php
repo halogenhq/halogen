@@ -28,6 +28,9 @@ final readonly class KeptDocuments
 {
     use Localizable;
 
+    // How often a version that another took meanwhile is counted again.
+    private const int ATTEMPTS = 5;
+
     /** @internal */
     public function __construct(private CurrentTenant $tenant) {}
 
@@ -76,9 +79,7 @@ final readonly class KeptDocuments
      */
     public function remake(string $document, Model $record, string $key = '', ?string $by = null): KeptDocument
     {
-        $version = $this->versions(app($document), $record, $key)->max('version');
-
-        return $this->store($document, $record, $key, (is_numeric($version) ? (int) $version : 0) + 1, $by);
+        return $this->store($document, $record, $key, null, $by);
     }
 
     /**
@@ -180,8 +181,9 @@ final readonly class KeptDocuments
      *
      * @param  class-string<Document<TModel>>  $document
      * @param  TModel  $record
+     * @param  int|null  $version  Or null for the one after the newest.
      */
-    private function store(string $document, Model $record, string $key, int $version, ?string $by): KeptDocument
+    private function store(string $document, Model $record, string $key, ?int $version, ?string $by): KeptDocument
     {
         $printed = $this->printed($document, $record, $key);
         $id = app($document)->id();
@@ -192,25 +194,37 @@ final readonly class KeptDocuments
             throw new RuntimeException("The disk [{$disk}] took no document.");
         }
         try {
-            // PostgreSQL gives up the whole transaction of an action over a version that another opening took, unless it has its own.
-            return (new KeptDocument)->getConnection()->transaction(fn (): KeptDocument => KeptDocument::query()->create([
+            // PostgreSQL gives up the caller's whole transaction over a version that another took, unless the row has its own.
+            $create = fn (): KeptDocument => (new KeptDocument)->getConnection()->transaction(fn (): KeptDocument => KeptDocument::query()->create([
                 'document' => $id,
                 'record_type' => $record->getMorphClass(),
                 'record_key' => self::keyOf($record),
                 'tenant' => $this->tenantKey(),
                 'document_key' => $key,
-                'version' => $version,
+                'version' => $version ?? $this->nextVersion(app($document), $record, $key),
                 'disk' => $disk,
                 'path' => $path,
                 'name' => $printed->name,
                 'size' => strlen($printed->contents),
                 'made_by' => $by,
             ]));
+
+            return $version === null
+                ? retry(self::ATTEMPTS, $create, when: fn (Throwable $failure): bool => $failure instanceof UniqueConstraintViolationException)
+                : $create();
         } catch (Throwable $failure) {
             Storage::disk($disk)->delete($path);
 
             throw $failure;
         }
+    }
+
+    /** @param Document<*> $document */
+    private function nextVersion(Document $document, Model $record, string $key): int
+    {
+        $newest = $this->versions($document, $record, $key)->latest('version')->lockForUpdate()->value('version');
+
+        return (is_numeric($newest) ? (int) $newest : 0) + 1;
     }
 
     /**

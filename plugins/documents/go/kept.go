@@ -21,6 +21,10 @@ import (
 
 const mimeType = "application/pdf"
 
+// attempts is how often a version that another user took meanwhile is counted
+// again.
+const attempts = 5
+
 // KeptDocument is a file that the plugin keeps: one version of a record's
 // document.
 type KeptDocument struct {
@@ -176,9 +180,17 @@ func (s *source[M, U]) keep(ctx context.Context, record *M, key string, madeBy *
 	if kept, err := newest(ctx, id, record, key); err != nil || kept != nil {
 		return kept, err
 	}
-	kept, err := s.store(ctx, record, key, 1, madeBy)
+	file, err := s.print(ctx, record, key)
+	if err != nil {
+		return nil, err
+	}
+	kept, err := s.create(ctx, file, record, key, 1, madeBy)
+	if err == nil {
+		return kept, nil
+	}
+	file.discard(ctx)
 	if !db.IsUniqueViolation(err) {
-		return kept, err
+		return nil, err
 	}
 	// Another opening made the first version meanwhile, which both then open.
 	if first, other := newest(ctx, id, record, key); other != nil || first != nil {
@@ -189,6 +201,25 @@ func (s *source[M, U]) keep(ctx context.Context, record *M, key string, madeBy *
 }
 
 func (s *source[M, U]) remake(ctx context.Context, record *M, key string, madeBy *string) (*KeptDocument, error) {
+	file, err := s.print(ctx, record, key)
+	if err != nil {
+		return nil, err
+	}
+	for attempt := 1; ; attempt++ {
+		kept, err := s.createNext(ctx, file, record, key, madeBy)
+		if err == nil {
+			return kept, nil
+		}
+		// Another user may have made this version meanwhile.
+		if attempt == attempts || !db.IsUniqueViolation(err) {
+			file.discard(ctx)
+
+			return nil, err
+		}
+	}
+}
+
+func (s *source[M, U]) createNext(ctx context.Context, file *printedFile, record *M, key string, madeBy *string) (*KeptDocument, error) {
 	version, err := versions(ctx, s.definition.id, record, key).Max[*int64](ctx, "version")
 	if err != nil {
 		return nil, err
@@ -197,34 +228,46 @@ func (s *source[M, U]) remake(ctx context.Context, record *M, key string, madeBy
 		version = new(int64(0))
 	}
 
-	return s.store(ctx, record, key, *version+1, madeBy)
+	return s.create(ctx, file, record, key, *version+1, madeBy)
 }
 
-func (s *source[M, U]) store(ctx context.Context, record *M, key string, version int64, madeBy *string) (*KeptDocument, error) {
-	made, err := s.printed(ctx, record, key)
-	if err != nil {
-		return nil, err
-	}
-	name := diskName(ctx)
-	disk := storage.From(ctx).Disk(name)
-	// No one guesses the path, and a version never writes over another's file.
-	path := fmt.Sprintf("documents/%s/%s.pdf", s.definition.id, str.ULID())
-	if err := disk.Put(ctx, path, made.bytes); err != nil {
-		return nil, err
-	}
+func (s *source[M, U]) create(ctx context.Context, file *printedFile, record *M, key string, version int64, madeBy *string) (*KeptDocument, error) {
 	kept := &KeptDocument{
 		Document: s.definition.id, RecordType: model.MorphName[M](), RecordKey: keyOf(record), Tenant: tenantOf(ctx),
-		DocumentKey: key, Version: version, Disk: name, Path: path, Name: made.name, Size: int64(len(made.bytes)), MadeBy: madeBy,
+		DocumentKey: key, Version: version, Disk: file.disk, Path: file.path, Name: file.name, Size: file.size, MadeBy: madeBy,
 	}
 	if err := model.Create(ctx, kept); err != nil {
-		if failed := disk.Delete(ctx, path); failed != nil {
-			laravel.Report(ctx, failed)
-		}
-
 		return nil, err
 	}
 
 	return kept, nil
+}
+
+// printedFile is a file on its disk, which has no row yet.
+type printedFile struct {
+	disk, path, name string
+	size             int64
+}
+
+func (s *source[M, U]) print(ctx context.Context, record *M, key string) (*printedFile, error) {
+	made, err := s.printed(ctx, record, key)
+	if err != nil {
+		return nil, err
+	}
+	// No one guesses the path, and a version never writes over another's file.
+	path := fmt.Sprintf("documents/%s/%s.pdf", s.definition.id, str.ULID())
+	disk := diskName(ctx)
+	if err := storage.From(ctx).Disk(disk).Put(ctx, path, made.bytes); err != nil {
+		return nil, err
+	}
+
+	return &printedFile{disk: disk, path: path, name: made.name, size: int64(len(made.bytes))}, nil
+}
+
+func (f *printedFile) discard(ctx context.Context) {
+	if err := storage.From(ctx).Disk(f.disk).Delete(ctx, f.path); err != nil {
+		laravel.Report(ctx, err)
+	}
 }
 
 // send emails kept to recipient with the application's own words, and keeps

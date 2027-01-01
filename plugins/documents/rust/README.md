@@ -196,7 +196,7 @@ use laravel::mail::Message;
 })
 ```
 
-The email goes through your queue. The Documents page shows who it was last sent to.
+The email goes through your queue. The Documents page shows who it was last sent to. The [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), if the panel has one, holds each address.
 
 ## Print elsewhere
 
@@ -244,6 +244,19 @@ Documents::default()
 fake.assert_view_is("documents.invoice");
 fake.assert_see(&["Invoice 1001", "Linh"]);
 ```
+
+Check what the plugin kept, and the address that it went to:
+
+```rust
+use halogen_documents::testing::{assert_document_kept, assert_document_sent};
+
+let invoice = assert_document_kept::<Invoice>(&order, "").await;
+assert_eq!(invoice.version, 1);
+
+assert_document_sent::<Invoice>(&order, "", "linh@example.com").await;
+```
+
+The empty text is the key, for a document without [`keys_with`](#options).
 
 ## Languages
 
