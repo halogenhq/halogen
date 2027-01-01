@@ -164,8 +164,9 @@ impl std::error::Error for CheckImportError {}
 /// [`resolve_record`](Self::resolve_record), each row creates a record.
 ///
 /// The file is CSV, its cells separated by the commas, semicolons, tabs or bars that its header holds
-/// most, in UTF-8, UTF-16 or Windows-1252, or the first sheet of an Excel workbook (`.xlsx`) with the
-/// `xlsx` feature, which is on by default.
+/// most, or the first sheet of an Excel workbook (`.xlsx`) with the `xlsx` feature, which is on by
+/// default. A CSV file is in UTF-8, in UTF-16, or else in Windows-1252 or its
+/// [`csv_encoding`](Self::csv_encoding).
 pub struct ImportAction<M> {
     importer: Importer,
     model: PhantomData<fn() -> M>,
@@ -184,6 +185,7 @@ pub struct Importer {
     max_rows: u64,
     max_bytes: u64,
     header_offset: usize,
+    csv_encoding: Option<String>,
     chunk_size: u64,
     resolve: Option<&'static str>,
     is_update_only: bool,
@@ -214,6 +216,7 @@ impl<M: 'static> ImportAction<M> {
                 max_rows: MAX_ROWS,
                 max_bytes: MAX_BYTES,
                 header_offset: 0,
+                csv_encoding: None,
                 chunk_size: CHUNK_SIZE,
                 resolve: None,
                 is_update_only: false,
@@ -266,6 +269,14 @@ impl<M: 'static> ImportAction<M> {
     /// Blank rows don't count.
     pub fn header_offset(mut self, rows: usize) -> Self {
         self.importer.header_offset = rows;
+        self
+    }
+
+    /// Sets the encoding of a CSV file that isn't UTF-8 or UTF-16, by its name in the WHATWG Encoding
+    /// Standard, as `"windows-1258"`. By default, such a file is in Windows-1252, as Excel saves one on
+    /// a Western European Windows. The panel fails to boot for another name.
+    pub fn csv_encoding(mut self, name: impl Into<String>) -> Self {
+        self.importer.csv_encoding = Some(name.into().to_ascii_lowercase());
         self
     }
 
@@ -393,6 +404,14 @@ impl Importer {
                 "the import has no columns: add them with `columns`".into(),
             ));
         }
+        if let Some(name) = self.csv_encoding.as_deref()
+            && csv::encoding(name).is_none()
+        {
+            return Err(CheckImportError(format!(
+                "the import reads CSV files in `{name}`, which is no legacy encoding of the WHATWG Encoding Standard: \
+                 give `csv_encoding` a name such as `windows-1250` or `shift_jis`"
+            )));
+        }
         let names = self.columns.iter().map(|column| (column.name, false));
         let fills = self.fills.keys().map(|name| (name.as_str(), true));
         let option_fills = self.option_fills.iter().map(|fill| (fill.name, true));
@@ -511,6 +530,7 @@ impl Importer {
         self.options.as_ref().map(|form| form.decode(values)).transpose()
     }
 
+            csv_encoding: self.csv_encoding.clone(),
     /// The column that a row's record is looked up by, when the import updates records.
     pub(crate) fn resolve_column(&self) -> Option<&'static str> {
         self.resolve
@@ -557,7 +577,10 @@ impl Importer {
             true => xlsx::read(bytes, caps, self.max_bytes.saturating_mul(MAX_UNPACKED_RATIO))?,
             #[cfg(not(feature = "xlsx"))]
             true => return Err(Refused::Unreadable),
-            false => csv::read(bytes, self.header_offset, caps)?,
+            false => {
+                let encoding = self.csv_encoding.as_deref().and_then(csv::encoding);
+                csv::read(bytes, encoding, self.header_offset, caps)?
+            }
         };
         let mut rows = rows.into_iter().skip(self.header_offset);
         let headers = rows.next().ok_or(Refused::Empty)?;
@@ -1419,6 +1442,16 @@ mod tests {
     #[test]
     fn a_file_reads_below_its_offset_within_the_imports_caps() {
         let action = action().header_offset(1).max_rows(2).max_bytes(64);
+        assert_eq!(action().csv_encoding("Shift_JIS").importer().check(&both.spec), Ok(()));
+        assert!(
+            action()
+                .csv_encoding("latin1")
+                .importer()
+                .check(&both.spec)
+                .unwrap_err()
+                .to_string()
+                .contains("`latin1`")
+        );
         let importer = action.importer();
         assert_eq!(
             importer.read(b"Partners' sheet\n\nTitle;Reads\nHello;5\n"),

@@ -17,12 +17,12 @@ export function isWorkbook(name: string): boolean {
     return name.toLowerCase().endsWith('.xlsx');
 }
 
-// As the server reads them: UTF-8 or UTF-16 by the byte order mark, UTF-8 when the text reads as UTF-8, and
-// Windows-1252 otherwise, without the quote that keeps a cell from running as a formula. The header is the row after
+// As the server reads them: UTF-8 or UTF-16 by the byte order mark, UTF-8 when the text reads as UTF-8, and the
+// importer's `csvEncoding` or Windows-1252 otherwise, without the quote that keeps a cell from running as a formula. The header is the row after
 // the importer's `headerOffset` rows that aren't blank. A header that the file has twice is there once, and an empty one
 // isn't.
-export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'headerOffset'>): string[] {
-    const rows = lines(decode(bytes)).filter((line) => !isBlankText(line));
+export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'csvEncoding' | 'headerOffset'>): string[] {
+    const rows = lines(decode(bytes, importer.csvEncoding ?? 'windows-1252')).filter((line) => !isBlankText(line));
     const line = rows[importer.headerOffset ?? 0];
     if (line === undefined) {
         return [];
@@ -53,7 +53,7 @@ export function importMapping(
     );
 }
 
-function decode(bytes: Uint8Array): string {
+function decode(bytes: Uint8Array, otherwise: string): string {
     const [encoding, mark] =
         bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
             ? ['utf-8', 3]
@@ -70,7 +70,9 @@ function decode(bytes: Uint8Array): string {
         // The start of a file may cut a character short, which a stream leaves for the next chunk.
         return new TextDecoder('utf-8', { fatal: true }).decode(body, { stream: true });
     } catch {
-        return new TextDecoder('windows-1252').decode(body);
+        const text = new TextDecoder(otherwise).decode(body, { stream: true });
+        // It writes a letter's tone mark apart from the letter.
+        return otherwise === 'windows-1258' ? text.normalize('NFC') : text;
     }
 }
 

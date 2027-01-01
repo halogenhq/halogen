@@ -226,6 +226,7 @@ it('lists what keeps an export and an import from their files', function () {
         '::import(): [total] is no field that the form writes, which an import writes through.',
         "::import(): [email] has a fallback(), which only a relationship's column takes.",
         "::import(): [packer.name] finds a record by its title, and the form's field offers none. Make it a Select::relationship().",
+        '::import(): csvEncoding() takes a legacy encoding of the WHATWG Encoding Standard by its name, such as `windows-1250` or `shift_jis`, and not [latin1].',
         '::import(): resolveRecord() finds records by [note], which the import has no column of.',
         '::import(): options() asks for [password], and a queue keeps neither a file nor a password.',
     ])

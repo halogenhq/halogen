@@ -43,7 +43,7 @@ final readonly class ImportedFile
             throw RefusedFile::because('unreadable');
         }
         $rows = [];
-        $read = $isWorkbook ? WorkbookRows::of($file->getPathname(), $importer->maxBytes, self::MAX_COLUMNS) : CsvRows::of($bytes, $importer->headerOffset, self::MAX_COLUMNS);
+        $read = $isWorkbook ? WorkbookRows::of($file->getPathname(), $importer->maxBytes, self::MAX_COLUMNS) : CsvRows::of($bytes, $importer->headerOffset, self::MAX_COLUMNS, $importer->csvEncoding);
         foreach ($read as $cells) {
             if (array_any($cells, fn (string $cell): bool => strlen($cell) > self::MAX_CELL_BYTES)) {
                 throw RefusedFile::because('cell_too_long', ['row' => count($rows) + 1]);

@@ -23,6 +23,9 @@ type Importer struct {
 	// MaxUnpackedBytes is how many bytes a workbook's files may unpack to.
 	MaxUnpackedBytes int64
 	HeaderOffset     int
+	// CSVEncoding is the encoding of a CSV file that isn't UTF-8 or UTF-16, or
+	// "" for Windows-1252.
+	CSVEncoding string
 	// Resolve is the column whose value finds the record that a row
 	// updates, or "" for an import that creates every row.
 	Resolve    string
@@ -184,6 +187,9 @@ func (i *Importer) Schema(labels []string) schema.Importer {
 	}
 	if i.HeaderOffset > 0 {
 		importer.HeaderOffset = new(int64(i.HeaderOffset))
+	}
+	if i.CSVEncoding != "" {
+		importer.CSVEncoding = &i.CSVEncoding
 	}
 
 	return importer

@@ -64,6 +64,12 @@ final readonly class ImporterProblems
         if ($resolve !== null && ! in_array($resolve, $names, true)) {
             $this->check->problems[] = "{$at}: resolveRecord() finds records by [{$resolve}], which the import has no column of.";
         }
+        $encoding = $importer->csvEncoding;
+        if ($encoding !== null && ! CsvEncoding::isKnown($encoding)) {
+            $this->check->problems[] = "{$at}: csvEncoding() takes a legacy encoding of the WHATWG Encoding Standard by its name, such as `windows-1250` or `shift_jis`, and not [{$encoding}].";
+        } elseif ($encoding !== null && (! extension_loaded('iconv') || CsvEncoding::decode($encoding, 'a') === null)) {
+            $this->check->problems[] = "{$at}: this PHP's iconv can't read [{$encoding}], which csvEncoding() names.";
+        }
         if ($importer->resolve?->isInput === true) {
             $this->check->problems[] = "{$at}: resolveRecord() finds records by [{$resolve}], which is no column of theirs.";
         }

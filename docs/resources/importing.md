@@ -79,6 +79,28 @@ Every column needs a field in the resource's form, because the form validates th
 
 A CSV file may separate its values with commas, semicolons, tabs or bars. If a quoted value never closes, or text follows its closing quote, Halogen refuses the file before it writes a record. A quote inside a value without quotes is plain text, as in `5" pipe`.
 
+Halogen reads a CSV file as UTF-8, or as UTF-16 if it starts with a byte order mark. If the file is neither, Halogen reads it as Windows-1252, which Excel saves in Western Europe. If your files come from a program that uses another encoding, name it using :rust[`csv_encoding`]:go[`CSVEncoding`]:php[`csvEncoding`]:
+
+:::rust
+```rust
+action.csv_encoding("windows-1250")
+```
+:::
+
+:::go
+```go
+imports.New(columns...).CSVEncoding("windows-1250")
+```
+:::
+
+:::php
+```php
+Importer::make($columns)->csvEncoding('windows-1250')
+```
+:::
+
+Use a name from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels), such as `windows-1258` for Vietnamese or `shift_jis` for Japanese. UTF-8 files still work, so one import can take both. If a file has a byte that the encoding doesn't know, Halogen refuses it.:php[ This needs PHP's `iconv` extension.]
+
 ### Reading Excel workbooks
 
 Your team may also upload an Excel workbook. Halogen reads its first sheet.
@@ -290,6 +312,7 @@ These methods map a file to your records and control how it's written.
 | Example | `example` | `Example` | `example` | Add a value to the example file. |
 | Skipped rows | `header_offset` | `HeaderOffset` | `headerOffset` | Skip rows before the header. |
 | Match | `resolve_record` | `ResolveRecord` | `resolveRecord` | Find the record that a row updates. |
+| Encoding | `csv_encoding` | `CSVEncoding` | `csvEncoding` | Name the encoding of CSV files that aren't UTF-8. |
 | Updates only | `update_only` | `UpdateOnly` | `updateOnly` | Refuse rows that match nothing. |
 | Conversion | `cast_with`, `cast_with_options` | `CastFunc`, `CastOptionsFunc` | `castUsing` | Convert the text of a cell. |
 | Lists | `separator` | `Separator` | `separator` | Split a cell into items. |

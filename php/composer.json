@@ -52,6 +52,7 @@
     },
     "suggest": {
         "ext-curl": "Reads the documents of AI clients and the keys of an identityProvider().",
+        "ext-iconv": "Reads the CSV files of an import's csvEncoding().",
         "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
         "laravel/ai": "Answers the panel's users with assistant(), through the providers of config/ai.php (^1.7).",
