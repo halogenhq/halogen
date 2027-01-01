@@ -9,7 +9,18 @@
 // its View page. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { cards, expect, navigation, openDashboard, records, runRowAction, signIn, test, toast } from './support';
+import {
+    cards,
+    expect,
+    navigation,
+    openDashboard,
+    records,
+    runRowAction,
+    SANDBOXED_FRAME,
+    signIn,
+    test,
+    toast,
+} from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -97,10 +108,12 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         '/admin/forge/meetups?layout=calendar',
         '/admin/forge/website/redirects',
         '/admin/forge/website/missing-pages',
-        '/admin/forge/confirm-subscription/en/edit',
     ]) {
         await visit(page, path);
     }
+    errors.allow(SANDBOXED_FRAME);
+    await visit(page, '/admin/forge/confirm-subscription/en/edit');
+    await expect(page.frameLocator('email-texts-preview iframe').locator('script')).toHaveCount(0);
     // The Headline notice plugin's banner on a post's edit page, which its module defines as a custom element and loads like
     // any asset module.
     await visit(page, '/admin/forge/posts/1/edit');
