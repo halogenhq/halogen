@@ -18,7 +18,7 @@ use crate::models::{Post, User, Visibility};
 #[derive(Clone, Section)]
 pub struct NewsletterConfig {
     /// The secret that the provider signs its calls with. Without one, the website refuses them.
-    #[env("NEWSLETTER_WEBHOOK_SECRET", default = "")]
+    #[env("WEBHOOK_CLIENT_SECRET", default = "")]
     pub webhook_secret: String,
 }
 
