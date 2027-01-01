@@ -40,6 +40,7 @@ impl<M, V, S> std::fmt::Debug for ProgressEntry<M, V, S> {
 
 impl<M, V: Numeric> ProgressEntry<M, V> {
     /// A bar of `column`'s value, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(EntryBase::new(column.name()), None)
     }
@@ -48,6 +49,7 @@ impl<M, V: Numeric> ProgressEntry<M, V> {
 impl<M> ProgressEntry<M, i64, Aggregated> {
     /// A bar of how many records `relation` relates to the record, as
     /// [`TextEntry::count`](super::TextEntry::count) counts them on the View page.
+    #[track_caller]
     pub fn count<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -60,6 +62,7 @@ impl<M> ProgressEntry<M, i64, Aggregated> {
 impl<M, V> ProgressEntry<M, V, Aggregated> {
     /// A bar of the sum of `column` over the records that `relation` relates to the record, as
     /// [`TextEntry::sum`](super::TextEntry::sum) adds them up on the View page.
+    #[track_caller]
     pub fn sum<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,

@@ -104,7 +104,7 @@ func (m *MultiFactor) Check() error {
 	app, email := m.settings.App, m.settings.Email
 	for i, id := range m.settings.Order {
 		if slices.Contains(m.settings.Order[:i], id) {
-			problems = append(problems, fmt.Errorf("multi-factor authentication lists the %s provider twice", id))
+			problems = append(problems, fmt.Errorf("multi-factor authentication lists the %s provider twice: keep one", id))
 		}
 		if m.factor(id) == nil {
 			problems = append(problems, fmt.Errorf("multi-factor authentication needs settings for %s", id))

@@ -9,9 +9,13 @@ use App\Notifications\Invitation;
 use Halogen\Accounts\EmailChangeLink;
 use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
+use Halogen\Ai\AccessTokens;
+use Halogen\Ai\Grant;
+use Halogen\Schema\AiScope;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Process;
@@ -24,6 +28,8 @@ use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertAuthenticatedAs;
+use function Pest\Laravel\assertDatabaseHas;
+use function Pest\Laravel\assertDatabaseMissing;
 use function Pest\Laravel\assertGuest;
 use function Pest\Laravel\assertModelMissing;
 use function Pest\Laravel\delete;
@@ -57,9 +63,22 @@ it('keeps the editors out of the portal', function () {
     get('/write/forge/drafts')->assertForbidden();
 });
 
-it('hands a freelance writer\'s posts over before their account goes', function () {
+it('hands a freelance writer\'s posts over and erases the writer from the panels\' tables as their account goes', function () {
     $bao = persona(Role::Contributor);
     $posts = $bao->posts()->pluck('id');
+    $message = (string) Str::ulid();
+    DB::table('halogen_discussion_messages')->insert([
+        'id' => $message,
+        'panel' => '/admin',
+        'context_type' => 'posts',
+        'context_key' => (string) $bao->posts()->firstOrFail()->id,
+        'user_id' => $bao->id,
+        'body' => 'Call me on 555-0142.',
+        'mentions' => '[]',
+        'created_at' => now(),
+    ]);
+    app(AccessTokens::class)->create('write', $bao, 'Drafting', Grant::make(AiScope::Read));
+    $bao->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'App\Notifications\DraftReturned', 'data' => ['title' => 'Your draft came back']]);
     actingAs($bao);
     post('/write/confirm-password', ['password' => 'password']);
     delete('/write/forge/profile')->assertRedirect('/write');
@@ -67,6 +86,9 @@ it('hands a freelance writer\'s posts over before their account goes', function 
     assertModelMissing($bao);
     expect($posts)->not->toBeEmpty()->and(Post::query()->whereKey($posts)->count())->toBe($posts->count())
         ->and(Post::query()->whereKey($posts)->with('user')->get()->every(fn (Post $post): bool => $post->user?->role->canEdit() === true))->toBeTrue();
+    assertDatabaseHas('halogen_discussion_messages', ['id' => $message, 'user_id' => null, 'body' => '']);
+    assertDatabaseMissing('halogen_access_tokens', ['tokenable_id' => $bao->id]);
+    assertDatabaseMissing('notifications', ['notifiable_id' => $bao->id]);
 });
 
 it('changes an email address once its owner opens the link', function () {

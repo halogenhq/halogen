@@ -529,6 +529,9 @@ func (pg *schemaPage) routes(p *panel, route *routing.Router) {
 	if pg == p.profile && p.isDeletingAccounts() {
 		route.Delete(path, p.deleteAccount).Name(name + ".destroy")
 	}
+	if pg == p.profile && p.discussions.switchesMail() {
+		route.Put(path+"/discussion-mail", p.updateDiscussionMail).Name(name + ".discussion-mail")
+	}
 	pg.partRoutes(p, route)
 	p.pageDiscussionRoutes(route, pg)
 }
@@ -623,6 +626,9 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := p.profileDevices(r, &props); err != nil {
+		return web.Fail(err)
+	}
+	if err := p.profileDiscussionMail(r, pg, &props); err != nil {
 		return web.Fail(err)
 	}
 	if err := p.profileAccountDeletion(r, pg, &props); err != nil {

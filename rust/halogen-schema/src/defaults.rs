@@ -223,6 +223,8 @@ fn checked() -> Vec<Checked> {
         DiscussionAnswer,
         DiscussionAnswerRead,
         DiscussionAssistant,
+        DiscussionMailState,
+        DiscussionMailWrite,
         DiscussionMessage,
         DiscussionMessageWrite,
         DiscussionPosted,

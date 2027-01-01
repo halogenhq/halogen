@@ -37,6 +37,7 @@ use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Assistant\Assistant;
 use Halogen\Backup\Backup;
+use Halogen\Barcodes\Barcodes;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\EmailTexts\EmailTexts;
@@ -168,6 +169,7 @@ final class AdminPanelProvider extends PanelProvider
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
             ->discussionMail(DiscussionReason::Mention)
+            ->discussionMutes()
             ->collaborationDrafts()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)
@@ -216,6 +218,8 @@ final class AdminPanelProvider extends PanelProvider
                 // The community team words the email that confirms a reader's address, for each title.
                 EmailTexts::make()->locale('en', 'English')->locale('vi', 'Tiếng Việt')->tenantTexts()->navigationGroup(Desk::Audience->name),
                 Maps::make(),
+                // The QR code on a meetup's page.
+                Barcodes::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
                 Translatable::make(),
             ])

@@ -110,6 +110,44 @@ pub mod turn_discussions {
     }
 }
 
+pub mod keep_mutes {
+    use laravel::model::model;
+    use laravel::str::Ulid;
+    use laravel::time::Timestamp;
+
+    /// A thread that a user muted, or without one a user who gets no email of the
+    /// discussions.
+    #[model(table = "halogen_discussion_mutes")]
+    #[derive(halogen::DiscussionMuteStore)]
+    pub struct DiscussionMute {
+        pub id: Ulid,
+        pub panel: String,
+        pub user_id: i64,
+        pub thread_id: Option<Ulid>,
+        pub created_at: Timestamp,
+    }
+}
+
+pub mod let_users_mute {
+    use halogen::{DiscussionReason, Panel};
+    use halogen_react::React;
+
+    use super::keep_mutes::DiscussionMute;
+    use crate::models::{DatabaseNotification, DiscussionMessage, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region panels/collaboration/mutes-2
+            .database_notifications::<DatabaseNotification>()
+            .discussions::<DiscussionMessage>()
+            .discussion_mail([DiscussionReason::Mention, DiscussionReason::Reply])
+            .discussion_mutes::<DiscussionMute>()
+        //#endregion panels/collaboration/mutes-2
+    }
+}
+
 pub mod give_resources_records_discussion {
     //#region panels/collaboration/discussions-3
     use halogen::form::{Form, TextInput, Textarea};

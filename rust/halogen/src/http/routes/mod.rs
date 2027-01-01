@@ -24,10 +24,10 @@ use crate::file_details::{PDF_PATH, show_pdf};
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
 use crate::http::handlers::option_forms::{Host, hosts};
 use crate::http::handlers::{
-    access_tokens, action_runs, activity, activity_restores, ai_clients, app_authentication, assets, auth,
-    authorization_server, bulk_action_runs, column_updates, dashboard, dashboard_layouts, database_notifications,
-    devices, discussions, email_authentication, email_authentication_codes, exports, field_options, filter_options,
-    form_action_runs, form_states, global_search, idle, imports, locales, manifest, modal_forms,
+    access_tokens, action_files, action_runs, activity, activity_restores, ai_clients, app_authentication, assets,
+    auth, authorization_server, bulk_action_runs, column_updates, dashboard, dashboard_layouts, database_notifications,
+    devices, discussion_mail, discussions, email_authentication, email_authentication_codes, exports, field_options,
+    filter_options, form_action_runs, form_states, global_search, idle, imports, locales, manifest, modal_forms,
     multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up, oauth_clients, oauth_consents,
     oauth_tokens, option_forms, page_action_runs, pages, password_confirmations, passwords, protected_resource,
     recovery_codes, relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views,
@@ -359,6 +359,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .as_ref()
         .zip(panel.auth.profile)
         .map(|(deletion, profile)| (deletion.routes, profile.page));
+    let mail_profile = panel
+        .auth
+        .profile
+        .filter(|_| panel.switches_discussion_mail())
+        .map(|profile| profile.page);
     let has_database_notifications = panel.notifications.database.is_some();
     let has_servers = panel.ai.mcp.is_some() || panel.ai.api.is_some();
     let has_oauth = has_servers && panel.ai.oauth.is_some();
@@ -661,6 +666,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         {
                             routes(route, &format!("/{}", page.slug()));
                         }
+                        if mail_profile == Some(page.page_type()) {
+                            route.put(
+                                &format!("/{}/discussion-mail", page.slug()),
+                                discussion_mail::update::<U, I>,
+                            );
+                        }
                     }
                     let resources = |route: &mut Router| {
                         let gate = subscription.as_ref().map(Subscription::resources);
@@ -773,6 +784,7 @@ fn account_routes<U: PanelUser, I: PanelId>(
         .without_middleware::<LimitUploads>()
         .without_middleware::<WriteSession>();
     route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
+    route.post("/queued-runs/files", action_files::store::<U, I>);
     route
         .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -1408,6 +1420,11 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route.post(
             "/{resource}/{key}/discussion/{message}/answer",
             discussions::answer::<U, I>,
+        );
+        route.post("/{resource}/{key}/discussion/{message}/mute", discussions::mute::<U, I>);
+        route.delete(
+            "/{resource}/{key}/discussion/{message}/mute",
+            discussions::unmute::<U, I>,
         );
     });
 }

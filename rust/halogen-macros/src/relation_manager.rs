@@ -1234,8 +1234,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #has_visibility
             }
 
-            fn queued_actions(&self) -> ::std::vec::Vec<::std::string::String> {
-                ::halogen::macro_support::queued_actions(&[
+            fn declared_actions(&self) -> ::std::vec::Vec<::halogen::schema::Action> {
+                ::halogen::macro_support::declared_actions(&[
                     self.parts.record_actions.to_schema(),
                     self.parts.toolbar_actions.to_schema(),
                 ])
@@ -1703,7 +1703,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             },
             policy: quote!(::core::option::Option::None),
             construct: quote!(Self {
-                parts: ::std::sync::Arc::new(parts),
+                parts: ::std::sync::Arc::new(parts.placed()),
                 header_actions,
                 #join_row_field
             }),
@@ -1781,7 +1781,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_manager_names_its_queued_actions_and_leaves_their_jobs_to_the_notification_store() {
+    fn a_manager_lists_its_actions_and_leaves_their_jobs_to_the_notification_store() {
         let manager = quote!(
             impl halogen::RelationManagerHooks for PostsRelationManager {
                 fn form(form: Form<Post>) -> Form<Post> {
@@ -1796,8 +1796,8 @@ mod tests {
         let expanded = expand(quote!(relationship = User::posts), manager).unwrap().to_string();
         assert!(!expanded.contains("QueuedRun"), "{expanded}");
         assert!(
-            expanded.contains("fn queued_actions (& self)"),
-            "the boot asks the manager for its queued actions: {expanded}"
+            expanded.contains("fn declared_actions (& self)"),
+            "the boot asks the manager for its actions: {expanded}"
         );
     }
 

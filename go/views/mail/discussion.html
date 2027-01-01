@@ -6,7 +6,7 @@
 
 {{template "mail::button" (dict "Label" .Action "URL" .URL)}}
 
-<p>{{.Reason}}</p>
+<p>{{.Reason}}{{if .Profile}} <a href="{{.Profile}}">{{.TurnOff}}</a>{{end}}</p>
 {{end}}
 
 {{define "subcopy"}}{{template "mail::subcopy" (render "link" .)}}{{end}}

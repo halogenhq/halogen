@@ -113,6 +113,7 @@ impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
 
 impl<M, V> TextEntry<M, V> {
     /// Shows the record's value of `column`, as its model serializes it.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(EntryBase::new(column.name()), None)
     }
@@ -137,6 +138,7 @@ impl<M, V> TextEntry<M, V> {
     /// Shows the related value `R` that the form's field `name` keeps in rows of its own, as a
     /// plugin's field does, such as a type of tags: `TextEntry::related::<ReorderPoints>("reorder_below")`.
     /// The View page loads it through the field, for a user who sees the field.
+    #[track_caller]
     pub fn related<R: RelatedValue<M, Value = V>>(name: &'static str) -> Self {
         Self::of(EntryBase::new(name), None)
     }
@@ -145,6 +147,7 @@ impl<M, V> TextEntry<M, V> {
 impl<M: 'static, V> TextEntry<M, V, Computed> {
     /// Shows what `computed` computes from the record, under `name`, which also gives the default label.
     /// Name it apart from the form's fields.
+    #[track_caller]
     pub fn computed(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
     where
         V: Serialize,
@@ -162,6 +165,7 @@ impl<M: 'static, V> TextEntry<M, V, Loaded> {
     /// the key that `key` gives the record and answers a map from it to its value, as
     /// [`TextColumn::loaded`](crate::table::TextColumn::loaded)'s does, so one function serves both.
     /// The View page loads it with the record, and a record whose key the map lacks shows nothing.
+    #[track_caller]
     pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
     where
         V: Serialize + Send + 'static,
@@ -185,6 +189,7 @@ impl<M, V> TextEntry<M, V, Related> {
     /// The relation is a relation method of the model, written as a path in the `infolist()` of a
     /// `#[halogen::resource]`, which names the entry after it, as in `user__name`. A relationship
     /// entry shows on the View page, so a form holds none.
+    #[track_caller]
     pub fn relationship<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -224,6 +229,7 @@ impl<M> TextEntry<M, i64, Aggregated> {
     /// The relation is a relation method of the model, written as a path in the `infolist()` of a
     /// `#[halogen::resource]`, which names the entry after it, as in `meetups_count`. An aggregate
     /// entry shows on the View page, so a form holds none.
+    #[track_caller]
     pub fn count<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -236,6 +242,7 @@ impl<M> TextEntry<M, i64, Aggregated> {
 impl<M> TextEntry<M, bool, Existence> {
     /// Shows whether `relation` relates any record to the record, as in
     /// `TextEntry::exists(Post::comments)`, which the View page's query checks with the record.
+    #[track_caller]
     pub fn exists<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -248,6 +255,7 @@ impl<M> TextEntry<M, bool, Existence> {
 impl<M, V> TextEntry<M, V, Aggregated> {
     /// Shows the sum of `column` over the records that `relation` relates to the record, as in
     /// `TextEntry::sum(Venue::meetups, Meetup::price)`, which is 0 when there are none.
+    #[track_caller]
     pub fn sum<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -262,6 +270,7 @@ impl<M, V> TextEntry<M, V, Aggregated> {
 impl<M> TextEntry<M, Option<f64>, Aggregated> {
     /// Shows the average of `column` over the records that `relation` relates to the record, as in
     /// `TextEntry::avg(Venue::meetups, Meetup::price)`, or the placeholder when none has a value.
+    #[track_caller]
     pub fn avg<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -277,6 +286,7 @@ impl<M, V> TextEntry<M, Option<V>, Aggregated> {
     /// Shows the largest value of `column` over the records that `relation` relates to the
     /// record, as in `TextEntry::max(Customer::orders, Order::placed_at)`, or the placeholder when none has a
     /// value.
+    #[track_caller]
     pub fn max<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -290,6 +300,7 @@ impl<M, V> TextEntry<M, Option<V>, Aggregated> {
     /// Shows the smallest value of `column` over the records that `relation` relates to the
     /// record, as in `TextEntry::min(Customer::orders, Order::placed_at)`, or the placeholder when none has a
     /// value.
+    #[track_caller]
     pub fn min<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -323,6 +334,7 @@ impl<M, V, S> TextEntry<M, V, S> {
         }
     }
 
+    #[track_caller]
     fn of_aggregate<R: 'static>(value: RelationValue) -> Self {
         let mut entry = Self::of(EntryBase::new(""), None);
         entry.spec.aggregate = Some((TypeId::of::<R>(), value));

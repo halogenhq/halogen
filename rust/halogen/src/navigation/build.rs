@@ -9,6 +9,7 @@ use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Icon};
+use crate::site::Site;
 use crate::{PanelUser, Resource};
 
 pub(super) const ACTIVITY_PATH: &str = "/activity";
@@ -469,16 +470,16 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     for (index, item) in items.iter().enumerate() {
         if let Some(registered) = item.registered() {
             match find(panel, registered.id) {
-                None => problems.push(unregistered(registered)),
+                None => problems.push(item.site.of(unregistered(registered))),
                 Some(found) => {
                     if let Some(cluster) = member_cluster(&found) {
-                        problems.push(format!(
+                        problems.push(item.site.of(format!(
                             "a navigation item names `{}`, which joins the cluster `{}` and shows in its \
                              sub-navigation: name the cluster with `NavigationItem::cluster::<{}>()`",
                             registered.name,
                             cluster.name(),
                             cluster.name(),
-                        ));
+                        )));
                     }
                 }
             }
@@ -486,7 +487,8 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
                 .iter()
                 .any(|other| other.registered() == Some(registered))
             {
-                problems.push(format!("two navigation items name `{}`: keep one", registered.name));
+                let problem = format!("two navigation items name `{}`: keep one", registered.name);
+                problems.push(item.site.of(problem));
             }
         }
         let Some(parent) = item.parent else {
@@ -502,11 +504,16 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
             group: group_of(panel, Some(item)),
             parent,
             cluster: None,
+            site: Some(item.site),
         });
     }
     children.extend(declared_children(panel));
     for child in &children {
-        problems.extend(parent_problem(panel, child));
+        let problem = parent_problem(panel, child);
+        problems.extend(problem.map(|problem| match child.site {
+            Some(site) => site.of(problem),
+            None => problem,
+        }));
     }
     let resources = panel
         .resources
@@ -537,6 +544,8 @@ struct Child {
     group: Option<Label>,
     parent: Registered,
     cluster: Option<ClusterInfo>,
+    // None for a page that names its own parent, which makes no item.
+    site: Option<Site>,
 }
 
 fn declared_children<U: 'static>(panel: &AnyPanel<U>) -> Vec<Child> {
@@ -562,6 +571,7 @@ fn declared_children<U: 'static>(panel: &AnyPanel<U>) -> Vec<Child> {
                 .or_else(|| resource.navigation().navigation_group()),
             parent: parent.registered(),
             cluster: resource.identity().cluster(),
+            site: Some(resource.schema().site()),
         });
     }
     for page in &panel.pages {
@@ -584,6 +594,7 @@ fn declared_children<U: 'static>(panel: &AnyPanel<U>) -> Vec<Child> {
                 .or(navigation.group),
             parent: parent.registered(),
             cluster: page.cluster(),
+            site: None,
         });
     }
     children
@@ -595,11 +606,14 @@ fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<Stri
         name, parent, cluster, ..
     } = child;
     if child.id == Some(parent.id) {
-        return Some(format!("the navigation item `{name}` is its own parent"));
+        return Some(format!(
+            "the navigation item `{name}` is its own parent: choose another, or none"
+        ));
     }
     let Some(found) = find(panel, parent.id) else {
         return Some(format!(
-            "the parent of the navigation item `{name}`, `{}`, isn't a resource or a page that the panel registers",
+            "the parent of the navigation item `{name}`, `{}`, isn't a resource or a page that the panel registers: \
+             add it to the panel, or choose another",
             parent.name
         ));
     };
@@ -629,7 +643,7 @@ fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<Stri
     if parent_of(panel, parent.id).is_some() {
         return Some(format!(
             "the parent of the navigation item `{name}`, `{}`, is itself under another item: the navigation nests \
-             one level",
+             one level, so choose a parent at the top of it",
             parent.name
         ));
     }

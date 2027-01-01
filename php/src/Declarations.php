@@ -125,13 +125,14 @@ final class Declarations
     private static function filesDisk(DeclarationCheck $check, PanelDefinition $panel): void
     {
         $storage = (new FileStorage)->onDisk($panel->filesDisk);
-        if (! $check->hasUploads) {
+        if (! $check->hasUploads && ! $check->keepsActionFiles) {
             return;
         }
+        [$where, $what] = $check->hasUploads ? ['where an upload waits for its save', 'uploads wait'] : ['which keeps the files that actions answer with', "actions' files are"];
         if ($storage->problem() !== null) {
-            $check->problems[] = "The panel's filesDisk() [{$panel->filesDisk}], where an upload waits for its save, {$storage->problem()}";
+            $check->problems[] = "The panel's filesDisk() [{$panel->filesDisk}], {$where}, {$storage->problem()}";
         } elseif ($storage->isPublic() && ! $panel->security->allowsPublicFilesDisk) {
-            $check->problems[] = "The panel's uploads wait on [{$panel->filesDisk}], a public disk, where anyone reads them. Name a private one with `filesDisk()`.";
+            $check->problems[] = "The panel's {$what} on [{$panel->filesDisk}], a public disk, where anyone reads them. Name a private one with `filesDisk()`.";
         }
     }
 
@@ -139,7 +140,7 @@ final class Declarations
     {
         foreach ($panel->security->contentSecurityPolicy->disks as $disk) {
             if (config("filesystems.disks.{$disk}") === null) {
-                $check->problems[] = "The panel's contentSecurityPolicyDisk() [{$disk}] names a disk that config/filesystems.php lacks.";
+                $check->problems[] = "The panel's contentSecurityPolicyDisk() [{$disk}] names a disk that config/filesystems.php lacks. Add the disk there, or name one it has.";
             }
         }
     }

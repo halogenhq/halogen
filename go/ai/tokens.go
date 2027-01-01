@@ -288,6 +288,11 @@ func dispatch(ctx context.Context, e interface{ log(ctx context.Context) }) {
 	}
 }
 
+// ForgetUser deletes user's tokens in every panel, and returns how many.
+func (t *AccessTokens) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return db.Table(t.table).WhereEq("user_id", user).Delete(ctx)
+}
+
 // Prune deletes the tokens that expired or were revoked more than a day ago,
 // and returns how many.
 func (t *AccessTokens) Prune(ctx context.Context) (int, error) {

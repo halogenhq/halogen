@@ -553,6 +553,8 @@ fn types() -> Vec<(&'static str, Write)> {
         DiscussionAnswerRead,
         DiscussionAnswerStatus,
         DiscussionAssistant,
+        DiscussionMailState,
+        DiscussionMailWrite,
         DiscussionMessage,
         DiscussionMessageWrite,
         DiscussionPosted,

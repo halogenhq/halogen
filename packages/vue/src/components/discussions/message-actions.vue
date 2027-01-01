@@ -6,8 +6,17 @@ import { useTranslator } from '@/lib/i18n';
 import ConfirmDelete from './confirm-delete.vue';
 
 // A message's actions, those that the server says the reader may take. A delete asks first, in their place.
-const { message, canReply } = defineProps<{ message: DiscussionMessage; canReply: boolean }>();
-const emit = defineEmits<{ reply: []; edit: []; delete: [] }>();
+const {
+    message,
+    canReply,
+    isMuted = undefined,
+} = defineProps<{
+    message: DiscussionMessage;
+    canReply: boolean;
+    // Whether the reader muted the thread that the message starts, where its replies notify them.
+    isMuted?: boolean;
+}>();
+const emit = defineEmits<{ reply: []; edit: []; delete: []; mute: [] }>();
 const t = useTranslator();
 const confirming = ref(false);
 </script>
@@ -27,6 +36,15 @@ const confirming = ref(false);
                 @click="() => emit('edit')"
             >
                 {{ t('discussions.edit') }}
+            </Button>
+            <Button
+                v-if="isMuted !== undefined"
+                variant="ghost"
+                size="xs"
+                data-message-action="mute"
+                @click="() => emit('mute')"
+            >
+                {{ t(isMuted ? 'discussions.unmute' : 'discussions.mute') }}
             </Button>
             <Button
                 v-if="message.canDelete"

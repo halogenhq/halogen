@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/google/uuid v1.6.0
 	github.com/halogenhq/halogen-backup/go v0.3.0
+	github.com/halogenhq/halogen-barcodes/go v0.3.0
 	github.com/halogenhq/halogen-email-texts/go v0.3.0
 	github.com/halogenhq/halogen-health/go v0.3.0
 	github.com/halogenhq/halogen-maps/go v0.3.0
@@ -128,6 +129,7 @@ replace halogenhq.dev/halogen => ../..
 
 replace (
 	github.com/halogenhq/halogen-backup/go => ../../../plugins/backup/go
+	github.com/halogenhq/halogen-barcodes/go => ../../../plugins/barcodes/go
 	github.com/halogenhq/halogen-email-texts/go => ../../../plugins/email-texts/go
 	github.com/halogenhq/halogen-health/go => ../../../plugins/health/go
 	github.com/halogenhq/halogen-maps/go => ../../../plugins/maps/go

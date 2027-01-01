@@ -127,6 +127,11 @@ func (n *Notifications) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, n.table)
 }
 
+// ForgetUser deletes user's notifications, and returns how many.
+func (n *Notifications) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return n.mine(user).Delete(ctx)
+}
+
 // UnreadCount returns how many of user's notifications are unread.
 func (n *Notifications) UnreadCount(ctx context.Context, user string) (int, error) {
 	return n.mine(user).WhereNull("read_at").Count(ctx)

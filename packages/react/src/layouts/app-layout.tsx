@@ -29,6 +29,7 @@ import { AppSidebarHeader, PageBreadcrumbs } from '@/components/shell/app-sideba
 import { CommandPalette } from '@/components/shell/command-palette';
 import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
+import { ActionFile } from '@/components/files/action-file';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { QueuedRuns } from '@/components/queued-runs';
@@ -233,6 +234,7 @@ function Shell({
                     <ImpersonationBanner />
                     <NetworkStatus />
                     <QueuedRuns />
+                    <ActionFile />
                     <SidePanelDock>
                         <PageContent
                             className={cn(

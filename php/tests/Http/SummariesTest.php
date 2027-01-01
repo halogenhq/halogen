@@ -133,9 +133,9 @@ it('names the summaries that make no sense', function () {
         TextColumn::computed('late', fn (): bool => true)->summarize(Count::make()),
         TextColumn::relationship($repair->mechanic->name)->summarize(Count::make()),
     ])))->toBe([
-        'TextColumn [title]: its sum summary takes a number, and the column holds text.',
+        'TextColumn [title]: its sum summary takes a number, and the column holds text. Take another column, or cast it in the model.',
         'TextColumn [title]: its Two words summary has a summary\'s name that isn\'t in snake case, as `languages` is.',
-        'TextColumn [paid]: its range summary takes text or a number or a date, and the column holds a boolean.',
+        'TextColumn [paid]: its range summary takes text or a number or a date, and the column holds a boolean. Take another column, or cast it in the model.',
         'TextColumn [notes] has two summaries of one kind or name: keep one.',
         'TextColumn [minutes] counts icons(), which only an IconColumn draws.',
         'TextColumn [minutes]: its count summary has the locale [no locale], which isn\'t a BCP 47 tag.',

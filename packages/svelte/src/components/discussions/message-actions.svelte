@@ -8,15 +8,20 @@
     let {
         message,
         canReply,
+        isMuted,
         onReply,
         onEdit,
         onDelete,
+        onMute,
     }: {
         message: DiscussionMessage;
         canReply: boolean;
+        // Whether the reader muted the thread that the message starts, where its replies notify them.
+        isMuted?: boolean;
         onReply?: () => void;
         onEdit?: () => void;
         onDelete?: () => void;
+        onMute?: () => void;
     } = $props();
 
     const t = useTranslator();
@@ -35,6 +40,11 @@
         {#if message.canEdit}
             <Button variant="ghost" size="xs" data-message-action="edit" onclick={onEdit}>
                 {t('discussions.edit')}
+            </Button>
+        {/if}
+        {#if isMuted !== undefined}
+            <Button variant="ghost" size="xs" data-message-action="mute" onclick={onMute}>
+                {t(isMuted ? 'discussions.unmute' : 'discussions.mute')}
             </Button>
         {/if}
         {#if message.canDelete}

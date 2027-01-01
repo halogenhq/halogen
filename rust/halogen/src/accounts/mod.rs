@@ -12,7 +12,8 @@
 //! the new one is verified; [`HasSocialLogin`] with the [`social`] providers, which log users in
 //! through `laravel::auth::social`; [`HasImpersonation`], which lets a user act as another
 //! through [`ImpersonateAction`](crate::action::ImpersonateAction); and [`HasAccountDeletion`], which
-//! lets a user delete their own account from the profile.
+//! lets a user delete their own account from the profile. [`forget_user`] erases one from the tables that the panels
+//! keep.
 
 use laravel::str::Str;
 use unicode_normalization::UnicodeNormalization;
@@ -25,6 +26,7 @@ pub(crate) mod current_password;
 pub(crate) mod devices;
 mod email_authentication;
 pub(crate) mod email_change;
+pub(crate) mod forget;
 pub(crate) mod idle;
 pub(crate) mod impersonation;
 pub(crate) mod marks;
@@ -42,6 +44,8 @@ pub use self::confirmation::{record_login, require_password_confirmation};
 pub use self::current_password::check_current_password;
 pub use self::email_authentication::{EmailAuthentication, HasEmailAuthentication};
 pub use self::email_change::{HasEmailChangeVerification, request_email_change};
+pub(crate) use self::forget::{ForgetsUsers, forget_in};
+pub use self::forget::{Forgotten, forget_user};
 pub use self::impersonation::HasImpersonation;
 #[cfg(feature = "passkeys")]
 pub use self::mfa::passkey::{HasPasskeys, Passkey, PasskeyAuthentication};

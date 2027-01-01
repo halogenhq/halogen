@@ -104,6 +104,7 @@ impl Words {
 
 impl<M, V: FormValue> Select<M, V> {
     /// A select that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -455,6 +456,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// A select of a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`, with its offset from
     /// UTC. It writes the zone's name, and also takes a name that the database keeps for another,
     /// such as the `Asia/Saigon` that a browser may report.
+    #[track_caller]
     pub fn time_zone<C>(column: C) -> Select<M, V, Codes>
     where
         C: ModelColumn<M, Value = V>,
@@ -469,6 +471,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// ```ignore
     /// Select::country(Venue::country_code).preferred(["VN", "SG"]).required()
     /// ```
+    #[track_caller]
     pub fn country<C>(column: C) -> Select<M, V, Codes>
     where
         C: ModelColumn<M, Value = V>,
@@ -479,6 +482,7 @@ impl<M, V: FormValue> Select<M, V> {
 
     /// A select of a currency, which writes its three-letter code of ISO 4217, such as `VND`, and
     /// shows its name in the viewer's language. It leaves out the codes of funds, metals and tests.
+    #[track_caller]
     pub fn currency<C>(column: C) -> Select<M, V, Codes>
     where
         C: ModelColumn<M, Value = V>,
@@ -490,6 +494,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// A select of a language, which writes its BCP 47 tag and shows its name in the viewer's
     /// language. It offers the languages of two letters, such as `vi`, and [`only`](Select::only)
     /// any tag, such as `pt-BR`.
+    #[track_caller]
     pub fn language<C>(column: C) -> Select<M, V, Codes>
     where
         C: ModelColumn<M, Value = V>,
@@ -498,6 +503,7 @@ impl<M, V: FormValue> Select<M, V> {
         Self::of_codes(&column, CodeKind::Language)
     }
 
+    #[track_caller]
     fn of_codes<C: ModelColumn<M, Value = V>>(column: &C, kind: CodeKind) -> Select<M, V, Codes> {
         let mut select = Self::with_field(Field::of(column, V::NULLABLE));
         select.spec.codes = Some(CodeOptions::new(kind));
@@ -570,6 +576,7 @@ impl<M, V: FormValue> Select<M, V, SearchResults> {
 }
 
 impl<M, V: FormValue, R> Select<M, V, R> {
+    #[track_caller]
     pub(super) fn for_column(name: &'static str) -> Self {
         Self::with_field(Field::new(name, V::NULLABLE))
     }

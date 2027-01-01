@@ -50,6 +50,7 @@ func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	for _, problem := range p.languages.translator.Misfilled(ctx) {
 		report.Findings = append(report.Findings, doctor.Advice(problem))
 	}
+	report.Contrast = p.hardToRead(ctx)
 	report.Untranslated, err = p.untranslated(ctx)
 
 	return report, err
@@ -81,7 +82,7 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 		findings = append(findings, doctor.Choice("WithoutHistoryEncryption lets a browser's history restore the pages a user saw after they log out."))
 	}
 	if p.allowsPublicFilesDisk {
-		findings = append(findings, doctor.Choice("AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."))
+		findings = append(findings, doctor.Choice("AllowPublicFilesDisk lets anyone with a link download the uploads, exports, failed import rows and actions' files."))
 	}
 	if version := builtVersion("go.laravel.com"); version != "" && !strings.HasPrefix(version, laravelMinor+".") {
 		findings = append(findings, doctor.Advice(fmt.Sprintf("The application is built with Laravel %s, while its Halogen runs on Laravel %s: upgrade the two together.", strings.TrimPrefix(version, "v"), strings.TrimPrefix(laravelMinor, "v"))))

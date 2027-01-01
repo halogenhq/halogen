@@ -43,6 +43,14 @@ func TestADiskAllowsItsPublicAndItsSignedAddress(t *testing.T) {
 	}
 }
 
+func TestADiskWithoutANameIsTheDefaultOne(t *testing.T) {
+	disks := policyDisks()
+	disks.Default = "drafts"
+	if got, want := diskOrigins(disks, []string{""}), diskOrigins(disks, []string{"drafts"}); !slices.Equal(got, want) {
+		t.Errorf("the default disk allows %v, want %v", got, want)
+	}
+}
+
 func TestAPanelsDisksJoinItsImagesAndItsMedia(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).
 		ContentSecurityPolicy(DirectiveImgSrc, "https://cdn.example.com").

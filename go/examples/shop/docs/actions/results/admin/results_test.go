@@ -43,6 +43,7 @@ func TestTheResultsReachTheUser(t *testing.T) {
 	orders := shop.Orders().RecordActions(
 		action.NewRecordAction(CancelOrder{Customers: customers}),
 		action.NewRecordAction(DownloadPackingSlip{}),
+		action.NewRecordAction(OpenInvoice{}),
 		action.NewRecordAction(shipWithCarrier{}),
 	).ToolbarActions(action.NewBulkCollectionAction(DownloadPickingList{})).AI(func(*models.Order) *ai.Access { return ai.NewReadAccess() })
 	products := shop.Products().IndexHeaderActions(action.NewResourceAction(DownloadStockList{}))
@@ -98,6 +99,10 @@ func TestTheResultsReachTheUser(t *testing.T) {
 	rows = halogentest.ReadCSV(t, []byte(browser.Get(link).AssertOK().AssertDownload("stock-list.csv").Body))
 	if !slices.ContainsFunc(rows, func(row []string) bool { return row[0] == product.SKU }) {
 		t.Fatalf("the stock list is %q", rows)
+	}
+
+	if missing := halogentest.Toasts(t, halogentest.CallAction(browser, record, "open-invoice", nil)); len(missing) != 1 || missing[0].Title != "This order has no invoice yet." {
+		t.Fatalf("the toasts of an order without an invoice are %+v", missing)
 	}
 
 	partial := halogentest.Toasts(t, halogentest.CallAction(browser, record, "ship-with-carrier", nil))

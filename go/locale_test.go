@@ -163,7 +163,7 @@ func TestAPanelRefusesItsLanguagesProblemsAtOnce(t *testing.T) {
 		Timezone("Mars/Olympus").
 		FormattingLocale("en_US_US"))
 	for _, want := range []string{
-		`halogen: the admin panel: the vi translations name messages that Halogen doesn't have: "resources.creatd"`,
+		`halogen: the admin panel: the vi translations name messages that Halogen doesn't have, so correct or remove them: "resources.creatd"`,
 		`halogen: the admin panel: "v i" isn't a language tag, such as "vi" or "pt-BR"`,
 		`halogen: the admin panel: the panel's locale: "v i" isn't a BCP 47 language tag, such as "vi" or "vi-VN"`,
 		`halogen: the admin panel: the panel's time zone: "Mars/Olympus" isn't a time zone of the IANA database, such as "Asia/Ho_Chi_Minh"`,

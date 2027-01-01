@@ -18,6 +18,7 @@ use Halogen\Discussions\DiscussionAccess;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
+use Halogen\Http\Controllers\ActionFileController;
 use Halogen\Http\Controllers\ActivityController;
 use Halogen\Http\Controllers\ActivityExportController;
 use Halogen\Http\Controllers\ActivityRestoreController;
@@ -499,6 +500,7 @@ final readonly class PanelRoutes
             $router->post('broadcasting/auth', BroadcastingController::class)->name('broadcasting.auth');
         }
         if ($panel->notifications->isStored) {
+            $router->post('queued-runs/files', [ActionFileController::class, 'store'])->name('queued-runs.files');
             $router->withoutMiddleware(RequireTenantSubscription::class)->group(function (Router $router): void {
                 $router->patch('database-notifications', [DatabaseNotificationController::class, 'readAll'])->name('database-notifications.read-all');
                 $router->delete('database-notifications', [DatabaseNotificationController::class, 'clear'])->name('database-notifications.clear');
@@ -735,6 +737,9 @@ final readonly class PanelRoutes
         if (DiscussionAccess::has($panel, $resource)) {
             $routes += self::discussion($router, $slug);
         }
+        if ($class === $panel->accounts->profile && $panel->collaboration->switchesMail()) {
+            $routes['discussion-mail'] = $router->put("{$slug}/discussion-mail", [ProfileController::class, 'updateDiscussionMail']);
+        }
         if ($class === $panel->accounts->profile && $panel->accounts->deletesAccounts) {
             $routes['destroy'] = $router->delete($slug, [ProfileController::class, 'destroy']);
         }
@@ -774,6 +779,8 @@ final readonly class PanelRoutes
             'discussion.update' => $router->patch("{$under}/discussion/{message}", [DiscussionController::class, 'update']),
             'discussion.answer' => $router->post("{$under}/discussion/{message}/answer", [DiscussionController::class, 'answerAgain']),
             'discussion.destroy' => $router->delete("{$under}/discussion/{message}", [DiscussionController::class, 'destroy']),
+            'discussion.mute' => $router->post("{$under}/discussion/{message}/mute", [DiscussionController::class, 'mute']),
+            'discussion.unmute' => $router->delete("{$under}/discussion/{message}/mute", [DiscussionController::class, 'unmute']),
         ];
     }
 

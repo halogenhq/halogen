@@ -433,7 +433,7 @@ async fn the_panels_item_keeps_what_the_page_declares_unless_it_sets_its_own() {
     assert!(
         problems(&own)
             .iter()
-            .any(|problem| problem == "the navigation item `Agenda` is its own parent"),
+            .any(|problem| problem == "the navigation item `Agenda` is its own parent: choose another, or none"),
         "the item's parent replaces the declared one: {:?}",
         problems(&own)
     );
@@ -448,15 +448,16 @@ fn a_declared_parent_that_the_item_cannot_nest_under_is_a_problem() {
         (
             calendar().custom_page::<Venues>(),
             "the parent of the navigation item `venues`, `Agenda`, is itself under another item: the navigation \
-             nests one level",
+             nests one level, so choose a parent at the top of it",
         ),
         (
             calendar().custom_page::<Itself>(),
-            "the navigation item `itself` is its own parent",
+            "the navigation item `itself` is its own parent: choose another, or none",
         ),
         (
             calendar().custom_page::<Orphan>(),
-            "the parent of the navigation item `orphan`, `Posts`, isn't a resource or a page that the panel registers",
+            "the parent of the navigation item `orphan`, `Posts`, isn't a resource or a page that the panel registers: \
+             add it to the panel, or choose another",
         ),
         (
             calendar().navigation_item(NavigationItem::page::<Agenda>().group(Desk::Shop)),

@@ -1509,6 +1509,11 @@ export interface Flash {
      */
     conflict?: Conflict;
     /**
+     * The file that an action's run made, which the page opens over itself when it names a
+     * `viewer` and downloads otherwise.
+     */
+    file?: FileDetails;
+    /**
      * The drawings of the icons that the toasts name.
      */
     iconNodes?: IconNodes;
@@ -4419,6 +4424,10 @@ export type PagesShowProps = SharedProps & {
      */
     discussion?: Discussion | null;
     /**
+     * The profile's switch of the discussions' emails, in a panel that sends them and keeps what a user muted.
+     */
+    discussionMail?: DiscussionMailState | null;
+    /**
      * The signed URLs that download the files of the mounted data's `downloadable` fields, under their original names where the field keeps them.
      */
     downloadUrls: FileUrls;
@@ -6104,6 +6113,31 @@ export interface DiscussionAssistant {
     reads: string[];
 }
 /**
+ * The profile's switch of the discussions' emails, which the bell still tells of.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionMailState".
+ */
+export interface DiscussionMailState {
+    /**
+     * Whether the panel emails the user what its discussions tell them.
+     */
+    enabled: boolean;
+    /**
+     * Where a `PUT` of `DiscussionMailWrite` turns the emails on or off.
+     */
+    url: string;
+}
+/**
+ * The JSON body that `PUT {profile}/discussion-mail` takes.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionMailWrite".
+ */
+export interface DiscussionMailWrite {
+    enabled: boolean;
+}
+/**
  * A message of a discussion, as a reader sees it.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6151,6 +6185,10 @@ export interface DiscussionMessage {
      * The message's ID, a ULID.
      */
     id: string;
+    /**
+     * Whether the reader muted the thread that the message starts, with `POST {context}/discussion/{message}/mute`, which a `DELETE` takes back. Absent on a reply, and where the panel keeps no mutes.
+     */
+    isMuted?: boolean;
     /**
      * Whether the reader wrote it, or asked for the answer.
      */
@@ -12112,7 +12150,8 @@ export interface Action {
     resourceAction?: boolean;
     /**
      * The endpoint that a notification's action posts to, which runs a record action there under its
-     * authorization and rate limit, instead of opening a URL.
+     * authorization and rate limit, or fetches the file that a queued run made, instead of opening a
+     * URL.
      */
     runUrl?: string;
     /**

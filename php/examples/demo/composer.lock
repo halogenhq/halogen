@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "640bdc97ae5670edc6df5da9db889c5d",
+    "content-hash": "d3c8e952b552f828d57812e09319536f",
     "packages": [
         {
             "name": "brick/math",
@@ -1560,6 +1560,50 @@
             }
         },
         {
+            "name": "halogen/barcodes",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/barcodes"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Barcodes\\BarcodesServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Barcodes\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Barcodes and QR codes in a Halogen panel: shown, scanned into a field or to open a record, and printed on labels.",
+            "keywords": [
+                "barcode",
+                "halogen",
+                "halogen-plugin",
+                "labels",
+                "laravel",
+                "qr-code"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-barcodes"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "halogen/email-texts",
             "version": "dev-main",
             "dist": {
@@ -1652,6 +1696,7 @@
             },
             "suggest": {
                 "ext-curl": "Reads the documents of AI clients and the keys of an identityProvider().",
+                "ext-iconv": "Reads the CSV files of an import's csvEncoding().",
                 "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
                 "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
                 "laravel/ai": "Answers the panel's users with assistant(), through the providers of config/ai.php (^1.7).",
@@ -14896,6 +14941,7 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "halogen/backup": 20,
+        "halogen/barcodes": 20,
         "halogen/email-texts": 20,
         "halogen/halogen": 20,
         "halogen/headline-notice": 20,

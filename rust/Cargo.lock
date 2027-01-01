@@ -2788,6 +2788,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "halogen-barcodes"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "halogen-demo"
 version = "0.0.0"
 dependencies = [
@@ -2796,6 +2807,7 @@ dependencies = [
  "flate2",
  "halogen",
  "halogen-backup",
+ "halogen-barcodes",
  "halogen-email-texts",
  "halogen-forge-theme",
  "halogen-headline-notice",
@@ -3255,6 +3267,18 @@ dependencies = [
  "halogen-shop",
  "laravel-rust",
  "serde",
+]
+
+[[package]]
+name = "halogen-signature"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

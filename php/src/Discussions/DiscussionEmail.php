@@ -16,7 +16,7 @@ final class DiscussionEmail extends Mailable
 
     public $textView = 'halogen::mail.text.discussion';
 
-    public function __construct(public readonly string $title, public readonly string $excerpt, public readonly string $url) {}
+    public function __construct(public readonly string $title, public readonly string $excerpt, public readonly string $url, public readonly ?string $profileUrl = null) {}
 
     public function envelope(): Envelope
     {
@@ -30,6 +30,7 @@ final class DiscussionEmail extends Mailable
         return new Content(with: [
             'action' => $catalog->message('discussions.notifications.open'),
             'reason' => $catalog->message('mail.discussion.reason', ['app' => config()->string('app.name')]),
+            'turnOff' => $catalog->message('mail.discussion.turn_off'),
             'hint' => $catalog->message('mail.link'),
         ]);
     }

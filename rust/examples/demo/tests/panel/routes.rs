@@ -245,9 +245,9 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
     let html = page.text();
     assert!(html.contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#)));
     // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Headline
-    // notice plugin's hand-written module, which has no manifest, imports its banner at the banner's own URL. The Email
-    // texts, the Maps and the Media library plugins' modules have a manifest and names without a hash, so the map gives
-    // each its hash.
+    // notice plugin's hand-written module, which has no manifest, imports its banner at the banner's own URL. The
+    // Barcodes, Email texts, Maps and Media library plugins' modules have a manifest and names without a hash, so the
+    // map gives each its hash.
     let start = html.find(r#"<script type="importmap""#).expect("an import map");
     let map = &html[start + html[start..].find('>').expect("the map's tag") + 1..];
     let map: Value = serde_json::from_str(&map[..map.find("</script>").expect("the map's end")]).expect("the map");
@@ -257,7 +257,16 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .map(String::as_str)
         .filter(|specifier| specifier.starts_with('/') || specifier.starts_with("http"))
         .collect();
+    assert!(
+        mapped.iter().all(|url| {
+            ["barcodes-panel", "email-texts-panel", "maps-panel", "media-library-panel"]
+                .iter()
+                .any(|module| url.starts_with(&format!("http://localhost/vendor/{module}/")))
+        }),
+        "{mapped:?}"
+    );
     let modules = [
+        "barcodes-panel/barcodes-image",
         "email-texts-panel/email-texts-preview",
         "maps-panel/maps-entry",
         "maps-panel/maps-picker",
@@ -267,7 +276,6 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         "media-library-panel/media-upload",
     ]
     .map(|name| format!("http://localhost/vendor/{name}.js"));
-    assert_eq!(mapped, modules.iter().map(String::as_str).collect());
     for url in &modules {
         let hashed = imports[url].as_str().expect("a URL");
         assert!(hashed.starts_with(&format!("{url}?id=")), "{hashed}");

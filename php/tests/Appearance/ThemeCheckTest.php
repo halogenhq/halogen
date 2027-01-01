@@ -47,13 +47,13 @@ it('passes a theme that changes the tokens of both modes', function () {
 
     expect(ThemeCheck::problems($theme, coreSheets()))->toBe([])
         // --sidebar-primary refers to the theme's primary.
-        ->and(ThemeCheck::tokens($sheets, $theme, isDark: false, density: Density::Comfortable))->toMatchArray(['--primary' => '#6d28d9', '--sidebar-primary' => '#6d28d9', '--radius' => '0.75rem', '--spacing' => '0.25rem'])
+        ->and(ThemeCheck::tokens($sheets, $theme->colors, isDark: false, density: Density::Comfortable))->toMatchArray(['--primary' => '#6d28d9', '--sidebar-primary' => '#6d28d9', '--radius' => '0.75rem', '--spacing' => '0.25rem'])
         // The theme leaves --background as it is.
-        ->and(ThemeCheck::tokens($sheets, $theme, isDark: true, density: Density::Compact))->toMatchArray(['--primary' => '#7c3aed', '--background' => '#10110f', '--spacing' => '0.2rem']);
+        ->and(ThemeCheck::tokens($sheets, $theme->colors, isDark: true, density: Density::Compact))->toMatchArray(['--primary' => '#7c3aed', '--background' => '#10110f', '--spacing' => '0.2rem']);
 
     // The theme's colors apply over its stylesheet.
     $theme->colors(Colors::make()->primary('#3654d5'));
-    expect(ThemeCheck::tokens($sheets, $theme, isDark: false, density: Density::Comfortable)['--primary'])->toBe('#3654d5')
+    expect(ThemeCheck::tokens($sheets, $theme->colors, isDark: false, density: Density::Comfortable)['--primary'])->toBe('#3654d5')
         ->and(ThemeCheck::problems($theme, coreSheets()))->toBe([]);
 });
 

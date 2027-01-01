@@ -1,0 +1,233 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "BarcodesLabelsProps",
+    "description": "What the `BarcodesLabels` page receives as its props.",
+    "type": "object",
+    "properties": {
+        "format": {
+            "$ref": "#/$defs/BarcodeFormat"
+        },
+        "hasText": {
+            "description": "Whether the characters stand under the bars. A QR code and a Data Matrix never have them.",
+            "type": "boolean"
+        },
+        "labels": {
+            "description": "A label for each record, in the order of the list. No code is empty or breaks its format.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/LabelContent"
+            }
+        },
+        "hasQuantities": {
+            "description": "Whether each record says how many labels it needs, and the user may choose one of each in its place.",
+            "type": "boolean"
+        },
+        "skipped": {
+            "description": "How many of the records have no code that fits the format.",
+            "type": "integer"
+        },
+        "sizes": {
+            "description": "The papers that the user chooses from, the first one at the start.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/LabelSize"
+            },
+            "minItems": 1
+        },
+        "mostLabels": {
+            "description": "How many labels the page prints at most.",
+            "type": "integer"
+        },
+        "words": {
+            "$ref": "#/$defs/LabelWords"
+        }
+    },
+    "required": [
+        "format",
+        "hasText",
+        "labels",
+        "hasQuantities",
+        "skipped",
+        "sizes",
+        "mostLabels",
+        "words"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "BarcodeFormat": {
+            "description": "How the code is drawn.",
+            "type": "string",
+            "enum": [
+                "code_128",
+                "ean_13",
+                "ean_8",
+                "upc_a",
+                "upc_e",
+                "itf_14",
+                "code_39",
+                "qr_code",
+                "data_matrix"
+            ]
+        },
+        "LabelContent": {
+            "description": "What a record puts on its labels.",
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "The code.",
+                    "type": "string"
+                },
+                "text": {
+                    "description": "What stands above the code.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "quantity": {
+                    "description": "How many labels the record needs, from 0.",
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "code",
+                "text",
+                "quantity"
+            ],
+            "additionalProperties": false
+        },
+        "LabelSize": {
+            "description": "A sheet of labels, or a roll, whose sheet is one label.",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "What the user chooses it by.",
+                    "type": "string"
+                },
+                "paperWidth": {
+                    "description": "The width of the sheet, in millimetres.",
+                    "type": "number"
+                },
+                "paperHeight": {
+                    "description": "The height of the sheet, in millimetres.",
+                    "type": "number"
+                },
+                "columns": {
+                    "description": "How many labels stand side by side.",
+                    "type": "integer"
+                },
+                "rows": {
+                    "description": "How many labels stand one under the other.",
+                    "type": "integer"
+                },
+                "width": {
+                    "description": "The width of a label, in millimetres.",
+                    "type": "number"
+                },
+                "height": {
+                    "description": "The height of a label, in millimetres.",
+                    "type": "number"
+                },
+                "top": {
+                    "description": "From the top of the sheet to the first label, in millimetres.",
+                    "type": "number"
+                },
+                "left": {
+                    "description": "From the left of the sheet to the first label, in millimetres.",
+                    "type": "number"
+                },
+                "columnGap": {
+                    "description": "Between two labels side by side, in millimetres.",
+                    "type": "number"
+                },
+                "rowGap": {
+                    "description": "Between two labels one under the other, in millimetres.",
+                    "type": "number"
+                }
+            },
+            "required": [
+                "name",
+                "paperWidth",
+                "paperHeight",
+                "columns",
+                "rows",
+                "width",
+                "height",
+                "top",
+                "left",
+                "columnGap",
+                "rowGap"
+            ],
+            "additionalProperties": false
+        },
+        "LabelWords": {
+            "description": "The words of the page, in the reader's language. One with a count has a form for each plural, apart by `|`.",
+            "type": "object",
+            "properties": {
+                "paper": {
+                    "description": "A control's name.",
+                    "type": "string"
+                },
+                "copies": {
+                    "description": "A control's name.",
+                    "type": "string"
+                },
+                "byQuantity": {
+                    "description": "The choice of as many copies as each record needs.",
+                    "type": "string"
+                },
+                "oneOfEach": {
+                    "description": "The choice of one copy of each.",
+                    "type": "string"
+                },
+                "start": {
+                    "description": "The name of the control that leaves out the used labels of a sheet.",
+                    "type": "string"
+                },
+                "print": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "How many labels there are, with `:count`.",
+                    "type": "string"
+                },
+                "sheets": {
+                    "description": "How many sheets they fill, with `:count`.",
+                    "type": "string"
+                },
+                "tooMany": {
+                    "description": "When there are more than `mostLabels`, with that number in `:count`.",
+                    "type": "string"
+                },
+                "skipped": {
+                    "description": "How many records the page leaves out, with `:count`.",
+                    "type": "string"
+                },
+                "scale": {
+                    "description": "What to set in the browser's print window.",
+                    "type": "string"
+                },
+                "preview": {
+                    "description": "The name of the region that shows the sheets.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "paper",
+                "copies",
+                "byQuantity",
+                "oneOfEach",
+                "start",
+                "print",
+                "labels",
+                "sheets",
+                "tooMany",
+                "skipped",
+                "scale",
+                "preview"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

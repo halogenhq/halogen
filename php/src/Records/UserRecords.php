@@ -186,8 +186,8 @@ final readonly class UserRecords
 
     /**
      * Runs an action that the resource places on its list or its pages. A bulk action leaves out a record that the user may
-     * not run it on, and its outcome says why. Only the panel's pages run one that asks for a password, or that takes or
-     * downloads a file.
+     * not run it on, and its outcome says why. Only the panel's pages run one that asks for a password, that takes a
+     * file, or that downloads one without the queue.
      *
      * @param  class-string<Action<*, *>|ResourceAction<*, *>|BulkAction<*, *>|BulkCollectionAction<*, *>|BuiltinAction>  $action
      * @param  array<Model|int|string>  $records  One for an action of a record, and none for one that runs on no record.

@@ -98,6 +98,21 @@ fn shown(record: &Value, names: &[&str]) -> Value {
     Value::Object(halogen::macro_support::attributes_of(record, names, Map::new()).unwrap())
 }
 
+// Each starts with the line of its part, which moves with the test.
+fn unplaced(problems: &[String]) -> Vec<&str> {
+    let of = |problem: &String| {
+        problem
+            .split_once(".rs:")
+            .and_then(|(_, rest)| rest.split_once(": "))
+            .is_some()
+    };
+    assert!(problems.iter().all(of), "{problems:?}");
+    problems
+        .iter()
+        .filter_map(|problem| Some(problem.split_once(": ")?.1))
+        .collect()
+}
+
 #[test]
 fn a_list_row_may_carry_the_route_key_the_title_and_the_shown_columns_alone() {
     let row = shown(&post(), PostResource::INDEX_KEYS);
@@ -145,7 +160,7 @@ fn a_row_leaves_out_what_the_model_does_not_serialize() {
 #[test]
 fn a_shown_column_must_be_written_as_a_column_of_the_model() {
     assert_eq!(
-        IndirectColumnResource::new().schema().problems(),
+        unplaced(IndirectColumnResource::new().schema().problems()),
         [
             "IndirectColumnResource can't show `published` on the list page: write its column as `Post::published` in \
           `table()`"
@@ -293,7 +308,7 @@ impl halogen::ResourceHooks for CursorTotalResource {
 #[test]
 fn a_cursor_paginated_table_cant_sort_by_a_total() {
     assert_eq!(
-        CursorTotalResource::new().schema().problems(),
+        unplaced(CursorTotalResource::new().schema().problems()),
         [
             "CursorTotalResource can't sort by `replies_count`: a cursor-paginated table can't sort by a total of \
           related records. Remove `sortable()` or `cursor_paginate()`",
@@ -335,7 +350,7 @@ impl halogen::ResourceHooks for SortedRepliesResource {
 #[test]
 fn a_table_sorts_by_a_related_column_only_through_a_belongs_to_relation() {
     assert_eq!(
-        SortedRepliesResource::new().schema().problems(),
+        unplaced(SortedRepliesResource::new().schema().problems()),
         [
             "SortedRepliesResource can't sort by `replies__votes`: a table sorts by a related record's column through a \
           `#[belongs_to]` relation, whose foreign key the record holds"
@@ -367,7 +382,7 @@ fn a_table_groups_by_a_related_record_only_through_a_belongs_to_relation() {
         .collect();
     assert_eq!(names, [("user__name", "User"), ("replies__votes", "Replies")]);
     assert_eq!(
-        resource.schema().problems(),
+        unplaced(resource.schema().problems()),
         [
             "GroupedArticleResource can't group by `replies__votes`: a table groups by a related record through a \
           `#[belongs_to]` relation, whose foreign key the record holds"

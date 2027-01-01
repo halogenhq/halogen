@@ -14,10 +14,11 @@
                         "/props/record/abilities/Audience · SubscriberPolicy::view_any": "Denied",
                         "/props/record/abilities/Settings · SettingsPage::authorize_submit": "$absent",
                         "/props/record/abilities/Settings · AdminPolicy::update_settings": "Denied",
+                        "/props/record/abilities/Print labels · FindByCode::authorize": "$absent",
                         "/props/record/abilities/batches · RetryBatch::authorize": "Depends on the record",
                         "/props/record/abilities/The Forge · RedirectPolicy::create": "$absent"
                     },
-                    "note": "A dashboard's check is its own authorize in Rust, named by the dashboard's OWNER, and a VisibleFor ability in Go; a schema page's submit check is its own authorize_submit in Rust and its SubmitFor ability in Go. Operations retries a batch's failed jobs in Go alone, since Laravel Rust has no public retry of a batch. The Headline notice plugin's link to Search Console has a check without a name in Go, where a name belongs to one ability."
+                    "note": "A dashboard's check is its own authorize in Rust, named by the dashboard's OWNER, and a VisibleFor ability in Go; a schema page's submit check is its own authorize_submit in Rust and its SubmitFor ability in Go. Operations retries a batch's failed jobs in Go alone, since Laravel Rust has no public retry of a batch. The Headline notice plugin's link to Search Console has a check without a name in Go, where a name belongs to one ability. The search for a scanned code asks the check of its page in Go, and names its own in Rust."
                 },
                 "php": {
                     "replace": {
@@ -164,6 +165,9 @@
                         "/props/record/abilities/posts · SyncPartnerFeed::authorize": "$absent",
                         "/props/record/abilities/posts · UserPolicy::view_any": "$absent",
                         "/props/record/abilities/Profile · Gate::view_panel": "Allowed",
+                        "/props/record/abilities/Print labels · Gate::use_barcodes": "Allowed",
+                        "/props/record/abilities/Print labels · FindByCode::authorize": "$absent",
+                        "/props/record/abilities/Print labels · LabelsPage::authorize": "$absent",
                         "/props/record/abilities/Profile · AdminPolicy::view_panel": "$absent",
                         "/props/record/abilities/Publication profile · Gate::update_publication": "Denied",
                         "/props/record/abilities/Publication profile · PublicationPolicy::update": "$absent",
@@ -189,6 +193,7 @@
                         "/props/record/abilities/staff · UserPolicy::view_fees": "Denied",
                         "/props/record/abilities/staff · AdminPolicy::view_activity": "$absent",
                         "/props/record/abilities/staff · ChangeRole::authorize": "$absent",
+                        "/props/record/abilities/staff · DownloadAllFeeStatements::authorize": "$absent",
                         "/props/record/abilities/staff · DownloadFeeStatement::authorize": "$absent",
                         "/props/record/abilities/staff · DownloadFeeStatements::authorize": "$absent",
                         "/props/record/abilities/staff · ImpersonateAction::authorize": "$absent",
@@ -290,6 +295,8 @@
                             "Dashboard · SubscriberPolicy::view_any": "Denied",
                             "Health · HealthPolicy::view": "Denied",
                             "Health · RunHealthChecks::authorize": "Denied",
+                            "Print labels · FindByCode::authorize": "Allowed",
+                            "Print labels · LabelsPage::authorize": "Allowed",
                             "Profile · AdminPolicy::view_panel": "Allowed",
                             "Publication profile · PublicationPolicy::update": "Denied",
                             "Queues · OperationsPolicy::view_any": "Denied",
@@ -453,6 +460,7 @@
                             "scheduled tasks · OperationsPolicy::view_any": "Denied",
                             "staff · AdminPolicy::view_activity": "Denied",
                             "staff · ChangeRole::authorize": "Depends on the record",
+                            "staff · DownloadAllFeeStatements::authorize": "Denied",
                             "staff · DownloadFeeStatement::authorize": "Depends on the record",
                             "staff · DownloadFeeStatements::authorize": "Depends on the record",
                             "staff · ImpersonateAction::authorize": "Depends on the record",

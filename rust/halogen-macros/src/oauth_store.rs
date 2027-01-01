@@ -112,6 +112,11 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     };
     let consent_at = quote! { #consents_of.filter(#consents::resource.eq(resource)) };
 
+    let forget_user = crate::forget::forget_user(
+        &user,
+        &[&codes, &tokens, &consents, &identities].map(crate::forget::delete),
+    );
+
     Ok(quote! {
         impl ::halogen::store::OauthStore<#user> for #clients {
             async fn client(client_id: &str) -> ::laravel::Result<::core::option::Option<#oauth::OauthClient>> {
@@ -407,6 +412,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 }
                 #ok(())
             }
+
+            #forget_user
 
             async fn prune(before: ::laravel::time::Timestamp) -> ::laravel::Result<u64> {
                 let codes = #codes::query().filter(#codes::expires_at.lt(before)).delete().await?;

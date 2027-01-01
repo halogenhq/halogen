@@ -18,4 +18,4 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 
 ## Refused
 
-Approval of a change by a second person, and a device that skips the second factor. A PWA, chunked uploads, camera capture, a page builder, SQL Server, an HTML source button and replacing the layout's markup. Codemods, an LTS line, a metrics API and an eject command.
+Approval of a change by a second person, and a device that skips the second factor. A PWA, chunked uploads, capturing a photo, a page builder, SQL Server, an HTML source button and replacing the layout's markup. Codemods, an LTS line, a metrics API and an eject command.

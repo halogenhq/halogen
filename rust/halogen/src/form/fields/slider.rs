@@ -43,6 +43,7 @@ impl<M, V> std::fmt::Debug for Slider<M, V> {
 
 impl<M, V: SliderValue> Slider<M, V> {
     /// A slider that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
