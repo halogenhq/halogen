@@ -37,7 +37,7 @@ function figures(string $query): array
 it('builds the dashboards of the corpus and their data', function (int $case, string $url, string $widget) {
     actingAs(user('admin'));
     $expected = Corpus::cases('dashboards')[$case];
-    $dashboard = Arr::except((array) dashboard($url)['dashboard'], 'layout');
+    $dashboard = Arr::except(Corpus::decode(propsOf(get($url), 'DashboardProps')->dashboard), 'layout');
     // The corpus leaves out what a panel adds, and what each kind of widget gets on a page.
     $dashboard['widgets'] = array_map(fn (mixed $one): array => Arr::except((array) $one, 'columnSpan'), array_slice((array) $dashboard['widgets'], 0, 1));
     $data = get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => version(), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => "widget:{$widget}"])->json('props');
