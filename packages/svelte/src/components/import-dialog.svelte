@@ -226,6 +226,7 @@
                     <Suspense>
                         <TransferOptions
                             components={importer.options}
+                            optionLabels={importer.optionLabels}
                             {url}
                             {resourceUrl}
                             onStore={(store) => (options = store)}

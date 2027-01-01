@@ -229,6 +229,7 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                             <TransferOptions
                                 key={started}
                                 components={importer.options}
+                                optionLabels={importer.optionLabels}
                                 url={url}
                                 resourceUrl={resourceUrl}
                                 storeRef={setOptions}

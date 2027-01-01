@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/table"
 )
@@ -423,5 +424,25 @@ func TestAnActionsModalNamesTheChoiceThatItsSelectStartsWith(t *testing.T) {
 	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).
 		Get("/admin/consignments").AssertOK().
 		AssertProp("resource.table.recordActions.0.name", "dispatch").
+		AssertProp("resource.table.recordActions.0.schema.0.default", "Asia/Ho_Chi_Minh").
 		AssertProp("resource.table.recordActions.0.optionLabels.zone", "Ho Chi Minh City")
+}
+
+func TestTheDialogsOfAnExportAndAnImportNameTheChoicesThatTheirOptionsStartWith(t *testing.T) {
+	zone := func(in *tourStop) []form.Component {
+		return []form.Component{form.NewSelect(&in.Timezone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels).Default("Europe/Berlin")}
+	}
+	tags := lister("tags", anyone).
+		Form(func(p *tag) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+		Export(func(p *tag) *export.Exporter { return export.New(export.NewColumn(&p.Name)).Options(zone) }).
+		Import(func(p *tag) *imports.Importer { return imports.New(imports.NewColumn(&p.Name)).Options(zone) }).
+		IndexHeaderActions(action.NewImportAction(), action.NewExportAction())
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).DatabaseNotifications(&keptNotifications{}).Resources(tags)
+
+	// The create page sends the list's schema too, and reads no record.
+	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).
+		Get("/admin/tags/create").AssertOK().
+		AssertProp("resource.table.exporter.optionLabels", map[string]any{"timezone": "Berlin"}).
+		AssertProp("resource.table.importer.optionLabels", map[string]any{"timezone": "Berlin"})
 }

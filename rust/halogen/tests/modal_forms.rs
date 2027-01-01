@@ -2,19 +2,25 @@
 //! record's row, the modal it opens from, the list's selection, a dashboard and the user menu. A live
 //! field asks what its change does, and a select whose options the server finds asks for them. Each
 //! request is authorized as the run is, runs nothing and writes no session. The run checks the choices
-//! of the modal's own selects, though no form of the panel has them.
+//! of the modal's own selects, though no form of the panel has them. The dialog of an export or an import asks for its
+//! options as a modal does, and the choices that they and the items added to a list start with come with their labels.
 
 use halogen::action::{Actions, BulkActions, FooterAction, PageAction, PageActions, PanelAction};
-use halogen::form::{Form, FormState, Select, TextInput};
+use halogen::export::ExportAction;
+use halogen::form::{Form, FormState, Repeater, Select, TextInput};
 use halogen::i18n::Label;
+use halogen::import::{ImportAction, ImportColumn};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::FixtureNotification;
 use halogen::testing::prelude::*;
 use halogen::widgets::Widgets;
 use halogen::{
     Action, ActionDefinition, ActionResult, BulkAction, Dashboard, Input, MenuItem, Panel, PanelPage, Row, any_user,
 };
 use laravel::auth::Access;
+use laravel::db::Json;
+use laravel::model::model;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -380,6 +386,144 @@ async fn an_actions_modal_names_the_choices_that_its_selects_start_with(app: App
         .await
         .assert_halogen()
         .equals("dashboard.headerActions.0.optionLabels", &labels);
+}
+
+#[derive(Debug, Clone, PartialEq, Input, Serialize, Deserialize)]
+pub struct Stop {
+    depot: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Input, Serialize, Deserialize)]
+pub struct Leg {
+    depot: Option<String>,
+    stops: Json<Vec<Stop>>,
+}
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct SheetOptions {
+    depot: Option<String>,
+    legs: Json<Vec<Leg>>,
+}
+
+/// A route sheet, which no test reads from a database.
+#[model]
+pub struct Sheet {
+    pub id: i64,
+    pub name: String,
+    pub legs: Json<Vec<Leg>>,
+}
+
+pub struct SheetPolicy;
+
+impl SheetPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _sheet: &Sheet) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _sheet: &Sheet) -> bool {
+        true
+    }
+}
+
+fn leg(leg: Form<Leg>) -> Form<Leg> {
+    leg.components((
+        Select::new(Leg::depot)
+            .default_with(async |_: &User| Ok("hp"))
+            .search_results_with(depots)
+            .option_label_with(depot),
+        Repeater::new(Leg::stops).schema(|stop: Form<Stop>| {
+            stop.components((Select::new(Stop::depot)
+                .default("hn")
+                .search_results_with(depots)
+                .option_label_with(depot),))
+        }),
+    ))
+}
+
+#[halogen::resource(model = Sheet, policy = SheetPolicy, user = User)]
+impl halogen::ResourceHooks for SheetResource {
+    fn form(form: Form<Sheet>) -> Form<Sheet> {
+        form.components((
+            TextInput::new(Sheet::name).required(),
+            Repeater::new(Sheet::legs).schema(leg),
+        ))
+    }
+
+    fn table(table: Table<Sheet>) -> Table<Sheet> {
+        table.columns((TextColumn::new(Sheet::name),)).lazy_loaded()
+    }
+
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_import().add_export()
+    }
+
+    fn export(action: ExportAction<Sheet>) -> ExportAction<Sheet> {
+        action.options::<SheetOptions>((
+            Select::new(SheetOptions::depot)
+                .default("hn")
+                .search_results_with(depots)
+                .option_label_with(depot),
+            Repeater::new(SheetOptions::legs).schema(leg),
+        ))
+    }
+
+    fn import(action: ImportAction<Sheet>) -> ImportAction<Sheet> {
+        action
+            .columns([ImportColumn::new(Sheet::name).required_mapping()])
+            .options::<Stop>((Select::new(Stop::depot)
+                .default("hn")
+                .search_results_with(depots)
+                .option_label_with(depot),))
+    }
+}
+
+fn with_sheets() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .database_notifications::<FixtureNotification>()
+            .resource::<SheetResource>(),
+    )
+}
+
+#[laravel::test(app = with_sheets)]
+async fn the_dialogs_of_an_export_and_an_import_name_the_choices_that_their_options_start_with(app: Application) {
+    app.get("/admin/sheets")
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .equals(
+            "resource.table.exporter.optionLabels",
+            json!({
+                "depot": "Hanoi",
+                "legs.depot": [{ "value": "hp", "label": "Haiphong" }],
+                "legs.stops.depot": [{ "value": "hn", "label": "Hanoi" }],
+            }),
+        )
+        .equals("resource.table.importer.optionLabels", json!({ "depot": "Hanoi" }));
+}
+
+#[laravel::test(app = with_sheets)]
+async fn a_page_names_the_choices_that_an_item_added_to_its_lists_starts_with(app: Application) {
+    app.get("/admin/sheets/create")
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .equals(
+            "optionLabels",
+            json!({
+                "legs.depot": [{ "value": "hp", "label": "Haiphong" }],
+                "legs.stops.depot": [{ "value": "hn", "label": "Hanoi" }],
+            }),
+        );
 }
 
 #[laravel::test(app = create)]
