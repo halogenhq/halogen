@@ -4,9 +4,9 @@ name: nightly
 # versions, the browser suite, the first installs and the packages. A push to `release/X.Y.Z`, and a run by hand with
 # `full`, add ci.yml's jobs, the newest engines, what breaks an application and the browser suite on every Forge with
 # every renderer (D97).
-# A release waits for `ci`, which joins the jobs but a report's: WebKit, the frameworks' next minor, the upgrade from the
-# last release and the links on the web. A red job of the report leaves the run green, but for WebKit's, since a job that
-# calls a workflow takes no `continue-on-error`.
+# A release waits for `ci`, which joins the jobs but a report's: WebKit, Firefox, the frameworks' next minor, the upgrade
+# from the last release and the links on the web. A red job of the report leaves the run green, but for the browsers',
+# since a job that calls a workflow takes no `continue-on-error`.
 # By hand on any branch: `gh workflow run nightly.yml --ref <branch>`, with `-f full=true` for all of it.
 
 on:
@@ -739,6 +739,18 @@ jobs:
     with:
       languages: ${{ (startsWith(github.ref, 'refs/heads/release/') || inputs.full) && '["rust", "go", "php"]' || '["rust"]' }}
       browser: webkit
+      parts: '["1/1"]'
+      copies: nightly-copies
+
+  # The layout's specs once more, as a report. They read what a renderer draws, which is the same on every Forge.
+  firefox:
+    needs: copies
+    permissions:
+      contents: read
+    uses: ./.github/workflows/browser.yml
+    with:
+      languages: '["rust"]'
+      browser: firefox
       parts: '["1/1"]'
       copies: nightly-copies
 

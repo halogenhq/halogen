@@ -23,7 +23,7 @@ golangci-lint is the released binary at the version of `.golangci-lint-version`.
 
 ## In the night
 
-`nightly.yml` runs the jobs below, each night on `main`, on a push to `release/X.Y.Z` and by hand on any branch, with `gh workflow run nightly.yml --ref <branch>`. A push to `release/X.Y.Z`, and a run by hand with `-f full=true`, run all of them. An ordinary night leaves out what the table says. The `ci` job, which a release waits for, needs them all but the report's: `webkit`, `links`, `upgrade` and the frameworks' `0.x`:
+`nightly.yml` runs the jobs below, each night on `main`, on a push to `release/X.Y.Z` and by hand on any branch, with `gh workflow run nightly.yml --ref <branch>`. A push to `release/X.Y.Z`, and a run by hand with `-f full=true`, run all of them. An ordinary night leaves out what the table says. The `ci` job, which a release waits for, needs them all but the report's: `webkit`, `firefox`, `links`, `upgrade` and the frameworks' `0.x`:
 
 | Job of `nightly.yml` | What it runs |
 |---|---|
@@ -39,6 +39,7 @@ golangci-lint is the released binary at the version of `.golangci-lint-version`.
 | `browser` | `browser.yml` against every Forge with every renderer, in Chromium, with the trace. An ordinary night runs the Go and PHP Forges with React alone |
 | `go-shop-lint` | golangci-lint on Go Shop, whose docs' samples are more than a hundred packages |
 | `webkit` | A report: `browser.yml` against the same, in WebKit. An ordinary night runs the Rust Forge alone |
+| `firefox` | A report: `browser.yml` against the Rust Forge with every renderer, in Firefox |
 | `links` | A report: lychee with `lychee.toml` over the docs, the READMEs, the changelog and the community files. A dead link turns the job red and never the run |
 
 The benchmarks of the Rust and the PHP Forge run by hand. Their READMEs have the commands, and Rust's has those that profile a case. A case added to one goes into the other under the same name. The thresholds of a comparison are in `rust/examples/demo/benches/panel/report.rs`.

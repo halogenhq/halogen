@@ -44,14 +44,14 @@ const reverb = {
     REVERB_SCHEME: 'http',
 };
 
-// WebKit's layout scenarios run in Playwright's Linux image, of the release installed here, which brings WebKit where
-// the host installs Chromium alone. CI runs the whole suite inside it. Elsewhere `run-server` serves the image from
-// Docker and WebKit's projects connect to it; it reaches the Forge on the host through that connection, and listens
-// 1000 ports above the Forge, so that runs on different ports don't share it.
-const inImage = !!process.env.CI;
+// WebKit's and Firefox's scenarios run in Playwright's Linux image, of the release installed here, where the host
+// installs Chromium alone. CI installs the browser that it runs. Elsewhere `run-server` serves the image from Docker and
+// their projects connect to it; it reaches the Forge on the host through that connection, and listens 1000 ports above
+// the Forge, so that runs on different ports don't share it.
+const installed = !!process.env.CI;
 const playwright = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
 const browserPort = port + 1000;
-const image = inImage
+const image = installed
     ? {}
     : {
           connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' },
@@ -60,8 +60,8 @@ const image = inImage
 // The scenarios that change the seed for good, which run after every other.
 const LAST = ['login-throttle.spec.ts', 'assistant-publish.spec.ts'];
 
-// The scenarios that hold the layout, the focus and the joined controls to the rules in WebKit too.
-const webkitLayout = ['reflow.spec.ts', 'focus-and-announcements.spec.ts', 'joined-controls.spec.ts'];
+// The scenarios that hold the layout to the rules in WebKit and Firefox too. WebKit's hold the focus besides.
+const LAYOUT = ['reflow.spec.ts', 'joined-controls.spec.ts'];
 
 // The database that `migrate:fresh --seed` empties for the run, on an engine the Forge serves: the Rust Forge's build
 // names its engine's feature, and the others serve all four. It comes from the environment, never from `.env`, so
@@ -153,10 +153,10 @@ export default defineConfig<RendererOptions>({
     use: { browserName: 'chromium', trace: 'retain-on-failure', renderer, baseURL },
     // The setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then every
     // scenario in Chromium, apart from the trace, which `trace.config.ts` runs on a seed of its own; then the scenarios
-    // of the pages that the server renders, on their own Forge; then the layout scenarios in the image's WebKit; and
-    // last the setup's teardown, the scenarios that change the seed for good: the login throttle's, which leaves the
-    // address over its limit, and the assistant's publish, which publishes the seed's ready posts. A selected project,
-    // as a shard's, runs the setup and its teardown with it.
+    // of the pages that the server renders, on their own Forge; then the layout scenarios in the image's WebKit and
+    // Firefox; and last the setup's teardown, the scenarios that change the seed for good: the login throttle's, which
+    // leaves the address over its limit, and the assistant's publish, which publishes the seed's ready posts. A selected
+    // project, as a shard's, runs the setup and its teardown with it.
     projects: [
         { name: `${renderer}-setup`, testMatch: 'staff.setup.ts', teardown: `${renderer}-teardown` },
         { name: `${renderer}-teardown`, testMatch: LAST, grepInvert: excluded },
@@ -180,15 +180,22 @@ export default defineConfig<RendererOptions>({
             : []),
         {
             name: `${renderer}-webkit`,
-            testMatch: webkitLayout,
+            testMatch: [...LAYOUT, 'focus-and-announcements.spec.ts'],
             dependencies: [`${renderer}-setup`],
             grepInvert: excluded,
             use: { browserName: 'webkit', ...image },
         },
+        {
+            name: `${renderer}-firefox`,
+            testMatch: LAYOUT,
+            dependencies: [`${renderer}-setup`],
+            grepInvert: excluded,
+            use: { browserName: 'firefox', ...image },
+        },
     ],
     webServer: [
         ...servers,
-        ...(inImage
+        ...(installed
             ? []
             : [
                   {

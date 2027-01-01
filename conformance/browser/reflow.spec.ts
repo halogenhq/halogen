@@ -32,6 +32,9 @@ const WIDTHS = [
     { touch: false, widths: [1024, 1280, 1440, 1920] },
 ];
 
+/** What a phone's or a tablet's context has. Playwright's Firefox takes the touch alone. */
+const byFinger = (browser: Browser) => ({ hasTouch: true, isMobile: browser.browserType().name() !== 'firefox' });
+
 /** The dashboard, whose address every page of the panel starts with. */
 const DASHBOARD = '/admin/forge';
 /** Every page of the panel, by who reads it. `{record}` is the first record that the page's list links to. */
@@ -408,8 +411,7 @@ for (const role of ['admin', 'editor'] as const) {
             for (const { touch, widths } of WIDTHS) {
                 const context = await browser.newContext({
                     viewport: { width: widths[0], height: 900 },
-                    isMobile: touch,
-                    hasTouch: touch,
+                    ...(touch && byFinger(browser)),
                     storageState: sessionFile(role),
                 });
                 const walker = await context.newPage();
@@ -489,7 +491,7 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
 });
 
 test("an issue's preheader in two languages holds a phone's width, one under the other", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 320, height: 844 }, ...byFinger(browser) });
     const page = await context.newPage();
     await signIn(page, 'admin');
     await page.goto('/admin/forge/issues/6/edit');
@@ -507,7 +509,7 @@ test("an issue's preheader in two languages holds a phone's width, one under the
 });
 
 test("the meetups' calendar holds a phone's width with its month and its views", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...byFinger(browser) });
     const page = await context.newPage();
     await signIn(page, 'admin');
     // A phone opens on the agenda, which has the days with a meetup alone.
@@ -528,7 +530,7 @@ test("the meetups' calendar holds a phone's width with its month and its views",
 test("a phone's tab row opens with the selected tab in view after the visit that its last tab starts", async ({
     browser,
 }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...byFinger(browser) });
     const page = await context.newPage();
     await signIn(page, 'admin');
     for (const [start, tab, end] of [
@@ -545,7 +547,7 @@ test("a phone's tab row opens with the selected tab in view after the visit that
 });
 
 test("a list's main action stays at the end of a phone's screen, and a record's actions fold into one menu", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...byFinger(browser) });
     const page = await context.newPage();
     await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
@@ -579,7 +581,7 @@ test("a phone's top bar names the page once its heading has scrolled away", asyn
 });
 
 test("a phone's top bar names the page above whole, and its controls and cards are easy to press", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...byFinger(browser) });
     const page = await context.newPage();
     await signIn(page, 'admin');
     // The width and height around each element's middle in which a press reaches it.
@@ -692,8 +694,7 @@ test("a chart's legend stays inside its card", async ({ page }) => {
 async function open(browser: Browser, width: number) {
     const context = await browser.newContext({
         viewport: { width, height: 900 },
-        isMobile: true,
-        hasTouch: true,
+        ...byFinger(browser),
         storageState: sessionFile('admin'),
     });
     const page = await context.newPage();
