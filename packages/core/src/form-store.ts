@@ -2,6 +2,7 @@ import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core'
 import { isCustomField, isRelatedRecord, type FormField } from './components';
 import type { FieldState } from './expr';
 import { validatesOnBlur } from './field-text';
+import { liveCurrency } from './form-around';
 import { inLocaleOf, isTranslatable, withLocaleValue } from './form-locales';
 import type { FieldConflict } from './form-merge';
 import { initialValue, isLocked, transformState, type FormValues } from './form-values';
@@ -180,8 +181,9 @@ export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getFiel
     return (name) => {
         const { fields, values, states, errors, patches, suggestions, locale } = getSnapshot();
         const last = shown.get(name);
-        const state = states.get(name) ?? settled;
         const component = fields.find((candidate) => candidate.name === name);
+        const currency = component && liveCurrency(getSnapshot(), component);
+        const state = { ...(states.get(name) ?? settled), ...(currency && { currency }) };
         const translated = locale !== null && component !== undefined && isTranslatable(component);
         const field: FieldSnapshot = {
             value: translated ? localeValue(component, values[name], locale) : values[name],
@@ -236,7 +238,7 @@ function localeValue(field: FormField, value: FormDataConvertible | undefined, l
 }
 
 function sameState(a: FieldState, b: FieldState) {
-    return a.hidden === b.hidden && a.required === b.required && a.disabled === b.disabled;
+    return a.hidden === b.hidden && a.required === b.required && a.disabled === b.disabled && a.currency === b.currency;
 }
 
 export function changeField(store: FormStore, { name, live }: FormField, value: FormDataConvertible) {

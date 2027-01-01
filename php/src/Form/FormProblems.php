@@ -218,7 +218,11 @@ final readonly class FormProblems
         foreach (array_filter($form->fields, DeclarationCheck::isNamed(...)) as $field) {
             $base = $field->base();
             $conditions = array_filter([$base->visibleWhen, $base->hiddenWhen, $base->disabledWhen, $base->requiredWhen], fn (mixed $condition): bool => $condition instanceof Expr);
-            $names = array_merge($field instanceof Select ? $field->parentsOfOptions() : [], ...array_map(Condition::fields(...), array_values($conditions)));
+            $currency = $field instanceof TextInput ? $field->currencyField() : null;
+            if ($currency !== null && ! str_starts_with($currency, FieldValue::OUTER) && ! array_any($form->fields, fn (Field $other): bool => DeclarationCheck::isNamed($other) && $other->name() === $currency)) {
+                $this->check->problems[] = "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}] takes the currency of its amount from [{$currency}], which no field of the form writes. Add one of that column, or read one of the form around an item with outerField().";
+            }
+            $names = array_merge($field instanceof Select ? $field->parentsOfOptions() : [], $currency === null ? [] : [$currency], ...array_map(Condition::fields(...), array_values($conditions)));
             foreach (array_unique($names) as $name) {
                 $outer = (string) preg_replace('~^(\.\./)+~', '', $name);
                 $forms = intdiv(strlen($name) - strlen($outer), strlen(FieldValue::OUTER));

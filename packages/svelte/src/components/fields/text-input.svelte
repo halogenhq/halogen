@@ -4,6 +4,7 @@
         amountInputMode,
         amountOf,
         currencyAffix,
+        isNumberInput,
         numberInputText,
         readNumber,
         stepOf,
@@ -38,7 +39,7 @@
     const locale = useFormattingLocale();
     const money = $derived(component.mask && 'money' in component.mask ? component.mask.money : undefined);
     const shape = $derived(component.mask && 'pattern' in component.mask ? component.mask.pattern : undefined);
-    const isNumber = $derived(component.type === 'number' || !!component.currency);
+    const isNumber = $derived(isNumberInput(component));
     // A number in the page's locale is a spinbutton on a text input, as WAI-ARIA's pattern has it; a money mask's fixed
     // separators keep a plain text box.
     const spins = $derived(isNumber && !money);
@@ -54,7 +55,11 @@
     );
 
     const show = (written: FormDataConvertible) => numberInputText(written, locale.current, component);
-    const number = useTypedText(() => value, show);
+    const number = useTypedText(
+        () => value,
+        show,
+        () => component.currency,
+    );
     const text = $derived(value == null ? '' : String(amountOf(value, component)));
     const shown = $derived(isNumber ? number.current : isPassword ? (typeof value === 'string' ? value : '') : text);
 

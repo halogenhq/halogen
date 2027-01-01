@@ -8502,6 +8502,13 @@ export type TextInput = FieldBase & {
      */
     currency?: string;
     /**
+     * The name of the field whose value is the currency of the amount, an ISO 4217 code. An item's
+     * input names a field of the form around it with a `../` for each form out, as a condition does.
+     * The input follows the field as the user changes it, and takes `currency` while the field has
+     * no value. The amount itself stays as it is.
+     */
+    currencyFrom?: string;
+    /**
      * Values that the browser suggests as the user types, from which they may still differ.
      */
     datalist?: string[];

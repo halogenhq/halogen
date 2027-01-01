@@ -1,74 +1,117 @@
 {
-    "description": "TextInput::money: an amount of money in the page's formatting locale, and TextInput::minor_units: one that its column keeps in minor units.",
-    "cases": [
+  "description": "TextInput::money: an amount of money in the page's formatting locale, and TextInput::minor_units: one that its column keeps in minor units, and TextInput::money_from: one whose currency another field holds.",
+  "cases": [
+    {
+      "name": "an amount of money, read and grouped in the page's formatting locale beside its currency's symbol",
+      "operation": "edit",
+      "form": {
+        "columns": {
+          "default": 1,
+          "md": 2
+        },
+        "components": [
+          {
+            "component": "TextInput",
+            "inputMode": "decimal",
+            "name": "fee",
+            "label": "Fee",
+            "required": false,
+            "type": "number",
+            "currency": "USD",
+            "nullable": true
+          }
+        ]
+      },
+      "record": {
+        "fee": 1250.5
+      },
+      "expect": [
         {
-            "name": "an amount of money, read and grouped in the page's formatting locale beside its currency's symbol",
-            "operation": "edit",
-            "form": {
-                "columns": {
-                    "default": 1,
-                    "md": 2
-                },
-                "components": [
-                    {
-                        "component": "TextInput",
-                        "inputMode": "decimal",
-                        "name": "fee",
-                        "label": "Fee",
-                        "required": false,
-                        "type": "number",
-                        "currency": "USD",
-                        "nullable": true
-                    }
-                ]
-            },
-            "record": {
-                "fee": 1250.5
-            },
-            "expect": [
-                {
-                    "role": "spinbutton",
-                    "name": "Fee"
-                },
-                {
-                    "text": "$"
-                }
-            ]
+          "role": "spinbutton",
+          "name": "Fee"
         },
         {
-            "name": "an amount in a column of whole minor units, shown and read as the amount itself",
-            "operation": "edit",
-            "form": {
-                "columns": {
-                    "default": 1,
-                    "md": 2
-                },
-                "components": [
-                    {
-                        "component": "TextInput",
-                        "inputMode": "numeric",
-                        "name": "reading_time",
-                        "label": "Deposit",
-                        "required": false,
-                        "type": "number",
-                        "currency": "KWD",
-                        "minorUnits": true,
-                        "nullable": true
-                    }
-                ]
-            },
-            "record": {
-                "reading_time": 1999
-            },
-            "expect": [
-                {
-                    "role": "spinbutton",
-                    "name": "Deposit"
-                },
-                {
-                    "text": "KWD"
-                }
-            ]
+          "text": "$"
         }
-    ]
+      ]
+    },
+    {
+      "name": "an amount in a column of whole minor units, shown and read as the amount itself",
+      "operation": "edit",
+      "form": {
+        "columns": {
+          "default": 1,
+          "md": 2
+        },
+        "components": [
+          {
+            "component": "TextInput",
+            "inputMode": "numeric",
+            "name": "reading_time",
+            "label": "Deposit",
+            "required": false,
+            "type": "number",
+            "currency": "KWD",
+            "minorUnits": true,
+            "nullable": true
+          }
+        ]
+      },
+      "record": {
+        "reading_time": 1999
+      },
+      "expect": [
+        {
+          "role": "spinbutton",
+          "name": "Deposit"
+        },
+        {
+          "text": "KWD"
+        }
+      ]
+    },
+    {
+      "name": "an amount in the currency that another field holds, over the one that the input starts with",
+      "operation": "edit",
+      "form": {
+        "columns": {
+          "default": 1,
+          "md": 2
+        },
+        "components": [
+          {
+            "component": "TextInput",
+            "name": "slug",
+            "label": "Currency",
+            "required": false
+          },
+          {
+            "component": "TextInput",
+            "inputMode": "numeric",
+            "name": "reading_time",
+            "label": "Deposit",
+            "required": false,
+            "type": "number",
+            "currency": "USD",
+            "currencyFrom": "slug",
+            "minorUnits": true,
+            "nullable": true
+          }
+        ]
+      },
+      "record": {
+        "slug": "JPY",
+        "reading_time": 1999
+      },
+      "expect": [
+        {
+          "role": "spinbutton",
+          "name": "Deposit"
+        },
+        {
+          "text": "¥"
+        }
+      ]
+    }
+  ]
 }

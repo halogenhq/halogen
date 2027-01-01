@@ -275,6 +275,26 @@ export function runForms({ mount }: FormsOptions): void {
             });
         });
 
+        it('shows an amount in the currency that another field holds, as the user changes it', async () => {
+            const fields = [
+                text('currency', 'Currency'),
+                text('total', 'Total', { type: 'number', currency: 'USD', currencyFrom: 'currency', minorUnits: true }),
+            ];
+            await form.show(fields, { record: { currency: 'EUR', total: 1999 } });
+            const total = await labelled('Total');
+            expect(total.value).toBe('19.99');
+            await find({ text: '€' });
+            await type(await labelled('Currency'), 'JPY');
+            await find({ text: '¥' });
+            expect((await labelled('Total')).value).toBe('1,999');
+            await type(await labelled('Currency'), '');
+            await find({ text: '$' });
+            expect((await labelled('Total')).value).toBe('19.99');
+            await form.clear();
+            await form.show(fields, { page: 'view', record: { currency: 'KWD', total: 1999 } });
+            expect(said(await get('group', 'Total'))).toMatch(/KWD\s?1\.999/);
+        });
+
         describe('says about a field', () => {
             it('that it is required, for sight and for screen readers alike, unless it opts out', async () => {
                 await form.show([text('title', 'Title', { required: true })]);

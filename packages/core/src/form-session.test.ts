@@ -395,6 +395,44 @@ describe('what an item reads of the forms around it', () => {
     });
 });
 
+describe('an amount whose currency another field holds', () => {
+    const currencyOf = (session: ReturnType<typeof createFormSession>, name: string) =>
+        session.getField(name).state.currency;
+    const total = text('total', { type: 'number', currency: 'USD', currencyFrom: 'currency' });
+
+    it('follows the field, and has none while that holds no code', () => {
+        const { session } = open({
+            components: [text('currency'), total],
+            operation: 'edit',
+            record: { currency: 'EUR', total: 1999 },
+        });
+        expect(currencyOf(session, 'total')).toBe('EUR');
+        expect(currencyOf(session, 'currency')).toBeUndefined();
+        session.setValue('currency', 'jpy');
+        expect(currencyOf(session, 'total')).toBe('JPY');
+        expect(session.getField('total').value).toBe(1999);
+        const field = session.getField('total');
+        session.setValue('currency', 'JPY');
+        expect(session.getField('total')).toBe(field);
+        session.setValue('currency', '');
+        expect(currencyOf(session, 'total')).toBeUndefined();
+    });
+
+    it('reads a field of the form around an item', () => {
+        const price = text('price', { type: 'number', currencyFrom: '../currency' });
+        const lines = { component: 'Repeater', name: 'lines', label: 'Lines', required: false, children: [price] };
+        const { session } = open({
+            components: [text('currency'), lines as unknown as Component],
+            operation: 'edit',
+            record: { currency: 'EUR', lines: [{ price: 5 }] },
+        });
+        const line = session.item('lines', 0);
+        expect(line.getField('price').state.currency).toBe('EUR');
+        session.setValue('currency', 'JPY');
+        expect(line.getField('price').state.currency).toBe('JPY');
+    });
+});
+
 describe('an entry with HTML', () => {
     const entry = (props: object = {}) =>
         ({ component: 'TextEntry', name: 'bio', label: 'Bio', ...props }) as Component;

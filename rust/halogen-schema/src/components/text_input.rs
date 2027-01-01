@@ -33,6 +33,11 @@ pub struct TextInput {
     /// groups the amount in the page's formatting locale, with the currency's decimal places, shows
     /// the currency's symbol where the locale writes it, and keeps a JSON number.
     pub currency: Option<String>,
+    /// The name of the field whose value is the currency of the amount, an ISO 4217 code. An item's
+    /// input names a field of the form around it with a `../` for each form out, as a condition does.
+    /// The input follows the field as the user changes it, and takes `currency` while the field has
+    /// no value. The amount itself stays as it is.
+    pub currency_from: Option<String>,
     /// Whether the value counts the minor unit of its `currency`, as an amount stored in cents. The
     /// input shows and reads the amount itself, with the digits that ISO 4217 gives that currency, so
     /// `1999` is 19.99 for `USD`, 1,999 for `JPY` and 1.999 for `KWD`, and rounds what is typed to a

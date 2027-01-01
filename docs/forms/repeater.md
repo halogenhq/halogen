@@ -297,7 +297,7 @@ These buttons work in the browser, so they may copy a value or fill in a field. 
 
 ## Reading the form around an item
 
-An item may follow a field outside the list. For example, each address may ask for a postal code only when the customer lives in the United States. A [condition](conditional-fields.md#reading-the-form-around-an-item) reads such a field, and so may the [options of a select](select.md#depending-on-the-form-around-an-item).
+An item may follow a field outside the list. For example, each address may ask for a postal code only when the customer lives in the United States. A [condition](conditional-fields.md#reading-the-form-around-an-item) reads such a field, and so may the [options of a select](select.md#depending-on-the-form-around-an-item) and the [currency of an amount](text-input.md#taking-the-currency-from-another-field).
 
 ## What an item may hold
 

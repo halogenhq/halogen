@@ -179,6 +179,17 @@ it('compares two numbers', function (string $rule, int $other, ?string $message)
     ['lt', 10, null],
 ]);
 
+it('takes the currency of an amount from another field', function () use ($booking) {
+    $amount = fn (): TextInput => TextInput::make($booking->reserved)->money('USD')->moneyFrom($booking->code)->minorUnits();
+    $fields = [TextInput::make($booking->code), $amount()->minValue(0)];
+
+    expect(errorsOf($fields, ['code' => 'JPY', 'reserved' => -1]))->toBe(['reserved' => ['The reserved field must be at least 0.']])
+        ->and($fields[1]->toSchema()->currencyFrom)->toBe('code')
+        ->and($fields[1]->valueDescription())->toBe('An amount in the smallest unit of the currency in `code`: 1999 is 19.99 USD.')
+        ->and($fields[1]->problems())->toBe([])
+        ->and($amount()->minValue(1000)->problems())->toBe(['bounds an amount in minor units whose currency another field holds, and 1000 is 10.00 in US dollars and 1,000 in yen. Keep a bound of zero alone, and check any other in a rule.']);
+});
+
 it('says the bounds of an amount in minor units as amounts', function (int|float $reserved, int $capacity, array $messages) use ($booking) {
     $fields = [
         TextInput::make($booking->reserved)->minorUnits()->money('USD')->minValue(1000)->maxValue(500000)->multipleOf(5)->gt($booking->capacity)

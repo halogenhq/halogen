@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -65,6 +66,7 @@ type TextInput struct {
 	datalist        []string
 	mask            *schema.Mask
 	currency        string
+	currencyFrom    any
 	minorUnits      bool
 	minValue        *float64
 	maxValue        *float64
@@ -232,6 +234,23 @@ func (t *TextInput) Money(currency string) *TextInput {
 	return t.Numeric()
 }
 
+// MoneyFrom takes an amount in the currency that field holds, a pointer to a
+// field of text with an ISO 4217 code, which the input follows as the user
+// changes it. The amount itself stays as it is:
+//
+//	form.NewCurrencySelect(&i.Currency),
+//	form.NewTextInput(&i.Total).MoneyFrom(&i.Currency)
+//
+// While the field has no value, the amount is in the currency of Money, or a
+// plain number without one. In the items of a repeater or a builder, field
+// may be one of the form around them too. The panel fails to boot when the
+// form has no such field.
+func (t *TextInput) MoneyFrom[V ~string | *string](field *V) *TextInput {
+	t.currencyFrom = field
+
+	return t.Numeric()
+}
+
 // MinorUnits edits the amount of a column that counts the minor unit of
 // Money's currency, as one stored in cents: the input shows 1999 as 19.99 in
 // US dollars, as 1,999 in yen and as 1.999 in Kuwaiti dinars, and submits what
@@ -239,7 +258,9 @@ func (t *TextInput) Money(currency string) *TextInput {
 // MaxValue, Step and Default count the minor unit too, and a message says a
 // bound as the amount: MinValue(1000) asks for at least 10.00 USD. The arrows
 // step by one of the currency, unless Step sets another interval. The panel
-// fails to boot when the input has no currency.
+// fails to boot when the input has no currency. Where MoneyFrom takes it from
+// a field, name the one to start with too, and keep a bound of zero alone,
+// since any other is another amount in each currency.
 func (t *TextInput) MinorUnits() *TextInput {
 	t.minorUnits = true
 
@@ -358,7 +379,20 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	}
 	own = append(own, t.checks...)
 	resolved, err := t.resolve(probe, own...)
-	if t.minorUnits {
+	currencyFrom := ""
+	if t.currencyFrom != nil {
+		column, problem := probe.ResolveRead(t.currencyFrom)
+		if problem != nil {
+			err = errors.Join(err, fmt.Errorf("the currency of the %s field: %w", resolved.field.Column, problem))
+		}
+		currencyFrom, resolved.input.CurrencyFrom = column.Column, column.Column
+	}
+	switch {
+	case t.minorUnits && currencyFrom != "":
+		if amount, ok := codes.Amount("1999", t.currency); ok {
+			resolved.input.Describes = "An amount in the smallest unit of the currency in `" + strings.ReplaceAll(currencyFrom, bind.Outer, "") + "`: 1999 is " + amount + "."
+		}
+	case t.minorUnits:
 		for i, inner := range resolved.input.Rules {
 			if check, ok := inner.(rule.Check); ok {
 				resolved.input.Rules[i] = amountRule{Check: check, currency: t.currency}
@@ -401,7 +435,7 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	if t.minorUnits {
 		input.MinorUnits = new(true)
 	}
-	for value, text := range map[**string]string{&input.Prefix: t.prefix, &input.Suffix: t.suffix, &input.Currency: t.currency} {
+	for value, text := range map[**string]string{&input.Prefix: t.prefix, &input.Suffix: t.suffix, &input.Currency: t.currency, &input.CurrencyFrom: currencyFrom} {
 		if text != "" {
 			*value = new(text)
 		}
@@ -440,6 +474,8 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is a number, which %s can't check: use a text column", column.Column, strings.Join(t.textOnly, " and "))
 	case t.minorUnits && t.currency == "":
 		return fmt.Errorf("the %s field has MinorUnits without a currency, whose digits the amount needs: call Money too", column.Column)
+	case t.minorUnits && t.currencyFrom != nil && t.hasBoundOfACurrency():
+		return fmt.Errorf("the %s field bounds an amount in minor units whose currency another field holds, and 1000 is 10.00 in US dollars and 1,000 in yen: keep a bound of zero alone, and check any other in a rule", column.Column)
 	case t.revealable && !t.password && !isSecret(column.Type):
 		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
 	case t.currentPassword && !t.password && !isSecret(column.Type):
@@ -449,6 +485,25 @@ func (t *TextInput) check(column bind.Field) error {
 	}
 
 	return nil
+}
+
+// A bound other than zero is another amount in each currency.
+func (t *TextInput) hasBoundOfACurrency() bool {
+	return optional.Value(t.minValue) != 0 || optional.Value(t.maxValue) != 0 || len(t.numbersOnly) > 0
+}
+
+// A field that isn't in the form has no value to follow.
+func currencyProblems(inputs []bind.Input, what string) []error {
+	var problems []error
+	for _, input := range inputs {
+		from := input.CurrencyFrom
+		if from == "" || strings.HasPrefix(from, bind.Outer) || slices.ContainsFunc(inputs, func(other bind.Input) bool { return other.Field.Column == from }) {
+			continue
+		}
+		problems = append(problems, fmt.Errorf("the %s field takes the currency of its amount from %s, which no field of %s writes", input.Field.Column, from, what))
+	}
+
+	return problems
 }
 
 // amountRule says the bound of an amount in minor units as the amount that

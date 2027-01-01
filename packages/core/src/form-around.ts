@@ -1,4 +1,4 @@
-import { isBuiltin, isRelated } from './components';
+import { isBuiltin, isRelated, type FormField } from './components';
 import { fieldsRead, type Conditions } from './expr';
 import { inLocaleOf, isTranslatable } from './form-locales';
 import type { FormSnapshot } from './form-store';
@@ -47,4 +47,13 @@ export function optionParent(
 ): { value: FormValues[string] | undefined; label: string | undefined } {
     if (form.around && name.startsWith(OUTER)) return optionParent(form.around, name.slice(OUTER.length));
     return { value: form.values[name], label: form.fields.find((field) => field.name === name)?.label };
+}
+
+// The currency of an amount whose field takes it from another, in a form around it too. A text that no currency's code
+// has the shape of is none.
+/** @internal */
+export function liveCurrency(form: FormSnapshot, field: FormField): string | undefined {
+    if (!isBuiltin(field) || field.component !== 'TextInput' || !field.currencyFrom) return undefined;
+    const { value } = optionParent(form, field.currencyFrom);
+    return typeof value === 'string' && /^[a-z]{3}$/i.test(value) ? value.toUpperCase() : undefined;
 }

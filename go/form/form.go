@@ -165,6 +165,7 @@ func (f *Form) bindForm(probe *bind.Probe) (bind.Form, error) {
 			strings.Join(cycle, ", "), strings.Join(cycle, " → "), cycle[0]))
 	}
 	problems = append(problems, namesProblems(inputs, "the form")...)
+	problems = append(problems, currencyProblems(inputs, "the form")...)
 	for i, input := range inputs {
 		for _, other := range inputs[:i] {
 			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {

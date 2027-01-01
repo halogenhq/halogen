@@ -65,6 +65,9 @@ final class TextInput extends Field
 
     private ?string $currency = null;
 
+    /** @var Column<Model|Input, string|null>|FieldValue|null */
+    private Column|FieldValue|null $currencyFrom = null;
+
     private bool $isInMinorUnits = false;
 
     private ?string $mask = null;
@@ -140,10 +143,32 @@ final class TextInput extends Field
     }
 
     /**
+     * Takes an amount in the currency that another field of the form holds, as an ISO 4217 code, which the input follows
+     * as the user changes it. The amount itself stays as it is. While the field has no value, the amount is in the
+     * currency of `money()`, or a plain number without one. An item's input takes `outerField()` too, for a field of the
+     * form around it.
+     *
+     * @param  Column<Model|Input, string|null>|FieldValue  $field
+     */
+    public function moneyFrom(Column|FieldValue $field): self
+    {
+        $this->currencyFrom = $field;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function currencyField(): ?string
+    {
+        return $this->currencyFrom?->name();
+    }
+
+    /**
      * Edits the amount of a column that counts the minor unit of the currency, as one that it keeps in cents: the input
      * shows 1999 as 19.99 in US dollars, as 1,999 in yen and as 1.999 in Kuwaiti dinars, and submits what the user types
      * as the column counts it, rounded to a whole unit. The bounds, the step and the default count the minor unit too.
-     * The arrows step by one of the currency, unless `step()` says otherwise.
+     * The arrows step by one of the currency, unless `step()` says otherwise. Beside `moneyFrom()`, keep a bound of zero
+     * alone, since any other is another amount in each currency.
      */
     public function minorUnits(): self
     {
@@ -369,6 +394,7 @@ final class TextInput extends Field
             autocomplete: $this->autocomplete ?? Absent::Property,
             copyable: $this->isCopyable ?: Absent::Property,
             currency: $this->currency ?? Absent::Property,
+            currencyFrom: $this->currencyField() ?? Absent::Property,
             datalist: $this->datalist ?: Absent::Property,
             inputMode: $this->mode() ?? Absent::Property,
             mask: match (true) {
@@ -442,8 +468,11 @@ final class TextInput extends Field
     /** @internal */
     public function valueDescription(): ?string
     {
+        $from = $this->currencyField();
+        $unit = $from === null ? $this->currency : 'the currency in `'.str_replace(FieldValue::OUTER, '', $from).'`';
+
         return $this->isInMinorUnits
-            ? "An amount in the smallest unit of {$this->currency}: 1999 is ".Codes::amount('1999', (string) $this->currency).'.'
+            ? "An amount in the smallest unit of {$unit}: 1999 is ".Codes::amount('1999', (string) $this->currency).'.'
             : null;
     }
 
@@ -487,6 +516,8 @@ final class TextInput extends Field
             'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),
             "has the currency [{$this->currency}], which isn't an ISO 4217 code." => $this->currency !== null && ! Codes::isCurrency($this->currency),
             'has minorUnits() without a currency, whose digits the amount needs: call `money()` too.' => $this->isInMinorUnits && $this->currency === null,
+            'bounds an amount in minor units whose currency another field holds, and 1000 is 10.00 in US dollars and 1,000 in yen. Keep a bound of zero alone, and check any other in a rule.' => $this->isInMinorUnits && $this->currencyFrom !== null
+                && ((float) $this->minValue !== 0.0 || (float) $this->maxValue !== 0.0 || $this->multipleOf !== null || $this->compared !== []),
             'reveals a password that it doesn\'t mask: call `password()` too.' => $this->isRevealable && ! $this->isPassword,
             "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword && ! $this->isCurrentPassword && ! $this->isInput()
                 && ! Str::startsWith((string) $this->cast(), ['hashed', 'encrypted']),
@@ -512,7 +543,7 @@ final class TextInput extends Field
     protected function refusal(RuleKind $kind, array $replace = [], string $form = ''): string
     {
         $isBound = in_array($kind, [RuleKind::Min, RuleKind::Max, RuleKind::MultipleOf, RuleKind::Gt, RuleKind::Gte, RuleKind::Lt, RuleKind::Lte], true);
-        foreach ($this->isInMinorUnits && $isBound ? array_intersect_key($replace, ['min' => 0, 'max' => 0, 'value' => 0]) : [] as $name => $bound) {
+        foreach ($this->isInMinorUnits && $this->currencyFrom === null && $isBound ? array_intersect_key($replace, ['min' => 0, 'max' => 0, 'value' => 0]) : [] as $name => $bound) {
             $replace[$name] = Codes::amount((string) $bound, (string) $this->currency) ?? $bound;
         }
 
@@ -533,7 +564,7 @@ final class TextInput extends Field
     private function mode(): ?InputMode
     {
         return $this->inputMode ?? match (true) {
-            $this->kind() !== ValueKind::Number => $this->currency === null ? null : InputMode::Decimal,
+            $this->kind() !== ValueKind::Number => $this->currency === null && $this->currencyFrom === null ? null : InputMode::Decimal,
             Str::startsWith((string) $this->cast(), 'int') => InputMode::Numeric,
             default => InputMode::Decimal,
         };

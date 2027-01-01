@@ -495,6 +495,30 @@ pub mod minor_units {
     }
 }
 
+pub mod money_from {
+    use halogen::form::{Form, Select, TextInput};
+
+    #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
+    pub struct Refund {
+        amount: i64,
+        currency: String,
+    }
+
+    pub fn form(form: Form<Refund>) -> Form<Refund> {
+        form.components((
+            //#region forms/text-input/money-from
+            Select::currency(Refund::currency)
+                .only(["EUR", "JPY", "USD"])
+                .required(),
+            TextInput::new(Refund::amount)
+                .money("USD")
+                .money_from(Refund::currency)
+                .minor_units(),
+            //#endregion forms/text-input/money-from
+        ))
+    }
+}
+
 pub mod datalist {
     use halogen::form::{Form, TextInput};
 

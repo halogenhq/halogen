@@ -1,0 +1,3 @@
+kind: Added
+body: An amount follows the currency that another field of the form holds with `money_from` (`MoneyFrom` in Go, `moneyFrom` in PHP), also from the form around an item.
+time: 2027-01-01T18:30:00+07:00

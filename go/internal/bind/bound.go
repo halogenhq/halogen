@@ -217,6 +217,9 @@ type Input struct {
 	Related reflect.Type
 	// Codes are the codes of a standard that the field chooses from, or nil.
 	Codes *codes.Options
+	// CurrencyFrom is the field that holds the currency of the amount, whose
+	// name starts with Outer where a form around the item has it.
+	CurrencyFrom string
 	// Describes says what the value is, for a program that fills in the field,
 	// where its type doesn't, or is empty.
 	Describes string

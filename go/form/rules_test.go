@@ -376,6 +376,42 @@ func TestTheBoundsOfAnAmountInMinorUnitsReadAsAmounts(t *testing.T) {
 	}
 }
 
+func TestAnAmountTakesItsCurrencyFromAnotherField(t *testing.T) {
+	build := func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Title),
+			form.NewTextInput(&s.Words).Money("USD").MoneyFrom(&s.Title).MinorUnits().MinValue(0),
+		)
+	}
+	want := map[string][]string{"words": {"The words field must be at least 0."}}
+	if got := errorsOf(t, build, `{"title": "JPY", "words": -1}`); !equalErrors(got, want) {
+		t.Errorf("a negative amount answers %v, not %v", got, want)
+	}
+	bound, err := bindForm(t, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := component(t, bound, 1)["currencyFrom"]; got != "title" {
+		t.Errorf("the input reads its currency from %v", got)
+	}
+	if got := bound.Inputs[1].Describes; got != "An amount in the smallest unit of the currency in `title`: 1999 is 19.99 USD." {
+		t.Errorf("a program reads %q", got)
+	}
+
+	for problem, build := range map[string]func(s *story) *form.Form{
+		"the words field takes the currency of its amount from title, which no field of the form writes": func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Words).MoneyFrom(&s.Title))
+		},
+		"keep a bound of zero alone": func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Title), form.NewTextInput(&s.Words).Money("USD").MoneyFrom(&s.Title).MinorUnits().MinValue(1000))
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), problem) {
+			t.Errorf("the panel boots with %v, not %q", err, problem)
+		}
+	}
+}
+
 func TestARichEditorLimitsItsTextAndNotItsMarkup(t *testing.T) {
 	build := func(s *story) *form.Form {
 		return form.New(form.NewRichEditor(&s.Title).MinLength(3).MaxLength(5))

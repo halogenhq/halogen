@@ -124,8 +124,9 @@ export function valueText(field: Component | FormField | undefined, value: unkno
     }
 }
 
-function amountText({ currency, minorUnits }: TextInput, value: unknown, locale: string) {
-    return currency ? (formatNumber(value, { currency, minorUnits, locale }) ?? undefined) : undefined;
+// Out of the form, nothing says which currency a field beside it holds.
+function amountText({ currency, currencyFrom, minorUnits }: TextInput, value: unknown, locale: string) {
+    return currency && !currencyFrom ? (formatNumber(value, { currency, minorUnits, locale }) ?? undefined) : undefined;
 }
 
 function dateText(

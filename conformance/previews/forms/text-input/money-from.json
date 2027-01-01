@@ -1,0 +1,40 @@
+{
+  "form": {
+    "columns": {
+      "default": 1,
+      "md": 2
+    },
+    "components": [
+      {
+        "component": "Select",
+        "name": "currency",
+        "label": "Currency",
+        "required": true,
+        "optionsSource": {
+          "kind": "currency",
+          "codes": ["EUR", "JPY", "USD"]
+        }
+      },
+      {
+        "component": "TextInput",
+        "name": "amount",
+        "label": "Amount",
+        "required": true,
+        "type": "number",
+        "inputMode": "numeric",
+        "currency": "USD",
+        "currencyFrom": "currency",
+        "minorUnits": true
+      }
+    ]
+  },
+  "operation": "edit",
+  "record": {
+    "currency": "JPY",
+    "amount": 1999
+  },
+  "props": {
+    "optionLabels": {}
+  },
+  "options": {}
+}

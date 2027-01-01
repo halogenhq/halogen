@@ -93,6 +93,22 @@ func RefundFields(r *Refund) []form.Component {
 
 //#endregion forms/text-input/minor-units
 
+//#region forms/text-input/money-from
+
+type Repayment struct {
+	Amount   int64  `json:"amount"`
+	Currency string `json:"currency"`
+}
+
+func RepaymentFields(r *Repayment) []form.Component {
+	return []form.Component{
+		form.NewCurrencySelect(&r.Currency).Only("EUR", "JPY", "USD").Required(),
+		form.NewTextInput(&r.Amount).Money("USD").MoneyFrom(&r.Currency).MinorUnits(),
+	}
+}
+
+//#endregion forms/text-input/money-from
+
 //#region forms/text-input/32
 
 // SlugForm fills the product's slug from its name until the user edits it.

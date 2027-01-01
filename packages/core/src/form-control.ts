@@ -60,8 +60,13 @@ export function isControlDisabled(
 }
 
 // `required` when `requiredOn` names the page or `requiredWhen` holds. A View page takes no input, so it requires no field
-// and no column of a repeater's table.
-export function onPage<C extends FormField>(component: C, operation: Operation, requiredWhen: boolean): C {
+// and no column of a repeater's table. An amount takes the currency that its field holds.
+export function onPage<C extends FormField>(
+    given: C,
+    operation: Operation,
+    state: Pick<FieldState, 'required' | 'currency'>,
+): C {
+    const component = state.currency ? { ...given, currency: state.currency, currencyFrom: undefined } : given;
     if (operation === 'view') {
         const table = 'table' in component && Array.isArray(component.table) && component.table;
         if (table && table.some(({ required }) => required)) {
@@ -69,7 +74,7 @@ export function onPage<C extends FormField>(component: C, operation: Operation, 
         }
         return component.required ? { ...component, required: false } : component;
     }
-    const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
+    const required = component.required || (component.requiredOn ?? []).includes(operation) || state.required;
     return required === component.required ? component : { ...component, required };
 }
 
