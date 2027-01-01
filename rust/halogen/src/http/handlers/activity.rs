@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
 use laravel::url;
-use serde_json::{Value, json};
+use laravel::validation::InvalidInput;
+use serde_json::{Map, Value, json};
 
 use super::exports::{START_LIMIT, STREAM_LIFETIME_MINUTES};
 use super::filter_options::asked_options;
@@ -140,7 +141,9 @@ pub(crate) async fn store_export<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     exported(&panel, &user).await?;
     request.load_input().await?;
-    let sent: ActivityExport = request.parse()?;
+    let input: Map<String, Value> = request.parse()?;
+    let sent: ActivityExport = serde_json::from_value(Value::Object(input))
+        .map_err(|_| InvalidInput::new().with("format", panel.trans("exports.format.unknown", &[])))?;
     throttle(&panel, &format!("halogen.exports:{}", owner(&user)), START_LIMIT).await?;
     sent.columns(&panel)?;
     // The link has all that the dialog sent, so the log is read for whoever opens it.
@@ -154,7 +157,6 @@ pub(crate) async fn store_export<U: PanelUser, I: PanelId>(
 
 pub(crate) mod exports {
     use laravel::prelude::*;
-    use serde::Deserialize;
 
     use super::{asked, exported, source};
     use crate::activity_log::export::{self, ActivityExport};
@@ -162,7 +164,7 @@ pub(crate) mod exports {
     use crate::events::{ExportDownloaded, dispatch_security};
     use crate::{Panel, PanelId, PanelUser};
 
-    #[derive(Deserialize)]
+    #[laravel::query]
     pub(crate) struct Link {
         export: String,
     }
