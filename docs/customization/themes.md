@@ -145,10 +145,12 @@ To change a single part of the panel, select its `data-halogen-*` attribute. The
     border-color: var(--primary);
 }
 
-[data-halogen-density='compact'] {
+[data-halogen-layout][data-halogen-density='compact'] {
     --radius: 0.375rem;
 }
 ```
+
+Keep both attributes in the second rule. A table has a density of its own, which is compact by default, so `data-halogen-density` alone also selects the tables of a comfortable panel. On the login page and the other pages for guests, `data-halogen-auth-page` takes the place of `data-halogen-layout`.
 
 These attributes are called [CSS hooks](design-tokens.md#css-hooks), and they keep their names between releases. Halogen's class names and the structure of its HTML may change in any release, so don't select them.
 

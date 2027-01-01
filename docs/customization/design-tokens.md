@@ -191,11 +191,11 @@ The [density of the panel](../panels/appearance.md#changing-the-spacing) sets it
 | Comfortable | `0.25rem` | 2rem high |
 | Compact | `0.21875rem` | 1.75rem high |
 
-To change the value for one density only, select its attribute:
+To change the value of a compact panel only, select the attribute on its layout:
 
 ```css {title="public/brand/theme.css"}
 @media (pointer: fine) {
-    [data-halogen-density='compact'] {
+    [data-halogen-layout][data-halogen-density='compact'] {
         --spacing: 0.2rem;
     }
 }
@@ -208,6 +208,8 @@ You may also give one area of a page its own density, by adding the attribute to
 ```html
 <div data-halogen-density="comfortable">…</div>
 ```
+
+A table has the attribute too, with [a density of its own](../tables/layout.md#styling-the-rows), which is compact by default. To change the rows of every compact table as well, select `[data-halogen-density='compact']` alone. On the pages for guests, such as the login page, the attribute is beside `data-halogen-auth-page`.
 
 ### Fields on a phone
 
