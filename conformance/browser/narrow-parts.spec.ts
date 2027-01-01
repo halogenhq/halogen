@@ -5,7 +5,7 @@
 // chart, no environment and no buttons of its own in those places, so the page's props bring them.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, hold, records, staff, test, withPage } from './support';
+import { changeProps, expect, hold, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -13,32 +13,6 @@ test.use({ storageState: staff('admin') });
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 const PHONE = { width: 390, height: 844 };
-
-type Props = Record<string, unknown>;
-
-/** Changes the props of each page and partial reload that the panel answers. */
-async function changeProps(page: Page, change: (props: Props) => void) {
-    // Chrome lets no document that Playwright answers reach the loopback address, where Pusher's connection to Reverb goes,
-    // so a socket that answers nothing stands in for it.
-    await page.routeWebSocket(
-        (url) => url.pathname.startsWith('/app/'),
-        () => {},
-    );
-    await page.route(
-        ({ pathname }) => pathname.startsWith('/admin/forge'),
-        async (route) => {
-            const response = await route.fetch();
-            const text = await response.text();
-            const changed = (json: string) => {
-                const answer = JSON.parse(json) as { props: Props };
-                change(answer.props);
-                return JSON.stringify(answer);
-            };
-            if (response.headers()['x-inertia']) return route.fulfill({ response, body: changed(text) });
-            return route.fulfill({ response, body: withPage(text, changed) });
-        },
-    );
-}
 
 /** The room between the title's text and the nearest of the header's buttons, in pixels. */
 const besideTitle = (page: Page) =>

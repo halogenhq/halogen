@@ -178,6 +178,20 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(visits).toHaveLength(1);
             });
 
+            it("leads home from its logo, to another site where the panel's home is one", async () => {
+                const logo = async () =>
+                    within(await get('complementary', 'Sidebar')).getByRole('link', { name: 'The Forge' });
+                await show();
+                await click(await logo());
+                expect(visits.map(({ path }) => path)).toEqual(['/admin']);
+                await show({ homeUrl: 'https://example.com/forge' });
+                const outside = await logo();
+                expect(outside.getAttribute('href')).toBe('https://example.com/forge');
+                outside.addEventListener('click', (event) => event.preventDefault());
+                await click(outside);
+                expect(visits).toHaveLength(1);
+            });
+
             it('opens over the page below its breakpoint, from its toggle and its shortcut', async () => {
                 const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(900);
                 await show();
