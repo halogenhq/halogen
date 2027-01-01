@@ -1,11 +1,12 @@
 <script module lang="ts">
-    import type { DayCellInfo, DayHeaderInfo, ListDayHeaderInnerInfo } from 'fullcalendar';
+    import type { DayCellInfo, DayHeaderInfo, EventDisplayInfo, ListDayHeaderInnerInfo } from 'fullcalendar';
     import type { Snippet } from 'svelte';
 
     type Drawn = {
         dayHeaderContent: DayHeaderInfo;
         dayCellTopContent: DayCellInfo;
         listDayHeaderContent: ListDayHeaderInnerInfo;
+        eventContent: EventDisplayInfo;
     };
     export type CalendarContent = { [Name in keyof Drawn]: Snippet<[Drawn[Name]]> };
 </script>

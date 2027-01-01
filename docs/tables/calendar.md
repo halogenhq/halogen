@@ -45,7 +45,7 @@ A sale lasts several days. To draw it from its first moment to its last, pass th
 
 Both columns must hold the same kind of value. If they hold dates without a time, the end is the last day of the record.
 
-If a record has a time but no end, it takes one hour in the week and the day.
+If a record has a time but no end, it takes one hour in the week and the day, and shows its start alone.
 
 ### Naming the records
 
