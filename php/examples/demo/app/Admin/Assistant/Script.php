@@ -26,7 +26,6 @@ final readonly class Script
 
     public static function read(): self
     {
-        /** @var array{questions: list<Question>, discussion: Discussion, otherwise: string, otherwiseNone: string, failed: array<string, string>, declined: string, declinedSome: string} $script */
         $script = json_decode((string) file_get_contents(resource_path('assistant/script.json')), associative: true, flags: JSON_THROW_ON_ERROR);
 
         return new self($script['questions'], $script['discussion'], $script['otherwise'], $script['otherwiseNone'], $script['failed'], $script['declined'], $script['declinedSome']);

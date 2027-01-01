@@ -78,7 +78,6 @@ final class TagSlugs extends RelatedValue implements ImportsValue, SearchesOptio
     // #region extending/custom-components/related-search
     public function search(string $search): array
     {
-        /** @var array<string> */
         return Tag::query()
             ->whereLike('name', "%{$search}%")
             ->orderBy('name')
@@ -89,7 +88,6 @@ final class TagSlugs extends RelatedValue implements ImportsValue, SearchesOptio
 
     public function labels(array $values): array
     {
-        /** @var array<string> */
         return Tag::query()->whereIn('slug', $values)->pluck('name', 'slug')->all();
     }
     // #endregion extending/custom-components/related-search

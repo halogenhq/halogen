@@ -58,7 +58,7 @@ function sidebarItems(Role $role = Role::Admin): array
     foreach (decoded(get('/admin')->assertOk()->inertiaProps('panel.navigation')) as $group) {
         foreach (Arr::wrap(data_get($group, 'items')) as $item) {
             $label = data_get($item, 'label');
-            $items[is_string($label) ? $label : ''] = data_get($group, 'label') ?? '';
+            $items[$label] = data_get($group, 'label') ?? '';
         }
     }
 
@@ -148,7 +148,6 @@ it('counts what sold out on the dashboard, unless it leaves the widget out', fun
     Product::query()->oldest('id')->limit(3)->update(['stock' => 0]);
     ServesPanel::serve(ServesPanel::panel()->pages([ShopDashboard::class])->plugins([Widgets\StockAlerts::make()]));
     ServesPanel::signIn(Role::Admin);
-    /** @var array{data: array<array-key, mixed>} $scene */
     $scene = json_decode((string) file_get_contents(scene('extending/build-a-plugin/reference-9')), associative: true);
     expect($this->panel()->widgetData(Widgets\OutOfStock::class))->toEqual($scene['data']['preview']);
 
@@ -174,7 +173,7 @@ it('marks what sold out in the list of the products alone', function () {
 
     $page = get('/admin/products?per_page=100')->assertOk();
     $states = get('/admin/products?per_page=100', ['X-Inertia' => 'true', 'X-Inertia-Version' => $page->inertiaPage()['version'], 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
-    expect(array_keys(array_filter((array) $states->json('props.lazyStates'), fn (mixed $values): bool => data_get($values, 'sold_out') !== null)))->toBe([$soldOut->slug])
+    expect(array_keys(array_filter($states->json('props.lazyStates'), fn (mixed $values): bool => data_get($values, 'sold_out') !== null)))->toBe([$soldOut->slug])
         ->and(array_column(decoded(get('/admin/tags')->assertOk()->inertiaProps('resource.table.columns')), 'name'))->not->toContain('sold_out');
 });
 

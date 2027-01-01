@@ -41,7 +41,6 @@ use function Pest\Laravel\get;
 function sidebar(string $url): array
 {
     $shown = [];
-    /** @var list<array{label?: string, items: list<array{label: string, children?: list<array{label: string}>}>}> $groups */
     $groups = decoded(get($url)->assertOk()->inertiaProps('panel.navigation'));
     foreach ($groups as $group) {
         foreach ($group['items'] as $item) {
@@ -111,7 +110,7 @@ it('gathers the catalog in a cluster', function () {
     expect(navigate($panel, Role::Admin, '/admin/catalog/products'))->toBe(['' => ['Catalog']]);
 
     $page = get('/admin/catalog/products');
-    expect(array_column((array) $page->inertiaProps('subNavigation'), 'label'))->toBe(['Products', 'Categories', 'Stock Count']);
+    expect(array_column($page->inertiaProps('subNavigation'), 'label'))->toBe(['Products', 'Categories', 'Stock Count']);
     get('/admin/catalog/stock-count')->assertOk();
     get('/admin/catalog')->assertRedirect('/admin/catalog/products');
 });
@@ -131,7 +130,7 @@ it('counts what runs low on the item of the cluster', function () {
 it('adds links and an action to the user menu', function () {
     ServesPanel::serve(UserMenu\AdminPanelProvider::class);
     ServesPanel::signIn(Role::Admin);
-    $groups = (array) get('/admin')->inertiaProps('panel.userMenu.groups');
+    $groups = get('/admin')->inertiaProps('panel.userMenu.groups');
     expect($groups)->toHaveCount(2);
 
     Order::query()->where('status', OrderStatus::Pending)->update(['placed_at' => now()->subDays(8)]);
@@ -139,7 +138,7 @@ it('adds links and an action to the user menu', function () {
     expect(Order::query()->where('status', OrderStatus::Pending)->exists())->toBeFalse();
 
     ServesPanel::signIn(Role::Staff);
-    expect((array) get('/admin')->inertiaProps('panel.userMenu.groups'))->toHaveCount(1);
+    expect(get('/admin')->inertiaProps('panel.userMenu.groups'))->toHaveCount(1);
 });
 
 it('moves the menus', function (Panel $panel, string $prop, mixed $value) {

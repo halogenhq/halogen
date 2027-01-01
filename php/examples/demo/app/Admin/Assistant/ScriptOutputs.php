@@ -52,7 +52,6 @@ final readonly class ScriptOutputs
             return __($value['$words']);
         }
         if (is_string($value['$each'] ?? null)) {
-            /** @var array{'$each': string, key: string, value: string} $value */
             return Arr::pluck((array) $this->at($value['$each']), $value['value'], $value['key']);
         }
 

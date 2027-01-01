@@ -20,7 +20,6 @@ it('writes nothing when another save came first', function () {
     $orders = $this->panel()->resource(OrderResource::class);
 
     actingAs($sam);
-    /** @var array<string, mixed> $opened */
     $opened = $orders->edit($order)->prop('record');
 
     Session::flush();

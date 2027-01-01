@@ -11,7 +11,6 @@ use Halogen\Schema\Status;
 
 return [
     'panels/notifications/reference-1' => function (): Notification {
-        /** @var Notification $saved */
         $saved = require __DIR__.'/saved.php';
 
         return $saved;

@@ -23,7 +23,6 @@ use Docs\Undo\MarkSelectedAsShipped;
 use Docs\Undo\OrderResource;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
-use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Schema\Status;
 use Illuminate\Support\Facades\Event;
@@ -138,7 +137,6 @@ it('tells the open lists of a change', function () {
 });
 
 it('serves the panels of the page about live data', function (Closure $panel, string $resource) {
-    /** @var Closure(): Panel $panel */
     /** @var class-string<Resource<*>> $resource */
     broadcasts();
     ServesPanel::serve($panel()->resources([$resource]));

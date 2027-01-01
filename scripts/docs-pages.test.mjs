@@ -19,12 +19,10 @@ import remarkDirective from "remark-directive";
 import {
   docs,
   includeTarget,
-  isEarlierGuide,
   isInclude,
   isRendered,
   isRendererSample,
   isSeparator,
-  knownMissing,
   languageOf,
   languageOfFile,
   languages,
@@ -224,13 +222,6 @@ const isWritten = (file, language) => {
 };
 // Each language's guide to a release, which holds the changes that its own hosts make.
 const isUpgradeGuide = (page) => /^prologue\/upgrade\/\d/.test(page);
-// Whether a language waits for the whole of `page`, or for its index when it names a folder.
-const isListed = (page, language) =>
-  isEarlierGuide(page, language) ||
-  knownMissing.some(
-    (entry) =>
-      entry.language === language && !entry.section && [page, `${page}/index`].includes(entry.page),
-  );
 
 test("every folder lists its pages in its meta.json", () => {
   const problems = [];
@@ -286,30 +277,9 @@ test("every page has its front matter", () => {
   assert.deepEqual(problems, []);
 });
 
-test("each language has the pages of Rust, apart from the known missing", () => {
+test("each language has the pages of Rust", () => {
   const problems = [];
   const rust = renderings.get("rust");
-  const sections = new Map(
-    written.map(({ file, headings }) => [file, new Set(headings.map(({ id }) => id))]),
-  );
-  const listed = new Set();
-  for (const { language, page, section } of knownMissing) {
-    const name = `known-missing.json: \`${page}${section ? `#${section}` : ""}\` in ${language}`;
-    if (!slugs.includes(language) || language === "rust") {
-      problems.push(`${name}: name its language`);
-    }
-    if (listed.has(name)) problems.push(`${name}: twice`);
-    listed.add(name);
-    if (!rust.has(page) || page.startsWith("prologue/upgrade/")) {
-      problems.push(`${name}: the Rust docs have no such page that others mirror`);
-    } else if (section && isListed(page, language)) {
-      problems.push(`${name}: the whole page is listed`);
-    } else if (section && !sections.get(rust.get(page).file).has(section)) {
-      problems.push(`${name}: the page has no such heading`);
-    } else if (!section && isWritten(rust.get(page).file, language)) {
-      problems.push(`${name}: the page is written; take it off`);
-    }
-  }
   for (const { slug } of languages.filter(({ slug }) => slug !== "rust")) {
     const own = renderings.get(slug);
     for (const [page, { file, data }] of own) {
@@ -319,11 +289,11 @@ test("each language has the pages of Rust, apart from the known missing", () => 
         problems.push(`${at(file)}: title it \`${twin.data?.title}\`, as the Rust page`);
       }
       if (!isUpgradeGuide(page) && !isWritten(file, slug))
-        problems.push(`${at(file)}: write it for ${slug}, or list it in known-missing.json`);
+        problems.push(`${at(file)}: write it for ${slug}`);
     }
     for (const page of rust.keys()) {
-      if (!own.has(page) && !isListed(page, slug) && !isUpgradeGuide(page))
-        problems.push(`known-missing.json: list \`${page}\` for ${slug}`);
+      if (!own.has(page) && !isUpgradeGuide(page))
+        problems.push(`\`${page}\`: write it for ${slug}`);
     }
   }
   assert.deepEqual(problems, []);
@@ -869,7 +839,7 @@ test("a sample of the renderers is a tab for each, and plain for one", () => {
   const vue = { slug: "vue", title: "Vue" };
   assert.deepEqual(react, { slug: "react", title: "React" });
   assert.equal(
-    render(page, "php", file, [], [react]),
+    render(page, "php", file, [react]),
     [
       "::include[../../packages/react/samples/widgets/index/halogen/components/packing-line.tsx]{meta='title=\"packing-line.tsx\"'}",
       "",
@@ -884,7 +854,7 @@ test("a sample of the renderers is a tab for each, and plain for one", () => {
     ].join("\n"),
   );
   assert.equal(
-    render(page, "go", file, [], [react, vue]),
+    render(page, "go", file, [react, vue]),
     [
       '::include[../../packages/react/samples/widgets/index/halogen/components/packing-line.tsx]{meta=\'title="packing-line.tsx" tab="React" tab-group="renderer"\'}',
       "",
@@ -902,42 +872,9 @@ test("a sample of the renderers is a tab for each, and plain for one", () => {
   );
   // `{ext}` stays for a renderer that has no such sample, which the test of the samples names.
   assert.match(
-    render(page, "go", file, [], [{ slug: "solid", title: "Solid" }]),
+    render(page, "go", file, [{ slug: "solid", title: "Solid" }]),
     /packages\/solid\/samples\/widgets\/index\/halogen\/components\/packing-line\.\{ext\}/,
   );
-});
-
-test("a rendering leaves out what the language waits for", () => {
-  const file = join(docs, "widgets", "stats.md");
-  const page = [
-    "See [the chart](charts.md), [colors](#set-a-color) and [labels](#labels).",
-    "",
-    "## Labels",
-    "",
-    "Text.",
-    "",
-    "## Colors [#set-a-color]",
-    "",
-    "### Shades",
-    "",
-    "Text.",
-    "",
-    "## Last",
-    "",
-  ].join("\n");
-  const missing = [
-    { language: "php", page: "widgets/charts", task: "T1.1" },
-    { language: "php", page: "widgets/stats", section: "set-a-color", task: "T1.1" },
-  ];
-  assert.equal(
-    render(page, "php", file, missing).split("\n## ")[0],
-    "See the chart, colors and [labels](#labels).\n",
-  );
-  assert.deepEqual(
-    analyze(render(page, "php", file, missing), file).headings.map(({ id }) => id),
-    ["labels", "last"],
-  );
-  assert.equal(render(page, "go", file, missing), page);
 });
 
 test("a PHP sample shows the imports that its section hasn’t shown, by the reader’s names", async () => {
