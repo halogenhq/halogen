@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
-	"slices"
 	"strings"
 
 	"go.laravel.com/pagination"
@@ -24,21 +23,21 @@ import (
 func (r *resource) lanes(ctx context.Context, column *bind.LaneColumn) ([]bind.Lane, error) {
 	relationship := column.Editable.Relationship
 	if relationship == nil {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	}
 	panel, _ := ctx.Value(panelKey{}).(*panel)
 	if panel == nil {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	}
 	related, ok := panel.resourceOf(relationship.Model)
 	if !ok {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	}
 	if allowed, err := isAllowed(related.authorizeViewAny(ctx)); err != nil || !allowed {
-		return board.Lanes(nil), err
+		return column.Lanes(nil), err
 	}
 	if err := panel.refusesReached(ctx, related); web.StatusOf(err) == http.StatusPaymentRequired {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	} else if err != nil {
 		return nil, err
 	}
@@ -90,17 +89,13 @@ func (r *resource) recordsOfDays(ctx context.Context, list *bind.Table, listing 
 	return items, max(total, most), err
 }
 
-// checkSpan fails when values would end current before it starts on the list's calendar or its planner. The form's own
-// rules read the values of the request alone, and a resize sends no start.
-func (r *resource) checkSpan(ctx context.Context, current any, values map[string]jsontext.Value) error {
-	spans := r.resolved.list.Spans()
-	written := slices.IndexFunc(spans, func(span bind.Span) bool {
-		return span.End != "" && (values[span.Start] != nil || values[span.End] != nil)
-	})
-	if written < 0 {
+// checkSpan fails when a write of column would end current before it starts on the list's calendar or its planner. The
+// form's own rules read the values of the request alone, and a resize sends no start.
+func (r *resource) checkSpan(ctx context.Context, current any, column string, values map[string]jsontext.Value) error {
+	span, ok := r.resolved.list.SpanOf(column)
+	if !ok {
 		return nil
 	}
-	span := spans[written]
 	stored, err := wire.Record(current)
 	if err != nil {
 		return err

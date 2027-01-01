@@ -195,3 +195,20 @@ func TestAPlannersRowTellsWhenItIsntFree(t *testing.T) {
 		}
 	}
 }
+
+// The calendar and the planner may start a record at two columns and end it at one.
+func TestAMoveReadsTheSpanOfTheColumnThatItWrites(t *testing.T) {
+	probe, b := bindProbe[booking]()
+	bound, err := table.New(table.NewTextColumn(&b.Title)).
+		Calendar(table.NewCalendar(&b.StartsAt).End(&b.EndsAt)).
+		Planner(table.NewPlanner(&b.ClearsAt).End(&b.EndsAt).Relationship(&b.Room, &b.Room.Name)).
+		BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for column, start := range map[string]string{"starts_at": "starts_at", "clears_at": "clears_at", "ends_at": "starts_at", "title": ""} {
+		if span, ok := bound.SpanOf(column); span.Start != start || ok != (start != "") {
+			t.Errorf("a write of %s moves a record that starts at %q (%v), not at %q", column, span.Start, ok, start)
+		}
+	}
+}

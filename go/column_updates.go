@@ -175,7 +175,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 			invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
 			return &web.InputError{Fields: invalid}
 		}
-		return pg.resource.checkSpan(r, record, sent.values)
+		return pg.resource.checkSpan(r, record, name, sent.values)
 	}
 	// The record stays locked from the cell's check to its save, so that a
 	// save that came first and disabled the cell stops this one.

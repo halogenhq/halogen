@@ -95,3 +95,14 @@ func (t *Table) Spans() []Span {
 
 	return spans
 }
+
+// SpanOf returns the one with an end whose move or resize writes column.
+func (t *Table) SpanOf(column string) (Span, bool) {
+	for _, span := range t.Spans() {
+		if _, ok := span.Editable[column]; ok && span.End != "" {
+			return span, true
+		}
+	}
+
+	return Span{}, false
+}
