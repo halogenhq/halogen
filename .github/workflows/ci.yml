@@ -77,6 +77,7 @@ jobs:
             frontend:
               - *shared
               - 'conformance/browser/**'
+              - 'plugins/*/*/lang/**'
               - '{.oxlintrc.json,knip.jsonc,.node-version}'
             rust-lint:
               - *workflow
