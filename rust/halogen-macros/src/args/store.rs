@@ -3,7 +3,7 @@ use darling::ast::NestedMeta;
 use darling::util::{Flag, PreservedStrExpr};
 use syn::{Expr, LitInt, LitStr, Path, Type};
 
-use super::{Labels, Navigation, expr, navigation_structure, read};
+use super::{Labels, Navigation, expr, name, navigation_structure, read};
 
 pub(crate) struct StoreArgs {
     pub store: Type,
@@ -79,10 +79,9 @@ impl StoreArgs {
     // Before darling reads them, so that a model's own argument is refused with what a store needs instead.
     pub(crate) fn from_items(items: &[NestedMeta]) -> syn::Result<Self> {
         for item in items {
-            let NestedMeta::Meta(meta) = item else {
+            let Some(path) = name(item) else {
                 continue;
             };
-            let path = meta.path();
             if path.is_ident("model") {
                 return Err(syn::Error::new_spanned(
                     path,
