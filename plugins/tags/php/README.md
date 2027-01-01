@@ -121,7 +121,8 @@ The field changes the tags of its own type and leaves the others alone. A tag th
 A `TagResource` is a resource like your others. `TopicResource` is at `/admin/topics` and lists the type's tags with the number of records that have each one. Users whom the policy allows can:
 
 - search the tags in their own language
-- rename a tag in each language. Two tags of a type can't share a name
+- add a tag, named in their own language
+- rename a tag, and name it in the other languages. Two tags of a type can't share a name
 - drag the tags into another order
 - delete a tag, which takes it off every record
 
