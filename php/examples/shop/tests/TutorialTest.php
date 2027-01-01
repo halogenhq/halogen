@@ -87,7 +87,6 @@ it('draws the form of a product and the page of an order that the previews show'
 
 it('leaves to an admin what the policies say', function (string $policy, string $model, array $staff) {
     /** @var class-string<Model> $model */
-    /** @var list<string> $staff */
     Tutorial::start();
     Gate::policy($model, $policy);
     $record = $model::query()->firstOrFail();

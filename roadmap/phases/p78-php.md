@@ -181,7 +181,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 ## Docs
 
 - **A page is written once,** in `docs/<section>/<page>.md`, and PHP is a language in it beside Rust and Go (D89, D90): a block `:::php`, a span `:php[…]` and the include of a region of PHP Shop, under the Rust sample's ID (D69).
-- **`docs/known-missing.json`** lists what the docs don't render in PHP yet: a page, or one section of a page by its heading's ID, each with the task that writes it. A listed page or section isn't in PHP's rendering, and a link to it keeps its text. Each wave takes off what it writes.
 - **The docs' checks** in Node read the list of languages (D86, T79.5), with `php`.
 - **PHP's own text** in the shared pages:
   - `getting-started/installation` (`composer require`, `halogen:install`);
@@ -425,7 +424,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.8 notes**
 - **Done:** 46 pages in PHP: the installation, the panel, the resource with its labels, hooks, list and Create and Edit pages, the users' five, the forms' introduction, fields and rules, the table with its columns, search and filters, and the images and files. The last two sets came before the rest of their sections, for T78.16 and T78.20.
-- **Sections that wait** are in `docs/known-missing.json`, each with its task.
 - **Upgrade guides** have no PHP and no entry until PHP has a release.
 - **A sample's scene.** `SamplesTest` compares each field's and column's sample with the frozen scene of its ID. It found two faults in the package: `lineClamp()` didn't let the text wrap, and a field that a policy locks said `disabled` where the contract has `readOnly`.
 - **The site** reads its own list of languages, so PHP shows there once that repository names it (D85).
@@ -435,7 +433,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop's orders** have tabs, filters, an infolist, their items as a relation manager, and **Mark as shipped** on a row and on a selection. No case of `smoke/` is on its list of known gaps.
 - **Every sample runs.** `SamplesTest` and `ActionSamplesTest` compare those with a scene. The tests of each section boot the classes and run what the page says of them. `tests/Samples` holds the tests that the docs show.
 - **Faults that the samples found in the package,** each fixed with a test: an optimistic update that reads the record skipped the check of its version; an action's `name()` took any text; a list's bullets, an entry's icons per item and an amount's currency beside `numeric()`; a list field whose limits contradict each other; and the test kit's live fields and pages with a form.
-- **Sections that wait** are in `docs/known-missing.json` with the task whose docs bring them.
 - **For the tasks that own them:** a repeated link between two records, and an owner with one related record, which a relation manager doesn't take.
 
 **T78.24 notes**
@@ -491,7 +488,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.28 notes**
 - **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`.
-- **Done after the engines and the audit:** `tables/searching`'s accents, `reference/databases`, `production/security`, `reference/events`, the uploads that wait on `forms/file-upload` and the disk of its own on `infolists/file-entry`. What they wait for is in `docs/known-missing.json`.
+- **Done after the engines and the audit:** `tables/searching`'s accents, `reference/databases`, `production/security`, `reference/events`, the uploads that wait on `forms/file-upload` and the disk of its own on `infolists/file-entry`.
 - **Shop** has the Stock alerts and Low stock plugins, a theme and a renderer in `docs`, and `AppearanceTest` runs them.
 - **Done with T78.27:** `forms/drafts-and-autosave`, `production/deployment`, `production/health-checks`, `production/performance`, `production/queues-and-files`, `reference/configuration`, and the sections on autosave and on the doctor in a test.
 
@@ -1060,7 +1057,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
   - Pint, PHPStan with Larastan and `composer audit` are clean.
 - Every builder-parity case builds in PHP and equals its corpus file.
 - Every HTTP case passes against The Forge in PHP on PostgreSQL, MySQL, MariaDB and SQLite, and under Octane.
-- The docs render every page in PHP that isn't another language's alone, with every heading, and `docs/known-missing.json` is empty.
+- The docs render every page in PHP that isn't another language's alone and with every heading.
 - The Forge in PHP holds every feature in the coverage map's place, and the browser suite passes against it.
 - No PHP code reads a Laravel internal (the binding rules).
 - The release check passes on a release branch, and the maintainer's steps are done.

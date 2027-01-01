@@ -48,7 +48,7 @@ Run npm at the repository root and each language's tools where its guide says. R
 
 | Area | Command |
 |---|---|
-| Frontend | `npm ci`, then `npm run check` (the neutrality gate, knip, the props' types and each workspace's format, lints and generated files), `npm run types:check`, `npm test` and `npm run build`, or one workspace's with `--workspace @halogenhq/react` |
+| Frontend | `npm ci`, then `npm run check` (knip, the props' types, each workspace's format, lints and generated files, and the neutrality gate), `npm run types:check`, `npm test` and `npm run build`, or one workspace's with `--workspace @halogenhq/react` |
 | Contract | `npm test --workspace @halogenhq/conformance` validates it, and each language's schema tests round-trip it. `npm run contract:types --workspace @halogenhq/core` writes `contract.gen.ts` |
 | The docs' pages | `npm run test:docs`: each language's rendering against its Shop |
 

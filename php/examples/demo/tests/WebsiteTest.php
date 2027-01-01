@@ -45,7 +45,7 @@ it('opens the house style from the menu of whoever writes', function (Role $role
     get('/style-guide')->assertOk()->assertSee('House style');
     actingAs(persona($role));
     $urls = data_get(get('/admin/forge')->assertOk()->inertiaProps(), 'panel.userMenu.groups.*.*.url');
-    expect(in_array('/style-guide', (array) $urls, true))->toBe($writes);
+    expect(in_array('/style-guide', $urls, true))->toBe($writes);
 })->with([[Role::Editor, true], [Role::Author, true], [Role::Viewer, false], [Role::Admin, false]]);
 
 it("shows a public post under its title's slug and its own", function () {
@@ -108,5 +108,5 @@ it("keeps a reader's comment for a moderator, and tells the title's queue", func
 it('fills the login of a public demo alone', function () {
     get('/admin/login')->assertOk()->assertDontSee('test@example.com');
     config(['services.demo.login_email' => 'test@example.com', 'services.demo.login_password' => 'password']);
-    expect((array) data_get(get('/admin/login')->assertOk()->inertiaProps(), 'form.components.*.default'))->toContain('test@example.com', 'password');
+    expect(data_get(get('/admin/login')->assertOk()->inertiaProps(), 'form.components.*.default'))->toContain('test@example.com', 'password');
 });

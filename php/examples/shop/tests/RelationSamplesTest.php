@@ -127,9 +127,7 @@ it('builds the tables that the previews show', function () {
         /** @var TestCase $this */
         /** @var class-string<\Halogen\Resource<*>> $resource */
         /** @var class-string<RelationManager<*, *>> $manager */
-        /** @var array{resource: array{form: array<string, mixed>, table: array<string, mixed>}} $scene */
         $scene = decoded(json_decode((string) file_get_contents(scene($id))));
-        /** @var array{form: array<string, mixed>, table: array<string, mixed>} $shown */
         $shown = decoded($this->panel()->resource($resource)->relationManager($manager, $owner)->table()->prop('resource'));
 
         expect($shown['table'])->toMatchArray(array_intersect_key($scene['resource']['table'], array_flip(['columns', 'recordActions', 'headerActions'])))
@@ -141,7 +139,6 @@ it('builds the tables that the previews show', function () {
     $supplier = supplied(Relations\Terms\SupplierProducts::class);
     $shows('resources/managing-relationships/join-row', Relations\SupplierResource::class, Relations\Terms\SupplierProducts::class, $supplier);
     $supplier = supplied(Relations\Files\SupplierProducts::class);
-    /** @var array{form: array<string, mixed>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene('resources/managing-relationships/files'))));
     expect(decoded($this->panel()->resource(Relations\SupplierResource::class)->relationManager(Relations\Files\SupplierProducts::class, $supplier)->table()->prop('resource.form')))->toEqual($scene['form']);
     $supplier = supplied(Relations\SupplierProducts::class);
@@ -160,7 +157,7 @@ it('places the orders and the items as the page says', function () {
 
     customers(Relations\Sales\CustomerResource::class);
     $tabs = decoded($this->panel()->resource(Relations\Sales\CustomerResource::class)->edit($customer)->prop('relationManagers'));
-    expect(array_column($tabs, 'label'))->toBe(['Sales'])->and(array_column((array) data_get($tabs, '0.managers'), 'name'))->toBe(['orders', 'items']);
+    expect(array_column($tabs, 'label'))->toBe(['Sales'])->and(array_column(data_get($tabs, '0.managers'), 'name'))->toBe(['orders', 'items']);
 });
 
 it('files a new order under the user who added it', function () {

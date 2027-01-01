@@ -77,7 +77,7 @@ Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mj
 
 If a language's page is another page altogether, give it a file of its own with the same title, such as `<page>.php.md`. The other languages read `<page>.md` beside it. Link to `<page>.md`, and each language gets its own.
 
-`docs/known-missing.json` lists what a language doesn't have yet, each with its `language`, its `page` and the roadmap `task` that writes it. With `section`, the ID of a heading, only that section waits. The language's rendering leaves out a page or a section that is listed, and a link to it keeps its text alone. When you write one, take off its entry. A language has no guide to its first release or to one before it, and those need no entry: `guidesFrom` in `scripts/docs-pages.mjs` holds the first.
+Every language has every page. Only the guides to a language's first release and to those before it are missing from its docs, and a link to one keeps its text alone: `guidesFrom` in `scripts/docs-pages.mjs` holds the first guide.
 
 ### Front matter
 
@@ -109,7 +109,7 @@ A page's address names its language and never the renderer. Where the frontend c
 - Write "your component", "the panel's renderer" and "the renderer's package" in the text. Name a renderer only where it is the subject.
 - [Include frontend code](#frontend-samples) that uses a renderer.
 - In a command or a stylesheet, write `{renderer}` for its name, as in `cargo add halogen-{renderer}`.
-- Never say that a language or a renderer is planned, in progress or unreleased. A page or a section that a language lacks is left out through `known-missing.json`.
+- Never say that a language or a renderer is planned, in progress or unreleased.
 
 Read every rendering with `read(source(page, language), language)` from `scripts/docs-pages.mjs`. Each must read as if it were written for that language alone.
 
