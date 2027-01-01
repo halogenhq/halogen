@@ -10,8 +10,8 @@ use halogen::testing::prelude::*;
 use halogen::{AbilitySubject, AnyPanel, Cluster, HasTenants, Panel, Plugin, Tenant, any_user, i18n::Label};
 use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, MediaRecord, ModelRef};
 use halogen_media_library::{
-    CheckUser, DownloadMedia, MediaLibraryPlugin, MediaResource, RegenerateConversions, RegenerateMedia, RenameInput,
-    RenameMedia,
+    CheckUser, DownloadMedia, EditMedia, EditMediaInput, MediaLibraryPlugin, MediaResource, RegenerateConversions,
+    RegenerateMedia,
 };
 use halogen_react::React;
 use laravel::Application;
@@ -71,7 +71,7 @@ async fn the_panel_lists_the_plugin_s_abilities_by_name(_app: Application) -> la
         ("MediaPolicy::update", true),
         ("MediaPolicy::delete", true),
         ("DownloadMedia::authorize", true),
-        ("RenameMedia::authorize", true),
+        ("EditMedia::authorize", true),
         ("RegenerateConversions::authorize", true),
     ];
     // The meetups' own policy alone: the field and the image column check nothing of their own.
@@ -234,12 +234,13 @@ async fn whoever_manages_the_library_renames_and_deletes(app: Application) -> la
     let meetup = meetup("Rust meetup").await?;
     let stage = photo(&meetup, "stage.png").await?;
     let panel = app.halogen::<User>();
-    let rename = || RenameInput {
+    let rename = || EditMediaInput {
         name: "The stage".into(),
+        texts: None,
     };
 
     panel
-        .call_action::<MediaPage, RenameMedia<User>>(stage.id, rename())
+        .call_action::<MediaPage, EditMedia<User>>(stage.id, rename())
         .acting_as(&bao())
         .await
         .assert_forbidden();
@@ -250,7 +251,7 @@ async fn whoever_manages_the_library_renames_and_deletes(app: Application) -> la
         .assert_forbidden();
 
     panel
-        .call_action::<MediaPage, RenameMedia<User>>(stage.id, rename())
+        .call_action::<MediaPage, EditMedia<User>>(stage.id, rename())
         .acting_as(&ada())
         .await;
     let library = laravel::resolve::<MediaLibrary>().await?;

@@ -1,8 +1,10 @@
 use halogen::action::{Actions, BulkActions, DeleteAction};
+use halogen::custom::CustomField;
 use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{
-    FilterValue, ImageColumn, SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
+    FilterValue, ImageColumn, SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TernaryFilter,
+    TextColumn,
 };
 use halogen::{Action, ActionDefinition, ActionResult, HasColor, HasOptions, Icon};
 use laravel::auth::Access;
@@ -14,6 +16,7 @@ use laravel::model::Column;
 use laravel::queue::{Queueable, job};
 use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use spatie_medialibrary::{Error, Media, MediaLibrary, MediaRecord, ModelKey};
@@ -21,6 +24,7 @@ use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 use crate::links::Links;
+use crate::texts::{MediaTexts, MediaTextsProps, MediaTextsValue, Texts};
 use crate::{MediaLibraryPlugin, MediaPolicy, MediaUser, Placement};
 
 /// What a media's MIME type says that it is.
@@ -113,18 +117,25 @@ pub struct MediaFile {
     pub conversions: Json<Vec<String>>,
     /// Its preview, as [`MediaLibraryPlugin::preview`] names it.
     pub preview: Option<String>,
+    /// Whether an image has an alternative text or is decorative, where the plugin declares one.
+    pub has_alternative_text: Option<bool>,
+    /// Its texts, as [`MediaLibraryPlugin::properties`] declares them.
+    pub texts: MediaTextsValue,
     pub created_at: Timestamp,
 }
 
 impl MediaFile {
-    async fn of(media: Media, links: &Links<'_>, preview: Option<&str>) -> laravel::Result<Self> {
+    async fn of(media: Media, links: &Links<'_>, preview: Option<&str>, texts: &Texts) -> laravel::Result<Self> {
         let preview = links.preview(&media, preview).await?;
+        let value = MediaTextsValue::of(&media, texts);
         let owner_id = match media.owner.id {
             ModelKey::Integer(id) => id.to_string(),
             ModelKey::String(id) => id,
         };
         Ok(Self {
             preview,
+            has_alternative_text: texts.describes(&media.custom_properties, &media.mime_type),
+            texts: value,
             id: media.id,
             kind: MediaKind::of(&media.mime_type),
             size: i64::try_from(media.size)?,
@@ -152,6 +163,7 @@ impl MediaFiles {
         let library = laravel::resolve::<MediaLibrary>().await?;
         let plugin = halogen::plugin::<MediaLibraryPlugin>().await?;
         let links = Links::new(&library, None);
+        let texts = plugin.texts();
         let mut rows = Vec::with_capacity(media.len());
         let mut owners: BTreeMap<String, Vec<(usize, Value)>> = BTreeMap::new();
         for (at, one) in media.into_iter().enumerate() {
@@ -160,7 +172,7 @@ impl MediaFiles {
                 ModelKey::String(id) => Value::from(id.as_str()),
             };
             owners.entry(one.owner.kind.clone()).or_default().push((at, key));
-            rows.push(MediaFile::of(one, &links, plugin.page_preview()).await?);
+            rows.push(MediaFile::of(one, &links, plugin.page_preview(), &texts).await?);
         }
         for (kind, owned) in owners {
             let (rows_of, keys): (Vec<usize>, Vec<Value>) = owned.into_iter().unzip();
@@ -196,15 +208,14 @@ impl<U: MediaUser> TableSource<U> for MediaFiles {
 
     const SORTABLE: &'static [&'static str] = &["id", "name"];
     const SEARCHABLE: bool = true;
-    const FILTERABLE: &'static [&'static str] = &["owner_type", "collection", "kind"];
+    const FILTERABLE: &'static [&'static str] = &["owner_type", "collection", "kind", "has_alternative_text"];
 
     async fn records(&self, query: &SourceQuery, user: &U) -> laravel::Result<SourcePage<MediaFile>> {
         let mut records = MediaRecord::query();
+        let texts = halogen::plugin::<MediaLibraryPlugin>().await?.texts();
         if let Some(search) = &query.search {
-            records = records.filter(db::any([
-                MediaRecord::data.path("name").contains(search),
-                MediaRecord::data.path("file_name").contains(search),
-            ]));
+            let names = ["name", "file_name"].map(|name| MediaRecord::data.path(name).contains(search));
+            records = records.filter(db::any(names.into_iter().chain(texts.containing(search))));
         }
         if let Some(owner) = query.filters.get("owner_type").and_then(FilterValue::as_str) {
             records = records.filter(MediaRecord::owner_kind.eq(owner));
@@ -215,6 +226,14 @@ impl<U: MediaUser> TableSource<U> for MediaFiles {
         let kind = query.filters.get("kind").and_then(FilterValue::as_str);
         if let Some(kind) = kind.and_then(|kind| serde_json::from_value::<MediaKind>(kind.into()).ok()) {
             records = records.filter(kind.condition());
+        }
+        let described = match query.filters.get("has_alternative_text").and_then(FilterValue::as_str) {
+            Some("1" | "true") => Some(true),
+            Some("0" | "false") => Some(false),
+            _ => None,
+        };
+        if let Some(condition) = described.and_then(|described| texts.condition(described)) {
+            records = records.filter(condition);
         }
         for &(field, direction) in &query.sort {
             let order = match (field, direction) {
@@ -325,10 +344,21 @@ impl<U: MediaUser> halogen::StoreHooks for MediaResource<U> {
             .paginated([25, 50, 100])
     }
 
+    fn configured_table(table: Table<MediaFile>, placement: &Placement) -> Table<MediaFile> {
+        let table = Self::table(table);
+        if !placement.has_alternative_text {
+            return table;
+        }
+        table.filters((TernaryFilter::new(MediaFile::has_alternative_text)
+            .label("Alternative text")
+            .true_label("With alternative text")
+            .false_label("Without alternative text"),))
+    }
+
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
             .add::<DownloadMedia<U>>()
-            .add::<RenameMedia<U>>()
+            .add::<EditMedia<U>>()
             .add::<RegenerateConversions<U>>()
             .add::<DeleteAction>()
     }
@@ -381,31 +411,46 @@ impl<U: MediaUser> Action for DownloadMedia<U> {
     }
 }
 
-/// The name that [`RenameMedia`] gives a media.
+/// The name and the texts that [`EditMedia`] gives a media.
 #[derive(halogen::Input, Serialize, Deserialize, Clone, Debug)]
-pub struct RenameInput {
+pub struct EditMediaInput {
     pub name: String,
+    #[serde(default)]
+    pub texts: Option<MediaTextsValue>,
 }
 
-/// Renames a media, which keeps its file's name.
+/// Edits a media's name and the texts that the plugin declares. Its file keeps its name.
 #[derive(Action)]
-pub struct RenameMedia<U>(PhantomData<fn() -> U>);
+pub struct EditMedia<U>(PhantomData<fn() -> U>);
 
-impl<U: MediaUser> Action for RenameMedia<U> {
+impl<U: MediaUser> Action for EditMedia<U> {
     type Model = MediaFile;
     type User = U;
-    type Input = RenameInput;
+    type Input = EditMediaInput;
 
-    fn definition(definition: ActionDefinition<MediaFile, RenameInput>) -> ActionDefinition<MediaFile, RenameInput> {
+    fn definition(
+        definition: ActionDefinition<MediaFile, EditMediaInput>,
+    ) -> ActionDefinition<MediaFile, EditMediaInput> {
         definition
-            .label("Rename")
+            .label("Edit")
             .icon(Icon::Pencil)
-            .schema((TextInput::new(RenameInput::name)
-                .label("Name")
-                .required()
-                .max_length(255),))
-            .fill_with(|file: &MediaFile, _user: &U| RenameInput {
+            .schema((
+                TextInput::new(EditMediaInput::name)
+                    .label("Name")
+                    .required()
+                    .max_length(255),
+                MediaTexts::new(EditMediaInput::texts, MediaTextsProps::default())
+                    .props_with(async || {
+                        let plugin = halogen::plugin::<MediaLibraryPlugin>().await?;
+                        Ok(MediaTextsProps::of(&plugin.texts()))
+                    })
+                    .label("Texts")
+                    .hidden_label()
+                    .visible_for(has_texts::<U>),
+            ))
+            .fill_with(|file: &MediaFile, _user: &U| EditMediaInput {
                 name: file.name.clone(),
+                texts: Some(file.texts.clone()),
             })
     }
 
@@ -413,13 +458,27 @@ impl<U: MediaUser> Action for RenameMedia<U> {
         Ok(MediaPolicy::manage(user))
     }
 
-    async fn handle(file: &mut MediaFile, _user: &U, input: RenameInput) -> laravel::Result<ActionResult> {
+    async fn handle(file: &mut MediaFile, _user: &U, input: EditMediaInput) -> laravel::Result<ActionResult> {
         let (library, mut media) = media_of(file).await?;
-        input.name.trim().clone_into(&mut media.name);
+        let texts = halogen::plugin::<MediaLibraryPlugin>().await?.texts();
+        let name = input.name.trim();
+        if !texts.is_empty() {
+            let sent = input.texts.unwrap_or_default();
+            if let Some(problem) = texts.problem(&media.custom_properties, &media.mime_type, sent.sent(), name) {
+                return Err(InvalidInput::new().with("texts", problem).into());
+            }
+            media.custom_properties = texts.apply(&media.custom_properties, &media.mime_type, sent.sent());
+        }
+        name.clone_into(&mut media.name);
         library.save(&mut media).await?;
         file.name = media.name;
-        Ok(ActionResult::success(lang::get!("The media is renamed.")))
+        Ok(ActionResult::success(lang::get!("The media is saved.")))
     }
+}
+
+/// Whether the plugin declares a text, whoever the user is.
+async fn has_texts<U: MediaUser>(_user: &U) -> laravel::Result<bool> {
+    Ok(!halogen::plugin::<MediaLibraryPlugin>().await?.texts().is_empty())
 }
 
 /// Generates a media's conversions again on Spatie's queue, from the definitions that the worker's library has.

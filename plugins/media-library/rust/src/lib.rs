@@ -1,6 +1,6 @@
 //! Spatie's [media library](spatie_medialibrary) in a Halogen panel: a field that uploads, orders, renames,
-//! crops and deletes the media of one collection of a record, their images in a record's list and on its View
-//! page, and a Media page over every collection.
+//! describes, crops and deletes the media of one collection of a record, their images in a record's list and on its
+//! View page, and a Media page over every collection.
 //!
 //! The field keeps its value in Spatie's `media` table, through Halogen's related value:
 //!
@@ -37,6 +37,8 @@ mod links;
 mod page;
 mod placement;
 mod policy;
+mod property;
+mod texts;
 
 use std::sync::OnceLock;
 
@@ -56,11 +58,15 @@ pub use self::field::{
     Crop, ExistingMedia, KeptMedia, MediaItem, MediaUpload, MediaUploadLabels, MediaUploadProps, NewMedia,
 };
 pub use self::page::{
-    DownloadMedia, MediaFile, MediaFiles, MediaKind, MediaResource, RegenerateConversions, RegenerateMedia,
-    RenameInput, RenameMedia,
+    DownloadMedia, EditMedia, EditMediaInput, MediaFile, MediaFiles, MediaKind, MediaResource, RegenerateConversions,
+    RegenerateMedia,
 };
 pub use self::placement::Placement;
 pub use self::policy::{CheckUser, MediaPolicy, MediaUser};
+pub use self::property::MediaProperty;
+pub use self::texts::{MediaLanguage, MediaPropertyProps, MediaTextsLabels, MediaTextsProps, MediaTextsValue};
+
+use self::texts::{MediaTexts, Texts};
 
 /// The plugin's asset module and the files that it imports, which the crate embeds.
 const BUNDLE: Embedded = laravel::embed!("dist");
@@ -76,6 +82,9 @@ pub struct MediaLibraryPlugin {
     navigation_label: Option<Label>,
     preview: Option<String>,
     across_tenants: bool,
+    properties: Vec<MediaProperty>,
+    // The panel's, once it boots, the main one first.
+    content_locales: OnceLock<Vec<(String, Label)>>,
     // Whether the request's user may open the Media page, by the panel's user type, which a field doesn't know.
     opens_media_page: OnceLock<fn() -> policy::Answer>,
 }
@@ -113,6 +122,30 @@ impl MediaLibraryPlugin {
         self
     }
 
+    /// The texts that the Media page's window edits and its search finds. An alternative text among them adds a filter
+    /// of the images without one. Give it the properties of your fields.
+    ///
+    /// ```ignore
+    /// MediaLibraryPlugin::default().properties([MediaProperty::alternative_text(), MediaProperty::credit()])
+    /// ```
+    pub fn properties(mut self, properties: impl IntoIterator<Item = MediaProperty>) -> Self {
+        self.properties = properties.into_iter().collect();
+        self
+    }
+
+    /// The texts of the Media page.
+    pub(crate) fn texts(&self) -> Texts {
+        self.texts_of(&self.properties)
+    }
+
+    /// `properties` in the panel's content languages.
+    pub(crate) fn texts_of(&self, properties: &[MediaProperty]) -> Texts {
+        Texts::new(
+            properties.to_vec(),
+            self.content_locales.get().cloned().unwrap_or_default(),
+        )
+    }
+
     pub(crate) fn page_preview(&self) -> Option<&str> {
         self.preview.as_deref()
     }
@@ -129,6 +162,7 @@ impl MediaLibraryPlugin {
             cluster: self.cluster,
             group: self.cluster.is_none().then(|| self.navigation_group.clone()).flatten(),
             label: self.navigation_label.clone(),
+            has_alternative_text: self.texts().has_alternative_text(),
         }
     }
 }
@@ -152,7 +186,7 @@ impl<U: MediaUser, P: PanelId> Plugin<U, P> for MediaLibraryPlugin {
         panel
             .asset_module(
                 AssetModule::embedded(CustomElements, NAMESPACE, BUNDLE, "media-library.js")
-                    .components([MediaUpload::COMPONENT])
+                    .components([MediaUpload::COMPONENT, MediaTexts::COMPONENT])
                     .stylesheets(["media-library.css"])
                     .schema(1),
             )
@@ -169,6 +203,16 @@ impl<U: MediaUser, P: PanelId> Plugin<U, P> for MediaLibraryPlugin {
                 panel.id()
             )));
         }
+        if let Some(problem) = MediaProperty::problems(&self.properties).first() {
+            return Err(laravel::Error::msg(format!(
+                "the media library of the panel `{}`: {problem}",
+                panel.id()
+            )));
+        }
+        let locales = panel.content_locales().into_iter();
+        let _ = self
+            .content_locales
+            .set(locales.map(|(code, label)| (code.to_owned(), label.clone())).collect());
         Ok(())
     }
 }
