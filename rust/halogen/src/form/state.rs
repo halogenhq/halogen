@@ -1368,17 +1368,17 @@ mod tests {
             TextInput::new(Post::TITLE).after_state_updated(tidy),
             TextInput::new(Post::BODY),
             Repeater::new(Speakers)
-                .max_items(3)
                 .schema(|item| {
                     item.components((
                         TextInput::new(Speaker::NAME).after_state_updated(fill_role),
                         TextInput::new(Speaker::ROLE).default("guest"),
                         TextInput::new(Speaker::BIO),
                         Repeater::new(Speaker::TALKS)
-                            .default_items(1)
-                            .schema(|talk| talk.components((TextInput::new(Talk::TITLE).default("Untitled"),))),
+                            .schema(|talk| talk.components((TextInput::new(Talk::TITLE).default("Untitled"),)))
+                            .default_items(1),
                     ))
                 })
+                .max_items(3)
                 .after_state_updated(tidy),
         ))
     }

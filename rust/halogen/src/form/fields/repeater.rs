@@ -299,6 +299,7 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn min_items(mut self, count: u32) -> Self {
         self.spec.min_items = Some(count);
         self.spec.check_counts();
+        self.spec.settle_items();
         self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MinItems,
             Rule::min_items(count as usize),
@@ -319,6 +320,7 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn default_items(mut self, count: u32) -> Self {
         self.spec.default_items = Some(count);
         self.spec.check_counts();
+        self.spec.settle_items();
         self
     }
 
@@ -333,6 +335,7 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn max_items(mut self, count: u32) -> Self {
         self.spec.max_items = Some(count);
         self.spec.check_counts();
+        self.spec.settle_items();
         self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MaxItems,
             Rule::max_items(count as usize),
