@@ -319,7 +319,7 @@ func labelWordsIn(ctx context.Context) labelWords {
 		Sheets:     lang.Get(ctx, ":count sheet|:count sheets"),
 		TooMany:    lang.Get(ctx, "The browser prints at most :count labels at once. Choose fewer copies or records."),
 		Skipped:    lang.Get(ctx, ":count record has no code that fits, so it has no label.|:count records have no code that fits, so they have no labels."),
-		Scale:      lang.Get(ctx, "In the print window, keep the scale at 100%."),
+		Scale:      lang.Get(ctx, "In the print window, choose the same paper and keep the scale at 100%."),
 		Preview:    lang.Get(ctx, "Preview of the sheets"),
 	}
 }
