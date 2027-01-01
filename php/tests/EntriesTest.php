@@ -31,7 +31,8 @@ it('keeps the currency, the locale and the decimal places of an amount in any or
     expect($format(TextColumn::make($title)->money('USD')->numeric(0)))->toMatchArray(['numeric' => ['currency' => 'USD', 'decimalPlaces' => 0]])
         ->and($format(TextColumn::make($title)->numeric(0)->money('USD')))->toMatchArray(['numeric' => ['currency' => 'USD', 'decimalPlaces' => 0]])
         ->and($format(TextColumn::make($title)->locale('de-DE')->numeric(1)->money('EUR')))->toMatchArray(['numeric' => ['currency' => 'EUR', 'decimalPlaces' => 1, 'locale' => 'de-DE']])
-        ->and(fn () => TextColumn::make($title)->locale('de_DE'))->toThrow(InvalidArgumentException::class, "[de_DE] isn't a language tag");
+        ->and($format(TextColumn::make($title)->locale('de_DE')->money('EUR')))->toMatchArray(['numeric' => ['currency' => 'EUR', 'locale' => 'de-DE']])
+        ->and(fn () => TextColumn::make($title)->locale('en_US_US'))->toThrow(InvalidArgumentException::class, "[en_US_US] isn't a language tag");
 });
 
 it('shows an amount in the currency that its record gives, and adds up none', function () {

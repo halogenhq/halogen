@@ -11,6 +11,7 @@ use Halogen\Files\Uploads;
 use Halogen\Http\PageResource;
 use Halogen\Http\PolicyMethods;
 use Halogen\Http\ServerRendering;
+use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\PanelChecks;
 use Halogen\PanelDefinition;
@@ -39,7 +40,7 @@ use Throwable;
  */
 final readonly class Checkup
 {
-    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files, private TransferProblems $transfers, private ServerRendering $rendering) {}
+    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files, private TransferProblems $transfers, private ServerRendering $rendering, private Catalogs $catalogs) {}
 
     /** Whether the database has what the panel reads, and its disk takes a file. */
     public function isReady(PanelDefinition $panel): bool
@@ -67,7 +68,7 @@ final readonly class Checkup
 
         return [
             'id' => $panel->id,
-            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...array_map(fn (string $problem): Finding => new Finding($problem), $this->catalogs->unspoken($panel)), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),

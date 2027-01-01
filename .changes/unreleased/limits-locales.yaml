@@ -1,0 +1,3 @@
+kind: Changed
+body: "Every setter of a locale takes Laravel's spelling of it, `pt_BR`, beside `pt-BR`."
+time: 2027-01-01T12:11:00+07:00

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Halogen\Doctor\Checkup;
+use Halogen\Doctor\Finding;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -97,6 +99,24 @@ it('keeps the language that a user or a guest chooses', function () {
     expect($saved)->toHaveCount(1);
 });
 
+it('speaks English in a language without messages, which the doctor names', function () {
+    glossary(fn (Panel $panel) => $panel->locale('pt_BR')->locales(['pt_BR', 'de', 'en']));
+    $shared = fn (string $locale): mixed => data_get(wire(pageOf(withCookie('halogen_locale', $locale)->get('/glossary/terms'))->props ?? null), 'panel');
+
+    expect(data_get($shared('pt-BR'), 'locale'))->toBe('pt-BR')
+        ->and(data_get($shared('pt-BR'), 'locales'))->toBe(['pt-BR', 'de', 'en'])
+        ->and(data_get($shared('de'), 'locale'))->toBe('de');
+    /** @var string $catalog */
+    $catalog = data_get($shared('de'), 'catalogUrl');
+    get($catalog)->assertOk()->assertSee('"resources.created":"Created"', escape: false);
+
+    $report = array_find(app(Checkup::class)->reports()['panels'], fn (array $report): bool => $report['id'] === 'glossary');
+    expect(array_values(array_filter(array_map(fn (Finding $finding): string => $finding->text, $report['findings'] ?? []), fn (string $text): bool => str_contains($text, 'no messages'))))->toBe([
+        "The panel's locale [de] has no messages: add them to `lang/de.json` with `halogen:lang de`, or with `translations('de', ...)`.",
+        "The panel's locale [pt-BR] has no messages: add them to `lang/pt_BR.json` with `halogen:lang pt_BR`, or with `translations('pt-BR', ...)`.",
+    ]);
+});
+
 it('writes numbers as the panel or the request says', function () {
     glossary(fn (Panel $panel) => $panel->formattingLocale('de-DE')->formattingLocaleUsing(fn (Request $request): ?string => $request->query('format'))
         ->middleware([ReadsFormat::class]));
@@ -106,6 +126,7 @@ it('writes numbers as the panel or the request says', function () {
     /** @var string $read */
     $read = app('read');
     expect($read)->toBe('es-ES')
+        ->and(data_get(wire(pageOf(get('/glossary/terms?format=es_ES'))->props ?? null), 'panel.formattingLocale'))->toBe('es-ES')
         ->and(data_get(wire(pageOf(get('/glossary/terms?format=%3Cscript%3E'))->props ?? null), 'panel.formattingLocale'))->toBe('de-DE');
 });
 

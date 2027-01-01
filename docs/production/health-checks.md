@@ -130,6 +130,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The private disk may be public. Read about [private files](queues-and-files.md#files).
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
+- A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
 - A resource sends [whole records](security.md#sending-whole-records).
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `halogen:ssr` and restart Node.
 - The panel uses `any_user`, which lets every user of your application enter.
@@ -144,6 +145,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The application is built with another minor of Laravel than Halogen runs on. [Upgrade the two together](../prologue/upgrade/index.md).
 - The private disk may be public. Read about [private files](queues-and-files.md#files).
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
+- A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
 - A resource sends [whole records](security.md#sending-whole-records).
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `halogen:ssr` and restart Node.
 :::
@@ -159,6 +161,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `php artisan halogen:ssr` and restart Node.
 - The panel keeps its private files on a public disk, or `allowPublicFilesDisk` lets it. Read about [private files](queues-and-files.md#files).
 - The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
+- A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
 - An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
 
 If your application has a `phpstan.neon`, the command also says on your own machine, where `APP_ENV` is `local`, what PHPStan lacks to find a wrong column in your resources: [Larastan](../getting-started/installation.md), level 5 or higher, Halogen's extension or `parseModelCastsMethod`. This is advice only: `--strict` still succeeds.

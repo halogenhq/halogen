@@ -52,6 +52,14 @@ func TestTheDoctorPrintsThePanelsPluginsThemesAndIconSets(t *testing.T) {
 		AssertOutputContains(`"id": "doctor-icons"`)
 }
 
+func TestTheDoctorNamesALanguageWithoutMessages(t *testing.T) {
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Locale("pt_BR")
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
+
+	client.Command("halogen:doctor").AssertSuccessful().
+		AssertErrorOutputContains("The panel's locale pt-BR has no messages: add them to lang/pt_BR.json with halogen:lang pt_BR")
+}
+
 func TestTheDoctorReadsTheDirectorysAdvisoriesOnlyWhenAsked(t *testing.T) {
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))

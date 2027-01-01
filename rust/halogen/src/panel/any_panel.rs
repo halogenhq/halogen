@@ -376,7 +376,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     fn formatting_locale_of(&self, request: &Request, user: Option<&U>, locale: &str) -> String {
         if let Some(resolve) = &self.localization.formatting_locale_resolver
-            && let Some(tag) = resolve(request, user).filter(|tag| i18n::tag_problem(tag).is_none())
+            && let Some(tag) = resolve(request, user).and_then(|locale| i18n::tag_of(&locale).ok())
         {
             return tag;
         }

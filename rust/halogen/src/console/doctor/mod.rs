@@ -653,6 +653,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
                 .to_owned(),
         ));
     }
+    let wordless = panel.localization.translator.wordless(&panel.localization.locale);
+    findings.extend(wordless.into_iter().map(Finding::Advice));
     if config.inertia.ssr
         && panel
             .server_rendering()
