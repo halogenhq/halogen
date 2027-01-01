@@ -23,7 +23,6 @@ package action
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 
@@ -242,9 +241,9 @@ func (a *FormAction[M, U]) bindFormAction(probe *bind.Probe, run bind.StateRun[*
 		Words:     bound.Wording(),
 		Authorize: bound.Authorize,
 		Check:     bound.Check,
-		Handle: func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *bind.Result, error) {
+		Handle: func(ctx context.Context, held bind.FormState) (schema.FormStatePatch, *bind.Result, error) {
 			var result *Result
-			patch, err := run(ctx, probe, operation, values, func(ctx context.Context, state *form.State) error {
+			patch, err := run(ctx, probe, held, func(ctx context.Context, state *form.State) error {
 				var err error
 				result, err = a.action.Handle(ctx, state, rows.As[M](probe.Value()), auth.User[U](ctx))
 				return err

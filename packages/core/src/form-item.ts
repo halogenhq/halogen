@@ -55,6 +55,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
     const errorsOf = keepLast(entriesUnder<string>);
     const suggestionsOf = keepLast(entriesUnder<FormSnapshot['suggestions'][string]>);
     const uploadsOf = keepLast(entriesUnder<FormSnapshot['uploads'][string]>);
+    const keysOf = keepLast(entriesUnder<string[]>);
     const resolve = keepLast(resolveForm);
     const outerOf = keepLast(outerNames);
     const aroundOf = keepLast((names: string[], ...values: FormValues[string][]): FormValues =>
@@ -87,6 +88,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
             submitted: { ...resolved.values, ...around },
             suggestions: suggestionsOf(whole.suggestions, path),
             uploads: uploadsOf(whole.uploads, path),
+            itemKeys: keysOf(whole.itemKeys, path),
             errors:
                 unsettled.length === 0
                     ? errors
@@ -131,7 +133,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
         clearErrors: (path, field) => form.clearErrors(pathOf(path), field),
         updateState: (name, wait) => form.updateState(pathOf(name), wait),
         flushState: (name) => form.flushState(pathOf(name)),
-        moveItems: (name, from) => form.moveItems(pathOf(name), from),
+        moveItems: (name, from, write) => form.moveItems(pathOf(name), from, write),
         holdUpload: (name, file) => form.holdUpload(pathOf(name), file),
         validate: (only, onValid) => form.validate(only.map(pathOf), onValid),
         acceptSuggestion: (name) => form.acceptSuggestion(pathOf(name)),

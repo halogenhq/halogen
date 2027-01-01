@@ -42,6 +42,9 @@ export type FormSnapshot = {
     states: ReadonlyMap<string, FieldState>;
     // What the live fields' hooks changed, by field, or by an item's field's path, as `sections.2.data.title`.
     patches: Record<string, FieldPatch>;
+    // What each list whose items came, went or moved draws them under, by field, or by the path of an item's list
+    // (`itemKeys`).
+    itemKeys: Readonly<Record<string, string[]>>;
     // The files on their way to the file fields, and those that failed, by field, or by an item's field's path.
     uploads: Readonly<Record<string, readonly PendingUpload[]>>;
     // What the form would send, which the conditions of a layout or a callout read, with what an item's read of the forms
@@ -137,8 +140,8 @@ export type FormStore = {
     // `Infinity` as `flushState` asks.
     updateState: (name: string, wait?: number) => void;
     flushState: (name: string) => void;
-    // The list's item at each index `i` was at `from[i]`, or is new at `-1`.
-    moveItems: (list: string, from: number[]) => void;
+    // The list's item at each index `i` was at `from[i]`, or is new at `-1`, once `write` has written the list.
+    moveItems: (list: string, from: number[], write: () => void) => void;
     // Runs `onValid` once the server finds no error in the fields, or at once in a form that saves nowhere.
     validate: (only: string[], onValid: () => void) => void;
     validateField: (name: string) => void;

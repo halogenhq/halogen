@@ -1580,12 +1580,11 @@ func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reac
 	if err := p.accounts.CheckAction(r, action.Schema.Action, nil, false); err != nil {
 		return schema.FormActionResult{}, err
 	}
-	values := maps.Clone(state)
-	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
-	if values == nil {
-		values = map[string]jsontext.Value{}
+	held, err := reach.state(r, state)
+	if err != nil {
+		return schema.FormActionResult{}, err
 	}
-	patch, result, err := action.Handle(r, reach.operation, values)
+	patch, result, err := action.Handle(r, held)
 	if err != nil {
 		return schema.FormActionResult{}, err
 	}

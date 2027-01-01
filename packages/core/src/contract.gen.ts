@@ -14689,6 +14689,16 @@ export interface FormStatePatch {
      */
     iconNodes?: IconNodes;
     /**
+     * The lists that the hook added items to or removed some from, by field, or by the path of an
+     * item's list. Each names its items in order, by the place that an item had in the state that the
+     * browser sent, or `null` for an added one. That one starts at its fields' defaults, as an item
+     * that the user adds does. The paths here, in `state` and in `fields` name an item by the place it
+     * has after the change.
+     */
+    items?: {
+        [k: string]: (number | null)[];
+    };
+    /**
      * The values set, by field, or by the path of an item's field, as the fields submit them.
      */
     state?: {

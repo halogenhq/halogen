@@ -1361,7 +1361,7 @@ async fn step_patch<U: Send + Sync + 'static>(
     else {
         return Ok(None);
     };
-    let mut state = reach.state(values.clone());
+    let mut state = reach.state(values.clone(), user).await?;
     hook.run(&mut state, user).await?;
     Ok(Some(reach.patch(state)))
 }

@@ -35,7 +35,7 @@
     let root = $state<HTMLElement>();
 
     const count = useFormSelector(store, (form) => itemsOf(form, component.name).length);
-    const keys = useItemKeys(() => count.current);
+    const keys = useItemKeys(store, () => component.name);
     const can = $derived(
         listAbilities(component, disabled, component.maxItems != null && count.current >= component.maxItems),
     );
@@ -43,7 +43,7 @@
         instructions,
         store,
         () => component,
-        keys,
+        () => keys.current,
         () => root,
     );
     const add = (index: number) =>

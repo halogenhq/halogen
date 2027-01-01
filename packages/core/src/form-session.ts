@@ -7,6 +7,7 @@ import {
     type UseFormSubmitOptions,
     type VisitOptions,
 } from '@inertiajs/core';
+import { announce } from '@ui-sdk/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
 import { entriesAsText, entriesBesideFields, shownFields, type FormField, isBuiltin } from './components';
 import { inLocale as valuesInLocale, type FieldState } from './expr';
@@ -21,7 +22,7 @@ import {
     valueAt,
     type FieldConflict,
 } from './form-merge';
-import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
+import { mergePatches, movedPaths, resolveForm, stepPatch, withItemsFrom, withStateValue } from './form-patches';
 import { inLocaleOf, isTranslatable, startingLocale, translatableNames, withLocaleValue } from './form-locales';
 import {
     changeFieldAt,
@@ -46,6 +47,7 @@ import {
 import type { Translator } from './i18n';
 import { isObject, sameItems, sameJson, sameValues } from './json';
 import { keepLast } from './keep-last';
+import { itemKeys as keysOf } from './list-fields';
 import { confirmFirst, type ConfirmedAction } from './password-confirmation';
 import { withParameter } from './record-navigation';
 import { recordKey } from './record';
@@ -181,6 +183,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // A file field's, by path.
     let uploads: Record<string, PendingUpload[]> = {};
     let uploadKeys = 0;
+    // The keys of the lists whose items came, went or moved, by path.
+    let itemKeys: Record<string, string[]> = {};
+    let addedItems = 0;
     let validating = false;
     let runningAction: string | null = null;
     let conflicts: FieldConflict[] = [];
@@ -232,9 +237,12 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let stopFollowing: (() => void) | undefined;
     let leaving = new AbortController();
     let revision = 0;
+    // While an edit of a list writes it, so that nobody hears of its items before their list has them.
+    let isMoving = false;
 
     const publish = () => {
         revision++;
+        if (isMoving) return;
         for (const listener of listeners) listener();
     };
 
@@ -245,7 +253,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     // A session nobody follows sends nothing, as a form that left the page.
     const pump = () => {
-        if (listeners.size === 0) return;
+        if (listeners.size === 0 || isMoving) return;
         followEdits();
         if (!isWriting()) sendChange();
         if (
@@ -395,23 +403,59 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     // The values the server set, by field or by an item's field's path, apply but to the fields the user edited after
-    // the `sent`th edit, as does a list whose items they edited, which an item's field writes.
+    // the `sent`th edit, as does a list whose items they edited, which an item's field writes. Such a list keeps its items
+    // too, and takes nothing of what the patch says by their new places.
     const applyPatch = (patch: FormStatePatch, sent: number) => {
         const since = moves.filter(({ edit }) => edit > sent);
-        const follow = <T>(entries: Record<string, T>) =>
-            since.reduce((moved, { list, from }) => movedPaths(moved, list, from), entries);
-        const set = Object.entries(follow(patch.state ?? {})).filter(
-            ([path]) => (edits.last.get(path.split('.')[0]) ?? 0) <= sent,
-        );
+        const isEdited = (field: string) => (edits.last.get(field) ?? 0) > sent;
+        const kept = placeItems(patch.items ?? {}, isEdited);
+        const follow = <T>(entries: Record<string, T> = {}) => {
+            const applied = Object.entries(entries).filter(([path]) => !kept.has(path.split('.')[0]));
+            return since.reduce((moved, { list, from }) => movedPaths(moved, list, from), Object.fromEntries(applied));
+        };
         const fields = fieldsOf();
-        if (set.length > 0) {
-            values = set.reduce(
-                (current, [path, value]) => withStateValue(fields, current, path, value) ?? current,
-                values,
-            );
+        for (const [path, value] of Object.entries(follow(patch.state))) {
+            if (!isEdited(path.split('.')[0])) values = withStateValue(fields, values, path, value) ?? values;
         }
-        patches = mergePatches(patches, follow(patch.fields ?? {}));
+        patches = mergePatches(patches, follow(patch.fields));
         emit();
+    };
+
+    // Puts the items of each list where the server says, the outer lists first, whose paths name the others. Answers the
+    // fields whose lists the user edited since.
+    const placeItems = (items: NonNullable<FormStatePatch['items']>, isEdited: (field: string) => boolean) => {
+        const { operation, t } = options;
+        const kept = new Set<string>();
+        const said: string[] = [];
+        const depth = (path: string) => path.split('.').length;
+        for (const list of Object.keys(items).sort((a, b) => depth(a) - depth(b))) {
+            const field = list.split('.')[0];
+            const from = items[list];
+            const placed = isEdited(field) ? undefined : withItemsFrom(fieldsOf(), values, list, from, operation);
+            if (!placed) {
+                kept.add(field);
+                continue;
+            }
+            const added = from.filter((place) => place === null).length;
+            const removed = itemsAt(list) + added - from.length;
+            followItems(
+                list,
+                from.map((place) => place ?? -1),
+            );
+            values = placed.values;
+            if (added > 0) said.push(t('forms.fields.repeater.items_added', { count: added, label: placed.label }));
+            if (removed > 0) {
+                said.push(t('forms.fields.repeater.items_removed', { count: removed, label: placed.label }));
+            }
+        }
+        // The focus stays where the user works, so a screen reader hears of the items (WCAG 2.2 SC 4.1.3).
+        announce(said.join('. '));
+        return kept;
+    };
+
+    const itemsAt = (list: string) => {
+        const items = valueAt(values, list);
+        return Array.isArray(items) ? items.length : 0;
     };
 
     const tellRefusal = (refusal: unknown) =>
@@ -490,18 +534,42 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const flushState = (name: string) => void flush(name);
 
-    const moveItems = (list: string, from: number[]) => {
-        patches = movedPaths(patches, list, from);
-        unanswered = Object.keys(movedPaths(Object.fromEntries(unanswered.map((path) => [path, true])), list, from));
+    const moveItems: FormStore['moveItems'] = (list, from, write) => {
+        followItems(list, from);
+        isMoving = true;
+        try {
+            write();
+        } finally {
+            isMoving = false;
+        }
+        emit();
+    };
+
+    // What the form holds by an item's path goes where the item does, or goes with it.
+    const followItems = (list: string, from: number[]) => {
+        const follow = <T>(entries: Record<string, T>) => movedPaths(entries, list, from);
+        const followNames = (names: string[]) =>
+            Object.keys(follow(Object.fromEntries(names.map((name) => [name, 0]))));
+        const keys = keysOf({ values: { [list]: valueAt(values, list) as FormDataConvertible }, itemKeys }, list);
+        itemKeys = { ...follow(itemKeys), [list]: from.map((place) => keys[place] ?? `item-${++addedItems}`) };
+        patches = follow(patches);
+        suggestions = follow(suggestions);
+        suggestedOver = follow(suggestedOver);
+        changed = followNames(changed);
+        unanswered = followNames(unanswered);
+        if (waiting) {
+            const [name] = followNames([waiting.name]);
+            if (name === undefined) clearTimeout(waiting.timer);
+            waiting = name === undefined ? null : { ...waiting, name };
+        }
         // With no request in flight, no answer reads the moves before this one.
         const idle = changed.length === 0 && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
-        changeErrors((all) => movedPaths(all, list, from));
+        changeErrors(follow);
         const before = Object.values(uploads).flat();
-        uploads = movedPaths(uploads, list, from);
+        uploads = follow(uploads);
         const kept = new Set(Object.values(uploads).flat());
         for (const upload of before) if (!kept.has(upload)) upload.controller.abort();
-        emit();
     };
 
     const setValue = (name: string, given: FormDataConvertible) => writeValue(name, given, locale);
@@ -1106,6 +1174,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             isEditing: !!endpoint && operation === 'edit',
             processing,
             uploads,
+            itemKeys,
             uploading: isUploading(),
             validating,
             autosave: autosaved,

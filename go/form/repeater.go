@@ -496,7 +496,10 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		return props, nil
 	}
 	input := resolved.input
-	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: new(r.processing)}
+	input.Items = &bind.Items{
+		Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: new(r.processing),
+		Start: max(optional.Value(r.minItems), optional.Value(r.defaultItems)), MaxItems: r.maxItems,
+	}
 	input.Wire = reflect.TypeFor[[]any]()
 	switch {
 	case r.joinRows != nil:

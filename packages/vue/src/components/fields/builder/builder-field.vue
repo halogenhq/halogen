@@ -34,7 +34,7 @@ const root = useTemplateRef('root');
 
 const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(blockType));
 const count = computed(() => types.value.length);
-const { keys, initial } = useItemKeys(() => count.value);
+const { keys, initial } = useItemKeys(store, () => component.name);
 const editing = shallowRef<ReadonlySet<string>>(new Set());
 const blockAt = (index: number) => component.blocks.find(({ name }) => name === types.value[index]);
 const offered = (block: BuilderBlock) =>

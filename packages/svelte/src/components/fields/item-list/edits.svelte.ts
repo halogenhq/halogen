@@ -1,9 +1,9 @@
-import { changeField, type FormStore } from '@halogenhq/core';
-import { removeAt, type ListEdits, insertAt, newItemKey, itemsOf } from '@halogenhq/core/list-fields';
-import { inOrder } from '@halogenhq/core/sortable';
+import type { FormStore } from '@halogenhq/core';
+import { itemKeys, listEdits, type ListEdits } from '@halogenhq/core/list-fields';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { untrack } from 'svelte';
 import type { FormContext, ListComponent } from '@/components/form/form-field';
+import { useFormSelector } from '@/lib/use-form-store.svelte';
 import { useItemFocus } from '@/lib/use-item-focus.svelte';
 import { useOfferBack } from '@/lib/use-offer-back.svelte';
 
@@ -15,62 +15,41 @@ export type ListFieldProps<Name extends ListComponent['component']> = {
     disabled: boolean;
 };
 
-export type ItemKeys = { current: string[]; initial: ReadonlySet<string> };
-
-// A change reads the items as it is made, since the list draws again only as they come, go or move, and writes them with
-// their keys, which follow them. The focus follows an item as it comes or goes, and a deleted item is offered back.
-// `id` is the component's own, from `$props.id()`.
+// The list's edits, with the focus that follows an item as it comes or goes, and a deleted item offered back. `id` is the
+// component's own, from `$props.id()`.
 export function useListEdits<T extends FormDataConvertible>(
     id: string,
     store: FormStore,
     field: () => ListComponent,
-    keys: ItemKeys,
+    keys: () => string[],
     root: () => HTMLElement | undefined,
 ): ListEdits<T> {
-    const items = () => itemsOf(store.getSnapshot(), field().name) as T[];
-    const write = (next: T[], nextKeys: string[]) => {
-        const before = keys.current;
-        store.moveItems(
-            field().name,
-            nextKeys.map((key) => before.indexOf(key)),
-        );
-        keys.current = nextKeys;
-        changeField(store, field(), next);
-    };
-    const { focusAdded, focusAfter } = useItemFocus(root, () => keys.current);
-    const add = (index: number, item: T) => {
-        const key = newItemKey();
+    const edits = listEdits<T>(store, field);
+    const { focusAdded, focusAfter, follow } = useItemFocus(root, keys);
+    $effect(() => untrack(() => follow(store, () => itemKeys(store.getSnapshot(), field().name))));
+    const insert = (index: number, item: T) => {
+        const key = edits.insert(index, item);
         focusAdded(key);
-        write(insertAt(items(), index, item), insertAt(keys.current, index, key));
         return key;
     };
-    const offerBack = useOfferBack<T>(id, (index, item) => add(Math.min(index, keys.current.length), item));
+    const offerBack = useOfferBack<T>(id, insert);
     return {
-        insert: add,
+        ...edits,
+        insert,
         remove: (index, heading) => {
-            const item = items()[index];
             focusAfter(index);
-            write(removeAt(items(), index), removeAt(keys.current, index));
-            offerBack(index, item, heading);
+            offerBack(index, edits.remove(index), heading);
         },
-        reorder: (order) => write(inOrder(items(), keys.current, order), order),
     };
 }
 
-const newKeys = (count: number) => Array.from({ length: count }, newItemKey);
-
-// An item's key follows it as items move. A list that changes length without the field, such as a reset one, takes new
-// keys.
-export function useItemKeys(count: () => number): ItemKeys {
-    let held = $state.raw(newKeys(untrack(count)));
-    const current = $derived(held.length === count() ? held : newKeys(count()));
+// `initial` holds those of the items that the field first drew.
+export function useItemKeys(store: FormStore, name: () => string) {
+    const keys = useFormSelector(store, (form) => itemKeys(form, name()));
     return {
         get current() {
-            return current;
+            return keys.current;
         },
-        set current(next) {
-            held = next;
-        },
-        initial: new Set(untrack(() => held)),
+        initial: new Set(untrack(() => keys.current)),
     };
 }

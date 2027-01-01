@@ -151,11 +151,3 @@ const MESSAGES: Record<ReorderMessage['type'], MessageKey> = {
 export function sortableMessage(t: Translator): (message: ReorderMessage) => string {
     return ({ type, label, position, total }) => t(MESSAGES[type], { label, position, total });
 }
-
-// `keys` holds each item's key, and `order` is what a move shows or a drop leaves.
-export function inOrder<T>(list: readonly T[], keys: readonly string[], order: readonly string[]): T[] {
-    return order.flatMap((key) => {
-        const index = keys.indexOf(key);
-        return index < 0 ? [] : [list[index]];
-    });
-}

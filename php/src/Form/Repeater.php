@@ -13,6 +13,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
+use Halogen\Schema\Operation;
 use Halogen\Schema\Repeater as Schema;
 use Halogen\Support\Name;
 use Halogen\Support\Responsive;
@@ -365,6 +366,32 @@ final class Repeater extends ListField
     public function itemForm(mixed $item): ?ItemForm
     {
         return is_array($item) && ($item === [] || ! array_is_list($item)) ? $this->itemForms()[0] : null;
+    }
+
+    /** @internal */
+    public function takesItemAfter(int $count): bool
+    {
+        return $this->maxItems === null || $count < $this->maxItems;
+    }
+
+    /**
+     * What an item that the user adds starts with.
+     *
+     * @internal
+     *
+     * @return array<string, mixed>
+     */
+    public function startingItem(Operation $operation): array
+    {
+        $values = [];
+        foreach ($this->itemForms()[0]->fields as $field) {
+            if ($field->showsOn($operation)) {
+                $count = $field instanceof self ? max($field->defaultItems, $field->minItems) : 0;
+                $values += $count > 0 ? [$field->name() => array_fill(0, $count, $field->startingItem($operation))] : $field->defaults();
+            }
+        }
+
+        return $values;
     }
 
     /** @internal What an item holds its related record's key under, or null for the items of a column. */
