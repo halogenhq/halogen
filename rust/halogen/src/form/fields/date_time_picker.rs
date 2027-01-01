@@ -41,7 +41,7 @@ pub(super) struct DateTimePickerSpec {
     without_time: bool,
     without_timezone: bool,
     seconds: Option<bool>,
-    zone: Arc<BoundZone>,
+    pub(super) zone: Arc<BoundZone>,
     min_date: Option<civil::Date>,
     max_date: Option<civil::Date>,
     prefix_icon: Option<Icon>,
@@ -185,6 +185,7 @@ impl<M, V> DateTimePicker<M, V> {
         if !self.spec.without_time {
             self.spec.without_time = true;
             self.spec.zone.date_only.store(true, Ordering::Relaxed);
+            self.spec.field.rules_mut().set_day();
             self.spec.field.set_json_schema(<civil::Date as FormValue>::json_schema);
             let zone = if self.spec.without_timezone { "" } else { "Z" };
             self.spec.field.add_dehydrate(move |value| midnight(value, zone));
@@ -486,8 +487,12 @@ impl Bound {
 }
 
 impl BoundZone {
+    pub(super) fn is_date_only(&self) -> bool {
+        self.date_only.load(Ordering::Relaxed)
+    }
+
     fn of_dates(&self) -> TimeZone {
-        if self.date_only.load(Ordering::Relaxed) {
+        if self.is_date_only() {
             return TimeZone::UTC;
         }
         self.shown()
@@ -579,7 +584,7 @@ struct OnMinutes {
 impl OnMinutes {
     fn time_of(&self, text: &str) -> Option<civil::Time> {
         if let Some(zone) = &self.zone {
-            if is_date(text) || zone.date_only.load(Ordering::Relaxed) {
+            if is_date(text) || zone.is_date_only() {
                 return None;
             }
             return text
