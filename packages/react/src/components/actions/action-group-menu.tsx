@@ -1,11 +1,4 @@
-import {
-    builtinName,
-    type Action,
-    type ActionGroup,
-    type ActionItem,
-    type DropdownPlacement,
-    type RecordActionState,
-} from '@halogenhq/core';
+import { builtinName, type Action, type ActionGroup, type ActionItem, type RecordActionState } from '@halogenhq/core';
 import { actionsOf, sectionKey } from '@halogenhq/core/action-run';
 import { createMenuController, type MenuController } from '@ui-sdk/react/menu';
 import { MoreHorizontalIcon } from 'lucide-react';
@@ -49,12 +42,6 @@ type Props = {
     title?: string;
 };
 
-// The groups that each open a menu: the sections of a joined group, or the group itself.
-export function menusOf(item: ActionItem): ActionGroup[] {
-    if (!('group' in item)) return [];
-    return item.buttonGroup ? item.group.flatMap(menusOf) : [item];
-}
-
 // The row that a shared menu shows, and the trigger that opened it there.
 export type MenuTarget = { row: string; trigger: RefObject<HTMLElement | null> };
 
@@ -90,14 +77,6 @@ export function SharedMenus({ groups, items, children }: SharedMenusProps) {
             ))}
         </SharedMenusContext>
     );
-}
-
-function position(placement: DropdownPlacement | null | undefined) {
-    const [side, align = 'center'] = (placement ?? 'bottom-end').split('-') as [
-        'top' | 'bottom' | 'left' | 'right',
-        'start' | 'end' | 'center' | undefined,
-    ];
-    return { side, align };
 }
 
 export function ActionGroupMenu(props: Props) {

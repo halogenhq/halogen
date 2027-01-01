@@ -1,14 +1,12 @@
 import type { Action, ActionItem } from '@halogenhq/core';
 import { createActionRun, type RunOptions } from '@halogenhq/core/action-run';
+import type { UploadOwner } from '@halogenhq/core/upload';
 import { startAction } from '@/components/actions/action-chunks';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { useActionLink } from '@/lib/use-action-link.svelte';
 import { useSession } from '@/lib/use-session.svelte';
 import { useSnapshot, type Current } from '@/lib/use-snapshot.svelte';
-
-// Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
-export type UploadOwner = { resource: string } | { page: string };
 
 // What a place that draws the actions reads of their runner.
 export type RunnerState = {

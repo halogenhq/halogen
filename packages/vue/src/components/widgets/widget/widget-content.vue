@@ -8,10 +8,9 @@ const TableWidget = lazyPart(chunks.tableWidget);
 </script>
 
 <script setup lang="ts">
-import type { Chart, StatsOverview, TableWidgetData, Widget } from '@halogenhq/core';
+import { showsTable, type Chart, type StatsOverview, type TableWidgetData, type Widget } from '@halogenhq/core';
 import type { ChartSize } from '@halogenhq/core/chart';
 import Loading from './loading.vue';
-import { showsTable } from './widget-prop';
 import HostComponent from '@/components/host-component.vue';
 import PartSuspense from '@/components/suspense.vue';
 

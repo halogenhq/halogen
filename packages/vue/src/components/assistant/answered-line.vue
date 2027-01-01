@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { ToolApproval } from '@halogenhq/core';
+import { namesItsRecord } from '@halogenhq/core/assistant';
 import { UserRoundCheckIcon, UserRoundXIcon } from '@lucide/vue';
 import { computed, h, useTemplateRef, type FunctionalComponent } from 'vue';
-import { namesItsRecord, ProposalRecords } from '@/components/assistant/proposal-card';
+import { ProposalRecords } from '@/components/assistant/proposal-card';
 import { TraceCollapsible, TraceCollapsibleContent, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';

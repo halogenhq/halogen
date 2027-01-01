@@ -1,13 +1,14 @@
 <script lang="ts">
     import type { SelectOption } from '@halogenhq/core';
+    import { optionOf } from '@halogenhq/core/choices';
     import { untrack } from 'svelte';
-    import { Chips, labelOf, Options, type ListProps } from '@/components/fields/select-parts';
+    import { Chips, Options, type ListProps } from '@/components/fields/select-parts';
     import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
     import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
     import CreateOption from './create-option.svelte';
     import RelatedModals from './related-modals.svelte';
     import TableButton from './table-button.svelte';
-    import { optionOf, useRelatedSearch, type Related } from './use-related-search.svelte';
+    import { useRelatedSearch, type Related } from './use-related-search.svelte';
 
     // The chips of the records that a many-to-many select links, over a combobox that searches them on the server.
     let { choice, value, labels, related, onChange, onBlur }: ListProps & { labels: SelectOption[]; related: Related } =
@@ -23,7 +24,7 @@
         () => [],
     );
     const all = $derived([...known, ...search.options]);
-    const label = (key: string) => labelOf(all, key);
+    const label = (key: string) => optionOf(all, key).label;
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const creates = $derived(related.optionForm.create && (choice.maxItems === null || value.length < choice.maxItems));
 

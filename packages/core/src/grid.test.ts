@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { balancedColumns, choiceLayout, fillingSpans, gridColumns, gridItem, statPlaces, tracks } from './grid';
+import type { FusedGroup } from './contract.gen';
+import {
+    balancedColumns,
+    choiceLayout,
+    fillingSpans,
+    gridColumns,
+    gridItem,
+    statPlaces,
+    tracks,
+    rowColumns,
+} from './grid';
 
 describe('statPlaces', () => {
     it('fits three figures from 42rem and four from 56rem, and leaves none alone where one column fewer fills the rows', () => {
@@ -155,5 +165,19 @@ describe('balancedColumns', () => {
 
     it('has none where not even one button to a row fits', () => {
         expect(balancedColumns(stages, 8, 100)).toBeNull();
+    });
+});
+
+describe('rowColumns', () => {
+    it('keeps a fused group on one row of its widest count, with no container steps', () => {
+        const children = ['code', 'city'].map((name) => ({
+            component: 'TextInput',
+            name,
+            label: name,
+            required: false,
+        }));
+        const group = { label: 'Address', columns: { default: 1, md: 2, '2xl': 3 }, children } as FusedGroup;
+        expect(rowColumns(group)).toEqual({ default: 3 });
+        expect(rowColumns({ ...group, columns: {} })).toEqual({ default: 2 });
     });
 });

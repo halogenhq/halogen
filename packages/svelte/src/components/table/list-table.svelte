@@ -50,6 +50,7 @@
         shownTab,
         shownView,
         withoutTools,
+        levelUnder,
     } from '@halogenhq/core/table';
     import { announce } from '@ui-sdk/core';
     import { getContext, setContext, tick, untrack } from 'svelte';
@@ -69,7 +70,7 @@
     import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
     import { SUMMARIES } from '@/components/table/late-props';
     import { CardsLoading } from '@/components/table/list-cards';
-    import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
+    import { ListCardBand, ListFrame } from '@/components/table/list-frame';
     import ListRows from '@/components/table/list-rows.svelte';
     import ListToolbar from '@/components/table/list-toolbar.svelte';
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';

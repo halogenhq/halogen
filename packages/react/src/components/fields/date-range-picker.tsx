@@ -9,7 +9,6 @@ import {
 import { CalendarIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
-    calendarProps,
     DateInput,
     INPUT_WIDTH,
     inputWidth,

@@ -1,4 +1,4 @@
-import { rememberedQuery, rememberQuery, type DashboardProps } from '@halogenhq/core';
+import { rememberedQuery, rememberQuery, type DashboardProps, filtersQuery } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/vue3';
 import { onMounted, watch } from 'vue';
 
@@ -29,9 +29,4 @@ export function useRememberedFilters(options: () => Pick<DashboardProps, 'dashbo
     }
     onMounted(remember);
     watch(() => page.url, remember, { flush: 'post' });
-}
-
-function filtersQuery(search: string) {
-    const params = new URLSearchParams(search);
-    return new URLSearchParams([...params].filter(([name]) => name.startsWith('filters['))).toString();
 }

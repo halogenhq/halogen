@@ -11,11 +11,11 @@ export type RangeEnd = ControlProps<DateTimePicker> & {
 
 <script setup lang="ts">
 import { errorId, type DateRangePicker } from '@halogenhq/core';
+import { calendarProps } from '@halogenhq/core/date-time';
 import { CalendarIcon } from '@lucide/vue';
 import { createDatePickerController, DatePicker, DatePickerContent, DatePickerTrigger } from '@ui-sdk/vue/date-picker';
 import { computed, ref, useTemplateRef } from 'vue';
 import {
-    calendarProps,
     DateInput,
     describedByAll,
     INPUT_WIDTH,

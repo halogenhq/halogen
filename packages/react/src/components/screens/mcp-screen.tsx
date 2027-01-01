@@ -1,6 +1,6 @@
-import type { McpScreen, Translator } from '@halogenhq/core';
+import type { McpScreen } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
-import { tableRange } from '@halogenhq/core/screens';
+import { onlyTableRange } from '@halogenhq/core/screens';
 import { ScreenView } from '@/components/screens/screen-view';
 import { Button } from '@/components/patterns/button';
 import {
@@ -30,7 +30,7 @@ export function McpScreenCard(props: Props) {
 function Screen({ answer, isStale }: Props) {
     const { screen, readAt, panel } = answer;
     const t = useTranslator();
-    const range = isStale ? undefined : rangeOf(answer, t);
+    const range = isStale ? undefined : onlyTableRange(answer, t);
     return (
         <main aria-label={screen.title}>
             <Card size="sm" className="gap-0 rounded-none py-0 ring-0">
@@ -67,11 +67,4 @@ function ReadAt({ at }: { at: string }) {
             {t('screens.read_at', { time: date.text })}
         </time>
     );
-}
-
-// The range of the screen's one table, which says its own beside the heading that it has.
-function rangeOf({ screen, data }: McpScreen, t: Translator): string | undefined {
-    const [part, ...others] = Object.values(data);
-    if (part?.type !== 'table' || others.length > 0 || screen.parts.some(({ heading }) => heading)) return undefined;
-    return tableRange(part.table, t);
 }

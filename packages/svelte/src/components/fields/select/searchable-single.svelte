@@ -1,11 +1,6 @@
 <script lang="ts">
-    import {
-        listData,
-        Options,
-        SearchInput,
-        useSelectedLabel,
-        type SingleProps,
-    } from '@/components/fields/select-parts';
+    import { listData } from '@halogenhq/core/choices';
+    import { Options, SearchInput, useSelectedLabel, type SingleProps } from '@/components/fields/select-parts';
     import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
     import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
 

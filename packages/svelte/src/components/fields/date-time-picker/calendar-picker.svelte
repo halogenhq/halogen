@@ -9,7 +9,7 @@
     import { useFormattingLocale } from '@/lib/format';
     import { useTranslator } from '@/lib/i18n';
     import DateInput from './date-input.svelte';
-    import { calendarProps, INPUT_WIDTH, inputWidth, POPUP } from './parts.svelte';
+    import { INPUT_WIDTH, inputWidth, POPUP } from './parts.svelte';
 
     let {
         component,

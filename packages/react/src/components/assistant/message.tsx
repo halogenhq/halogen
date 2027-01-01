@@ -1,12 +1,12 @@
 import type { ApprovalsWrite, ConversationMessage, ToolApproval, ToolMessagePart, ToolSummary } from '@halogenhq/core';
-import { argumentRows, blocksOf, stepLine, toolCall, undoTimeLeft } from '@halogenhq/core/assistant';
+import { argumentRows, blocksOf, stepLine, toolCall, undoTimeLeft, namesItsRecord } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { CheckIcon, CircleSlashIcon, Undo2Icon, UserRoundCheckIcon, UserRoundXIcon, XIcon } from 'lucide-react';
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { Pairs } from '@/components/assistant/pairs';
-import { namesItsRecord, ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
+import { ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
 import { NotificationActions } from '@/components/notification-actions';
 import { Spinner } from '@/components/patterns/spinner';
 import { Suspense } from '@/components/suspense';

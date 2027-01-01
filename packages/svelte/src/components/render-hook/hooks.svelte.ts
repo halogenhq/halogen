@@ -1,5 +1,4 @@
-import { placeOf, renderHooksAt, type RenderHook, type RenderHookComponent } from '@halogenhq/core';
-import type { Page } from '@inertiajs/core';
+import { renderHooksAt, type RenderHook, type RenderHookComponent } from '@halogenhq/core';
 import { usePanel, usePlace } from '@/lib/panel-context.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
@@ -15,10 +14,4 @@ export function useRenderHook(hook: () => RenderHook): Current<RenderHookCompone
             return items;
         },
     };
-}
-
-// In any hook of the page.
-export function renderHooksOn(page: Page): RenderHookComponent[] {
-    const { panel } = page.props as { panel?: { renderHooks?: RenderHookComponent[] } };
-    return renderHooksAt(panel?.renderHooks, placeOf(page));
 }

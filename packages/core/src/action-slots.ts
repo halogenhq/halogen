@@ -17,6 +17,12 @@ export function groupKey(group: ActionGroup) {
         .join(' ')}`;
 }
 
+// The groups that each open a menu: the sections of a joined group, or the group itself.
+export function menusOf(item: ActionItem): ActionGroup[] {
+    if (!('group' in item)) return [];
+    return item.buttonGroup ? item.group.flatMap(menusOf) : [item];
+}
+
 export function isDestructive(action: Action): boolean {
     const builtin = builtinName(action);
     return action.color === 'danger' || builtin === 'delete' || builtin === 'force-delete';

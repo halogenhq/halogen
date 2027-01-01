@@ -1,6 +1,15 @@
 import { actionLabel } from './action-words';
 import { builtinName, hasOwnIcon } from './builtin-actions';
-import type { Action, ActionSize, ActionView, Color, ContainerSize, RecordActionState } from './contract.gen';
+import type {
+    Action,
+    ActionItem,
+    ActionSize,
+    ActionView,
+    Color,
+    ContainerSize,
+    DropdownPlacement,
+    RecordActionState,
+} from './contract.gen';
 import type { Translator } from './i18n';
 import { onRecord } from './record-run';
 
@@ -114,4 +123,18 @@ export function triggerLook(
         tooltip: state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined),
         reason: state.disabled ? (state.tooltip ?? action.tooltip) : undefined,
     };
+}
+
+// A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
+// fills the button that confirms it.
+export function quietItem(item: ActionItem): ActionItem {
+    return 'group' in item || item.view ? item : { ...item, view: 'link', size: item.size ?? 'md', color: undefined };
+}
+
+export function menuPlacement(placement: DropdownPlacement | null | undefined) {
+    const [side, align = 'center'] = (placement ?? 'bottom-end').split('-') as [
+        'top' | 'bottom' | 'left' | 'right',
+        'start' | 'end' | 'center' | undefined,
+    ];
+    return { side, align };
 }

@@ -1,4 +1,4 @@
-import { BAND_FOLDS_BELOW, type Chart, type Widget } from '@halogenhq/core';
+import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetProp } from '@halogenhq/core';
 import { Deferred, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -6,7 +6,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { Card } from '@/components/ui/card';
 import { WhenShown } from '@/components/when-shown';
-import { Failed, Loading, Poll, useFold, widgetProp } from '@/components/widgets/widget';
+import { Failed, Loading, Poll, useFold } from '@/components/widgets/widget';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import type { Slot } from '@/hooks/use-slot';
 import { useTranslator } from '@/lib/i18n';

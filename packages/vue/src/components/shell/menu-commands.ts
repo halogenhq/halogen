@@ -1,4 +1,4 @@
-import { localeName, type Action, type IconAlias, type MenuItem } from '@halogenhq/core';
+import { localeName, type Action, type IconAlias, type MenuItem, updateAppearance } from '@halogenhq/core';
 import { Building2Icon, LanguagesIcon, LogOutIcon, SettingsIcon, type LucideIcon } from '@lucide/vue';
 import { computed, h, type Component, type ComputedRef, type Ref } from 'vue';
 import AliasedIcon from '@/components/aliased-icon.vue';
@@ -35,7 +35,7 @@ export function useMenuCommands(
     const t = useTranslator();
     const panel = usePanel();
     const auth = useAuth();
-    const { appearance, updateAppearance } = useAppearance();
+    const appearance = useAppearance();
     const account = useUserMenu();
     const place = useTenantMenu();
     const menu = computed(() => panel.value.tenant?.menu);

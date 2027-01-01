@@ -16,6 +16,7 @@
 
 <script lang="ts">
     import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
+    import type { HeadingLevel } from '@halogenhq/core/table';
     import { getContext, type Snippet } from 'svelte';
     import Portal from '@/components/portal.svelte';
     import { RenderHook } from '@/components/render-hook';
@@ -24,7 +25,6 @@
     import { Skeleton } from '@/components/ui/skeleton';
     import { Tabs, TabsContent } from '@/components/ui/tabs';
     import { cn } from '@/lib/cn';
-    import type { HeadingLevel } from './context';
     import CountedTabs from './counted-tabs.svelte';
     import ListBody from './list-body.svelte';
     import ListCard from './list-card.svelte';

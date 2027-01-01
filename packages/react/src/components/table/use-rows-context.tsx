@@ -16,6 +16,7 @@ import {
     recordActionRun,
     rowSlots,
     type SelectedRecords,
+    menusOf,
 } from '@halogenhq/core/action-items';
 import { actionUrl, actionsOf } from '@halogenhq/core/action-run';
 import {
@@ -29,7 +30,6 @@ import {
 } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
-import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { RowActions, RowMenuItems } from '@/components/actions/record-actions';
 import { RenderHook } from '@/components/render-hook';

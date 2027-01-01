@@ -1,3 +1,4 @@
+import type { PageProps } from '@inertiajs/core';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from './cache-tags';
 import { isObject } from './json';
 import { withList } from './record-navigation';
@@ -121,4 +122,11 @@ export function rowTarget({
     if (allows('update')) return { url: withList(`${page}/edit`, page, list), cacheTags };
     if (allows('view')) return { url: withList(page, page, list), cacheTags };
     return null;
+}
+
+// What an instant visit to the Create page draws from, before the server answers. The header and the form's actions stay
+// empty until it says what they are.
+/** @internal */
+export function createPageProps(props: PageProps, shared: Partial<PageProps>) {
+    return { ...shared, resource: props.resource, formActions: {}, headerActions: [], actionStates: {} };
 }

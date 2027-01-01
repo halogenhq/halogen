@@ -9,17 +9,10 @@
 <script lang="ts">
     import { errorId, initialValues, shownFields, type FormValues } from '@halogenhq/core';
     import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-    import { listAbilities } from '@halogenhq/core/list-fields';
+    import { listAbilities, itemsOf } from '@halogenhq/core/list-fields';
     import { untrack } from 'svelte';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-    import {
-        AddButton,
-        ItemList,
-        itemsOf,
-        useItemKeys,
-        useListEdits,
-        type ListFieldProps,
-    } from '@/components/fields/item-list';
+    import { AddButton, ItemList, useItemKeys, useListEdits, type ListFieldProps } from '@/components/fields/item-list';
     import { SortableInstructions } from '@/components/fields/sortable';
     import { SharedTips } from '@/components/patterns/tip';
     import { FieldError, FieldSet } from '@/components/ui/field';

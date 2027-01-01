@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { SelectOption } from '@halogenhq/core';
+import { optionOf } from '@halogenhq/core/choices';
 import { computed, shallowRef, useTemplateRef } from 'vue';
-import { Chips, labelOf, Options, type ListEmits, type ListProps } from '@/components/fields/select-parts';
+import { Chips, Options, type ListEmits, type ListProps } from '@/components/fields/select-parts';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
 import CreateOption from './create-option.vue';
 import RelatedModals from './related-modals.vue';
 import TableButton from './table-button.vue';
-import { optionOf, useRelatedSearch, type Related } from './use-related-search';
+import { useRelatedSearch, type Related } from './use-related-search';
 
 // The chips of the records that a many-to-many select links, over a combobox that searches them on the server.
 const { choice, value, labels, related } = defineProps<ListProps & { labels: SelectOption[]; related: Related }>();

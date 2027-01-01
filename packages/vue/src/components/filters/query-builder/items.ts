@@ -8,26 +8,6 @@ export type Context = {
     root: Group;
 };
 
-// An edit carries the key from the item that it replaces, so that a control keeps its place and its focus as the items
-// before it come and go.
-const keys = new WeakMap<object, string>();
-let lastKey = 0;
-
-export function keyOf(item: object): string {
-    let key = keys.get(item);
-    if (key === undefined) {
-        key = String((lastKey += 1));
-        keys.set(item, key);
-    }
-    return key;
-}
-
-// Takes over the key of `previous`.
-export function replacing<T extends object>(previous: object, next: T): T {
-    keys.set(next, keyOf(previous));
-    return next;
-}
-
 // Moves the focus to the field of the item at `index`, or to `fallback` past the last one, once the change shows.
 export async function changeAndFocus(
     change: () => void,

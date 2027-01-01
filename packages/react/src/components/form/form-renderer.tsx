@@ -29,7 +29,14 @@ import {
     type RelatedLayout,
     type ResponsiveCount,
 } from '@halogenhq/core';
-import { inShownLocale, isTranslatable, onPage, shownLocales } from '@halogenhq/core/form-control';
+import {
+    inShownLocale,
+    isTranslatable,
+    onPage,
+    shownLocales,
+    inGroup,
+    inlineLabel,
+} from '@halogenhq/core/form-control';
 import {
     flexItem,
     fieldNames,
@@ -39,7 +46,7 @@ import {
     sectionHeadings,
     tabCount,
 } from '@halogenhq/core/form-layout';
-import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
+import { gridColumns, gridItem, type PerSize, rowColumns } from '@halogenhq/core/grid';
 import { CARD_WIDTH, isSectionCard, pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { isBlank } from '@halogenhq/core/table';
 import type { FormFiles } from '@halogenhq/core/upload';
@@ -55,8 +62,6 @@ import { chunks, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
     HostField,
-    inGroup,
-    inlineLabel,
     ListField,
     RangeField,
     ZoneItem,
@@ -718,7 +723,7 @@ function FormFusedGroup({ component, context }: { component: FusedGroupComponent
         names.flatMap((name) => (hasError(form.errors, name) ? [form.errors[name]] : [])),
     );
     const blank = useFormSelector(store, (form) => names.every((name) => isBlank(form.values[name])));
-    const columns = useMemo(() => fusedGroup.rowColumns(component), [component]);
+    const columns = useMemo(() => rowColumns(component), [component]);
     const fused = useMemo(() => ({ ...context, fused: true }), [context]);
     return (
         <fusedGroup.FusedGroupLayout

@@ -1,17 +1,9 @@
 <script setup lang="ts">
-import type { ActionGroup, DropdownPlacement } from '@halogenhq/core';
+import type { ActionGroup } from '@halogenhq/core';
 import { DropdownMenuContent } from '@/components/ui/dropdown-menu';
 
 const { group } = defineProps<{ group: ActionGroup }>();
 defineSlots<{ default?: (scope: { state: { payload?: unknown } }) => unknown }>();
-
-function position(placement: DropdownPlacement | null | undefined) {
-    const [side, align = 'center'] = (placement ?? 'bottom-end').split('-') as [
-        'top' | 'bottom' | 'left' | 'right',
-        'start' | 'end' | 'center' | undefined,
-    ];
-    return { side, align };
-}
 </script>
 
 <template>

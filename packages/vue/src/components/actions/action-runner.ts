@@ -1,5 +1,6 @@
 import type { Action, ActionItem } from '@halogenhq/core';
 import { createActionRun, type RunOptions } from '@halogenhq/core/action-run';
+import type { UploadOwner } from '@halogenhq/core/upload';
 import { computed, h, watchEffect, type ComputedRef, type FunctionalComponent } from 'vue';
 import { startAction } from '@/components/actions/action-chunks';
 import { ActionModal } from '@/components/actions/action-modal';
@@ -8,9 +9,6 @@ import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { useActionLink } from '@/lib/use-action-link';
 import { useSnapshot } from '@/lib/use-snapshot';
-
-// Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
-export type UploadOwner = { resource: string } | { page: string };
 
 // What a place that draws the actions reads of their runner.
 export type RunnerState = {

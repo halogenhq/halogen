@@ -15,7 +15,6 @@
     } from '@ui-sdk/svelte/date-picker';
     import { untrack } from 'svelte';
     import {
-        calendarProps,
         DateInput,
         describedByAll,
         INPUT_WIDTH,

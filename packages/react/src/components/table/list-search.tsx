@@ -23,7 +23,7 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
     const t = useTranslator();
     const field = useRef<HTMLInputElement>(null);
     const hint = useShortcutHint(KEYS);
-    const [singleKeys] = useSingleKeyShortcuts();
+    const singleKeys = useSingleKeyShortcuts();
     useKeyBindings(
         hasShortcut
             ? [

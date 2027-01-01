@@ -6,6 +6,7 @@ import {
     rememberedUrl,
     rememberQuery,
     subscribeToRememberedQueries,
+    filtersQuery,
 } from './remembered-query';
 import type { StorageOwner } from './user-storage';
 
@@ -88,4 +89,11 @@ describe('remembered queries', () => {
         expect(arrivalQuery('tab=drafts', '', arrived)).toBeUndefined();
         expect(arrivalQuery('search=rust', 'search=rust', { ...arrived, loaded: true })).toBeUndefined();
     });
+});
+
+it("keeps a dashboard's filters of the query, and nothing else", () => {
+    expect(filtersQuery('?filters[from]=2026-12-01&page=2&filters[author]=3')).toBe(
+        'filters%5Bfrom%5D=2026-12-01&filters%5Bauthor%5D=3',
+    );
+    expect(filtersQuery('?page=2')).toBe('');
 });

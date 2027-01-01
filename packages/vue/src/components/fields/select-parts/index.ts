@@ -1,13 +1,4 @@
-export {
-    isLocked,
-    labelOf,
-    listData,
-    type Choice,
-    type ListEmits,
-    type ListProps,
-    type SingleEmits,
-    type SingleProps,
-} from './choice';
+export type { ListEmits, ListProps, SingleEmits, SingleProps } from './choice';
 export { default as Chips } from './choice-chips.vue';
 export { default as ChosenValue } from './chosen-value.vue';
 export { default as ClearButton } from './clear-button.vue';

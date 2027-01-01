@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { recordKey, recordTitle, type ActionItem } from '@halogenhq/core';
-    import { hasShownAction, recordActionRun } from '@halogenhq/core/action-items';
+    import { recordKey, recordTitle } from '@halogenhq/core';
+    import { hasShownAction, recordActionRun, quietItem } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
@@ -11,20 +11,12 @@
     const t = useTranslator();
     const shown = $derived(recordActionRun(props, t, toast));
 
-    // A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
-    // fills the button that confirms it.
-    function quiet(item: ActionItem): ActionItem {
-        return 'group' in item || item.view
-            ? item
-            : { ...item, view: 'link', size: item.size ?? 'md', color: undefined };
-    }
-
     // A slot that this row leaves empty, but another row fills, keeps its room (see `rowSlots`).
     function slotOf(name: 'primary' | 'menu') {
         const item = slots[name];
         if (!item || (only && only !== name)) return [];
         if (hasShownAction(item, shown.states)) {
-            return [{ name, item: name === 'primary' ? quiet(item) : item, shown, isHeld: false }];
+            return [{ name, item: name === 'primary' ? quietItem(item) : item, shown, isHeld: false }];
         }
         if (!reserved[name] || only) return [];
         // An invisible copy of the slot's trigger, which holds its width.

@@ -1,14 +1,13 @@
-import {
-    isObject,
-    errorId,
-    initialValues,
-    shownFields,
-    type Builder,
-    type BuilderBlock,
-    type FormValues,
-} from '@halogenhq/core';
+import { errorId, initialValues, shownFields, type Builder, type BuilderBlock, type FormValues } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
-import { blockGroups, listAbilities, type ListAbilities, type ListEdits } from '@halogenhq/core/list-fields';
+import {
+    blockGroups,
+    listAbilities,
+    type ListAbilities,
+    type ListEdits,
+    blockType,
+    itemsOf,
+} from '@halogenhq/core/list-fields';
 import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -17,7 +16,6 @@ import {
     AddButton,
     ItemActions,
     ItemList,
-    itemsOf,
     type ListFieldProps,
     ListItem,
     useItem,
@@ -56,7 +54,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
     const { name, label, maxItems, addActionLabel, blocks } = component;
     const t = useTranslator();
     const instructions = useId();
-    const types = useFormSelector(store, (form) => itemsOf(form, name).map(typeOf));
+    const types = useFormSelector(store, (form) => itemsOf(form, name).map(blockType));
     const count = types.length;
     const [keys, setKeys, initial] = useItemKeys(count);
     const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
@@ -266,10 +264,6 @@ function BlockItem({
             {block && context.renderItems(block.children, columns, inner)}
         </RepeaterItem>
     );
-}
-
-function typeOf(item: unknown): string {
-    return isObject(item) ? String(item.type ?? '') : '';
 }
 
 type PickerProps = {

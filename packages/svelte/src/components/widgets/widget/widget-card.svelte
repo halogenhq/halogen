@@ -1,10 +1,9 @@
 <script lang="ts">
-    import type { Widget } from '@halogenhq/core';
+    import { showsTable, type Widget } from '@halogenhq/core';
     import type { ChartSize } from '@halogenhq/core/chart';
     import { WidgetFrame } from '@/components/widgets/widget-frame';
     import HeaderTools from './header-tools.svelte';
     import WidgetBody from './widget-body.svelte';
-    import { showsTable } from './widget-prop';
 
     let {
         widget,

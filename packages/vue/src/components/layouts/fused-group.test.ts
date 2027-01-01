@@ -5,7 +5,6 @@ import { cleanup, draw } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import FormRenderer from '@/components/form/form-renderer.vue';
-import { rowColumns } from '@/components/layouts/fused-group';
 import { useFormStore } from '@/lib/use-form-store';
 
 afterEach(cleanup);
@@ -33,11 +32,6 @@ const Form = defineComponent(() => {
 });
 
 describe('FusedGroupLayout', () => {
-    it('keeps its fields on one row of its widest count, with no container steps', () => {
-        expect(rowColumns(group)).toEqual({ default: 3 });
-        expect(rowColumns({ ...group, columns: {} })).toEqual({ default: 2 });
-    });
-
     it("joins its fields' controls under its legend, each named by its own label", async () => {
         draw(() => h(Form));
         const city = await screen.findByRole('textbox', { name: 'City' });

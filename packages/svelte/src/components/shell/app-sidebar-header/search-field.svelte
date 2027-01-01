@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { paletteKeys } from '@halogenhq/core';
     import SearchIcon from '@lucide/svelte/icons/search';
     import { useShortcutHint } from '@ui-sdk/svelte/shortcuts';
     import { Button } from '@/components/patterns/button';
@@ -6,7 +7,6 @@
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
-    import { paletteKeys } from './palette-keys';
 
     // The top bar's search field, a button that looks like one and opens the command palette, so the search is in sight
     // and reachable without the keyboard. It shows the hint of the palette's first key binding (`paletteKeys`). Below

@@ -1,6 +1,6 @@
 import type { Action, FormValues } from '@halogenhq/core';
 import type { LoadedModal, RunOptions } from '@halogenhq/core/action-run';
-import type { UploadOwner } from '@/components/actions/action-runner';
+import type { UploadOwner } from '@halogenhq/core/upload';
 
 export type ActionModalProps = {
     action: Action;

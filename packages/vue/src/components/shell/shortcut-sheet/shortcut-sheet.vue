@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type KeyBinding, availableKeys } from '@halogenhq/core';
+import { type KeyBinding, availableKeys, pageKeyBindings, writeSingleKeys } from '@halogenhq/core';
 import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts } from '@ui-sdk/vue/shortcuts';
 import { computed, shallowRef, useId, watch } from 'vue';
@@ -8,7 +8,7 @@ import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import { useTranslator } from '@/lib/i18n';
-import { pageKeyBindings, useRegisteredKeyBindings, useSingleKeyShortcuts } from '@/lib/use-key-bindings';
+import { useRegisteredKeyBindings, useSingleKeyShortcuts } from '@/lib/use-key-bindings';
 import { useHasNavigation } from '@/lib/use-row-navigation';
 import { SIDEBAR_KEYS, useShellSidebar } from '@/lib/use-shell-sidebar';
 import ShortcutList, { type Listed } from './shortcut-list.vue';
@@ -18,7 +18,7 @@ import ShortcutList, { type Listed } from './shortcut-list.vue';
 const open = defineModel<boolean>('open', { required: true });
 const t = useTranslator();
 const bindings = useRegisteredKeyBindings();
-const [singleKeys, setSingleKeys] = useSingleKeyShortcuts();
+const singleKeys = useSingleKeyShortcuts();
 const switchId = useId();
 const hasRows = useHasNavigation('rows');
 const hasBranches = useHasNavigation('branches');
@@ -98,7 +98,7 @@ const cardKeys = computed<Listed[]>(() =>
                     :id="switchId"
                     :checked="singleKeys"
                     :aria-describedby="`${switchId}-description`"
-                    @update:checked="setSingleKeys"
+                    @update:checked="writeSingleKeys"
                 />
                 <FieldContent>
                     <FieldLabel :for="switchId">{{ t('shortcuts.single_key.label') }}</FieldLabel>

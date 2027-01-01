@@ -1,15 +1,10 @@
 <script lang="ts">
 import type { SelectOption } from '@halogenhq/core';
-import type { TreeItemData } from '@ui-sdk/vue/tree';
-
-function branches(items: TreeItemData[]): string[] {
-    return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
-}
 </script>
 
 <script setup lang="ts">
 import { fieldUrl, type TreeSelect } from '@halogenhq/core';
-import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
+import { nestOptions, optionAncestors, toKey, branchValues } from '@halogenhq/core/choices';
 import { ChevronDownIcon } from '@lucide/vue';
 import { Tree } from '@ui-sdk/vue/tree';
 import { computed, ref, useTemplateRef } from 'vue';
@@ -100,7 +95,7 @@ function clear() {
                     :aria-label="component.label"
                     :items="items"
                     :value="chosen"
-                    :default-expanded="component.expanded ? branches(items) : optionAncestors(options, chosen)"
+                    :default-expanded="component.expanded ? branchValues(items) : optionAncestors(options, chosen)"
                     :expand-on-press="false"
                     @value-change="choose"
                 >

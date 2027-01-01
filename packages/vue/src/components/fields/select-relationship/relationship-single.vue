@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { SelectOption } from '@halogenhq/core';
+import { optionOf } from '@halogenhq/core/choices';
 import { PencilIcon } from '@lucide/vue';
 import { computed, shallowRef, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import {
-    labelOf,
     Options,
     SearchInput,
     useSelectedLabel,
@@ -17,7 +17,7 @@ import { useListAnnouncement } from '@/lib/use-list-announcement';
 import CreateOption from './create-option.vue';
 import RelatedModals from './related-modals.vue';
 import TableButton from './table-button.vue';
-import { optionOf, useRelatedSearch, type Related } from './use-related-search';
+import { useRelatedSearch, type Related } from './use-related-search';
 
 // A combobox over a related model's records, searched on the server as the user types. It starts with the chosen
 // record, labelled by the preloaded label, and loads the first records when it opens.
@@ -59,7 +59,7 @@ function chooseFromTable(chosen: SelectOption[]) {
         v-bind="searching"
         :announcement="announcement"
         :auto-highlight="related.optionForm.create"
-        :item-to-label="(key: string) => labelOf(all, key)"
+        :item-to-label="(key: string) => optionOf(all, key).label"
         :name="choice.name"
         :required="choice.required"
         :disabled="choice.disabled"

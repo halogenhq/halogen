@@ -1,7 +1,9 @@
 import { http, type HttpRequestConfig } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { McpScreen } from './contract.gen';
+import type { MessageKey } from './i18n';
 import { iconNode } from './icon-nodes';
-import { screenPartData } from './screens';
+import { screenPartData, onlyTableRange } from './screens';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -42,4 +44,22 @@ describe('screens', () => {
             expect(iconNode(name), name).toEqual(nodes(name)[name]);
         }
     });
+});
+
+it('gives the range of a table that is alone on its screen, and has no heading beside it', () => {
+    const t = (key: MessageKey) => key;
+    const answer = (parts: { heading?: string }[], types = ['table']) =>
+        ({
+            screen: { parts },
+            data: Object.fromEntries(
+                types.map((type, at) => [
+                    at,
+                    { type, table: { records: { data: [{}], from: 1, to: 1, total: 1 }, resource: { table: {} } } },
+                ]),
+            ),
+        }) as unknown as McpScreen;
+    expect(onlyTableRange(answer([{}]), t)).toBeDefined();
+    expect(onlyTableRange(answer([{ heading: 'Posts' }]), t)).toBeUndefined();
+    expect(onlyTableRange(answer([{}], ['stats']), t)).toBeUndefined();
+    expect(onlyTableRange(answer([{}, {}], ['table', 'table']), t)).toBeUndefined();
 });

@@ -1,6 +1,6 @@
 import type { SelectOption } from '@halogenhq/core';
+import { hasSuffix, isLocked, hasPrefix } from '@halogenhq/core/choices';
 import { ComboboxClear, ComboboxInput } from '@ui-sdk/react/combobox';
-import { type ListData } from '@ui-sdk/react/select';
 import { XIcon } from 'lucide-react';
 import { Fragment, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import type { Choice } from '@/components/fields/select';
@@ -30,28 +30,6 @@ import {
 import { SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-
-// The key itself when no option has it.
-export function labelOf(options: SelectOption[], key: string) {
-    return options.find((option) => option.value === key)?.label ?? key;
-}
-
-// UI SDK's list knows every label from it before it first opens.
-export function listData(choice: Choice, isDisabled: (key: string) => boolean): ListData {
-    const item = ({ value, label }: SelectOption) => ({
-        value,
-        label,
-        disabled: isDisabled(value),
-        // A user may know a country by its code.
-        keywords: choice.codes ? [value] : undefined,
-    });
-    if (choice.groups === null) return choice.options.map(item);
-    return choice.groups.flatMap((group): ListData =>
-        group.label === ''
-            ? group.items.map(item)
-            : [{ type: 'group' as const, label: group.label, items: group.items.map(item) }],
-    );
-}
 
 // A select that can't change shows no chevron, which offers nothing to open.
 export function Trigger({
@@ -117,11 +95,6 @@ export function ClearButton({ className, ...props }: ComponentProps<typeof Input
             <XIcon aria-hidden="true" />
         </InputGroupButton>
     );
-}
-
-// Whether the user can't change the choice, which then shows no clear, chevron or option form.
-export function isLocked(choice: Pick<Choice, 'disabled' | 'readOnly'>) {
-    return choice.disabled || choice.readOnly;
 }
 
 // Selects the chosen label as the list opens and once it closes, so that what the user types replaces it.
@@ -360,10 +333,6 @@ function OptionContent({ option, isPictured }: OptionContentProps) {
         </span>
     );
 }
-
-const hasPrefix = ({ affixes }: Choice) => !!(affixes?.prefix || affixes?.prefixIcon);
-
-const hasSuffix = ({ affixes }: Choice) => !!(affixes?.suffix || affixes?.suffixIcon);
 
 // Inside the control's box, as a text input's are. They aren't part of the select's value.
 function Prefix({ choice }: { choice: Choice }) {

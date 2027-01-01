@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { sameJson, type Filter, type FilterForm, type FilterValue } from '@halogenhq/core';
-import { changedFilters, filtersFormParts, shownFilters, type FilterLabels } from '@halogenhq/core/filters';
+import { changedFilters, filtersFormParts, shownFilters, type FilterLabels, isWritten } from '@halogenhq/core/filters';
 import { gridColumns } from '@halogenhq/core/grid';
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import FilterControl from './filter-control.vue';
 import FiltersSection from './filters-section.vue';
-import { isWritten, type FiltersTable } from './props';
+import type { FiltersTable } from './props';
 import { GridLayout } from '@/components/fields/grid';
 import AddFilterMenu from '@/components/filters/add-filter-menu.vue';
 import { Button } from '@/components/patterns/button';

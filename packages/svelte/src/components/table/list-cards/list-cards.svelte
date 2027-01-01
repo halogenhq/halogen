@@ -27,12 +27,12 @@
 
 <script lang="ts">
     import type { Column, ColumnSummaries, RecordGroup, Resource } from '@halogenhq/core';
-    import { groupId, summarizers, type GroupedRows } from '@halogenhq/core/table';
+    import { groupId, summarizers, type GroupedRows, type HeadingLevel } from '@halogenhq/core/table';
     import { getContext, type Snippet } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
     import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
     import { SUMMARIES } from '@/components/table/late-props';
-    import { useIsOnCard, type HeadingLevel } from '@/components/table/list-frame';
+    import { useIsOnCard } from '@/components/table/list-frame';
     import type { GroupProps } from '@/components/table/use-list-table.svelte';
     import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { cn } from '@/lib/cn';

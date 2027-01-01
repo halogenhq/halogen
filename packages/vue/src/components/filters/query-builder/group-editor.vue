@@ -7,9 +7,10 @@ import {
     type Group,
     type OrGroups,
     type Rule,
+    replaceItem,
 } from '@halogenhq/core/query-builder';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import { changeAndFocus, keyOf, replacing, type Context } from './items';
+import { changeAndFocus, type Context } from './items';
 import OrEditor from './or-editor.vue';
 import RuleEditor from './rule-editor.vue';
 import { Button } from '@/components/patterns/button';
@@ -28,7 +29,7 @@ const nests = computed(() => canNest(builder.value, depth) && !group.some(isOr))
 const list = useTemplateRef('list');
 const addRule = useTemplateRef<ComponentPublicInstance>('addRule');
 
-const change = (next: Group) => emit('change', replacing(group, next));
+const change = (next: Group) => emit('change', replaceItem(group, next));
 
 function add(item: Rule | OrGroups) {
     void changeAndFocus(
@@ -39,7 +40,7 @@ function add(item: Rule | OrGroups) {
 }
 
 function replace(index: number, item: Rule | OrGroups | null) {
-    if (item) return change(group.map((current, at) => (at === index ? replacing(current, item) : current)));
+    if (item) return change(group.map((current, at) => (at === index ? replaceItem(current, item) : current)));
     const rest = group.filter((_, at) => at !== index);
     void changeAndFocus(
         () => change(rest),

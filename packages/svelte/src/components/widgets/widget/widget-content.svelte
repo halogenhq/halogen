@@ -8,12 +8,11 @@
 </script>
 
 <script lang="ts">
-    import type { Chart, StatsOverview, TableWidgetData, Widget } from '@halogenhq/core';
+    import { showsTable, type Chart, type StatsOverview, type TableWidgetData, type Widget } from '@halogenhq/core';
     import type { ChartSize } from '@halogenhq/core/chart';
     import HostComponent from '@/components/host-component.svelte';
     import Suspense from '@/components/suspense.svelte';
     import Loading from './loading.svelte';
-    import { showsTable } from './widget-prop';
 
     let {
         widget,

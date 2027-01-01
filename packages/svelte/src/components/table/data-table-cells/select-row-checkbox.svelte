@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isShiftEvent } from '@halogenhq/core/table';
     import { Checkbox } from '@/components/ui/checkbox';
     import { useTranslator } from '@/lib/i18n';
     import { useRow, useRows } from './context';
@@ -7,10 +8,6 @@
     const row = useRow();
     const t = useTranslator();
     const checked = $derived(rows.selected.keys.has(row().key));
-
-    function isShiftEvent(event: Event | undefined) {
-        return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
-    }
 </script>
 
 {#if row().canSelect}

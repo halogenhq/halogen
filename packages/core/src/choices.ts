@@ -1,7 +1,9 @@
 /** @module @internal */
 
 // `@halogenhq/core/choices`: the values and the options of a select's control and of a list of checkboxes.
-import type { CheckboxListOptions, OptionGroup, SelectOption } from './contract.gen';
+import type { FormDataConvertible } from '@inertiajs/core';
+import type { ListData } from '@ui-sdk/core';
+import type { CheckboxListOptions, OptionGroup, Select, SelectOption } from './contract.gen';
 import { foldSearch } from './search-fold';
 
 export function toKey(value: unknown) {
@@ -69,6 +71,11 @@ export function nestOptions(options: SelectOption[]): OptionNode[] {
     return under(null);
 }
 
+// The values of those with children, which a tree shows open.
+export function branchValues(nodes: OptionNode[]): string[] {
+    return nodes.flatMap((node) => (node.children ? [node.value, ...branchValues(node.children)] : []));
+}
+
 // They start expanded, so that the chosen option shows.
 export function optionAncestors(options: SelectOption[], value: string | null): string[] {
     const parents = new Map(options.map((option) => [option.value, option.parent ?? null]));
@@ -91,3 +98,86 @@ export type OptionFormTarget = {
     label: string;
     titleAttribute?: string;
 };
+
+// `label` is empty for options without a heading, which a line sets apart from a group before them.
+type ChoiceGroup = { label: string; items: SelectOption[] };
+
+export type SelectChoice = {
+    name: string;
+    id: string;
+    // In the order shown.
+    options: SelectOption[];
+    // When some options have a heading.
+    groups: ChoiceGroup[] | null;
+    // Whose values are codes, such as a country's, which a search finds too.
+    codes: boolean;
+    // A chosen value's, which may be one that the options leave out.
+    label: (key: string) => string;
+    // They show but can't be chosen.
+    disabledOptions: string[];
+    // What a multiple select holds at most.
+    maxItems: number | null;
+    // The user orders the choices.
+    reorderable: boolean;
+    required: boolean;
+    clearable: boolean;
+    disabled: boolean;
+    readOnly: boolean;
+    placeholder: string;
+    // Disabled until the field that it depends on has a value, which its placeholder asks for.
+    waiting?: boolean;
+    invalid: boolean;
+    describedBy?: string;
+    // The label that its control draws, in a row of filters.
+    labelInside?: string;
+    affixes?: Pick<Select, 'prefix' | 'prefixIcon' | 'suffix' | 'suffixIcon'>;
+    // The field's own, or else the catalog's.
+    messages: { loading: string; failed: string; empty: string };
+    // When the field sets one.
+    side?: 'top' | 'bottom';
+};
+
+// UI SDK's list knows every label from it before it first opens.
+export function listData(
+    { options, groups, codes }: Pick<SelectChoice, 'options' | 'groups' | 'codes'>,
+    isDisabled: (key: string) => boolean,
+): ListData {
+    const item = ({ value, label }: SelectOption) => ({
+        value,
+        label,
+        disabled: isDisabled(value),
+        // A user may know a country by its code.
+        keywords: codes ? [value] : undefined,
+    });
+    if (groups === null) return options.map(item);
+    return groups.flatMap((group): ListData =>
+        group.label === ''
+            ? group.items.map(item)
+            : [{ type: 'group' as const, label: group.label, items: group.items.map(item) }],
+    );
+}
+
+// Whether the user can't change the choice, which then shows no clear, chevron or option form.
+export function isLocked(choice: Pick<SelectChoice, 'disabled' | 'readOnly'>): boolean {
+    return choice.disabled || choice.readOnly;
+}
+
+export const hasPrefix = ({ affixes }: Pick<SelectChoice, 'affixes'>) => !!(affixes?.prefix || affixes?.prefixIcon);
+
+export const hasSuffix = ({ affixes }: Pick<SelectChoice, 'affixes'>) => !!(affixes?.suffix || affixes?.suffixIcon);
+
+// Labelled by its key when none of them has it.
+export function optionOf(options: SelectOption[], key: string): SelectOption {
+    return options.find((option) => option.value === key) ?? { value: key, label: key };
+}
+
+// The value itself when every choice is among the options, or else without the others.
+export function offeredValue(value: FormDataConvertible, options: SelectOption[]): FormDataConvertible {
+    const isOffered = (key: string) => options.some((option) => option.value === key);
+    if (Array.isArray(value)) {
+        const kept = value.filter((key) => isOffered(String(key)));
+        return kept.length === value.length ? value : kept;
+    }
+    const key = toKey(value);
+    return key === null || isOffered(key) ? value : null;
+}

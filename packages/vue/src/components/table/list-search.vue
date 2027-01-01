@@ -24,7 +24,7 @@ const t = useTranslator();
 const group = useTemplateRef<{ $el: HTMLElement }>('group');
 const focus = () => group.value?.$el.querySelector('input')?.focus();
 const { text: hint, ariaKeyshortcuts } = useShortcutHint(KEYS);
-const [singleKeys] = useSingleKeyShortcuts();
+const singleKeys = useSingleKeyShortcuts();
 useKeyBindings(() =>
     hasShortcut ? [{ id: 'halogen:list-search', label: t('table.search_list'), keys: KEYS, run: focus }] : [],
 );
