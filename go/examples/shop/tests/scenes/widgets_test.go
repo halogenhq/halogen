@@ -25,6 +25,8 @@ import (
 	plugins "shop/docs/extending/build-a-plugin/widgets"
 	calendar "shop/docs/tables/calendar/admin"
 	calendarwidgets "shop/docs/tables/calendar/widgets"
+	planner "shop/docs/tables/planner/admin"
+	plannerwidgets "shop/docs/tables/planner/widgets"
 	charts "shop/docs/widgets/charts/widgets"
 	headeraction "shop/docs/widgets/dashboards/actions"
 	stock "shop/docs/widgets/dashboards/admin"
@@ -380,6 +382,36 @@ func TestThePreviewedCalendarWidgetDrawsItsPreview(t *testing.T) {
 }
 
 const calendarWidget = "tables/calendar/widget"
+
+// A planner widget, as the calendar's. Its rows are categories, which need
+// their resource.
+func TestThePreviewedPlannerWidgetDrawsItsPreview(t *testing.T) {
+	var scene struct {
+		Data struct {
+			Preview struct {
+				Resource struct {
+					Table struct {
+						Columns any `json:"columns"`
+						Planner any `json:"planner"`
+					} `json:"table"`
+				} `json:"resource"`
+				Query struct {
+					Planner any `json:"planner"`
+				} `json:"query"`
+			} `json:"preview"`
+		} `json:"data"`
+	}
+	read(t, filepath.Join(previews, plannerWidget+".json"), &scene)
+	page := visit(t, "/admin/preview", halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		Dashboards(panels.NewDashboard[struct{}]("preview").Title("Preview").Widgets(widgets.New(plannerwidgets.SalesByCategory{}))).
+		Resources(shop.Categories(), planner.Products()))
+	data := halogentest.TableWidgetData[plannerwidgets.SalesByCategory](t, page)
+	drawn := scene.Data.Preview
+	compare(t, "planner", []any{data.Resource.Table.Columns, data.Resource.Table.Planner, data.Query.Planner}, []any{drawn.Resource.Table.Columns, drawn.Resource.Table.Planner, drawn.Query.Planner})
+}
+
+const plannerWidget = "tables/planner/widget"
 
 // The dashboards, each on a panel that has no other.
 var dashboardScenes = map[string]struct {

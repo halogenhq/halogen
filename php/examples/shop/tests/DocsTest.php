@@ -111,6 +111,7 @@ $classes = [
     Tables\ClientSide\CategoryResource::class,
     Tables\Editable\ProductResource::class,
     Tables\EmptyList\ProductResource::class,
+    Tables\Planner\ProductResource::class,
     Tables\Reordering\CategoryResource::class,
     Tables\Reordering\HookedCategoryResource::class,
     Tables\Tabs\OrderResource::class,

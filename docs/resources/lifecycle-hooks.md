@@ -69,7 +69,7 @@ Some rules depend on the other records. For example, your store runs one sale at
 
 The lock matters. Without it, two people who save at the same moment both find the days free.:rust[ It lasts until the end of a [transaction](#rolling-back-a-failed-write), so the resource sets `database_transactions`.]:go[ It lasts until the end of a transaction, so call [`DatabaseTransactions`](#rolling-back-a-failed-write) on the panel too.]
 
-The rule holds wherever your team changes the dates: on the form, by a move on a [calendar](../tables/calendar.md#moving-records) and through the [HTTP API](../ai-and-api/http-api.md).
+The rule holds wherever your team changes the dates: on the form, by a move on a [calendar](../tables/calendar.md#moving-records) or a [planner](../tables/planner.md#moving-records) and through the [HTTP API](../ai-and-api/http-api.md).
 
 ### Reading extra input
 

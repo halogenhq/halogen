@@ -20,6 +20,7 @@ pub mod custom_data;
 pub mod grouping;
 pub mod index;
 pub mod layout;
+pub mod planner;
 pub mod reordering;
 pub mod saved_views;
 pub mod search;
