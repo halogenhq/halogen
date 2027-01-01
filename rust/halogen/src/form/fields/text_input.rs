@@ -191,7 +191,7 @@ impl<M, V> TextInput<M, V, Unmasked> {
     ///
     /// # Panics
     ///
-    /// When a tag doesn't serialize as a string.
+    /// When a tag doesn't serialize as a string, or the input asks for an [`email`](Self::email).
     #[track_caller]
     pub fn merge_tags<T: Serialize, L: Into<Label>>(mut self, tags: impl IntoIterator<Item = (T, L)>) -> Self
     where
@@ -206,7 +206,17 @@ impl<M, V> TextInput<M, V, Unmasked> {
             .field
             .rules_mut()
             .replace(RuleKind::MergeTags, Rule::custom(KnownMergeTags(names)));
+        self.assert_merge_tags_fit();
         self
+    }
+
+    #[track_caller]
+    fn assert_merge_tags_fit(&self) {
+        assert!(
+            self.spec.merge_tags.is_empty() || self.spec.input_type != Some(TextInputType::Email),
+            "the `{}` field takes an email address, which no merge tag is: drop `email` or `merge_tags`",
+            self.spec.field.name(),
+        );
     }
 }
 
@@ -341,6 +351,7 @@ impl<M, V, S> TextInput<M, V, S> {
     {
         self.spec.input_type = Some(TextInputType::Email);
         self.spec.field.rules_mut().add(RuleKind::Email, Rule::email());
+        self.assert_merge_tags_fit();
         self
     }
 
@@ -823,6 +834,14 @@ mod tests {
         ] {
             assert_eq!(accepts(&form, "title", json!(title)), taken, "{title}");
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "the `title` field takes an email address, which no merge tag is")]
+    fn an_email_address_takes_no_merge_tags() {
+        let _ = TextInput::new(Post::TITLE)
+            .merge_tags([("first_name", "First name")])
+            .email();
     }
 
     #[test]
