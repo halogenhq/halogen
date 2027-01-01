@@ -11,6 +11,7 @@ use Halogen\RichContent\TextColor;
 use Halogen\Tests\RichContent\MeetupCard;
 use Halogen\Tests\TestCase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 
 uses(TestCase::class);
 
@@ -166,6 +167,17 @@ it('renders the content for a page', function () {
             ['type' => 'orderedList', 'attrs' => ['start' => 3], 'content' => [['type' => 'listItem', 'content' => [['type' => 'mergeTag', 'attrs' => ['id' => 'first_name']]]]]],
             ['type' => 'customBlock', 'attrs' => ['id' => 'meetup-card', 'config' => ['meetup_id' => 7]]],
         ]])->toHtml())->toBe('<h3><strong><span data-color="red" style="color:light-dark(#dc2626, #f87171)">A &amp; b</span></strong></h3><ol start="3"><li>&lt;b&gt;Ann&lt;/b&gt;</li></ol><article>Meetup 7</article>');
+});
+
+it('puts the trusted HTML of a merge tag in as it is', function () {
+    $renderer = RichContentRenderer::make()->mergeTagsUsing(fn (string $name): string|HtmlString|null => match ($name) {
+        'items' => new HtmlString('<strong data-sum="2">2 &times; Hat</strong>'),
+        'first_name' => '<b>Ann</b>',
+        default => null,
+    });
+    $tag = fn (string $name): string => "<span data-type=\"mergeTag\" data-id=\"{$name}\">x</span>";
+    expect($renderer->toHtml("<p>{$tag('items')}, {$tag('first_name')}, {$tag('other')}</p>")->toHtml())
+        ->toBe('<p><strong data-sum="2">2 &times; Hat</strong>, &lt;b&gt;Ann&lt;/b&gt;, {{ other }}</p>');
 });
 
 it('gives an attached image without a URL the one of its file', function () {

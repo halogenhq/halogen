@@ -234,13 +234,7 @@ func (e *RichEditor) requestOwnProps() func(ctx context.Context) (map[string]any
 			props["customBlocks"] = named
 		}
 		if len(tagKeys) > 0 {
-			labels, worded := tagKeys.In(ctx), slices.Clone(tags)
-			for i, tag := range worded {
-				if label, ok := labels[tag.Name]; ok {
-					worded[i].Label = label
-				}
-			}
-			props["mergeTags"] = worded
+			props["mergeTags"] = wordedMergeTags(ctx, tags, tagKeys)
 		}
 		if len(keys) == 0 {
 			return props, nil
@@ -429,12 +423,30 @@ func (e *RichEditor) Mentions[R, V any](title func(record *R) *V, searchable fun
 // label. The content stores a tag by its name and keeps only these; a
 // renderer replaces each with its value.
 func (e *RichEditor) MergeTags(tags ...SelectOption) *RichEditor {
-	e.mergeTags, e.mergeTagKeys = make([]schema.MergeTag, len(tags)), nil
-	for i, tag := range tags {
-		e.mergeTags[i] = schema.MergeTag{Name: tag.Value, Label: e.mergeTagKeys.Add(tag.Value, tag.Label)}
-	}
+	e.mergeTags, e.mergeTagKeys = mergeTagsOf(tags)
 
 	return e
+}
+
+func mergeTagsOf(options []SelectOption) ([]schema.MergeTag, messages.Labels) {
+	var tags []schema.MergeTag
+	var keys messages.Labels
+	for _, option := range options {
+		tags = append(tags, schema.MergeTag{Name: option.Value, Label: keys.Add(option.Value, option.Label)})
+	}
+
+	return tags, keys
+}
+
+func wordedMergeTags(ctx context.Context, tags []schema.MergeTag, keys messages.Labels) []schema.MergeTag {
+	labels, worded := keys.In(ctx), slices.Clone(tags)
+	for i, tag := range worded {
+		if label, ok := labels[tag.Name]; ok {
+			worded[i].Label = label
+		}
+	}
+
+	return worded
 }
 
 // FileAttachmentsAcceptedFileTypes takes only images of these MIME types,

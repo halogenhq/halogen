@@ -1,0 +1,25 @@
+{
+    "description": "The merge tags of plain text, as a text input writes them: `{{`, a name without braces between optional spaces, and `}}`. `filled` is the text once each tag that `values` names reads its value, as it is, and any other stays as it was written. `unknown` is the first tag of the text that `values` doesn't name, which the input refuses.",
+    "values": { "first_name": "Ann & co", "order.number": "#{{ 7 }}" },
+    "cases": [
+        { "text": "", "filled": "" },
+        { "text": "Hi {{ first_name }}", "filled": "Hi Ann & co" },
+        { "text": "{{first_name}}{{   first_name }}", "filled": "Ann & coAnn & co" },
+        {
+            "text": "Your order {{ order.number }}, {{ first_name }}",
+            "filled": "Your order #{{ 7 }}, Ann & co"
+        },
+        {
+            "text": "Hi {{ nickname }}, {{ first_name }}",
+            "filled": "Hi {{ nickname }}, Ann & co",
+            "unknown": "nickname"
+        },
+        { "text": "{{ First_Name }}", "filled": "{{ First_Name }}", "unknown": "First_Name" },
+        { "text": "{{ first name }}", "filled": "{{ first name }}", "unknown": "first name" },
+        { "text": "Tên {{ tên }}", "filled": "Tên {{ tên }}", "unknown": "tên" },
+        { "text": "{{{ first_name }}}", "filled": "{Ann & co}" },
+        { "text": "{{ {{ first_name }}", "filled": "{{ Ann & co" },
+        { "text": "{{ }} {{}} {{ first_name }", "filled": "{{ }} {{}} {{ first_name }" },
+        { "text": "{ first_name } }}", "filled": "{ first_name } }}" }
+    ]
+}

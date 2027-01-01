@@ -3,12 +3,15 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::numeric::Decimal;
 use laravel::validation::Rule;
+use serde::Serialize;
 use serde_json::{Number, Value};
 
+use crate::form::fields::rich_editor::{merge_tag_name, merge_tags_schema};
 use crate::form::rules::text_rules;
 use crate::form::{DefaultWith, Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::i18n::Label;
 use crate::model_column::{Marker, ModelColumn, Numeric, Text, TextInputValue};
+use crate::rich_content::KnownMergeTags;
 use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInputType};
 
 /// A single-line input, bound to a text, password hash, number, `Decimal` or IP address column (see
@@ -45,6 +48,7 @@ struct TextInputSpec {
     datalist: Vec<String>,
     mask: Option<schema::Mask>,
     is_copyable: bool,
+    merge_tags: Vec<(String, Label)>,
     min_value: Option<Number>,
     max_value: Option<Number>,
     step: Option<Number>,
@@ -140,6 +144,7 @@ impl<M, V> TextInput<M, V> {
                 datalist: Vec::new(),
                 mask: None,
                 is_copyable: false,
+                merge_tags: Vec::new(),
                 min_value: None,
                 max_value: None,
                 step: None,
@@ -175,6 +180,32 @@ impl<M, V> TextInput<M, V, Unmasked> {
     /// elsewhere.
     pub fn copyable(mut self) -> Self {
         self.spec.is_copyable = true;
+        self
+    }
+
+    /// Adds a menu beside the input that inserts `tags`, as the subject of an email takes them, each
+    /// a value of a type whose serde form is its name, with its label, as
+    /// `merge_tags(SubscriberTag::options())` gives them. The column holds a tag as the text
+    /// `{{ name }}`, which [`fill_merge_tags`](crate::rich_content::fill_merge_tags) fills, and the
+    /// form refuses a tag that isn't one of these.
+    ///
+    /// # Panics
+    ///
+    /// When a tag doesn't serialize as a string.
+    #[track_caller]
+    pub fn merge_tags<T: Serialize, L: Into<Label>>(mut self, tags: impl IntoIterator<Item = (T, L)>) -> Self
+    where
+        V: Text,
+    {
+        self.spec.merge_tags = tags
+            .into_iter()
+            .map(|(tag, label)| (merge_tag_name(&tag), label.into()))
+            .collect();
+        let names = self.spec.merge_tags.iter().map(|(name, _)| name.clone()).collect();
+        self.spec
+            .field
+            .rules_mut()
+            .replace(RuleKind::MergeTags, Rule::custom(KnownMergeTags(names)));
         self
     }
 }
@@ -584,6 +615,7 @@ impl TextInputSpec {
             currency: rules.currency_hint().map(str::to_owned),
             minor_units: rules.is_in_minor_units(),
             copyable: self.is_copyable,
+            merge_tags: merge_tags_schema(&self.merge_tags),
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
             min_length: rules.min_length_hint(),
@@ -768,6 +800,29 @@ mod tests {
         let plain = schema(TextInput::new(Post::TITLE));
         assert_eq!((plain.get("prefix"), plain.get("suffix")), (None, None));
         assert!(rules(TextInput::new(Post::TITLE).prefix("$")).is_empty());
+    }
+
+    #[test]
+    fn merge_tags_are_offered_and_any_other_is_refused() {
+        let input = || {
+            TextInput::new(Post::TITLE)
+                .merge_tags([("old", "Old")])
+                .merge_tags([("first_name", "First name")])
+        };
+        assert_eq!(
+            schema(input())["mergeTags"],
+            json!([{ "name": "first_name", "label": "First name" }])
+        );
+        assert_eq!(schema(TextInput::new(Post::TITLE)).get("mergeTags"), None);
+        let form = Form::new().components((input(),));
+        for (title, taken) in [
+            ("Hi {{ first_name }}, {{first_name}}", true),
+            ("Braces {{ }} and { old }", true),
+            ("Hi {{ old }}", false),
+            ("Hi {{ first_name }}, {{ nickname }}", false),
+        ] {
+            assert_eq!(accepts(&form, "title", json!(title)), taken, "{title}");
+        }
     }
 
     #[test]

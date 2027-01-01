@@ -1558,6 +1558,7 @@
     "validation.phone": "The :attribute field must be a valid phone number.",
     "validation.phone_country": "The :attribute field doesn't take phone numbers from this country.",
     "validation.phone_extension": "The :attribute field must be a phone number without an extension.",
+    "validation.merge_tag": "The :attribute field doesn't take the merge tag :tag.",
     "validation.numeric": "The :attribute field must be a number.",
     "validation.integer": "The :attribute field must be an integer.",
     "validation.multiple_of": "The :attribute field must be a multiple of :value.",

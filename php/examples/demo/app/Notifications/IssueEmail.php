@@ -9,6 +9,7 @@ use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Subscriber;
 use App\Models\User;
+use Halogen\RichContent\MergeTags;
 use Halogen\RichContent\RichContentRenderer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,7 +17,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 
-/** An issue as a reader receives it, or an editor who tests it: the editor's note, which greets them by name, what the issue leads with, and its stories. */
+/** An issue as a reader receives it, or an editor who tests it: a subject and the editor's note, which may greet them by name, what the issue leads with, and its stories. */
 final class IssueEmail extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -31,9 +32,11 @@ final class IssueEmail extends Notification implements ShouldQueue
 
     public function toMail(Subscriber|User $reader): MailMessage
     {
+        $values = ['first_name' => $reader instanceof User ? Str::before($reader->name, ' ') : $reader->first_name, 'email' => $reader->email];
         $lead = $this->issue->lead;
-        $mail = (new MailMessage)->subject($this->issue->subject)->greeting($this->issue->subject);
-        array_map($mail->line(...), $this->note($reader));
+        $subject = MergeTags::fill($this->issue->subject, fn (string $tag): ?string => $values[$tag] ?? null);
+        $mail = (new MailMessage)->subject($subject)->greeting($subject);
+        array_map($mail->line(...), $this->note($values));
         if ($lead instanceof Post || $lead instanceof Meetup) {
             $mail->line($lead->title);
         }
@@ -46,10 +49,12 @@ final class IssueEmail extends Notification implements ShouldQueue
         return $mail;
     }
 
-    /** @return list<string> The paragraphs of the note, as plain text. */
-    private function note(Subscriber|User $reader): array
+    /**
+     * @param  array<string, string>  $values
+     * @return list<string> The paragraphs of the note, as plain text.
+     */
+    private function note(array $values): array
     {
-        $values = ['first_name' => $reader instanceof User ? Str::before($reader->name, ' ') : $reader->first_name, 'email' => $reader->email];
         $note = RichContentRenderer::make()->mergeTagsUsing(fn (string $tag): string => $values[$tag] ?? '')->toHtml($this->issue->intro);
         $paragraphs = array_map(fn (string $paragraph): string => trim(html_entity_decode(strip_tags($paragraph))), explode('</p>', (string) $note));
 

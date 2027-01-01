@@ -147,6 +147,8 @@ pub enum RuleKind {
     MaxTime,
     /// A slider's bounds.
     SliderBounds,
+    /// A text input's `merge_tags`.
+    MergeTags,
     /// A one-time code input's `length` in digits.
     Digits,
 }
