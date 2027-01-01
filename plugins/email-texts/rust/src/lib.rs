@@ -91,7 +91,9 @@ impl<U: EmailTextsUser, P: PanelId> EmailTexts<U, P> {
                     placement,
                 )))
             },
-            provide: |providers| providers.add(EmailServiceProvider::<E>(PhantomData)),
+            provide: |providers| {
+                providers.add(EmailServiceProvider::<E>(PhantomData));
+            },
         });
         self
     }

@@ -66,6 +66,7 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
         return [$text->locale];
     }
 
+    /** @phpstan-impure */
     public function find(string $key): ?LanguageText
     {
         $locale = $this->plugin->localeOf($key);
