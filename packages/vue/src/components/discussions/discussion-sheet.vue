@@ -41,6 +41,7 @@ import { Button } from '@/components/patterns/button';
 import EmptyState from '@/components/patterns/empty-state.vue';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
+import { toast } from '@/lib/toast';
 import { usePolling } from '@/lib/use-polling';
 import { useRememberedDraft } from '@/lib/use-remembered-draft';
 import { useSnapshot } from '@/lib/use-snapshot';
@@ -251,7 +252,11 @@ async function mute(message: Message) {
     try {
         await muteThread(discussion.url, message.id, isMuted);
         remember([{ ...message, isMuted }], false);
-        announce(t(isMuted ? 'discussions.muted' : 'discussions.unmuted'));
+        void toast({
+            status: 'success',
+            title: t(isMuted ? 'discussions.muted' : 'discussions.unmuted'),
+            body: isMuted ? t('discussions.muted.body') : undefined,
+        });
     } catch (failure) {
         status.value = errorMessage(failure) ?? t('network.write_failed');
     }

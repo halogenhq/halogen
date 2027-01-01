@@ -189,6 +189,19 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 	return formLabels(ctx, inputs, schema.OperationCreate, startingValues(inputs, schema.OperationCreate, access, fill, defaults))
 }
 
+// modalLabels names the choices that the modal of an action, whose fields are inputs, starts with by its defaults.
+func modalLabels(ctx context.Context, inputs []bind.Input, access bind.Access) (schema.OptionLabels, error) {
+	if ctx.Value(panelKey{}) == nil || ctx.Value(declaredKey{}) != nil {
+		return nil, nil
+	}
+	defaults, err := bind.ResolveDefaults(ctx, inputs)
+	if err != nil {
+		return nil, err
+	}
+
+	return formLabels(ctx, inputs, schema.OperationCreate, startingValues(inputs, schema.OperationCreate, access, defaults))
+}
+
 // startingValues are what the form of inputs starts with on operation's page, short of what access hides: the first of
 // computed to hold a field, or else its own default.
 func startingValues(inputs []bind.Input, operation schema.Operation, access bind.Access, computed ...map[string]jsontext.Value) schema.ResourceRecord {

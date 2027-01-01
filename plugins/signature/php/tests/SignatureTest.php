@@ -84,7 +84,7 @@ final class SignatureTest extends TestCase
 
     public function test_a_signature_that_nobody_accepted_is_refused(): void
     {
-        $accept = 'Accept the signature before you save, or clear the name and the box.';
+        $accept = 'Accept the signature first, or clear the name and the box.';
         $refuse = fn (array $receipt, string $why) => $this->deliveries()->store(['title' => 'Hanoi round', 'receipt' => $receipt])->assertInvalid(['receipt' => $why]);
 
         $refuse(['signer' => 'Mai'], $accept);
@@ -175,7 +175,7 @@ final class SignatureTest extends TestCase
         $this->actingAs(Member::named('Dan'));
         $target = "resource=deliveries&record={$delivery->id}&action=hand-over";
         $this->deliveries()->callAction(HandOver::class, $delivery, ['receipt' => ['signer' => 'Mai']])
-            ->assertInvalid(['receipt' => 'Accept the signature before you save, or clear the name and the box.']);
+            ->assertInvalid(['receipt' => 'Accept the signature first, or clear the name and the box.']);
         $this->assertSame('Hanoi round', $delivery->refresh()->title);
 
         $late = $this->signature('Mai', $target);

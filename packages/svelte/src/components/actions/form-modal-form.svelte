@@ -16,7 +16,7 @@
         type FormValues,
     } from '@halogenhq/core';
     import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
-    import { runBody, filledValues } from '@halogenhq/core/action-run';
+    import { runBody, filledValues, startingLabels } from '@halogenhq/core/action-run';
     import { uploadTarget } from '@halogenhq/core/upload';
     import { onMount, setContext, type Component as SvelteComponent, type Snippet } from 'svelte';
     import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
@@ -83,6 +83,7 @@
         const fill = loaded.modal?.fill;
         return fill ? filledValues(components, fill) : undefined;
     });
+    const optionLabels = $derived(startingLabels(action, loaded.modal));
     const store = useFormStore(() => ({
         components,
         operation: 'create',
@@ -263,7 +264,7 @@
                 {store}
                 {resourceUrl}
                 optionsUrl={url}
-                optionLabels={loaded.modal?.optionLabels}
+                {optionLabels}
                 columns={{}}
                 files={target && { target }}
             />

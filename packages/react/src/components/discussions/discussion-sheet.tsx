@@ -44,6 +44,7 @@ import { usePolling } from '@/hooks/use-polling';
 import { useRememberedDraft } from '@/hooks/use-remembered-draft';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
+import { toast } from '@/lib/toast';
 
 const NEWS = {
     running: 'discussions.assistant.running',
@@ -242,7 +243,11 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         try {
             await muteThread(url, message.id, isMuted);
             remember([{ ...message, isMuted }], false);
-            announce(t(isMuted ? 'discussions.muted' : 'discussions.unmuted'));
+            void toast({
+                status: 'success',
+                title: t(isMuted ? 'discussions.muted' : 'discussions.unmuted'),
+                body: isMuted ? t('discussions.muted.body') : undefined,
+            });
         } catch (failure) {
             setStatus(errorMessage(failure) ?? t('network.write_failed'));
         }

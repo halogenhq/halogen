@@ -85,7 +85,7 @@ describe("a calendar's records", () => {
         expect(look.blockEventClass(own)).not.toContain('color-info');
         expect(look.blockEventClass(plain)).toContain('color-info');
         expect(look.listItemEventBeforeClass(own)).toContain('color-danger');
-        expect(look.listItemEventBeforeClass(plain)).toBeUndefined();
+        expect(look.listItemEventBeforeClass(plain)).toContain('color-info');
     });
 
     it('write where the user moves them, with the version and the row at once', () => {

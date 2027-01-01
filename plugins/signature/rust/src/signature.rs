@@ -16,7 +16,7 @@ use laravel::model::Model;
 use laravel::time::Timestamp;
 use laravel::validation::{Field, InvalidInput, Rule, RuleError, ValidationRule};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
 use crate::props::{EntryProps, PadProps};
@@ -447,6 +447,7 @@ pub struct SignatureValue {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
     /// The name of the person who signed.
+    #[serde(deserialize_with = "or_empty")]
     pub signer: String,
     /// How they signed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -469,14 +470,17 @@ pub struct SignatureValue {
     pub clearable: Option<bool>,
 }
 
+// Laravel reads an empty text as null.
+fn or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Option::deserialize(deserializer).map(Option::unwrap_or_default)
+}
+
 impl SignatureValue {
     // What is wrong with a new signature.
     fn problem(&self) -> Option<String> {
         let signer = self.signer.trim();
         if self.method.is_none() || self.upload.as_deref().is_none_or(str::is_empty) {
-            return Some(lang::get!(
-                "Accept the signature before you save, or clear the name and the box."
-            ));
+            return Some(lang::get!("Accept the signature first, or clear the name and the box."));
         }
         (signer.is_empty() || signer.chars().count() > LONGEST_SIGNER)
             .then(|| lang::get!("Type the signer's name, in at most 255 characters."))

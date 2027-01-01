@@ -171,6 +171,7 @@ impl MediaLibraryPlugin {
             cluster: self.cluster,
             group: self.cluster.is_none().then(|| self.navigation_group.clone()).flatten(),
             label: self.navigation_label.clone(),
+            has_texts: !self.properties.is_empty(),
             has_alternative_text: self.texts().has_alternative_text(),
         }
     }

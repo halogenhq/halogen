@@ -17,8 +17,8 @@ use super::result::{ActionResult, Answers, PendingQueue};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
-    ModalAccess, RunInput, Runner, Typed, blank_passwords, check_modal, input_json_schema, modal_access, modal_with,
-    option_labels, requires_file, throttle, validated, validated_with_files, without_password,
+    ModalAccess, RunInput, Runner, Typed, blank_passwords, check_modal, input_json_schema, option_labels,
+    requires_file, throttle, validated, validated_with_files, without_password,
 };
 use super::uploads::Taking;
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
@@ -317,9 +317,8 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 return Ok(ModalAccess::default());
             };
             let mut access = ModalAccess {
-                form: modal_access(run.form.as_ref(), user).await?,
                 content: self.record_modal.content_access(user).await?,
-                footers: Vec::new(),
+                ..ModalAccess::of(run.form.as_ref(), user).await?
             };
             for footer in &run.footers {
                 access.footers.push(footer.action.access(user).await?);
@@ -336,7 +335,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
         if let Kind::Run(run) = &self.kind {
-            schema.schema = modal_with(run.form.as_ref(), &access.form);
+            access.apply(&mut schema, run.form.as_ref());
             if let Some(content) = &access.content {
                 schema.modal_content = self.record_modal.content_schema_for(content);
             }

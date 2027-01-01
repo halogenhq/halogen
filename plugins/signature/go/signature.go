@@ -429,7 +429,7 @@ func problemOf(ctx context.Context, value *Value) string {
 	signer := strings.TrimSpace(value.Signer)
 	switch {
 	case value.Method != Drawn && value.Method != Typed, value.Upload == "":
-		return lang.Get(ctx, "Accept the signature before you save, or clear the name and the box.")
+		return lang.Get(ctx, "Accept the signature first, or clear the name and the box.")
 	case signer == "", utf8.RuneCountInString(signer) > longestSigner:
 		return lang.Get(ctx, "Type the signer's name, in at most 255 characters.")
 	}

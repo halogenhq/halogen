@@ -464,6 +464,7 @@ type actionAnswer struct {
 	Texts   map[string]string    `json:"texts,omitempty"`
 	Modal   *bind.Adjusted       `json:"modal,omitzero"`
 	Access  *bind.Access         `json:"access,omitzero"`
+	Labels  schema.OptionLabels  `json:"labels,omitempty"`
 	Content *bind.InfolistAccess `json:"content,omitzero"`
 	Footers []actionAnswer       `json:"footers,omitempty"`
 	// A group's actions.
@@ -565,6 +566,9 @@ func answerAction(ctx context.Context, action *bind.Action) (actionAnswer, error
 			return answer, err
 		}
 		answer.Access = &access
+		if answer.Labels, err = modalLabels(ctx, action.Inputs, access); err != nil {
+			return answer, err
+		}
 	}
 	if action.Content != nil {
 		content, err := bind.ResolveInfolistAccess(ctx, action.Content)
@@ -649,6 +653,7 @@ func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 	if a.Access != nil {
 		shown.Schema = a.Access.Form(schema.Form{Components: shown.Schema}).Components
 	}
+	shown.OptionLabels = a.Labels
 	if a.Content != nil {
 		content, err := a.Content.Infolist(action.Content.Schema)
 		if err != nil {

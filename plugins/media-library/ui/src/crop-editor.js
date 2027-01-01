@@ -112,6 +112,7 @@ class CropEditor extends LitElement {
             id: dialogId,
             title: t('crop', { name: this.name }),
             description: t('cropHelp'),
+            close: t('close'),
             size: 'sm:max-w-2xl!',
             focused: true,
             onEnter: () => this.#apply(),

@@ -25,7 +25,7 @@ use crate::form::{
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
 use crate::panel::{self, AnyPanel};
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, starting_values};
 use crate::schema::{self, props::OptionLabels};
 use crate::{PanelUser, PolicyAbility};
 
@@ -200,15 +200,36 @@ pub(crate) fn assert_no_option_forms(name: &str, form: Option<&FormSpec>) {
     }
 }
 
-/// What one user may see and do in the modal of an action: its fields, the entries of a record action's
-/// content, and the modals of its footer actions, in their order.
+/// What one user may see and do in the modal of an action: its fields, the labels of the choices that they start with,
+/// the entries of a record action's content, and the modals of its footer actions, in their order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub(super) struct ModalAccess {
     pub(super) form: FieldAccess,
+    #[serde(skip_serializing_if = "OptionLabels::is_empty")]
+    pub(super) option_labels: OptionLabels,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) content: Option<InfolistAccess>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) footers: Vec<Self>,
+}
+
+impl ModalAccess {
+    pub(super) async fn of<U: Send + Sync + 'static>(form: Option<&FormSpec>, user: &U) -> laravel::Result<Self> {
+        let access = modal_access(form, user).await?;
+        let start = form
+            .map(|form| starting_values(form.fields(), Operation::Create, &access))
+            .unwrap_or_default();
+        Ok(Self {
+            option_labels: option_labels(form, user, &start).await?,
+            form: access,
+            ..Self::default()
+        })
+    }
+
+    pub(super) fn apply(&self, schema: &mut schema::Action, form: Option<&FormSpec>) {
+        schema.schema = modal_with(form, &self.form);
+        schema.option_labels = self.option_labels.clone();
+    }
 }
 
 /// What one user may do in the modals of the actions that a place shows, in their order, as
@@ -396,7 +417,7 @@ pub(super) async fn option_labels<U: Send + Sync + 'static>(
     user: &U,
     values: &Map<String, Value>,
 ) -> laravel::Result<OptionLabels> {
-    let Some(form) = form else {
+    let Some(form) = form.filter(|_| !values.is_empty()) else {
         return Ok(OptionLabels::default());
     };
     let panel = relating_panel::<U>(form).await?;
