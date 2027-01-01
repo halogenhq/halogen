@@ -91,9 +91,9 @@ func products() *halogen.Resource[product, user] {
 			return form.New(form.NewTextInput(&p.Name).Required(), barcode().Input(p).Unique())
 		}).
 		Table(func(p *product) *table.Table {
-			return table.New(table.NewTextColumn(&p.Name), barcode().Column("code")).
-				ToolbarActions(barcodes.NewPrintLabels(viewProduct, labels), barcodes.NewPrintLabels(viewProduct, shelfLabels))
+			return table.New(table.NewTextColumn(&p.Name), barcode().Column("code"))
 		}).
+		ToolbarActions(barcodes.NewPrintLabels(viewProduct, labels), barcodes.NewPrintLabels(viewProduct, shelfLabels)).
 		Infolist(func(*product) *entries.Infolist {
 			return entries.New(
 				barcode().Entry("code"),
@@ -331,7 +331,7 @@ func TestTheActionOpensTheLabelsOfTheUserWhoChoseTheRecords(t *testing.T) {
 	ink := newProduct(t, ctx, product{Name: "Ink"})
 	nib := newProduct(t, ctx, product{Name: "Nib", Barcode: new("4006381333932")})
 
-	location := halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects(), "/admin/products", "print-labels", []any{pen.ID, ink.ID, nib.ID}, nil).Header.Get("Location")
+	location := halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/products", "print-labels", []any{pen.ID, ink.ID, nib.ID}, nil).Header.Get("Location")
 	if !strings.Contains(location, "/admin/barcodes?labels=") {
 		t.Fatalf("the action leads to %q", location)
 	}
@@ -353,7 +353,7 @@ func TestATablePrintsTwoKindsOfLabels(t *testing.T) {
 		"print-labels":       {"code": "4006381333931", "text": "Pen", "quantity": 3},
 		"print-shelf-labels": {"code": "PN-1", "text": nil, "quantity": 1},
 	} {
-		location := halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects(), "/admin/products", name, []any{pen.ID}, nil).Header.Get("Location")
+		location := halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/products", name, []any{pen.ID}, nil).Header.Get("Location")
 		client.ActingAs(&ada).Get(location).AssertOK().AssertProp("props.labels", []any{label})
 	}
 }
@@ -362,7 +362,7 @@ func TestRecordsWithoutACodeThatFitsOpenNothing(t *testing.T) {
 	client := newApp(t, panel())
 	ink := newProduct(t, client.Context(), product{Name: "Ink"})
 
-	response := halogentest.CallBulkAction(client.ActingAs(&ada).From("/admin/products"), "/admin/products", "print-labels", []any{ink.ID}, nil)
+	response := halogentest.CallBulkAction(client.ActingAs(&ada).From("/admin/products").Client, "/admin/products", "print-labels", []any{ink.ID}, nil)
 	halogentest.AssertNotified(t, response, halogenschema.StatusDanger, "None of these records has a code that fits.")
 }
 

@@ -177,7 +177,7 @@ func (l *Labels[M]) of(ctx context.Context, records []*M) labelsProps {
 // selected records on a page that prints them, for the records that ability
 // allows:
 //
-//	table.New(…).ToolbarActions(barcodes.NewPrintLabels(policies.ViewProduct, barcodes.NewLabels(barcode).
+//	resource.ToolbarActions(barcodes.NewPrintLabels(policies.ViewProduct, barcodes.NewLabels(barcode).
 //		TextFunc(func(p *models.Product) string { return p.Name })))
 func NewPrintLabels[M any, U auth.Authenticatable](ability func(record *M) auth.Ability[U], labels *Labels[M]) *action.BulkAction[M, U, struct{}] {
 	return action.NewBulkCollectionAction(printLabels[M, U]{ability: ability, labels: labels})
