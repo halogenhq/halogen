@@ -44,9 +44,6 @@ jobs:
             --env APP_URL=http://127.0.0.1:8080 halogen-demo
           curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
             http://127.0.0.1:8080/up || { docker logs check; exit 1; }
-      - uses: ./.github/actions/setup-node
-        with:
-          cache-dependency-path: rust/examples/demo/deploy/cloudflare/package-lock.json
       - run: npm ci
         working-directory: rust/examples/demo/deploy/cloudflare
       # The secrets file names the two secrets, whose values cf takes from the environment. Only the Worker gets Groq's key.
