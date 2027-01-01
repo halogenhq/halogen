@@ -124,7 +124,7 @@ onBeforeUnmount(() => src.value && URL.revokeObjectURL(src.value));
                             :aria-label="t(label)"
                             :aria-roledescription="t('forms.fields.file_upload.editor.handle_role')"
                             :aria-valuetext="place && t('forms.fields.file_upload.editor.handle_value', place)"
-                            class="size-4 -translate-1/2 rounded-full border-2 border-background bg-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-6"
+                            class="size-4 -translate-1/2 rounded-full border-2 border-background bg-primary outline-none focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:size-6"
                         />
                     </template>
                 </ImageCropperViewport>

@@ -44,6 +44,7 @@
         {@const description = component.descriptions?.[option.value] ?? option.description}
         {@const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked)}
         {#snippet control()}
+            <!-- A card has the ring. -->
             <Checkbox
                 {id}
                 bind:checked={() => isChecked, (on) => onCheck(option.value, on === true)}
@@ -52,6 +53,7 @@
                 aria-labelledby={component.cards ? titleId(id) : undefined}
                 aria-describedby={description ? descriptionId(id) : undefined}
                 onblur={onBlur}
+                class={component.cards && 'focus-visible:ring-0'}
             />
         {/snippet}
         {#if component.cards}

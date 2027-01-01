@@ -145,7 +145,7 @@ export function CardBox({
 }
 
 const LINE =
-    'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-inset';
+    'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-ring focus-visible:ring-inset';
 
 // As a table's row does, a card renders again only when what it shows changes, and the selection renders the card's box
 // and its checkbox alone.

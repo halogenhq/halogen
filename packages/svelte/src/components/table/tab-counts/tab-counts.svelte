@@ -27,7 +27,7 @@
 <div class="flex min-w-0 flex-1 @5xl/band:flex-col" role="group" aria-label={t('table.tabs', { label })}>
     {#each tabs as tab (tab.name)}
         <Button
-            class="h-14 min-w-0 flex-1 justify-between gap-3 rounded-none border-0 border-e border-border px-4 last:border-e-0 focus-visible:ring-inset @5xl/band:h-auto @5xl/band:max-h-24 @5xl/band:w-full @5xl/band:border-e-0 @5xl/band:border-b @5xl/band:last:border-b-0"
+            class="h-14 min-w-0 flex-1 justify-between gap-3 rounded-none border-0 border-e border-border px-4 last:border-e-0 focus-visible:ring-ring focus-visible:ring-inset @5xl/band:h-auto @5xl/band:max-h-24 @5xl/band:w-full @5xl/band:border-e-0 @5xl/band:border-b @5xl/band:last:border-b-0"
             variant="ghost"
             aria-current={tab.name === active ? 'true' : undefined}
             onclick={() => onTab(tab.name)}

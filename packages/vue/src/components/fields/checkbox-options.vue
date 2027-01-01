@@ -49,6 +49,7 @@ const items = computed(() =>
                 :icon="option.icon"
                 :unavailable="option.unavailable"
             >
+                <!-- The card has the ring. -->
                 <Checkbox
                     :id="option.id"
                     :checked="option.isChecked"
@@ -56,6 +57,7 @@ const items = computed(() =>
                     :aria-invalid="invalid"
                     :aria-labelledby="titleId(option.id)"
                     :aria-describedby="option.description ? descriptionId(option.id) : undefined"
+                    class="focus-visible:ring-0"
                     @checked-change="(on) => emit('check', option.value, on === true)"
                     @blur="emit('blur')"
                 />
