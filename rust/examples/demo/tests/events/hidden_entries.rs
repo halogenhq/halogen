@@ -261,11 +261,12 @@ async fn a_layouts_ability_hides_its_entries_on_each_way_out_of_a_record(app: Ap
         );
 
         let page = format!("/admin/forge/briefings/{}/edit", briefing.id);
-        let stale = json!({ "title": "Rust Hanoi at night", "version": "stale" });
+        let values = json!({ "title": "Rust Hanoi at night" });
         let saved = app
             .halogen()
             .tenant(&forge)
-            .update_raw::<BriefingResource>(briefing.id, stale)
+            .versions([(briefing.id, "stale")])
+            .update_raw::<BriefingResource>(briefing.id, values)
             .acting_as_past_challenge(&reader)
             .from(&page)
             .follow_redirects()

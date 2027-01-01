@@ -1048,22 +1048,24 @@ fn a_record_action_in_the_lists_header_fails_the_boot_naming_both() {
 
 #[laravel::test(app = create_audited)]
 async fn a_conflict_holds_the_values_as_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
-    let save = async |subject: &Value, version: &Value| {
+    let save = async |subject: &Value, version: &str| {
         app.halogen()
-            .update_raw::<AuditedTicketResource>("T-1", json!({ "subject": subject, "version": version }))
+            .versions([("T-1", version)])
+            .update_raw::<AuditedTicketResource>("T-1", json!({ "subject": subject }))
             .acting_as(&EDITOR)
             .from("/admin/audited-tickets/T-1/edit")
             .follow_redirects()
             .await
             .assert_halogen()
     };
-    let conflict = save(&json!("Mine"), &json!("stale")).await;
+    let conflict = save(&json!("Mine"), "stale").await;
     let flash = serde_json::to_value(&conflict.page().flash)?;
     let theirs = &flash["conflict"]["theirs"];
     assert_eq!(theirs["subject"], "A missing issue");
 
     // The form takes their value for a field that the user didn't change, and sends it back.
-    save(&theirs["subject"], &flash["conflict"]["version"]).await;
+    let version = flash["conflict"]["version"].as_str().expect("the ticket's version");
+    save(&theirs["subject"], version).await;
     let kept = app.resolve::<Desk>().await.ticket("T-1").expect("the ticket");
     assert_eq!(kept.subject, format!("{TAG}A missing issue"));
     Ok(())

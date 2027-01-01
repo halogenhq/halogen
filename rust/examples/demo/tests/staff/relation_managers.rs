@@ -94,7 +94,7 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
     assert_eq!(edit["record"]["title"], "From the manager");
     assert_eq!(edit["record"]["tags"], json!([rust.id.to_string()]));
     assert_eq!(edit["optionLabels"]["tags"][0]["label"], "Rust");
-    assert!(edit["record"]["version"].is_string(), "{edit}");
+    assert!(edit["record"]["$version"].is_string(), "{edit}");
 
     posts
         .update(
@@ -829,7 +829,7 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
     // The edit modal's, on its `update` route, where an older version is no conflict yet.
     let update = |title: &str| {
         posts
-            .update(post.id, FormData::new().set(Post::title, title).version(json!(-1)))
+            .update(post.id, FormData::new().set(Post::title, title).version("stale"))
             .acting_as_past_challenge(&owner)
             .precognitive_only([Post::title])
     };

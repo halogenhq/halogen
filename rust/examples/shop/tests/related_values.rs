@@ -690,14 +690,15 @@ async fn a_custom_entry_shows_what_a_related_values_field_loads(
 }
 
 /// The version that the contact's edit page opens with.
-async fn opened(app: &Application, staff: &User, customer: i64) -> Value {
+async fn opened(app: &Application, staff: &User, customer: i64) -> String {
     app.halogen()
         .edit::<ContactResource>(customer)
         .acting_as(staff)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version")
 }
 
@@ -871,8 +872,9 @@ async fn opened_delivery(app: &Application, staff: &User, supplier: i64) -> Valu
         .acting_as(staff)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version")
 }
 

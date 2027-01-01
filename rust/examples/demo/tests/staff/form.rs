@@ -13,7 +13,7 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 
-use crate::support::{Masthead, forge, staff};
+use crate::support::{Masthead, forge, staff, version_tag};
 
 /// A staff member's name, email and role, which the form requires.
 fn member(name: &str, email: &str, role: Role) -> FormData<User> {
@@ -476,20 +476,21 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
         (&json!("Password"), &json!(["saveSection"]))
     );
     let opened = page
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(serde_json::Value::as_str)
         .expect("the edit page's record has a version");
 
     // The section sends its own fields with the version, and the page stays on the edit page.
-    let save = |password: &str, version: &serde_json::Value| {
+    let save = |password: &str, version: &str| {
         app.patch(format!(
             "{}?_section=1",
             app.halogen().tenant(&forge).show_url::<StaffResource>(tess.id)
         ))
-        .json(json!({ "password": password, "password_confirmation": password, "version": version }))
+        .header("if-match", version)
+        .json(json!({ "password": password, "password_confirmation": password }))
         .acting_as_past_challenge(&admin)
     };
-    save("correct horse", &opened)
+    save("correct horse", opened)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -504,12 +505,12 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
     );
 
     // A section save from a page that another save overtook writes nothing.
-    save("battery staple", &opened)
+    save("battery staple", opened)
         .from(&edit)
         .follow_redirects()
         .await
         .assert_halogen()
-        .flash("conflict.version", json!(saved.updated_at))
+        .flash("conflict.version", version_tag(tess.id, json!(saved.updated_at)))
         .missing_flash("toasts");
     let kept = User::find_or_fail(tess.id).await?;
     assert!(laravel::hash::check("correct horse", kept.password.as_ref()).await);

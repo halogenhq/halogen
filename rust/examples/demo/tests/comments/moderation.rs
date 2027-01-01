@@ -9,6 +9,7 @@ use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
 use halogen::{Color, Notification, NotificationAction, Status, schema};
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 use crate::support::{draft, forge, pending_comment, staff};
 
@@ -257,12 +258,11 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
         .prop(&format!("recordActions.{}", comment.id))
         .expect("the comment's row")
         .clone();
-    let version = row["approve"]["version"].clone();
-    assert!(!version.is_null(), "{row}");
+    let version = row["approve"]["version"].as_str().expect("the row's version");
     let other_version = page
         .prop(&format!("recordActions.{}.approve.version", other.id))
-        .expect("the other row's version")
-        .clone();
+        .and_then(Value::as_str)
+        .expect("the other row's version");
 
     // A colleague marked the comment as spam since: the approval is refused, and the row shows the
     // comment as the colleague left it.
