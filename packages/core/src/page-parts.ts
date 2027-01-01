@@ -25,6 +25,7 @@ export type PagePart =
     | 'headerActions'
     | 'multiFactorAuthentication'
     | 'devices'
+    | 'discussionMail'
     | 'accountDeletion'
     | 'relationManagers'
     | 'relationManager'
@@ -93,6 +94,7 @@ export function pageStarter(
             if (page.headerActions?.length || discussion) void chunks.headerActions();
             if (props.multiFactorAuthentication) void chunks.multiFactorAuthentication();
             if (props.devices) void chunks.devices();
+            if (props.discussionMail) void chunks.discussionMail();
             if (props.accountDeletion) void chunks.accountDeletion();
             startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
             if (props.table) void chunks.tableWidget();

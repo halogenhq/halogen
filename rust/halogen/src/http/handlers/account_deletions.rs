@@ -2,7 +2,7 @@ use laravel::auth::Auth;
 use laravel::inertia;
 use laravel::prelude::*;
 
-use crate::accounts::{HasAccountDeletion, confirmation};
+use crate::accounts::{HasAccountDeletion, confirmation, forget_user};
 use crate::events::{AccountDeleted, SecurityEvent};
 use crate::macro_support::dispatch;
 use crate::model_database::transaction_on;
@@ -40,7 +40,9 @@ pub(crate) async fn destroy<U: HasAccountDeletion, I: PanelId>(
     };
     let deleted = event.clone();
     let delete = Box::pin(async move {
+        let id = deleted.actor.clone();
         dispatch(deleted).await?;
+        forget_user::<U>(id).await?;
         in_use(user.delete_account().await).await
     });
     transaction_on(&laravel::db::default_connection()?, delete).await?;

@@ -136,6 +136,20 @@ func createDiscussionMessagesTable(ctx context.Context) error {
 	})
 }
 
+func createDiscussionMutesTable(ctx context.Context) error {
+	return schema.Create(ctx, "halogen_discussion_mutes", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.String("panel").Length(64)
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		// Null for a user who gets no email of the discussions.
+		table.ForeignULID("thread_id").Nullable().References("halogen_discussion_messages").CascadeOnDelete()
+		table.Timestamp("created_at")
+
+		table.Unique("user_id", "panel", "thread_id")
+		table.Index("thread_id")
+	})
+}
+
 func createAccessTokensTable(ctx context.Context) error {
 	return schema.Create(ctx, "halogen_access_tokens", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()

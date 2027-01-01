@@ -84,6 +84,11 @@ func (l *Layouts) Delete(ctx context.Context, user, scope, path string) error {
 	return err
 }
 
+// ForgetUser deletes user's layouts, and returns how many.
+func (l *Layouts) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return db.Table(l.table).WhereEq("user_id", user).Delete(ctx)
+}
+
 func (l *Layouts) own(user, scope, path string) *db.Query {
 	return db.Table(l.table).WhereEq("user_id", user).WhereEq("panel", scope).WhereEq("dashboard", path)
 }

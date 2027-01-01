@@ -47,6 +47,7 @@ impl<T: Colors> Colors for Option<T> {}
 impl<M, V: Colors> ColorColumn<M, V> {
     /// A column of swatches that shows `column`, headed by the column's name unless `label` sets
     /// another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
             spec: ColorColumnSpec {

@@ -212,7 +212,7 @@ impl<U: PanelUser> SubNavigationPage<U> {
                 SubPage::Nested { relation, .. } => relation_slug(relation),
             };
             if seen.contains(&key) {
-                problems.push(format!("{owner}'s sub-navigation lists `{key}` twice"));
+                problems.push(format!("{owner}'s sub-navigation lists `{key}` twice: keep one"));
             }
             seen.push(key);
         }

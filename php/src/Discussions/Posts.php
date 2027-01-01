@@ -32,6 +32,7 @@ final readonly class Posts
         private DiscussionUsers $users,
         private DiscussionAccess $access,
         private DiscussionThreads $threads,
+        private Mutes $mutes,
     ) {}
 
     /**
@@ -56,7 +57,7 @@ final readonly class Posts
         $this->tell($resource, $held, $author, $mentioned, DiscussionReason::Mention, $body);
         if ($thread !== null) {
             $told = array_map(DiscussionUsers::keyOf(...), [$author, ...$mentioned]);
-            $writers = array_filter($this->users->find($this->messages->writersOf($held, $thread)), fn (Authenticatable $user): bool => ! in_array(DiscussionUsers::keyOf($user), $told, true));
+            $writers = array_filter($this->users->find($this->messages->writersOf($held, $thread)), fn (Authenticatable $user): bool => ! in_array(DiscussionUsers::keyOf($user), $told, true) && ! $this->mutes->isMuted($user, $thread));
             $this->tell($resource, $held, $author, $this->access->readersOf($held, array_values($writers)), DiscussionReason::Reply, $body);
         }
         $this->announce($held, $id);

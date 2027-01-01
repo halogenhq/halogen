@@ -110,6 +110,7 @@ impl<M, V: DateTime> Planner<M, V> {
     /// the records without one. The rows are the first [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT)
     /// records by title, unless [`options_limit`](Planner::options_limit) sets another number, of the
     /// related model's resource in the panel, in its query scope, for a user whom it allows to `view_any`.
+    #[track_caller]
     pub fn relationship<K, T, R>(self, key: K, title: T) -> Planner<M, V, PlannerRows<R>>
     where
         K: ModelColumn<M>,

@@ -42,7 +42,7 @@ final class AssistantProblems
         }
         foreach (array_filter([$assistant->ability, $assistant->shareAbility]) as $ability) {
             if (! Gate::has($ability)) {
-                $problems[] = "assistant() asks for the ability [{$ability}], which no gate has.";
+                $problems[] = "assistant() asks for the ability [{$ability}], which no gate has. Define it with `Gate::define()`.";
             }
         }
         if ($assistant->shareAbility !== null && ! $panel->keepsScreens) {
@@ -94,7 +94,7 @@ final class AssistantProblems
             $placed[$name] = $class;
             $policy = $offered->placed->abilityModel === null ? null : Gate::getPolicyFor($offered->placed->abilityModel);
             if ($ability !== null && ! Gate::has($ability) && ! (is_object($policy) && is_callable([$policy, $ability]))) {
-                $problems[] = "assistant(): {$class} asks for the ability [{$ability}], which no gate has.";
+                $problems[] = "assistant(): {$class} asks for the ability [{$ability}], which no gate has. Define it with `Gate::define()`.";
             }
         }
 

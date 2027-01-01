@@ -126,13 +126,17 @@ fn a_closure_of_another_user_type_is_a_boot_problem() {
     assert_eq!(
         table.spec.callback_problems::<u32>("Posts"),
         [
-            "Posts's `mine` filter's `query_with` takes a `alloc::string::String`, but the panel's user is a `u32`",
-            "Posts's `search_with` takes a `alloc::string::String`, but the panel's user is a `u32`",
+            "Posts's `mine` filter's `query_with` takes a `alloc::string::String`, but the panel's user is a `u32`: take \
+             the panel's user",
+            "Posts's `search_with` takes a `alloc::string::String`, but the panel's user is a `u32`: take the panel's user",
         ]
     );
     assert_eq!(
         table.spec.callback_problems::<String>("Posts"),
-        ["Posts's `scheduled` tab's `query_with` takes a `u32`, but the panel's user is a `alloc::string::String`"]
+        [
+            "Posts's `scheduled` tab's `query_with` takes a `u32`, but the panel's user is a `alloc::string::String`: take the \
+          panel's user"
+        ]
     );
 }
 
@@ -1321,8 +1325,10 @@ fn a_column_action_and_an_empty_state_action_must_be_the_resources_own() {
     assert_eq!(
         problems,
         [
-            "PostResource's `title` column runs `publish` on a click, which isn't among its `record_actions`",
-            "PostResource's table offers `publish` in its empty state, which isn't among its `index_header_actions`",
+            "PostResource's `title` column runs `publish` on a click, which isn't among its `record_actions`: add \
+             it there too",
+            "PostResource's table offers `publish` in its empty state, which isn't among its \
+             `index_header_actions`: add it there too",
         ]
     );
 }

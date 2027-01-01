@@ -43,7 +43,7 @@ func TestTheContrastRulesAndTheThemeContractAreCores(t *testing.T) {
 }
 
 func TestHalogensOwnTokensKeepTheContrastRules(t *testing.T) {
-	if problems := contrastProblems(base(t), testhook.Theme{}); len(problems) > 0 {
+	if problems := Contrast(base(t), nil, nil, schema.ThemeModeLight, schema.ThemeModeDark); len(problems) > 0 {
 		t.Errorf("the default tokens break\n%s", strings.Join(problems, "\n"))
 	}
 }
@@ -71,16 +71,16 @@ func TestAConformingThemeChangesTheTokensInBothModes(t *testing.T) {
 		}
 	}
 	// --sidebar-primary refers to the theme's primary.
-	expect(tokensOf(sheets, soft, light, schema.DensityComfortable), map[string]string{
+	expect(tokensOf(sheets, nil, nil, schema.ThemeModeLight, schema.DensityComfortable), map[string]string{
 		"--primary": "#6d28d9", "--sidebar-primary": "#6d28d9", "--radius": "0.75rem", "--spacing": "0.25rem",
 	})
 	// The theme leaves --background as it is.
-	expect(tokensOf(sheets, soft, dark, schema.DensityCompact), map[string]string{
+	expect(tokensOf(sheets, nil, nil, schema.ThemeModeDark, schema.DensityCompact), map[string]string{
 		"--primary": "#7c3aed", "--background": "#10110f", "--spacing": "0.2rem",
 	})
 	// The theme's colors apply over its stylesheet.
-	soft.Light = []stylesheet.Declaration{{Name: "--primary", Value: "#3654d5"}}
-	expect(tokensOf(sheets, soft, light, schema.DensityComfortable), map[string]string{"--primary": "#3654d5"})
+	colors := []stylesheet.Declaration{{Name: "--primary", Value: "#3654d5"}}
+	expect(tokensOf(sheets, colors, nil, schema.ThemeModeLight, schema.DensityComfortable), map[string]string{"--primary": "#3654d5"})
 }
 
 func TestAThemeThatFadesItsTextOrSetsAnUnknownTokenDoesNotConform(t *testing.T) {

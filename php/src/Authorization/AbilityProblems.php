@@ -29,7 +29,7 @@ final readonly class AbilityProblems
     {
         $policy = $this->check->gate->getPolicyFor($resource->model());
         if (! is_object($policy)) {
-            $this->check->problems[] = DeclarationCheck::at($resource).": {$resource->model()} has no policy, so the panel lets nobody reach it.";
+            $this->check->problems[] = DeclarationCheck::at($resource).": {$resource->model()} has no policy, so the panel lets nobody reach it. Write one with `php artisan make:policy`.";
 
             return;
         }
@@ -44,7 +44,7 @@ final readonly class AbilityProblems
         ];
         $missing = array_filter($asked, fn (string $ability): bool => ! is_callable([$policy, $ability]));
         if ($missing !== []) {
-            $this->check->problems[] = DeclarationCheck::at($resource).': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
+            $this->check->problems[] = DeclarationCheck::at($resource).': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'. Add '.(count($missing) === 1 ? 'the method.' : 'the methods.');
         }
     }
 
@@ -54,14 +54,14 @@ final readonly class AbilityProblems
         $policy = $model === null ? null : $this->check->gate->getPolicyFor($model);
         if (is_object($policy) && is_callable([$policy, $ability])) {
             if (! $takesRecord && method_exists($policy, $ability) && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1) {
-                $this->check->problems[] = "{$at} runs on no record, and ".$policy::class."::{$ability}() takes one.";
+                $this->check->problems[] = "{$at} runs on no record, and ".$policy::class."::{$ability}() takes one. Drop its record, or ask for another ability.";
             }
         } elseif (! $this->check->gate->has($ability)) {
             $this->check->problems[] = "{$at} asks for the ability [{$ability}], which ".match (true) {
-                is_object($policy) => $policy::class.' lacks.',
+                is_object($policy) => $policy::class.' lacks. Add the method.',
                 $model === null => 'no gate has. Name the model whose policy to ask.',
-                $model === NoRecord::class => 'no gate has.',
-                default => "no policy of {$model} and no gate has.",
+                $model === NoRecord::class => 'no gate has. Define it with `Gate::define()`.',
+                default => "no policy of {$model} and no gate has. Add it to the policy.",
             };
         }
     }
@@ -86,7 +86,7 @@ final readonly class AbilityProblems
         if (! is_object($policy)) {
             $this->check->problems[] = "{$at} asks for the ability [{$ability}], and {$model} has no policy.";
         } elseif (! is_callable([$policy, $ability])) {
-            $this->check->problems[] = "{$at} asks for the ability [{$ability}], which ".$policy::class.' lacks.';
+            $this->check->problems[] = "{$at} asks for the ability [{$ability}], which ".$policy::class.' lacks. Add the method.';
         }
     }
 

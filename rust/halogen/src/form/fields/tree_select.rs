@@ -49,6 +49,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     /// under each parent. A record whose parent the tree leaves out, such
     /// as the record being edited with [`ignore_record`](TreeSelect::ignore_record), is left out
     /// with everything under it.
+    #[track_caller]
     pub fn tree<K, T, P>(key: K, title: T, parent: P) -> TreeSelect<M, V, R>
     where
         K: ModelColumn<M, Value = V>,

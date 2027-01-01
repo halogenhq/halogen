@@ -7,6 +7,7 @@ use crate::i18n::Label;
 use crate::resource::PageHeaders;
 use crate::schema;
 use crate::schema::{ActionItem, Columns, ContainerSize, FiltersLayout, Responsive, Width};
+use crate::site::within;
 
 impl TableSpec {
     /// The table's schema, whose cards take their default places without the record's title: the
@@ -43,7 +44,7 @@ impl TableSpec {
                 default_tab: self.default_tab.map(|name| {
                     assert!(
                         self.tabs.iter().any(|tab| tab.name() == name),
-                        "the table's `default_tab` names `{name}`, which isn't one of its tabs"
+                        "the table's `default_tab` names `{name}`, which isn't one of its tabs: name one of them"
                     );
                     name.to_owned()
                 }),
@@ -130,7 +131,8 @@ impl TableSpec {
         for (index, column) in self.columns.iter().enumerate() {
             let name = column.column().name();
             if self.columns[..index].iter().any(|other| other.column().name() == name) {
-                problems.push(format!("{owner}'s table has two columns named `{name}`: keep one"));
+                let problem = format!("{owner}'s table has two columns named `{name}`: keep one");
+                problems.push(column.column().site().of(problem));
             }
         }
         problems.extend(self.closure_problems(owner));
@@ -143,19 +145,19 @@ impl TableSpec {
         problems.extend(self.planner_problems(owner));
         for column in self.columns.iter().map(|column| column.column()) {
             if column.searches_locale_map() {
-                problems.push(format!(
+                problems.push(column.site().of(format!(
                     "{owner}'s `{}` column searches a JSON column, whose text only a translatable column reads: add \
                      `translatable()` to it",
                     column.name()
-                ));
+                )));
             }
         }
         for column in self.columns.iter().map(|column| column.column()) {
             if column.opens_images() && column.storage().is_none() {
-                problems.push(format!(
+                problems.push(column.site().of(format!(
                     "{owner}'s `{}` column opens its images' files, which it reads from no disk: add `disk(..)`",
                     column.name()
-                ));
+                )));
             }
         }
         for filter in &self.filters {
@@ -164,7 +166,8 @@ impl TableSpec {
             }
         }
         let expansion = self.expansion.iter().flat_map(|expansion| expansion.problems());
-        problems.extend(expansion.map(|problem| format!("{owner}'s row expansion: {problem}")));
+        problems
+            .extend(expansion.map(|problem| within(&problem, |problem| format!("{owner}'s row expansion: {problem}"))));
         let place = format!("{owner}'s row expansion");
         problems.extend(
             self.expansion
@@ -192,7 +195,8 @@ pub(crate) fn action_problems(owner: &str, table: &schema::Table, headers: &Page
             && !has(&table.record_actions, action)
         {
             problems.push(format!(
-                "{owner}'s `{}` column runs `{action}` on a click, which isn't among its `record_actions`",
+                "{owner}'s `{}` column runs `{action}` on a click, which isn't among its `record_actions`: \
+                 add it there too",
                 column.name
             ));
         }
@@ -201,7 +205,7 @@ pub(crate) fn action_problems(owner: &str, table: &schema::Table, headers: &Page
         if !has(&headers.index, action) {
             problems.push(format!(
                 "{owner}'s table offers `{action}` in its empty state, which isn't among its \
-                 `index_header_actions`"
+                 `index_header_actions`: add it there too"
             ));
         }
     }

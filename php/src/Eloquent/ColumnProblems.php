@@ -59,7 +59,7 @@ final readonly class ColumnProblems
             $this->misspelt($at, $model, $name, $this->check->served);
         }
         if ($kind !== null && ! in_array($kind, $accepted, true)) {
-            $this->check->problems[] = "{$at} takes ".implode(' or ', array_column($accepted, 'value')).", and the column holds {$kind->value}.";
+            $this->check->problems[] = "{$at} takes ".implode(' or ', array_column($accepted, 'value')).", and the column holds {$kind->value}. Take another column, or cast it in the model.";
         }
     }
 
@@ -232,7 +232,7 @@ final readonly class ColumnProblems
         if ($column !== null && $holder !== null) {
             $this->column($at, $holder, $column->name(), $item->accepts());
             if (in_array($column->name(), $holder->getHidden(), true)) {
-                $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+                $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides. Name another column, or take it off `$hidden`.';
             }
         }
 
@@ -257,7 +257,7 @@ final readonly class ColumnProblems
         foreach (array_filter([[$trend->date, ValueKind::Date], $value === null ? null : [$value, ValueKind::Number]]) as [$column, $kind]) {
             $this->column($at, $holder, $column->name(), [$kind]);
             if (in_array($column->name(), $holder->getHidden(), true)) {
-                $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+                $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides. Name another column, or take it off `$hidden`.';
             }
         }
         if (ValueKind::ofCast((string) ModelCast::of($holder, $trend->date->name())) !== ValueKind::Date) {

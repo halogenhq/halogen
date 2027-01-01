@@ -713,7 +713,7 @@ it('logs the first wrong answer to the second step of a login', function () {
     $ada = keeper();
     foreach (range(1, 2) as $_) {
         passesPassword();
-        post('/vault/multi-factor-authentication/challenge', ['code' => wrongCode($ada)])->assertSessionHasErrors('code');
+        post('/vault/multi-factor-authentication/challenge', ['provider' => 'app', 'code' => wrongCode($ada)])->assertSessionHasErrors('code');
         post('/vault/multi-factor-authentication/challenge', ['recovery_code' => 'another-code'])->assertSessionHasErrors('recovery_code');
     }
 

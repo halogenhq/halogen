@@ -1,0 +1,21 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createDiscussionMutesTable(ctx context.Context) error {
+	return schema.Create(ctx, "halogen_discussion_mutes", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.String("panel").Length(64)
+		table.{{.UserKey}}("user_id").{{.UserReference}}.CascadeOnDelete()
+		// Null for a user who gets no email of the discussions.
+		table.ForeignULID("thread_id").Nullable().References("halogen_discussion_messages").CascadeOnDelete()
+		table.Timestamp("created_at")
+
+		table.Unique("user_id", "panel", "thread_id")
+		table.Index("thread_id")
+	})
+}

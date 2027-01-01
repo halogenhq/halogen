@@ -73,10 +73,16 @@
             "entry": ["dist/headline-notice.js", "dist/headline-notice.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
+        "plugins/barcodes/ui": {
+            "ignoreDependencies": ["tailwindcss"]
+        },
         "plugins/maps/ui": {
             "ignoreDependencies": ["tailwindcss"]
         },
         "plugins/media-library/ui": {
+            "ignoreDependencies": ["tailwindcss"]
+        },
+        "plugins/signature/ui": {
             "ignoreDependencies": ["tailwindcss"]
         },
         // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it. Only the PHP

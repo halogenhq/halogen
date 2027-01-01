@@ -102,7 +102,7 @@ func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] 
 func (p *Panel[U]) TenantRoutePrefix(prefix string) *Panel[U] {
 	p.engine.checks.sets("TenantRoutePrefix")
 	if !isSegment(prefix) {
-		p.engine.checks.problem(fmt.Errorf("the tenants' route prefix %q isn't one path segment of letters, digits, - and _", prefix))
+		p.engine.checks.problem(fmt.Errorf("the tenants' route prefix %q isn't one path segment of letters, digits, - and _: choose one, such as stores", prefix))
 	}
 	p.engine.tenantOptions.prefix = prefix
 

@@ -184,6 +184,7 @@ type PagesShow struct {
 	Breadcrumbs               []schema.Breadcrumb                                    `json:"breadcrumbs,omitzero"`
 	Devices                   schema.Nullable[schema.DevicesState]                   `json:"devices,omitzero"`
 	Discussion                *inertia.Prop                                          `json:"discussion,omitzero"`
+	DiscussionMail            schema.Nullable[schema.DiscussionMailState]            `json:"discussionMail,omitzero"`
 	DownloadURLs              schema.FileURLs                                        `json:"downloadUrls"`
 	EntryURLs                 map[string]string                                      `json:"entryUrls"`
 	FileDetails               schema.FileDetailsByPath                               `json:"fileDetails,omitzero"`

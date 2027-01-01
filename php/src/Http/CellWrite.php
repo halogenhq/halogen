@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Schema\Operation;
 use Halogen\Table\Board;
@@ -30,7 +31,7 @@ final readonly class CellWrite
     public static function of(ListTable $table, string $name): ?self
     {
         $column = array_find($table->columns, fn (Column $column): bool => $column instanceof EditableColumn && $column->name() === $name);
-        $spans = array_filter([$table->calendar?->span, $table->planner?->span], fn (?Span $span): bool => array_any($span?->moved() ?? [], fn ($moved): bool => $moved->name() === $name));
+        $spans = array_filter(array_filter([$table->calendar?->span, $table->planner?->span]), fn (Span $span): bool => array_any($span->moved(), fn (ModelColumn $moved): bool => $moved->name() === $name));
         $row = $table->planner?->span->moves && $table->planner->span->start->name() === $name ? $table->planner->row()?->name() : null;
         $board = in_array($table->board?->column->name(), [$name, $row], true) ? $table->board : null;
         // Of two layouts that start at one column, the one with an end says which a move takes along.

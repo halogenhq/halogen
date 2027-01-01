@@ -52,6 +52,7 @@ type DisabledOptionFn = dyn Fn(&str) -> bool + Send + Sync;
 impl<M, V: FormValue> SelectColumn<M, V> {
     /// A select that writes `column`, headed by the column's name unless `label` sets another. A
     /// nullable column lets the user clear the choice.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         let mut header = Column::new(column.name());
         header.set_editable();
@@ -130,6 +131,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
     /// [`Select::relationship`](crate::form::Select::relationship) of the same column, which checks
     /// the chosen record as an edit does, so the panel fails to boot when the form's field of the
     /// column's name chooses no related record.
+    #[track_caller]
     pub fn relationship<K, T, R>(key: K, title: T) -> Self
     where
         K: ModelColumn<M, Value = V>,

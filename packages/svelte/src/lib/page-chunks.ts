@@ -27,6 +27,8 @@ export const chunks = {
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.svelte'),
     // The profile's section of the devices that the user is logged in on.
     devices: () => import('@/components/devices.svelte'),
+    // The profile's switch of the discussions' emails.
+    discussionMail: () => import('@/components/discussion-mail.svelte'),
     // The profile's section that deletes the account, with its confirmation.
     accountDeletion: () => import('@/components/account-deletion.svelte'),
     // A record page's managers, whose tabs import the form's group, which an Edit or View page without one leaves out.

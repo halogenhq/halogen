@@ -63,7 +63,7 @@ func extraProblems(model reflect.Type, inputs []bind.Input) []error {
 		case slices.ContainsFunc(db.Fields(model), func(field db.Field) bool { return field.Column == column }):
 			problems = append(problems, input.Site.At(fmt.Errorf("its form: the extra input's %s field has the name of a column of %s: give the field another name, and write the column from the field of %s", column, model, model)))
 		case input.Unique:
-			problems = append(problems, input.Site.At(fmt.Errorf("its form: the extra input's %s field can't be unique, which only a model's column can be", column)))
+			problems = append(problems, input.Site.At(fmt.Errorf("its form: the extra input's %s field can't be unique, which only a model's column can be: remove Unique", column)))
 		case upload.TakesUploads(input):
 			problems = append(problems, input.Site.At(fmt.Errorf("its form: the extra input's %s field takes files, which no column of %s would name: upload to a column, or through an action's modal", column, model)))
 		case isCollaborative(input):

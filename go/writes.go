@@ -770,7 +770,7 @@ func (r *resource) validationForm(ctx context.Context, operation schema.Operatio
 			access = access.LockAll(form.Inputs)
 		}
 		if isPart {
-			access = access.LockAll(slices.DeleteFunc(slices.Clone(form.Inputs), func(field bind.Input) bool {
+			access = access.LeaveOut(slices.DeleteFunc(slices.Clone(form.Inputs), func(field bind.Input) bool {
 				_, isSent := sent[field.Field.Column]
 				return isSent
 			}))

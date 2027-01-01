@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c882fdd0868ff4e1fba5956874983d8d",
+    "content-hash": "dd0514eb8fd4694d0405125d7de89ce1",
     "packages": [
         {
             "name": "brick/math",
@@ -1231,6 +1231,50 @@
             }
         },
         {
+            "name": "halogen/barcodes",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "./barcodes"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Barcodes\\BarcodesServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Barcodes\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Barcodes and QR codes in a Halogen panel: shown, scanned into a field or to open a record, and printed on labels.",
+            "keywords": [
+                "barcode",
+                "halogen",
+                "halogen-plugin",
+                "labels",
+                "laravel",
+                "qr-code"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-barcodes"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "halogen/feature-flags",
             "version": "dev-main",
             "dist": {
@@ -1705,6 +1749,49 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-settings"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/signature",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "./signature"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Signature\\SignatureServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Signature\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "A signature on a record of a Halogen panel, drawn or typed on a colleague's device.",
+            "keywords": [
+                "delivery",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "signature"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-signature"
             },
             "transport-options": {
                 "relative": true
@@ -12340,6 +12427,7 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "halogen/backup": 20,
+        "halogen/barcodes": 20,
         "halogen/feature-flags": 20,
         "halogen/halogen": 20,
         "halogen/health": 20,
@@ -12349,6 +12437,7 @@
         "halogen/permissions": 20,
         "halogen/redirects": 20,
         "halogen/settings": 20,
+        "halogen/signature": 20,
         "halogen/tags": 20,
         "halogen/translatable": 20
     },

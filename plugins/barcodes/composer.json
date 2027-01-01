@@ -1,0 +1,25 @@
+{
+    "name": "halogen/barcodes",
+    "description": "Barcodes and QR codes in a Halogen panel: shown, scanned into a field or to open a record, and printed on labels.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "barcode", "qr-code", "labels"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-barcodes"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.11"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Barcodes\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Barcodes\\BarcodesServiceProvider"]
+        }
+    }
+}

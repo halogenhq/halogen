@@ -127,9 +127,10 @@ it('publishes the tables of the activity log, the discussions and the drafts', f
         ->expectsOutputToContain('The migrations for --collaboration published.')
         ->assertSuccessful();
 
-    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->activityLog()\n            ->discussions()\n            ->collaborationDrafts()\n            ->discover(")
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->activityLog()\n            ->discussions()\n            ->discussionMutes()\n            ->collaborationDrafts()\n            ->discover(")
         ->and(File::glob(database_path('migrations/*_create_halogen_activity_log_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_discussion_messages_table.php')))->toHaveCount(1)
+        ->and(File::glob(database_path('migrations/*_create_halogen_discussion_mutes_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_collaboration_drafts_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_import_rows_table.php')))->toBe([]);
 });

@@ -70,7 +70,7 @@ final class ActivityResource extends Resource
             TextColumn::computed('label', fn (): null => null)->label(self::word('column.event'))->cardTitle(),
             TextColumn::computed('record', fn (): null => null)->label(self::word('column.record'))->description(new Column(ActivityLogEntry::class, 'record_kind'))
                 ->searchable()->cardDescription(),
-            TextColumn::computed('actor', fn (): null => null)->label(self::word('column.actor'))->cardMeta(),
+            TextColumn::computed('actor', fn (): null => null)->label(self::word('column.actor'))->wrap()->cardMeta(),
             TextColumn::make($columns->created_at)->label(self::word('column.time'))->since()->cardMeta(),
         ])->filters([
             ...self::choices(SelectFilter::make($columns->user_id)->label(self::word('column.actor'))->searchable(), $this->people),

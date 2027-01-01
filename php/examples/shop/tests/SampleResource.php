@@ -86,7 +86,7 @@ final class SampleResource extends Resource
         $fields = [];
         $columns = [
             $table->board?->column,
-            ...$table->calendar?->moved() ?? [],
+            ...$table->calendar?->span->moved() ?? [],
             ...$table->planner?->span->moves ? [$table->planner->row(), ...$table->planner->span->moved()] : [],
             ...array_map(fn (Listed $column): mixed => $column instanceof EditableColumn ? $column->column : null, $table->columns),
         ];

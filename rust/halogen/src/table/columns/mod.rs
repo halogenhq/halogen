@@ -92,7 +92,7 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
             )),
             None => Some(format!(
                 "{name}'s board writes `{}` through the form's field of its name, which the form must have and its \
-                 edit page write",
+                 edit page write: add the field, or drop the board",
                 board.column,
             )),
         }
@@ -147,7 +147,7 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
             match written {
                 None => Some(format!(
                     "{name}'s {} `{}` writes through the form's field of its name, which the form must have and \
-                     its edit page write",
+                     its edit page write: add the field, or show a column that isn't edited",
                     column.component, column.name,
                 )),
                 Some(field) if column.props.contains_key("relationship") && field.relationship().is_none() => {

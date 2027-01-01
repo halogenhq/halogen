@@ -122,6 +122,33 @@
         "build": "npm run build --workspace halogen-forge"
     },
     {
+        "source": "plugins/barcodes/ui/dist",
+        "targets": {
+            "rust": "plugins/barcodes/rust/dist",
+            "go": "plugins/barcodes/go/dist",
+            "php": "plugins/barcodes/php/dist"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/barcodes/ui/lang",
+        "targets": {
+            "rust": "plugins/barcodes/rust/lang",
+            "go": "plugins/barcodes/go/lang",
+            "php": "plugins/barcodes/php/lang"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/barcodes/ui/resources/js",
+        "targets": {
+            "rust": "plugins/barcodes/rust/resources/js",
+            "go": "plugins/barcodes/go/resources/js",
+            "php": "plugins/barcodes/php/resources/js"
+        },
+        "writer": "ci"
+    },
+    {
         "source": "plugins/maps/ui/dist",
         "targets": {
             "rust": "plugins/maps/rust/dist",
@@ -172,6 +199,33 @@
             "rust": "plugins/media-library/rust/resources/js",
             "go": "plugins/media-library/go/resources/js",
             "php": "plugins/media-library/php/resources/js"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/signature/ui/dist",
+        "targets": {
+            "rust": "plugins/signature/rust/dist",
+            "go": "plugins/signature/go/dist",
+            "php": "plugins/signature/php/dist"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/signature/ui/lang",
+        "targets": {
+            "rust": "plugins/signature/rust/lang",
+            "go": "plugins/signature/go/lang",
+            "php": "plugins/signature/php/lang"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/signature/ui/resources/js",
+        "targets": {
+            "rust": "plugins/signature/rust/resources/js",
+            "go": "plugins/signature/go/resources/js",
+            "php": "plugins/signature/php/resources/js"
         },
         "writer": "ci"
     },

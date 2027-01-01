@@ -445,7 +445,7 @@ func namesProblems(inputs []bind.Input, what string) []error {
 		if !slices.ContainsFunc(inputs, func(other bind.Input) bool {
 			return other.Field.Column == names && slices.ContainsFunc(saves, other.Writes)
 		}) {
-			problems = append(problems, fmt.Errorf("the %s file upload keeps its files' names in %s, which no field of %s writes", input.Field.Column, names, what))
+			problems = append(problems, fmt.Errorf("the %s file upload keeps its files' names in %s, which no field of %s writes: add a hidden field of that column", input.Field.Column, names, what))
 		}
 	}
 

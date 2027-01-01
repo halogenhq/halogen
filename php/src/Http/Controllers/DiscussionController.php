@@ -10,6 +10,7 @@ use Halogen\Discussions\DiscussionAccess;
 use Halogen\Discussions\DiscussionContext;
 use Halogen\Discussions\DiscussionThreads;
 use Halogen\Discussions\DiscussionUsers;
+use Halogen\Discussions\Mutes;
 use Halogen\Discussions\Posts;
 use Halogen\Http\ListQuery;
 use Halogen\Http\PageResource;
@@ -121,6 +122,20 @@ final readonly class DiscussionController
         return response()->noContent()->header('Cache-Control', 'no-store');
     }
 
+    public function mute(Request $request, Mutes $mutes): Response
+    {
+        $mutes->mute($this->user(), $this->mutable($request));
+
+        return response()->noContent()->header('Cache-Control', 'no-store');
+    }
+
+    public function unmute(Request $request, Mutes $mutes): Response
+    {
+        $mutes->unmute($this->user(), $this->mutable($request));
+
+        return response()->noContent()->header('Cache-Control', 'no-store');
+    }
+
     /** Has the assistant try again to answer a question of the user's. */
     public function answerAgain(Request $request): JsonResponse
     {
@@ -132,6 +147,14 @@ final readonly class DiscussionController
         $id = $this->posts->askAgain($this->class, fn (): DiscussionContext => $this->context($request, isLocked: true), $this->user(), $failed->id);
 
         return self::answer($this->threads->posted($context, $this->user(), $id, []), Response::HTTP_CREATED);
+    }
+
+    /** The thread's ID. A reply to a deleted message still tells, so its thread can be muted too. */
+    private function mutable(Request $request): string
+    {
+        $context = $this->context($request);
+
+        return $this->panel->collaboration->keepsMutes ? $this->threads->opening($context, self::parameter($request, 'message')) : abort(404);
     }
 
     // One that waits for a running answer takes nothing of the user's limits.

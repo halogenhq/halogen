@@ -119,7 +119,7 @@ A panel has six colors, and you may change them using the :rust[`colors`]:go[`Co
 - :rust[`success`]:go[`Success`]:php[`success`], :rust[`warning`]:go[`Warning`]:php[`warning`], :rust[`danger`]:go[`Danger`]:php[`danger`] and :rust[`info`]:go[`Info`]:php[`info`] are for badges, messages and buttons that have a meaning.
 - :rust[`gray`]:go[`Gray`]:php[`gray`] is for neutral badges, switches and buttons. The page's background and text stay as they are.
 
-Halogen makes lighter and darker shades of each color, for light and dark mode. It adjusts them until text is easy to read, so a button may be slightly darker than the color you wrote. If your theme changes the backgrounds, check the contrast again.
+Halogen makes lighter and darker shades of each color, for light and dark mode. It adjusts them until text is easy to read, so a button may be slightly darker than the color you wrote. If your theme changes the backgrounds, [check the contrast](../customization/design-tokens.md#checking-the-contrast) again.
 
 The color can't be transparent.
 

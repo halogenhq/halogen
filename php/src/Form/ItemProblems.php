@@ -168,7 +168,7 @@ final readonly class ItemProblems
             return;
         }
         if ($field->column instanceof RelatedColumn || $field->related !== null || $field instanceof MorphKey || $field instanceof ListField || $field->abilities !== [] || $field->editableAbility !== null) {
-            $this->check->problems[] = "{$at} needs a record of its own, and the row of a join table is none.";
+            $this->check->problems[] = "{$at} needs a record of its own, and the row of a join table is none. Remove it.";
 
             return;
         }
@@ -256,7 +256,7 @@ final readonly class ItemProblems
                     && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null) && ! $field instanceof MorphKey && ! ($field instanceof Select && $field->parentsOfOptions() !== [])
                     && $field->abilities === [] && $field->editableAbility === null && ! ($field instanceof TagsInput && $field->newTagsAbility !== null) && $field->afterStateUpdated === null;
                 if (! $isOwn) {
-                    $this->check->problems[] = "{$of} asks the server as the user fills it in, and the form of a block has only its own values.";
+                    $this->check->problems[] = "{$of} asks the server as the user fills it in, and the form of a block has only its own values. Remove it.";
 
                     continue;
                 }

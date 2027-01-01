@@ -302,6 +302,18 @@ it('keeps the records in place for a user who may not see when they end', functi
     $move()->assertRedirect();
 });
 
+it('moves no record whose form hides its end', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->calendar(Calendar::make($repair->due_at)->end($repair->ends_at)));
+    $repair = repair(['title' => 'Open-ended', 'due_at' => '2031-03-05 02:00:00', 'ends_at' => '2031-03-05 03:00:00']);
+    $write = fn (string $column, array $sent) => patchJson("/workshop/repairs/{$repair->id}/columns/{$column}", $sent);
+
+    $write('due_at', ['value' => '2031-03-05T02:30:00Z', 'end' => '2031-03-05T03:30:00Z'])->assertForbidden();
+    $write('ends_at', ['value' => '2031-03-05T03:30:00Z'])->assertForbidden();
+    expect($repair->refresh()->due_at?->toIso8601ZuluString())->toBe('2031-03-05T02:00:00Z');
+    $write('due_at', ['value' => '2031-03-05T02:30:00Z'])->assertRedirect();
+    expect($repair->refresh()->due_at?->toIso8601ZuluString())->toBe('2031-03-05T02:30:00Z');
+});
+
 it('keeps a run on every match to the records of the layout', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->board(Board::enum($repair->stage)->only(Stage::Waiting)));
     repair(['stage' => Stage::Waiting]);

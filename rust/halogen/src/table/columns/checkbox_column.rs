@@ -32,6 +32,7 @@ impl<M, V> std::fmt::Debug for CheckboxColumn<M, V> {
 
 impl<M, V: Boolean> CheckboxColumn<M, V> {
     /// A checkbox that writes `column`, headed by the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         let mut header = Column::new(column.name());
         header.set_editable();
