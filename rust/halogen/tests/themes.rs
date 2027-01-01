@@ -4,7 +4,7 @@
 
 use halogen::csp::Directive;
 use halogen::testing::prelude::*;
-use halogen::{Colors, Density, Panel, Theme, any_user};
+use halogen::{Colors, Density, Panel, Theme, ThemeMode, any_user};
 use laravel::embed::Embedded;
 use laravel::testing::prelude::*;
 
@@ -164,4 +164,38 @@ fn a_theme_for_another_version_of_the_theme_contract_fails_the_boot() {
         ),
         "{report}"
     );
+}
+
+/// A theme whose muted text fades into light surfaces.
+struct Faded;
+
+impl Theme for Faded {
+    const ID: &'static str = "faded-theme";
+    const CONTRACT: u32 = 3;
+    const ASSETS: Embedded = laravel::embed!("tests/support/themes/faded");
+}
+
+fn create_faded() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .theme_preset::<Faded>()
+            .default_theme_mode(ThemeMode::Light)
+            .without_theme_switcher(),
+    )
+}
+
+#[laravel::test(app = create_faded)]
+async fn the_doctor_lists_the_colors_that_a_look_leaves_hard_to_read(app: Application) {
+    let faded = "`--muted-foreground` on `--background` is ";
+    let doctor = app.command("halogen:doctor").await;
+    doctor
+        .assert_output_contains("Colors that are hard to read")
+        .assert_output_contains(faded);
+    assert!(!doctor.output().contains("in dark mode"), "{}", doctor.output());
+
+    // Halogen's own look keeps the rules, so the renderer's stylesheet alone isn't measured.
+    let plain = support::create(Panel::new(any_user::<User>).renderer::<Fixture>());
+    let doctor = plain.command("halogen:doctor").await;
+    assert!(!doctor.output().contains(faded), "{}", doctor.output());
 }

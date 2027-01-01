@@ -47,6 +47,7 @@ pub mod cluster;
 mod codes;
 pub mod collaboration;
 mod console;
+mod contrast;
 pub mod csp;
 pub mod custom;
 mod custom_elements;
@@ -105,6 +106,7 @@ mod resource_url;
 pub mod rich_content;
 mod saved_views;
 pub mod screens;
+mod site;
 mod sparkline;
 pub mod store;
 pub mod table;
@@ -128,8 +130,9 @@ pub use database_notifications::{Database, DatabaseNotificationPage, NotifiableK
 pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
     AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, ConversationStore,
-    DashboardLayoutStore, DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel,
-    HasOptions, Input, OauthStore, Row, SavedViewStore, ScreenStore, ability, page, relation_manager, resource,
+    DashboardLayoutStore, DatabaseNotificationStore, DiscussionMuteStore, DiscussionStore, HasColor, HasDescription,
+    HasIcon, HasLabel, HasOptions, Input, OauthStore, Row, SavedViewStore, ScreenStore, ability, page,
+    relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::props::NamedImage;

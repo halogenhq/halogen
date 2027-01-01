@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	barcodes "github.com/halogenhq/halogen-barcodes/go"
 	maps "github.com/halogenhq/halogen-maps/go"
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
 
@@ -272,6 +273,16 @@ func WeekBadge(ctx context.Context, _ *models.User) (*schema.NavigationBadge, er
 	return &schema.NavigationBadge{Label: fmt.Sprint(meetups), Tooltip: new(lang.Get(ctx, "Meetups this week"))}, nil
 }
 
+// streamAddress is where a streamed meetup is watched, and "" for one in the
+// room only.
+func streamAddress(m *models.Meetup) string {
+	if !m.Online || m.StreamURL == nil {
+		return ""
+	}
+
+	return *m.StreamURL
+}
+
 // The meetup as its organisers read it: what it is and for whom, when on
 // Hanoi time and where, and its guest speakers in the order they take the
 // stage, as the rows of a running order.
@@ -292,6 +303,10 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewIconEntry(&m.Online).Boolean().
 			Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")),
 		entries.NewTextEntry(&m.Capacity).Numeric(0).Placeholder("Unlimited"),
+		// The desk prints this page for the room's door, where a guest's phone
+		// opens the stream.
+		barcodes.NewComputedBarcode(streamAddress).Format(barcodes.QRCode).Label("Watch the stream").WithoutText().
+			Entry("stream_code").VisibleFunc(func(m *models.Meetup) bool { return streamAddress(m) != "" }),
 		entries.NewProgressEntry(&m.ReservedSeats).Max(&m.Capacity).Thresholds(reservedSeats...),
 		topics().Entry("topic_names").Label("Topics").Placeholder("No topics"),
 		entries.NewTextEntry(&m.Hashtags).Badge().Placeholder("No hashtags"),

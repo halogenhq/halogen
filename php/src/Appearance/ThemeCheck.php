@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Appearance;
 
+use Halogen\Colors;
+use Halogen\Http\AssetModules;
+use Halogen\PanelDefinition;
 use Halogen\Schema\Density;
+use Halogen\Schema\ThemeMode;
 use Halogen\Theme;
 use LogicException;
 use RuntimeException;
@@ -35,8 +39,29 @@ final class ThemeCheck
             ...isset($contracts[$theme->contract])
                 ? self::ofContract($theme->contract, $contracts[$theme->contract], $files->sheets)
                 : ["it follows version {$theme->contract} of the theme contract, and this Halogen draws version ".Theme::CONTRACT.'.'],
-            ...self::ofContrast([...$base, ...array_values($files->sheets)], $theme),
+            ...self::ofContrast([...$base, ...array_values($files->sheets)], $theme->colors),
         ];
+    }
+
+    /** @return list<string> The pairs that the panel's own look makes hard to read, or none where it draws the renderer's. */
+    public static function ofPanel(PanelDefinition $panel): array
+    {
+        $look = $panel->look;
+        $colors = $look->colors();
+        $linked = array_filter([...(new AssetModules($panel))->stylesheetPaths(), ...array_map(public_path(...), $panel->extensions->stylesheets)], is_file(...));
+        if ($panel->renderer === null || ($look->theme === null && $look->presets === [] && $linked === [] && $colors->declarations() === [[], []])) {
+            return [];
+        }
+        $base = $look->theme === null ? "{$panel->renderer->directory}/app.css" : public_path($look->theme);
+        $read = fn (string $path): Stylesheet => Stylesheet::parse((string) file_get_contents($path));
+        $sheets = [
+            ...is_file($base) ? [$read($base)] : [],
+            ...array_merge([], ...array_map(fn (Theme $theme): array => array_values(ThemeFiles::of($theme)->sheets), array_values($look->presets))),
+            ...array_map($read, array_values($linked)),
+        ];
+        $modes = $look->isModeFixed && $look->mode !== ThemeMode::System ? [$look->mode] : [ThemeMode::Light, ThemeMode::Dark];
+
+        return self::ofContrast($sheets, $colors, $modes);
     }
 
     /**
@@ -69,16 +94,17 @@ final class ThemeCheck
 
     /**
      * @param  list<Stylesheet>  $sheets
+     * @param  list<ThemeMode>  $modes
      * @return list<string>
      */
-    private static function ofContrast(array $sheets, Theme $theme): array
+    private static function ofContrast(array $sheets, ?Colors $colors, array $modes = [ThemeMode::Light, ThemeMode::Dark]): array
     {
         /** @var array{rules: list<Contrast>} $contrast */
         $contrast = self::read('contrast');
         $densities = [];
-        foreach (['light', 'dark'] as $mode) {
+        foreach (array_map(fn (ThemeMode $mode): string => $mode->value, $modes) as $mode) {
             foreach ([Density::Comfortable, Density::Compact] as $density) {
-                $tokens = self::tokens($sheets, $theme, $mode === 'dark', $density);
+                $tokens = self::tokens($sheets, $colors, $mode === 'dark', $density);
                 foreach ($contrast['rules'] as $rule) {
                     if (! in_array($mode, $rule['modes'] ?? [$mode], true)) {
                         continue;
@@ -109,7 +135,7 @@ final class ThemeCheck
      * @param  list<Stylesheet>  $sheets
      * @return array<string, string>
      */
-    public static function tokens(array $sheets, Theme $theme, bool $isDark, Density $density): array
+    public static function tokens(array $sheets, ?Colors $colors, bool $isDark, Density $density): array
     {
         $roots = [':root', ':host', ...($isDark ? ['.dark'] : [])];
         $root = $own = [];
@@ -123,7 +149,7 @@ final class ThemeCheck
                 }
             }
         }
-        [$light, $dark] = $theme->colors?->declarations() ?? [[], []];
+        [$light, $dark] = $colors?->declarations() ?? [[], []];
         foreach ($isDark ? [...$light, ...$dark] : $light as $declaration) {
             [$name, $value] = explode(':', $declaration, 2);
             $root[$name] = $value;

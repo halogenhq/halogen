@@ -46,7 +46,7 @@ You may turn off the control for some of the records using :rust[`disabled_with`
 
 ::include[../../php/examples/shop/docs/tables/editable-columns.php#tables/editable-cells/4]{meta='title="app/Admin/OrderResource.php"'}
 
-A select then shows its value as plain text. The other controls stay in place, but the user can't change them. The server checks your function again and answers a refused change with a `403`.
+A select then shows its value as plain text. The other controls stay in place, but the user can't change them. The server checks your function again and answers a refused change with a `403`. It answers the same if the form hides or disables the field for that record.
 
 The same happens if a user may not update a record. In a [read-only table](layout.md#making-a-table-read-only), nobody can change a cell.
 

@@ -9,6 +9,7 @@ use Halogen\Accounts\Devices;
 use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Accounts\PasswordResets;
+use Halogen\Discussions\Mutes;
 use Halogen\Events\PasswordChanged;
 use Halogen\Http\Catalog;
 use Halogen\Http\CurrentPassword;
@@ -77,6 +78,15 @@ final readonly class ProfileController
         }
         $devices->logOutOthers($request, $user, $input['password']);
         Notification::make($catalog->message('auth.devices.logged_out'))->status(Status::Success)->send();
+
+        return redirect()->back(fallback: $this->panel->url());
+    }
+
+    public function updateDiscussionMail(Request $request, PanelValidator $validator, Mutes $mutes): RedirectResponse
+    {
+        $user = Auth::user() ?? throw new AuthorizationException;
+        $validator->make($request->request->all(), ['enabled' => 'required|boolean'])->validate();
+        $request->boolean('enabled') ? $mutes->unmute($user) : $mutes->mute($user);
 
         return redirect()->back(fallback: $this->panel->url());
     }

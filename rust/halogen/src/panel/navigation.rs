@@ -186,8 +186,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             if let Some(action) = item.menu_action()
                 && self.user_menu_action(action.name()).is_some()
             {
-                self.checks
-                    .problem(format!("the user menu has the action `{}` twice", action.name()));
+                self.checks.problem(format!(
+                    "the user menu has the action `{}` twice: keep one",
+                    action.name()
+                ));
             }
             if let Some(group) = self.navigation.user_menu_groups.last_mut() {
                 group.push(item);

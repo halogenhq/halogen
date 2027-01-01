@@ -23,6 +23,7 @@ use crate::resource::engine::relations::RelatedPeek;
 use crate::resource::{BoxFuture, RecordOptions, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
+use crate::site::within;
 use crate::widgets::{Widget, WidgetOptions, Widgets};
 use crate::{ActionResult, PanelUser};
 
@@ -690,10 +691,12 @@ fn unsaved_creates<'a, U: PanelUser>(
             continue;
         };
         for problem in related.schema().create_option_form_problems(&form) {
-            problems.push(format!(
-                "{owner}'s `{field}` creates a record through a form that the `{}` resource can't save: {problem}",
-                related.identity().slug(),
-            ));
+            problems.push(within(&problem, |problem| {
+                format!(
+                    "{owner}'s `{field}` creates a record through a form that the `{}` resource can't save: {problem}",
+                    related.identity().slug(),
+                )
+            }));
         }
     }
     problems
@@ -759,7 +762,11 @@ fn unpeekable<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, peeks: Vec<Related
             continue;
         };
         let found = peek.problems(model.into(), related.identity().slug(), infolist);
-        problems.extend(found.into_iter().map(|problem| format!("{cannot}: {problem}")));
+        problems.extend(
+            found
+                .into_iter()
+                .map(|problem| within(&problem, |problem| format!("{cannot}: {problem}"))),
+        );
     }
     problems
 }

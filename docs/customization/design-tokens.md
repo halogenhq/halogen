@@ -172,7 +172,39 @@ Choose five colors that a color-blind person can tell apart, and check them on `
 
 After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Focus rings, charts and the edge of an empty checkbox need 3 to 1.
 
-Halogen has [a list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) of the pairs to check. If you write a theme to share, [the theme test](themes.md#testing-the-theme) measures them for you.
+:::rust
+```sh
+laravel halogen:doctor
+```
+:::
+
+:::go
+```sh
+laravel halogen:doctor
+```
+:::
+
+:::php
+```sh
+php artisan halogen:doctor
+```
+:::
+
+The command reads your theme, your CSS files and the colors of your panel, in the order of the page. It lists each pair that is under its number:
+
+```text
+Colors that are hard to read
+--muted-foreground on --card is 2.44:1 in light mode, under 4.5:1 (comfortable and compact)
+```
+
+It knows the pairs of [Halogen's list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json), and the colors that you set under `:root` and `.dark`. Check these yourself:
+
+- The colors of one part, such as those under `data-halogen-sidebar`.
+- A color inside `@media` or `@layer`.
+- A color that the browser computes, as with `color-mix()`. The command names it, but can't measure it.
+- A CSS file from another website.
+
+If you write a theme to share, [the theme test](themes.md#testing-the-theme) measures the same pairs.
 
 ## Corners, fonts and the top bar
 

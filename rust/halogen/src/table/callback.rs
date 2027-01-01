@@ -93,7 +93,7 @@ impl QueryClosure {
         let (user, user_type) = self.user()?;
         (user != TypeId::of::<U>()).then(|| {
             format!(
-                "{what} takes a `{user_type}`, but the panel's user is a `{}`",
+                "{what} takes a `{user_type}`, but the panel's user is a `{}`: take the panel's user",
                 type_name::<U>()
             )
         })
@@ -403,7 +403,8 @@ mod tests {
         assert_eq!(
             closure.user_problem::<u32>(what).as_deref(),
             Some(
-                "Posts's `mine` filter's `query_with` takes a `alloc::string::String`, but the panel's user is a `u32`"
+                "Posts's `mine` filter's `query_with` takes a `alloc::string::String`, but the panel's user is a `u32`: \
+                 take the panel's user"
             )
         );
     }

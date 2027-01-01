@@ -45,6 +45,7 @@ impl<M, V> std::fmt::Debug for Coordinates<M, V> {
 
 impl<M: 'static, V: 'static> Coordinates<M, V> {
     /// The place in the columns `latitude` and `longitude`.
+    #[track_caller]
     pub fn new<C, D>(latitude: C, longitude: D) -> Self
     where
         C: ModelColumn<M, Value = V> + Copy + 'static,
@@ -157,6 +158,7 @@ impl<M: 'static, V: 'static> Coordinates<M, V> {
     }
 
     /// A map of the record's place, over a link that opens it.
+    #[track_caller]
     pub fn entry(self, name: &'static str) -> HostEntry<M>
     where
         M: Serialize,
@@ -176,6 +178,7 @@ impl<M: 'static, V: 'static> Coordinates<M, V> {
     }
 
     /// The record's coordinates, with a link that opens the place.
+    #[track_caller]
     pub fn column(self, name: &'static str) -> TextColumn<M, Option<String>, Computed>
     where
         M: Serialize,

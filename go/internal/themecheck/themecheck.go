@@ -32,18 +32,11 @@ type contract struct {
 }
 
 type contrastRule struct {
-	Ratio   float64     `json:"ratio"`
-	Opacity *float64    `json:"opacity"`
-	Modes   []mode      `json:"modes"`
-	Pairs   [][2]string `json:"pairs"`
+	Ratio   float64            `json:"ratio"`
+	Opacity *float64           `json:"opacity"`
+	Modes   []schema.ThemeMode `json:"modes"`
+	Pairs   [][2]string        `json:"pairs"`
 }
-
-type mode string
-
-const (
-	light mode = "light"
-	dark  mode = "dark"
-)
 
 // Problems returns every rule that theme breaks over base, the renderer's
 // stylesheets.
@@ -57,7 +50,7 @@ func Problems(theme testhook.Theme, base ...*stylesheet.Sheet) []string {
 		problems = append(problems, contractProblems(theme.Contract, version, theme.Stylesheets)...)
 	}
 
-	return append(problems, contrastProblems(slices.Concat(base, theme.Stylesheets), theme)...)
+	return append(problems, Contrast(slices.Concat(base, theme.Stylesheets), theme.Light, theme.Dark, schema.ThemeModeLight, schema.ThemeModeDark)...)
 }
 
 func contractProblems(version int, contract contract, sheets []*stylesheet.Sheet) []string {
@@ -98,7 +91,9 @@ func contractProblems(version int, contract contract, sheets []*stylesheet.Sheet
 	return problems
 }
 
-func contrastProblems(sheets []*stylesheet.Sheet, theme testhook.Theme) []string {
+// Contrast returns each pair of tokens that its rule refuses in one of modes,
+// with sheets in the page's order and the tokens of the colors over them.
+func Contrast(sheets []*stylesheet.Sheet, lightColors, darkColors []stylesheet.Declaration, modes ...schema.ThemeMode) []string {
 	var contrast struct {
 		Rules []contrastRule `json:"rules"`
 	}
@@ -107,9 +102,9 @@ func contrastProblems(sheets []*stylesheet.Sheet, theme testhook.Theme) []string
 	}
 	var broken []string
 	densities := map[string][]string{}
-	for _, mode := range []mode{light, dark} {
+	for _, mode := range modes {
 		for _, density := range []schema.Density{schema.DensityComfortable, schema.DensityCompact} {
-			tokens := tokensOf(sheets, theme, mode, density)
+			tokens := tokensOf(sheets, lightColors, darkColors, mode, density)
 			for _, rule := range contrast.Rules {
 				if len(rule.Modes) > 0 && !slices.Contains(rule.Modes, mode) {
 					continue
@@ -147,7 +142,7 @@ func contrastProblems(sheets []*stylesheet.Sheet, theme testhook.Theme) []string
 type tokens map[string]string
 
 // The values that the layout computes: the root's, then the density's over them.
-func tokensOf(sheets []*stylesheet.Sheet, theme testhook.Theme, mode mode, density schema.Density) tokens {
+func tokensOf(sheets []*stylesheet.Sheet, lightColors, darkColors []stylesheet.Declaration, mode schema.ThemeMode, density schema.Density) tokens {
 	root := tokens{}
 	set := func(into tokens, declarations []stylesheet.Declaration) {
 		for _, declaration := range declarations {
@@ -155,7 +150,7 @@ func tokensOf(sheets []*stylesheet.Sheet, theme testhook.Theme, mode mode, densi
 		}
 	}
 	isRoot := func(selector string) bool {
-		return selector == ":root" || selector == ":host" || mode == dark && selector == ".dark"
+		return selector == ":root" || selector == ":host" || mode == schema.ThemeModeDark && selector == ".dark"
 	}
 	own := tokens{}
 	densitySelector := "[data-halogen-density=" + string(density) + "]"
@@ -169,9 +164,9 @@ func tokensOf(sheets []*stylesheet.Sheet, theme testhook.Theme, mode mode, densi
 			}
 		}
 	}
-	set(root, theme.Light)
-	if mode == dark {
-		set(root, theme.Dark)
+	set(root, lightColors)
+	if mode == schema.ThemeModeDark {
+		set(root, darkColors)
 	}
 	layout := tokens{}
 	for name, value := range root {

@@ -16,6 +16,8 @@ use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
+use function Halogen\Form\field;
+
 /** @extends \Halogen\Resource<Repair> */
 final class RepairResource extends Resource
 {
@@ -40,7 +42,7 @@ final class RepairResource extends Resource
             Select::relationship($repair->mechanic->name),
             TextInput::make($repair->code)->unique()->visibleFor('seeCode'),
             DateTimePicker::make($repair->due_at),
-            DateTimePicker::make($repair->ends_at),
+            DateTimePicker::make($repair->ends_at)->hiddenWhen(field($repair->title)->eq('Open-ended')),
         ]);
     }
 

@@ -71,6 +71,8 @@ pub struct DiscussionEmail {
     /// The page that the user reaches the discussion on.
     pub url: String,
     pub(crate) reason: String,
+    pub(crate) turn_off: String,
+    pub(crate) profile: Option<String>,
     pub(crate) link_hint: String,
 }
 

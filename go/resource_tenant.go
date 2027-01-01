@@ -317,7 +317,7 @@ func (p *panel) ownershipProblems(resource *resource, owner string) []error {
 		}
 	case ownedByPivot:
 		if ownership.relation.Related != tenants {
-			problems = append(problems, fmt.Errorf("halogen: %s is owned through %s, which links %s, and the panel's tenants are %s", owner, ownership.relation.Name, ownership.relation.Related.Name(), tenants.Name()))
+			problems = append(problems, fmt.Errorf("halogen: %s is owned through %s, which links %s, and the panel's tenants are %s: name one model in both", owner, ownership.relation.Name, ownership.relation.Related.Name(), tenants.Name()))
 		}
 	}
 	for _, problem := range resource.ownershipFieldProblems(tenants) {

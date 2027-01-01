@@ -168,7 +168,7 @@ final readonly class TenantOwnership
             $resource = $relation instanceof BelongsTo ? self::ownerOf($related, $resources) : null;
         } while ($resource !== null);
 
-        throw new LogicException("its records belong to a tenant through {$name}(), and no resource of the panel says which tenant owns a {$related}.");
+        throw new LogicException("its records belong to a tenant through {$name}(), and no resource of the panel says which tenant owns a {$related}. Add its resource to the panel.");
     }
 
     /**

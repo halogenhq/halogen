@@ -98,7 +98,7 @@ php artisan halogen:install --renderer={renderer}
 
 `--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel: `react`, `vue` or `svelte`. If you leave it out, the command asks. For a renderer of your own, pass its class.
 
-The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.php.md#compile-errors) while you write them.
+The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.md#compile-errors) while you write them.
 
 The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
 :::
@@ -995,6 +995,34 @@ Run it every hour from your schedule:
 ::include[../../php/examples/shop/docs/routes/prune.php#reference/commands/19]{meta='title="routes/console.php"'}
 
 If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
+
+## Erasing a user [#halogenforget-user]
+
+The `halogen:forget-user` command erases a user from the tables that your panels keep, by their ID. Run it before you delete them:
+
+:::rust
+```sh
+laravel halogen:forget-user 7
+```
+:::
+
+:::go
+```sh
+laravel halogen:forget-user 7
+```
+:::
+
+:::php
+```sh
+php artisan halogen:forget-user 7
+```
+:::
+
+It prints how many rows it changed in each table. [Personal Data](../production/personal-data.md#removing-a-user) says what it deletes, what it empties and what is left for you.
+
+| Option | Does |
+|---|---|
+| `--panel` | Name a panel that the user logs in to, by its ID. You need it if your panels have users of several models. |
 
 ## Running the panel in production
 

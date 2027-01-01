@@ -332,7 +332,7 @@ func (p *panel) leftOutProblems() []error {
 	for _, dashboard := range p.dashboards {
 		for _, name := range dashboard.without {
 			if dashboard.isHome() && !slices.ContainsFunc(p.boundWidgets, func(widget bind.Widget) bool { return widget.Name == name }) {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's home dashboard leaves out the widget %s, which the panel's Widgets don't add", p.id, name))
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's home dashboard leaves out the widget %s, which the panel's Widgets don't add: leave out only what they add", p.id, name))
 			}
 		}
 	}

@@ -215,7 +215,7 @@ pub fn tenant_problems(
         if owning.is_empty() {
             problems.push(format!(
                 "{resource} is owned through `{relation}`, which isn't a `#[belongs_to]` relation: a record is owned \
-                 through the one parent record that its foreign key names"
+                 through the one parent record that its foreign key names, so choose such a relation"
             ));
         }
         for field in form
@@ -385,7 +385,8 @@ fn problems(tenants: Option<(TypeId, &'static str)>, resources: &[PanelResource<
             )),
             (TenantOwnership::Owned { tenant, .. }, Some((id, tenants))) if tenant.id != id => {
                 problems.push(format!(
-                    "the `{slug}` resource's records belong to a `{}`, and the panel's tenants are `{tenants}`",
+                    "the `{slug}` resource's records belong to a `{}`, and the panel's tenants are `{tenants}`: name one \
+                     model in both",
                     tenant.name,
                 ));
             }
@@ -490,7 +491,7 @@ mod tests {
         assert!(without[0].contains("the panel has no tenants: name them with `.tenant::<Publication>()`"));
         let other = problems(Some((TypeId::of::<Team>(), "Team")), &posts);
         assert_eq!(other.len(), 1);
-        assert!(other[0].ends_with("the panel's tenants are `Team`"));
+        assert!(other[0].ends_with("the panel's tenants are `Team`: name one model in both"));
         assert!(problems(None, &[resource("staff", POST_ID, TenantOwnership::Shared)]).is_empty());
     }
 

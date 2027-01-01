@@ -23,4 +23,5 @@ fn main() {
     let _ = panel().screens::<Post>();
     let _ = panel().oauth::<Post>();
     let _ = panel().dashboard_layouts::<Post>();
+    let _ = panel().discussion_mutes::<Post>();
 }

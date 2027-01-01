@@ -77,6 +77,7 @@ pub(crate) mod answers;
 pub(crate) mod context;
 pub(crate) mod markdown;
 pub(crate) mod mentions;
+pub(crate) mod mutes;
 pub(crate) mod notifications;
 mod prompt;
 pub(crate) mod store;
@@ -89,6 +90,7 @@ use serde::{Deserialize, Serialize};
 
 pub use self::answers::AnswerDiscussion;
 pub(crate) use self::context::{DiscussionKey, RecordDiscussion};
+use self::mutes::UserDiscussionMutes;
 pub use self::notifications::{
     DiscussionChannel, DiscussionDelivery, DiscussionNotification, DiscussionReason, SendDiscussionEmail,
 };
@@ -101,6 +103,7 @@ pub(crate) struct Discussions<U> {
     pub(crate) notify: Arc<dyn Fn(Vec<U>, DiscussionDelivery) -> crate::resource::BoxFuture<'static, ()> + Send + Sync>,
     pub(crate) preferred_locale: fn(&U) -> Option<String>,
     pub(crate) mail: Option<DiscussionMail<U>>,
+    pub(crate) mutes: Option<Arc<dyn UserDiscussionMutes<U>>>,
 }
 
 impl<U> Clone for Discussions<U> {
@@ -110,6 +113,7 @@ impl<U> Clone for Discussions<U> {
             notify: Arc::clone(&self.notify),
             preferred_locale: self.preferred_locale,
             mail: self.mail.clone(),
+            mutes: self.mutes.clone(),
         }
     }
 }

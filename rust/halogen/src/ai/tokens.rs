@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
 use laravel::time::{SignedDuration, Timestamp, ToSpan, ZonedDateTimeArithmetic};
+use serde_json::Value;
 use subtle::ConstantTimeEq;
 
 use super::Grant;
@@ -239,6 +240,14 @@ pub trait AccessTokenStore<U>: Send + Sync + 'static {
     /// Deletes the tokens that expired or were revoked before `before`, and returns how many.
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their tokens, used or
+    /// not. It returns how many rows it deleted, or
+    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
     where
@@ -266,6 +275,8 @@ trait UserAccessTokens<U>: Send + Sync {
     fn revoke<'a>(&self, user: &'a U, panel: &'a str, id: &'a str) -> BoxFuture<'a, ()>;
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
 
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
@@ -295,6 +306,10 @@ impl<S: AccessTokenStore<U> + laravel::model::Model, U: Sync + 'static> UserAcce
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64> {
         Box::pin(S::prune(before))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {
@@ -463,6 +478,10 @@ impl<U: Authenticatable> AccessTokens<U> {
 }
 
 impl<U> AccessTokens<U> {
+    pub(crate) async fn forget_user(&self, user: &Value) -> laravel::Result<Option<u64>> {
+        self.store.forget_user(user).await
+    }
+
     /// Deletes the tokens that expired or were revoked more than a day ago, as `halogen:prune` does,
     /// and returns how many.
     ///

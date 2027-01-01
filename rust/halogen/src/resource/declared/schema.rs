@@ -28,6 +28,7 @@ use crate::resource::{
     ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
+use crate::site::{Site, place};
 use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
@@ -81,6 +82,14 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             }
             _ => Ok(None),
         }
+    }
+}
+
+impl<U> ResourceParts<U> {
+    /// The parts, each of whose problems has the line in front of it that a host would change.
+    pub fn placed(mut self) -> Self {
+        place(&mut self.problems, self.site);
+        self
     }
 }
 
@@ -167,6 +176,10 @@ impl<U: PanelUser> ResourceParts<U> {
 impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     fn problems(&self) -> &[String] {
         &self.parts.problems
+    }
+
+    fn site(&self) -> Site {
+        self.parts.site
     }
 
     fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {

@@ -102,7 +102,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
             .empty_state_icon(Icon::ArrowRightLeft)
     }
 
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+    fn index_header_actions(actions: Actions<Self>, _: &Placement) -> Actions<Self> {
         actions.add_resource_action::<CheckLink>()
     }
 

@@ -287,7 +287,7 @@ func (d *dashboard) boot() error {
 		problems = append(problems, fmt.Errorf("it is at %s and has no title, which its page and sidebar item show: give it one with Title", d.slug))
 	}
 	if d.in != nil && d.isHome() {
-		problems = append(problems, fmt.Errorf("a home dashboard cannot join a cluster"))
+		problems = append(problems, fmt.Errorf("a home dashboard cannot join a cluster: give it a Slug, or leave the cluster"))
 	}
 	if d.slug != "" && !names.IsKebab(d.slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, names.Kebab(d.slug)))
@@ -309,9 +309,9 @@ func (d *dashboard) boot() error {
 		for _, input := range form.Inputs {
 			switch {
 			case input.Unique:
-				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't have the unique rule of %s, which needs a table", input.Field.Column)))
+				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't have the unique rule of %s, which needs a table: remove the rule", input.Field.Column)))
 			case input.StateUpdated != nil:
-				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", input.Field.Column)))
+				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state, so remove it", input.Field.Column)))
 			case upload.TakesUploads(input):
 				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column)))
 			}

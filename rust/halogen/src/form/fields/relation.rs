@@ -35,6 +35,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     ///
     /// The page loads the first options when the select opens, or with
     /// [`preload`](Self::preload) when it shows, and searches them as the user types.
+    #[track_caller]
     pub fn relationship<K, T>(key: K, title: T) -> Self
     where
         K: ModelColumn<M, Value = V>,
@@ -67,6 +68,7 @@ impl<M> Select<M, RelatedKeys> {
     /// `view_any`, which one `in (..)` query checks for all of them. A save that sends more than
     /// [`MAX_ITEMS_FOR_PROCESSING`](crate::form::MAX_ITEMS_FOR_PROCESSING) keys is a `422` before
     /// anything reads them (see [`max_items_for_processing`](Self::max_items_for_processing)).
+    #[track_caller]
     pub fn belongs_to_many<Rel, Q, T>(
         _relation: Rel,
         title: T,
@@ -255,6 +257,7 @@ impl<M> CheckboxList<M, RelatedKeys> {
     /// `title`, the related model's text column. It shows the first [`OPTIONS_LIMIT`] records by
     /// title, unless [`options_limit`](Self::options_limit) sets another number, and saves as
     /// [`Select::belongs_to_many`] does.
+    #[track_caller]
     pub fn belongs_to_many<R, Q, T>(_relation: R, title: T) -> Self
     where
         R: Fn(&M) -> Q + 'static,

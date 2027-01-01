@@ -33,8 +33,9 @@ pub fn table_problems(
     }
     for column in table.searchable_columns() {
         if !model.can_search(column) {
-            problems.push(format!(
-                "{owner} can't search `{column}`: write its column as `{name}::{column}` in `table()`"
+            problems.push(table.placed(
+                column,
+                format!("{owner} can't search `{column}`: write its column as `{name}::{column}` in `table()`"),
             ));
         }
     }
@@ -66,11 +67,11 @@ pub fn table_problems(
     }
     if !is_manager {
         for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
-            problems.push(format!(
+            problems.push(column.site().of(format!(
                 "{owner} can't show `{}` of a join row: only a relation manager's table reads the join row that links \
                  its records to its owner",
                 column.name(),
-            ));
+            )));
         }
     } else if table.is_lazy_loaded() {
         problems.push(format!(
@@ -91,19 +92,21 @@ fn relation_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<
     let several = table.related_link_columns().filter_map(|name| {
         let (shown, relation, _) = model.related_column(name)?;
         (!shown.relates_one()).then(|| {
-            format!(
+            let problem = format!(
                 "{owner} can't link `{name}` to its related record: `{}` relates several records. Link a column of \
                  a relation to one record, or drop `url_to_related()`",
                 relation.name()
-            )
+            );
+            table.placed(name, problem)
         })
     });
     let sorts = table.sortable_columns().into_iter().filter(|name| has_no_key(name));
     let sorts = sorts.map(|name| {
-        format!(
+        let problem = format!(
             "{owner} can't sort by `{name}`: a table sorts by a related record's column through a `#[belongs_to]` \
              relation, whose foreign key the record holds"
-        )
+        );
+        table.placed(name, problem)
     });
     let groups = table.group_columns().into_iter().filter(|(name, _)| has_no_key(name));
     let groups = groups.map(|(name, _)| {
@@ -135,7 +138,7 @@ fn connection_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Ve
     }
     let sorts = sorted.into_iter().filter_map(|name| {
         let (relation, connection) = of_column(name)?;
-        Some(refused(format!("sort by `{name}`"), relation, connection))
+        Some(table.placed(name, refused(format!("sort by `{name}`"), relation, connection)))
     });
     let groups = table.group_columns().into_iter().filter_map(|(name, _)| {
         let (relation, connection) = of_column(name)?;
@@ -146,7 +149,7 @@ fn connection_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Ve
         model
             .foreign_key(relation)
             .is_none()
-            .then(|| refused(format!("search `{name}`"), relation, connection))
+            .then(|| table.placed(name, refused(format!("search `{name}`"), relation, connection)))
     });
     let filters = table.to_schema().filters;
     let filters = filters.iter().flat_map(|filter| {
@@ -226,27 +229,30 @@ fn cursor_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<St
     }
     for sortable in table.sortable_columns() {
         for column in table.sort_columns(sortable).unwrap_or_default() {
-            if model.table_column(column).is_some_and(RelationColumn::is_total) {
-                problems.push(format!(
+            let problem = if model.table_column(column).is_some_and(RelationColumn::is_total) {
+                format!(
                     "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a total of related \
                      records. Remove `sortable()` or `{paging}`"
-                ));
+                )
             } else if table.is_translatable(column) {
-                problems.push(format!(
+                format!(
                     "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a translated column, which \
                      holds NULL in a locale without a value. Remove `sortable()` or `{paging}`"
-                ));
+                )
             } else if model.is_nullable(column) && column == sortable {
-                problems.push(format!(
+                format!(
                     "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a column that holds \
                      NULL. Remove `sortable()` or `{paging}`"
-                ));
+                )
             } else if model.is_nullable(column) {
-                problems.push(format!(
+                format!(
                     "{owner} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort by a column \
                      that holds NULL. Sort it by columns that hold none, or remove `{paging}`"
-                ));
-            }
+                )
+            } else {
+                continue;
+            };
+            problems.push(table.placed(sortable, problem));
         }
     }
     problems
