@@ -31,28 +31,46 @@ final readonly class PageForm
     }
 
     /**
+     * The version that a save goes over, as its request names it. Null for any, and for a page whose last save wins.
+     *
+     * @param  FormPage<*>  $page
+     */
+    public static function seen(PageResource $resource, FormPage $page, ?string $sent): ?string
+    {
+        return $sent === null && ! $page instanceof OfRecord && $page->version() === null ? null : RecordVersion::named($sent, self::key($resource));
+    }
+
+    /** What the page's version goes with: the route key of its record, or its own slug. */
+    public static function key(PageResource $resource): string
+    {
+        $record = $resource->parentRecord();
+
+        return $record === null ? $resource->path() : RecordVersion::key($record);
+    }
+
+    /**
      * What the page holds, or a refusal of a save whose version another save overtook.
      *
      * @template TInput of Input
      *
      * @param  FormPage<TInput>  $page
+     * @param  string  $key  What its version goes with.
      * @param  list<Field>  $fields  Those that the user sees.
-     * @param  mixed  $sent  The version that the save carries.
+     * @param  string|null  $seen  The version that the save goes over, or null for any.
      * @return TInput|null
      *
      * @throws StaleRecord
      */
-    public function current(FormPage $page, array $fields, mixed $sent): ?Input
+    public function current(FormPage $page, string $key, array $fields, ?string $seen): ?Input
     {
-        $isCompared = is_string($sent) && $sent !== '';
         // Before the data, so that a save between the two is a conflict rather than lost.
-        $current = $isCompared && ! $page instanceof OfRecord ? $page->version() : null;
+        $current = $seen === null || $page instanceof OfRecord ? null : $page->version();
         $mounted = $page->mount();
-        if ($isCompared && $page instanceof OfRecord) {
+        if ($seen !== null && $page instanceof OfRecord) {
             $current = self::versionOf($mounted);
         }
-        if ($isCompared && $current !== null && ! hash_equals($current, $sent)) {
-            throw new StaleRecord(new Conflict(new Map($mounted === null ? [] : $this->shown($fields, $mounted)), $current));
+        if ($seen !== null && $current !== null && ! hash_equals($current, $seen)) {
+            throw new StaleRecord(new Conflict(new Map($mounted === null ? [] : $this->shown($fields, $mounted)), EntityTag::of($key, $current)));
         }
 
         return $mounted;

@@ -88,7 +88,7 @@
                 "props": {
                     "record": {
                         "title": "Hello",
-                        "version": {
+                        "$version": {
                             "$capture": "version"
                         },
                         "$etc": true
@@ -125,10 +125,12 @@
                 "path": "/admin/posts/1",
                 "inertia": true,
                 "from": "/admin/posts/1/edit",
+                "headers": {
+                    "if-match": "{version}"
+                },
                 "json": {
                     "title": "First",
-                    "author_id": 1,
-                    "version": "{version}"
+                    "author_id": 1
                 }
             },
             "response": {
@@ -165,10 +167,12 @@
                 "path": "/admin/posts/1",
                 "inertia": true,
                 "from": "/admin/posts/1/edit",
+                "headers": {
+                    "if-match": "{version}"
+                },
                 "json": {
                     "title": "Second",
-                    "author_id": 1,
-                    "version": "{version}"
+                    "author_id": 1
                 }
             },
             "response": {

@@ -129,7 +129,7 @@ function asKeys(array $records): array
 /** @return TestResponse<Response> */
 function chooses(string $method, string $url, mixed ...$values): TestResponse
 {
-    return from('/newsroom/forge/series/create')->call($method, $url, $values, server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('newsroom')]);
+    return from('/newsroom/forge/series/create')->call($method, $url, $values, server: ['HTTP_IF_MATCH' => '*', 'HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('newsroom')]);
 }
 
 it("offers no choice of another tenant's records", function (string $field, Closure $record, string $label) {
@@ -268,8 +268,8 @@ it('links what the page sends, with the values of the join table, and tells of t
     $tag = Tag::query()->create(['publication_id' => $forge->publication->id, 'name' => 'Async']);
     $series->tags()->attach($forge->tag);
 
-    $version = data_get(seriesPage($series), 'record.version');
-    saves($series, ['tags' => [(string) $tag->id, (string) $forge->tag->id, (string) $tag->id], 'editors' => [$editor->id], 'version' => $version]);
+    $version = data_get(seriesPage($series), 'record.$version');
+    saves($series, ['tags' => [(string) $tag->id, (string) $forge->tag->id, (string) $tag->id], 'editors' => [$editor->id]]);
     expect(DB::table('series_tag')->orderBy('tag_id')->get()->map(fn (stdClass $row): array => (array) $row)->all())->toEqual([
         ['series_id' => $series->id, 'tag_id' => $forge->tag->id, 'source' => 'panel'],
         ['series_id' => $series->id, 'tag_id' => $tag->id, 'source' => 'panel'],
@@ -279,10 +279,10 @@ it('links what the page sends, with the values of the join table, and tells of t
     $page = seriesPage($series);
     expect(data_get($page, 'record.tags'))->toBe(asKeys([$forge->tag, $tag]))
         ->and(data_get($page, 'optionLabels.tags.*.label'))->toBe(['Rust forge', 'Async'])
-        ->and(data_get($page, 'record.version'))->not->toBe($version);
+        ->and(data_get($page, 'record.$version'))->not->toBe($version);
 
     // A save that changes the links alone moved the version.
-    from("/newsroom/forge/series/{$series->id}/edit")->patch("/newsroom/forge/series/{$series->id}", ['title' => $series->title, 'tags' => [], 'version' => $version], ['X-Inertia' => 'true'])
+    from("/newsroom/forge/series/{$series->id}/edit")->patch("/newsroom/forge/series/{$series->id}", ['title' => $series->title, 'tags' => []], ['X-Inertia' => 'true', 'If-Match' => $version])
         ->assertStatus(303)->assertSessionHas('inertia.flash_data.conflict.theirs.tags', asKeys([$forge->tag, $tag]));
     expect($series->tags()->count())->toBe(2);
 
@@ -421,12 +421,13 @@ it("edits the chosen record, and none of another tenant's", function () {
     $url = '/newsroom/forge/series/fields/issue_id/option-form';
 
     $form = wire((object) getJson("{$url}/{$forge->issue->id}")->assertOk()->json());
-    expect($form)->toMatchArray(['heading' => 'Edit issue', 'recordKey' => (string) $forge->issue->id, 'record' => ['id' => $forge->issue->id, 'title' => 'Spring forge']]);
+    expect($form)->toMatchArray(['heading' => 'Edit issue', 'recordKey' => (string) $forge->issue->id, 'record' => ['id' => $forge->issue->id, 'title' => 'Spring forge', '$version' => etag($forge->issue, 0)]]);
 
     chooses('PATCH', "{$url}/{$forge->issue->id}", title: 'Summer', note: 'changed')->assertStatus(303)->assertRedirect('/newsroom/forge/series/create');
     expect($forge->issue->refresh()->only(['title', 'note']))->toBe(['title' => 'Summer', 'note' => 'secret'])
         ->and(Session::get('inertia.flash_data.option'))->toBe(['label' => 'Issue: Summer', 'value' => (string) $forge->issue->id, 'description' => 'secret']);
-    patchJson("{$url}/{$forge->issue->id}", ['title' => 'Winter', 'version' => 'old'])->assertConflict();
+    patchJson("{$url}/{$forge->issue->id}", ['title' => ''], ['If-Match' => etag($forge->issue, 0)])->assertRedirect()->assertInertiaFlash('conflict.theirs.title', 'Summer')->assertInertiaFlash('conflict.version', etag($forge->issue, 1));
+    Session::forget('inertia.flash_data');
 
     foreach ([$anvil->issue->id, 999, 'x'] as $key) {
         getJson("{$url}/{$key}")->assertNotFound();

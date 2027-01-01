@@ -27,6 +27,9 @@ final class PageSave implements ValidatesWhenResolved
     /** @var array<string, mixed> */
     private array $values = [];
 
+    /** The one that the save goes over, or null for any. */
+    public private(set) ?string $version = null;
+
     private ?StaleRecord $overtaken = null;
 
     public function __construct(
@@ -50,17 +53,18 @@ final class PageSave implements ValidatesWhenResolved
         $fields = $this->form->fields($this->resource, null);
         $mounted = $this->page->mount();
         $stored = $mounted === null ? null : $this->data->stored($fields, $mounted);
-        $sent = $this->request->all();
+        $sent = $this->request->request->all();
         if ($this->request->isAttemptingPrecognition()) {
             $this->form->check($this->request, $this->resource, $fields, $sent, $this->resource->resolveForm()->layouts(), stored: $stored);
 
             return;
         }
+        $this->version = $mounted === null ? null : PageForm::seen($this->resource, $this->page, $this->request->headers->get('If-Match'));
         try {
             $this->values = $this->form->input($this->resource, $fields, $sent, $stored);
         } catch (ValidationException $invalid) {
             try {
-                $this->data->current($this->page, $fields, $this->request->input('version'));
+                $this->data->current($this->page, PageForm::key($this->resource), $fields, $this->version);
             } catch (StaleRecord $stale) {
                 $this->overtaken = $stale;
 

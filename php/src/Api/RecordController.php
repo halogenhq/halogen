@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Api;
 
+use Halogen\Http\EntityTag;
 use Halogen\Records\ProgramRecords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ final readonly class RecordController
     {
         return $call->write(function () use ($request, $call, $record): BaseResponse {
             $found = $this->records->find($call->at, $record);
-            $saved = $this->records->update($call->at, $found, ApiCall::body($request), EntityTag::matching($request, ProgramRecords::key($found)));
+            $saved = $this->records->update($call->at, $found, ApiCall::body($request), IfMatch::matching($request, ProgramRecords::key($found)));
 
             return $call->record($saved, $this->records->readBack($call->at, $saved));
         });
@@ -57,7 +58,7 @@ final readonly class RecordController
     {
         return $call->write(function () use ($request, $call, $record): Response {
             $found = $this->records->find($call->at, $record);
-            $this->records->delete($call->at, $found, EntityTag::matching($request, ProgramRecords::key($found)));
+            $this->records->delete($call->at, $found, IfMatch::matching($request, ProgramRecords::key($found)));
 
             return new Response('', 204, ['Cache-Control' => 'no-store']);
         });

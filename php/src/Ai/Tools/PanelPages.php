@@ -7,11 +7,13 @@ namespace Halogen\Ai\Tools;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
+use Halogen\Http\EntityTag;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
+use Halogen\Records\ProgramRecords;
 use Halogen\Records\ReadyRun;
 use Illuminate\Database\Eloquent\Model;
 
@@ -37,7 +39,7 @@ final readonly class PanelPages
             $at->resource->hasViewPage() && $this->has($this->actions->ofHeader($at->resource, Page::View)->all(), $action) => 'show',
             default => null,
         };
-        $names = ['action' => $action, 'record' => $record->getRouteKey(), ...($version === null ? [] : ['version' => $version])];
+        $names = ['action' => $action, 'record' => $record->getRouteKey(), ...($version === null ? [] : ['version' => EntityTag::of(ProgramRecords::key($record), $version)])];
 
         return $verb === null ? null : $this->resources->url($at->resource, $verb, $verb === 'index' ? null : $record, $names, isAbsolute: true);
     }
@@ -50,7 +52,11 @@ final readonly class PanelPages
             return null;
         }
         $name = $run->action->name;
-        $names = ['action' => $name, ...($isOnRecords ? ['records' => $run->keys, ...($run->versions === [] ? [] : ['versions' => $run->versions])] : [])];
+        $versions = [];
+        foreach ($run->versions as $key => $version) {
+            $versions[$key] = EntityTag::of((string) $key, $version);
+        }
+        $names = ['action' => $name, ...($isOnRecords ? ['records' => $run->keys, ...($versions === [] ? [] : ['versions' => $versions])] : [])];
         $verb = match (true) {
             $this->has([...$this->actions->ofToolbar($at->resource)->all(), ...$this->actions->ofHeader($at->resource, Page::Index)->all()], $name) => 'index',
             ! $isOnRecords && $this->has($this->actions->ofHeader($at->resource, Page::Create)->all(), $name) => 'create',

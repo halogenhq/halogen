@@ -84,7 +84,7 @@ final readonly class ActionRunner
             : $handler->handle($record, $input), $action->name, null, $undo,
             fn (array $changes, array $reported): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes, $reported));
 
-        return $this->onLocked($resource, $action, $found, $run, $version);
+        return $this->onLocked($resource, $action, $found, $run, $action->isVersioned() ? $version : null);
     }
 
     /**
@@ -92,6 +92,7 @@ final readonly class ActionRunner
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Closure(Model): TResult  $run
+     * @param  string|null  $version  The record's as the user saw it, or null to compare none.
      * @return TResult
      */
     public function onLocked(Resource $resource, BoundAction $action, Model $found, Closure $run, ?string $version = null): mixed
@@ -100,7 +101,7 @@ final readonly class ActionRunner
         $isDownload = $action->own()->isDownload ?? false;
         $go = function () use ($resource, $action, $found, $run, $version, $isDownload): mixed {
             $record = $isDownload ? $resource->reachedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
-            if ($action->isVersioned() && RecordVersion::isStale($resource, $record, $version)) {
+            if (RecordVersion::isStale($resource, $record, $version)) {
                 throw new ConflictHttpException(Catalog::current()->message('actions.changed_since_opened', ['label' => $resource->modelLabel()]));
             }
             $this->access->authorizeAction($resource, $action, $record);
