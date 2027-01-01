@@ -13,7 +13,6 @@ use Halogen\Form\TakesLayoutColumns;
 use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Infolist as Schema;
-use Halogen\Schema\Map;
 
 /** What a page or a modal shows of a record: entries, and the layouts that hold them. */
 final class Infolist
@@ -68,7 +67,7 @@ final class Infolist
         $isTranslatable = array_any($this->entries, fn (Entry $entry): bool => ($entry instanceof TextEntry && $entry->isTranslatable || Translations::current()->translatesRelated($entry->column)) && $entry->isSeen($shown));
 
         return new Schema(
-            columns: $this->columns ?? new Map(['default' => 1, 'md' => 2]),
+            columns: $this->columns ?? Responsive::columns(4),
             components: $shown->draw($this->components),
             locales: ($isTranslatable ? Translations::current()->toSchema() : null) ?? Absent::Property,
         );

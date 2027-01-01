@@ -84,7 +84,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 						}
 					}).
 					ColumnSpanFull(),
-			).Columns(2)
+			)
 		}).
 		// The venues show as cards: their photos, then their name and city
 		// beside their seats from the smallest container up. The meetups'
@@ -113,7 +113,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					).From(schema.ContainerSizeXS),
 					table.NewPanel(venuePlace().Column("place")).Collapsed(),
 				).
-				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
+				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSizeXL: 2, schema.ContainerSize4XL: 3, schema.ContainerSize7XL: 4}}).
 				ClientSide()
 		}).
 		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()).

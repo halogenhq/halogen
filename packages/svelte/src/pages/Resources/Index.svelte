@@ -38,6 +38,7 @@
                 {
                     title: resource.navigationLabel,
                     maxContentWidth: resource.maxContentWidth,
+                    isWide: true,
                     docksActions: true,
                     breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
                     actions,

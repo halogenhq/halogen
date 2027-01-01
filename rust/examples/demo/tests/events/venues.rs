@@ -295,7 +295,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
-    show.equals("resource.infolist.columns", json!({ "default": 1, "md": 2 }))
+    show.equals("resource.infolist.columns", json!({ "default": 1, "md": 2, "2xl": 3, "4xl": 4 }))
         .equals(
             "record.details",
             json!([["Door code", "2468#"], ["Wi-Fi", "Forge-Guest"]]),

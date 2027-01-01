@@ -164,69 +164,149 @@ type StatRoom = { isWide?: boolean; isLong?: boolean; hasLine?: boolean };
 // One value draws no line.
 export const hasLine = (stat: Pick<Stat, 'chart'>) => (stat.chart?.length ?? 0) > 1;
 
-// The places of an overview's figures on its card: two to a row, where a wide one takes the row, three from 42rem and
-// four from 56rem, or one fewer where the last would otherwise stand alone. Of two or three from 42rem, a wide one is
-// half as wide again as the others. The lines all stand beside their figures, or under them where a long one leaves its
-// line no room, so that the figures of a row look alike.
+const greatestDivisor = (a: number, b: number): number => (b === 0 ? a : greatestDivisor(b, a % b));
+
+// The fewest tracks that a row of each of these sizes parts evenly.
+const sharedTracks = (rows: number[]) =>
+    rows.reduce((tracks, size) => (tracks * size) / greatestDivisor(tracks, size), 1);
+
+// How many of `count` each row holds, `most` at the most: as many as the other rows or one fewer, the fuller rows first.
+// One row more where that makes them all alike, as nine of five at most stand three to a row.
+function rowSizes(count: number, most: number): number[] {
+    let rows = Math.ceil(count / most);
+    if (count % rows !== 0 && count % (rows + 1) === 0 && count / (rows + 1) >= 3) rows++;
+    const least = Math.floor(count / rows);
+    return Array.from({ length: rows }, (_, row) => least + (row < count % rows ? 1 : 0));
+}
+
+// The places of an overview's figures on its card, whose rows they fill: two to a row at the most, where a wide one takes
+// the row, three from 42rem, four from 56rem, and five from 80rem where none is wide. Of two or three from 42rem, a wide
+// one is half as wide again as the others. The lines all stand beside their figures, or under them where a long one
+// leaves its line no room, so that the figures of a row look alike.
 export function statPlaces(stats: StatRoom[]): {
     columns: PerSize<number>;
     spans: ResponsiveColumnSpan[];
     isLineUnder: boolean;
 } {
     const count = stats.length;
-    const most = (columns: number) => {
-        const held = Math.min(columns, count);
-        return held > 2 && count % held === 1 ? held - 1 : held;
-    };
+    const columns = gridColumns({ default: Math.min(2, count) });
+    const spans = fillingSpans(
+        columns,
+        stats.map(({ isWide, isLong }) => ({
+            columnSpan: { default: isWide || isLong ? ('full' as const) : 1, ...(!isWide && { md: 1 }) },
+        })),
+        1,
+    );
     const weights = stats.map(({ isWide }) => (isWide ? 3 : 2));
     const weighs = count < 4 && new Set(weights).size > 1;
-    const columns = gridColumns({
-        default: most(2),
-        '2xl': weighs ? weights.reduce((sum, weight) => sum + weight, 0) : most(3),
-        '4xl': most(4),
-    });
-    const items = stats.map(({ isWide, isLong }, index) => ({
-        columnSpan: {
-            default: isWide || isLong ? ('full' as const) : 1,
-            ...(!isWide && { md: 1 }),
-            '2xl': weighs ? weights[index] : 1,
-            '4xl': 1,
-        },
-    }));
-    return {
-        columns,
-        spans: fillingSpans(columns, items, 1),
-        isLineUnder: stats.some(({ hasLine, isLong }) => hasLine && isLong),
-    };
+    for (const size of sizes.slice(sizes.indexOf('2xl'))) {
+        const most = widths[size] < widths['4xl'] ? 3 : size === '7xl' && !stats.some(({ isWide }) => isWide) ? 5 : 4;
+        if (weighs && most === 3) {
+            columns[size] = weights.reduce((sum, weight) => sum + weight, 0);
+            weights.forEach((weight, index) => (spans[index][size] = weight));
+            continue;
+        }
+        const rows = count === 0 ? [] : rowSizes(count, most);
+        columns[size] = sharedTracks(rows);
+        rows.flatMap((held) => Array.from({ length: held }, () => columns[size] / held)).forEach(
+            (span, index) => (spans[index][size] = span),
+        );
+    }
+    return { columns, spans, isLineUnder: stats.some(({ hasLine, isLong }) => hasLine && isLong) };
 }
+
+type Placed = {
+    columnSpan?: ResponsiveColumnSpan;
+    columnStart?: ResponsiveCount;
+    columnOrder?: ResponsiveOrder;
+    visibleFrom?: Size;
+};
+
+// The most widgets on a row of a grid without columns of its own.
+const WIDGET_COLUMNS: ResponsiveCount = { default: 1, '2xl': 2, '5xl': 3 };
+
+const ownColumns = (columns: ResponsiveCount | undefined) =>
+    columns && Object.keys(columns).length > 0 ? columns : undefined;
+
+// The places of widgets in a grid, and a widget that a row would hold alone takes the row. Without `own` columns, the
+// widgets of each row fill it, and where the rows can't all hold as many, those before the others are the wider.
+export function widgetPlaces(
+    own: ResponsiveCount | undefined,
+    widgets: Placed[],
+): { columns: PerSize<number>; spans: ResponsiveColumnSpan[] } {
+    const columns = gridColumns(ownColumns(own) ?? WIDGET_COLUMNS);
+    const spans = fillingSpans(columns, widgets, 1);
+    if (ownColumns(own) || widgets.some(isPlaced)) return { columns, spans };
+    const declared = widgets.map(({ columnSpan }) => cascade<ColumnSpan>(columnSpan, 1));
+    for (const size of sizes) {
+        const most = columns[size];
+        const width = (index: number) => {
+            const span = declared[index][size];
+            return span === 'full' ? most : Math.min(Math.max(1, Math.floor(span)), most);
+        };
+        const rows = rowsOf(
+            widgets.flatMap((widget, index) => (isShown(widget, size) ? [index] : [])),
+            width,
+            most,
+        ).map((row) => ({ row, taken: row.reduce((sum, index) => sum + width(index), 0) }));
+        columns[size] = sharedTracks(rows.map(({ taken }) => taken));
+        for (const { row, taken } of rows) {
+            for (const index of row) spans[index][size] = (columns[size] / taken) * width(index);
+        }
+    }
+    return { columns, spans };
+}
+
+// In order, a run of widgets of one column each parts evenly, and wider ones take their row as it has room for them.
+function rowsOf(order: number[], width: (index: number) => number, most: number): number[][] {
+    const rows: number[][] = [];
+    let run: number[] = [];
+    const close = () => {
+        if (run.length > 0 && run.every((index) => width(index) === 1)) {
+            for (const held of rowSizes(run.length, most).reverse()) rows.push(run.splice(0, held));
+        } else {
+            let used = most;
+            for (const index of run) {
+                if (used + width(index) > most) {
+                    rows.push([]);
+                    used = 0;
+                }
+                rows.at(-1)!.push(index);
+                used += width(index);
+            }
+        }
+        run = [];
+    };
+    for (const index of order) {
+        if (width(index) < most) {
+            run.push(index);
+            continue;
+        }
+        close();
+        rows.push([index]);
+    }
+    close();
+    return rows;
+}
+
+const isPlaced = (item: Placed) => item.columnStart !== undefined || item.columnOrder !== undefined;
+
+const isShown = ({ visibleFrom }: Placed, size: Size) =>
+    visibleFrom === undefined || sizes.indexOf(size) >= sizes.indexOf(visibleFrom);
 
 // The span of each item at each size, where an item that its row would hold alone, with room left beside it, spans the
 // row, as the grid places them in order. An item absent below a size leaves its place to the next there. Items placed
 // by a start or an order keep their own spans, since the order of the rows is theirs.
-export function fillingSpans(
-    columns: PerSize<number>,
-    items: {
-        columnSpan?: ResponsiveColumnSpan;
-        columnStart?: ResponsiveCount;
-        columnOrder?: ResponsiveOrder;
-        visibleFrom?: Size;
-    }[],
-    fallback: ColumnSpan,
-): ResponsiveColumnSpan[] {
-    const placed = items.some((item) => item.columnStart !== undefined || item.columnOrder !== undefined);
+export function fillingSpans(columns: PerSize<number>, items: Placed[], fallback: ColumnSpan): PerSize<ColumnSpan>[] {
     const spans = items.map((item) => cascade(item.columnSpan, fallback));
-    if (placed) return spans;
-    const shown = (index: number, size: Size) => {
-        const from = items[index].visibleFrom;
-        return from === undefined || sizes.indexOf(size) >= sizes.indexOf(from);
-    };
+    if (items.some(isPlaced)) return spans;
     for (const size of sizes) {
         const count = columns[size];
         const width = (index: number) => {
             const span = spans[index][size];
             return span === 'full' ? count : Math.min(Math.max(1, Math.floor(span)), count);
         };
-        const order = items.flatMap((_, index) => (shown(index, size) ? [index] : []));
+        const order = items.flatMap((item, index) => (isShown(item, size) ? [index] : []));
         let used = 0;
         order.forEach((index, at) => {
             if (used + width(index) > count) used = 0;
@@ -257,14 +337,14 @@ const widths: PerSize<number> = {
     '7xl': 80,
 };
 
-// How many columns a grid of `width` rem has, and how many of them an item spans.
+// How many columns a grid of widgets `width` rem wide has, and how many of them a widget spans.
 export function spanAt(
-    columns: ResponsiveCount,
+    own: ResponsiveCount,
     columnSpan: ResponsiveColumnSpan | undefined,
     width: number,
 ): { count: number; span: ColumnSpan } {
     const size = sizes.filter((each) => width >= widths[each]).at(-1) ?? 'default';
-    const count = gridColumns(columns)[size];
+    const count = gridColumns(ownColumns(own) ?? WIDGET_COLUMNS)[size];
     const span = cascade<ColumnSpan>(columnSpan, 1)[size];
     return { count, span: span === 'full' || span >= count ? 'full' : Math.max(1, Math.floor(span)) };
 }

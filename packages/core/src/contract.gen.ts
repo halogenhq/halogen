@@ -14421,7 +14421,7 @@ export interface CustomFilter {
  */
 export interface Dashboard {
     /**
-     * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
+     * The columns that the widgets lay out in, each spanning one unless it sets its `columnSpan`. An empty object leaves them to the renderer, which fills every row.
      */
     columns: ResponsiveCount;
     /**
@@ -17380,7 +17380,7 @@ export interface Sidebar {
      */
     collapsible?: SidebarCollapsible;
     /**
-     * Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+     * Whether the user keeps it collapsed or open, as the `sidebar_state` cookie holds it across their visits. Without it the user has chosen neither: a sidebar that collapses to its icons starts as them below `xl`, and any other starts open.
      */
     isCollapsed?: boolean;
     /**
