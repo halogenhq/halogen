@@ -32,7 +32,7 @@ import (
 
 // The plugin conforms to the panel's plugin contract, names its abilities as
 // the Rust crate does and brings Spatie's library, and its Media page lists
-// every collection's media, downloads, renames, regenerates and deletes them
+// every collection's media, downloads, edits, regenerates and deletes them
 // for a user who may, in a panel with tenants once the host lets it cross
 // them.
 
@@ -78,7 +78,7 @@ func TestThePanelListsThePluginsAbilitiesByName(t *testing.T) {
 			{"MediaPolicy::update", true},
 			{"MediaPolicy::delete", true},
 			{"DownloadMedia::authorize", true},
-			{"RenameMedia::authorize", true},
+			{"EditMedia::authorize", true},
 			{"RegenerateConversions::authorize", true},
 		},
 		// The meetups' own policy alone: the field and the image column check nothing of their own.
@@ -213,10 +213,10 @@ func TestWhoeverManagesTheLibraryRenamesAndDeletes(t *testing.T) {
 	viewer, manager := writer(browser(client, &bao)), writer(browser(client, &ada))
 	rename := map[string]any{"name": "The stage"}
 
-	halogentest.CallAction(viewer, mediaRecord(stage), "rename-media", rename).AssertForbidden()
+	halogentest.CallAction(viewer, mediaRecord(stage), "edit-media", rename).AssertForbidden()
 	halogentest.CallAction(viewer, mediaRecord(stage), "delete", nil).AssertForbidden()
 
-	halogentest.CallAction(manager, mediaRecord(stage), "rename-media", rename)
+	halogentest.CallAction(manager, mediaRecord(stage), "edit-media", rename)
 	renamed, err := spatie.From(client.Context()).Find(client.Context(), stage.ID)
 	if err != nil || renamed.Name != "The stage" {
 		t.Fatalf("the stage is %+v: %v", renamed, err)
