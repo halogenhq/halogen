@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::expr::fields_read;
 use super::field::FieldAbility;
 use super::save_button::SaveButtonSpec;
-use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
+use super::{Field, FieldAccess, StepSpec, format_items, item_form_fields, json_schema};
 use crate::accounts::current_password::takes_password;
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
@@ -266,6 +266,16 @@ impl FormSpec {
             .filter(|field| field.is_file_upload() && field.is_required_on(operation))
             .map(Field::name)
             .collect()
+    }
+
+    /// Whether the modal requires a file of a user with `access`, or an item of its lists does.
+    pub(crate) fn requires_file(&self, access: &FieldAccess) -> bool {
+        let fields: Vec<&Field> = self.fillable(Operation::Create, access).collect();
+        item_form_fields(fields.iter().copied())
+            .into_iter()
+            .map(|(_, field)| field)
+            .chain(fields)
+            .any(|field| field.is_file_upload() && field.is_required_on(Operation::Create))
     }
 
     fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {

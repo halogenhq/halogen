@@ -40,6 +40,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `dashboard-layouts.json` | The widgets that a user's layout of a dashboard shows after the application changes them, and what a write stores |
 | `codes.json`, `code-cases.json` | The codes that a select of time zones, countries, currencies or languages offers, what such a select boots with, takes and refuses, and the day that each region starts its weeks on |
 | `phone-numbers.json` | What a phone input writes and refuses |
+| `merge-tags.json` | The merge tags of plain text, filled, and the first that a text input refuses |
 | `minor-amounts.json` | The amount of a value that counts the minor unit of its currency, as a message says it. Core reads and shows them too |
 | `file-types.json` | The files that a panel opens, by their first bytes |
 | `file-links.json` | When a signed link to a stored file ends |

@@ -109,6 +109,24 @@ it('compares a period with the one before', function () {
         ->and(statOf($stat(), '7d'))->toBe([3, 0.5, null]);
 });
 
+it('compares the days that it is given with as many before them', function () {
+    $post = new Columns(Post::class);
+    $member = new Columns(Member::class);
+    foreach (['2026-12-09 15:00:00', '2026-12-03 00:00:00', '2026-12-02 15:00:00', '2026-12-02 16:00:00', '2026-11-26 00:00:00', '2026-11-25 23:59:59'] as $at) {
+        article(['published_at' => $at]);
+    }
+    foreach (['2026-12-09', '2026-12-03', '2026-12-02'] as $at => $day) {
+        Member::query()->forceCreate(['handle' => "m{$at}", 'password' => 'x', 'born_on' => $day]);
+    }
+    $published = fn (string $from, string $to): Stat => Stat::count('Published', Post::query())->compareBetween($post->published_at, Date::parse($from), Date::parse($to));
+
+    expect(statOf($published('2026-12-03', '2026-12-09')))->toBe([2, 0, null])
+        ->and(statOf($published('2026-12-09', '2026-12-03')))->toBe([2, 0, null])
+        ->and(statOf($published('2026-12-02', '2026-12-02')))->toBe([2, null, null])
+        ->and(statOf(Stat::count('Born', Member::query())->compareBetween($member->born_on, Date::parse('2026-12-03'), Date::parse('2026-12-09'))))->toBe([2, 1, null])
+        ->and(fn () => statOf($published('2026-12-03', '2026-12-09')->ranges(StatRange::days(7)), '7d'))->toThrow(LogicException::class, 'no range replaces');
+});
+
 it('keeps a period in its conditions, whatever the query has', function () {
     $post = new Columns(Post::class);
     article(['published_at' => Date::now()->subYear(), 'title' => 'Old']);

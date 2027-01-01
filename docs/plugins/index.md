@@ -15,7 +15,26 @@ The examples on this page use Stock alerts, a small plugin that shows an admin h
 
 ::include[../../php/examples/shop/docs/app/Plugins/Added/AdminPanelProvider.php#extending/plugins/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-You may find plugins that others have published in the [plugin directory](https://halogenhq.dev/plugins). To write your own, read [Building a Plugin](build-a-plugin.md).
+To write your own plugin, read [Building a Plugin](build-a-plugin.md).
+
+## Finding a plugin
+
+These plugins are made with Halogen and released with it, so each has the same version as your panel:
+
+| Plugin | Adds |
+|---|---|
+| [Backup](https://halogenhq.dev/plugins/backup) | A page with your backups, where an admin downloads them or makes one. |
+| [Feature flags](https://halogenhq.dev/plugins/feature-flags) | Pages that show whom each feature flag is on for, and turn it on and off. |
+| [Health](https://halogenhq.dev/plugins/health) | A page with the results of your application's health checks. |
+| [Maps](https://halogenhq.dev/plugins/maps) | A place on a map, in a form, on a record's page, in a list and in a filter. |
+| [Media library](https://halogenhq.dev/plugins/media-library) | Images and files for your records, and a page with all of them. |
+| [Operations](https://halogenhq.dev/plugins/operations) | Pages for your queues, failed jobs, batches:rust[, workflows]:go[, workflows] and scheduled tasks. |
+| [Permissions](https://halogenhq.dev/plugins/permissions) | Roles that an admin edits, and a field that gives them to users. |
+| [Settings](https://halogenhq.dev/plugins/settings) | Settings that your team edits on a page and your code reads in one call. |
+| [Tags](https://halogenhq.dev/plugins/tags) | Tags in a form, in a list, on a record's page and in a filter. |
+| [Translatable](https://halogenhq.dev/plugins/translatable) | Forms for models that keep each text in several languages. |
+
+The [plugin directory](https://halogenhq.dev/plugins) also lists the plugins that others have published.
 
 ## Installing a plugin [#install]
 
@@ -150,7 +169,7 @@ You may list the plugins of each panel, and check them for known security proble
 laravel halogen:doctor --advisories
 ```
 
-This check compares the version of each plugin with a list of known problems. A plugin inside your own application has no version, so the command can't check it.
+This check compares the versions of Halogen and of each plugin with [lists of known problems](../production/health-checks.md#advisories). A plugin inside your own application has no version, so the command can't check it.
 :::
 
 :::go
@@ -160,7 +179,7 @@ You may list the plugins of each panel, and check them for known security proble
 laravel halogen:doctor --advisories
 ```
 
-This check compares the version of each plugin with a list of known problems. A plugin inside your own application has no version, so the command can't check it. The same is true for a module that a `replace` line reads from a directory.
+This check compares the versions of Halogen and of each plugin with [lists of known problems](../production/health-checks.md#advisories). A plugin inside your own application has no version, so the command can't check it. The same is true for a module that a `replace` line reads from a directory.
 :::
 
 :::php

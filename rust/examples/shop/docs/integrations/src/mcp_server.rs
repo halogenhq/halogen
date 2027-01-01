@@ -23,6 +23,18 @@ pub mod limit_rate {
     //#endregion integrations/mcp-server/4
 }
 
+pub mod explain {
+    //#region integrations/mcp-server/instructions
+    use halogen::ai::Mcp;
+
+    pub fn mcp() -> Mcp {
+        Mcp::new().instructions(
+            "An order ships once it is paid. A product runs low under ten units in stock.",
+        )
+    }
+    //#endregion integrations/mcp-server/instructions
+}
+
 pub mod leave_out_cards {
     //#region integrations/mcp-server/without-screens
     use halogen::ai::Mcp;

@@ -11,6 +11,6 @@
 
 {#if store && shown.current.length > 0}
     <div class={cn('flex flex-wrap items-center gap-2', className)}>
-        <FormTriggers shown={shown.current} {store} place="row" loadingClass="h-8 w-24" />
+        <FormTriggers shown={shown.current} {store} place="row" loadingClass="h-7 w-24" />
     </div>
 {/if}

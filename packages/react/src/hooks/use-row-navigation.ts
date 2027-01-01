@@ -1,9 +1,10 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-type Kind = 'rows' | 'branches' | 'cards';
+type Kind = 'rows' | 'links' | 'branches' | 'cells' | 'cards';
 
-// The tables, those of them with branches, and the boards on the page that the keyboard moves along, which the shortcut sheet lists the keys of.
-const mounted: Record<Kind, number> = { rows: 0, branches: 0, cards: 0 };
+// The tables and the boards that the keyboard moves along, with the links that open their records, the tables with
+// branches and the cells that the user types in, which the shortcut sheet lists the keys of.
+const mounted: Record<Kind, number> = { rows: 0, links: 0, branches: 0, cells: 0, cards: 0 };
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {

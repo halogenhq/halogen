@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::PanelUser;
 use crate::accounts::multi_factor_authentication as mfa;
+use crate::events::ORIGIN;
 use crate::hash::keyed_hash;
 use crate::http::middleware::{panel_access, request_auth};
 use crate::panel::{self, AnyPanel, Panels};
@@ -73,6 +74,15 @@ pub(crate) fn impersonator<U: PanelUser>(session: &Session) -> Option<U::Id> {
     session.get::<U::Id>(IMPERSONATOR)
 }
 
+// The key of the one who acts as `user`. The host may have logged another user in over the session, whom the impersonation
+// has nothing to do with.
+pub(crate) fn impersonator_of<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<Option<Value>> {
+    match Impersonation::of(session) {
+        Some(impersonation) if impersonation.is_as(user)? => Ok(session.get(IMPERSONATOR)),
+        _ => Ok(None),
+    }
+}
+
 pub(crate) fn is_impersonating(session: &Session) -> bool {
     session.has(IMPERSONATOR)
 }
@@ -102,6 +112,7 @@ pub(crate) async fn end<U: PanelUser>(
 ) -> laravel::Result<()> {
     session.forget(IMPERSONATOR);
     session.forget(IMPERSONATION);
+    laravel::context::forget_hidden(ORIGIN);
     if impersonation.has_passed {
         return mfa::pass(session, impersonator).await;
     }

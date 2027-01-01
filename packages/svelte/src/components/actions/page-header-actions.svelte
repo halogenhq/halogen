@@ -8,7 +8,7 @@
     import { DockedActionBar } from '@/components/actions/header-actions';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { toast } from '@/lib/toast';
-    import { useActionKeyBindings } from '@/lib/use-action-key-bindings.svelte';
+    import { useHeaderKeyBindings } from '@/lib/use-action-key-bindings.svelte';
     import { useActionLink } from '@/lib/use-action-link.svelte';
 
     // A page's actions run on no record, at the page's own URL, whatever draws its content. On a phone they dock as a
@@ -32,7 +32,7 @@
         if (denial) return void toast({ status: 'danger', title: denial });
         runner.run(action, endpoint(action), trigger);
     }
-    useActionKeyBindings(
+    useHeaderKeyBindings(
         () => actions,
         () => ({ states, run, running }),
     );

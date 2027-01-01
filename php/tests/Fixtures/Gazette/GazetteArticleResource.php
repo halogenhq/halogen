@@ -87,11 +87,11 @@ class GazetteArticleResource extends Resource
 
     public function api(Columns $article): ApiAccess
     {
-        return ApiAccess::read()->create()->update();
+        return ApiAccess::read()->create()->update()->action(FilePrint::class);
     }
 
     public function ai(Columns $article): AiAccess
     {
-        return AiAccess::read()->create()->update();
+        return AiAccess::read()->create()->update()->action(FilePrint::class);
     }
 }

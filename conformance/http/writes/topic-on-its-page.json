@@ -1,0 +1,56 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor adds a topic on the Tags plugin's page before any meetup carries it. It joins the topics under its name in the editor's language. A name that a topic has in that language is refused at the field, and so is a blank one. A moderator, who chooses among the topics on a meetup, adds none there.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/topics" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/topics",
+                "inertia": true,
+                "from": "/admin/forge/topics",
+                "json": { "tag_name": "Nhúng" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/topics" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/topics", "query": { "search": "Nhúng" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "name": "Nhúng", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/topics", "json": { "tag_name": "Nhúng" } },
+            "response": { "status": 422, "json": { "errors": { "tag_name": "$any" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/topics", "json": { "tag_name": "" } },
+            "response": { "status": 422, "json": { "errors": { "tag_name": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/topics",
+                "persona": "moderator",
+                "inertia": true,
+                "from": "/admin/forge/topics",
+                "json": { "tag_name": "Tokio" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/topics" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/topics", "query": { "search": "Tokio" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

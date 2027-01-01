@@ -15,7 +15,7 @@ import { useActionRunner } from '@/components/actions/action-runner';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { usePanel } from '@/lib/panel-context';
-import { useActionKeyBindings } from '@/lib/use-action-key-bindings';
+import { useHeaderKeyBindings } from '@/lib/use-action-key-bindings';
 import DockedActionBar from './docked-action-bar.vue';
 
 // The page's address may name an action's modal as a deep link.
@@ -62,7 +62,7 @@ const shown = computed(() =>
         toast,
     ),
 );
-useActionKeyBindings(() => actionsOf(actions), shown);
+useHeaderKeyBindings(() => actionsOf(actions), shown);
 </script>
 
 <template>

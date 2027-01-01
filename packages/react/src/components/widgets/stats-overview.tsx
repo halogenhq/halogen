@@ -2,6 +2,7 @@ import {
     chartColor,
     colorClass,
     formatNumber,
+    isPanelUrl,
     type Stat,
     type StatComparison,
     type StatRange,
@@ -30,6 +31,7 @@ import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
+import { usePanel } from '@/lib/panel-context';
 
 const WidgetSelect = lazyExport(chunks.widgetSelect, 'WidgetSelect');
 
@@ -165,12 +167,12 @@ function StatCell({
                     >
                         {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4 shrink-0" />}
                         {stat.url ? (
-                            <Link
+                            <WidgetLink
                                 href={stat.url}
                                 className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                             >
                                 {stat.label}
-                            </Link>
+                            </WidgetLink>
                         ) : (
                             stat.label
                         )}
@@ -251,6 +253,11 @@ function Comparison({ comparison, range }: { comparison: StatComparison; range?:
     );
 }
 
+// The host may name any address, and a visit can't leave the panel.
+function WidgetLink({ href, ...props }: Pick<ComponentProps<'a'>, 'className' | 'children'> & { href: string }) {
+    return isPanelUrl(href, usePanel().path) ? <Link {...props} href={href} /> : <a {...props} href={href} />;
+}
+
 export function WidgetEmptyStateView({ state }: { state: WidgetEmptyState }) {
     return (
         <EmptyState
@@ -261,7 +268,7 @@ export function WidgetEmptyStateView({ state }: { state: WidgetEmptyState }) {
             description={state.description}
             actions={
                 state.action && (
-                    <Button variant="outline" render={<Link href={state.action.url} />}>
+                    <Button variant="outline" render={<WidgetLink href={state.action.url} />}>
                         {state.action.label}
                     </Button>
                 )

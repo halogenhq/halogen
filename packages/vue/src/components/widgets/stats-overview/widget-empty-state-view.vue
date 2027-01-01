@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WidgetEmptyState } from '@halogenhq/core';
-import { Link } from '@inertiajs/vue3';
 import { ChartNoAxesColumnIcon } from '@lucide/vue';
+import WidgetLink from './widget-link.vue';
 import Icon from '@/components/icon.vue';
 import { Button } from '@/components/patterns/button';
 import EmptyState from '@/components/patterns/empty-state.vue';
@@ -19,7 +19,7 @@ defineProps<{ state: WidgetEmptyState }>();
         <template v-if="state.action" #actions>
             <Button variant="outline">
                 <template #render="{ props, children }">
-                    <Link v-bind="props" :href="state.action.url"><component :is="children" /></Link>
+                    <WidgetLink v-bind="props" :href="state.action.url"><component :is="children" /></WidgetLink>
                 </template>
                 {{ state.action.label }}
             </Button>

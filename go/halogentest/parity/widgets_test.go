@@ -92,6 +92,7 @@ func statProgress(t testing.TB) []conformance.Parts {
 	stats := widgets.NewStatsOverview(
 		widgets.NewStat("Seats reserved", 52).Color(schema.ColorInfo).Target(80),
 		widgets.NewStat("Costs", "1800.50").Money("eur").Target("2000").LowerIsBetter(),
+		widgets.NewStat("Refunds", 1999).MinorUnits().Money("USD").Target(2500),
 		widgets.NewStat("Delivered", 0).Target(0),
 	)
 

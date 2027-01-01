@@ -64,6 +64,18 @@ Halogen always sorts by the record's key last, so that records with equal values
 
 Once a table reaches 100,000 rows, the [health checks](health-checks.md#large-tables) tell you when a column that your list sorts by, or that holds the key of a related record, has no index.
 
+### Adding an index while people work
+
+On PostgreSQL, nobody can save to a table while it builds an index, which takes a while on a large table. To keep the writes going, add the index with :rust[`online`]:go[`Online`]:php[`online`], in a migration of its own:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/online-index]{meta='title="database/migrations/2026_12_10_020000_index_orders_by_member.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/migrations/index_orders_by_member.go#test-and-deploy/performance/online-index]{meta='title="database/migrations/index_orders_by_member.go"'}
+
+::include[../../php/examples/shop/docs/database/samples/2026_12_10_020000_index_orders_by_member.php#test-and-deploy/performance/online-index]{meta='title="database/migrations/2026_12_10_020000_index_orders_by_member.php"'}
+
+PostgreSQL can't build this index in a transaction, so :rust[the migration takes a `&Connection`]:go[the migration sets `NoTransaction`]:php[the migration sets `$withinTransaction` to `false`]. If the build fails, it leaves an invalid index behind. Drop that index before you run the migration again. Other databases ignore :rust[`online`]:go[`Online`]:php[`online`].
+
 ### Counting less
 
 To show the total and the last page, the database counts every record that matches.

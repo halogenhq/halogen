@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The editor-in-chief's dashboard lists its widgets in order. The overview comes with the page: the subscribers of the last 30 days beside those of the 30 before, the comments that wait, which open their queue, and the meetups to come. Every other widget loads after the page, the charts once they show. The filters ask for two days and a section, and the dashboard keeps them.",
+    "description": "The editor-in-chief's dashboard lists its widgets in order. The overview comes with the page: the subscribers of the last 30 days beside those of the 30 before, with no range of their own, the comments that wait, which open their queue, and the meetups to come. Every other widget loads after the page, the charts once they show. The filters ask for a period and a section, and the dashboard keeps them.",
     "persona": "admin",
     "steps": [
         {
@@ -69,8 +69,13 @@
                         "filters": {
                             "components": [
                                 {
-                                    "component": "DateRangePicker",
-                                    "children": [{ "name": "from", "$etc": true }, { "name": "to", "$etc": true }],
+                                    "component": "Select",
+                                    "name": "period",
+                                    "options": [
+                                        { "value": "week", "label": "Last 7 days" },
+                                        { "value": "month", "label": "Last 30 days" },
+                                        { "value": "quarter", "label": "Last 90 days" }
+                                    ],
                                     "$etc": true
                                 },
                                 { "name": "category_id", "$etc": true }
@@ -116,6 +121,8 @@
                                     "$any"
                                 ],
                                 "comparison": { "days": 30, "$etc": true },
+                                "range": "$absent",
+                                "ranges": "$absent",
                                 "$etc": true
                             },
                             {

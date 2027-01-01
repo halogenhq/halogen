@@ -8,7 +8,8 @@ export type KeyBinding = {
     id: string;
     // As the shortcut sheet and the command palette name it.
     label: string;
-    // In UI SDK's syntax, as the schema writes them: `mod+shift+p`, or several apart by spaces, `p mod+p`.
+    // In UI SDK's syntax, as the schema writes them: `mod+shift+p`, or several apart by spaces, `p mod+p`. Empty for what
+    // the command palette runs without a shortcut.
     keys: string;
     run: () => void;
     // Not while an action runs already, for example.
@@ -54,7 +55,7 @@ export function isSingleKey(binding: string) {
     return !parts.includes('mod') && !parts.includes('alt') && !['enter', 'backspace', 'delete'].includes(key);
 }
 
-// Without the single-key ones while the user has turned them off.
+// The keys without the single-key ones while the user has turned them off.
 /** @internal */
 export function availableKeys(keys: string) {
     if (readSingleKeys()) return keys;

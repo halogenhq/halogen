@@ -23,7 +23,7 @@ type SignUp struct {
 // {{.Page}} returns the panel's sign-up page, where guests create their
 // account with their name, email and password. Add the account's other
 // fields to SignUp, the form and the create, such as a box that accepts the
-// terms. List it with `.Registration({{.Page}}())` on the panel.
+// terms.
 func {{.Page}}() *accounts.Registration[models.User] {
 	return accounts.NewRegistration({{.Var}}Form, {{.Var}}Account)
 }

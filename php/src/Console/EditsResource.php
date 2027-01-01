@@ -21,12 +21,6 @@ trait EditsResource
         return rtrim(substr($source, 0, $end))."\n\n{$method}\n".substr($source, $end);
     }
 
-    /** @param class-string $class */
-    private static function import(string $source, string $class): string
-    {
-        return str_contains($source, "use {$class};") ? $source : (string) preg_replace('/^use /m', "use {$class};\nuse ", $source, 1);
-    }
-
     /** @return array{int, int}|null Where the method starts, with what stands above it, and where it ends. */
     private static function find(string $source, string $method): ?array
     {

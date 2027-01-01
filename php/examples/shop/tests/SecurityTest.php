@@ -18,12 +18,21 @@ use Tests\TestCase;
 
 use function Pest\Laravel\call;
 use function Pest\Laravel\get;
+use function Pest\Laravel\withServerVariables;
 
 it('allows the images of the CDN', function () {
     ServesPanel::serve(AdminPanelProvider::class);
 
     expect(get('/admin/login')->assertOk()->headers->get('Content-Security-Policy'))
         ->toContain("img-src 'self' data: blob: https://cdn.shop.example.com;");
+});
+
+it('allows the files of a disk', function () {
+    config(['filesystems.disks.s3' => ['driver' => 'local', 'root' => storage_path('app'), 'url' => 'https://files.shop.example.com']]);
+    ServesPanel::serve(Snippets::disk());
+
+    expect(get('/admin/login')->assertOk()->headers->get('Content-Security-Policy'))
+        ->toContain("img-src 'self' data: blob: https://files.shop.example.com;");
 });
 
 it('says where the browser reports', function (Panel $panel, string $header, string $url) {
@@ -35,6 +44,14 @@ it('says where the browser reports', function (Panel $panel, string $header, str
     [fn (): Panel => Snippets::collected(), 'Content-Security-Policy', 'https://reports.example.com/csp'],
     [fn (): Panel => Snippets::trial(), 'Content-Security-Policy-Report-Only', '/admin/csp-reports'],
 ]);
+
+it("opens from the shop's network alone", function (string $ip, int $status) {
+    ServesPanel::serve(Snippets::network());
+
+    withServerVariables(['REMOTE_ADDR' => $ip])->get('/admin/login')->assertStatus($status);
+    ServesPanel::signIn(Role::Admin);
+    withServerVariables(['REMOTE_ADDR' => $ip])->get('/admin')->assertStatus($status);
+})->with([['203.0.113.10', 200], ['198.51.100.7', 403]]);
 
 it('limits what a user has waiting', function () {
     expect(Snippets::uploads()->definition()->maxPendingUploadBytes)->toBe(209_715_200);

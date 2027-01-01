@@ -262,6 +262,16 @@ pub(super) async fn input_json_schema<U: Send + Sync + 'static>(
     }
 }
 
+pub(super) async fn requires_file<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
+    user: &U,
+) -> laravel::Result<bool> {
+    match form.filter(|form| takes_uploads(form)) {
+        Some(form) => Ok(form.requires_file(&form.field_access(user).await?)),
+        None => Ok(false),
+    }
+}
+
 #[cfg(feature = "dev-mcp")]
 pub(super) fn declared_input(form: Option<&FormSpec>, own: impl FnOnce() -> Schema) -> Schema {
     form.map_or_else(own, |form| form.json_schema(Operation::Create, &FieldAccess::default()))

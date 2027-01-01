@@ -9,4 +9,5 @@ enum ActivityOriginKind: string
     case Mcp = 'mcp';
     case Api = 'api';
     case Assistant = 'assistant';
+    case Impersonation = 'impersonation';
 }
