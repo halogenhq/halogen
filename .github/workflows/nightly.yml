@@ -145,11 +145,12 @@ jobs:
 
       - if: matrix.language == 'go'
         uses: ./.github/actions/setup-go
+      # On SQLite each of The Forge's cases migrates and seeds a database, which takes a package past Go's 10 minutes.
       - if: matrix.language == 'go'
         run: |
           status=0
           (cd shop && go test ./tests/smoke) || status=1
-          (cd demo && go test ./...) || status=1
+          (cd demo && go test -timeout 30m ./...) || status=1
           (cd demo/plugins/redirects && go test ./...) || status=1
           for module in ../../plugins/*/go; do (cd "$module" && go test ./...) || status=1; done
           exit "$status"
@@ -158,7 +159,7 @@ jobs:
           DATABASE_URL: ${{ matrix.url }}
       # The assistant's run answers from several goroutines.
       - if: ${{ !cancelled() && matrix.language == 'go' && matrix.engine == 'SQLite' }}
-        run: go test -race ./tests/assistant
+        run: go test -race -timeout 30m ./tests/assistant
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ matrix.url }}
@@ -313,7 +314,7 @@ jobs:
           status=0
           go test ./... || status=1
           for module in "${modules[@]}"; do
-            (cd "$module" && DATABASE_URL='sqlite::memory:' go test ./...) || status=1
+            (cd "$module" && DATABASE_URL='sqlite::memory:' go test -timeout 30m ./...) || status=1
           done
           exit "$status"
         working-directory: go
