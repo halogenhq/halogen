@@ -1,0 +1,3 @@
+kind: Added
+body: "`import::split_list` reads the items of a list's cell in the `import` of a `RelatedValue`, with the items in quotes. The Tags plugin reads its tags with it."
+time: 2027-01-01T09:30:00.000000+07:00

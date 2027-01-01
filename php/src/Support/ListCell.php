@@ -7,12 +7,14 @@ namespace Halogen\Support;
 /**
  * A list in one cell of a file, as an export writes it and an import reads it. `conformance/vectors/list-cells.json` has the
  * cases.
- *
- * @internal
  */
 final class ListCell
 {
-    /** @param list<string> $items */
+    /**
+     * @internal
+     *
+     * @param  list<string>  $items
+     */
     public static function join(array $items, string $separator): string
     {
         // An import trims its items, so a comma alone splits one too where the separator is a comma and a space.

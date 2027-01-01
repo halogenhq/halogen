@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
+use Halogen\Form\Form;
+use Halogen\Form\KeyValue;
+use Halogen\Form\TextInput;
+use Halogen\Imports\ImportColumn;
+use Halogen\Imports\Importer;
 use Halogen\Imports\RowImport;
 use Halogen\Panel;
 use Halogen\Tests\DepotTestCase;
@@ -128,6 +134,19 @@ it('writes no row that several records match', function () {
         ->and(array_column(array_slice(failed($editor), 1), 3))->toBe(['Several records match this row', 'Several records match "Ada Lovelace" in the Packed by column']);
 });
 
+it('gives the reason of a failed row without the value of a sensitive column', function () {
+    OrderResource::$hidesPacker = true;
+    [$publication, $editor] = depot();
+    editor($publication)->forceFill(['name' => $editor->name])->save();
+    import("Reference,Email,Packed by\nF-1,a@example.com,Nobody else\nF-2,b@example.com,Ada Lovelace");
+
+    expect(failed($editor))->toBe([
+        ['Reference', 'Email', 'Error'],
+        ['F-1', 'a@example.com', 'No record matches "•••" in the Packed by column'],
+        ['F-2', 'b@example.com', 'Several records match "•••" in the Packed by column'],
+    ]);
+});
+
 it('takes back its file of failed rows', function () {
     [, $editor] = depot();
     import("Reference,Email,Packed by,Note\nF-1,=1+1@example.com,Nobody else,'=2\nF-2,nope,,-");
@@ -194,6 +213,26 @@ it('reads a time in the reader\'s zone, and an option by its label', function ()
 
     expect(Order::query()->sole()->status)->toBe(OrderStatus::Sent)
         ->and(Order::query()->sole()->paid_at?->toIso8601ZuluString())->toBe('2026-12-07T09:05:00Z');
+});
+
+it('reads the pairs that an export wrote, and never as a list', function () {
+    [, $editor] = depot();
+    app()->bind(OrderResource::class, fn (): OrderResource => new class extends OrderResource
+    {
+        public function form(Columns $order): Form
+        {
+            return Form::make([TextInput::make($order->reference), TextInput::make($order->email), KeyValue::make($order->tags)]);
+        }
+
+        public function import(Columns $order): Importer
+        {
+            return Importer::make([ImportColumn::make($order->reference), ImportColumn::make($order->email), ImportColumn::make($order->tags)]);
+        }
+    });
+    import("Reference,Email,Tags\nF-1,a@example.com,\"{\"\"Color\"\":\"\"Red, blue\"\",\"\"Size\"\":\"\"M\"\"}\"\nF-2,b@example.com,\"Color, Size\"");
+
+    expect(Order::query()->pluck('tags', 'reference')->all())->toBe(['F-1' => ['Color' => 'Red, blue', 'Size' => 'M']])
+        ->and(array_column(failed($editor), 0))->toBe(['Reference', 'F-2']);
 });
 
 it('refuses a file before it queues anything', function (string|array $file, string $error) {

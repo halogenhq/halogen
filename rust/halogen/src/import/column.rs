@@ -10,7 +10,7 @@ use crate::dialog_options::{FromOptions, Options, Setting};
 use crate::form::FormValue;
 use crate::form::fields::relation::{RelatedKeys, relation_name};
 use crate::i18n::Label;
-use crate::list_cell;
+use crate::list_cell::split_list;
 use crate::model_column::HasRelation;
 
 /// A column of the model `M` that an import writes from a column of the file, as in
@@ -232,7 +232,7 @@ impl Column {
         };
         if self.related.is_some() {
             return Ok(if self.is_list {
-                list_cell::split(&cell, self.separator).into()
+                split_list(&cell, self.separator).into()
             } else {
                 Value::String(cell)
             });
@@ -243,7 +243,7 @@ impl Column {
         if !self.is_list {
             return Ok((self.decode)(Value::String(cells.read(self.name, &cell)?)));
         }
-        let items: Result<Vec<Value>, Refusal> = list_cell::split(&cell, self.separator)
+        let items: Result<Vec<Value>, Refusal> = split_list(&cell, self.separator)
             .iter()
             .map(|item| cells.read(self.name, item).map(Value::String))
             .collect();

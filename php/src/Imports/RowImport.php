@@ -11,6 +11,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
+use Halogen\Form\KeyValue;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordWriter;
@@ -65,9 +66,21 @@ final readonly class RowImport
      */
     public function write(Resource $resource, Importer $importer, ImportRun $run, int $line, array $cells): ?string
     {
+        $sensitive = new SensitiveTexts;
+        $reason = $this->attempt($resource, $importer, $run, $line, $cells, $sensitive);
+
+        return $reason === null ? null : $sensitive->conceal($reason);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $cells
+     */
+    private function attempt(Resource $resource, Importer $importer, ImportRun $run, int $line, array $cells, SensitiveTexts $sensitive): ?string
+    {
         $options = TransferOptions::input($importer->options, $run->options);
         try {
-            $values = $this->values($resource, $importer, $run, $cells, $options);
+            $values = $this->values($resource, $importer, $run, $cells, $options, $sensitive);
             $name = $importer->resolve?->name();
             $held = $name === null ? null : $this->held($resource, $name, $values);
             if ($name === null || $held === null) {
@@ -168,7 +181,7 @@ final readonly class RowImport
      * @param  list<string>  $cells
      * @return array<string, mixed>
      */
-    private function values(Resource $resource, Importer $importer, ImportRun $run, array $cells, Input $options): array
+    private function values(Resource $resource, Importer $importer, ImportRun $run, array $cells, Input $options, SensitiveTexts $sensitive): array
     {
         $values = $translated = [];
         foreach ($this->imports->columns($resource, $importer) as $offered) {
@@ -178,8 +191,17 @@ final readonly class RowImport
             }
             $column = $offered->column;
             $text = $cells[$at] ?? '';
+            if ($column->isSensitive) {
+                $sensitive->add(trim($text));
+            }
             $cast = $column->cast === null ? $text : ($column->cast)($text, $options);
             $text = is_string($cast) ? trim($cast) : '';
+            if ($column->isSensitive) {
+                $cell = new FieldCell($offered->field->importedAs(), $run->origin->timezone, $run->header[$at]);
+                foreach ([$text, ...self::items($offered, $text) ?? []] as $quoted) {
+                    $sensitive->add(...$cell->spellings($quoted));
+                }
+            }
             if ($offered->locale !== null) {
                 if ($text !== '' || ! $column->isBlankIgnored) {
                     $translated[$offered->field->name()][$offered->locale] = $text === '' ? null : $text;
@@ -210,13 +232,35 @@ final readonly class RowImport
 
     private static function value(OfferedColumn $offered, FieldCell $cell, string $text): mixed
     {
-        $source = $offered->column->column;
-        $cast = $source instanceof RelatedColumn ? null : $source->cast();
-        if ($offered->column->separator !== null || ModelCast::isJson($cast)) {
-            return array_map($cell->read(...), ListCell::split($text, $offered->column->separator ?? ','));
+        $cast = self::castOf($offered);
+        // An export writes pairs as JSON, and any other object.
+        $holdsPairs = $offered->field instanceof KeyValue;
+        $json = ModelCast::isJson($cast) && ($holdsPairs || $text[0] === '{') ? json_decode($text, true) : null;
+        if ($json !== null || $holdsPairs) {
+            return $json ?? $text;
+        }
+        $items = self::items($offered, $text);
+        if ($items !== null) {
+            return array_map($cell->read(...), $items);
         }
 
         return $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean ? FieldCell::boolean($text) : $cell->read($text);
+    }
+
+    private static function castOf(OfferedColumn $offered): ?string
+    {
+        $source = $offered->column->column;
+
+        return $source instanceof RelatedColumn ? null : $source->cast();
+    }
+
+    /** @return list<string>|null Null for a column that holds no list. */
+    private static function items(OfferedColumn $offered, string $text): ?array
+    {
+        $column = $offered->column;
+        $isList = $column->isSeveral || $column->separator !== null || ModelCast::isJson(self::castOf($offered));
+
+        return $isList ? ListCell::split($text, $column->separator ?? ',') : null;
     }
 
     /**

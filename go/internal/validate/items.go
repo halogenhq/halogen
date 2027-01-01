@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -319,7 +320,11 @@ func distinct(ctx context.Context, column string, items *bind.Items, list []any)
 				if !ok || item.Kind != kind || !slices.Contains(item.Written, i) {
 					continue
 				}
-				held := heldValues(item.Wire.Elem().Field(i))
+				value := item.Wire.Elem().Field(i)
+				held := heldValues(value)
+				if field.Day {
+					held = heldDay(value)
+				}
 				if slices.ContainsFunc(held, func(value string) bool { return slices.Contains(seen, value) }) {
 					path := fmt.Sprintf("%s.%d.%s", column, index, field.Field.Column)
 					if items.Blocks {
@@ -333,6 +338,22 @@ func distinct(ctx context.Context, column string, items *bind.Items, list []any)
 	}
 
 	return invalid
+}
+
+func heldDay(value reflect.Value) []string {
+	value = reflect.Indirect(value)
+	if !value.IsValid() {
+		return nil
+	}
+	switch held := value.Interface().(type) {
+	case time.Time:
+		return []string{held.UTC().Format(time.DateOnly)}
+	case string:
+		// A wall time starts with its day.
+		return []string{held[:min(len(held), len(time.DateOnly))]}
+	}
+
+	return nil
 }
 
 func heldValues(value reflect.Value) []string {

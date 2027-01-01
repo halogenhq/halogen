@@ -20,9 +20,9 @@ func joinList(items []string, separator string) string {
 	return strings.Join(items, separator)
 }
 
-// splitList returns the items of cell, without the blank ones. An empty
+// SplitList returns the items of cell, without the blank ones. An empty
 // separator is a comma.
-func splitList(cell, separator string) []string {
+func SplitList(cell, separator string) []string {
 	if separator == "" {
 		separator = ","
 	}

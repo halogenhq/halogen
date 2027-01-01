@@ -21,8 +21,10 @@ pub(crate) fn join(items: impl IntoIterator<Item = String>, separator: &str) -> 
     items.join(separator)
 }
 
-/// The items of `cell`, without the blank ones. An empty `separator` is a comma.
-pub(crate) fn split(cell: &str, separator: &str) -> Vec<String> {
+/// The items of `cell`, which stand between separators, without the blank ones. An item that holds the
+/// separator goes in quotes, as an export writes it. An empty `separator` is a comma. A
+/// [`RelatedValue`](crate::form::RelatedValue) of a list reads its cell with it.
+pub fn split_list(cell: &str, separator: &str) -> Vec<String> {
     let separator = if separator.is_empty() { "," } else { separator };
     let mut items = Vec::new();
     let mut rest = cell.trim();
@@ -91,7 +93,7 @@ mod tests {
             assert_eq!(join(case.items.clone(), &case.separator), case.cell);
         }
         for case in cases.written.iter().chain(&cases.read) {
-            assert_eq!(split(&case.cell, &case.separator), case.items, "{}", case.cell);
+            assert_eq!(split_list(&case.cell, &case.separator), case.items, "{}", case.cell);
         }
     }
 }

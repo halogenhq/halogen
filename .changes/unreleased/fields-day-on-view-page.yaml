@@ -1,3 +1,0 @@
-kind: Fixed
-body: A page without an infolist shows the same day as the form for a picker without its time, in every time zone.
-time: 2026-12-31T18:41:00+07:00

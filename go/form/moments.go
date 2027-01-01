@@ -65,6 +65,19 @@ func momentOf(value any, zone *time.Location) (moment, bool) {
 	return moment{}, false
 }
 
+// A day is its midnight.
+func comparedMoment(value any, isDay bool) (time.Time, bool) {
+	at, ok := momentOf(value, time.UTC)
+	if !ok || !at.hasDay {
+		return time.Time{}, false
+	}
+	if isDay || !at.hasTime {
+		return at.day.In(time.UTC), true
+	}
+
+	return at.clock, true
+}
+
 func checkMinutesStep(step int) error {
 	if step < 1 || step > 59 {
 		return fmt.Errorf("the picker's minutes step is %d, which isn't from 1 to 59", step)

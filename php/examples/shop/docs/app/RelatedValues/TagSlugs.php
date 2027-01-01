@@ -12,6 +12,7 @@ use Halogen\RelatedValues\ImportsValue;
 use Halogen\RelatedValues\RelatedValue;
 use Halogen\RelatedValues\Save;
 use Halogen\RelatedValues\SearchesOptions;
+use Halogen\Support\ListCell;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -115,7 +116,7 @@ final class TagSlugs extends RelatedValue implements ImportsValue, SearchesOptio
     // #region extending/custom-components/related-import
     public function import(string $cell, Check $check): array
     {
-        return array_values(array_filter(array_map(trim(...), explode(',', $cell))));
+        return ListCell::split($cell, ',');
     }
     // #endregion extending/custom-components/related-import
 }
