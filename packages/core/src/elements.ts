@@ -1,4 +1,5 @@
-import type { FormDataConvertible } from '@inertiajs/core';
+import { router, type FormDataConvertible } from '@inertiajs/core';
+import type { SharedProps } from './contract.gen';
 import type {
     CustomColumnProps,
     CustomEntryProps,
@@ -11,6 +12,7 @@ import type {
 } from './custom';
 import { takesForm, type HostForm } from './host-form';
 import type { BreadcrumbItem } from './types';
+import { isPanelUrl } from './url';
 
 // The contract of a host's component written as a custom element (`registerHalogenElement`), which every renderer
 // hosts the same way. The renderer sets the component's props as properties of the element, before it connects and
@@ -24,6 +26,34 @@ export const HALOGEN_CHANGE = 'halogen-change';
 
 // A page element may dispatch it with its title and breadcrumbs, which the panel's layout shows.
 export const HALOGEN_LAYOUT = 'halogen-layout';
+
+// Any element may dispatch it, bubbling, with the URL of a page of the panel, which opens as a link's does: without
+// loading the panel again, and after the question about unsaved changes.
+export const HALOGEN_VISIT = 'halogen-visit';
+
+export type HalogenVisitDetail = { url: string };
+
+// The renderer listens before its app, whose first page fires `navigate` too. A URL outside the panel is the element's
+// mistake, or a text that it took for one, such as a scanned code's.
+/** @internal */
+export function followElementVisits(): () => void {
+    let panelPath: string | undefined;
+    const stopNavigating = router.on('navigate', ({ detail: { page } }) => {
+        panelPath = (page.props as Partial<SharedProps>).panel?.path;
+    });
+    const visit = (event: Event) => {
+        const { url } = (event as CustomEvent<HalogenVisitDetail>).detail;
+        if (panelPath === undefined || !isPanelUrl(url, panelPath)) {
+            throw new Error(`halogen: ${HALOGEN_VISIT} opens a page of the panel, and ${url} is none`);
+        }
+        router.visit(url);
+    };
+    document.addEventListener(HALOGEN_VISIT, visit);
+    return () => {
+        stopNavigating();
+        document.removeEventListener(HALOGEN_VISIT, visit);
+    };
+}
 
 // Every element inside a form gets it, and again when its item moves in its list. It is optional since the same element may
 // show outside one, and since one whose `form` can't be set doesn't get it.

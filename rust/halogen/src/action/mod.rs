@@ -105,6 +105,7 @@ pub(crate) mod run;
 mod tests;
 pub(crate) mod trigger;
 pub(crate) mod undo;
+pub(crate) mod uploads;
 mod url;
 
 use std::future::Future;

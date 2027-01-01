@@ -626,3 +626,64 @@ pub mod related_files {
     }
     //#endregion extending/custom-components/related-uploads
 }
+
+pub mod action_uploads {
+    //#region extending/custom-components/action-upload
+    use halogen::custom::CustomField;
+    use halogen::form::{FileRules, Upload};
+    use halogen::{Action, ActionDefinition, ActionResult, Input};
+    use laravel::auth::Access;
+    use laravel::storage;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Order, OrderPolicy, User};
+
+    /// The box that the customer signs in.
+    pub struct SignatureBox;
+
+    impl CustomField for SignatureBox {
+        const COMPONENT: &'static str = "SignatureBox";
+        type Props = ();
+        type Value = String;
+    }
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct SignInput {
+        pub signature: String,
+    }
+
+    #[derive(Action)]
+    pub struct SignForDelivery;
+
+    impl Action for SignForDelivery {
+        type Model = Order;
+        type User = User;
+        type Input = SignInput;
+
+        fn definition(
+            definition: ActionDefinition<Order, SignInput>,
+        ) -> ActionDefinition<Order, SignInput> {
+            definition.schema([SignatureBox::new(SignInput::signature, ())
+                .uploads(FileRules::new().image().max_size(512))
+                .required()])
+        }
+
+        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+            Ok(OrderPolicy::ship(user, order))
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            input: SignInput,
+        ) -> laravel::Result<ActionResult> {
+            let signature = Upload::take(&input.signature).await?;
+            let path = format!("signatures/{}.png", order.id);
+            storage::disk("local")?
+                .write_stream(&path, signature.read().await?.stream)
+                .await?;
+            Ok(ActionResult::success("Delivery signed."))
+        }
+    }
+    //#endregion extending/custom-components/action-upload
+}

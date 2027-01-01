@@ -3,7 +3,7 @@ import { imageAlt, imagesOf, openLabel, type ShownImage } from '@halogenhq/core/
 import { awaitsLazyState } from '@halogenhq/core/table';
 import type { ImageFormat } from '@halogenhq/core/value-look';
 import { FileIcon, ImageIcon, type LucideIcon } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
 import { useFileViewer } from '@/components/files/use-file-viewer';
@@ -53,6 +53,19 @@ function IconBox({
     );
 }
 
+// A caption breaks at its picture's width, which a small picture's would leave without room.
+function Captioned({ caption, children }: { caption?: string; children: ReactNode }) {
+    if (!caption) return children;
+    return (
+        <span className="inline-flex min-w-32 shrink-0 flex-col items-start gap-1">
+            {children}
+            <span className="w-0 min-w-full text-xs break-words whitespace-pre-line text-muted-foreground">
+                {caption}
+            </span>
+        </span>
+    );
+}
+
 // An entry's images or colors stay on one line unless the entry wraps them, or its place is a phone's. The entry is the
 // container: one here would have no width beside a button, where the value's own width counts.
 export const NARROW_VALUES = 'min-w-0 @max-md:[&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full';
@@ -61,16 +74,20 @@ export function ImageValue({
     format,
     value,
     size: fallbackSize,
+    captions,
     placeholder,
 }: {
     format: ImageFormat;
     value: unknown;
     size: number;
+    captions?: boolean;
     placeholder?: string | null;
 }) {
     const t = useTranslator();
     const images = imagesOf(value);
     const sources: ShownImage[] = images.length || !format.defaultUrl ? images : [{ url: format.defaultUrl }];
+    // The images of a stack cover each other, so it has no room for captions.
+    const hasCaptions = !!captions && !format.stacked && sources.some(({ caption }) => caption);
     const files = sources.flatMap(({ file }) => file ?? []);
     const { opener, viewer } = useFileViewer(files);
     if (!sources.length) return <Placeholder text={placeholder} />;
@@ -84,7 +101,7 @@ export function ImageValue({
     // The images of a stack cover each other, so the stack is one button that opens at its first.
     const opensStack = !!format.stacked && files.length > 0;
 
-    const drawn = shown.map(({ url, name, file }, index) => {
+    const drawn = shown.map(({ url, name, caption, file }, index) => {
         const alt = imageAlt(format, name);
         const rounded = format.circular ? 'rounded-full' : 'rounded-sm';
         const stacks = format.stacked && {
@@ -93,12 +110,15 @@ export function ImageValue({
         };
         if (!url) {
             const box = { height, width: format.imageWidth ?? height, ...stacks };
-            return <IconBox key={index} icon={FileIcon} text={alt} circular={format.circular} style={box} />;
+            return (
+                <Captioned key={index} caption={hasCaptions ? caption : undefined}>
+                    <IconBox icon={FileIcon} text={alt} circular={format.circular} style={box} />
+                </Captioned>
+            );
         }
         const button = !!file && !format.stacked;
         const image = (
             <img
-                key={index}
                 src={url}
                 alt={button || opensStack ? '' : alt}
                 loading="lazy"
@@ -106,7 +126,12 @@ export function ImageValue({
                 className={cn('max-w-none object-cover', rounded)}
             />
         );
-        if (!button) return image;
+        if (!button)
+            return (
+                <Captioned key={index} caption={hasCaptions ? caption : undefined}>
+                    {image}
+                </Captioned>
+            );
         const place = files.indexOf(file);
         return (
             <button
@@ -125,9 +150,10 @@ export function ImageValue({
         <span
             data-cell-values=""
             className={cn(
-                'inline-flex items-center align-middle',
+                'inline-flex align-middle',
+                hasCaptions ? 'items-start gap-3' : 'items-center',
                 format.wrap && 'flex-wrap',
-                !format.stacked && 'gap-1',
+                !format.stacked && !hasCaptions && 'gap-1',
             )}
         >
             {opensStack ? (

@@ -72,7 +72,7 @@ it('draws the numbers that another service holds of the record', function () {
 it('shows the images that one call loads by their names', function () {
     [$north, $dry] = [Pier::create(['name' => 'North']), Pier::create(['name' => 'Dry'])];
     actingAs(user('admin'));
-    $photos = [['name' => 'North', 'url' => '/pier.jpg'], ['name' => 'Depths.pdf']];
+    $photos = [['name' => 'North', 'url' => '/pier.jpg', 'caption' => 'Photo by Ada Lovelace'], ['name' => 'Depths.pdf']];
 
     expect(pierPage($north))->toHaveKey('photos', $photos)->and(pierRows()['North'])->not->toHaveKey('photos');
     $loaded = getJson('/marina/piers', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('marina'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);

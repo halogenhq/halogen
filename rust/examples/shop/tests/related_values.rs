@@ -9,17 +9,19 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use app::models::{
-    Customer, CustomerPolicy, DatabaseNotification, Order, Product, Store, Supplier, Tag,
-    User,
+    AccessToken, Customer, CustomerPolicy, DatabaseNotification, Order, Product, Store,
+    Supplier, Tag, User,
 };
 use app::policies::AdminPolicy;
 use halogen::action::Actions;
+use halogen::ai::Scope;
+use halogen::api::{Api, ApiAccess};
 use halogen::custom::{CustomEntry, CustomField};
 use halogen::entries::Infolist;
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::form::{
     Change, Check, CheckboxList, FileRules, Form, Offer, Read, RelatedOption,
-    RelatedOptions, RelatedValue, Save, TextInput,
+    RelatedOptions, RelatedValue, Save, TextInput, Toggle, Upload,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Table, TextColumn};
@@ -28,17 +30,20 @@ use halogen::testing::{
     EntryName, FieldPath, ImportMapping, ImportOutcome, assert_write_event,
 };
 use halogen::{
-    Action, ActionDefinition, ActionResult, AssetModule, CustomElements, Panel, Status,
+    Action, ActionDefinition, ActionResult, AssetModule, CustomElements, Input, Panel,
+    Status,
 };
 use halogen_react::React;
 use laravel::auth::Access;
-use laravel::db::{self, col, values};
+use laravel::db::{self, Json, col, values};
 use laravel::event;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
+use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 /// The field of the order that a customer pins, by its key.
@@ -259,6 +264,77 @@ impl halogen::ResourceHooks for CustomerResource {
             (),
         ),))
     }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<FileReceipts>()
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().action::<FileReceipts>()
+    }
+}
+
+/// Files the receipts that the modal of a customer's action uploads, unless the month is
+/// closed.
+#[derive(Action)]
+struct FileReceipts;
+
+#[derive(Input, Serialize, Deserialize)]
+struct FileReceiptsInput {
+    receipts: Json<Vec<String>>,
+    closed: bool,
+}
+
+impl Action for FileReceipts {
+    type Model = Customer;
+    type User = User;
+    type Input = FileReceiptsInput;
+
+    fn definition(
+        definition: ActionDefinition<Customer, FileReceiptsInput>,
+    ) -> ActionDefinition<Customer, FileReceiptsInput> {
+        definition.schema((
+            ActionReceiptsInput::new(FileReceiptsInput::receipts, ())
+                .uploads(FileRules::new().image())
+                .required(),
+            Toggle::new(FileReceiptsInput::closed),
+        ))
+    }
+
+    async fn authorize(_user: &User, _customer: &Customer) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(
+        customer: &mut Customer,
+        _user: &User,
+        input: FileReceiptsInput,
+    ) -> laravel::Result<ActionResult> {
+        for token in &input.receipts.0 {
+            let receipt = Upload::take(token).await?;
+            storage::disk("local")?
+                .write_stream(
+                    &format!("receipts/{}/{}", customer.id, receipt.name()),
+                    receipt.read().await?.stream,
+                )
+                .await?;
+        }
+        if input.closed {
+            return Err(InvalidInput::new()
+                .with("closed", "Open the month first.")
+                .into());
+        }
+        Ok(ActionResult::success("Receipts filed."))
+    }
+}
+
+/// The field of the receipts that an action files.
+struct ActionReceiptsInput;
+
+impl CustomField for ActionReceiptsInput {
+    const COMPONENT: &'static str = "ReceiptsInput";
+    type Props = ();
+    type Value = Json<Vec<String>>;
 }
 
 /// A product's labels, the slugs of its tags in the catalog's `product_tag` rows, which a
@@ -567,6 +643,8 @@ fn customers() -> Application {
             .resource::<ContactResource>()
             .resource::<LabelledProductResource>()
             .resource::<DeliveryResource>()
+            .access_tokens::<AccessToken>()
+            .api(Api::new())
             .database_notifications::<DatabaseNotification>()
             .asset_module(
                 AssetModule::embedded(
@@ -668,6 +746,80 @@ async fn a_related_values_field_takes_its_uploads_by_its_path(
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect();
+    Ok(())
+}
+
+#[laravel::test(app = customers)]
+async fn an_action_takes_the_files_of_its_modals_custom_field(
+    app: Application,
+) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let staff = User::factory().staff().create().await?;
+    let customer = Customer::factory().create().await?;
+    let uploaded = app
+        .halogen()
+        .action_upload::<CustomerResource, FileReceipts>(
+            customer.id,
+            FileReceiptsInput::receipts,
+            Attachment::fake_image("receipt.png", 64, 48),
+        )
+        .acting_as(&staff)
+        .await;
+    let filing = |token: &str, closed: bool| {
+        app.halogen()
+            .call_action::<CustomerResource, FileReceipts>(
+                customer.id,
+                FileReceiptsInput {
+                    receipts: Json(vec![token.to_owned()]),
+                    closed,
+                },
+            )
+            .acting_as(&staff)
+            .with_cookies_from(&uploaded)
+    };
+
+    filing("another session's", false)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["receipts"]);
+    filing(&uploaded.assert_upload_token(), true)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["closed"]);
+    let waiting: Vec<String> = local.all_files("halogen-tmp").try_collect().await?;
+    assert_eq!(waiting.len(), 1, "a run that fails leaves the upload");
+
+    filing(&uploaded.assert_upload_token(), false)
+        .await
+        .assert_redirect();
+    let waiting: Vec<String> = local.all_files("halogen-tmp").try_collect().await?;
+    assert!(waiting.is_empty(), "the run took the upload: {waiting:?}");
+    local
+        .assert_exists(&format!("receipts/{}/receipt.png", customer.id))
+        .await;
+    Ok(())
+}
+
+#[laravel::test(app = customers)]
+async fn no_program_runs_an_action_whose_custom_field_requires_a_file(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let customer = Customer::factory().create().await?;
+    for input in [
+        json!({}),
+        json!({ "receipts": ["a token"], "closed": false }),
+    ] {
+        app.halogen()
+            .api(&admin)
+            .scopes([Scope::Actions])
+            .action::<FileReceipts>(json!({
+                "selection": { "keys": [customer.id.to_string()] },
+                "input": input,
+            }))
+            .await
+            .assert_problem_status(406);
+    }
     Ok(())
 }
 

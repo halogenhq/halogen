@@ -1521,6 +1521,7 @@
     "validation.phone": "Trường :attribute phải là số điện thoại hợp lệ.",
     "validation.phone_country": "Trường :attribute không nhận số điện thoại của quốc gia này.",
     "validation.phone_extension": "Trường :attribute phải là số điện thoại không có số máy lẻ.",
+    "validation.merge_tag": "Trường :attribute không nhận thẻ trộn :tag.",
     "validation.numeric": "Trường :attribute phải là một số.",
     "validation.integer": "Trường :attribute phải là số nguyên.",
     "validation.multiple_of": "Trường :attribute phải là bội số của :value.",

@@ -17,8 +17,9 @@ use super::result::{ActionResult, PendingQueue, is_downloading};
 use super::run::declared_input;
 use super::run::{
     ModalAccess, RunInput, Runner, Typed, blank_passwords, check_modal, input_json_schema, modal_access, modal_with,
-    option_labels, throttle, validated, validated_with_files, without_password,
+    option_labels, requires_file, throttle, validated, validated_with_files, without_password,
 };
+use super::uploads::Taking;
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{ActionOf, Footer};
 use crate::accounts::confirmation;
@@ -599,7 +600,8 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         if self.undoable {
             super::undo::collect();
         }
-        let (mut values, files) = validated_with_files(form, user, RunInput::sent(input, check), uploads).await?;
+        let (mut values, mut files) = validated_with_files(form, user, RunInput::sent(input, check), uploads).await?;
+        let taking = Taking::of(form, uploads, &values);
         if let Some((field, keys)) = selected {
             values.insert(field.to_owned(), keys);
         }
@@ -610,7 +612,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 return Err(error);
             }
         };
-        match run.await {
+        match taking.during(&mut files, run).await {
             Ok(result) => Ok((result, files)),
             failed => {
                 files.settle(&failed).await;
@@ -672,6 +674,14 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 Ok(Some(input.await?))
             }
             Kind::Url(..) => Ok(None),
+        }
+    }
+
+    /// Whether its modal requires a file, which only the panel's pages upload.
+    pub(crate) async fn requires_file(&self, user: &U) -> laravel::Result<bool> {
+        match &self.kind {
+            Kind::Run(run) => requires_file(run.form.as_ref(), user).await,
+            Kind::Url(..) => Ok(false),
         }
     }
 

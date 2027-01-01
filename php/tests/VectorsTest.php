@@ -16,6 +16,7 @@ use Halogen\Form\FieldStates;
 use Halogen\Form\FormValues;
 use Halogen\Icons\IconSearch;
 use Halogen\Icons\IconSet;
+use Halogen\RichContent\MergeTags;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityKind;
 use Halogen\Schema\DateRange;
@@ -331,6 +332,15 @@ it('writes a phone number in E.164, or refuses it', function (array $case) {
 
     expect($phones->normalize($case['text']))->toBe($case['value'])->and($phones->refusal($case['text']))->toBe($case['error'] ?? null);
 })->with(vectorCases('phone-numbers', 'cases', 'name'));
+
+it('fills the merge tags of plain text, and names the first that it doesn\'t know', function (array $case) {
+    /** @var array{text: string, filled: string, unknown?: string} $case */
+    /** @var array<string, string> $values */
+    $values = vectors('merge-tags')['values'];
+
+    expect(MergeTags::fill($case['text'], fn (string $tag): ?string => $values[$tag] ?? null))->toBe($case['filled'])
+        ->and(MergeTags::firstUnknown($case['text'], array_keys($values)))->toBe($case['unknown'] ?? null);
+})->with(vectorCases('merge-tags', 'cases', 'text'));
 
 it('tells a file by its first bytes', function (array $case) {
     /** @var array{bytes: string, type: string|null, viewer: string|null} $case */

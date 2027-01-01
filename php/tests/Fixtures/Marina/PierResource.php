@@ -96,6 +96,6 @@ final class PierResource extends Resource
      */
     private function photos(Collection $piers): iterable
     {
-        return $piers->where('name', '!=', 'Dry')->mapWithKeys(fn (Pier $pier): array => [$pier->id => [new NamedImage($pier->name, '/pier.jpg'), new NamedImage('Depths.pdf')]]);
+        return $piers->where('name', '!=', 'Dry')->mapWithKeys(fn (Pier $pier): array => [$pier->id => [new NamedImage($pier->name, '/pier.jpg', 'Photo by Ada Lovelace'), new NamedImage('Depths.pdf')]]);
     }
 }

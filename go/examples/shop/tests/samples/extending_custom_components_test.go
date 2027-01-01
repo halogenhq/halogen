@@ -73,6 +73,13 @@ func TestThePanelBootsWithEachRelatedValue(t *testing.T) {
 	}
 }
 
+func TestThePanelBootsWithAnActionThatTakesASignature(t *testing.T) {
+	halogentest.AssertPanelBoots(t, shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+		DatabaseNotifications(shop.Notifications).
+		Resources(ownActions(shop.Orders().RecordActions(action.NewRecordAction(admin.SignForDelivery{}))), shop.Products(), shop.Customers(), shop.OrderItems(), shop.Categories(), shop.Tags()).
+		AssetModules(halogen.NewEmbeddedAssetModule(react.New(), "signatures", elements, "elements.js").Components("SignatureBox")))
+}
+
 func reorderForm(p *models.Product) *form.Form {
 	return form.New(form.NewRelatedCustomField[models.Product](&p.ReorderBelow, "StockAlertsReorderPoint", plugins.ReorderPoints{}))
 }

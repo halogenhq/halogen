@@ -55,7 +55,7 @@ The panel draws the label, the help text and the error around the field. The ele
 
 The element may give a text input the `halogen-input` class, from `@halogenhq/core/controls.css`, to make it look like the panel's own. The stylesheet of a renderer must therefore include this file.
 
-A field may ask the server for more. `options.search(text)` finds options, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
+A field may ask the server for more. `options.search(text)` finds options, which may have `props` of the field's own, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
 
 ### The form
 
@@ -96,16 +96,21 @@ These are the events that the panel listens to:
 | `halogen-change` | A field | The next value, or `null` when the field is empty. |
 | `halogen-change` | A filter | An object with the values of the filter, or `undefined` to clear it. The list then loads again. |
 | `halogen-layout` | A page | The `title`, the `breadcrumbs`, or both. A breadcrumb has a `title` and may have an `href`. |
+| `halogen-visit` | Any element | The `url` of a page of the panel, which opens as an Inertia visit. An address outside the panel is an error. |
 
 The panel also listens to `focusout`, which the browser sends by itself. It then knows that the user has left the field, and may [update the form](../forms/index.md).
 
-Core has the names of the two events as `HALOGEN_CHANGE` and `HALOGEN_LAYOUT`. A renderer calls `bindElement(tag, props, { form, onLayout })` with the props of its own component of that kind. It returns the `properties` and the `listeners` to put on the element, with the names from this page.
+Core has the names of the events as `HALOGEN_CHANGE`, `HALOGEN_LAYOUT` and `HALOGEN_VISIT`. A renderer calls `bindElement(tag, props, { form, onLayout })` with the props of its own component of that kind. It returns the `properties` and the `listeners` to put on the element, with the names from this page. It also calls `followElementVisits()` once when it starts, which opens the pages that the elements ask for.
 
 ## Where an element draws
 
 Draw into the element itself and not into a shadow root. The label, the descriptions and the styles of the theme can't reach inside one. A library that uses a shadow root by default, such as Lit, has a [setting for this](../customization/custom-elements.md#using-a-library).
 
 Add your listeners in `connectedCallback` and remove them in `disconnectedCallback`. When a property changes, change only what is different. Keep the focus and the selected text.
+
+### Printing one part
+
+Give a part of the element the `halogen-prints-alone` class, and the browser prints that part and nothing else of the page. The rules are in `@halogenhq/core/preset.css`, which the stylesheet of a renderer includes.
 
 ### Layouts
 

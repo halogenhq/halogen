@@ -29,6 +29,11 @@ type topic struct {
 	Name string `json:"name"`
 }
 
+// topicProps is what the component draws of a topic beside its label.
+type topicProps struct {
+	Lessons int `json:"lessons"`
+}
+
 // workshopTopics keeps a workshop's topics, which a plugin's table would hold.
 type workshopTopics struct{}
 
@@ -41,7 +46,7 @@ func (workshopTopics) Save(context.Context, *workshop, []topic, *form.Save) (*fo
 }
 
 func (workshopTopics) Search(context.Context, string) ([]schema.SelectOption, error) {
-	return []schema.SelectOption{{Value: "1", Label: "Rust"}}, nil
+	return []schema.SelectOption{{Value: "1", Label: "Rust", Props: topicProps{Lessons: 12}}}, nil
 }
 
 func (workshopTopics) Labels(_ context.Context, keys []string) ([]schema.SelectOption, error) {
@@ -77,7 +82,7 @@ func TestARelatedFieldSearchesItsOptionsForAUserWhoSeesItAlone(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	client.ActingAs(&staffer{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertOK().
-		AssertJSON([]map[string]any{{"value": "1", "label": "Rust"}})
+		AssertJSON([]map[string]any{{"value": "1", "label": "Rust", "props": map[string]any{"lessons": 12}}})
 	client.ActingAs(&staffer{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?values[]=2&values[]=9").AssertOK().
 		AssertJSON([]map[string]any{{"value": "2", "label": "Go"}})
 	client.ActingAs(&staffer{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertForbidden()

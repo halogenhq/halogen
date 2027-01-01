@@ -7456,6 +7456,10 @@ export interface FileUrls {
  */
 export interface NamedImage {
     /**
+     * The text under the image in an `ImageEntry`, such as who took it. A column and a stack draw none.
+     */
+    caption?: string;
+    /**
      * The image's text alternative.
      */
     name: string;
@@ -8534,6 +8538,11 @@ export type TextInput = FieldBase & {
      * The largest number a number input takes.
      */
     maxValue?: number;
+    /**
+     * The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the text
+     * `{{ name }}`, which the application fills, and a value with a tag that isn't listed is invalid.
+     */
+    mergeTags?: MergeTag[];
     /**
      * The fewest characters the value may have.
      */
@@ -12571,6 +12580,23 @@ export interface LiveField {
     onBlur?: boolean;
 }
 /**
+ * A merge tag of a rich editor or a text input, which the value holds by its name and the application replaces
+ * with the tag's own value.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "MergeTag".
+ */
+export interface MergeTag {
+    /**
+     * What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.
+     */
+    label: string;
+    /**
+     * The name that the value holds.
+     */
+    name: string;
+}
+/**
  * Options of a `Select` or a `CheckboxList` shown under a heading.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -12615,6 +12641,10 @@ export interface SelectOption {
      * records of two types may share a key.
      */
     parent?: string;
+    /**
+     * What the option carries for a component of the host's own, such as a file's dimensions. No renderer draws it.
+     */
+    props?: unknown;
     /**
      * The value that the field submits.
      */
@@ -13169,22 +13199,6 @@ export interface RichEditorBlock {
      * What the custom blocks tool and the block's frame call it.
      */
     label: string;
-}
-/**
- * A merge tag, which the content stores by its name and the application replaces as it renders it.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "MergeTag".
- */
-export interface MergeTag {
-    /**
-     * What the editor shows for it, written `{{ label }}`.
-     */
-    label: string;
-    /**
-     * The name that the content stores.
-     */
-    name: string;
 }
 /**
  * A color of the text color tool, stored as the text's `data-color`.
