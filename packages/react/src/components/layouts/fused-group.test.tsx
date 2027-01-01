@@ -3,7 +3,6 @@ import type { Component, FusedGroup } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { rowColumns } from '@/components/layouts/fused-group';
 import { useFormStore } from '@/hooks/use-form-store';
 
 afterEach(cleanup);
@@ -30,11 +29,6 @@ function Form() {
 }
 
 describe('FusedGroupLayout', () => {
-    it('keeps its fields on one row of its widest count, with no container steps', () => {
-        expect(rowColumns(group)).toEqual({ default: 3 });
-        expect(rowColumns({ ...group, columns: {} })).toEqual({ default: 2 });
-    });
-
     it("joins its fields' controls under its legend, each named by its own label", async () => {
         render(<Form />);
         const city = await screen.findByRole('textbox', { name: 'City' });

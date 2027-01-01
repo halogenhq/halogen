@@ -14,10 +14,11 @@ import {
     type ImageColumn,
     SPLIT_FROM,
     type RowState,
+    sameRow,
 } from '@halogenhq/core/table';
 import { ChevronDownIcon } from 'lucide-react';
 import { memo, use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { DataCell, RowContext, RowsContext, sameRow, SelectRowCheckbox } from '@/components/table/data-table-cells';
+import { DataCell, RowContext, RowsContext, SelectRowCheckbox } from '@/components/table/data-table-cells';
 import { OPENS_IMAGE } from '@/components/columns/image-column';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';

@@ -1,14 +1,8 @@
 <script module lang="ts">
-    import type { PageProps } from '@inertiajs/core';
-
-    // The header and the form's actions stay empty until the server says what they are.
-    function createPageProps(props: PageProps, shared: Partial<PageProps>) {
-        return { ...shared, resource: props.resource, formActions: {}, headerActions: [], actionStates: {} };
-    }
 </script>
 
 <script lang="ts">
-    import { isWriting, holdBackgroundReloads } from '@halogenhq/core';
+    import { isWriting, holdBackgroundReloads, createPageProps } from '@halogenhq/core';
     import { Link, router } from '@inertiajs/svelte';
     import type { LinkProps } from '@/lib/link-props';
 

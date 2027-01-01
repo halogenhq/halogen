@@ -1,5 +1,4 @@
-import { isWriting, holdBackgroundReloads } from '@halogenhq/core';
-import type { PageProps } from '@inertiajs/core';
+import { isWriting, holdBackgroundReloads, createPageProps } from '@halogenhq/core';
 import { Link, router, type InertiaLinkProps } from '@inertiajs/react';
 
 // An instant visit: the page renders from the shared props and the resource's schema, which the browser keeps as a
@@ -21,9 +20,4 @@ export function CreateLink({ onBefore, ...props }: Omit<InertiaLinkProps, 'compo
             }}
         />
     );
-}
-
-// The header and the form's actions stay empty until the server says what they are.
-function createPageProps(props: PageProps, shared: Partial<PageProps>) {
-    return { ...shared, resource: props.resource, formActions: {}, headerActions: [], actionStates: {} };
 }

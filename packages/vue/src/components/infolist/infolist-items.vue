@@ -1,12 +1,8 @@
 <script lang="ts">
-import type { ColumnSpan, Component, EntryComponent } from '@halogenhq/core';
+import type { ColumnSpan, Component } from '@halogenhq/core';
 
 // A formatted text without a label reads as the card's own, between rules that part it from the entries around it.
 const ARTICLE = 'not-first:border-t not-first:pt-5 not-last:border-b not-last:pb-5';
-
-function isArticle(component: EntryComponent) {
-    return component.component === 'TextEntry' && !!component.hiddenLabel && !!component.html;
-}
 </script>
 
 <script setup lang="ts">
@@ -23,6 +19,7 @@ import {
 } from '@halogenhq/core';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
+import { isArticle } from '@halogenhq/core/value-look';
 import { computed, type CSSProperties } from 'vue';
 import { EntryView } from '@/components/entries/entry';
 import { GridLayout } from '@/components/fields/grid';

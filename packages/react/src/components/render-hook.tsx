@@ -1,13 +1,11 @@
 import {
     isAboveContent,
-    placeOf,
     renderHookClass,
     renderHooksAt,
     type RenderHook as Hook,
     type RenderHookComponent,
     type RenderHookProps,
 } from '@halogenhq/core';
-import type { Page } from '@inertiajs/core';
 import { usePage, WhenVisible } from '@inertiajs/react';
 import { Fragment, memo } from 'react';
 import { HostComponent } from '@/components/host-component';
@@ -66,10 +64,4 @@ const HookComponent = memo(function HookComponent({ name, props, recordKey }: Re
 export function useRenderHook(hook: Hook): RenderHookComponent[] {
     const place = usePlace();
     return renderHooksAt(usePanel()?.renderHooks, place).filter((item) => item.hook === hook);
-}
-
-// In any hook of the page.
-export function renderHooksOn(page: Page): RenderHookComponent[] {
-    const { panel } = page.props as { panel?: { renderHooks?: RenderHookComponent[] } };
-    return renderHooksAt(panel?.renderHooks, placeOf(page));
 }

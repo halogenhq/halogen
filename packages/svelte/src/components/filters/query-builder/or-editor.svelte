@@ -1,10 +1,17 @@
 <script lang="ts">
-    import { canAddRule, newRule, type Group, type OrGroups } from '@halogenhq/core/query-builder';
+    import {
+        canAddRule,
+        newRule,
+        type Group,
+        type OrGroups,
+        replaceItem,
+        itemKey,
+    } from '@halogenhq/core/query-builder';
     import XIcon from '@lucide/svelte/icons/x';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
     import GroupEditor from './group-editor.svelte';
-    import { changeAndFocus, keyOf, replacing, type Context } from './items';
+    import { changeAndFocus, type Context } from './items';
 
     // Any of the groups must hold, each one level deeper. A new one starts with a rule to fill in.
     let {
@@ -24,7 +31,7 @@
     }
 
     function replace(index: number, group: Group) {
-        onChange({ or: groups.or.map((current, at) => (at === index ? replacing(current, group) : current)) });
+        onChange({ or: groups.or.map((current, at) => (at === index ? replaceItem(current, group) : current)) });
     }
 
     function remove(index: number) {
@@ -48,7 +55,7 @@
 </script>
 
 <div class="flex flex-col gap-2 rounded-md border p-2" bind:this={list} data-query-item="">
-    {#each groups.or as group, index (keyOf(group))}
+    {#each groups.or as group, index (itemKey(group))}
         <div class="flex flex-col gap-2" data-query-item="">
             {#if index > 0}
                 <span class="text-xs font-medium text-muted-foreground uppercase">

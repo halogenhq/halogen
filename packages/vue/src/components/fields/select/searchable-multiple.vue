@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Chips, listData, Options, type ListEmits, type ListProps } from '@/components/fields/select-parts';
+import { listData } from '@halogenhq/core/choices';
+import { Chips, Options, type ListEmits, type ListProps } from '@/components/fields/select-parts';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
 

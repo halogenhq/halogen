@@ -1,12 +1,12 @@
 import type { SelectOption, SelectOptionPaginator } from '@halogenhq/core';
-import type { OptionFormTarget } from '@halogenhq/core/choices';
+import { type OptionFormTarget, optionOf } from '@halogenhq/core/choices';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxCreate } from '@ui-sdk/react/combobox';
 import { PencilIcon, PlusIcon, TableIcon } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { ListProps, SingleProps } from '@/components/fields/select';
-import { Chips, labelOf, Options, SearchInput, useSelectedLabel } from '@/components/fields/select-parts';
+import { Chips, Options, SearchInput, useSelectedLabel } from '@/components/fields/select-parts';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
@@ -72,7 +72,7 @@ export function RelationshipSingle({
                 onOpenChangeComplete={selected.onOpenChangeComplete}
                 announcement={announcement}
                 autoHighlight={!!forms.create}
-                itemToLabel={(key) => labelOf([...known, ...related.options], key)}
+                itemToLabel={(key) => optionOf([...known, ...related.options], key).label}
                 name={choice.name}
                 required={choice.required}
                 disabled={choice.disabled}
@@ -126,7 +126,7 @@ export function RelationshipMultiple({
     const announcement = useListAnnouncement();
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
-    const label = (key: string) => labelOf([...known, ...related.options], key);
+    const label = (key: string) => optionOf([...known, ...related.options], key).label;
     const create = search.optionForm.create && (choice.maxItems === null || value.length < choice.maxItems);
     const forms = useOptionForms({ ...search.optionForm, create, edit: false }, (option) => {
         setKnown((known) => [...known.filter((other) => other.value !== option.value), option]);
@@ -323,9 +323,4 @@ function useTableSelect(
             </Suspense>
         ),
     };
-}
-
-// Labelled by its key when none of them has it.
-function optionOf(options: SelectOption[], key: string): SelectOption {
-    return options.find((option) => option.value === key) ?? { value: key, label: key };
 }

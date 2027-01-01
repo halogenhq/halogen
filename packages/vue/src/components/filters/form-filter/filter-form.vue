@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { sameJson } from '@halogenhq/core';
-import { formFilterState, formFilterValue } from '@halogenhq/core/filters';
+import { formFilterState, formFilterValue, type FormQueryFilter } from '@halogenhq/core/filters';
 import { watch } from 'vue';
-import type { FormQueryFilter } from './filter';
 import type { FilterEmits, FilterProps } from '@/components/filters/filter-select';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';

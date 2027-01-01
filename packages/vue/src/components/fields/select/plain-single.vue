@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import { listData, isLocked } from '@halogenhq/core/choices';
 import { SelectClear } from '@ui-sdk/vue/select';
 import { computed } from 'vue';
 import {
     ChosenValue,
     ClearButton,
-    isLocked,
-    listData,
     SelectOptions,
     Trigger,
     type SingleEmits,

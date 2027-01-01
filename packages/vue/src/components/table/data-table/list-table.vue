@@ -35,6 +35,7 @@ import {
     shownTab,
     shownView,
     withoutTools,
+    levelUnder,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { computed, inject, nextTick, provide, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
@@ -53,7 +54,7 @@ import type { DataTableSlots, ListProps } from '@/components/table/data-table-pr
 import DataTableScroll from '@/components/table/data-table-scroll.vue';
 import { SUMMARIES } from '@/components/table/late-props';
 import { CardsLoading } from '@/components/table/list-cards';
-import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
+import { ListCardBand, ListFrame } from '@/components/table/list-frame';
 import ListRows from '@/components/table/list-rows.vue';
 import ListToolbar from '@/components/table/list-toolbar.vue';
 import { SELECTION_PLACE } from '@/components/table/selection-place';

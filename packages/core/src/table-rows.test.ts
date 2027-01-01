@@ -10,6 +10,9 @@ import {
     rowTint,
     showsCards,
     type RowRulesOptions,
+    type RowState,
+    isShiftEvent,
+    sameRow,
 } from './table-rows';
 
 const column = (name: string, rest: object = {}) => ({ component: 'TextColumn', name, label: name, ...rest }) as Column;
@@ -159,4 +162,18 @@ describe('rowTint', () => {
             rowTint(danger, 1, { striped: true }),
         );
     });
+});
+
+it('tells two rows apart by what they hold, not by who made them', () => {
+    const row = { key: '1', record: { title: 'A' } } as unknown as RowState;
+    expect(sameRow(row, structuredClone(row))).toBe(true);
+    expect(sameRow(row, { ...row, record: { title: 'B' } } as unknown as RowState)).toBe(false);
+});
+
+it('knows the click and the key that Shift goes with', () => {
+    expect(isShiftEvent(new MouseEvent('click', { shiftKey: true }))).toBe(true);
+    expect(isShiftEvent(new KeyboardEvent('keydown', { shiftKey: true }))).toBe(true);
+    expect([isShiftEvent(new MouseEvent('click')), isShiftEvent(new Event('change')), isShiftEvent(undefined)]).toEqual(
+        [false, false, false],
+    );
 });

@@ -12,6 +12,8 @@ import {
     valueKind,
     writeGroup,
     type Group,
+    itemKey,
+    replaceItem,
 } from './query-builder';
 import type { QueryBuilderProps, QueryConstraint } from './contract.gen';
 
@@ -134,4 +136,14 @@ describe('a rule', () => {
             ),
         ).toEqual(segment);
     });
+});
+
+it('gives each item a key, which the edit of an item takes over', () => {
+    const [first, second] = [{}, {}];
+    const key = itemKey(first);
+    expect(itemKey(first)).toBe(key);
+    expect(itemKey(second)).not.toBe(key);
+    const edited = { operator: 'is' };
+    expect(replaceItem(first, edited)).toBe(edited);
+    expect(itemKey(edited)).toBe(key);
 });

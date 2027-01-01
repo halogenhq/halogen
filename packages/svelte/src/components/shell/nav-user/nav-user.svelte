@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { localeName } from '@halogenhq/core';
+    import { localeName, type Appearance, updateAppearance } from '@halogenhq/core';
     import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
     import LogOutIcon from '@lucide/svelte/icons/log-out';
     import { ActionRunnerModal } from '@/components/actions/action-runner';
@@ -20,7 +20,7 @@
     import { body } from '@/lib/body';
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
-    import { useAppearance, type Appearance } from '@/lib/use-appearance.svelte';
+    import { useAppearance } from '@/lib/use-appearance';
     import { useShellSidebar } from '@/lib/use-shell-sidebar.svelte';
     import { APPEARANCES, useUserMenu } from '@/lib/use-user-menu.svelte';
     import LoginLink from './login-link.svelte';
@@ -33,7 +33,7 @@
     const panel = usePanel();
     const auth = useAuth();
     const shell = useShellSidebar();
-    const theme = useAppearance();
+    const appearance = useAppearance();
     const t = useTranslator();
     const account = useUserMenu();
     let trigger: HTMLElement | null = null;
@@ -117,7 +117,7 @@
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>{t('layout.user_menu.appearance')}</DropdownMenuLabel>
                     <DropdownMenuRadioGroup
-                        bind:value={() => theme.appearance, (value) => theme.updateAppearance(value as Appearance)}
+                        bind:value={() => appearance.current, (value) => updateAppearance(value as Appearance)}
                     >
                         {#each APPEARANCES as { value, label, alias, icon } (value)}
                             <DropdownMenuRadioItem {value}>

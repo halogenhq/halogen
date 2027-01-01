@@ -6,10 +6,9 @@ const ChartTools = lazyPart(() => import('@/components/widgets/chart/chart-tools
 </script>
 
 <script setup lang="ts">
-import type { Chart, Widget } from '@halogenhq/core';
+import { widgetProp, type Chart, type Widget } from '@halogenhq/core';
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import { widgetProp } from './widget-prop';
 import PartSuspense from '@/components/suspense.vue';
 
 // The chart's legend and controls come with its data.

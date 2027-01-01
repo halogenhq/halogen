@@ -20,6 +20,13 @@ export function renderHooksAt(hooks: RenderHookComponent[] | undefined, { compon
     );
 }
 
+// Those in any hook of the page.
+/** @internal */
+export function renderHooksOn(page: { component: string; props: object }): RenderHookComponent[] {
+    const { panel } = page.props as { panel?: { renderHooks?: RenderHookComponent[] } };
+    return renderHooksAt(panel?.renderHooks, placeOf(page));
+}
+
 // Whether every page that has the place shows it above its content, so that the props which each visit computes for it
 // come with the page, in `pageHookProps`. Any other place's load once it shows, in `renderHookProps`.
 /** @internal */

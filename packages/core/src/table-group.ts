@@ -57,3 +57,12 @@ export function groupTitle(group: RecordGroup, spec: TableGroup | undefined, t: 
     if (!spec?.date) return group.title;
     return formatDate(group.title, { format: 'date', locale, dateStyle: 'full' })?.text ?? group.title;
 }
+
+// The heading of a group's rows under the list's own.
+const LEVELS = ['h2', 'h3', 'h4', 'h5', 'h6'] as const;
+
+export type HeadingLevel = (typeof LEVELS)[number];
+
+export function levelUnder(level: HeadingLevel): HeadingLevel {
+    return LEVELS[LEVELS.indexOf(level) + 1] ?? 'h6';
+}

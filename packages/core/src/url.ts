@@ -53,3 +53,11 @@ export function restoreAddress(url: string): void {
     const { href, hash } = window.location;
     if (pathOf(url) !== pathOf(href)) window.history.replaceState(window.history.state, '', pathOf(url) + hash);
 }
+
+// As a visit's request names it, without the hash.
+/** @internal */
+export function requestUrl(url: URL | string): string {
+    const parsed = new URL(url, window.location.href);
+    parsed.hash = '';
+    return parsed.href;
+}

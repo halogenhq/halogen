@@ -2,7 +2,15 @@
 import { http, HttpResponseError } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endSession } from './session-ended';
-import { createUploadQueue, holdFileFocus, storedFileName, uploadError, uploadFile } from './upload';
+import {
+    createUploadQueue,
+    holdFileFocus,
+    storedFileName,
+    uploadError,
+    uploadFile,
+    acceptedTypes,
+    uploadTarget,
+} from './upload';
 
 vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
 
@@ -157,4 +165,20 @@ it('gives the focus that the image editor takes away to the field that opened it
     document.querySelector('[role=dialog]')!.remove();
     giveBack();
     expect(document.activeElement!.id).toBe('cover');
+});
+
+it("names what an action's files upload for: its owner, and the record that it runs on", () => {
+    expect(uploadTarget({ page: 'settings' }, 'import', '1')).toEqual({ page: 'settings', action: 'import' });
+    expect(uploadTarget({ resource: 'posts' }, 'attach', undefined)).toEqual({ resource: 'posts', action: 'attach' });
+    expect(uploadTarget({ resource: 'posts' }, 'attach', '1')).toEqual({
+        resource: 'posts',
+        action: 'attach',
+        record: '1',
+    });
+});
+
+it('accepts MIME types, and extensions with or without their dot', () => {
+    expect(acceptedTypes(['image/png', '.csv', 'pdf'], false)).toBe('image/png,.csv,.pdf');
+    expect(acceptedTypes([], true)).toBe('image/*');
+    expect(acceptedTypes([], false)).toBeUndefined();
 });

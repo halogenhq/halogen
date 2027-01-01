@@ -9,6 +9,8 @@ import {
     type TableWidgetData,
     type Widget,
     type Breakpoint,
+    widgetProp,
+    showsTable,
 } from '@halogenhq/core';
 import { CHART_HEIGHT, type ChartSize } from '@halogenhq/core/chart';
 import { fillingSpans, gridColumns, gridItem, HIDDEN_BELOW } from '@halogenhq/core/grid';
@@ -39,10 +41,6 @@ const ChartWidget = lazyExport(chunks.chart, 'ChartWidget');
 const ChartControls = lazyExport(chunks.chart, 'ChartControls');
 const ChartTools = lazyExport(chunks.chart, 'ChartTools');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
-
-export function widgetProp(name: string) {
-    return `widget:${name}`;
-}
 
 // A page's header or footer widgets carry no columns of their own: as many of two as keep 14rem each, as the
 // dashboard's are unless it sets them.
@@ -135,8 +133,6 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
         </div>
     );
 }
-
-const showsTable = ({ component }: Widget) => component === 'TableWidget' || component === 'CalendarWidget';
 
 export function WidgetCard({
     widget,

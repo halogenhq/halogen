@@ -1,4 +1,5 @@
-import { readJson, SINGLE_KEYS } from './user-storage';
+import type { Panel } from './contract.gen';
+import { readJson, removeStorage, SINGLE_KEYS, writeJson } from './user-storage';
 
 // The page offers it while the component that declares it is mounted.
 /** @internal */
@@ -18,9 +19,31 @@ export type KeyBinding = {
     isPanel?: boolean;
 };
 
+// A user who speaks to the page or types by mistake turns the single-key shortcuts off (WCAG 2.1.4). It is a preference
+// of the browser's user, as the theme is, which a logout keeps.
 /** @internal */
-export function readSingleKeys() {
+export function readSingleKeys(): boolean {
     return readJson(SINGLE_KEYS, 'text') !== 'off';
+}
+
+const listeners = new Set<() => void>();
+
+// Called as this tab or another one of the browser turns them on or off.
+/** @internal */
+export function subscribeToSingleKeys(listener: () => void): () => void {
+    listeners.add(listener);
+    window.addEventListener('storage', listener);
+    return () => {
+        listeners.delete(listener);
+        window.removeEventListener('storage', listener);
+    };
+}
+
+/** @internal */
+export function writeSingleKeys(enabled: boolean): void {
+    if (enabled) removeStorage(SINGLE_KEYS);
+    else writeJson(SINGLE_KEYS, 'off', 'text');
+    for (const listener of listeners) listener();
 }
 
 // One character key without ⌘, Ctrl or Alt.
@@ -39,4 +62,17 @@ export function availableKeys(keys: string) {
         .split(' ')
         .filter((binding) => !isSingleKey(binding))
         .join(' ');
+}
+
+// The page's, each once, though two of its lists may declare the same action.
+/** @internal */
+export function pageKeyBindings(bindings: KeyBinding[]): KeyBinding[] {
+    const seen = new Set<string>();
+    return bindings.filter((binding) => !binding.isPanel && !seen.has(binding.id) && seen.add(binding.id));
+}
+
+// The command palette's, each apart by a space: the global search's key bindings, or ⌘K or Ctrl+K in a panel without one.
+/** @internal */
+export function paletteKeys(panel: Pick<Panel, 'globalSearch'>): string {
+    return panel.globalSearch?.keyBindings || 'mod+k';
 }

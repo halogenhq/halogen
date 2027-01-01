@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { recordKey, recordTitle, type ActionItem } from '@halogenhq/core';
-import { hasShownAction, recordActionRun } from '@halogenhq/core/action-items';
+import { recordKey, recordTitle } from '@halogenhq/core';
+import { hasShownAction, recordActionRun, quietItem } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { computed } from 'vue';
 import { useTranslator } from '@/lib/i18n';
@@ -12,18 +12,12 @@ const props = defineProps<RowActionsProps>();
 const t = useTranslator();
 const shown = computed(() => recordActionRun(props, t, toast));
 
-// A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
-// fills the button that confirms it.
-function quiet(item: ActionItem): ActionItem {
-    return 'group' in item || item.view ? item : { ...item, view: 'link', size: item.size ?? 'md', color: undefined };
-}
-
 // A slot that this row leaves empty, but another row fills, keeps its room (see `rowSlots`).
 const slotOf = (name: 'primary' | 'menu') => {
     const item = props.slots[name];
     if (!item || (props.only && props.only !== name)) return [];
     if (hasShownAction(item, shown.value.states)) {
-        return [{ name, item: name === 'primary' ? quiet(item) : item, shown: shown.value, isHeld: false }];
+        return [{ name, item: name === 'primary' ? quietItem(item) : item, shown: shown.value, isHeld: false }];
     }
     if (!props.reserved[name] || props.only) return [];
     // An invisible copy of the slot's trigger, which holds its width.

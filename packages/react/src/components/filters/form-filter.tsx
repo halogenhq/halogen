@@ -1,11 +1,9 @@
-import { sameJson, type FilterValue, type Form } from '@halogenhq/core';
-import { formFilterState, formFilterValue, type FilterOf } from '@halogenhq/core/filters';
+import { sameJson, type FilterValue } from '@halogenhq/core';
+import { formFilterState, formFilterValue, type FormQueryFilter } from '@halogenhq/core/filters';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
-
-export type FormQueryFilter = FilterOf<'QueryFilter'> & { form: Form };
 
 // A value that comes from elsewhere, as a chip that clears a field or Reset, starts the form again from it.
 export function FormFilter(props: FilterProps<FormQueryFilter>) {

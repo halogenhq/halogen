@@ -7,13 +7,12 @@
         type Select,
         type SelectOption,
     } from '@halogenhq/core';
-    import { toKey, toKeys, toList } from '@halogenhq/core/choices';
+    import { toKey, toKeys, toList, type SelectChoice } from '@halogenhq/core/choices';
     import { codeName, codeOptions } from '@halogenhq/core/codes';
     import { hasRoomForLabel } from '@halogenhq/core/form-control';
     import type { FormDataConvertible } from '@inertiajs/core';
     import { booleanOptions } from '@/components/fields/boolean-options';
     import { useLabelInside } from '@/components/fields/field-label';
-    import type { Choice } from '@/components/fields/select-parts';
     import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
     import { FieldDescription } from '@/components/ui/field';
     import { useLanguage, useTranslator } from '@/lib/i18n';
@@ -109,7 +108,7 @@
         return component.placeholder ?? (disabled || component.readOnly ? '—' : t('forms.fields.select.placeholder'));
     });
 
-    const choice = $derived<Choice>({
+    const choice = $derived<SelectChoice>({
         name: component.name,
         id,
         options,

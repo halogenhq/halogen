@@ -1,5 +1,5 @@
-import { changeField, type FormSnapshot, type FormStore } from '@halogenhq/core';
-import type { ListEdits } from '@halogenhq/core/list-fields';
+import { changeField, type FormStore } from '@halogenhq/core';
+import { removeAt, type ListEdits, insertAt, newItemKey, itemsOf } from '@halogenhq/core/list-fields';
 import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { shallowRef, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
@@ -34,9 +34,9 @@ export function useListEdits<T extends FormDataConvertible>(
     };
     const { focusAdded, focusAfter } = useItemFocus(root, keys);
     const add = (index: number, item: T) => {
-        const key = newKey();
+        const key = newItemKey();
         focusAdded(key);
-        write(insert(items(), index, item), insert(keys.value, index, key));
+        write(insertAt(items(), index, item), insertAt(keys.value, index, key));
         return key;
     };
     const offerBack = useOfferBack<T>((index, item) => add(Math.min(index, keys.value.length), item));
@@ -45,26 +45,14 @@ export function useListEdits<T extends FormDataConvertible>(
         remove: (index, heading) => {
             const item = items()[index];
             focusAfter(index);
-            write(remove(items(), index), remove(keys.value, index));
+            write(removeAt(items(), index), removeAt(keys.value, index));
             offerBack(index, item, heading);
         },
         reorder: (order) => write(inOrder(items(), keys.value, order), order),
     };
 }
 
-export function itemsOf({ values }: FormSnapshot, name: string): unknown[] {
-    const value = values[name];
-    return Array.isArray(value) ? value : [];
-}
-
-let lastKey = 0;
-
-function newKey() {
-    lastKey += 1;
-    return `item-${lastKey}`;
-}
-
-const newKeys = (count: number) => Array.from({ length: count }, newKey);
+const newKeys = (count: number) => Array.from({ length: count }, newItemKey);
 
 // An item's key follows it as items move. A list that changes length without the field, such as a reset one, takes new
 // keys.
@@ -75,12 +63,4 @@ export function useItemKeys(count: () => number) {
         if (keys.value.length !== next) keys.value = newKeys(next);
     });
     return { keys, initial };
-}
-
-function insert<T>(list: T[], index: number, value: T) {
-    return [...list.slice(0, index), value, ...list.slice(index)];
-}
-
-function remove<T>(list: T[], index: number) {
-    return list.filter((_, at) => at !== index);
 }

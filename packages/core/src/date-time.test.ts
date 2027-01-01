@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import vector from '../../../conformance/vectors/imports.json';
 import type { DateTimePicker } from './contract.gen';
-import { nativeText, partsOf, steppedTimes, timeRuns, toWire, wireOf, withSeconds, zoneNote } from './date-time';
+import {
+    nativeText,
+    partsOf,
+    steppedTimes,
+    timeRuns,
+    toWire,
+    wireOf,
+    withSeconds,
+    zoneNote,
+    calendarProps,
+} from './date-time';
 
 const date = { withoutTime: true } as DateTimePicker;
 const wallTime = { withoutTimezone: true } as DateTimePicker;
@@ -118,4 +128,21 @@ describe('a date and time picker', () => {
             ['ltr', '09:30'],
         ]);
     });
+});
+
+it("gives the calendar the field's limits, and a zone to an instant alone", () => {
+    const limits = { minDate: '2026-12-01', disabledDates: ['2026-12-24'], firstDayOfWeek: 1 };
+    expect(calendarProps({ ...instant, ...limits } as DateTimePicker, 'Asia/Ho_Chi_Minh')).toEqual({
+        min: '2026-12-01',
+        max: undefined,
+        unavailable: ['2026-12-24'],
+        weekStartsOn: 1,
+        closeOnSelect: true,
+        timeZone: 'Asia/Ho_Chi_Minh',
+    });
+    expect(calendarProps({ ...date, disabledDates: [] }, 'UTC')).toMatchObject({
+        unavailable: undefined,
+        timeZone: undefined,
+    });
+    expect(calendarProps(wallTime, 'UTC').timeZone).toBeUndefined();
 });

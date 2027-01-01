@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Color } from './contract.gen';
-import { CHART_PALETTE, chartColor, colorClass, isColor, isCustomColor } from './color-map';
+import { CHART_PALETTE, chartColor, colorClass, isColor, isCustomColor, textColor } from './color-map';
 import { stylesheet } from '../test/stylesheet';
 
 const BUILTIN = ['primary', 'gray', 'success', 'warning', 'danger', 'info'] as const;
@@ -112,4 +112,9 @@ describe('the colour map', () => {
             expect(isColor(value), String(value)).toBe(false);
         }
     });
+});
+
+it('draws a text in its color, or as muted text without one', () => {
+    expect(textColor('danger')).toBe(colorClass('danger', 'text'));
+    expect(textColor(null)).toBe('text-muted-foreground');
 });

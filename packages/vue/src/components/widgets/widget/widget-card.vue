@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { Widget } from '@halogenhq/core';
+import { showsTable, type Widget } from '@halogenhq/core';
 import type { ChartSize } from '@halogenhq/core/chart';
 import { computed, ref } from 'vue';
 import HeaderTools from './header-tools.vue';
 import WidgetBody from './widget-body.vue';
-import { showsTable } from './widget-prop';
 import { WidgetFrame } from '@/components/widgets/widget-frame';
 
 const {

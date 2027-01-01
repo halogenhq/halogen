@@ -88,6 +88,12 @@ export function colorClass(color: Color, role: ColorRole): string {
     return `${OVERRIDES[color]?.[role] ?? ROLES[role]} color-${color}`;
 }
 
+// The muted text's unless a text or an icon sets one.
+/** @internal */
+export function textColor(color: Color | null | undefined): string {
+    return color ? colorClass(color, 'text') : 'text-muted-foreground';
+}
+
 // The marks that a chart's datasets and slices without a colour of their own take, in turn.
 export const CHART_PALETTE = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
 

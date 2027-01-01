@@ -1,9 +1,9 @@
 import type { Column } from '@halogenhq/core';
+import type { HeadingLevel } from '@halogenhq/core/table';
 import type { ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { DataTableGrid } from '@/components/table/data-table-grid';
 import { ListCards } from '@/components/table/list-cards';
-import type { HeadingLevel } from '@/components/table/list-frame';
 import { lazyExport } from '@/lib/lazy';
 
 // The empty state shows only on some visits, so the list's first load leaves its code out.

@@ -1,11 +1,10 @@
 <script lang="ts">
-    import type { Widget } from '@halogenhq/core';
+    import { widgetProp, type Widget } from '@halogenhq/core';
     import type { ChartSize } from '@halogenhq/core/chart';
     import WhenShown from '@/components/when-shown.svelte';
     import Loading from './loading.svelte';
     import Poll from './poll.svelte';
     import WidgetData from './widget-data.svelte';
-    import { widgetProp } from './widget-prop';
 
     let {
         widget,

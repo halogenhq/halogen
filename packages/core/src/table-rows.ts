@@ -15,6 +15,7 @@ import type {
     ResourceRecord,
     RecordActionState,
 } from './contract.gen';
+import { sameJson } from './json';
 import { cellState, recordKey, rowTarget, type EmbeddedRows, type RowTarget } from './record';
 import { isEditableColumn } from './table-columns';
 import { isSafeUrl, pathOf } from './url';
@@ -213,3 +214,12 @@ export type RowState = {
     // Where the row stands in a table that shows as a tree.
     tree: TreePlace | null;
 };
+
+export function sameRow(a: RowState, b: RowState): boolean {
+    return (Object.keys(b) as (keyof RowState)[]).every((name) => sameJson(a[name], b[name]));
+}
+
+// Whether a click or a key checks a row with Shift held, which selects every row up to it.
+export function isShiftEvent(event: Event | undefined): boolean {
+    return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
+}

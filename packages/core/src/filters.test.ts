@@ -28,6 +28,8 @@ import {
     unreadFilters,
     toList,
     type FilterOf,
+    hasFilterForm,
+    isWritten,
 } from './filters';
 import { isBuiltinFilterName } from './components';
 import type { MessageKey } from './i18n';
@@ -384,4 +386,15 @@ describe('createFilterLabels', () => {
         labels.setOptions(options({ author: ['linus'] }));
         expect(request).toHaveBeenCalledTimes(1);
     });
+});
+
+it('waits for the user to stop writing a rule or the field of a form', () => {
+    const plain = { component: 'QueryFilter', name: 'mine', label: 'Mine' } as Parameters<typeof hasFilterForm>[0];
+    const withForm = { ...plain, form: { components: [] } } as unknown as typeof plain;
+    expect([hasFilterForm(plain), hasFilterForm(withForm)]).toEqual([false, true]);
+    expect([plain, withForm, { ...plain, component: 'QueryBuilder' } as unknown as Filter].map(isWritten)).toEqual([
+        false,
+        true,
+        true,
+    ]);
 });

@@ -1,11 +1,11 @@
 import type { Column, ColumnSummaries, RecordGroup, Resource, ResourceRecord } from '@halogenhq/core';
-import { groupId, summarizers, type GroupedRows } from '@halogenhq/core/table';
+import { groupId, summarizers, type GroupedRows, type HeadingLevel } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { Fragment, use, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { SummariesContext } from '@/components/table/late-props';
-import { ListCardContext, type HeadingLevel } from '@/components/table/list-frame';
+import { ListCardContext } from '@/components/table/list-frame';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';

@@ -1,4 +1,4 @@
-import { removeStorage, SINGLE_KEYS, writeJson, type KeyBinding, readSingleKeys, availableKeys } from '@halogenhq/core';
+import { availableKeys, readSingleKeys, subscribeToSingleKeys, type KeyBinding } from '@halogenhq/core';
 import { shortcuts } from '@ui-sdk/vue/shortcuts';
 import {
     computed,
@@ -64,28 +64,17 @@ export function useRegisteredKeyBindings(): ComputedRef<KeyBinding[]> {
     return all;
 }
 
-// Each once, though two of a page's lists may declare the same action.
-export function pageKeyBindings(bindings: KeyBinding[]) {
-    const seen = new Set<string>();
-    return bindings.filter((binding) => !binding.isPanel && !seen.has(binding.id) && seen.add(binding.id));
-}
-
-// A user who speaks to the page or types by mistake turns the single-key shortcuts off (WCAG 2.1.4). It is a preference
-// of the browser's user, as the theme is, which a logout keeps.
 const singleKeys = ref(true);
 let followed = false;
 
-export function useSingleKeyShortcuts(): [Readonly<Ref<boolean>>, (enabled: boolean) => void] {
+// What the server drew until the first component that reads it mounts.
+export function useSingleKeyShortcuts(): Readonly<Ref<boolean>> {
     onMounted(() => {
         if (followed) return;
         followed = true;
-        singleKeys.value = readSingleKeys();
-        window.addEventListener('storage', () => (singleKeys.value = readSingleKeys()));
+        const read = () => void (singleKeys.value = readSingleKeys());
+        read();
+        subscribeToSingleKeys(read);
     });
-    const set = (enabled: boolean) => {
-        if (enabled) removeStorage(SINGLE_KEYS);
-        else writeJson(SINGLE_KEYS, 'off', 'text');
-        singleKeys.value = enabled;
-    };
-    return [readonly(singleKeys), set];
+    return readonly(singleKeys);
 }

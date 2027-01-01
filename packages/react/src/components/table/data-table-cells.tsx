@@ -1,11 +1,4 @@
-import {
-    type ActionGroup,
-    type Alignment,
-    type Column,
-    type ResourceRecord,
-    isPanelUrl,
-    sameJson,
-} from '@halogenhq/core';
+import { type ActionGroup, type Alignment, type Column, type ResourceRecord, isPanelUrl } from '@halogenhq/core';
 import type { SelectedRecords } from '@halogenhq/core/action-items';
 import {
     cellUrl,
@@ -18,6 +11,7 @@ import {
     type RowTarget,
     type Selection,
     type RowState,
+    isShiftEvent,
 } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
@@ -40,10 +34,6 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
     end: 'ms-auto -me-1',
 };
 export const RowContext = createContext<RowState | null>(null);
-
-export function sameRow(a: RowState, b: RowState) {
-    return (Object.keys(b) as (keyof RowState)[]).every((name) => sameJson(a[name], b[name]));
-}
 
 type ColumnAction = { label: string; run: (trigger: HTMLElement) => void };
 
@@ -276,10 +266,6 @@ export function SelectRowCheckbox() {
             )}
         </WithSnapshot>
     );
-}
-
-function isShiftEvent(event: Event | undefined) {
-    return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
 }
 
 // A cell grows to fit its content, so the content of a column of a fixed width, which includes the cell's padding, is cut

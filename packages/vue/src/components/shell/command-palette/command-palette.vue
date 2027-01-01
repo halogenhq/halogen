@@ -24,6 +24,7 @@ import {
     rememberedUrl,
     trim,
     type SavedViewLink,
+    pageKeyBindings,
 } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/vue3';
@@ -55,7 +56,7 @@ import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { useGlobalSearch } from '@/lib/use-global-search';
-import { pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
+import { useRegisteredKeyBindings } from '@/lib/use-key-bindings';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
 import { cn } from '@/lib/cn';
 import KeyHints from './key-hints.vue';

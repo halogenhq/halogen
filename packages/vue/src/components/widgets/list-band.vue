@@ -6,7 +6,7 @@ const ChartKey = lazyPart(() => import('@/components/widgets/chart/chart-key.vue
 </script>
 
 <script setup lang="ts">
-import { BAND_FOLDS_BELOW, type Chart, type Widget } from '@halogenhq/core';
+import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetProp } from '@halogenhq/core';
 import { usePage } from '@inertiajs/vue3';
 import { ChevronDownIcon } from '@lucide/vue';
 import { computed, inject, ref, useId, type ComponentPublicInstance } from 'vue';
@@ -16,7 +16,7 @@ import { COUNTS_PLACE } from '@/components/table/late-props';
 import { Card } from '@/components/ui/card';
 import WhenShown from '@/components/when-shown.vue';
 import BandChart from '@/components/widgets/band-chart.vue';
-import { Loading, Poll, useFold, widgetProp } from '@/components/widgets/widget';
+import { Loading, Poll, useFold } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
 import { useIsBelow } from '@/lib/use-breakpoint';
 

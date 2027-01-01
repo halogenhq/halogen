@@ -1,7 +1,6 @@
 export { default as DateInput } from './date-input.svelte';
 export { default as ZoneNote } from './zone-note.svelte';
 export {
-    calendarProps,
     describedByAll,
     INPUT_WIDTH,
     inputWidth,

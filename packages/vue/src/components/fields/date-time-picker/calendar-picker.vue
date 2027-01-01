@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DateTimePicker } from '@halogenhq/core';
+import { calendarProps } from '@halogenhq/core/date-time';
 import { CalendarIcon } from '@lucide/vue';
 import { DatePicker, DatePickerContent, DatePickerTrigger } from '@ui-sdk/vue/date-picker';
 import { InsideLabel } from '@/components/fields/field-label';
@@ -9,7 +10,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/i
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import DateInput from './date-input.vue';
-import { calendarProps, INPUT_WIDTH, inputWidth, POPUP } from './parts';
+import { INPUT_WIDTH, inputWidth, POPUP } from './parts';
 
 defineProps<{
     component: DateTimePicker;

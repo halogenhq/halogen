@@ -1,5 +1,5 @@
 import { fieldUrl, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
-import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
+import { nestOptions, optionAncestors, toKey, branchValues } from '@halogenhq/core/choices';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -82,7 +82,9 @@ export function TreeSelectField({
                                 aria-label={component.label}
                                 items={items}
                                 value={chosen}
-                                defaultExpanded={expanded ? branches(items) : optionAncestors(options.items, chosen)}
+                                defaultExpanded={
+                                    expanded ? branchValues(items) : optionAncestors(options.items, chosen)
+                                }
                                 expandOnPress={false}
                                 onValueChange={(next: string | null) => {
                                     onChange(next);
@@ -133,10 +135,6 @@ function Items({ items }: { items: TreeItemData[] }) {
             )}
         </TreeItem>
     ));
-}
-
-function branches(items: TreeItemData[]): string[] {
-    return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
 }
 
 function useTreeOptions(url: string) {

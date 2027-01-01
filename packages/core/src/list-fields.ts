@@ -4,8 +4,10 @@
 import { shownFields } from './components';
 import type { Alignment, BuilderBlock, Repeater, RepeaterColumn } from './contract.gen';
 import { valueText } from './field-text';
+import type { FormSnapshot } from './form-store';
 import type { FormValues } from './form-values';
 import type { Locale, Translator } from './i18n';
+import { isObject } from './json';
 import { isBlankText } from './whitespace';
 
 // By the list's options, its lock and whether it is full.
@@ -91,3 +93,28 @@ export type ListEdits<T> = {
     // `order` is a move's order of the items' keys.
     reorder: (order: string[]) => void;
 };
+
+export function itemsOf({ values }: Pick<FormSnapshot, 'values'>, name: string): unknown[] {
+    const value = values[name];
+    return Array.isArray(value) ? value : [];
+}
+
+// A builder's item names the type of its block.
+export function blockType(item: unknown): string {
+    return isObject(item) ? String(item.type ?? '') : '';
+}
+
+let lastKey = 0;
+
+export function newItemKey(): string {
+    lastKey += 1;
+    return `item-${lastKey}`;
+}
+
+export function insertAt<T>(list: T[], index: number, value: T): T[] {
+    return [...list.slice(0, index), value, ...list.slice(index)];
+}
+
+export function removeAt<T>(list: T[], index: number): T[] {
+    return list.filter((_, at) => at !== index);
+}

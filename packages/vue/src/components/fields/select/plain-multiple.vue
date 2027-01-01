@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import {
-    ChosenValue,
-    listData,
-    SelectOptions,
-    Trigger,
-    type ListEmits,
-    type ListProps,
-} from '@/components/fields/select-parts';
+import { listData } from '@halogenhq/core/choices';
+import { ChosenValue, SelectOptions, Trigger, type ListEmits, type ListProps } from '@/components/fields/select-parts';
 import { Select, SelectContent } from '@/components/ui/select';
 
 const { choice, value } = defineProps<ListProps>();

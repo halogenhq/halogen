@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { isCustomField, type CustomField } from '@halogenhq/core';
-import { inShownLocale, isTranslatable, onPage, shownLocales } from '@halogenhq/core/form-control';
+import { inShownLocale, isTranslatable, onPage, shownLocales, inGroup } from '@halogenhq/core/form-control';
 import { computed, provide } from 'vue';
 import { FORM_STORE } from '@/components/fields/form-actions';
-import { BuiltinField, HostField, inGroup, type BuiltinControl, type FormContext } from '@/components/form/form-field';
+import { BuiltinField, HostField, type BuiltinControl, type FormContext } from '@/components/form/form-field';
 import { useTranslator } from '@/lib/i18n';
 import { useFormField, useFormSelector } from '@/lib/use-form-store';
 import FieldBox from './field-box.vue';

@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { Chips, listData, Options, type ListProps } from '@/components/fields/select-parts';
+    import { listData } from '@halogenhq/core/choices';
+    import { Chips, Options, type ListProps } from '@/components/fields/select-parts';
     import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
     import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
 

@@ -6,6 +6,8 @@ import {
     type PanelUser,
     isPanelUrl,
     initials,
+    type Appearance,
+    updateAppearance,
 } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogInIcon, LogOutIcon } from 'lucide-react';
@@ -26,7 +28,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
-import { useAppearance, type Appearance } from '@/hooks/use-appearance';
+import { useAppearance } from '@/hooks/use-appearance';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { APPEARANCES, useUserMenu } from '@/hooks/use-user-menu';
 import { body } from '@/lib/body';
@@ -38,7 +40,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
     const panel = usePanel();
     const auth = useAuth();
     const { overPage } = useShellSidebar();
-    const { appearance, updateAppearance } = useAppearance();
+    const appearance = useAppearance();
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
     const { modal, run, chooseLocale, logOut } = useUserMenu();

@@ -1,10 +1,10 @@
 <script lang="ts">
+    import { hasSuffix, hasPrefix, type SelectChoice } from '@halogenhq/core/choices';
     import Icon from '@/components/icon.svelte';
     import { InputGroupText } from '@/components/ui/input-group';
-    import { hasPrefix, hasSuffix, type Choice } from './choice';
 
     // Inside the control's box, as a text input's are. They aren't part of the select's value.
-    let { choice, side }: { choice: Choice; side: 'prefix' | 'suffix' } = $props();
+    let { choice, side }: { choice: SelectChoice; side: 'prefix' | 'suffix' } = $props();
     const icon = $derived(side === 'prefix' ? choice.affixes?.prefixIcon : choice.affixes?.suffixIcon);
 </script>
 

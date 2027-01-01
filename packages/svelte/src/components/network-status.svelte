@@ -1,20 +1,13 @@
 <script module lang="ts">
     import type { PendingVisit } from '@inertiajs/core';
 
-    // As the visit's request names it, without the hash.
-    function requestUrl(url: URL | string): string {
-        const parsed = new URL(url, window.location.href);
-        parsed.hash = '';
-        return parsed.href;
-    }
-
     function isWrite({ method }: PendingVisit): boolean {
         return method !== 'get';
     }
 </script>
 
 <script lang="ts">
-    import { toastTranslator } from '@halogenhq/core';
+    import { toastTranslator, requestUrl } from '@halogenhq/core';
     import { HttpNetworkError } from '@inertiajs/core';
     import { router } from '@inertiajs/svelte';
     import WifiOffIcon from '@lucide/svelte/icons/wifi-off';

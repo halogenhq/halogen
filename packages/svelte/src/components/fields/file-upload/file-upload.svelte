@@ -15,11 +15,17 @@
     import { avatarClass, initials, type FieldProps, type FileDetails } from '@halogenhq/core';
     import { canShow, type FileItemValue } from '@halogenhq/core/files';
     import { filesOf, forgetUploaded, isWritableImage, uploadedFile, uploadToField } from '@halogenhq/core/image';
-    import { createUploadQueue, holdFileFocus, storedFileName, type PendingUpload } from '@halogenhq/core/upload';
+    import {
+        createUploadQueue,
+        holdFileFocus,
+        storedFileName,
+        type PendingUpload,
+        acceptedTypes,
+    } from '@halogenhq/core/upload';
     import UserIcon from '@lucide/svelte/icons/user';
     import type { ImageCrop } from '@ui-sdk/svelte/image-cropper';
     import { tick, untrack } from 'svelte';
-    import FileDropZone, { accepted } from '@/components/fields/file-drop-zone.svelte';
+    import FileDropZone from '@/components/fields/file-drop-zone.svelte';
     import { SortableInstructions } from '@/components/fields/sortable';
     import OpenedFile from '@/components/files/opened-file.svelte';
     import { useFileViewer } from '@/components/files/use-file-viewer.svelte';
@@ -194,7 +200,7 @@
             {id}
             label={component.label}
             multiple={!!component.multiple}
-            accept={accepted(component.acceptedFileTypes ?? [], !!component.image)}
+            accept={acceptedTypes(component.acceptedFileTypes ?? [], !!component.image)}
             {room}
             replacing={!component.multiple && values.length > 0}
             row={layout === 'avatar'}

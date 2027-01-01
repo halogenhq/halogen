@@ -18,7 +18,8 @@ import {
     isCustomFilter,
     shownFilters,
     type FilterLabels,
-    type FilterOf,
+    hasFilterForm,
+    isWritten,
 } from '@halogenhq/core/filters';
 import { gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
@@ -28,7 +29,6 @@ import { StatusBadge } from '@/components/patterns/status-badge';
 import { GridLayout } from '@/components/fields/grid';
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import type { FilterProps } from '@/components/filters/filter-select';
-import type { FormQueryFilter } from '@/components/filters/form-filter';
 import { QueryFilter } from '@/components/filters/query-filter';
 import { SelectFilter } from '@/components/filters/select-filter';
 import { TernaryFilter } from '@/components/filters/ternary-filter';
@@ -224,16 +224,6 @@ export function FiltersForm({
     );
 }
 
-// A live list waits for the user to stop writing a rule or a form's field.
-function isWritten(filter: Filter) {
-    if (!isBuiltinFilter(filter)) return false;
-    return filter.component === 'QueryBuilder' || (filter.component === 'QueryFilter' && hasForm(filter));
-}
-
-function hasForm(filter: FilterOf<'QueryFilter'>): filter is FormQueryFilter {
-    return filter.form !== undefined;
-}
-
 function FiltersSection({ section, children }: { section: FiltersFormSection; children: ReactNode }) {
     const heading = useId();
     const title = (
@@ -274,7 +264,7 @@ function FilterControl(props: Omit<FilterProps, 'labelId'>) {
     const { filter } = props;
     const control = filterControl({ ...props, labelId });
     if (!control) return null;
-    if (isBuiltinFilter(filter) && filter.component === 'QueryFilter' && !hasForm(filter))
+    if (isBuiltinFilter(filter) && filter.component === 'QueryFilter' && !hasFilterForm(filter))
         return <div className="flex flex-col justify-end">{control}</div>;
     return (
         <div className={cn('flex min-w-0 flex-col gap-1.5', filter.component === 'QueryBuilder' && 'col-span-full')}>
@@ -311,7 +301,7 @@ function filterControl(props: FilterProps & { labelId: string }) {
         case 'SelectFilter':
             return <SelectFilter {...props} filter={filter} />;
         case 'QueryFilter':
-            if (!hasForm(filter)) return <QueryFilter {...props} filter={filter} />;
+            if (!hasFilterForm(filter)) return <QueryFilter {...props} filter={filter} />;
             return (
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-full" />}>
                     <FormFilter {...props} filter={filter} />

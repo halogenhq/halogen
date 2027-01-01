@@ -42,6 +42,7 @@
         trim,
         type NavigationItem,
         type SavedViewLink,
+        pageKeyBindings,
     } from '@halogenhq/core';
     import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
     import { router, usePage } from '@inertiajs/svelte';
@@ -73,7 +74,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
     import { useGlobalSearch } from '@/lib/use-global-search.svelte';
-    import { pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings.svelte';
+    import { useRegisteredKeyBindings } from '@/lib/use-key-bindings.svelte';
     import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
     import KeyHints from './key-hints.svelte';
     import { useMenuCommands } from './menu-commands.svelte';
