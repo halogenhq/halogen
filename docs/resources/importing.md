@@ -81,25 +81,13 @@ A CSV file may separate its values with commas, semicolons, tabs or bars. If a q
 
 Halogen reads a CSV file as UTF-8, or as UTF-16 if it starts with a byte order mark. If the file is neither, Halogen reads it as Windows-1252, which Excel saves in Western Europe. If your files come from a program that uses another encoding, name it using :rust[`csv_encoding`]:go[`CSVEncoding`]:php[`csvEncoding`]:
 
-:::rust
-```rust
-action.csv_encoding("windows-1250")
-```
-:::
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/importing/encoding]{meta='title="src/admin/resources/customers.rs"'}
 
-:::go
-```go
-imports.New(columns...).CSVEncoding("windows-1250")
-```
-:::
+::include[../../go/examples/shop/docs/resources/exports/imports/update/columns.go#resources/importing/encoding]{meta='title="admin/customers.go"'}
 
-:::php
-```php
-Importer::make($columns)->csvEncoding('windows-1250')
-```
-:::
+::include[../../php/examples/shop/docs/app/Imports/Encoding/CustomerResource.php#resources/importing/encoding]{meta='title="app/Admin/CustomerResource.php"'}
 
-Use a name from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels), such as `windows-1258` for Vietnamese or `shift_jis` for Japanese. UTF-8 files still work, so one import can take both. If a file has a byte that the encoding doesn't know, Halogen refuses it.:php[ This needs PHP's `iconv` extension.]
+Use a name from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels), such as `windows-1250` for Polish, `windows-1258` for Vietnamese or `shift_jis` for Japanese. UTF-8 files still work, so one import can take both. If a file has a byte that the encoding doesn't know, Halogen refuses it.:php[ This needs PHP's `iconv` extension.]
 
 ### Reading Excel workbooks
 

@@ -68,3 +68,13 @@ func boundedImport(c *models.Customer) *imports.Importer {
 		FileDisk("imports")
 	//#endregion resources/importing/limits
 }
+
+func polishImport(c *models.Customer) *imports.Importer {
+	//#region resources/importing/encoding
+	return imports.New(
+		imports.NewColumn(&c.Name).RequiredMapping(),
+		imports.NewColumn(&c.Email).RequiredMapping(),
+	).
+		CSVEncoding("windows-1250")
+	//#endregion resources/importing/encoding
+}

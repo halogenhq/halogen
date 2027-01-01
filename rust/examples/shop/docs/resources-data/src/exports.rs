@@ -662,4 +662,19 @@ pub mod map_cells {
         }
         //#endregion resources/importing/limits
     }
+
+    pub mod encoding {
+        use super::*;
+
+        //#region resources/importing/encoding
+        fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
+            action
+                .columns([
+                    ImportColumn::new(Customer::name).required_mapping(),
+                    ImportColumn::new(Customer::email).required_mapping(),
+                ])
+                .csv_encoding("windows-1250")
+        }
+        //#endregion resources/importing/encoding
+    }
 }

@@ -121,7 +121,7 @@ it('declares what a panel can serve', function (string $sample) {
     Exports\Formats\ProductResource::class, Exports\Selected\ProductResource::class, Exports\Limits\ProductResource::class,
     Exports\Queued\ProductResource::class, Imports\ProductResource::class, Imports\CustomerResource::class,
     Imports\Categories\ProductResource::class, Imports\Fill\CustomerResource::class, Imports\Limits\CustomerResource::class,
-    Imports\Options\CustomerResource::class, Imports\Prices\ProductResource::class,
+    Imports\Options\CustomerResource::class, Imports\Prices\ProductResource::class, Imports\Encoding\CustomerResource::class,
 ]);
 
 it('builds the dialogs that the previews show', function (string $id, string $sample) {
