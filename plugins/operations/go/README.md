@@ -1,6 +1,6 @@
 # Halogen Operations for Laravel Go
 
-See the queues, failed jobs, batches, workflows and scheduled tasks of your application in your [Halogen](https://halogenhq.dev) panel.
+See the queues, failed jobs, finished jobs, batches, workflows and scheduled tasks of your application in your [Halogen](https://halogenhq.dev) panel, and start the tasks that you name from it.
 
 ## Install
 
@@ -28,7 +28,7 @@ halogen.NewPanel("admin", viewPanel).
 	Plugins(operations.New[models.User]())
 ```
 
-The plugin reads the tables that your application has already.
+Run `laravel migrate`. It creates `halogen_operations_runs`, where the plugin keeps the finished jobs and the runs of your tasks. The other pages read the tables that your application has already.
 
 ## The pages
 
@@ -36,9 +36,11 @@ The plugin reads the tables that your application has already.
 |---|---|
 | Queues | How many jobs wait, are delayed and are running on each queue, and when the oldest one was queued. It refreshes every 10 seconds |
 | Failed jobs | The jobs that failed for good. Open one to see its error. Retry or delete one, or a selection |
+| Finished jobs | The jobs that ended, with how long each took. [Turn it on](#finished-jobs) first |
 | Batches | Each batch's progress and failed jobs. Cancel a batch, or retry its failed jobs. A cancelled batch can't be retried |
 | Workflows | The newest 500 runs, with their steps. Retry or cancel one |
-| Schedule | Each scheduled task, with its last run, its next run and whether it's healthy. [Turn it on](#the-schedule-page) first |
+| Schedule | Each scheduled task, with its last run, its next run and whether it's healthy. Open one to see its newest runs. [Turn it on](#the-schedule-page) first |
+| Tasks | The work that you name, each with a button that starts it, its last run and who started it. Open one to see its newest runs. [Name a task](#tasks) first |
 
 The sidebar shows the number of failed jobs, and of scheduled tasks that failed or are late.
 
@@ -53,9 +55,70 @@ A job's payload and a workflow's input and output never show, since they may hol
 | Setter | What it does |
 |---|---|
 | `Queues(operations.Queue{Connection: "redis", Name: "mail"})` | Shows these queues too. Without it, the page shows only the default connection's own queue |
+| `FinishedJobs()` | Keeps the jobs that end, and adds the Finished jobs page |
+| `FinishedJobsRetention(30 * 24 * time.Hour)` | Keeps them for this long instead of a week |
+| `WithoutFinishedJobs("views.count")` | Leaves out the jobs with these names |
+| `Tasks(operations.NewTask(RebuildSearchIndex{}))` | Adds the Tasks page, with these tasks |
 | `ScheduleMonitor(configure)` | Adds the Schedule page |
 | `NavigationGroup("Administration")` | Puts the pages in this sidebar group instead of Operations |
 | `Cluster(cluster)` | Puts them in your cluster |
+
+## Finished jobs
+
+Laravel forgets a job once it succeeds. `FinishedJobs()` keeps one row for each job that ends on a worker, and for each action that a panel runs on the queue:
+
+```go
+operations.New[models.User]().
+	FinishedJobs().
+	FinishedJobsRetention(30 * 24 * time.Hour).
+	WithoutFinishedJobs("views.count")
+```
+
+- A row holds the job's name, queue, connection and attempts, how it ended and how long it took. For a panel's action, it also holds the key of the user who started it. It never holds the payload, the input, the output or the error.
+- Each job writes a row, so leave out the small jobs that run all day. Name each one as the page shows it: what its `JobName` returns, or its type with its package, such as `example.com/shop/jobs.CountView`.
+- [`halogen:prune`](https://halogenhq.dev/go/docs/0.x/production/queues-and-files) deletes the old rows. Schedule it.
+- If two panels have the plugin, they share the rows, and the shorter time applies.
+- Jobs on the `sync` connection aren't kept.
+
+## Tasks
+
+A task is work that your staff starts by hand, such as rebuilding a search index. Write it as a queued action on the plugin's `Task`:
+
+```go
+type RebuildSearchIndex struct{}
+
+func (RebuildSearchIndex) Definition(d *action.Definition[operations.Task, struct{}]) *action.Definition[operations.Task, struct{}] {
+	return d.Label("Rebuild the search index").
+		RequiresConfirmation().
+		ModalDescription("Takes a few minutes").
+		Queue("search").
+		WithoutOverlapping()
+}
+
+func (RebuildSearchIndex) Authorize(_ context.Context, user *models.User, _ *operations.Task) error {
+	return auth.Allow(user.IsAdmin())
+}
+
+func (RebuildSearchIndex) Handle(ctx context.Context, _ *operations.Task, _ *models.User, _ struct{}) (*action.Result, error) {
+	if err := search.Rebuild(ctx); err != nil {
+		return nil, err
+	}
+
+	return action.Success("The search index is rebuilt"), nil
+}
+```
+
+Then give it to the plugin:
+
+```go
+operations.New[models.User]().Tasks(operations.NewTask(RebuildSearchIndex{}))
+```
+
+- The action's `Authorize` says who starts the task. `CanManageOperations` has no say in it.
+- The page shows the runs of the panel and the tenant that the user has open.
+- A task's runs are kept for a year, with or without `FinishedJobs()`.
+- If the task only puts jobs on a queue, add it with `operations.NewTask(..).Queuing()`. Its runs then read "Queued" instead of "Succeeded".
+- A task must run on the queue, so the panel needs [database notifications](https://halogenhq.dev/go/docs/0.x/panels/notifications). The application doesn't start with a task that runs in the request.
 
 ## The Schedule page
 
@@ -70,7 +133,7 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 | Ability | Allows | Without roles |
 |---|---|---|
 | `OperationsPolicy::view_any` | Opening the pages | `CanViewOperations` |
-| `OperationsPolicy::view` | Opening a job, a batch or a run, with its error | `CanViewOperations` |
+| `OperationsPolicy::view` | Opening a job, a batch, a run or a task, with its errors | `CanViewOperations` |
 | `OperationsPolicy::delete` | Deleting failed jobs | `CanManageOperations` |
 | `RetryJob::authorize` | Retrying a failed job | `CanManageOperations` |
 | `RetryJobs::authorize` | Retrying a selection of them | `CanManageOperations` |
@@ -78,6 +141,8 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 | `CancelBatch::authorize` | Cancelling a batch | `CanManageOperations` |
 | `RetryRun::authorize` | Retrying a workflow run | `CanManageOperations` |
 | `CancelRun::authorize` | Cancelling a workflow run | `CanManageOperations` |
+
+Each of your tasks is in the list as its own ability, such as `RebuildSearchIndex::authorize`.
 
 `OperationsPolicy::create` and `OperationsPolicy::update` are in the list too, but nothing uses them.
 
