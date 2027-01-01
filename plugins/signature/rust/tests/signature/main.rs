@@ -275,12 +275,20 @@ impl halogen::ResourceHooks for DeliveryResource {
         ApiAccess::read().create().update()
     }
 
-    async fn after_save(delivery: &Delivery, _input: &(), _member: &Member) -> laravel::Result<()> {
-        if delivery.title == DOOMED {
-            laravel::abort!(409, "The save fails late.");
-        }
-        Ok(())
+    async fn after_create(delivery: &Delivery, _input: &(), _member: &Member) -> laravel::Result<()> {
+        fail_if_doomed(delivery)
     }
+
+    async fn after_save(delivery: &Delivery, _input: &(), _member: &Member) -> laravel::Result<()> {
+        fail_if_doomed(delivery)
+    }
+}
+
+fn fail_if_doomed(delivery: &Delivery) -> laravel::Result<()> {
+    if delivery.title == DOOMED {
+        laravel::abort!(409, "The save fails late.");
+    }
+    Ok(())
 }
 
 #[halogen::resource(model = Parcel, policy = ParcelPolicy, user = Member, soft_deletes = Parcel::deleted_at)]

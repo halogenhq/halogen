@@ -176,12 +176,15 @@ func deliveries() *halogen.Resource[delivery, user] {
 		}).
 		RecordActions(action.NewRecordAction(handOver{}), action.NewReplicateAction(), action.NewDeleteAction()).
 		API(func(*delivery) *api.Access { return api.NewReadAccess().Create().Update() }).
-		AfterSave(func(_ context.Context, d *delivery) error {
-			if d.Title == doomed {
-				return web.Errorf(http.StatusConflict, "The save fails late.")
-			}
-			return nil
-		})
+		AfterCreate(failIfDoomed).
+		AfterSave(failIfDoomed)
+}
+
+func failIfDoomed(_ context.Context, d *delivery) error {
+	if d.Title == doomed {
+		return web.Errorf(http.StatusConflict, "The save fails late.")
+	}
+	return nil
 }
 
 func parcels() *halogen.Resource[parcel, user] {
