@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/console"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
@@ -128,7 +129,7 @@ func options(panels ...laravel.Package) laravel.Options {
 func newApp(t *testing.T, plugin *redirects.Plugin[user]) *laraveltest.Client {
 	t.Helper()
 
-	return laraveltest.New(t, options(panel(plugin)),
+	return laraveltest.New(t, options(panel(plugin), console.New[user]()),
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
 		laraveltest.RefreshDatabase,
 	)
