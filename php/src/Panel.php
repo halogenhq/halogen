@@ -1048,7 +1048,7 @@ final class Panel
         return $this;
     }
 
-    /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
+    /** The disk of the panel's own files: the uploads that wait for a save, the exports, the rows that an import couldn't write and the files that actions make. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
         $this->plugins->hostSets(__FUNCTION__);

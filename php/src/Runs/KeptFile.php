@@ -13,8 +13,11 @@ use Halogen\Transfers\Origin;
  */
 final readonly class KeptFile
 {
-    /** @param string $file Its name on the disk, whose ULID says when the run made it. */
-    public function __construct(public Origin $origin, public string $file, public string $name, public bool $isOpenable) {}
+    /**
+     * @param  string  $file  Its name on the disk, whose ULID says when the run made it.
+     * @param  string|null  $record  The key of the resource's record that the run was on.
+     */
+    public function __construct(public Origin $origin, public string $file, public string $name, public bool $isOpenable, public ?string $record = null) {}
 
     public function id(): string
     {

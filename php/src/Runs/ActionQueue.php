@@ -258,7 +258,7 @@ final readonly class ActionQueue
     }
 
     /** @return array<string, mixed>|null */
-    private function fileOf(ActionRun $run, BoundAction $action, ?ActionResult $result): ?array
+    private function fileOf(ActionRun $run, BoundAction $action, ?ActionResult $result, ?string $record = null): ?array
     {
         if ($result?->download === null) {
             return null;
@@ -267,7 +267,7 @@ final readonly class ActionQueue
             throw new LogicException("[{$action->name}] answered with a download: call downloads() in its definition.");
         }
         $files = $this->app->make(ActionFiles::class);
-        $offer = $files->offer($files->keep($run->origin, $action, $result->download));
+        $offer = $files->offer($files->keep($run->origin, $action, $result->download, $record));
 
         /** @var array<string, mixed>|null */
         return $offer === null ? null : json_decode(json_encode($offer->toSchema(), JSON_THROW_ON_ERROR), true);
@@ -300,7 +300,7 @@ final readonly class ActionQueue
             // What a refused input says of the record is for whoever may run the action.
             $this->app->make(ResourceAccess::class)->authorizeAction($resource, $action, $record);
             $result = $runner->onRecord($resource, $action, $record, $form->withoutPassword($resource, $action, $input), $versions[$key] ?? null);
-            $file = $this->fileOf($run, $action, $result);
+            $file = $this->fileOf($run, $action, $result, $run->origin->relation === null ? $key : null);
             $outcome->succeed($key, null);
             $kept->finish($outcome, $result?->notification?->toArray(), $file);
         } catch (Throwable $failure) {
