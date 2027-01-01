@@ -177,7 +177,7 @@ Full-text search looks for words and puts the best matches first, until the user
 
 ::include[../../php/examples/shop/docs/tables/searching.php#tables/search/10]{meta='title="app/Admin/ProductResource.php"'}
 
-The default language is `english`, and only PostgreSQL uses it.
+The default language is `english`, and only PostgreSQL uses it. It compares the roots of words, and "plan" is the root of "planning". A search for "planning" therefore finds "planet" too, and the unfinished "plannin" finds neither. To compare words as your team types them, set the language to `simple`, here and in the index below.
 
 Next, create one index over all the text columns you search.:rust[ Leave out any that use `without_search_folding`:]:go[ Leave out any that use `WithoutSearchFolding`:]:php[ Leave out any that use `withoutSearchFolding`. On PostgreSQL, none of them may be `null`:]
 
