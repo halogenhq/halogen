@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Webhooks\Tests;
 
 use Halogen\HalogenServiceProvider;
+use Halogen\Network\Dns;
 use Halogen\Testing\InteractsWithPanels;
 use Halogen\Webhooks\AssertsWebhooks;
 use Halogen\Webhooks\Endpoint;
@@ -57,6 +58,14 @@ abstract class TestCase extends Testbench
     /** @param Application $app */
     protected function defineEnvironment($app): void
     {
+        // The plugin looks a partner's host up before it calls it, and a fake answers the call alone.
+        $app->instance(Dns::class, new class extends Dns
+        {
+            public function addresses(string $host): array
+            {
+                return ['93.184.215.14'];
+            }
+        });
         $config = $app->make('config');
         $config->set('queue.default', 'sync');
         $config->set('database.connections.testing.foreign_key_constraints', true);

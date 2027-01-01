@@ -10,6 +10,7 @@ use App\Events\PostWithdrawn;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Subscriber;
+use Halogen\Network\Dns;
 use Halogen\Webhooks\Endpoint;
 use Halogen\Webhooks\SendEvent;
 use Illuminate\Http\Client\Request;
@@ -26,6 +27,14 @@ use function Pest\Laravel\postJson;
 
 it('tells the partners of a title of the post that an editor publishes', function () {
     Http::fake(['*' => Http::response(status: 200)]);
+    // A partner's host is looked up before it is called, which no fake answers.
+    app()->instance(Dns::class, new class extends Dns
+    {
+        public function addresses(string $host): array
+        {
+            return ['93.184.215.14'];
+        }
+    });
     Endpoint::query()->update(['is_active' => false]);
     foreach (['forge' => 'https://digest.example/hooks', 'anvil' => 'https://solder.example/hooks'] as $slug => $url) {
         $title = Publication::query()->where('slug', $slug)->sole();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use Halogen\Files\Uploads;
+use Halogen\Network\Dns;
 use Halogen\Testing\InteractsWithPanels;
 use Halogen\Webhooks\AssertsWebhooks;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -45,6 +46,14 @@ abstract class TestCase extends BaseTestCase
         $app = parent::createApplication();
         // The readiness route keeps its result in files, which outlive a test.
         $app->make(Repository::class)->set('cache.stores.file.driver', 'array');
+        // A post that comes out calls the seed's partner, whose host no test looks up.
+        $app->instance(Dns::class, new class extends Dns
+        {
+            public function addresses(string $host): array
+            {
+                return [];
+            }
+        });
 
         return $app;
     }
