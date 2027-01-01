@@ -358,7 +358,9 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 Err(error) if error.status().is_server_error() && error.downcast_ref::<InvalidInput>().is_none() => {
                     Err(error)
                 }
-                Err(error) => Ok(ImportOutcome::Failed(import::reason(&panel, &error))),
+                Err(error) => Ok(ImportOutcome::Failed(import::row_reason(
+                    &panel, importer, &row, &error,
+                ))),
             }
         })
         .await

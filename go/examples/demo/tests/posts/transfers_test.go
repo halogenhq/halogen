@@ -16,6 +16,8 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 	"go.laravel.com/workflowtest"
 
 	"halogenhq.dev/halogen"
@@ -172,6 +174,23 @@ func TestARowThatTheDatabaseOrTheApplicationRefusesFailsAlone(t *testing.T) {
 		t.Errorf("the failed rows are %q, want %q", rows, want)
 	}
 	client.AssertReported(closed)
+}
+
+func TestTheReasonOfAFailedRowLeavesOutASensitiveValue(t *testing.T) {
+	client := tests.New(t, sheetTags(func(string) error {
+		var invalid validation.Errors
+		invalid.Add("handle", "Another site has wasm.")
+
+		return &web.InputError{Fields: invalid}
+	}))
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	tests.Forge(t, ctx)
+
+	outcome, err := halogentest.ImportRow(t, ctx, "sheets", "forge", "tags", editor, [][2]string{{"Name", "Wasm"}, {"Handle", "wasm"}}, nil)
+	if want := halogentest.ImportOutcomeFailed("Another site has •••."); err != nil || outcome != want {
+		t.Errorf("the row came to %v, %v, want %v", outcome, err, want)
+	}
 }
 
 func TestARowThatMeetsADeadlockIsWrittenOnAnotherTry(t *testing.T) {

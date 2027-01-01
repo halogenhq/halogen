@@ -235,7 +235,7 @@ A row that fails doesn't stop the others. The notification offers a CSV of the f
 
 If your database refuses a row or a hook fails on it, the file only says that something went wrong with it. The error goes to your log.
 
-That file repeats the cells of the row. If a column holds private data, leave it out using :rust[`sensitive`]:go[`Sensitive`]:php[`sensitive`], as the first example does for the phone number. If the import requires that column, your team adds it to the file again.
+That file repeats the cells of the row, and a reason may quote one. If a column holds private data, leave it out of both using :rust[`sensitive`]:go[`Sensitive`]:php[`sensitive`], as the first example does for the phone number. If the import requires that column, your team adds it to the file again.
 
 :::rust
 If the worker stops halfway, the notification offers **Try again**. A second attempt skips the rows that are already written, so none is written twice. If your team cancels an import, those rows stay.

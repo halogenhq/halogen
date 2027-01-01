@@ -419,7 +419,7 @@ func isTransient(ctx context.Context, err error) bool {
 	}
 }
 
-func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
+func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (imported bool, reason string, err error) {
 	importer, err := r.importerOf(ctx, run)
 	if err != nil {
 		return false, "", err
@@ -429,6 +429,11 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		return false, "", err
 	}
 	zone := i18n.Timezone(ctx)
+	defer func() {
+		if reason != "" {
+			reason = bind.Conceal(reason, sensitiveTexts(importer, run, fields, cells, zone))
+		}
+	}()
 	input := map[string]jsontext.Value{}
 	// A translatable field's locales gather into its map, which the form's write takes as an edit's: the locales
 	// that the file leaves out keep their values.
@@ -510,7 +515,6 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	// create it once.
 	identity := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%v", run.Origin.Panel, run.Origin.TenantKey, run.Origin.Resource, run.Origin.Record, run.Origin.Relation, resolve, value))
 	var held, written bool
-	var reason string
 	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
 		held = true
 		reading, span := newTrace(r, "import").span(ctx, "query")
@@ -536,6 +540,17 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	}
 
 	return written, reason, locked
+}
+
+func sensitiveTexts(importer *bind.Importer, run *queuedImport, fields map[string]schema.Component, cells []string, zone *time.Location) []string {
+	var texts []string
+	for _, column := range importer.Columns {
+		if at, ok := run.Positions[column.Name]; ok && at < len(cells) && column.Sensitive {
+			texts = append(texts, column.Spellings(cells[at], fields[column.Name], zone)...)
+		}
+	}
+
+	return texts
 }
 
 const importRowLock = time.Minute

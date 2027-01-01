@@ -41,6 +41,25 @@ final readonly class FieldCell
         };
     }
 
+    /**
+     * The text as a message may quote it: as it is, as the field reads it, and as the amount, the day or the number that it is.
+     *
+     * @return list<string>
+     */
+    public function spellings(string $text): array
+    {
+        try {
+            $read = $this->read($text);
+        } catch (RefusedRow) {
+            $read = $text;
+        }
+        $field = $this->field;
+        $amount = $field instanceof TextInput && $field->minorUnits === true && is_string($field->currency) ? Codes::amount($read, $field->currency) : null;
+        $days = preg_filter('/^(\d{4}-\d\d-\d\d).*$/sD', '$1', [$text, $read]);
+
+        return [$text, $read, ...($amount === null ? [] : [$amount]), ...array_values($days), ...(is_numeric($text) ? [(string) (float) $text] : [])];
+    }
+
     // The rule of a boolean takes no words.
     public static function boolean(string $text): bool|string
     {
