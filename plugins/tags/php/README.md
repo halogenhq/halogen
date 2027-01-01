@@ -53,6 +53,8 @@ use Spatie\Tags\Tag;
 Gate::policy(Tag::class, TagPolicy::class);
 ```
 
+The policy needs `viewAny`, `create`, `update` and `delete`. Whoever may `update` a tag may rename it. Add `reorder` to let users drag the tags into another order.
+
 Without the policy, nobody can open the page.
 
 ## Use tags in a resource
