@@ -780,7 +780,7 @@ it('lists what keeps an action from its place or from a run', function () {
                     TextInput::make($input->token)->unique()->confirmed(),
                     TextInput::make($input->fee)->visibleFor('viewFee'),
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
-                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()),
+                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()->withoutDatabaseTransactions()),
                 Desk\Publish::using(fn (Definition $action): Definition => $action->name('recall')->undoable()->queued()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
                 Desk\Publish::using(fn (Definition $action): Definition => $action->name('Publish now')),
@@ -795,7 +795,7 @@ it('lists what keeps an action from its place or from a run', function () {
         public function indexHeaderActions(): array
         {
             return [
-                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()),
+                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()->withoutDatabaseTransactions()),
                 UrlAction::make('Mine')->url('/mine')->visibleFor('update'),
                 UrlAction::make('Theirs')->url('/theirs')->visibleFor('nope'),
             ];
@@ -815,6 +815,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one. Drop its record, or ask for another ability.',
         "table() recordActions: [export] can't be atomic(): it runs once.",
+        'table() recordActions: [export] is atomic(), so it runs in a transaction: remove its withoutDatabaseTransactions().',
         "table() recordActions: [recall] runs on the queue, after the request: it can't take an upload, change its row at once or be undoable().",
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
         'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
@@ -828,6 +829,7 @@ it('lists what keeps an action from its place or from a run', function () {
         "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",
         'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
         'indexHeaderActions(): [sync-feed] has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().',
+        'indexHeaderActions(): [sync-feed] runs in no transaction already: remove its withoutDatabaseTransactions().',
         'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
         'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one. Drop its record, or ask for another ability.',
         'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks. Add the method.',

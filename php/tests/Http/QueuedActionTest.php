@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Definition;
 use Halogen\Action\ExportBulkAction;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Eloquent\Columns;
@@ -27,6 +28,7 @@ use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\Pack;
 use Halogen\Tests\Fixtures\Depot\PackTogether;
 use Halogen\Tests\Fixtures\Depot\StockDashboard;
+use Halogen\Tests\Fixtures\Depot\Weigh;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\MigratedTables;
 use Illuminate\Database\Schema\Blueprint;
@@ -255,6 +257,21 @@ it('runs an action of one record', function (string $note, array $told, bool $is
     ['fail', ['status' => 'danger', 'title' => 'The scale is off.'], false],
     ['break', ['status' => 'danger', 'title' => 'Weigh didn\'t finish'], false],
 ]);
+
+it('keeps what an action wrote before it failed, where it runs outside a transaction', function () {
+    $order = new Columns(Order::class);
+    $outside = fn (Definition $action): Definition => $action->withoutDatabaseTransactions();
+    OrderResource::$table = fn (): Table => Table::make([TextColumn::make($order->reference)])->toolbarActions([Pack::using($outside)])->recordActions([Weigh::using($outside)]);
+    [$publication, $editor] = depot();
+    $keys = orders($publication, 4);
+    packing($keys, 'break');
+    work();
+    expect(told($editor))->toMatchArray(['title' => 'Pack: done for 2, skipped 2', 'body' => 'F-2 failed: The box is broken. F-3 failed.'])->and(sentOrders())->toBe(4);
+
+    send("/depot/forge/orders/{$keys[0]}/actions/weigh", ['note' => 'fail']);
+    work();
+    expect(Order::query()->find($keys[0])?->note)->toBe('fail');
+});
 
 it('refuses a record that changed, went away or left the user meanwhile', function (Closure $change, string $title) {
     [$publication, $editor] = depot();
