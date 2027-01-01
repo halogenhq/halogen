@@ -53,6 +53,9 @@
 /plugins/media-library/php/lang/** linguist-generated
 /plugins/media-library/rust/lang/** linguist-generated
 /plugins/permissions/go/lang/** linguist-generated
+/plugins/signature/go/lang/** linguist-generated
+/plugins/signature/php/lang/** linguist-generated
+/plugins/signature/rust/lang/** linguist-generated
 /plugins/tags/go/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated
