@@ -141,7 +141,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <Documents as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [],
-                "configSection": "none",
+                "configSection": "set",
             },
             {
                 "id": "tags",
@@ -157,7 +157,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <MediaLibraryPlugin as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "media-library-panel/media-library.js", "renderer": null }],
-                "configSection": "none",
+                "configSection": "set",
             },
             {
                 "id": "email-texts",
@@ -189,7 +189,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <Signatures as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "signature-panel/signature.js", "renderer": null }],
-                "configSection": "none",
+                "configSection": "set",
             },
             {
                 "id": "settings",
