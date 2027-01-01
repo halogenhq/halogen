@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "*" },
                 "json": {
                     "title": "WebAssembly beyond the browser",
                     "starts_at": "2027-03-04T11:00:00Z",
@@ -23,13 +24,14 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "record": { "capacity": 70, "version": { "$capture": "version" }, "$etc": true }, "$etc": true }
+                "props": { "record": { "capacity": 70, "$version": { "$capture": "version" }, "$etc": true }, "$etc": true }
             }
         },
         {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "{version}" },
                 "json": {
                     "title": "WebAssembly beyond the browser",
                     "starts_at": "2027-03-04T11:00:00Z",
@@ -45,12 +47,12 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "{version}" },
                 "json": {
                     "title": "WebAssembly beyond the browser",
                     "starts_at": "2027-03-04T11:00:00Z",
                     "ends_at": "2027-03-04T14:00:00Z",
-                    "capacity": 75,
-                    "version": "{version}"
+                    "capacity": 75
                 },
                 "from": "/admin/forge/meetups/6/edit",
                 "inertia": true
