@@ -102,7 +102,7 @@ fn names_in_text(text: &str) -> Vec<String> {
 
 fn names_in_body(body: &str) -> laravel::Result<Vec<String>> {
     let names = Mutex::new(Vec::new());
-    rich_content::render(body)
+    let _ = rich_content::render(body)
         .merge_tags_with(|name: String| note(&names, name))
         .to_html_sync()?;
     Ok(names.into_inner().unwrap_or_else(PoisonError::into_inner))
