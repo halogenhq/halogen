@@ -10,11 +10,11 @@ use App\Enums\IssueStatus;
 use App\Enums\Role;
 use App\Enums\SubscriberStatus;
 use App\Jobs\SendIssueEmail;
+use App\Mail\ConfirmSubscription;
 use App\Mail\MessageToReaders;
 use App\Models\Issue;
 use App\Models\Subscriber;
 use App\Models\User;
-use App\Notifications\ConfirmSubscription;
 use App\Notifications\IssueEmail;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Mail;
@@ -56,11 +56,11 @@ it('queues each run on its worker', function () {
 });
 
 it('reminds the readers of the title who never confirmed', function () {
-    Notification::fake();
+    Mail::fake();
     $moderator = actAs(Role::Moderator);
     $pending = Subscriber::query()->whereBelongsTo(magazine())->where('status', SubscriberStatus::Pending)->count();
     postJson('/admin/forge/subscribers/actions/remind-pending-readers')->assertRedirect();
-    Notification::assertSentTimes(ConfirmSubscription::class, $pending);
+    Mail::assertQueuedTimes(ConfirmSubscription::class, $pending);
     expect($pending)->toBeGreaterThan(1)->and($moderator->exists)->toBeTrue();
 });
 

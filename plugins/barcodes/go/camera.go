@@ -35,7 +35,7 @@ func cameraLabelsIn(ctx context.Context) *cameraLabels {
 	return &cameraLabels{
 		Use:     lang.Get(ctx, "Use the camera"),
 		Hint:    lang.Get(ctx, "Hold the code in front of the camera."),
-		Light:   lang.Get(ctx, "Light"),
+		Light:   lang.Get(ctx, "Flashlight"),
 		Stop:    lang.Get(ctx, "Stop the camera"),
 		Refused: lang.Get(ctx, "The browser lets this page use no camera. Allow it in the page's settings, or type the code."),
 		Missing: lang.Get(ctx, "This device has no camera. Type the code."),

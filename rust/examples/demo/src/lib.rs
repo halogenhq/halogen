@@ -5,6 +5,7 @@ pub mod events;
 pub mod http;
 pub mod invitations;
 pub mod jobs;
+pub mod mail;
 pub mod models;
 pub mod policies;
 mod renderer;

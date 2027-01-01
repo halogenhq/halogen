@@ -4,6 +4,7 @@ pub mod auth;
 pub mod backup;
 pub mod blocks;
 pub mod dashboard;
+pub mod emails;
 pub mod health;
 pub mod navigation;
 pub mod operations;
@@ -325,6 +326,8 @@ pub fn panel() -> Panel<User> {
         // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events
         // desk.
         .plugin_with(photos::plugin())
+        // The email that confirms a reader's address, which the community team words for each title at the Audience desk.
+        .plugin_with(emails::emails())
         // The venues on OpenStreetMap, where organisers pin them.
         .plugin::<Maps>()
         // The QR code on a meetup's page.

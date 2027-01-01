@@ -234,7 +234,7 @@ export {
     subscribeToPanelUpdate,
 } from './panel-update';
 export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
-export { managerProp, showsTable, widgetProp } from './page-props';
+export { managerProp, showsTable, widgetNames, widgetProp } from './page-props';
 export {
     type Appearance,
     getAppearance,

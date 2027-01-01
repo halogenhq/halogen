@@ -3,17 +3,17 @@ package audience
 import (
 	"context"
 	"errors"
+	"html"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -22,9 +22,12 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
+
+var confirmationLink = regexp.MustCompile(`href="([^"]*/subscriptions/[^"]*)"`)
 
 func TestAReaderAddedByTheTeamIsLowercasedAndAskedToConfirm(t *testing.T) {
 	client := tests.New(t)
@@ -58,18 +61,20 @@ func TestAReaderAddedByTheTeamIsLowercasedAndAskedToConfirm(t *testing.T) {
 		AssertFlash("toasts.1.actions.0.url", "http://example.com/admin/forge/subscribers/"+strconv.FormatInt(mai.ID, 10))
 
 	// The link in the email confirms the address, and no other link does.
-	sent := emails.Queued[mail.Message]()
+	sent := emails.Queued[admin.ConfirmSubscription]()
 	if len(sent) != 1 || !sent[0].HasTo("mai.pham@example.com") || sent[0].Subject != "Confirm your subscription to The Forge" {
 		t.Fatalf("the team's reader got %d emails", len(sent))
 	}
-	_, link, _ := strings.Cut(sent[0].Text, "at this address:\n\n")
-	link, _, _ = strings.Cut(link, "\n")
+	link := confirmationLink.FindStringSubmatch(sent[0].HTML)
+	if link == nil {
+		t.Fatalf("the email holds no link:\n%s", sent[0].HTML)
+	}
 	website := client.NewBrowser()
 	website.Get("/subscriptions/" + strconv.FormatInt(mai.ID, 10) + "/confirm").AssertForbidden()
 	if status := client.Find[models.Subscriber](mai.ID).Status; status != models.SubscriberStatusPending {
 		t.Errorf("an unsigned link made the reader %s", status)
 	}
-	website.Get(link).AssertOK()
+	website.Get(html.UnescapeString(link[1])).AssertOK()
 	if confirmed := client.Find[models.Subscriber](mai.ID); confirmed.Status != models.SubscriberStatusSubscribed || confirmed.ConfirmedAt == nil {
 		t.Errorf("the reader who confirmed is %s, since %v", confirmed.Status, confirmed.ConfirmedAt)
 	}
@@ -111,7 +116,7 @@ func TestTheTeamAddsAReaderWithoutTheConfirmationEmail(t *testing.T) {
 	}
 	reader("binh@example.com", map[string]any{"send_confirmation": true, "status": models.SubscriberStatusSubscribed})
 	emails.AssertNothingSent()
-	emails.AssertQueuedTimes[mail.Message](0)
+	emails.AssertQueuedTimes[admin.ConfirmSubscription](0)
 
 	// The record holds nothing of it, so neither of its other pages shows it.
 	page := list + "/" + strconv.FormatInt(an.ID, 10)

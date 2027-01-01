@@ -15,7 +15,6 @@ use Halogen\Tests\ArchiveTestCase;
 use Halogen\Tests\Fixtures\Archive\Binder;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Archive\Scan;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Session;
@@ -196,7 +195,7 @@ it("guards the files of a list's items by the policy of the record that lists th
 it('lists the files that a call loads for the record, for whoever may view it', function (string $role, int $links) {
     $path = kept('scans', 'a', 'pdf');
     $paper = paper(['secret' => true]);
-    $entry = FileEntry::loaded('documents', fn (Collection $papers): array => $papers->mapWithKeys(fn (Paper $paper): array => [$paper->id => [new EntryFile($path, 'Ledger 1.pdf'), new EntryFile($path)]])->all())->disk('local');
+    $entry = FileEntry::loaded('documents', fn (): array => [$paper->id => [new EntryFile($path, 'Ledger 1.pdf'), new EntryFile($path)]])->disk('local');
     expect($entry->problems())->toBe([])
         ->and(implode($entry->fileNames((new Columns(Paper::class))->scan_names)->problems()))->toContain('leave out fileNames()');
     $resource = new /** @extends Halogen\Resource<Model> */ class extends Resource

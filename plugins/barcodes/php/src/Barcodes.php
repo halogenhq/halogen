@@ -39,7 +39,7 @@ final class Barcodes implements Plugin
     /**
      * @internal What the search of a code reads: each column, with the resource that opens its records.
      *
-     * @var list<array{Column<Model, mixed>, class-string<\Halogen\Resource<Model>>}>
+     * @var list<array{Column<Model, mixed>, class-string<\Halogen\Resource<*>>}>
      */
     public private(set) array $lookups = [];
 
@@ -133,7 +133,7 @@ final class Barcodes implements Plugin
         return $this->hasCamera ? [
             'use' => __('Use the camera'),
             'hint' => __('Hold the code in front of the camera.'),
-            'light' => __('Light'),
+            'light' => __('Flashlight'),
             'stop' => __('Stop the camera'),
             'refused' => __("The browser lets this page use no camera. Allow it in the page's settings, or type the code."),
             'missing' => __('This device has no camera. Type the code.'),

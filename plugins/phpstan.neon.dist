@@ -5,6 +5,8 @@ parameters:
         - backup/php/tests
         - barcodes/php/src
         - barcodes/php/tests
+        - email-texts/php/src
+        - email-texts/php/tests
         - feature-flags/php/src
         - feature-flags/php/tests
         - health/php/src

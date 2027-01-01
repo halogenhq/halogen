@@ -3,10 +3,12 @@ import type { DateTimePicker } from '@halogenhq/core';
 import { calendarProps } from '@halogenhq/core/date-time';
 import { CalendarIcon } from '@lucide/vue';
 import { DatePicker, DatePickerContent, DatePickerTrigger } from '@ui-sdk/vue/date-picker';
+import { useTemplateRef, type ComponentPublicInstance } from 'vue';
 import { InsideLabel } from '@/components/fields/field-label';
 import Icon from '@/components/icon.vue';
 import CalendarMonths from '@/components/patterns/calendar-months.vue';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
+import { elementOf } from '@/lib/element-of';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import DateInput from './date-input.vue';
@@ -26,6 +28,7 @@ defineProps<{
 const emit = defineEmits<{ change: [date: string | null]; blur: [] }>();
 const t = useTranslator();
 const locale = useFormattingLocale();
+const group = useTemplateRef<ComponentPublicInstance>('group');
 </script>
 
 <template>
@@ -38,7 +41,7 @@ const locale = useFormattingLocale();
         :read-only="component.readOnly ?? undefined"
         @value-change="(next: unknown) => emit('change', typeof next === 'string' ? next : null)"
     >
-        <InputGroup :class="INPUT_WIDTH" :style="inputWidth(component)">
+        <InputGroup ref="group" :class="INPUT_WIDTH" :style="inputWidth(component)">
             <InsideLabel v-if="labelInside" :id="id" :label="label" />
             <DateInput
                 :id="id"
@@ -62,6 +65,6 @@ const locale = useFormattingLocale();
                 </DatePickerTrigger>
             </InputGroupAddon>
         </InputGroup>
-        <DatePickerContent :class="POPUP"><CalendarMonths /></DatePickerContent>
+        <DatePickerContent :anchor="elementOf(group) ?? undefined" :class="POPUP"><CalendarMonths /></DatePickerContent>
     </DatePicker>
 </template>

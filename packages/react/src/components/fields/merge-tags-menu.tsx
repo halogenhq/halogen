@@ -1,6 +1,6 @@
 import { typeMergeTag, type MergeTag } from '@halogenhq/core';
 import { BracesIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,7 +15,7 @@ import { useTranslator } from '@/lib/i18n';
 // without a tag, the menu gives it to its button.
 export function MergeTagsMenu({ inputId, tags }: { inputId: string; tags: MergeTag[] }) {
     const t = useTranslator();
-    const button = useRef<HTMLButtonElement>(null);
+    const [button, setButton] = useState<HTMLButtonElement | null>(null);
     const inserted = useRef<HTMLInputElement>(null);
     const insert = (tag: MergeTag) => {
         const input = document.getElementById(inputId) as HTMLInputElement;
@@ -25,15 +25,16 @@ export function MergeTagsMenu({ inputId, tags }: { inputId: string; tags: MergeT
     return (
         <DropdownMenu onOpenChange={(open) => open && (inserted.current = null)}>
             <DropdownMenuTrigger
-                ref={button}
+                ref={setButton}
                 render={<InputGroupButton size="icon-xs" aria-label={t('forms.fields.editor.merge_tags')} />}
             >
                 <BracesIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent
+                anchor={button?.closest<HTMLElement>('[data-slot=input-group]')}
                 align="end"
                 className="w-auto min-w-48"
-                finalFocus={() => inserted.current ?? button.current}
+                finalFocus={() => inserted.current ?? button}
             >
                 <DropdownMenuGroup>
                     {tags.map((tag) => (

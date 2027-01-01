@@ -164,7 +164,7 @@ final readonly class MediaTexts
     /**
      * Keeps the images with an alternative text, among them the decorative ones, or those that lack one in any language.
      *
-     * @param  Builder<Media>  $media
+     * @param  Builder<covariant Model>  $media
      */
     public function narrow(Builder $media, bool $isDescribed): void
     {

@@ -76,6 +76,9 @@
         "plugins/barcodes/ui": {
             "ignoreDependencies": ["tailwindcss"]
         },
+        "plugins/email-texts/ui": {
+            "ignoreDependencies": ["tailwindcss"]
+        },
         "plugins/maps/ui": {
             "ignoreDependencies": ["tailwindcss"]
         },

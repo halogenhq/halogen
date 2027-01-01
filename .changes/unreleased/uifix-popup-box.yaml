@@ -1,0 +1,3 @@
+kind: Fixed
+body: A date's calendar lines up with the whole field, also where the field holds its own label.
+time: 2027-01-01T22:45:00+07:00
