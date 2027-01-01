@@ -15,6 +15,8 @@ Some lists have an order that only your team can decide, such as the categories 
 
 The table gets a **Reorder records** button. It adds a handle to each row, which your team can drag or move with the keyboard. The menu of each row has **Move up** and **Move down**, for everyone who can't drag. Halogen saves the order after each move and numbers the positions from 1.
 
+A record that your team creates, copies or imports comes last in the list. To give it another place, set the position in your :rust[`mutate_before_create`]:go[`MutateBeforeCreate`]:php[`mutateBeforeCreate`] [hook](../resources/lifecycle-hooks.md).
+
 ## Preparing the table
 
 Moving one category changes the position of others, so the user needs to see the whole list. A reorderable table shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page) and sorts them by the position. You may make it a [client-side table](custom-data.md#client-side) too.

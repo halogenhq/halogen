@@ -37,10 +37,12 @@ use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Tree;
+use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use LogicException;
@@ -67,19 +69,21 @@ final readonly class RecordWriter
         private ActivityRecorder $log,
         private RelatedItems $items,
         private RelatedFields $related,
+        private CurrentTenant $current,
     ) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  array<string, mixed>  $attributes
+     * @param  Closure(): array<string, mixed>  $validate  Checks the form and answers what it takes.
      * @param  ?Form  $form  The form that took them, where it isn't the resource's own.
      * @param  (Closure(Model, array<string, mixed>): Model)|null  $write  The button's own write, in place of the resource's.
      * @param  (Closure(Model): void)|null  $beside  Writes what else a copy takes of its source.
      */
-    public function create(Resource $resource, array $attributes, ?Form $form = null, ?Closure $write = null, ?Closure $beside = null): Model
+    public function create(Resource $resource, Closure $validate, ?Form $form = null, ?Closure $write = null, ?Closure $beside = null): Model
     {
+        $attributes = $validate();
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
-        [$record, $linked] = StoredRecord::connection($resource, $record)->transaction(function () use ($resource, $record, $attributes, $form, $write, $beside): array {
+        [$record, $linked] = $this->attempt($resource, $record, $validate, function () use ($resource, $record, $attributes, $form, $write, $beside): array {
             $this->hold($resource);
             if ($resource instanceof ManagedResource) {
                 $this->access->authorizeSave($resource, null);
@@ -92,6 +96,7 @@ final readonly class RecordWriter
             $columns = Translations::current()->write($record, [...$resource->resolveForm()->fields, ...$form->fields ?? []], $columns);
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
+            $this->seat($resource, $record, $columns);
             $resource->beforeCreate($record);
             $inputs = $this->inputs($resource, $attributes);
             $record = $write === null ? $resource->createRecord($record, $inputs) : $write($record, $inputs);
@@ -170,7 +175,7 @@ final readonly class RecordWriter
 
         return new CopiedRecord($this->create(
             $resource,
-            [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)],
+            fn (): array => [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)],
             beside: fn (Model $copy) => $this->related->replicate($resource, $source, $copy, $related),
         ), array_values(array_unique($left)));
     }
@@ -190,7 +195,7 @@ final readonly class RecordWriter
     public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false, ?SaveButton $button = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
+        $saved = $this->attempt($resource, $found, fn (): array => $this->form->validate($cell?->values($sent) ?? $sent, $resource, $found, imported: $imported, isWhole: $isWhole, button: $button), function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
@@ -214,6 +219,11 @@ final readonly class RecordWriter
             $stored = $record->getRawOriginal();
             $record->forceFill([...Translations::current()->write($record, $resource->resolveForm()->fields, $columns), ...$keys]);
             $cell?->check($record, $seen);
+            $parent = $resource->resolveTable()->nesting()?->parent;
+            // The tree's own move says where the record goes.
+            if ($cell === null && $parent !== null && $record->isDirty($parent)) {
+                $this->seat($resource, $record, $columns);
+            }
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);
             try {
@@ -299,7 +309,7 @@ final readonly class RecordWriter
     /** @param \Halogen\Resource<Model> $resource */
     public function restore(Resource $resource, Model $found, ?string $batch = null): Model
     {
-        [$record, $changes] = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $batch): array {
+        [$record, $changes] = $this->attempt($resource, $found, null, function () use ($resource, $found, $batch): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeRemoval($resource, 'restore', $record);
@@ -315,6 +325,74 @@ final readonly class RecordWriter
         Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
+    }
+
+    /**
+     * Runs a write in a transaction, and says what the database refused of it.
+     *
+     * @template TResult
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  (Closure(): array<string, mixed>)|null  $validate  Checks the form again once the write has rolled back. Its rules name the field of a value that another record took since they ran.
+     * @param  Closure(): TResult  $write
+     * @return TResult
+     */
+    private function attempt(Resource $resource, Model $record, ?Closure $validate, Closure $write): mixed
+    {
+        try {
+            return StoredRecord::connection($resource, $record)->transaction($write);
+        } catch (QueryException $refused) {
+            $message = match (true) {
+                // The values may be of another tenant's record, which the user knows nothing of.
+                $refused instanceof UniqueConstraintViolationException => $this->current->get() === null ? 'resources.taken' : 'resources.refused',
+                // SQLSTATE's codes of a text past its column's length and a number past its range.
+                in_array((string) $refused->getCode(), ['22001', '22003'], true) => 'resources.too_long',
+                // MariaDB's error for a row newer than the transaction's snapshot, be it one with the same value or the record itself.
+                ($refused->errorInfo[1] ?? null) === 1020 => null,
+                default => throw $refused,
+            };
+            $validate === null || $validate();
+
+            throw $message === null ? $refused : new ConflictHttpException(Catalog::current()->message($message), $refused);
+        }
+    }
+
+    /**
+     * Puts a record that joins the list whose order the user sets last, or last under its parent in a tree, unless the save
+     * says where.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $columns  What the save writes.
+     */
+    private function seat(Resource $resource, Model $record, array $columns): void
+    {
+        $table = $resource->resolveTable();
+        $position = $table->position?->name();
+        if ($position === null || isset($columns[$position])) {
+            return;
+        }
+        $query = $resource->scopedQuery();
+        $column = $query->qualifyColumn($position);
+        $parent = $table->nesting()?->parent;
+        if ($parent !== null) {
+            $query->where($query->qualifyColumn($parent), $record->getAttribute($parent));
+        }
+        if ($table->defaultSort[0]->direction !== SortDirection::Descending) {
+            $record->setAttribute($position, self::whole($query->max($column)) + 1);
+
+            return;
+        }
+        // The last of a list that counts down has the lowest number, and none goes below 1.
+        $lowest = self::whole($query->min($column) ?? 2);
+        if ($lowest < 2) {
+            $query->toBase()->increment($column, 2 - $lowest);
+        }
+        $record->setAttribute($position, max($lowest, 2) - 1);
+    }
+
+    private static function whole(mixed $position): int
+    {
+        return is_numeric($position) ? (int) $position : 0;
     }
 
     /**

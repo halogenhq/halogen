@@ -246,6 +246,16 @@ final class RichEditor extends Field implements HoldsFiles
         return is_string($html) && ContentHtml::isBlank($html) ? null : $html;
     }
 
+    /**
+     * What the record holds, for content that came back as the form showed it: a save cleans only what somebody changed.
+     *
+     * @internal
+     */
+    public function kept(mixed $sent, mixed $stored): mixed
+    {
+        return $this->clean($stored) === $sent ? $stored : $sent;
+    }
+
     /** @internal */
     public function hydrate(mixed $value, Model $record): mixed
     {

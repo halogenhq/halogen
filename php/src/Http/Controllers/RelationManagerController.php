@@ -59,7 +59,7 @@ final readonly class RelationManagerController
     public function store(Request $request, RecordSave $save): RedirectResponse
     {
         $create = ActionGroup::within($this->resource->indexHeaderActions(), CreateAction::class)[0] ?? null;
-        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record, button: $save->button), write: $create?->write);
+        $record = $this->writer->create($this->resource, fn (): array => $this->form->validate($request->all(), $this->resource, $save->record, button: $save->button), write: $create?->write);
         $this->resource->createdNotification($record, self::notification('resources.created'))?->send();
 
         return $this->back();

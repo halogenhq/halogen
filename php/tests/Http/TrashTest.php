@@ -21,6 +21,7 @@ use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
@@ -31,6 +32,7 @@ use function Pest\Laravel\delete;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
 use function Pest\Laravel\travel;
 
 uses(AcademyTestCase::class);
@@ -329,3 +331,13 @@ it('gives a test the buttons of a toast', function () {
     post($courses->callAction(DeleteAction::class, $course)->toastActionUrl('restore'))->assertRedirect();
     expect($course->refresh()->trashed())->toBeFalse();
 });
+
+it('leaves a record in the trash where an index refuses its restore', function () {
+    DB::statement('create unique index courses_live_title on courses (title) where deleted_at is null');
+    $forge = academy('chief');
+    $gone = trashed($forge);
+    course($forge);
+
+    postJson("/academy/forge/courses/{$gone->id}/actions/restore")->assertConflict()->assertJsonPath('message', "These values can't be saved");
+    expect($gone->refresh()->trashed())->toBeTrue();
+})->skip(fn (): bool => in_array(DB::getDriverName(), ['mysql', 'mariadb'], true), 'MySQL has no index over a part of the rows.');

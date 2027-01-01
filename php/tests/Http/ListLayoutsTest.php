@@ -226,3 +226,18 @@ it('names what a layout or a cell can not write', function () {
         'the board writes [position] through the form\'s field of that column, which the form needs on the edit page.',
     ]);
 });
+
+it('puts a created record last in the list whose order the user sets', function (SortDirection $direction, array $before, array $after) {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSort($repair->position, $direction)->reorderable($repair->position));
+    foreach ($before as $title => $position) {
+        repair(['title' => $title, 'position' => $position]);
+    }
+
+    postJson('/workshop/repairs', ['title' => 'Lamp', 'stage' => 'waiting'])->assertRedirect();
+    expect(Repair::query()->orderBy('position', $direction === SortDirection::Descending ? 'desc' : 'asc')->pluck('position', 'title')->all())->toBe($after);
+})->with([
+    'up' => [SortDirection::Ascending, ['Kettle' => 1, 'Radio' => 4], ['Kettle' => 1, 'Radio' => 4, 'Lamp' => 5]],
+    'down' => [SortDirection::Descending, ['Kettle' => 7, 'Radio' => 4], ['Kettle' => 7, 'Radio' => 4, 'Lamp' => 3]],
+    'down to the first' => [SortDirection::Descending, ['Kettle' => 2, 'Radio' => 1], ['Kettle' => 3, 'Radio' => 2, 'Lamp' => 1]],
+    'into an empty list' => [SortDirection::Ascending, [], ['Lamp' => 1]],
+]);

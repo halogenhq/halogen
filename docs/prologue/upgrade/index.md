@@ -22,7 +22,8 @@ Upgrade one minor release at a time, and test your application after each one.
 :::php
 | You have | Follow |
 |---|---|
-| 0.9 | [Upgrade to 0.10](0-10.md) |
+| 0.10 | [Upgrade to 0.11](0-11.md) |
+| 0.9 | [Upgrade to 0.10](0-10.md), and then each guide after it |
 | 0.8 | [Upgrade to 0.9](0-9.md), and then each guide after it |
 | 0.7 | [Upgrade to 0.8](0-8.md), and then each guide after it |
 
@@ -32,7 +33,8 @@ No guide leads to 0.7, because it is the first release. If you used `dev-main` b
 :::rust
 | You have | Follow |
 |---|---|
-| 0.9 | [Upgrade to 0.10](0-10.md) |
+| 0.10 | [Upgrade to 0.11](0-11.md) |
+| 0.9 | [Upgrade to 0.10](0-10.md), and then each guide after it |
 | 0.8 | [Upgrade to 0.9](0-9.md), and then each guide after it |
 | 0.7 | [Upgrade to 0.8](0-8.md), and then each guide after it |
 | 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |
@@ -44,7 +46,8 @@ If you use a commit between two releases, you only need the changes that came af
 :::go
 | You have | Follow |
 |---|---|
-| 0.9 | [Upgrade to 0.10](0-10.md) |
+| 0.10 | [Upgrade to 0.11](0-11.md) |
+| 0.9 | [Upgrade to 0.10](0-10.md), and then each guide after it |
 | 0.8 | [Upgrade to 0.9](0-9.md), and then each guide after it |
 | 0.7 | [Upgrade to 0.8](0-8.md), and then each guide after it |
 | 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |

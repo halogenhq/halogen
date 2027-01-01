@@ -448,8 +448,9 @@ func (r *SheetReader) Key(record any, column string) (string, error) {
 	return rawText(key, ""), err
 }
 
-// Cells returns the cells of record: a number that its column writes as it is
-// stays a number, and any other cell is its text.
+// Cells returns the cells of record: a number that its column writes as a
+// number, such as one of its decimals, stays one, and any other cell is its
+// text.
 func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, error) {
 	cells := make([]ExportCell, len(r.columns))
 	for i := range r.columns {
@@ -466,7 +467,13 @@ func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, erro
 			currency = column.currency(record)
 		}
 		text := column.cellText(ctx, value, r.zone, currency)
-		cells[i] = ExportCell{Text: text, IsNumber: value.Kind() == '0' && text == string(value)}
+		if value.Kind() == 'n' && column.text != nil {
+			value = column.text.Default
+		}
+		// A decimal's JSON is a string.
+		isAmount := value.Kind() == '0' || value.Kind() == '"' && column.text != nil && column.text.Numeric != nil
+		number := jsontext.Value(text)
+		cells[i] = ExportCell{Text: text, IsNumber: isAmount && number.Kind() == '0' && number.IsValid()}
 	}
 
 	return cells, nil
@@ -511,7 +518,7 @@ func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separa
 		for i, item := range items {
 			texts[i] = c.item(item, zone, separator, currency)
 		}
-		return strings.Join(texts, separator)
+		return joinList(texts, separator)
 	}
 
 	return c.item(value, zone, separator, currency)
@@ -599,7 +606,7 @@ func rawText(value jsontext.Value, separator string) string {
 		for i, item := range items {
 			texts[i] = rawText(item, separator)
 		}
-		return strings.Join(texts, separator)
+		return joinList(texts, separator)
 	case '{':
 		compact := jsontext.Value(bytes.Clone(value))
 		if compact.Compact() == nil {

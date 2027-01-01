@@ -77,12 +77,13 @@ func TestTheFirstSheetReadsAsRowsOfText(t *testing.T) {
 		}
 		set(t, file, sheet, "B4", 2.5)
 		set(t, file, sheet, "D4", true)
+		set(t, file, sheet, "E4", 59.970000000000006)
 	})
 	got, err := Reader{}.ReadWorkbook(data, uncapped(math.MaxInt64))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := [][]string{{"Email", "", "Signed up"}, {"ann@example.com", "42", "2026-12-07"}, {"", "2.5", "", "true"}}
+	want := [][]string{{"Email", "", "Signed up"}, {"ann@example.com", "42", "2026-12-07"}, {"", "2.5", "", "true", "59.97"}}
 	if !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("rows = %q, want %q", got, want)
 	}

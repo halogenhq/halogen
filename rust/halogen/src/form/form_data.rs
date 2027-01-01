@@ -22,7 +22,8 @@ use crate::{HasRelation, ModelColumn};
 /// }
 /// ```
 ///
-/// Only the form's columns are written, so a value set for a column without a field goes nowhere.
+/// Only the form's columns are written, with the one that the list is reordered by. A value set for another column goes
+/// nowhere.
 #[derive(PartialEq)]
 pub struct FormData<M> {
     values: Map<String, Value>,

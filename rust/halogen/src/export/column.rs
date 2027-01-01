@@ -14,6 +14,7 @@ use crate::action::Input;
 use crate::dialog_options::{FromOptions, Options, OptionsForm, Setting};
 use crate::form::translatable;
 use crate::i18n::Label;
+use crate::list_cell;
 use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, BuiltinColumn, ContentLocale};
@@ -552,6 +553,7 @@ impl Sheet {
                 name: column.key().into_owned(),
                 label: column.label.clone(),
                 is_protected: column.is_protected,
+                is_numeric: matches!(&column.table, Format::Text(text) if text.numeric.is_some()),
             })
             .collect()
     }
@@ -573,11 +575,10 @@ impl SheetColumn {
             Some(format) => match (format(value), value) {
                 (Some(text), _) => text,
                 (None, Value::Array(items)) => {
-                    let items: Vec<String> = items
+                    let items = items
                         .iter()
-                        .map(|item| format(item).unwrap_or_else(|| raw(item, separator)))
-                        .collect();
-                    items.join(separator)
+                        .map(|item| format(item).unwrap_or_else(|| raw(item, separator)));
+                    list_cell::join(items, separator)
                 }
                 (None, value) => raw(value, separator),
             },
@@ -652,11 +653,10 @@ impl Format {
         match value {
             Value::Null => String::new(),
             Value::Array(items) => {
-                let items: Vec<String> = items
+                let items = items
                     .iter()
-                    .map(|item| Self::item(column, item, zone, separator, currency))
-                    .collect();
-                items.join(separator)
+                    .map(|item| Self::item(column, item, zone, separator, currency));
+                list_cell::join(items, separator)
             }
             value => Self::item(column, value, zone, separator, currency),
         }
@@ -716,11 +716,7 @@ fn raw(value: &Value, separator: &str) -> String {
     match value {
         Value::Null => String::new(),
         Value::String(text) => text.clone(),
-        Value::Array(items) => items
-            .iter()
-            .map(|item| raw(item, separator))
-            .collect::<Vec<_>>()
-            .join(separator),
+        Value::Array(items) => list_cell::join(items.iter().map(|item| raw(item, separator)), separator),
         value => value.to_string(),
     }
 }

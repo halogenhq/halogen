@@ -1,0 +1,3 @@
+kind: Fixed
+body: In PHP, a queued export whose first job runs again writes each record once, also when the list changed in between.
+time: 2027-01-01T07:16:00.000000+07:00

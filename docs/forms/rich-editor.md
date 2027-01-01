@@ -13,7 +13,7 @@ A rich editor lets your team format text as they would in a word processor. You 
 
 ::include[../../php/examples/shop/docs/app/Forms/RichEditor/ProductResource.php#forms/rich-editor/1]{meta='title="app/Admin/ProductResource.php"'}
 
-The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
+The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. Content that nobody changed stays as it is stored. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
 
 You may store a JSON document instead of HTML. :rust[Give the column the type `serde_json::Value`, or an `Option` of one.]:go[Give the field the type `db.JSON[map[string]any]`, or a pointer to one.]:php[Cast the column to `array` in your model.] The document has the format of TipTap, the library that the editor is built on.
 

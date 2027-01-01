@@ -119,7 +119,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
         return Form::make([
             Select::relationship($comment->post->title)->label(__('Post'))->searchable()->tableSelect()->required(),
             TextInput::make($comment->author_name)->required()->maxLength(255),
-            TextInput::make($comment->author_email)->email()->required(),
+            TextInput::make($comment->author_email)->email()->required()->maxLength(255),
             MarkdownEditor::make($comment->body)
                 ->required()
                 ->maxLength(10_000)

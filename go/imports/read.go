@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"math"
 
+	"golang.org/x/text/encoding"
+
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -26,7 +28,7 @@ type WorkbookReader interface {
 // An Excel workbook is a ZIP archive, so the file's bytes rather than its name tell it from a CSV file.
 var workbookSignature = []byte("PK\x03\x04")
 
-func read(data []byte, headerOffset int, limits bind.ImportLimits, maxBytes int64, workbooks bind.WorkbookReader) ([][]string, error) {
+func read(data []byte, legacy encoding.Encoding, headerOffset int, limits bind.ImportLimits, maxBytes int64, workbooks bind.WorkbookReader) ([][]string, error) {
 	if int64(len(data)) > maxBytes {
 		return nil, &bind.ImportRefusal{Reason: "too_large"}
 	}
@@ -34,7 +36,7 @@ func read(data []byte, headerOffset int, limits bind.ImportLimits, maxBytes int6
 	var err error
 	switch {
 	case !bytes.HasPrefix(data, workbookSignature):
-		rows, err = readCSV(data, headerOffset, limits)
+		rows, err = readCSV(data, legacy, headerOffset, limits)
 	case workbooks == nil:
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	default:

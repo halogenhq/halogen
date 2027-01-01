@@ -27,6 +27,7 @@ import (
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csvfile"
@@ -85,6 +86,8 @@ type queuedImport struct {
 
 	// The import as the options change it, once a chunk has read them.
 	with *bind.Importer
+	// The form's fields, whose options have their labels in the reader's language.
+	fields map[string]schema.Component
 }
 
 func (r *resource) importerOf(ctx context.Context, run *queuedImport) (*bind.Importer, error) {
@@ -99,6 +102,18 @@ func (r *resource) importerOf(ctx context.Context, run *queuedImport) (*bind.Imp
 	run.with = with.InLocales(locales.Available)
 
 	return run.with, nil
+}
+
+func (r *resource) importFields(ctx context.Context, run *queuedImport) (map[string]schema.Component, error) {
+	if run.fields == nil {
+		form, err := bind.Adjust(ctx, r.resolved.adjustments, r.resolved.declared.Form)
+		if err != nil {
+			return nil, err
+		}
+		run.fields = bind.FormFields(form.Components)
+	}
+
+	return run.fields, nil
 }
 
 // The import with its translatable columns in the content locales of ctx.
@@ -183,9 +198,9 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	positions, missing := r.importsIn(req).Map(req, rows[0], body.Mapping)
-	if len(missing) > 0 {
-		return web.Fail(unmapped(req, p, missing))
+	positions, unmapped := r.importsIn(req).Map(req, rows[0], body.Mapping)
+	if len(unmapped) > 0 {
+		return web.Fail(refuseMapping(req, p, unmapped))
 	}
 	slug := r.labels.Slug
 	run := queuedImport{
@@ -223,10 +238,14 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	return web.Back()
 }
 
-func unmapped(ctx context.Context, p *panel, missing []bind.ImportColumn) error {
+func refuseMapping(ctx context.Context, p *panel, unmapped []bind.Unmapped) error {
 	var invalid validation.Errors
-	for _, column := range missing {
-		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Message(ctx)}))
+	for _, column := range unmapped {
+		message := p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Message(ctx)})
+		if column.Repeated != "" {
+			message = p.trans(ctx, "imports.mapping.repeated", map[string]string{"header": column.Repeated})
+		}
+		invalid.Add("mapping."+column.Name, message)
 	}
 
 	return &web.InputError{Fields: invalid}
@@ -262,9 +281,9 @@ func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, 
 	if err := r.authorizeImport(ctx); err != nil {
 		return false, "", err
 	}
-	positions, missing := r.importsIn(ctx).Map(ctx, headers, mapping)
-	if len(missing) > 0 {
-		return false, "", unmapped(ctx, p, missing)
+	positions, unmapped := r.importsIn(ctx).Map(ctx, headers, mapping)
+	if len(unmapped) > 0 {
+		return false, "", refuseMapping(ctx, p, unmapped)
 	}
 	var sent string
 	if options != nil {
@@ -405,6 +424,11 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	if err != nil {
 		return false, "", err
 	}
+	fields, err := r.importFields(ctx, run)
+	if err != nil {
+		return false, "", err
+	}
+	zone := i18n.Timezone(ctx)
 	input := map[string]jsontext.Value{}
 	// A translatable field's locales gather into its map, which the form's write takes as an edit's: the locales
 	// that the file leaves out keep their values.
@@ -433,7 +457,13 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			input[column.Name] = encoded
 			continue
 		}
-		value, writes := column.Value(cells[at])
+		value, writes, err := column.Value(cells[at], fields[column.Name], zone)
+		if refused, ok := errors.AsType[*bind.CellRefusal](err); ok {
+			return false, p.trans(ctx, refused.Key, map[string]string{"column": run.Header[at], "value": refused.Value, "currency": refused.Currency}), nil
+		}
+		if err != nil {
+			return false, "", err
+		}
 		if !writes {
 			continue
 		}
@@ -444,18 +474,14 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			translations[column.Field][column.Locale.Code] = value
 			continue
 		}
-		if column.Related != nil && value.Kind() == '"' {
-			key, matched, err := r.relatedKey(ctx, column, value)
-			if several, ok := errors.AsType[*severalMatch](err); ok {
-				return false, p.trans(ctx, "imports.row.several_match", map[string]string{"column": run.Header[at], "value": several.title}), nil
+		if column.Related != nil && value.Kind() != 'n' {
+			value, err = r.relatedKeys(ctx, column, value)
+			if unmatched, ok := errors.AsType[*titleError](err); ok {
+				return false, p.trans(ctx, unmatched.key, map[string]string{"column": run.Header[at], "value": unmatched.title}), nil
 			}
 			if err != nil {
 				return false, "", err
 			}
-			if !matched {
-				return false, p.trans(ctx, "imports.row.no_match", map[string]string{"column": run.Header[at], "value": cells[at]}), nil
-			}
-			value = key
 		}
 		input[column.Name] = value
 	}
@@ -616,17 +642,49 @@ func holdsNothing(value any) bool {
 	return !held.IsValid() || held.Kind() == reflect.Pointer && held.IsNil() || held.Kind() == reflect.String && held.Len() == 0
 }
 
-type severalMatch struct{ title string }
+// Not one related record has the title. key is the message that says so.
+type titleError struct{ key, title string }
 
-func (e *severalMatch) Error() string {
-	return fmt.Sprintf("halogen: several related records have the title %q", e.title)
+func (e *titleError) Error() string {
+	return fmt.Sprintf("halogen: %s for the title %q", e.key, e.title)
 }
 
-func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
-	var title string
-	if err := json.Unmarshal(value, &title); err != nil {
-		return nil, false, err
+// relatedKeys returns the key of the record whose title value holds, or those of several titles.
+func (r *resource) relatedKeys(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, error) {
+	if !column.Related.Several {
+		var title string
+		if err := json.Unmarshal(value, &title); err != nil {
+			return nil, err
+		}
+		key, err := r.relatedKey(ctx, column, title)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(key)
 	}
+	var titles []string
+	if err := json.Unmarshal(value, &titles); err != nil {
+		return nil, err
+	}
+	// The form refuses more than its field takes, before a query looks for each.
+	if field, _ := r.input(column.Name, schema.OperationCreate); field.Link != nil && len(titles) > field.Link.MaxItems {
+		return value, nil
+	}
+	keys := make([]string, 0, len(titles))
+	for _, title := range titles {
+		key, err := r.relatedKey(ctx, column, title)
+		if err != nil {
+			return nil, err
+		}
+		if text := fmt.Sprint(key); !slices.Contains(keys, text) {
+			keys = append(keys, text)
+		}
+	}
+
+	return json.Marshal(keys)
+}
+
+func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, title string) (any, error) {
 	titles := []string{title}
 	if column.Fallback != nil {
 		titles = append(titles, *column.Fallback)
@@ -636,31 +694,30 @@ func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, val
 	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		scoped, _ = panel.resourceOf(related.Model)
 	}
-	for _, title := range titles {
+	for _, named := range titles {
 		var keys []any
 		var err error
 		if scoped != nil {
-			keys, err = scoped.keysByTitle(ctx, related.Title, related.Key, title)
+			keys, err = scoped.keysByTitle(ctx, related.Title, related.Key, named)
 		} else {
-			keys, err = db.Table(related.Table).Where(related.Title, "=", title).Limit(2).Pluck[any](ctx, related.Key)
+			keys, err = db.Table(related.Table).Where(related.Title, "=", named).Limit(2).Pluck[any](ctx, related.Key)
 		}
 		if err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		if len(keys) > 1 {
-			return nil, false, &severalMatch{title: title}
+			return nil, &titleError{key: "imports.row.several_match", title: named}
 		}
 		if len(keys) > 0 {
 			key := keys[0]
 			if text, ok := key.([]byte); ok {
 				key = string(text)
 			}
-			encoded, err := json.Marshal(key)
-			return encoded, err == nil, err
+			return key, nil
 		}
 	}
 
-	return nil, false, nil
+	return nil, &titleError{key: "imports.row.no_match", title: title}
 }
 
 func (r *resource) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {

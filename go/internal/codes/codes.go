@@ -64,6 +64,27 @@ func MinorUnits(currency string) int {
 	return 2
 }
 
+var plainAmount = regexp.MustCompile(`^(-?)(\d+)(?:\.(\d+))?$`)
+
+// InMinorUnits returns amount, a plain number such as 19.99, in the minor
+// unit of currency, such as 1999, or false for what is no exact amount of it.
+func InMinorUnits(amount, currency string) (string, bool) {
+	parts := plainAmount.FindStringSubmatch(amount)
+	if parts == nil {
+		return "", false
+	}
+	places, decimals := MinorUnits(currency), strings.TrimRight(parts[3], "0")
+	if len(decimals) > places {
+		return "", false
+	}
+	value := strings.TrimLeft(parts[2]+decimals+strings.Repeat("0", places-len(decimals)), "0")
+	if value == "" {
+		return "0", true
+	}
+
+	return parts[1] + value, true
+}
+
 // Amount returns value, a number in the minor unit of currency, as the amount
 // with its currency, such as "19.99 USD" for 1999, or false for what isn't a
 // plain number.

@@ -90,6 +90,10 @@ The command also reports a column that may be `null` when its field in your mode
 The command also reports a field that may be left empty while its column refuses `null`. Make the field required or the column nullable.
 :::
 
+### Text lengths
+
+The command reports a text field without a limit whose column has one. If the column holds 255 characters, give the field the same [limit](../forms/validation.md#limiting-the-length), so that the form refuses a longer text.
+
 ### Indexes
 
 A [unique](../forms/validation.md) field needs a unique index, because two people may save the same value at once. Add one on its column alone. In a list that belongs to a tenant, a unique index on the tenant's column and the field's together is fine too.

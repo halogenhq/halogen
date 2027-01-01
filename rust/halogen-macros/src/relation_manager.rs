@@ -630,20 +630,17 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let linkable_fn = has_links.then(|| {
         quote! {
             impl Bound<'_> {
-                /// The records of the related resource's scope for `user` that the header's `action`, its
-                /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
-                /// yet, unless the action allows duplicates, as its `scope` or `query_with` narrows them.
+                /// The records of the related resource's scope for `user` that the header's
+                /// `AttachAction` or `AssociateAction` may link: those that the owner isn't related to
+                /// yet, as `options` narrows them.
                 fn linkable_records(
                     &self,
                     user: &#user,
-                    action: &::halogen::relation_manager::HeaderAction,
                     options: &::halogen::macro_support::RecordOptions,
                 ) -> ::laravel::Result<::halogen::ModelQuery> {
                     let records = ::halogen::ModelQuery::new(ResourceModel::query());
                     let records = in_reach(user, self.typed.current_scope(), records);
-                    let related = (!action.allows_duplicates()).then(|| {
-                        ::halogen::ModelQuery::new(related_query(&self.typed.owner))
-                    });
+                    let related = ::halogen::ModelQuery::new(related_query(&self.typed.owner));
                     let engine = self.resource.engine(::core::option::Option::Some(user));
                     ::halogen::macro_support::linkable(&*engine, records, related, options)
                 }
@@ -788,7 +785,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::halogen::relation_manager::ManagerAction::Attach => {
                     allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                     #attach_call(scope.owner, &record #join_values).await.map_err(|error| {
-                        if !entry.allows_duplicates() && ::halogen::macro_support::lost_race(&error) {
+                        if ::halogen::macro_support::lost_race(&error) {
                             invalid()
                         } else {
                             error
@@ -982,7 +979,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 let options = entry.record_options(#title, ::core::option::Option::None);
                 type Key = <ResourceModel as ::laravel::model::Model>::Key;
                 let linkable = |key: Key| -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-                    let records = self.linkable_records(user, entry, &options)?.downcast::<ResourceModel>();
+                    let records = self.linkable_records(user, &options)?.downcast::<ResourceModel>();
                     ::core::result::Result::Ok(records.filter(model_facts().key_column().eq(key)))
                 };
                 let invalid_record = ::halogen::macro_support::invalid_record().await;
@@ -1047,7 +1044,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, search);
-                let records = self.linkable_records(user, entry, &options)?;
+                let records = self.linkable_records(user, &options)?;
                 ::halogen::macro_support::link_options(
                     self.resource.engine(::core::option::Option::Some(user)),
                     records,
@@ -1073,7 +1070,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, ::core::option::Option::None);
-                let records = self.linkable_records(user, entry, &options)?;
+                let records = self.linkable_records(user, &options)?;
                 ::core::result::Result::Ok(::halogen::macro_support::Narrowing::of_linkable(options, records))
             })
         }

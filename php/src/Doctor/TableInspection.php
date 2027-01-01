@@ -9,6 +9,8 @@ use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\TableColumns;
 use Halogen\Form\Field;
 use Halogen\Form\RuleKind;
+use Halogen\Form\Textarea;
+use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
@@ -54,7 +56,7 @@ final readonly class TableInspection
     /** @return list<Finding> */
     public function findings(): array
     {
-        return array_map(fn (string $text): Finding => new Finding($text), $this->unique());
+        return array_map(fn (string $text): Finding => new Finding($text), [...$this->unlimited(), ...$this->unique()]);
     }
 
     /** @return list<string> What a table of many rows makes slow, which is advice, and no problem of the panel's. */
@@ -71,6 +73,22 @@ final readonly class TableInspection
         $rows = $connection->table($this->model->getTable())->select($this->model->getKeyName())->limit(self::LARGE);
 
         return $connection->query()->fromSub($rows, 'halogen_rows')->count() === self::LARGE;
+    }
+
+    /** @return list<string> */
+    private function unlimited(): array
+    {
+        $types = array_column($this->model->getConnection()->getSchemaBuilder()->getColumns($this->model->getTable()), 'type', 'name');
+        $problems = [];
+        foreach ($this->resource->resolveForm()->fields as $field) {
+            $isAny = ($field instanceof TextInput || $field instanceof Textarea) && $field->column instanceof ModelColumn && $field->takesAnyLength();
+            // The type as the database names it, such as character varying(255).
+            if ($isAny && $field->isWritable() && preg_match('/char[a-z ]*\((\d+)\)/', (string) ($types[$field->name()] ?? ''), $limit) === 1) {
+                $problems[] = "{$this->at($field->name())} holds {$limit[1]} characters, but its field has no `maxLength()`, so a save with a longer text fails.";
+            }
+        }
+
+        return $problems;
     }
 
     /** @return list<string> */

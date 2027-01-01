@@ -135,6 +135,22 @@ final readonly class Codes
         return $parts[1].substr($whole, 0, $split).($decimals === '' ? '' : ".{$decimals}")." {$currency}";
     }
 
+    /** An amount as plain text in the currency's minor unit, as `1999` for 19.99 USD, or null for what is no exact amount of it. */
+    public static function inMinorUnits(string $amount, string $currency): ?string
+    {
+        if (preg_match('/^(-?)(\d+)(?:\.(\d+))?$/D', $amount, $parts) !== 1) {
+            return null;
+        }
+        $places = self::minorUnits($currency);
+        $decimals = rtrim($parts[3] ?? '', '0');
+        if (strlen($decimals) > $places) {
+            return null;
+        }
+        $value = ltrim($parts[2].str_pad($decimals, $places, '0'), '0');
+
+        return $value === '' ? '0' : $parts[1].$value;
+    }
+
     /** The day that a locale's calendars start a week on, from 0 for Sunday: that of its region, or of its language's likely one. */
     public static function weekStart(string $locale): int
     {

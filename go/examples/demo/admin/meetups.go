@@ -127,7 +127,8 @@ func Meetups() *Resource[models.Meetup] {
 									URL().
 									StartsWith("https://").
 									ValidationAttribute("stream address").
-									Required(),
+									Required().
+									MaxLength(255),
 							),
 							// The RTMP key is written, never sent back to the browser, and
 							// masked in write events.

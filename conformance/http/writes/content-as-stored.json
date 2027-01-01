@@ -1,0 +1,64 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor renames an article whose content came with a partner's script, which the editor doesn't know. The save writes the title alone: the content that the form sent back as it was stays as it is stored.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/23/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 23,
+                        "title": "A field guide to query planning",
+                        "content": {
+                            "$capture": "content"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/23",
+                "inertia": true,
+                "from": "/admin/forge/posts/23/edit",
+                "json": {
+                    "title": "A field guide to query plans",
+                    "content": "{content}"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/posts/23/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/23/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 23,
+                        "title": "A field guide to query plans",
+                        "content": "<p>Everything a working team needs to know about query planning, in one place.</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about query planning.</p><h2>Benchmarks</h2><table><tbody><tr><th><p>Measure</p></th><th><p>Before</p></th><th><p>After</p></th></tr><tr><td><p>p50 latency</p></td><td><p>42 ms</p></td><td><p>18 ms</p></td></tr><tr><td><p>p99 latency</p></td><td><p>310 ms</p></td><td><p>95 ms</p></td></tr></tbody></table><h2>FAQ</h2><details><summary>Do we need query planning today?</summary><div data-type=\"detailsContent\"><p>Not before it solves a problem you have; the guide shows how to tell.</p></div></details><details><summary>Where do we start?</summary><div data-type=\"detailsContent\"><p>With one service and a measure of what it does today.</p></div></details><p><span data-type=\"mention\" data-id=\"1\" data-label=\"Linh Tran\" data-mention-suggestion-char=\"@\">@Linh Tran</span>, can you check the examples before this runs?</p><script>window.planExplorer = true</script>",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

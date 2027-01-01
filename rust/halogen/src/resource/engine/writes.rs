@@ -1,5 +1,5 @@
 use laravel::crypt::Encrypted;
-use laravel::db;
+use laravel::db::{self, Direction};
 use laravel::hash::PasswordHash;
 use laravel::model::Column;
 use laravel::validation::{InvalidInput, Rule};
@@ -13,8 +13,9 @@ use super::finders::{find, find_locked};
 use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
+use super::query::ModelQuery;
 use super::related_values::{Copied, PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
-use super::source::RecordSource;
+use super::source::{ModelSource, RecordSource};
 use super::writer::Writer;
 use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
@@ -26,12 +27,12 @@ use crate::form::translatable::Translating;
 use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, fields_of_page, with_attribute, word};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
-use crate::model_database::{is_null, transaction_on};
+use crate::model_database::{is_null, is_too_long, lost_race, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
-use crate::table::{is_backwards, option_text};
+use crate::table::{ReorderColumn, is_backwards, option_text};
 use crate::trace::Trace;
-use crate::{Notification, RecordAbility, schema};
+use crate::{Notification, RecordAbility, schema, tenancy};
 
 /// What the engine knows of a resource's writes, which `#[halogen::resource]` gathers once per
 /// resource.
@@ -580,9 +581,12 @@ async fn store_or_preview(
     write.values.retain(|field, _| !related.is_locked(field));
     let item_keys = edit.item_keys(&write.values).unwrap_or_default();
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
-    let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
+    let transactions = edit.transactions(declared, &write.kind).create(enabled)
+        || previewed.is_some()
+        || is_in_transaction(engine.source())?;
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
+    let again = write.clone();
     let created = transaction(engine.source(), transactions, async || {
         let validated = validate(engine, writer, declared, Operation::Create, None, write, &related_files);
         let mut form = trace.validate(validated).await?;
@@ -593,6 +597,14 @@ async fn store_or_preview(
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_create(&mut form) {
             mutate.await?;
+        }
+        if let Some(order) = order_of(engine).filter(|order| is_unset(&form, order.column)) {
+            let above = engine
+                .table()
+                .declared_tree()
+                .and_then(|parent| form.value(parent))
+                .cloned();
+            form.extend(last_place(engine, order, above.as_ref()).await?);
         }
         if let Some(hook) = save.before_create().filter(|_| previewed.is_none()) {
             hook.await?;
@@ -657,7 +669,14 @@ async fn store_or_preview(
     .await;
     related_files.settle_with(&mut files);
     files.settle(&created).await;
-    created
+    match created {
+        Err(error) if asks_again(engine.source(), &error)? => {
+            let files = RelatedFiles::of(engine.slug());
+            let again = validate(engine, writer, declared, Operation::Create, None, again, &files);
+            Err(refused(error, again).await)
+        }
+        created => created,
+    }
 }
 
 /// Updates the record whose route key is `key` from `write`, as [`store`] creates one.
@@ -728,13 +747,17 @@ async fn update_or_preview(
     let transactions = edit
         .transactions(edit.form, &write.kind)
         .update(enabled, version.is_some())
-        || previewed.is_some();
+        || previewed.is_some()
+        || is_in_transaction(engine.source())?;
     // An import's row has just found its record under the import's own lock.
     let reads_again = edit.writes.has_form_locked
         || version.is_some()
         || transactions && !matches!(write.kind, WriteKind::Import) && engine.source().connection()?.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
+    // The tree's own move says where the record goes.
+    let takes_place = !matches!(write.kind, WriteKind::Cell(_));
+    let again = write.clone();
     let updated = transaction(engine.source(), transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
         // the checks and the write. The locked row is authorized again, since a save that came first may have taken
@@ -811,9 +834,18 @@ async fn update_or_preview(
                 files.keep_held(holders);
             }
         }
+        form.keep_untouched(edit.form, &stored, &item_keys);
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;
+        }
+        if takes_place
+            && let Some(order) = order_of(engine).filter(|order| is_unset(&form, order.column))
+            && let Some(parent) = engine.table().declared_tree()
+            && let Some(above) = form.value(parent).cloned()
+            && option_text(&above) != option_text(&edit.record.attribute(&record, parent)?)
+        {
+            form.extend(last_place(engine, order, Some(&above)).await?);
         }
         if let Some(hook) = save.before_save(&record).filter(|_| previewed.is_none()) {
             hook.await?;
@@ -883,7 +915,124 @@ async fn update_or_preview(
     .await;
     related_files.settle_with(&mut files);
     files.settle(&updated).await;
-    updated
+    match updated {
+        Err(error) if asks_again(engine.source(), &error)? => {
+            let stored = edit.stored_values(&record).await?;
+            let (record, files) = (Some((&record, &stored)), RelatedFiles::of(engine.slug()));
+            let again = validate(engine, writer, edit.form, Operation::Edit, record, again, &files);
+            Err(refused(error, again).await)
+        }
+        updated => updated,
+    }
+}
+
+// What the database refused of a write, in the catalog's words.
+fn refusal(error: &laravel::Error) -> Option<&'static str> {
+    if db::is_unique_violation(error) {
+        // The values may be of another tenant's record, which the user knows nothing of.
+        Some(match tenancy::current() {
+            Some(_) => "resources.refused",
+            None => "resources.taken",
+        })
+    } else {
+        is_too_long(error).then_some("resources.too_long")
+    }
+}
+
+// Whether the form's rules may name the field of what the database refused. MariaDB's error 1020 may be of a value that
+// another save took, or of the record itself. It ends the caller's transaction too, where no rule can run and an import
+// tries the row again.
+fn asks_again(source: &dyn RecordSource, error: &laravel::Error) -> laravel::Result<bool> {
+    Ok(refusal(error).is_some() || lost_race(error) && !is_in_transaction(source)?)
+}
+
+// The answer to a write that the database refused, once it has rolled back. The form's rules run `again`, since they name
+// the field of a value that another record took after they ran.
+async fn refused(error: laravel::Error, again: BoxFuture<'_, FormInput>) -> laravel::Error {
+    match again.await {
+        Err(invalid) => invalid,
+        Ok(_) => refused_as_a_whole(error).await,
+    }
+}
+
+// A `409` that says what the database refused, or `error` as it is otherwise.
+pub(super) async fn refused_as_a_whole(error: laravel::Error) -> laravel::Error {
+    match refusal(&error) {
+        Some(message) => laravel::abort_with(409, word(message).await),
+        None => error,
+    }
+}
+
+// A write in its caller's transaction runs in one of its own there, so that a write that the database refuses leaves the
+// caller's usable.
+fn is_in_transaction(source: &dyn RecordSource) -> laravel::Result<bool> {
+    Ok(source
+        .connection()?
+        .is_some_and(|connection| connection.in_transaction()))
+}
+
+// The column in which the user keeps the list's order, of a model's records.
+fn order_of(engine: &dyn ResourceEngine) -> Option<ReorderColumn> {
+    engine.edit_form().model.and(engine.table().reorder_column())
+}
+
+fn is_unset(form: &FormInput, column: &str) -> bool {
+    form.value(column).is_none_or(Value::is_null)
+}
+
+// The records of the list or, in a tree, those whose column `parent` holds the key `above`, or none at its root.
+pub(crate) fn beside(source: &ModelSource<'_>, parent: Option<&str>, above: &Value) -> ModelQuery {
+    let model = source.model();
+    let under = parent.map(|parent| {
+        let parent = model.column(parent);
+        match model.decode_key(above) {
+            Some(key) => parent.eq(key),
+            None => parent.is_null(),
+        }
+    });
+    source
+        .scoped()
+        .filter_some(model.deletion_time().map(|deleted_at| deleted_at.is_null()))
+        .filter_some(under)
+        .unordered()
+}
+
+// The position after every record of the list or, in a tree, after those under the parent whose key is `above`. The last
+// of a list that counts down has the lowest, and the others go up where that would be less than 1.
+async fn last_place(
+    engine: &dyn ResourceEngine,
+    order: ReorderColumn,
+    above: Option<&Value>,
+) -> laravel::Result<Map<String, Value>> {
+    let source = engine.query()?;
+    let model = source.model();
+    let beside = beside(source, engine.table().declared_tree(), above.unwrap_or(&Value::Null));
+    let (direction, next) = match order.direction.is_descending() {
+        true => (Direction::Asc, -1),
+        false => (Direction::Desc, 1),
+    };
+    let column = model.column(order.column);
+    let last = beside
+        .clone()
+        .filter(column.clone().is_not_null())
+        .order_by(column.order(direction))
+        .first(engine.slug())
+        .await?;
+    let place = match &last {
+        Some(last) => {
+            model
+                .record()
+                .attribute(last, order.column)?
+                .as_i64()
+                .unwrap_or_default()
+                + next
+        }
+        None => 1,
+    };
+    if place < 1 {
+        beside.move_up(order.column, 1 - place).await?;
+    }
+    Ok(Map::from_iter([(order.column.to_owned(), place.max(1).into())]))
 }
 
 // What ends a preview's transaction, which rolls back what it wrote.

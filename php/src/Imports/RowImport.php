@@ -19,6 +19,7 @@ use Halogen\Http\ResourceAccess;
 use Halogen\RelatedValues\Check;
 use Halogen\RelatedValues\ImportsValue;
 use Halogen\Resource;
+use Halogen\Support\ListCell;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -154,10 +155,10 @@ final readonly class RowImport
         $values = array_filter(array_map(fn (mixed $value): mixed => is_array($value) ? array_filter($value, fn (mixed $one): bool => $one !== null) : $value, $values), fn (mixed $value): bool => $value !== null && $value !== []);
         $seen = $this->form->fields($resource, null, imported: array_keys([...$values, ...$fills]));
         $names = array_map(fn (Field $field): string => $field->name(), $seen);
-        $taken = $this->form->input($resource, $seen, [...$values, ...array_map(self::sent(...), array_intersect_key($fills, array_flip($names)))]);
+        $sent = [...$values, ...array_map(self::sent(...), array_intersect_key($fills, array_flip($names)))];
 
         // A value of the host's stands where the user has no field of it.
-        $this->writer->create($resource, [...$taken, ...array_diff_key($fills, array_flip($names))]);
+        $this->writer->create($resource, fn (): array => [...$this->form->input($resource, $seen, $sent), ...array_diff_key($fills, array_flip($names))]);
     }
 
     /**
@@ -188,7 +189,7 @@ final readonly class RowImport
             }
             if ($text === '') {
                 if (! $column->isBlankIgnored) {
-                    $values[$offered->name] = null;
+                    $values[$offered->name] = $column->isSeveral ? [] : null;
                 }
 
                 continue;
@@ -200,27 +201,42 @@ final readonly class RowImport
                 continue;
             }
             $values[$offered->name] = $column->column instanceof RelatedColumn
-                ? $this->relatedKey($offered, $column->column, $text, $run->header[$at]) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
-                : self::value($offered, $text);
+                ? $this->related($offered, $column->column, $text, $run->header[$at])
+                : self::value($offered, new FieldCell($offered->field->importedAs(), $run->origin->timezone, $run->header[$at]), $text);
         }
 
         return [...$values, ...$translated];
     }
 
-    private static function value(OfferedColumn $offered, string $text): mixed
+    private static function value(OfferedColumn $offered, FieldCell $cell, string $text): mixed
     {
         $source = $offered->column->column;
         $cast = $source instanceof RelatedColumn ? null : $source->cast();
-        if ($offered->column->separator === null && ModelCast::isJson($cast) && in_array($text[0], ['[', '{'], true)) {
-            return json_decode($text, true) ?? $text;
-        }
         if ($offered->column->separator !== null || ModelCast::isJson($cast)) {
-            return array_values(array_filter(array_map(trim(...), explode($offered->column->separator ?: ',', $text)), fn (string $item): bool => $item !== ''));
+            return array_map($cell->read(...), ListCell::split($text, $offered->column->separator ?? ','));
         }
-        // The rule of a boolean takes no words.
-        $isBoolean = $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean;
 
-        return $isBoolean ? filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $text : $text;
+        return $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean ? FieldCell::boolean($text) : $cell->read($text);
+    }
+
+    /**
+     * The key of the record that the text names, or those of several.
+     *
+     * @param  RelatedColumn<*, mixed>  $title
+     * @return string|list<string>
+     */
+    private function related(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): string|array
+    {
+        if (! $offered->column->isSeveral) {
+            return $this->relatedKey($offered, $title, $text, $header);
+        }
+        $names = ListCell::split($text, $offered->column->separator ?? ',');
+        $link = $offered->field instanceof ChoosesRecords ? $offered->field->link() : null;
+
+        // The form refuses more than its field takes, before a query looks for each.
+        return $link === null || count($names) > $link->maxItems
+            ? $names
+            : array_values(array_unique(array_map(fn (string $name): string => $this->relatedKey($offered, $title, $name, $header), $names)));
     }
 
     /**
@@ -228,12 +244,10 @@ final readonly class RowImport
      *
      * @param  RelatedColumn<*, mixed>  $title
      */
-    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): ?string
+    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): string
     {
-        $records = $offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null;
-        if ($records === null) {
-            return null;
-        }
+        $unmatched = new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $header, 'value' => $text]));
+        $records = ($offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null) ?? throw $unmatched;
         foreach (array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
             $query = $this->related->offered($records, null);
             $found = $query->where($query->qualifyColumn($title->name()), $name)->limit(2)->get();
@@ -246,7 +260,7 @@ final readonly class RowImport
             }
         }
 
-        return null;
+        throw $unmatched;
     }
 
     /**

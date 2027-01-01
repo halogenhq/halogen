@@ -203,6 +203,8 @@ type Input struct {
 	// query of UniqueIn, which the resource checks when it boots.
 	UniqueWhere func(query rows.Rows) rows.Rows
 	UniqueIn    reflect.Type
+	// AnyLength is whether the field takes a text whose length nothing limits.
+	AnyLength bool
 	// VisibleFor and EditableFor, when set, decide who sees the field and who
 	// changes it.
 	VisibleFor  *Ability
@@ -374,6 +376,8 @@ type Link struct {
 	// Pivot holds the columns that a write sets in the join row of each
 	// record that it links, nil for none.
 	Pivot db.Values
+	// MaxItems is how many keys the field takes before any rule reads them.
+	MaxItems int
 }
 
 // Morph is a polymorphic relationship, whose key one field writes beside the

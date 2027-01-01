@@ -146,14 +146,6 @@ func NewAttachAction() *AttachAction {
 	return a
 }
 
-// AllowDuplicates offers the records that the owner has already too, which
-// a run links again, for a join table that holds a pair more than once.
-func (a *AttachAction) AllowDuplicates() *AttachAction {
-	a.picked.AllowDuplicates = true
-
-	return a
-}
-
 func (a *AttachAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionPage)
 	action.Picker = &a.picked

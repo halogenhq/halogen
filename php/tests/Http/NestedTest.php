@@ -211,7 +211,7 @@ it('asks for the parent again as it writes', function () {
     $bound = app(PanelResources::class)->get(LessonResource::class);
     // As a request holds it, before another one hides or deletes the parent.
     $under = $bound->under($course);
-    $create = fn () => app(RecordWriter::class)->create($under, ['title' => 'Late', 'slug' => 'late']);
+    $create = fn () => app(RecordWriter::class)->create($under, fn (): array => ['title' => 'Late', 'slug' => 'late']);
 
     Course::query()->update(['secret' => true]);
     expect($create)->toThrow(AuthorizationException::class);

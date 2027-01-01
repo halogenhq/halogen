@@ -64,7 +64,7 @@ it('offers its columns, and an example of the file', function () {
     ])->and(data_get($importer, 'maxRows'))->toBe(6)->and(data_get($importer, 'options.0.name'))->toBe('gifts');
 
     $example = get('/depot/forge/orders/imports/example')->assertOk()->assertDownload('orders-example.csv');
-    expect(rowsOf((string) $example->getContent())[1])->toBe(['F-1', 'ann@example.com', '', '', '', '', '']);
+    expect(rowsOf((string) $example->getContent())[1])->toBe(['F-1', 'ann@example.com', '', '', '', '', '', '', '']);
     depot('freelancer');
     get('/depot/forge/orders/imports/example')->assertForbidden();
     import("Reference,Email\nF-1,a@example.com")->assertForbidden();
@@ -162,6 +162,7 @@ it('follows the mapping that the user chose', function () {
     expect(Order::query()->sole()->email)->toBe('a@example.com')->and(data_get(told($editor), 'body'))->toBe('1 row imported.');
     import("Email,Ref\nx@example.com,F-1\n", ['mapping' => ['email' => 'Email']])->assertSessionHasErrors(['mapping.reference' => 'Choose the file\'s column for Reference']);
     import("Email,Ref\nx@example.com,F-1\n", ['mapping' => ['reference' => 'Gone']])->assertSessionHasErrors('mapping.reference');
+    import("Email,Ref,Ref\nx@example.com,F-1,F-2\n", ['mapping' => ['reference' => 'Ref']])->assertSessionHasErrors(['mapping.reference' => 'The file has several "Ref" columns. Rename all but one.']);
 });
 
 it('reads the files that programs write', function (string|array $file) {
@@ -180,6 +181,19 @@ it('reads the cells of a workbook as their values', function () {
     import(workbook([['Reference', 'Email', 'Total', 'Sent on', 'Note'], [1234567, 'a@example.com', 12.0, Cell::fromValue(new DateTimeImmutable('2026-12-01'), new Style(format: 'yyyy-mm-dd')), new FormulaCell('=1+1')]]), name: 'orders.xlsx');
     expect(Order::query()->sole()->only('reference', 'total', 'note'))->toBe(['reference' => '1234567', 'total' => 12, 'note' => '2'])
         ->and(Order::query()->sole()->sent_on?->toDateString())->toBe('2026-12-01');
+});
+
+it('reads a time in the reader\'s zone, and an option by its label', function () {
+    [$publication] = depot();
+    config(['queue.default' => 'database', 'app.timezone' => 'Asia/Ho_Chi_Minh']);
+    order($publication, 'F-1', ['status' => OrderStatus::Open]);
+    import(workbook([['Reference', 'Email', 'Status', 'Paid at'], ['F-1', 'a@example.com', 'SENT', Cell::fromValue(new DateTimeImmutable('2026-12-07 16:05:00'), new Style(format: 'yyyy-mm-dd hh:mm'))]]), name: 'orders.xlsx');
+    // A worker has no reader.
+    config(['app.timezone' => 'UTC']);
+    work();
+
+    expect(Order::query()->sole()->status)->toBe(OrderStatus::Sent)
+        ->and(Order::query()->sole()->paid_at?->toIso8601ZuluString())->toBe('2026-12-07T09:05:00Z');
 });
 
 it('refuses a file before it queues anything', function (string|array $file, string $error) {

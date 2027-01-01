@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { guessHeader, importHeaders, importMapping, isWorkbook } from './import';
-import type { Importer } from './contract.gen';
+import type { ImportColumn, Importer } from './contract.gen';
+import encodings from '../../../conformance/vectors/csv-encodings.json';
+import vector from '../../../conformance/vectors/imports.json';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -54,9 +56,26 @@ describe('importHeaders', () => {
         expect(importHeaders(utf16, {})).toEqual(['Email', 'Name']);
     });
 
+    it.each([
+        ...encodings.encodings.map((each) => ({ ...each, csvEncoding: each.name })),
+        // The server refuses a file with a byte that its encoding has no character for.
+        ...encodings.files.filter((each) => each.text !== null),
+    ])('reads $name', ({ bytes, text, csvEncoding }) => {
+        expect(
+            importHeaders(
+                Uint8Array.from(bytes.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16)),
+                { csvEncoding },
+            ),
+        ).toEqual([text]);
+    });
+
     it('keeps a character that the dialog reads only the start of', () => {
         const name = bytes('Tên,Họ\n');
         expect(importHeaders(name.subarray(0, name.length - 2), {})).toEqual(['Tên', 'H']);
+    });
+
+    it('leaves out an empty header, and one that it has already', () => {
+        expect(importHeaders(bytes('Email,,Name, ,Name ,name\n'), {})).toEqual(['Email', 'Name', 'name']);
     });
 
     it('finds no headers in an empty file', () => {
@@ -71,6 +90,12 @@ describe('guessHeader', () => {
         expect(guessHeader(email, ['Name', ' e-MAIL '])).toBe(' e-MAIL ');
         expect(guessHeader(first, ['first_name'])).toBe('first_name');
         expect(guessHeader(first, ['Given name'])).toBeUndefined();
+    });
+
+    it.each(vector.headers.filter((each) => each.chosen === undefined))('reads $name', ({ header, column, reads }) => {
+        // The server refuses one that the file has twice.
+        const expected = typeof reads === 'number' ? header[reads] : reads === null ? undefined : header[0];
+        expect(guessHeader(column as ImportColumn, header)).toBe(expected);
     });
 });
 

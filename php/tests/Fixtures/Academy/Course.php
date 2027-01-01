@@ -48,4 +48,10 @@ class Course extends Model
     {
         return $this->hasMany(Lesson::class);
     }
+
+    /** @return HasMany<Exercise, $this> */
+    public function exercises(): HasMany
+    {
+        return $this->hasMany(Exercise::class);
+    }
 }

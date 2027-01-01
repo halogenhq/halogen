@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Imports;
 
+use Halogen\Http\Catalog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
@@ -42,7 +43,7 @@ final readonly class ImportedFile
             throw RefusedFile::because('unreadable');
         }
         $rows = [];
-        $read = $isWorkbook ? WorkbookRows::of($file->getPathname(), $importer->maxBytes, self::MAX_COLUMNS) : CsvRows::of($bytes, $importer->headerOffset, self::MAX_COLUMNS);
+        $read = $isWorkbook ? WorkbookRows::of($file->getPathname(), $importer->maxBytes, self::MAX_COLUMNS) : CsvRows::of($bytes, $importer->headerOffset, self::MAX_COLUMNS, $importer->csvEncoding);
         foreach ($read as $cells) {
             if (array_any($cells, fn (string $cell): bool => strlen($cell) > self::MAX_CELL_BYTES)) {
                 throw RefusedFile::because('cell_too_long', ['row' => count($rows) + 1]);
@@ -74,19 +75,21 @@ final readonly class ImportedFile
     {
         $header = array_map(trim(...), $this->header);
         $folded = array_map(mb_strtolower(...), $header);
-        $positions = $missing = [];
+        $positions = $refused = [];
         foreach ($columns as $column) {
             $chosen = $mapping[$column->name] ?? null;
             $at = array_key_exists($column->name, $mapping)
                 ? (is_string($chosen) && trim($chosen) !== '' ? array_search(trim($chosen), $header, true) : false)
                 : array_find_key($folded, fn (string $title): bool => in_array($title, $column->titles(), true));
-            if (is_int($at)) {
+            if (is_int($at) && count(array_keys($header, $header[$at], true)) > 1) {
+                $refused["mapping.{$column->name}"] = Catalog::current()->message('imports.mapping.repeated', ['header' => $header[$at]]);
+            } elseif (is_int($at)) {
                 $positions[$column->name] = $at;
             } elseif ($column->isRequired()) {
-                $missing["mapping.{$column->name}"] = $column->required();
+                $refused["mapping.{$column->name}"] = $column->required();
             }
         }
 
-        return $missing === [] ? $positions : throw ValidationException::withMessages($missing);
+        return $refused === [] ? $positions : throw ValidationException::withMessages($refused);
     }
 }

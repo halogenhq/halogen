@@ -50,7 +50,11 @@ impl halogen::ResourceHooks for CustomerResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
             TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
+            TextInput::new(Customer::email)
+                .email()
+                .required()
+                .unique()
+                .max_length(255),
             TextInput::new(Customer::phone).tel().max_length(32),
             TextInput::new(Customer::country).required().max_length(100),
             Slider::new(Customer::discount)

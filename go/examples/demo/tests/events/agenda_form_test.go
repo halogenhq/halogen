@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
+	dbschema "go.laravel.com/schema"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -145,6 +146,20 @@ func TestASaveKeepsCreatesChangesReordersAndDeletesTheSlots(t *testing.T) {
 	if got := agendaOf(t, ctx, saved); len(got) != 4 {
 		t.Errorf("a save without the agenda left %q", got)
 	}
+}
+
+func TestANewSlotTakesTheTitleOfOneThatTheSameSaveDeletes(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	if err := dbschema.Alter(ctx, "agenda_items", func(table *dbschema.Blueprint) { table.Unique("meetup_id", "title") }); err != nil {
+		t.Fatal(err)
+	}
+	saved, keys := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks")
+
+	tests.As(t, client, models.RoleEditor).WithoutRedirects().
+		PatchJSON(meetupURL(saved), withAgenda("Rust Hanoi", slot(0, "Doors open", 30), slot(keys["Talks"], "Talks", 90))).
+		AssertRedirect(meetupURL(saved) + "/edit")
+	assertAgenda(t, ctx, saved, "1 Doors open 30", "2 Talks 90")
 }
 
 func TestAnItemWithAnotherMeetupsKeyCreatesASlot(t *testing.T) {

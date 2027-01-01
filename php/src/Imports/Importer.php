@@ -27,6 +27,9 @@ final class Importer
     /** @internal */
     public private(set) int $headerOffset = 0;
 
+    /** @internal */
+    public private(set) ?string $csvEncoding = null;
+
     /**
      * @internal
      *
@@ -86,6 +89,17 @@ final class Importer
     public function headerOffset(int $rows): self
     {
         $this->headerOffset = max(0, $rows);
+
+        return $this;
+    }
+
+    /**
+     * The encoding of a CSV file that isn't UTF-8 or UTF-16, by its name in the WHATWG Encoding Standard, such as
+     * `windows-1258`. Windows-1252, unless set.
+     */
+    public function csvEncoding(string $name): self
+    {
+        $this->csvEncoding = strtolower($name);
 
         return $this;
     }

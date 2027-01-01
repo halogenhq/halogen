@@ -238,6 +238,11 @@ pub struct Importer {
     /// before it reads the header's cells. Blank rows count for nothing.
     #[serde(default, skip_serializing_if = "components::is_zero")]
     pub header_offset: u64,
+    /// The encoding of a CSV file that has no byte order mark and isn't UTF-8, by its name in the
+    /// WHATWG Encoding Standard in small letters, such as `windows-1258`. Such a file is in
+    /// `windows-1252` without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub csv_encoding: Option<String>,
     /// The components of the options that the dialog asks for under the file's columns. The request
     /// sends their values as `options`, a JSON object as text, since its body holds the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]

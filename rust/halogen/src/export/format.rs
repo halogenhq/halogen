@@ -96,6 +96,8 @@ pub struct ExportedColumn {
     pub(crate) name: String,
     pub(crate) label: String,
     pub(crate) is_protected: bool,
+    // Whether the table shows the column's values as numbers, such as an amount with its decimals.
+    pub(crate) is_numeric: bool,
 }
 
 impl ExportedColumn {
@@ -193,8 +195,7 @@ impl ExportFormat for Xlsx {
         mut rows: BoxStream<'static, laravel::Result<Vec<Value>>>,
     ) -> BoxStream<'static, laravel::Result<Bytes>> {
         Box::pin(try_stream! {
-            let headers = columns.into_iter().map(|column| column.label).collect();
-            let mut writer = xlsx::Writer::new(headers)?;
+            let mut writer = xlsx::Writer::new(columns)?;
             while let Some(cells) = rows.try_next().await? {
                 writer.push(cells)?;
             }

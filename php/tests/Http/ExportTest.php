@@ -237,7 +237,7 @@ it('queues a file that is too large to wait for', function () {
     expect(rowsOf(get(fileOf($editor))->streamedContent()))->toBe([['Reference'], ['F-1'], ['F-2']]);
 });
 
-it('plans every part once and in the list\'s order, though a try fails between them', function () {
+it('plans every part once and in the list\'s order, though a try fails and a record joins the list between them', function () {
     config(['queue.default' => 'database']);
     [$publication] = depot();
     LazyCollection::range(1, 50_001)->chunk(1_000)->each(fn (LazyCollection $numbers) => DB::table('orders')->insert(array_values($numbers->map(fn (int $number): array => [
@@ -260,7 +260,9 @@ it('plans every part once and in the list\'s order, though a try fails between t
         }
     });
 
+    $listed = Order::query()->orderByDesc('reference')->pluck('id')->all();
     expect(fn () => app()->call([$plan, 'handle']))->toThrow(RuntimeException::class)->and(DB::table('jobs')->count())->toBe(51);
+    order($publication, 'F-99999');
     app()->call([$plan, 'handle']);
 
     $parts = array_values(array_filter($commands(), fn (object $job): bool => $job instanceof WriteExportPart));
@@ -268,7 +270,7 @@ it('plans every part once and in the list\'s order, though a try fails between t
     /** @var list<list<int>> $keys */
     $keys = $read('keys');
     expect($read('at'))->toBe(range(0, 50))
-        ->and(array_merge(...$keys))->toBe(Order::query()->orderByDesc('reference')->pluck('id')->all())
+        ->and(array_merge(...$keys))->toBe($listed)
         ->and(DB::table('job_batches')->value('total_jobs'))->toBe(52);
 });
 

@@ -1010,7 +1010,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	input.CreateForm = createForm
 	input.IgnoresRecord = s.ignoreRecord
 	if s.link != nil {
-		input = link.input(input)
+		input = link.input(input, s.processing)
 		input.Link.Pivot = s.pivot
 		input.Holds = link.records.Holds
 		if s.tableSelect {

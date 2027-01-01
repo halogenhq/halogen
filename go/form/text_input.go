@@ -423,6 +423,7 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	}
 	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), password)
 	resolved.input.Password = password
+	resolved.input.AnyLength = t.maxLength == nil && !password
 	resolved.input.CurrentPassword = t.currentPassword
 
 	return component, []bind.Input{resolved.input}, err

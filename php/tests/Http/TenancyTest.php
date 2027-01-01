@@ -27,8 +27,10 @@ use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\actingAs;
@@ -211,6 +213,20 @@ it("checks that a value is unique among the tenant's records alone", function ()
     Venue::query()->whereAttachedTo($anvil, 'publications')->sole()->delete();
     Venue::query()->where('name', 'Theirs')->sole()->update(['name' => 'Hall']);
     $write('venues', 'Theirs')->assertStatus(302);
+});
+
+it('names no other record where an index over all tenants refuses a value', function () {
+    Schema::table('tags', fn (Blueprint $table) => $table->unique(['name']));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    Tag::query()->create(['publication_id' => $anvil->id, 'name' => 'Theirs']);
+    $own = Tag::query()->create(['publication_id' => $forge->id, 'name' => 'Ours']);
+    actingAs(editor($forge));
+
+    foreach (['', "/{$own->id}"] as $record) {
+        postJson("/newsroom/forge/tags{$record}", [...($record === '' ? [] : ['_method' => 'PATCH']), 'name' => 'Theirs'])
+            ->assertConflict()->assertJsonPath('message', "These values can't be saved");
+    }
+    expect($own->refresh()->name)->toBe('Ours');
 });
 
 it("lists the user's other tenants once the menu asks, on the page that each has too", function (string $page, string $component, string $there) {

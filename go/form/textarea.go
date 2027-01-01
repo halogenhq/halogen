@@ -107,6 +107,7 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Textarea: textarea})
 	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), false)
+	resolved.input.AnyLength = t.maxLength == nil
 
 	return component, []bind.Input{resolved.input}, err
 }

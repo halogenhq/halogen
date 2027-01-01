@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/inspection"
+	"halogenhq.dev/halogen/schema"
 )
 
 // The minor of Laravel that this minor of Halogen runs on, as go.mod requires it.
@@ -389,6 +390,12 @@ func (r *resource) inspect(ctx context.Context, counts bool) (doctor.Resource, e
 		}
 		if input.Unique && input.UniqueWhere == nil && !slices.Contains(inspection.Unique, input.Field.Column) {
 			inspection.Unique = append(inspection.Unique, input.Field.Column)
+		}
+		isWritten := func(operation schema.Operation) bool {
+			return !slices.Contains(input.Unwritten, operation) && !slices.Contains(input.ReadOnlyOn, operation)
+		}
+		if input.AnyLength && (isWritten(schema.OperationCreate) || isWritten(schema.OperationEdit)) {
+			inspection.AnyLength = append(inspection.AnyLength, input.Field.Column)
 		}
 	}
 	sorted := slices.Clone(r.resolved.list.Sortable)

@@ -216,7 +216,8 @@ impl halogen::ResourceHooks for MeetupResource {
                                     .url()
                                     .starts_with(["https://"])
                                     .validation_attribute("stream address")
-                                    .required(),
+                                    .required()
+                                    .max_length(255),
                             )),
                         // The RTMP key is written, never sent back to the browser, and masked in write events.
                         TextInput::new(Meetup::stream_key)

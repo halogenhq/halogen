@@ -79,7 +79,7 @@ func Comments() *Resource[models.Comment] {
 				// them, or narrows their own table by author, section and date.
 				form.NewSelect(&c.PostID).Relationship(&c.Post, &c.Post.Title).Label("Post").Searchable().TableSelect().Required(),
 				form.NewTextInput(&c.AuthorName).Required().MaxLength(255).ColumnSpan(1),
-				form.NewTextInput(&c.AuthorEmail).Email().Required().ColumnSpan(1),
+				form.NewTextInput(&c.AuthorEmail).Email().Required().MaxLength(255).ColumnSpan(1),
 				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).
 					ToolbarButtons(
 						[]schema.MarkdownEditorTool{schema.MarkdownEditorToolBold, schema.MarkdownEditorToolItalic, schema.MarkdownEditorToolLink},
