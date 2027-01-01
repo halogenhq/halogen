@@ -19,21 +19,21 @@ import (
 
 const topWriters = "/admin/forge/staff/lenses/top-writers"
 
-// The seed's posts run out of the quarter, so that a test's own are its only ones.
-func emptyQuarter(t *testing.T, ctx context.Context) {
+// The seed's posts are older than 90 days, so that a test's own are its only ones.
+func agePosts(t *testing.T, ctx context.Context) {
 	t.Helper()
 	if _, err := model.Query[models.Post]().Update(ctx, db.Values{"published_at": time.Now().AddDate(0, 0, -100)}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// count posts of writer that readers got today, one from before the quarter, and a draft.
+// count posts of writer that readers got today, one from 100 days ago, and a draft.
 func publish(t *testing.T, ctx context.Context, writer *models.User, count int) {
 	t.Helper()
 	forge, now := tests.Forge(t, ctx), time.Now().Truncate(time.Second)
-	posts := []models.Post{{Title: "Last quarter", Published: true, PublishedAt: new(now.AddDate(0, 0, -100))}, {Title: "Draft"}}
+	posts := []models.Post{{Title: "Older", Published: true, PublishedAt: new(now.AddDate(0, 0, -100))}, {Title: "Draft"}}
 	for i := range count {
-		posts = append(posts, models.Post{Title: fmt.Sprintf("This quarter %d", i), Published: true, PublishedAt: &now})
+		posts = append(posts, models.Post{Title: fmt.Sprintf("Recent %d", i), Published: true, PublishedAt: &now})
 	}
 	for _, post := range posts {
 		post.PublicationID, post.UserID = forge.ID, writer.ID
@@ -44,10 +44,10 @@ func publish(t *testing.T, ctx context.Context, writer *models.User, count int) 
 	}
 }
 
-func TestTheQuartersWritersAreListedFromTheMostPostsDown(t *testing.T) {
+func TestRecentWritersAreListedFromTheMostPostsDown(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	emptyQuarter(t, ctx)
+	agePosts(t, ctx)
 	author, contributor := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleContributor)
 	publish(t, ctx, contributor, 1)
 	publish(t, ctx, author, 2)
@@ -58,14 +58,14 @@ func TestTheQuartersWritersAreListedFromTheMostPostsDown(t *testing.T) {
 		AssertProp("resource.slug", "staff").
 		AssertProp("resource.lens", "top-writers").
 		AssertPropMissing("records.data.0.email").
-		AssertPropMissing("records.data.0.posts_this_quarter_sum_fee")
+		AssertPropMissing("records.data.0.recent_posts_sum_fee")
 	halogentest.ReadList(t, page).AssertCountTableRecords(2)
 	rows := page.Prop[[]struct {
 		ID    int64 `json:"id"`
-		Posts int   `json:"posts_this_quarter_count"`
+		Posts int   `json:"recent_posts_count"`
 	}]("records.data")
 	if len(rows) != 2 || rows[0].ID != author.ID || rows[0].Posts != 2 || rows[1].ID != contributor.ID || rows[1].Posts != 1 {
-		t.Errorf("the quarter's writers are %+v", rows)
+		t.Errorf("the recent writers are %+v", rows)
 	}
 	columns := page.Prop[[]struct {
 		Name string `json:"name"`
@@ -74,11 +74,11 @@ func TestTheQuartersWritersAreListedFromTheMostPostsDown(t *testing.T) {
 	for i, column := range columns {
 		names[i] = column.Name
 	}
-	if !slices.Equal(names, []string{"avatar", "name", "role", "posts_this_quarter_count", "roles"}) {
+	if !slices.Equal(names, []string{"avatar", "name", "role", "recent_posts_count", "roles"}) {
 		t.Errorf("an editor's columns are %v", names)
 	}
 	halogentest.ReadList(t, tests.As(t, client, models.RoleAdmin).Get(topWriters).AssertOK()).
-		AssertTableColumnExists("posts_this_quarter_sum_fee")
+		AssertTableColumnExists("recent_posts_sum_fee")
 
 	// The list and the lens link to each other, in the editor's Vietnamese.
 	crumbs := page.Prop[[]schema.Breadcrumb]("resource.breadcrumbs")
@@ -117,7 +117,7 @@ func TestALensOpensForWhoeverListsTheStaffAndReachesNoMoreOfThem(t *testing.T) {
 func TestTheWholeSelectionOfALensIsWhatTheLensLists(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	emptyQuarter(t, ctx)
+	agePosts(t, ctx)
 	writer := tests.Hire(t, ctx, models.RoleAuthor, "busy@example.com")
 	idle := tests.Hire(t, ctx, models.RoleContributor, "idle@example.com")
 	publish(t, ctx, writer, 1)
@@ -146,7 +146,7 @@ func TestABulkDeleteSkipsAWriterWhosePostsArentHandedOver(t *testing.T) {
 func TestAnAIClientReadsALensByItsName(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	emptyQuarter(t, ctx)
+	agePosts(t, ctx)
 	author, contributor := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleContributor)
 	publish(t, ctx, contributor, 1)
 	publish(t, ctx, author, 2)
@@ -182,7 +182,7 @@ func TestAnAIClientReadsALensByItsName(t *testing.T) {
 	if listed.Count != 2 || len(listed.Records) != 2 || listed.Records[0].Key != fmt.Sprint(author.ID) || listed.Records[0].Title != author.Name || listed.Records[1].Key != fmt.Sprint(contributor.ID) {
 		t.Fatalf("the lens lists %+v", listed)
 	}
-	for name, shown := range map[string]bool{"posts_this_quarter_count": true, "posts_this_quarter_sum_fee": false, "api_token": false} {
+	for name, shown := range map[string]bool{"recent_posts_count": true, "recent_posts_sum_fee": false, "api_token": false} {
 		if _, ok := listed.Records[0].Attributes[name]; ok != shown {
 			t.Errorf("an editor's client reads %v", listed.Records[0].Attributes)
 		}

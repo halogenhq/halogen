@@ -23,6 +23,7 @@ final class ProductResource extends Imports\ProductResource
             ImportColumn::relationship($product->category->name)
                 ->label('Category')
                 ->fallback('Uncategorized'),
+            ImportColumn::belongsToMany($product->tags->name),
         ]);
     }
     // #endregion resources/importing/relationship
@@ -32,6 +33,7 @@ final class ProductResource extends Imports\ProductResource
         return Form::make([
             TextInput::make($product->name)->required()->maxLength(255),
             Select::relationship($product->category->name)->required(),
+            Select::belongsToMany($product->tags->name),
         ]);
     }
 

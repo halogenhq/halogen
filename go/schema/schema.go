@@ -1090,6 +1090,10 @@ type ImportColumn struct {
 type Importer struct {
 	// Columns is the columns that the import writes, in the dialog's order.
 	Columns []ImportColumn `json:"columns"`
+	// CSVEncoding is the encoding of a CSV file that has no byte order mark and isn't UTF-8, by its
+	// name in the WHATWG Encoding Standard in small letters, such as `windows-1258`. Such a file is in
+	// `windows-1252` without it.
+	CSVEncoding *string `json:"csvEncoding,omitzero"`
 	// HeaderOffset is the rows above the header, such as a sheet's title, which the dialog skips as
 	// the import does before it reads the header's cells. Blank rows count for nothing.
 	HeaderOffset *int64 `json:"headerOffset,omitzero"`

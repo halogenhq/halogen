@@ -18,6 +18,9 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
+
+	"golang.org/x/text/encoding"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
@@ -65,6 +68,7 @@ type Importer struct {
 	maxRows      int
 	maxBytes     int64
 	headerOffset int
+	csvEncoding  string
 	chunkSize    int
 	resolve      any
 	updateOnly   bool
@@ -110,6 +114,15 @@ func (i *Importer) MaxBytes(bytes int64) *Importer {
 // Blank rows count for nothing.
 func (i *Importer) HeaderOffset(rows int) *Importer {
 	i.headerOffset = rows
+
+	return i
+}
+
+// CSVEncoding sets the encoding of a CSV file that isn't UTF-8 or UTF-16, by
+// its name in the WHATWG Encoding Standard, as "windows-1258". By default, such
+// a file is in Windows-1252, as Excel saves one on a Western European Windows.
+func (i *Importer) CSVEncoding(name string) *Importer {
+	i.csvEncoding = strings.ToLower(name)
 
 	return i
 }
@@ -194,17 +207,25 @@ func (i *Importer) bindImport(probe *bind.Probe) (bind.Importer, error) {
 		MaxBytes:         i.maxBytes,
 		MaxUnpackedBytes: unpackedLimit(i.maxBytes),
 		HeaderOffset:     i.headerOffset,
+		CSVEncoding:      i.csvEncoding,
 		UpdateOnly:       i.updateOnly,
 		Fill:             map[string]any{},
 		FillOptions:      map[string]func(options any) any{},
 		Disk:             i.disk,
 	}
+	var problems []error
+	var legacy encoding.Encoding
+	if i.csvEncoding != "" {
+		var ok bool
+		if legacy, ok = legacyEncoding(i.csvEncoding); !ok {
+			problems = append(problems, fmt.Errorf("the import reads CSV files in %q, which is no legacy encoding of the WHATWG Encoding Standard: give CSVEncoding a name such as \"windows-1250\" or \"shift_jis\"", i.csvEncoding))
+		}
+	}
 	bound.Read = func(data []byte, workbooks bind.WorkbookReader) ([][]string, error) {
 		limits := bind.ImportLimits{Rows: bound.HeaderOffset + 1 + bound.MaxRows, Columns: maxColumns, CellBytes: maxCellBytes, Unpacked: bound.MaxUnpackedBytes}
 
-		return read(data, bound.HeaderOffset, limits, bound.MaxBytes, workbooks)
+		return read(data, legacy, bound.HeaderOffset, limits, bound.MaxBytes, workbooks)
 	}
-	var problems []error
 	if len(i.columns) == 0 {
 		problems = append(problems, errors.New("the import has no columns: give them to imports.New"))
 	}

@@ -335,6 +335,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				imports.NewColumn(&p.CanonicalURL).Label("Original URL").Guess("Original URL").RequiredMapping().Example("https://partner.example/async-traits"),
 				imports.NewColumn(&p.Excerpt).Example("What changes for libraries"),
 				imports.NewColumn(&p.Category.Name).Label("Category").Guess("Category").Fallback("News").Example("Rust"),
+				imports.NewBelongsToManyColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Label("Tags").Guess("Tags").Separator(";").IgnoreBlankState().Example("async; traits"),
 				imports.NewColumn(&p.ExpiresOn).Label("Licence ends").Guess("Licence ends").CastFunc(dayFirst).Example("31/12/2026"),
 			).ResolveRecord(&p.CanonicalURL)
 		}).

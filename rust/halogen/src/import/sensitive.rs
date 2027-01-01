@@ -1,4 +1,5 @@
 use super::{Importer, Row};
+use crate::list_cell;
 
 const MARK: &str = "•••";
 
@@ -13,8 +14,12 @@ pub(super) fn conceal(reason: String, importer: &Importer, row: &Row<'_>) -> Str
         let cell = row.cells.get(*index).map_or("", String::as_str).trim();
         let cast = column.text(cell, row.options);
         let cast = cast.as_str().unwrap_or_default();
-        let items = cast.split(column.separator).filter(|_| column.is_list);
-        for text in [cell, cast].into_iter().chain(items) {
+        let items = if column.is_list {
+            list_cell::split(cast, column.separator)
+        } else {
+            Vec::new()
+        };
+        for text in [cell, cast].into_iter().chain(items.iter().map(String::as_str)) {
             texts.extend(row.reads.spellings(name, text.trim()));
         }
     }

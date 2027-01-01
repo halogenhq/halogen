@@ -71,6 +71,7 @@ pub mod i18n;
 mod icon_nodes;
 mod icon_set;
 pub mod import;
+mod list_cell;
 #[doc(hidden)]
 pub mod macro_support;
 pub mod mail;

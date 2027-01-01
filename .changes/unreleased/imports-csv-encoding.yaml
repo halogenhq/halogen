@@ -1,0 +1,3 @@
+kind: Added
+body: An import's `csv_encoding` reads CSV files in the encoding that your programs save, such as `windows-1250` or `shift_jis`.
+time: 2027-01-01T07:10:00.000000+07:00

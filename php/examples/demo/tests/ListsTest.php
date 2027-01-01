@@ -65,7 +65,7 @@ it('opens the comments of a moderator on their own view', function () {
     get('/admin/forge/comments?group=&tab=spam')->assertInertia(fn (AssertableInertia $page) => $page->where('groups', null)->etc());
 });
 
-it('ranks the quarter\'s writers for the editors', function () {
+it('ranks the writers of the last 90 days for the editors', function () {
     actAs(Role::Editor);
     Post::query()->update(['published_at' => now()->subYear()]);
     [$busy, $other] = [User::query()->where('role', Role::Author)->firstOrFail(), User::query()->where('role', Role::Contributor)->firstOrFail()];
@@ -76,7 +76,7 @@ it('ranks the quarter\'s writers for the editors', function () {
     $write($busy, 2);
 
     get('/admin/forge/staff/lenses/top-writers')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('records.data.0.id', $busy->id)->where('records.data.0.posts_this_quarter_count', 2)
+        ->where('records.data.0.id', $busy->id)->where('records.data.0.recent_posts_count', 2)
         ->where('records.data.1.id', $other->id)->has('records.data', 2));
 });
 

@@ -432,7 +432,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 .await?
                 .ok_or_else(|| laravel::abort(404))?;
             let chunks: Vec<Bytes> = export.into_body().try_collect().await?;
-            csv::read(&chunks.concat(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
+            csv::read(&chunks.concat(), None, 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
         })
         .await
     }

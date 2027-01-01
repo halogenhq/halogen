@@ -12,7 +12,9 @@ import (
 
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/htmlindex"
 	utf16 "golang.org/x/text/encoding/unicode"
+	"golang.org/x/text/unicode/norm"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csvfile"
@@ -21,10 +23,9 @@ import (
 // The order breaks a tie.
 var separators = []rune{',', ';', '\t', '|'}
 
-// A file is UTF-8, UTF-16 after its byte order mark, or else Windows-1252.
-func readCSV(data []byte, headerOffset int, limits bind.ImportLimits) ([][]string, error) {
-	text, err := decode(data)
-	if err != nil {
+func readCSV(data []byte, legacy encoding.Encoding, headerOffset int, limits bind.ImportLimits) ([][]string, error) {
+	text, ok := decode(data, legacy)
+	if !ok {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	}
 	separator := separatorOf(text, headerOffset)
@@ -99,23 +100,50 @@ func endsCell(rest string, separator rune) bool {
 	return rest == "" || rest == "\r" || rest[0] == '\n' || rune(rest[0]) == separator || strings.HasPrefix(rest, "\r\n")
 }
 
-func decode(data []byte) (string, error) {
+// legacyEncoding returns the legacy encoding of the WHATWG Encoding Standard
+// whose name, in small letters, is name. Those of UTF-8 and UTF-16 need no name,
+// and one that doesn't hold ASCII as it is, as ISO-2022-JP, can't be told from
+// UTF-8.
+func legacyEncoding(name string) (encoding.Encoding, bool) {
+	if slices.Contains([]string{"utf-8", "utf-16be", "utf-16le", "iso-2022-jp", "replacement", "x-user-defined"}, name) {
+		return nil, false
+	}
+	found, err := htmlindex.Get(name)
+	if err != nil {
+		return nil, false
+	}
+	canonical, err := htmlindex.Name(found)
+
+	return found, err == nil && canonical == name
+}
+
+// A file is UTF-8, UTF-16 after its byte order mark, or else in legacy, nil for
+// Windows-1252.
+func decode(data []byte, legacy encoding.Encoding) (string, bool) {
 	var decoder *encoding.Decoder
 	switch {
 	case bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}):
-		return strings.ToValidUTF8(string(data[3:]), string(utf8.RuneError)), nil
+		return strings.ToValidUTF8(string(data[3:]), string(utf8.RuneError)), true
 	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
 		decoder = utf16.UTF16(utf16.LittleEndian, utf16.ExpectBOM).NewDecoder()
 	case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
 		decoder = utf16.UTF16(utf16.BigEndian, utf16.ExpectBOM).NewDecoder()
 	case utf8.Valid(data):
-		return string(data), nil
-	default:
+		return string(data), true
+	case legacy == nil:
 		decoder = charmap.Windows1252.NewDecoder()
+	default:
+		decoded, err := legacy.NewDecoder().Bytes(data)
+		if legacy == charmap.Windows1258 {
+			// It writes a letter's tone mark apart from the letter.
+			decoded = norm.NFC.Bytes(decoded)
+		}
+		// A byte that the encoding has no character for.
+		return string(decoded), err == nil && !bytes.ContainsRune(decoded, utf8.RuneError)
 	}
 	decoded, err := decoder.Bytes(data)
 
-	return string(decoded), err
+	return string(decoded), err == nil
 }
 
 func separatorOf(text string, headerOffset int) rune {

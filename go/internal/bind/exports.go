@@ -518,7 +518,7 @@ func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separa
 		for i, item := range items {
 			texts[i] = c.item(item, zone, separator, currency)
 		}
-		return strings.Join(texts, separator)
+		return joinList(texts, separator)
 	}
 
 	return c.item(value, zone, separator, currency)
@@ -606,7 +606,7 @@ func rawText(value jsontext.Value, separator string) string {
 		for i, item := range items {
 			texts[i] = rawText(item, separator)
 		}
-		return strings.Join(texts, separator)
+		return joinList(texts, separator)
 	case '{':
 		compact := jsontext.Value(bytes.Clone(value))
 		if compact.Compact() == nil {

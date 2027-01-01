@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"os"
@@ -14,19 +15,9 @@ import (
 
 var unlimited = bind.ImportLimits{Rows: 100, Columns: 10, CellBytes: 64}
 
-func rows(t *testing.T, data string, offset int) [][]string {
-	t.Helper()
-	read, err := read([]byte(data), offset, unlimited, maxBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return read
-}
-
 func refusal(t *testing.T, data string, limits bind.ImportLimits) *bind.ImportRefusal {
 	t.Helper()
-	_, err := read([]byte(data), 0, limits, maxBytes, nil)
+	_, err := read([]byte(data), nil, 0, limits, maxBytes, nil)
 	refused, ok := errors.AsType[*bind.ImportRefusal](err)
 	if !ok {
 		t.Fatalf("read(%q) = %v, want a refusal", data, err)
@@ -56,7 +47,7 @@ func TestAFileReadsAsEveryLanguageReadsIt(t *testing.T) {
 	}
 	for _, c := range files.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			got, err := readCSV([]byte(c.Text), c.HeaderOffset, unlimited)
+			got, err := readCSV([]byte(c.Text), nil, c.HeaderOffset, unlimited)
 			if c.Rows == nil {
 				if refused, ok := errors.AsType[*bind.ImportRefusal](err); !ok || refused.Reason != "unreadable" {
 					t.Fatalf("rows = %q, error = %v, want it refused as unreadable", got, err)
@@ -93,7 +84,7 @@ func TestACellThatAnExportWroteReadsAsItsText(t *testing.T) {
 			t.Errorf("Protect(%q) = %q, want %q", c.Text, got, c.Written)
 		}
 		data := "Cell,Note\r\n" + csvfile.Line([]string{c.Text, "note"}, []bool{true, true})
-		if got, err := readCSV([]byte(data), 0, unlimited); err != nil || !slices.Equal(got[1], []string{c.Text, "note"}) {
+		if got, err := readCSV([]byte(data), nil, 0, unlimited); err != nil || !slices.Equal(got[1], []string{c.Text, "note"}) {
 			t.Errorf("%q reads as %q, %v, want %q", data, got, err, c.Text)
 		}
 	}
@@ -101,7 +92,7 @@ func TestACellThatAnExportWroteReadsAsItsText(t *testing.T) {
 
 func TestAQuotedCellHoldsAnyNumberOfSeparators(t *testing.T) {
 	commas := strings.Repeat(",", 17_000)
-	got, err := readCSV([]byte("Item,Notes\n\""+commas+"\",\""+commas+"\"\n"), 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns, CellBytes: maxCellBytes})
+	got, err := readCSV([]byte("Item,Notes\n\""+commas+"\",\""+commas+"\"\n"), nil, 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns, CellBytes: maxCellBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +102,54 @@ func TestAQuotedCellHoldsAnyNumberOfSeparators(t *testing.T) {
 	}
 }
 
-func TestAWindowsFileIsReadAsWindows1252(t *testing.T) {
-	got := rows(t, "Name\nJos\xe9\n", 0)
-	if got[1][0] != "José" {
-		t.Errorf("cell = %q, want José", got[1][0])
+func TestAFileDecodesAsEveryLanguageDecodesIt(t *testing.T) {
+	file, err := os.ReadFile("../../conformance/vectors/csv-encodings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type decoded struct {
+		Name        string  `json:"name"`
+		CSVEncoding string  `json:"csvEncoding"`
+		Bytes       string  `json:"bytes"`
+		Text        *string `json:"text"`
+	}
+	var cases struct {
+		Encodings []decoded `json:"encodings"`
+		Refused   []string  `json:"refused"`
+		Files     []decoded `json:"files"`
+	}
+	if err := json.Unmarshal(file, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases.Encodings) == 0 || len(cases.Refused) == 0 || len(cases.Files) == 0 {
+		t.Fatal("csv-encodings.json lacks cases")
+	}
+	for i := range cases.Encodings {
+		cases.Encodings[i].CSVEncoding = cases.Encodings[i].Name
+	}
+	for _, c := range append(cases.Encodings, cases.Files...) {
+		t.Run(c.Name, func(t *testing.T) {
+			data, err := hex.DecodeString(c.Bytes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			legacy, known := legacyEncoding(c.CSVEncoding)
+			if !known && c.CSVEncoding != "" {
+				t.Fatalf("no encoding is named %q", c.CSVEncoding)
+			}
+			got, ok := decode(data, legacy)
+			switch {
+			case c.Text == nil && ok:
+				t.Errorf("the file reads as %q, want it refused", got)
+			case c.Text != nil && (!ok || got != *c.Text):
+				t.Errorf("the file reads as %q, %t, want %q", got, ok, *c.Text)
+			}
+		})
+	}
+	for _, name := range cases.Refused {
+		if _, ok := legacyEncoding(name); ok {
+			t.Errorf("%q is taken for an encoding", name)
+		}
 	}
 }
 
@@ -135,7 +170,7 @@ func TestAFileThatBreaksACapIsRefused(t *testing.T) {
 		}
 	}
 	for _, wide := range []string{strings.Repeat(",", 16<<20), `5" pipe` + strings.Repeat(",", 16<<20), strings.Repeat("\"\n\",", 4<<20)} {
-		_, err := readCSV([]byte(wide), 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns, CellBytes: maxCellBytes})
+		_, err := readCSV([]byte(wide), nil, 0, bind.ImportLimits{Rows: MaxRows, Columns: maxColumns, CellBytes: maxCellBytes})
 		if refused, ok := errors.AsType[*bind.ImportRefusal](err); !ok || refused.Reason != "too_many_columns" {
 			t.Errorf("a row of %d commas answers %v, want too_many_columns", strings.Count(wide, ","), err)
 		}

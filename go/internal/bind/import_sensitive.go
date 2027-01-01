@@ -20,12 +20,8 @@ func (c ImportColumn) Spellings(text string, field schema.Component, zone *time.
 		text = c.Cast(text)
 		texts = append(texts, text)
 	}
-	if isList(heldType(c.Type)) {
-		separator := ","
-		if c.Separator != nil {
-			separator = *c.Separator
-		}
-		texts = slices.AppendSeq(texts, strings.SplitSeq(text, separator))
+	if isList(heldType(c.Type)) || c.Related != nil && c.Related.Several {
+		texts = append(texts, splitList(text, c.separator())...)
 	}
 	var input struct {
 		Currency   string `json:"currency"`

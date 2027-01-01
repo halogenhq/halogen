@@ -12,8 +12,10 @@ import (
 // Column is a column that an import writes, which the dialog maps to a
 // column of the file.
 type Column struct {
-	site        callsite.Site
-	ptr         any
+	site callsite.Site
+	ptr  any
+	// Of the records that the relationship at ptr links, or nil.
+	titles      *bind.RelatedColumns
 	label       i18n.Label
 	required    bool
 	cast        func(text string) string
@@ -42,6 +44,20 @@ type Column struct {
 // writes.
 func NewColumn[V any](field *V) *Column {
 	return &Column{site: callsite.Here(), ptr: field}
+}
+
+// NewBelongsToManyColumn returns a column that links the records of the
+// belongs-to-many relationship of relation, a pointer to the probe's field of
+// it, whose column that title returns holds the cell's texts:
+//
+//	imports.NewBelongsToManyColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name })
+//
+// Commas separate the texts, unless Separator says otherwise. The form has a
+// field of the relationship, such as form.NewBelongsToManySelect, which checks
+// and links the records. A record that the import updates keeps no other link,
+// and a blank cell leaves it none, unless the column has IgnoreBlankState.
+func NewBelongsToManyColumn[R, V any](relation *[]R, title func(record *R) *V) *Column {
+	return &Column{site: callsite.Here(), ptr: relation, titles: new(bind.RelatedBy(title))}
 }
 
 // Label sets the column's label, which the dialog matches the file's headers
@@ -79,7 +95,8 @@ func (c *Column) CastOptionsFunc[I any](cast func(text string, options I) string
 	return c
 }
 
-// Separator splits a list's cell at separator, rather than at commas.
+// Separator splits a list's cell at separator, rather than at commas. An item
+// that holds the separator goes in quotes.
 func (c *Column) Separator(separator string) *Column {
 	c.separator = &separator
 
@@ -137,6 +154,9 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 		Sensitive:   c.sensitive,
 		Fallback:    c.fallback,
 	}
+	if c.titles != nil {
+		return c.linked(probe, column)
+	}
 	related, titled, err := probe.Related(c.ptr)
 	if err != nil {
 		return column, fmt.Errorf("an import column: %w", err)
@@ -174,6 +194,31 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 	key := relation.OwnerKey
 	column.Name = relation.ForeignKey
 	column.Related = &bind.RelatedTitle{Model: relation.Related, Table: bind.TableOf(relation.Related), Key: key, Title: title.Column}
+
+	return column, nil
+}
+
+func (c *Column) linked(probe *bind.Probe, column bind.ImportColumn) (bind.ImportColumn, error) {
+	relation, err := probe.Relation(c.ptr)
+	if err != nil {
+		return column, fmt.Errorf("an import column: %w", err)
+	}
+	if relation.Kind != "belongs_to_many" {
+		return column, fmt.Errorf("the import's %s column relates records through a %s: NewBelongsToManyColumn takes a belongs_to_many", relation.Name, relation.Kind)
+	}
+	if err := c.titles.Check(relation.Related); err != nil {
+		return column, fmt.Errorf("the import's %s column: %w", relation.Name, err)
+	}
+	title, err := bind.ColumnOf(relation.Related, c.titles.Name())
+	if err != nil {
+		return column, fmt.Errorf("the import's %s column: %w", relation.Name, err)
+	}
+	key, err := bind.KeyColumn(relation.Related)
+	if err != nil {
+		return column, fmt.Errorf("the import's %s column: %w", relation.Name, err)
+	}
+	column.Name = relation.Name
+	column.Related = &bind.RelatedTitle{Model: relation.Related, Table: bind.TableOf(relation.Related), Key: key, Title: title.Column, Several: true}
 
 	return column, nil
 }

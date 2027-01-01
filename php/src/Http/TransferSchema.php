@@ -52,6 +52,7 @@ final readonly class TransferSchema
             array_map(fn (OfferedColumn $column) => $column->toSchema(), $this->imports->columns($resource, $importer)),
             $importer->maxRows,
             headerOffset: $importer->headerOffset ?: Absent::Property,
+            csvEncoding: $importer->csvEncoding ?? Absent::Property,
             options: $this->actions->options($resource, $importer->options),
         );
     }

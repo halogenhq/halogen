@@ -165,8 +165,9 @@ impl std::error::Error for CheckImportError {}
 /// [`resolve_record`](Self::resolve_record), each row creates a record.
 ///
 /// The file is CSV, its cells separated by the commas, semicolons, tabs or bars that its header holds
-/// most, in UTF-8, UTF-16 or Windows-1252, or the first sheet of an Excel workbook (`.xlsx`) with the
-/// `xlsx` feature, which is on by default.
+/// most, or the first sheet of an Excel workbook (`.xlsx`) with the `xlsx` feature, which is on by
+/// default. A CSV file is in UTF-8, in UTF-16, or else in Windows-1252 or its
+/// [`csv_encoding`](Self::csv_encoding).
 pub struct ImportAction<M> {
     importer: Importer,
     model: PhantomData<fn() -> M>,
@@ -185,6 +186,7 @@ pub struct Importer {
     max_rows: u64,
     max_bytes: u64,
     header_offset: usize,
+    csv_encoding: Option<String>,
     chunk_size: u64,
     resolve: Option<&'static str>,
     is_update_only: bool,
@@ -215,6 +217,7 @@ impl<M: 'static> ImportAction<M> {
                 max_rows: MAX_ROWS,
                 max_bytes: MAX_BYTES,
                 header_offset: 0,
+                csv_encoding: None,
                 chunk_size: CHUNK_SIZE,
                 resolve: None,
                 is_update_only: false,
@@ -267,6 +270,14 @@ impl<M: 'static> ImportAction<M> {
     /// Blank rows don't count.
     pub fn header_offset(mut self, rows: usize) -> Self {
         self.importer.header_offset = rows;
+        self
+    }
+
+    /// Sets the encoding of a CSV file that isn't UTF-8 or UTF-16, by its name in the WHATWG Encoding
+    /// Standard, as `"windows-1258"`. By default, such a file is in Windows-1252, as Excel saves one on
+    /// a Western European Windows. The panel fails to boot for another name.
+    pub fn csv_encoding(mut self, name: impl Into<String>) -> Self {
+        self.importer.csv_encoding = Some(name.into().to_ascii_lowercase());
         self
     }
 
@@ -394,6 +405,14 @@ impl Importer {
                 "the import has no columns: add them with `columns`".into(),
             ));
         }
+        if let Some(name) = self.csv_encoding.as_deref()
+            && csv::encoding(name).is_none()
+        {
+            return Err(CheckImportError(format!(
+                "the import reads CSV files in `{name}`, which is no legacy encoding of the WHATWG Encoding Standard: \
+                 give `csv_encoding` a name such as `windows-1250` or `shift_jis`"
+            )));
+        }
         let names = self.columns.iter().map(|column| (column.name, false));
         let fills = self.fills.keys().map(|name| (name.as_str(), true));
         let option_fills = self.option_fills.iter().map(|fill| (fill.name, true));
@@ -442,6 +461,19 @@ impl Importer {
         {
             return Err(CheckImportError(format!(
                 "the import column `{}` has a fallback, which only a relationship column takes",
+                column.name
+            )));
+        }
+        if let Some(column) = self.columns.iter().find(|column| {
+            column.is_list
+                && column.related.is_some()
+                && !form
+                    .fields()
+                    .any(|field| field.name() == column.name && field.relationship().is_some())
+        }) {
+            return Err(CheckImportError(format!(
+                "the import links the records of `{}`, which the form's field doesn't choose: make it a \
+                 `Select::belongs_to_many` or a `CheckboxList::belongs_to_many`",
                 column.name
             )));
         }
@@ -499,6 +531,7 @@ impl Importer {
             columns,
             max_rows: self.max_rows,
             header_offset: self.header_offset as u64,
+            csv_encoding: self.csv_encoding.clone(),
             options: self.options_form().map(|options| options.form().to_schema().components),
         }
     }
@@ -558,7 +591,10 @@ impl Importer {
             true => xlsx::read(bytes, caps, self.max_bytes.saturating_mul(MAX_UNPACKED_RATIO))?,
             #[cfg(not(feature = "xlsx"))]
             true => return Err(Refused::Unreadable),
-            false => csv::read(bytes, self.header_offset, caps)?,
+            false => {
+                let encoding = self.csv_encoding.as_deref().and_then(csv::encoding);
+                csv::read(bytes, encoding, self.header_offset, caps)?
+            }
         };
         let mut rows = rows.into_iter().skip(self.header_offset);
         let headers = rows.next().ok_or(Refused::Empty)?;
@@ -1056,6 +1092,49 @@ pub(crate) struct Row<'a> {
     pub(crate) options: Option<&'a Options>,
 }
 
+struct RelatedTitles<'a, U> {
+    panel: &'a AnyPanel<U>,
+    related: &'a [(&'a str, &'a dyn Resource<U>)],
+    user: &'a U,
+    column: &'a Column,
+    header: &'a str,
+}
+
+impl<U: PanelUser> RelatedTitles<'_, U> {
+    // The key of the record that `title` names, or the column's fallback.
+    async fn find(&self, title: Value) -> laravel::Result<Value> {
+        let name = self.column.name;
+        let (_, resource) = self
+            .related
+            .iter()
+            .find(|(field, _)| *field == name)
+            .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
+        let refused = |key: &str, value: &Value| {
+            let value = value.as_str().unwrap_or_default();
+            InvalidInput::new().with(
+                name,
+                self.panel.trans(key, &[("column", &self.header), ("value", &value)]),
+            )
+        };
+        let fallback = self.column.fallback.clone().map(Value::String);
+        for named in [Some(title.clone()), fallback].into_iter().flatten() {
+            let reads = resource.reads();
+            match reads
+                .find_key(self.user, self.column.related.unwrap_or_default(), named.clone())
+                .await
+            {
+                Ok(Some(key)) => return Ok(key),
+                Ok(None) => {}
+                Err(error) if error.is::<SeveralRecords>() => {
+                    return Err(refused("imports.row.several_match", &named).into());
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Err(refused("imports.row.no_match", &title).into())
+    }
+}
+
 pub(crate) async fn write_row<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
@@ -1102,33 +1181,38 @@ pub(crate) async fn write_row<U: PanelUser>(
         if value.is_null() && column.ignores_blank_state {
             continue;
         }
-        if let Some(title) = column.related
-            && !value.is_null()
-        {
-            let (_, resource) = related
-                .iter()
-                .find(|(key, _)| *key == column.name)
-                .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
-            let refused = |key: &str, value: &str| {
-                InvalidInput::new().with(column.name, panel.trans(key, &[("column", &header), ("value", &value)]))
+        if column.related.is_some() {
+            let titled = RelatedTitles {
+                panel,
+                related,
+                user,
+                column,
+                header,
             };
-            let mut found = None;
-            for named in [Some(value), column.fallback.clone().map(Value::String)]
-                .into_iter()
-                .flatten()
-            {
-                found = match resource.reads().find_key(user, title, named.clone()).await {
-                    Err(error) if error.is::<SeveralRecords>() => {
-                        let named = named.as_str().unwrap_or_default();
-                        return Err(refused("imports.row.several_match", named).into());
-                    }
-                    found => found?,
-                };
-                if found.is_some() {
-                    break;
+            value = match value {
+                Value::Null if column.is_list => Value::Array(Vec::new()),
+                // The form refuses more than its field takes, before a query looks for each.
+                Value::Array(titles)
+                    if fields.iter().any(|field| {
+                        field.name() == column.name
+                            && field.max_items_for_processing().is_some_and(|max| titles.len() > max)
+                    }) =>
+                {
+                    Value::Array(titles)
                 }
-            }
-            value = found.ok_or_else(|| refused("imports.row.no_match", cell.trim()))?;
+                Value::Array(titles) => {
+                    let mut found = Vec::new();
+                    for title in titles {
+                        let key = titled.find(title).await?;
+                        if !found.contains(&key) {
+                            found.push(key);
+                        }
+                    }
+                    Value::Array(found)
+                }
+                Value::Null => Value::Null,
+                title => titled.find(title).await?,
+            };
         }
         input.insert(name.clone(), value);
     }
@@ -1210,8 +1294,8 @@ mod tests {
 
     use super::*;
     use crate::dialog_options::fixtures::{LOUD, Loudness, chosen};
-    use crate::form::{DateTimePicker, Form, TextInput, Toggle};
-    use crate::model_column::fixtures::Post;
+    use crate::form::{DateTimePicker, Form, Select, TagsInput, TextInput, Toggle};
+    use crate::model_column::fixtures::{Post, Tag};
     use crate::testing::FixtureUser;
 
     fn action() -> ImportAction<Post> {
@@ -1368,6 +1452,22 @@ mod tests {
                 .contains("`published`")
         );
         assert!(ImportAction::<Post>::new().importer().check(&both.spec).is_err());
+        assert_eq!(action().csv_encoding("Shift_JIS").importer().check(&both.spec), Ok(()));
+        assert!(
+            action()
+                .csv_encoding("latin1")
+                .importer()
+                .check(&both.spec)
+                .unwrap_err()
+                .to_string()
+                .contains("`latin1`")
+        );
+        let linked = ImportAction::<Post>::new().columns([ImportColumn::belongs_to_many(Post::tags, Tag::NAME)]);
+        let typed = Form::<Post>::new().components((TagsInput::new(Post::TAGS),));
+        let problem = linked.importer().check(&typed.spec).unwrap_err().to_string();
+        assert!(problem.contains("`Select::belongs_to_many`"), "{problem}");
+        let chosen = Form::<Post>::new().components((Select::belongs_to_many(Post::tags, Tag::NAME),));
+        assert_eq!(linked.importer().check(&chosen.spec), Ok(()));
         let fallback = ImportAction::<Post>::new().columns([ImportColumn::new(Post::TITLE).fallback("News")]);
         assert!(
             fallback
@@ -1477,7 +1577,7 @@ mod tests {
         let headers = ["Title", "Reads", "Published", "Tags"].map(str::to_owned);
         let mapping =
             [("title", 0), ("views", 1), ("published_at", 2), ("tags", 3)].map(|(name, at)| (name.to_owned(), at));
-        let cells = ["Ann", " 12.50", "2026-12-07 16:05Z", "go, rust"].map(str::to_owned);
+        let cells = ["Ann", " 12.50", "2026-12-07 16:05Z", "go, rust, \"c, d\""].map(str::to_owned);
         let row = Row {
             headers: &headers,
             mapping: &mapping,
@@ -1505,6 +1605,7 @@ mod tests {
                 "It must be more than 1250, or 12.5.",
                 "It must be more than •••, or •••.",
             ),
+            ("c, d is taken.", "••• is taken."),
             ("2026-12-07 can't be picked.", "••• can't be picked."),
             (
                 "rust is taken, and Ann keeps 112.50 rusty tags.",

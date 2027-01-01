@@ -79,6 +79,16 @@ Every column needs a field in the resource's form, because the form validates th
 
 A CSV file may separate its values with commas, semicolons, tabs or bars. If a quoted value never closes, or text follows its closing quote, Halogen refuses the file before it writes a record. A quote inside a value without quotes is plain text, as in `5" pipe`.
 
+Halogen reads a CSV file as UTF-8, or as UTF-16 if it starts with a byte order mark. If the file is neither, Halogen reads it as Windows-1252, which Excel saves in Western Europe. If your files come from a program that uses another encoding, name it using :rust[`csv_encoding`]:go[`CSVEncoding`]:php[`csvEncoding`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/importing/encoding]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/resources/exports/imports/update/columns.go#resources/importing/encoding]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Imports/Encoding/CustomerResource.php#resources/importing/encoding]{meta='title="app/Admin/CustomerResource.php"'}
+
+Use a name from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels), such as `windows-1250` for Polish, `windows-1258` for Vietnamese or `shift_jis` for Japanese. UTF-8 files still work, so one import can take both. If a file has a byte that the encoding doesn't know, Halogen refuses it.:php[ This needs PHP's `iconv` extension.]
+
 ### Reading Excel workbooks
 
 Your team may also upload an Excel workbook. Halogen reads its first sheet.
@@ -143,7 +153,7 @@ Halogen reads a cell the way your team writes it in the form:
 
 If a file writes a value in another way, you may convert the text of a cell using :rust[`cast_with`]:go[`CastFunc`]:php[`castUsing`]. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. :rust[Return `None` to treat the cell as blank.]:go[Return an empty string to treat the cell as blank.]:php[Return an empty string to treat the cell as blank.]
 
-If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma:php[ if the model casts the column to an array]. You may set another separator using :rust[`separator`]:go[`Separator`]:php[`separator`].
+If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma:php[ if the model casts the column to an array]. You may set another separator using :rust[`separator`]:go[`Separator`]:php[`separator`]. If an item contains the separator, put it in quotes, as in `"Tea, coffee", Milk`. An [export](exporting.md#calculating-a-value) writes such an item the same way.
 
 ### Finding a related record
 
@@ -156,6 +166,8 @@ A spreadsheet has the name of a category, but the product stores its key. :rust[
 ::include[../../php/examples/shop/docs/app/Imports/Categories/ProductResource.php#resources/importing/relationship]{meta='title="app/Admin/ProductResource.php"'}
 
 The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, or several do, the row fails. In this example, :rust[`fallback`]:go[`Fallback`]:php[`fallback`] uses the "Uncategorized" category when none has it.
+
+A product may also have several tags. :rust[`ImportColumn::belongs_to_many`]:go[`imports.NewBelongsToManyColumn`]:php[`ImportColumn::belongsToMany`] reads their names from one cell, as in `Kitchen, Gifts`, and finds each of them the same way. The form needs a [select of several related records](../forms/relationship-select.md#many-to-many-relationships) for the tags. The product ends up with exactly the tags in the cell, and a blank cell removes them all unless you add :rust[`ignore_blank_state`]:go[`IgnoreBlankState`]:php[`ignoreBlankState`].
 
 ### Filling a field that stores its own value
 
@@ -288,6 +300,7 @@ These methods map a file to your records and control how it's written.
 | Other headers | `guess` | `Guess` | `guess` | List headers that mean the same. |
 | Required column | `required_mapping` | `RequiredMapping` | `requiredMapping` | Refuse to start until this field has a column. |
 | Example | `example` | `Example` | `example` | Add a value to the example file. |
+| Encoding | `csv_encoding` | `CSVEncoding` | `csvEncoding` | Name the encoding of CSV files that aren't UTF-8. |
 | Skipped rows | `header_offset` | `HeaderOffset` | `headerOffset` | Skip rows before the header. |
 | Match | `resolve_record` | `ResolveRecord` | `resolveRecord` | Find the record that a row updates. |
 | Updates only | `update_only` | `UpdateOnly` | `updateOnly` | Refuse rows that match nothing. |
@@ -295,6 +308,7 @@ These methods map a file to your records and control how it's written.
 | Lists | `separator` | `Separator` | `separator` | Split a cell into items. |
 | Blank cells | `ignore_blank_state` | `IgnoreBlankState` | `ignoreBlankState` | Keep the stored value. |
 | Related record | `ImportColumn::relationship`, `fallback` | `NewColumn`, `Fallback` | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
+| Several related records | `ImportColumn::belongs_to_many` | `NewBelongsToManyColumn` | `ImportColumn::belongsToMany` | Find related records by their titles. |
 | Plugin's field | `ImportColumn::related_value` | `NewColumn`, `form.RelatedImporter` | `ImportsValue`, `input` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | `FillOnCreate`, `FillOnCreateFunc` | `fillOnCreate`, `fillOnCreateUsing` | Set a field on created records. |
 | Questions | `options` | `Options` | `options` | Add fields to the dialog. |
