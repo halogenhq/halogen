@@ -198,6 +198,13 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 	return column, nil
 }
 
+// SplitList returns the items of cell, which stand between separators, without
+// the blank ones. An item that holds the separator goes in quotes, as an export
+// writes it. A [form.RelatedImporter] of a list reads its cell with it.
+func SplitList(cell, separator string) []string {
+	return bind.SplitList(cell, separator)
+}
+
 func (c *Column) linked(probe *bind.Probe, column bind.ImportColumn) (bind.ImportColumn, error) {
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {

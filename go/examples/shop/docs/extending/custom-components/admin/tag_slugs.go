@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
@@ -170,14 +170,7 @@ func (TagSlugs) Replicate(ctx context.Context, source, replica *models.Product, 
 
 // Import reads the slugs between the cell's commas.
 func (TagSlugs) Import(_ context.Context, cell string) ([]string, error) {
-	slugs := []string{}
-	for slug := range strings.SplitSeq(cell, ",") {
-		if slug = strings.TrimSpace(slug); slug != "" {
-			slugs = append(slugs, slug)
-		}
-	}
-
-	return slugs, nil
+	return imports.SplitList(cell, ","), nil
 }
 
 //#endregion extending/custom-components/related-import

@@ -266,7 +266,7 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 		separator = *c.Separator
 	}
 	if c.Related != nil && c.Related.Several {
-		encoded, _ := json.Marshal(splitList(text, separator))
+		encoded, _ := json.Marshal(SplitList(text, separator))
 		return encoded, text != "" || !c.IgnoreBlank, nil
 	}
 	if text == "" {
@@ -288,7 +288,7 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 	}
 	if column != nil && column.Kind() == reflect.Slice && column.Elem().Kind() != reflect.Uint8 {
 		items := []jsontext.Value{}
-		for _, item := range splitList(text, separator) {
+		for _, item := range SplitList(text, separator) {
 			read, err := CellText(field, item, zone)
 			if err != nil {
 				return nil, false, err

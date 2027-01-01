@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
@@ -401,8 +402,8 @@ func (t *Tags[M]) Replicate(ctx context.Context, source, replica *M, _ *form.Sav
 // the importing user's locale, or a new one.
 func (t *Tags[M]) Import(ctx context.Context, cell string) ([]string, error) {
 	names := []string{}
-	for name := range strings.SplitSeq(cell, ",") {
-		if name = strings.TrimSpace(name); name != "" && !slices.Contains(names, name) {
+	for _, name := range imports.SplitList(cell, ",") {
+		if !slices.Contains(names, name) {
 			names = append(names, name)
 		}
 	}
