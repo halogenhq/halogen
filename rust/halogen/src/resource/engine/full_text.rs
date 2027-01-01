@@ -4,14 +4,14 @@ use laravel::db::{
 
 use super::model::ModelFacts;
 use super::query::ModelQuery;
-use crate::table::search::{Place, fts_table, fts5_query, mysql_full_text, postgres_full_text_query};
+use crate::table::search::{Place, fts_table, fts5_query, mysql_full_text, postgres_full_text_query, quote_identifier};
 use crate::table::{SearchMode, TableSpec};
 
-// The condition that the model's text `columns` hold every one of `terms` in their full-text index: `db::search` on
-// Postgres, MySQL and MariaDB, or the table's `search_vector` on Postgres, and on SQLite, which `db::search` doesn't run
-// on (U30), the FTS5 table whose rows are the model's by key, filtered to `columns`, so that a column of the index
-// withheld from the user matches nothing. MySQL's and MariaDB's index holds no short word, which the text of a column
-// contains instead. `None` when there is no column or no word to look for.
+// The condition that the model's text `columns` hold every one of `terms` in their full-text index: `db::search` on MySQL
+// and MariaDB, on Postgres the `tsvector` of the columns or the table's `search_vector`, and on SQLite, which
+// `db::search` doesn't run on (U30), the FTS5 table whose rows are the model's by key, filtered to `columns`, so that a
+// column of the index withheld from the user matches nothing. MySQL's and MariaDB's index holds no short word, which the
+// text of a column contains instead. `None` when there is no column or no word to look for.
 pub(crate) fn full_text_match(
     model: &ModelFacts,
     table: &TableSpec,
@@ -60,28 +60,35 @@ fn fts_matches(table: &str, words: String) -> Raw {
 // A search of the words of a full-text index on Postgres, MySQL and MariaDB.
 enum Index {
     Columns(Search),
-    Vector { language: &'static str, words: String },
+    // `document @@ query`, since `db::search` gives `to_tsquery`, which alone matches a word's start, no mode.
+    Vector { document: Raw, query: Raw },
 }
 
 impl Index {
     // `None` on SQLite, and when MySQL's index holds none of the words.
     fn of(model: &ModelFacts, table: &TableSpec, columns: &[&str], terms: &[String], driver: Driver) -> Option<Self> {
-        let language = table.full_text_language();
-        let columns = columns.iter().map(|name| model.qualified(name));
         match driver {
-            Driver::Postgres if table.has_search_vector() => Some(Self::Vector {
-                language: language.unwrap_or("english"),
-                words: postgres_full_text_query(terms),
-            }),
             Driver::Postgres => {
-                let search = db::search(columns, postgres_full_text_query(terms)).websearch();
-                Some(Self::Columns(match language {
-                    Some(language) => search.language(language),
-                    None => search,
-                }))
+                // A literal, which an index of the columns' own `tsvector` needs to match its expression.
+                let language = table.full_text_language().unwrap_or("english").replace('\'', "''");
+                let document = if table.has_search_vector() {
+                    "search_vector".to_owned()
+                } else {
+                    vector_of(&language, columns.iter().map(|name| model.qualified(name)))
+                };
+                let (document, language) = (
+                    raw!(AssertSqlSafe(document)),
+                    raw!(AssertSqlSafe(format!("'{language}'"))),
+                );
+                let words = postgres_full_text_query(terms);
+                Some(Self::Vector {
+                    document,
+                    query: raw!("to_tsquery({language}, {words})"),
+                })
             }
             Driver::MySql | Driver::MariaDb => {
                 let words = mysql_full_text(terms).query;
+                let columns = columns.iter().map(|name| model.qualified(name));
                 (!words.is_empty()).then(|| Self::Columns(db::search(columns, words).boolean()))
             }
             Driver::Sqlite => None,
@@ -91,19 +98,22 @@ impl Index {
     fn matches(self) -> Condition {
         match self {
             Self::Columns(search) => search.into(),
-            Self::Vector { language, words } => vector_matches(language, words).into(),
+            Self::Vector { document, query } => raw!("{document} @@ {query}").into(),
         }
     }
 }
 
-// `db::search` parses the columns for each row that it checks or ranks (U65), where the column holds them parsed. The
-// language binds as text, which only Postgres turns into a configuration.
-fn vector_matches(language: &str, words: String) -> Raw {
-    raw!("search_vector @@ websearch_to_tsquery(cast(cast({language} as text) as regconfig), {words})")
-}
-
-fn vector_relevance(language: &str, words: String) -> Raw {
-    raw!("ts_rank(search_vector, websearch_to_tsquery(cast(cast({language} as text) as regconfig), {words}))")
+// The expression that `full_text` of a migration indexes (U65): a null column would make the whole vector null.
+fn vector_of(language: &str, columns: impl Iterator<Item = String>) -> String {
+    columns
+        .map(|column| {
+            format!(
+                "to_tsvector('{language}', coalesce({}, ''))",
+                quote_identifier(&column, '"')
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" || ")
 }
 
 // How a full-text search ranks the records it finds: by the score that its index gives each row it matches, higher the
@@ -138,9 +148,9 @@ pub(crate) fn relevance(
                 Index::Columns(search) => rows
                     .select((key, search.relevance().alias(RANKED_SCORE)))
                     .filter(search),
-                Index::Vector { language, words } => rows
-                    .select((key, vector_relevance(language, words.clone()).alias(RANKED_SCORE)))
-                    .filter(vector_matches(language, words)),
+                Index::Vector { document, query } => rows
+                    .select((key, raw!("ts_rank({document}, {query})").alias(RANKED_SCORE)))
+                    .filter(raw!("{document} @@ {query}")),
             };
             Relevance {
                 // An order keeps PostgreSQL from pulling the scores up into the page's join, where a nested loop, the

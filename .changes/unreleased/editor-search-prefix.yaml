@@ -1,0 +1,3 @@
+kind: Changed
+body: A full-text search finds a word by its start, so "head" finds "headphones". A quoted phrase still matches whole words.
+time: 2027-01-01T19:10:00+07:00
