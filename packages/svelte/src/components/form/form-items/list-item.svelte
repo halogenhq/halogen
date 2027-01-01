@@ -10,7 +10,7 @@
     const store = untrack(() => context.store);
     const field = useFormSelector(store, () => store.getField(component.name).state);
     const error = useFormSelector(store, (form): string | undefined => form.errors[component.name]);
-    const shown = $derived(inGroup(onPage(component, context.operation, field.current), context));
+    const shown = $derived(inGroup(onPage(component, context.operation, field.current.required), context));
 </script>
 
 <FieldBox {component} state={field.current} error={error.current} {context} {...place}>

@@ -123,17 +123,6 @@ impl FormSpec {
             if field.field_rules().is_in_minor_units() && field.field_rules().currency_hint().is_none() {
                 return Err(SchemaError::MinorUnitsWithoutCurrency { field: [field.name()] });
             }
-            if let Some(currency) = field.field_rules().currency_from() {
-                if !currency.starts_with(OUTER) && !fields.iter().any(|other| other.name() == currency) {
-                    return Err(SchemaError::MissingCurrency {
-                        field: [field.name()],
-                        currency: currency.to_owned(),
-                    });
-                }
-                if field.field_rules().is_in_minor_units() && field.field_rules().has_bound_of_a_currency() {
-                    return Err(SchemaError::BoundInAnyCurrency { field: [field.name()] });
-                }
-            }
             if field.is_translatable() && !field.writes_locale_map() {
                 return Err(SchemaError::UntranslatableColumn { field: [field.name()] });
             }
@@ -207,19 +196,6 @@ pub enum SchemaError {
     },
     /// The field reads an amount in the minor unit of a currency that it doesn't name.
     MinorUnitsWithoutCurrency {
-        /// The field.
-        field: [&'static str; 1],
-    },
-    /// The field reads the currency of its amount from a field that the form doesn't have.
-    MissingCurrency {
-        /// The field.
-        field: [&'static str; 1],
-        /// The name that it reads.
-        currency: String,
-    },
-    /// The field bounds an amount in minor units whose currency another field holds, so the bound is
-    /// another amount in each currency.
-    BoundInAnyCurrency {
         /// The field.
         field: [&'static str; 1],
     },
@@ -346,8 +322,6 @@ impl SchemaError {
             Self::InvalidRegex { field, .. }
             | Self::MissingFileNames { field, .. }
             | Self::MinorUnitsWithoutCurrency { field }
-            | Self::MissingCurrency { field, .. }
-            | Self::BoundInAnyCurrency { field }
             | Self::UnlabelledSearchResults(field)
             | Self::OuterField { field, .. }
             | Self::DistinctOutsideList { field }
@@ -400,18 +374,6 @@ impl fmt::Display for SchemaError {
             Self::MinorUnitsWithoutCurrency { field } => write!(
                 f,
                 "`{}` has `minor_units()` without a currency, whose digits the amount needs: call `money(..)` too",
-                field[0]
-            ),
-            Self::MissingCurrency { field, currency } => write!(
-                f,
-                "`{}` takes the currency of its amount from `{currency}`, which no field of the form writes: add a \
-                 field of that column, or read one of the form around an item with `outer_field`",
-                field[0]
-            ),
-            Self::BoundInAnyCurrency { field } => write!(
-                f,
-                "`{}` bounds an amount in minor units whose currency another field holds, and 1000 is 10.00 in US \
-                 dollars and 1,000 in yen: keep a bound of zero alone, and check any other in a rule",
                 field[0]
             ),
             Self::UnlabelledSearchResults(field) => write!(

@@ -68,12 +68,9 @@ const SHORT_PLACEHOLDER = 10;
 // or a short code. Any other text spans its column, and a narrower column narrows these too.
 /** @internal */
 export function fieldWidth(
-    input: Pick<
-        TextInput,
-        'currency' | 'currencyFrom' | 'mask' | 'type' | 'maxLength' | 'prefix' | 'suffix' | 'placeholder'
-    >,
+    input: Pick<TextInput, 'currency' | 'mask' | 'type' | 'maxLength' | 'prefix' | 'suffix' | 'placeholder'>,
 ): string | undefined {
-    if (input.currency || input.currencyFrom || (input.mask && 'money' in input.mask)) return 'max-w-52';
+    if (input.currency || (input.mask && 'money' in input.mask)) return 'max-w-52';
     if (input.type === 'number') {
         return (input.placeholder?.length ?? 0) > SHORT_PLACEHOLDER ? 'max-w-52' : 'max-w-32';
     }

@@ -16,7 +16,7 @@ const t = useTranslator();
 const field = useFormField(context.store, () => component.name);
 const locales = useFormSelector(context.store, shownLocales);
 const shown = computed(() =>
-    inGroup(inShownLocale(onPage(component, context.operation, field.value.state), locales.value, t), context),
+    inGroup(inShownLocale(onPage(component, context.operation, field.value.state.required), locales.value, t), context),
 );
 // The actions of a translatable field write the locale that it shows.
 if (isTranslatable(component)) provide(FORM_STORE, context.store);

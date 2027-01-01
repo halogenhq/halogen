@@ -15,7 +15,10 @@
     const field = useFormField(store, () => component.name);
     const locales = useFormSelector(store, shownLocales);
     const shown = $derived(
-        inGroup(inShownLocale(onPage(component, context.operation, field.current.state), locales.current, t), context),
+        inGroup(
+            inShownLocale(onPage(component, context.operation, field.current.state.required), locales.current, t),
+            context,
+        ),
     );
     // The actions of a translatable field write the locale that it shows.
     if (untrack(() => isTranslatable(component))) setContext(FORM_STORE, store);

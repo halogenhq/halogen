@@ -18,7 +18,6 @@ use Docs\Models\Refund;
 use Docs\Models\Shipment;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
-use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
@@ -120,12 +119,6 @@ return [
         // #region forms/text-input/minor-units
         TextInput::make($refund->amount)->money('USD')->minorUnits()->minValue(50)->required(),
         // #endregion forms/text-input/minor-units
-    ]),
-    'forms/text-input/money-from' => Form::make([
-        // #region forms/text-input/money-from
-        Select::currency($refund->currency)->only('EUR', 'JPY', 'USD')->required(),
-        TextInput::make($refund->amount)->money('USD')->moneyFrom($refund->currency)->minorUnits()->required(),
-        // #endregion forms/text-input/money-from
     ]),
     'forms/text-input/pattern' => Form::make([
         // #region forms/text-input/pattern

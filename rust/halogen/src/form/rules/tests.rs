@@ -854,36 +854,6 @@ fn the_bounds_of_an_amount_in_minor_units_read_as_amounts() {
 }
 
 #[test]
-fn an_amount_takes_its_currency_from_another_field() {
-    let price = || TextInput::new(Post::VIEWS).money_from(Post::TITLE);
-    let with = |input| Form::<Post>::new().components((TextInput::new(Post::TITLE), input));
-    let form = with(price().money("USD").minor_units().min_value(0));
-    assert!(form.spec.check(&[]).is_ok());
-    let said = messages(&form, Operation::Create, json!({ "title": "JPY", "views": -1 }));
-    assert_eq!(
-        said,
-        [(
-            "views".to_owned(),
-            vec!["The views field must be at least 0.".to_owned()]
-        )]
-    );
-    let described = form.fields().nth(1).unwrap().json_schema().to_value();
-    assert_eq!(
-        described["description"],
-        json!("An amount in the smallest unit of the currency in `title`: 1999 is 19.99 USD.")
-    );
-
-    let problem = |form: Form<Post>| form.spec.check(&[]).unwrap_err().to_string();
-    let alone = problem(Form::new().components((price(),)));
-    assert!(
-        alone.contains("from `title`, which no field of the form writes"),
-        "{alone}"
-    );
-    let bounded = problem(with(price().money("USD").minor_units().min_value(1000)));
-    assert!(bounded.contains("keep a bound of zero alone"), "{bounded}");
-}
-
-#[test]
 fn cross_field_rules_compare_with_other_fields() {
     let form = Form::<Post>::new().components((
         TextInput::new(Post::TITLE).same(Post::BODY),

@@ -26,7 +26,7 @@ const pickers = computed(() =>
 function useRangeEnd(index: number) {
     const field = useFormField(context.store, () => pickers.value[index].name);
     return computed((): RangeEnd => {
-        const shown = onPage(pickers.value[index], context.operation, field.value.state);
+        const shown = onPage(pickers.value[index], context.operation, field.value.state.required);
         const { onChange, onBlur, ...props } = controlProps(shown, field.value, context, false);
         return { component: shown, ...props, change: onChange, blur: onBlur };
     });

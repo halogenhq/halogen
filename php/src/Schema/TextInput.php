@@ -21,7 +21,6 @@ final readonly class TextInput extends WireObject implements BuiltinComponent
         public Autocomplete|Absent $autocomplete = Absent::Property,
         public bool|Absent $copyable = Absent::Property,
         public string|Absent $currency = Absent::Property,
-        public string|Absent $currencyFrom = Absent::Property,
         public array|Absent $datalist = Absent::Property,
         public InputMode|Absent $inputMode = Absent::Property,
         public Mask|Absent $mask = Absent::Property,

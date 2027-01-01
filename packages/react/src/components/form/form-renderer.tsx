@@ -371,7 +371,7 @@ function OneField({ component, place, context }: ItemProps<SingleField>) {
     const locales = useFormSelector(context.store, shownLocales);
     const { state, error } = field;
     const shown = <C extends SingleField>(given: C) =>
-        inGroup(inShownLocale(onPage(given, context.operation, state), locales, t), context);
+        inGroup(inShownLocale(onPage(given, context.operation, state.required), locales, t), context);
     return (
         <FieldBox component={component} state={state} error={error} place={place} context={context}>
             {isCustomField(component) ? (
@@ -417,7 +417,7 @@ function ListItem({ component, place, context }: ItemProps<ListComponent>) {
     const error = useFormSelector(store, (form) => form.errors[component.name]);
     const { required } = state;
     const shown = useMemo(
-        () => inGroup(onPage(component, operation, { required }), context),
+        () => inGroup(onPage(component, operation, required), context),
         [component, operation, required, context],
     );
     return (

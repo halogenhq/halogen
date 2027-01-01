@@ -1231,9 +1231,7 @@ it('refuses an item that reads what no form around it has', function () {
                     TextInput::make($speaker->name)->requiredWhen(outerField($festival->title)->outer()->filled()),
                     Select::make($speaker->topic)->nullable()->optionsUsing(fn (string $title, string $notes): array => [], outerField($festival->title), outerField($festival->notes)),
                     TextInput::make($speaker->email)->visibleWhen(outerField($festival->speakers)->countGt(1)),
-                    TextInput::make($speaker->minutes)->nullable()->moneyFrom(outerField($festival->notes)),
                 ]),
-                TextInput::make($festival->minutes)->nullable()->moneyFrom($festival->notes),
             ]);
         }
     };
@@ -1242,11 +1240,9 @@ it('refuses an item that reads what no form around it has', function () {
 
     expect(array_map(fn (string $problem): string => str_replace($festivals::class, 'It', $problem), $problems))->toBe([
         "It::form(): TextInput [title] reads [../notes] with outerField(), and no form is that far around it. {$rest}",
-        'It::form(): TextInput [minutes] takes the currency of its amount from [notes], which no field of the form writes. Add one of that column, or read one of the form around an item with outerField().',
         "It::form() Repeater [speakers]: TextInput [name] reads [../../title] with outerField(), and no form is that far around it. {$rest}",
         "It::form() Repeater [speakers]: Select [topic] reads [../notes] with outerField(), and the form around it has no such field. {$rest}",
         "It::form() Repeater [speakers]: TextInput [email] reads [../speakers] with outerField(), and that field holds the item itself. {$rest}",
-        "It::form() Repeater [speakers]: TextInput [minutes] reads [../notes] with outerField(), and the form around it has no such field. {$rest}",
     ]);
 });
 

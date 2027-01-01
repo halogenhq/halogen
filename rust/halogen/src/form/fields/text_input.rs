@@ -8,7 +8,7 @@ use serde_json::{Number, Value};
 
 use crate::form::fields::rich_editor::{merge_tag_name, merge_tags_schema};
 use crate::form::rules::text_rules;
-use crate::form::{DefaultWith, Field, FormValue, Parent, RuleKind, derived, field, trimmed};
+use crate::form::{DefaultWith, Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::i18n::Label;
 use crate::model_column::{Marker, ModelColumn, Numeric, Text, TextInputValue};
 use crate::rich_content::KnownMergeTags;
@@ -386,30 +386,6 @@ impl<M, V, S> TextInput<M, V, S> {
         self.numeric()
     }
 
-    /// Takes an amount in the currency that `field` holds, as an ISO 4217 code, which the input follows
-    /// as the user changes it. The amount itself stays as it is.
-    ///
-    /// ```ignore
-    /// Select::currency(Invoice::currency),
-    /// TextInput::new(Invoice::total).money_from(Invoice::currency),
-    /// ```
-    ///
-    /// While the field has no value, the amount is in the currency of [`money`](Self::money), or a
-    /// plain number without one. The input of a repeater's or a builder's item takes a field of the
-    /// form around it with [`outer_field`](crate::form::outer_field), such as
-    /// `outer_field(Invoice::currency)`.
-    ///
-    /// The panel fails to boot when the form has no such field.
-    pub fn money_from<K, P>(mut self, field: P) -> Self
-    where
-        V: Numeric,
-        P: Parent<M, K>,
-        P::Column: Text,
-    {
-        self.spec.field.rules_mut().set_currency_from(field.name());
-        self.numeric()
-    }
-
     /// Edits the amount of a column that counts the minor unit of [`money`](Self::money)'s currency,
     /// as one stored in cents: the input shows 1999 as 19.99 in US dollars, as 1,999 in yen and as
     /// 1.999 in Kuwaiti dinars, and submits what is typed as the column counts it, rounded to a whole
@@ -417,9 +393,7 @@ impl<M, V, S> TextInput<M, V, S> {
     /// the amount: `.min_value(1000)` asks for at least 10.00 USD. The arrows step by one of the
     /// currency, unless [`step`](Self::step) sets another interval.
     ///
-    /// The panel fails to boot when the input has no currency. Where [`money_from`](Self::money_from)
-    /// takes it from a field, name the one to start with too, and keep a bound of zero alone, since any
-    /// other is another amount in each currency.
+    /// The panel fails to boot when the input has no currency.
     pub fn minor_units(mut self) -> Self
     where
         V: Numeric,
@@ -656,7 +630,6 @@ impl TextInputSpec {
             datalist: self.datalist.clone(),
             mask: self.mask.clone(),
             currency: rules.currency_hint().map(str::to_owned),
-            currency_from: rules.currency_from().map(str::to_owned),
             minor_units: rules.is_in_minor_units(),
             copyable: self.is_copyable,
             merge_tags: merge_tags_schema(&self.merge_tags),

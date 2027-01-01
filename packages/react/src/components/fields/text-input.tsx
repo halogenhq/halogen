@@ -3,7 +3,6 @@ import {
     amountInputMode,
     amountOf,
     currencyAffix,
-    isNumberInput,
     numberInputText,
     readNumber,
     stepOf,
@@ -45,7 +44,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const { prefixActions, suffixActions, mask, datalist, copyable, currency } = component;
     const money = mask && 'money' in mask ? mask.money : undefined;
     const shape = mask && 'pattern' in mask ? mask.pattern : undefined;
-    const isNumber = isNumberInput(component);
+    const isNumber = component.type === 'number' || !!currency;
     // A number in the page's locale is a spinbutton on a text input, as WAI-ARIA's pattern has it; a money mask's
     // fixed separators keep a plain text box.
     const spins = isNumber && !money;
@@ -54,7 +53,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const show = (written: FormDataConvertible) => numberInputText(written, locale, component);
-    const [numberText, setNumberText] = useNumberText(value, show, currency);
+    const [numberText, setNumberText] = useNumberText(value, show);
     const symbol = currency ? currencyAffix(locale, currency) : undefined;
     const prefixText = symbol?.side === 'start' ? symbol.symbol : prefix;
     const suffixText = symbol?.side === 'end' ? symbol.symbol : suffix;
@@ -221,19 +220,13 @@ function textOf(value: FormDataConvertible) {
     return value == null ? '' : String(value);
 }
 
-// As the user typed it, until a value that the input didn't write, such as a reset one, or another currency replaces
-// it, which shows as `shownOf` writes it.
-function useNumberText(
-    value: FormDataConvertible,
-    shownOf: (written: FormDataConvertible) => string,
-    currency: string | null | undefined,
-) {
+// As the user typed it, until a value that the input didn't write, such as a reset one, replaces it, which shows as
+// `shownOf` writes it.
+function useNumberText(value: FormDataConvertible, shownOf: (written: FormDataConvertible) => string) {
     const [text, setText] = useState(() => shownOf(value));
     const [shown, setShown] = useState(value);
-    const [unit, setUnit] = useState(currency);
-    if (shown !== value || unit !== currency) {
+    if (shown !== value) {
         setShown(value);
-        setUnit(currency);
         setText(shownOf(value));
     }
     const write = (next: string, written: FormDataConvertible) => {

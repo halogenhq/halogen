@@ -200,7 +200,6 @@ Name the setter for what it takes. A caller should be able to tell where a rule 
 | `x_with_options(closure)` | `XOptionsFunc(function)` | `xWithOptionsUsing($closure)` | Passes export or import dialog options last, as in `state_with_options` and `StateOptionsFunc` |
 | `x_for(ability)` | `XFor(ability)` | `xFor('ability')` | Asks a plain or named ability on the server, as in `visible_for(ability!(ProductPolicy::view_cost))`, `VisibleFor(ViewCost)` and `share_screens_for` |
 | `x_from(size)` | `XFrom(size)` | `xFrom($size)` | Applies from a container width upwards, as in `visible_from` |
-| `x_from(field)` | `XFrom(&p.Field)` | `xFrom($field)` | Follows what another field of the form holds, as in `money_from` |
 
 A flag takes no boolean. Offer both choices when the panel sets a default, as with `trim()` and `without_trim()`. Use an enum for several choices. A macro argument may be a literal boolean.
 

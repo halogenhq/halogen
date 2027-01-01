@@ -142,7 +142,7 @@ type PickerComponent = Extract<BuiltinComponent, { component: 'DateTimePicker' }
 
 function useRangeEnd(component: PickerComponent, context: FormContext) {
     const field = useFormField(context.store, component.name);
-    const shown = onPage(component, context.operation, field.state);
+    const shown = onPage(component, context.operation, field.state.required);
     return { component: shown, ...controlProps(shown, field, context, false) };
 }
 

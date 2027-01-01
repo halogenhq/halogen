@@ -2013,11 +2013,6 @@ type TextInput struct {
 	MinLength *int64 `json:"minLength,omitzero"`
 	// MinValue is the smallest number a number input takes.
 	MinValue *float64 `json:"minValue,omitzero"`
-	// CurrencyFrom is the name of the field whose value is the currency of the amount, an ISO 4217
-	// code. An item's input names a field of the form around it with a `../` for each form out, as a
-	// condition does. The input follows the field as the user changes it, and takes `currency` while
-	// the field has no value. The amount itself stays as it is.
-	CurrencyFrom *string `json:"currencyFrom,omitzero"`
 	// MinorUnits is whether the value counts the minor unit of its `currency`, as an amount stored in
 	// cents. The input shows and reads the amount itself, with the digits that ISO 4217 gives that
 	// currency, so `1999` is 19.99 for `USD`, 1,999 for `JPY` and 1.999 for `KWD`, and rounds what is

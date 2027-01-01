@@ -8,8 +8,8 @@ export type Conditions = Pick<
     'visibleWhen' | 'hiddenWhen' | 'requiredWhen' | 'disabledWhen' | 'dehydratedWhenHidden'
 >;
 
-// `required` only says whether `requiredWhen` holds. `currency` is the one that `currencyFrom` reads, while it has one.
-export type FieldState = { hidden: boolean; required: boolean; disabled: boolean; currency?: string };
+// `required` only says whether `requiredWhen` holds.
+export type FieldState = { hidden: boolean; required: boolean; disabled: boolean };
 
 // An expression reads a translatable field in the form's first content locale, whichever the form shows, as the server
 // does.

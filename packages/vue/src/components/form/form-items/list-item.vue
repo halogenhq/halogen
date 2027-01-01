@@ -9,7 +9,7 @@ const { component, context } = defineProps<{ component: ListComponent; context: 
 const { store } = context;
 const state = useFormSelector(store, (_, shown) => shown.getField(component.name).state);
 const error = useFormSelector(store, (form) => form.errors[component.name]);
-const shown = computed(() => inGroup(onPage(component, context.operation, state.value), context));
+const shown = computed(() => inGroup(onPage(component, context.operation, state.value.required), context));
 </script>
 
 <template>

@@ -27,7 +27,7 @@
     const endField = useFormField(store, () => pickers[1].name);
 
     function endOf(picker: Picker, field: typeof startField.current): RangeEnd {
-        const shown = onPage(picker, context.operation, field.state);
+        const shown = onPage(picker, context.operation, field.state.required);
         return { component: shown, ...controlProps(shown, field, context, false) };
     }
     const start = $derived(endOf(pickers[0], startField.current));

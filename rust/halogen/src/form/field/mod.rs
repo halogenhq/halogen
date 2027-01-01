@@ -855,14 +855,13 @@ impl Field {
             || self.required_when.is_some()
     }
 
-    /// The names that the field reads in its conditions, its options and its currency.
+    /// The names that the field reads in its conditions and its options.
     pub(crate) fn names_read(&self) -> Vec<&str> {
         let mut names = self.excluded_by();
         if let Some(expr) = &self.required_when {
             fields_read(expr, &mut names);
         }
         names.extend(self.options_from().into_iter().flat_map(OptionsFrom::parents));
-        names.extend(self.rules.currency_from());
         names
     }
 

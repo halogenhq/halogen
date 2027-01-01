@@ -1233,10 +1233,6 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::text_input::minor_units::form(Form::new())),
         ),
         (
-            "forms/text-input/money-from",
-            form_scene(forms_fields::text_input::money_from::form(Form::new())),
-        ),
-        (
             "forms/text-input/26",
             form_scene(forms_fields::text_input::datalist::form(Form::new())),
         ),

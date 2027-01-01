@@ -478,10 +478,6 @@ final class Declarations
                 Form::make([
                     TextInput::make($post->reading_time)->nullable()->label('Deposit')->money('KWD')->minorUnits(),
                 ]),
-                Form::make([
-                    TextInput::make($post->slug)->label('Currency'),
-                    TextInput::make($post->reading_time)->nullable()->label('Deposit')->money('USD')->moneyFrom($post->slug)->minorUnits(),
-                ]),
             ],
             'text-details' => [
                 Form::make([

@@ -185,22 +185,6 @@ Halogen takes the units from ISO 4217, so `1999` is ¥1,999 in yen and 1.999 in 
 
 Everything else counts cents, as the column does: the limits, the step, the default, your rules and hooks, and the values that the API and MCP tools read and write. The minimum above is 50 cents, and the message for a smaller amount says 0.50 USD. The arrow keys change the amount by one dollar unless you set :rust[`step`]:go[`Step`]:php[`step`].
 
-### Taking the currency from another field
-
-If each record has a currency of its own, pass the field that holds it to the :rust[`money_from`]:go[`MoneyFrom`]:php[`moneyFrom`] method:
-
-::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/money-from]{meta='title="src/admin/resources/refunds.rs" preview="A Currency select showing Japanese Yen beside an Amount input showing ¥1,999."'}
-
-::include[../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/money-from]{meta='title="admin/refunds.go"'}
-
-::include[../../php/examples/shop/docs/forms/text-input.php#forms/text-input/money-from]{meta='title="app/Admin/RefundResource.php"'}
-
-The input follows the field as your team changes it. The saved number stays as it is, so `1999` reads $19.99 in dollars and ¥1,999 in yen. While the field is empty, the input uses the currency of :rust[`money`]:go[`Money`]:php[`money`], which you may leave out if the column doesn't count cents.
-
-In cents, a limit such as `1000` would be another amount in each currency, so zero is the only limit that the input takes. Check any other in a [validation rule](validation.md).
-
-In a repeater or a builder, an input may read a field of [the form around the item](repeater.md#reading-the-form-around-an-item).
-
 ### Using fixed separators
 
 If everyone should write amounts in the same way, use :rust[a money mask with the `mask` method]:go[a money mask with the `Mask` method]:php[the `moneyMask` method]. You choose the thousands separator, the decimal separator and the number of decimals. Here amounts have commas between the thousands and no decimals:
@@ -467,7 +451,6 @@ A text input also has the [methods fields share](fields.md), [validation rules](
 | Comparisons | `gt`, `gte`, `lt`, `lte` | `GT`, `GTE`, `LT`, `LTE` | `gt`, `gte`, `lt`, `lte` | Compare two numbers. |
 | Currency | `money` | `Money` | `money` | Read and format a local amount. |
 | Minor units | `minor_units` | `MinorUnits` | `minorUnits` | Edit an amount stored in cents. |
-| Currency field | `money_from` | `MoneyFrom` | `moneyFrom` | Follow the currency that another field holds. |
 | Masks | `mask`, `Pattern::new` | `Mask` | `mask`, `moneyMask` | Use fixed separators or a text pattern. |
 | Passwords | `password`, `revealable`, `current_password` | `Password`, `Revealable`, `CurrentPassword` | `password`, `revealable`, `currentPassword` | Mask, reveal or verify a password. |
 | Secrets | `Secret::new`, `is_empty`, `expose` | `NewSecret`, `IsZero`, `Expose` | | Wrap, check or read a secret. |

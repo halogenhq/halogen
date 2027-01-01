@@ -9,11 +9,6 @@ import type { TextInput } from './contract.gen';
 
 type NumberInput = Pick<TextInput, 'currency' | 'mask' | 'minorUnits'>;
 
-// An amount of a currency that its field hasn't chosen yet is a number too.
-export function isNumberInput({ type, currency, currencyFrom }: TextInput): boolean {
-    return type === 'number' || !!currency || !!currencyFrom;
-}
-
 function moneyMask({ mask }: NumberInput): MoneyMask | undefined {
     return mask && 'money' in mask ? mask.money : undefined;
 }

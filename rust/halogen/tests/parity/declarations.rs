@@ -1092,18 +1092,6 @@ fn money_input() -> Vec<Built> {
                 .to_schema(),
         ),
         Built::form(Form::<Post>::new().components((deposit,)).to_schema()),
-        Built::form(
-            Form::<Post>::new()
-                .components((
-                    TextInput::new(Post::slug).label("Currency"),
-                    TextInput::new(Post::reading_time)
-                        .label("Deposit")
-                        .money("USD")
-                        .money_from(Post::slug)
-                        .minor_units(),
-                ))
-                .to_schema(),
-        ),
     ]
 }
 

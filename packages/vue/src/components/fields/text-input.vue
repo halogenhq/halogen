@@ -4,7 +4,6 @@ import {
     amountInputMode,
     amountOf,
     currencyAffix,
-    isNumberInput,
     numberInputText,
     readNumber,
     stepOf,
@@ -32,7 +31,7 @@ const emit = defineEmits<ControlEmits>();
 const locale = useFormattingLocale();
 const money = computed(() => (component.mask && 'money' in component.mask ? component.mask.money : undefined));
 const shape = computed(() => (component.mask && 'pattern' in component.mask ? component.mask.pattern : undefined));
-const isNumber = computed(() => isNumberInput(component));
+const isNumber = computed(() => component.type === 'number' || !!component.currency);
 // A number in the page's locale is a spinbutton on a text input, as WAI-ARIA's pattern has it; a money mask's fixed
 // separators keep a plain text box.
 const spins = computed(() => isNumber.value && !money.value);
@@ -50,11 +49,7 @@ const hasActions = useHasAffixActions(
 );
 
 const show = (written: FormDataConvertible) => numberInputText(written, locale.value, component);
-const number = useTypedText(
-    () => value,
-    show,
-    () => component.currency,
-);
+const number = useTypedText(() => value, show);
 const text = computed(() => (value == null ? '' : String(amountOf(value, component))));
 const shown = computed(() =>
     isNumber.value ? number.text.value : isPassword.value ? (typeof value === 'string' ? value : '') : text.value,

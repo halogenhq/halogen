@@ -11,9 +11,9 @@ use serde_json::{Map, Value};
 use super::messages::{Wording, key_of, word};
 use super::{RuleKind, attribute};
 use crate::codes::{self, CodeOptions};
+use crate::form::Operation;
 use crate::form::fields::date_range_picker::Moment;
 use crate::form::json_schema::{ULID, anchored, array_of, one_of, schema, type_of, typed};
-use crate::form::{OUTER, Operation};
 use crate::i18n::Label;
 use crate::schema::InputMode;
 
@@ -38,7 +38,6 @@ pub(crate) struct FieldRules {
     number: bool,
     day: bool,
     currency: Option<String>,
-    currency_from: Option<Cow<'static, str>>,
     minor_units: bool,
     options: Option<usize>,
     choices: Option<(Choices, bool)>,
@@ -126,26 +125,6 @@ impl FieldRules {
 
     pub(crate) fn set_currency(&mut self, currency: String) {
         self.currency = Some(currency);
-    }
-
-    pub(crate) fn currency_from(&self) -> Option<&str> {
-        self.currency_from.as_deref()
-    }
-
-    pub(crate) fn set_currency_from(&mut self, field: Cow<'static, str>) {
-        self.currency_from = Some(field);
-    }
-
-    /// Whether the value has a bound other than zero, which is another amount in each currency.
-    pub(crate) fn has_bound_of_a_currency(&self) -> bool {
-        use RuleKind::{Gt, Gte, Lt, Lte, MultipleOf};
-        let is_zero = |limit: &Value| limit.as_f64() == Some(0.0) || limit.as_str().is_some_and(|text| text == "0");
-        let bounds = [self.keywords.get("minimum"), self.keywords.get("maximum")];
-        bounds.into_iter().flatten().any(|limit| !is_zero(limit))
-            || self
-                .rules
-                .iter()
-                .any(|(kind, _, _)| matches!(kind, Some(Gt | Gte | Lt | Lte | MultipleOf)))
     }
 
     pub(crate) fn is_in_minor_units(&self) -> bool {
@@ -456,11 +435,6 @@ impl FieldRules {
         }
         match (&self.choices, self.minor_currency()) {
             (Some((Choices::Codes(codes), _)), _) => Some(codes.description().into()),
-            (_, Some(currency)) if self.currency_from.is_some() => {
-                let amount = codes::amount("1999", currency)?;
-                let field = self.currency_from.as_deref()?.trim_start_matches(OUTER);
-                Some(format!("An amount in the smallest unit of the currency in `{field}`: 1999 is {amount}.").into())
-            }
             (_, Some(currency)) => {
                 let amount = codes::amount("1999", currency)?;
                 Some(format!("An amount in the smallest unit of {currency}: 1999 is {amount}.").into())
@@ -482,8 +456,7 @@ impl FieldRules {
         wording: Option<&Wording>,
         others: Option<&Others<'_>>,
     ) -> Option<String> {
-        // A zero is the one bound of an amount whose currency another field holds.
-        let currency = self.minor_currency().filter(|_| self.currency_from.is_none())?;
+        let currency = self.minor_currency()?;
         let (placeholder, limit) = match (kind, rule) {
             (RuleKind::MinValue, _) => (":min", self.keywords.get("minimum")?),
             (RuleKind::MaxValue, _) => (":max", self.keywords.get("maximum")?),
