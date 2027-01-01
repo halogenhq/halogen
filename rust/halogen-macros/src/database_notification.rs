@@ -39,6 +39,16 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let queued_job = format_ident!("{ident}QueuedRun");
     let queued_finished = format_ident!("{ident}QueuedRunFinished");
     let queued_finish = format_ident!("{ident}QueuedRunFinish");
+    // Panels of different users need jobs of their own, and the name has to be a literal, without the module's path.
+    let job_name = |job: &str| {
+        let user = quote!(#user).to_string().replace(' ', "");
+        format!("halogen.actions.{job}:{user}:{ident}")
+    };
+    let (run_name, finished_name, finish_name) = (
+        job_name("queued"),
+        job_name("queued.finished"),
+        job_name("queued.finish"),
+    );
 
     Ok(quote! {
         impl ::halogen::action::QueuedActions for #ident {
@@ -57,7 +67,11 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         }
 
         // Run once, since a second try would run a chunk's records again.
-        #[::laravel::queue::job(tries = 1, timeout = ::halogen::macro_support::QUEUED_RUN_TIMEOUT)]
+        #[::laravel::queue::job(
+            name = #run_name,
+            tries = 1,
+            timeout = ::halogen::macro_support::QUEUED_RUN_TIMEOUT,
+        )]
         impl #queued_job {
             async fn handle(self) -> ::laravel::Result<()> {
                 ::halogen::macro_support::run_chunk(&self.user, &self.run, self.chunk).await
@@ -72,7 +86,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             run: ::halogen::action::QueuedRun,
         }
 
-        #[::laravel::queue::callback]
+        #[::laravel::queue::callback(name = #finished_name)]
         impl #queued_finished {
             async fn finally(self, batch: &::laravel::queue::Batch) -> ::laravel::Result<()> {
                 let finish = #queued_finish {
@@ -97,6 +111,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         }
 
         #[::laravel::queue::job(
+            name = #finish_name,
             tries = 3,
             backoff = ::halogen::macro_support::RETRY_AFTER,
         )]
@@ -287,6 +302,10 @@ mod tests {
             tokens.contains(":: halogen :: action :: QueuedActions for DatabaseNotification"),
             "`halogen::testing` finds a run's jobs through it: {tokens}"
         );
+        for job in ["queued", "queued.finished", "queued.finish"] {
+            let name = format!("name = \"halogen.actions.{job}:User:DatabaseNotification\"");
+            assert!(tokens.contains(&name), "{name} names no job: {tokens}");
+        }
     }
 
     #[test]

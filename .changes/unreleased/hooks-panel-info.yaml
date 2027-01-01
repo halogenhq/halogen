@@ -1,0 +1,3 @@
+kind: Added
+body: In PHP, `PanelInfo` tells a plugin the panel's `domain`, its `locale` and its `locales`, as in Rust and Go.
+time: 2027-01-01T19:56:00+07:00

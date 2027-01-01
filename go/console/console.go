@@ -121,7 +121,7 @@ type panel interface {
 	Admits(ctx context.Context, user auth.Authenticatable) (bool, error)
 	Checkup(ctx context.Context) (doctor.Report, error)
 	ServerRendering(ctx context.Context) (ssr.Rendering, bool)
-	Prune(ctx context.Context) (int, error)
+	Prune(ctx context.Context, deleted func(name string, count int64)) (int, error)
 	OpenAPIDocument(ctx context.Context) (jsontext.Value, bool, error)
 }
 

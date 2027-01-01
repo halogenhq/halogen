@@ -34,6 +34,12 @@
 //! Each carries its [`Origin`]: the panel's own pages, an AI client through the panel's MCP server,
 //! a client of its HTTP API, or the panel's assistant, which all write through the same handlers.
 //!
+//! # Queued actions
+//!
+//! [`QueuedActionStarted`] follows when the first job of an action on the queue begins, and
+//! [`QueuedActionEnded`] once its jobs ran or its user cancelled it. They share the run's ID. A listener
+//! that fails is reported, and the run goes on.
+//!
 //! # Security events
 //!
 //! The panel also dispatches a [`SecurityEvent`] at each edge that a security trail records, and
@@ -820,6 +826,70 @@ impl SecurityEvent for ExportDownloaded {
             "Panel export downloaded"
         );
     }
+}
+
+/// The first job of a queued action began, once the panel let its user in again. It leaves out what the
+/// action's modal took, which may hold a secret.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
+pub struct QueuedActionStarted {
+    /// The run's ID, a ULID, which its [`QueuedActionEnded`] holds too.
+    pub run: String,
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The tenant that the action runs under, as [`tenancy::id`](crate::tenancy::id) names it, such as
+    /// `Publication:3`.
+    pub tenant: Option<String>,
+    /// The resource's slug, such as `posts`, or a relation manager's path under its owner record,
+    /// such as `staff/7/relations/posts`. `None` for an action of a page.
+    pub resource: Option<String>,
+    /// The page's slug, for an action of a page.
+    pub page: Option<String>,
+    /// The action's name, such as `unsubscribe-selected`.
+    pub action: String,
+    /// The action's label, in the words of the user who ran it.
+    pub label: String,
+    /// The key of the user who ran it.
+    pub actor: Value,
+    /// Where the run was asked for.
+    pub origin: Origin,
+    /// How many records it runs on, and 0 for an action on none.
+    pub records: u64,
+}
+
+/// How the run of a queued action ended. One that failed or was cancelled keeps what it wrote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum QueuedActionEnd {
+    /// It ran, though it may have skipped records.
+    Finished,
+    /// It did nothing of what its user asked for, or stopped on an error.
+    Failed,
+    /// Its user cancelled it.
+    Cancelled,
+}
+
+/// The jobs of a queued action ran, or its user cancelled it. It has no [`QueuedActionStarted`] when
+/// none of them began. Its fields read as those of that event.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
+#[allow(missing_docs)]
+pub struct QueuedActionEnded {
+    pub run: String,
+    pub panel: String,
+    pub tenant: Option<String>,
+    pub resource: Option<String>,
+    pub page: Option<String>,
+    pub action: String,
+    pub label: String,
+    pub actor: Value,
+    pub origin: Origin,
+    pub records: u64,
+    /// How many of `records` it ran on, without those that it skipped or failed on.
+    pub succeeded: u64,
+    /// How it ended.
+    pub end: QueuedActionEnd,
 }
 
 /// How an import ended.
