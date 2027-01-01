@@ -3,6 +3,8 @@ parameters:
     paths:
         - backup/php/src
         - backup/php/tests
+        - documents/php/src
+        - documents/php/tests
         - feature-flags/php/src
         - feature-flags/php/tests
         - health/php/src
@@ -23,6 +25,7 @@ parameters:
         - translatable/php/tests
         - WordsTest.php
     excludePaths:
+        - documents/php/tests/migrations
         - operations/php/tests/migrations
     ignoreErrors:
         # laravel-translatable names its methods in a trait alone, which no type says that a model uses.

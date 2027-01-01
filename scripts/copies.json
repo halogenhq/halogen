@@ -335,7 +335,10 @@
     },
     {
         "source": "plugins/documents/rust/lang/vi.json",
-        "targets": { "go": "plugins/documents/go/lang/vi.json" },
+        "targets": {
+            "go": "plugins/documents/go/lang/vi.json",
+            "php": "plugins/documents/php/lang/vi.json"
+        },
         "writer": "author"
     },
     {
