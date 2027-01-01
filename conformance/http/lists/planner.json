@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The meetups' planner has a row for the meetups without a venue, and one for each venue, by name. It reads the records of the month, the week or the day around its date, in the panel's time zone, and takes the list's search. A moderator moves a meetup to another evening and another venue in one request, through the route of the start's column with its new end and its new row beside the value, and takes it out of its venue with a row of null. A venue that the form doesn't offer is invalid, and a writer may not move a meetup.",
+    "description": "The meetups' planner has a row for the meetups without a venue, and one for each venue, by name. It reads the records of the month, the week or the day around its date, in the panel's time zone, and takes the list's search. A moderator moves a meetup to another evening and another venue in one request, through the route of the start's column with its new end and its new row beside the value, and takes it out of its venue with a row of null. A venue that the form doesn't offer is invalid. An online meetup, whose form hides the venue, takes none, so its move to one writes nothing. A writer may not move a meetup.",
     "persona": "moderator",
     "steps": [
         {
@@ -401,6 +401,23 @@
             },
             "response": {
                 "status": 422
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/5/columns/starts_at",
+                "headers": {
+                    "if-match": "*"
+                },
+                "json": {
+                    "value": "2031-03-06T17:30:00Z",
+                    "end": "2031-03-06T19:00:00Z",
+                    "row": "1"
+                }
+            },
+            "response": {
+                "status": 403
             }
         },
         {
