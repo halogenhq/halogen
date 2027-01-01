@@ -62,7 +62,7 @@ func NewRelatedImageColumn[M any, I schema.Pictured](name string, value RelatedL
 		values, err := load(ctx, records)
 		for at, value := range values {
 			items, _ := value.([]I)
-			values[at] = files.NamedImages(items)
+			values[at] = files.NamedImages(ctx, items)
 		}
 
 		return values, err

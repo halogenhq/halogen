@@ -3,7 +3,15 @@
 // `@halogenhq/core/chart-layout`: where the marks, the ticks and the labels of a drawing go. Only a drawing whose library
 // doesn't place them imports it.
 import type { ChartFormats } from './chart';
-import { categoryRoom, progressKey, seriesKey, TOTAL, type CartesianShape, type ChartRow } from './chart-shape';
+import {
+    categoryRoom,
+    progressKey,
+    seriesKey,
+    TOTAL,
+    widestBar,
+    type CartesianShape,
+    type ChartRow,
+} from './chart-shape';
 import {
     AXIS,
     extentOf,
@@ -172,6 +180,29 @@ export function barPlaces(band: number, count: number, widest: number): BarPlace
     const share = (room - (count - 1) * gap) / count;
     const slot = share > 1 ? Math.floor(share) : share;
     return { width: Math.min(slot, widest), step: slot + gap };
+}
+
+// The bar under `point`, where a library's own bars don't say it: the dataset at `index` over the label at `row`.
+export function barAt(
+    layout: CartesianLayout,
+    { horizontal, stacked }: CartesianShape,
+    withTotals: boolean,
+    point: Point,
+): { index: number; row: number } | undefined {
+    const row = layout.rowAt(point);
+    if (row === undefined) return undefined;
+    const isStacked = stacked || withTotals;
+    const count = isStacked ? 1 : layout.series.length;
+    const { width, step } = barPlaces(layout.band, count, widestBar(withTotals));
+    const [across, along] = horizontal ? [point.y, point.x] : [point.x, point.y];
+    const bar = layout.series.find(({ index, spans }) => {
+        const span = spans[row];
+        if (!span) return false;
+        const middle = layout.categoryAt(row) + (isStacked ? 0 : (index - (count - 1) / 2) * step);
+        const [from, to] = [layout.valueAt(span.from), layout.valueAt(span.to)];
+        return Math.abs(across - middle) <= width / 2 && along >= Math.min(from, to) && along <= Math.max(from, to);
+    });
+    return bar && { index: bar.index, row };
 }
 
 export const totalOf = (row: ChartRow) => figure(row, TOTAL) ?? 0;

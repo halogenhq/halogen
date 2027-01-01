@@ -36,7 +36,7 @@ use LogicException;
  */
 final class Stat
 {
-    /** @var array{Column<Model, mixed>, StatRange}|null */
+    /** @var array{Column<Model, mixed>, StatRange|array{DateTimeInterface, DateTimeInterface}}|null */
     private ?array $compared = null;
 
     /** @var list<StatRange> */
@@ -166,6 +166,21 @@ final class Stat
     public function comparePrevious(Column $date, int $days): self
     {
         $this->compared = [$date, StatRange::days($days)];
+
+        return $this;
+    }
+
+    /**
+     * Keeps the figure to the rows from the first day to the last one, and compares it with that of as many days before
+     * them. They are the days of a trend's `between()`, such as those of a dashboard's filter. While the last one is today
+     * or later, both figures stop at the current time, so a day in progress compares with the same part of an earlier one.
+     *
+     * @param  Column<TModel, DateTimeInterface>  $date
+     * @return $this
+     */
+    public function compareBetween(Column $date, DateTimeInterface $from, DateTimeInterface $to): self
+    {
+        $this->compared = [$date, [$from, $to]];
 
         return $this;
     }
@@ -403,6 +418,18 @@ final class Stat
         }
 
         [$date, $default] = $this->compared;
+        $now = CarbonImmutable::now(Timezone::current());
+
+        if (is_array($default)) {
+            if ($this->ranges !== []) {
+                throw new LogicException("The [{$this->label}] stat covers the days of `compareBetween()`, which no range replaces: leave out its `ranges()`, or compare with `comparePrevious()`.");
+            }
+
+            $days = StatDays::between($default[0], $default[1], $now);
+
+            return [...$this->comparison($calculation, $query, $date, $days->current, $days->previous, $days->length), null];
+        }
+
         $offered = array_map(fn (StatRange $range): string => $range->value, $this->ranges);
 
         if ($offered !== [] && ! in_array($default->value, $offered, true)) {
@@ -410,10 +437,22 @@ final class Stat
         }
 
         $range = in_array($picked, $offered, true) ? StatRange::of((string) $picked) : $default;
-        $now = CarbonImmutable::now(Timezone::current());
-        [$current, $previous] = array_map(fn (array $span) => $calculation->value(Moments::between($query, $date, ...$span)), [$range->current($now), $range->previous($now)]);
-        $change = $current === null || $previous === null || $previous == 0 ? null : ((float) $current - (float) $previous) / abs((float) $previous);
 
-        return [$current, new StatComparison($change, $range->length($now)), $offered === [] ? null : $range->value];
+        return [...$this->comparison($calculation, $query, $date, $range->current($now), $range->previous($now), $range->length($now)), $offered === [] ? null : $range->value];
+    }
+
+    /**
+     * @param  Builder<TModel>  $query
+     * @param  Column<Model, mixed>  $date
+     * @param  array{CarbonImmutable, CarbonImmutable}  $current
+     * @param  array{CarbonImmutable, CarbonImmutable}  $previous
+     * @return array{int|float|string|null, StatComparison}
+     */
+    private function comparison(Calculation $calculation, Builder $query, Column $date, array $current, array $previous, int $days): array
+    {
+        [$value, $before] = array_map(fn (array $span) => $calculation->value(Moments::between($query, $date, ...$span)), [$current, $previous]);
+        $change = $value === null || $before === null || $before == 0 ? null : ((float) $value - (float) $before) / abs((float) $before);
+
+        return [$value, new StatComparison($change, $days)];
     }
 }

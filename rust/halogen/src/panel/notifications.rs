@@ -11,7 +11,7 @@ use crate::errors::ErrorNotifications;
 use crate::i18n::Label;
 use crate::panel_id::PanelId;
 use crate::resource::Resource;
-use crate::schema::{DatabaseNotificationsPosition, NotificationsPosition};
+use crate::schema::{Action, DatabaseNotificationsPosition, NotificationsPosition};
 use crate::store::DatabaseNotificationStore;
 
 const DATABASE_POLLING_INTERVAL: Duration = Duration::from_secs(30);
@@ -154,7 +154,7 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     if panel.notifications.database.is_none() {
         for page in &panel.pages {
-            for action in page.queued_actions() {
+            for action in queued(page.declared_actions()) {
                 problems.push(format!(
                     "the `{}` page's `{action}` runs on the queue and tells its user how it went in a database \
                      notification: add `database_notifications` to the panel",
@@ -180,7 +180,7 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
                 ));
             }
             let slug = resource.identity().slug();
-            for action in queued_actions(&**resource) {
+            for action in queued(declared_actions(&**resource)) {
                 problems.push(format!(
                     "the `{slug}` resource's `{action}` runs on the queue and tells its user how it went in a \
                          database notification: add `database_notifications` to the panel",
@@ -201,7 +201,7 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
                              to the panel",
                     ));
                 }
-                for action in manager.manager().queued_actions() {
+                for action in queued(manager.manager().declared_actions()) {
                     problems.push(format!(
                         "the `{slug}` resource's relation manager of `{relation}` runs `{action}` on the queue, \
                              which tells its user how it went in a database notification: add \
@@ -214,10 +214,17 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-fn queued_actions<U: 'static>(resource: &dyn Resource<U>) -> Vec<String> {
+fn queued(actions: Vec<Action>) -> impl Iterator<Item = String> {
+    actions
+        .into_iter()
+        .filter(|action| action.queued)
+        .map(|action| action.name)
+}
+
+pub(super) fn declared_actions<U: 'static>(resource: &dyn Resource<U>) -> Vec<Action> {
     let table = resource.schema().declared().table;
     let headers = resource.schema().page_headers();
-    crate::action::queued::queued_actions(&[
+    crate::action::queued::declared_actions(&[
         table.record_actions,
         table.toolbar_actions,
         headers.index,

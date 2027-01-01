@@ -18,6 +18,7 @@ use Halogen\Discussions\DiscussionAccess;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
+use Halogen\Http\Controllers\ActionFileController;
 use Halogen\Http\Controllers\ActivityController;
 use Halogen\Http\Controllers\ActivityExportController;
 use Halogen\Http\Controllers\ActivityRestoreController;
@@ -499,6 +500,7 @@ final readonly class PanelRoutes
             $router->post('broadcasting/auth', BroadcastingController::class)->name('broadcasting.auth');
         }
         if ($panel->notifications->isStored) {
+            $router->post('queued-runs/files', [ActionFileController::class, 'store'])->name('queued-runs.files');
             $router->withoutMiddleware(RequireTenantSubscription::class)->group(function (Router $router): void {
                 $router->patch('database-notifications', [DatabaseNotificationController::class, 'readAll'])->name('database-notifications.read-all');
                 $router->delete('database-notifications', [DatabaseNotificationController::class, 'clear'])->name('database-notifications.clear');

@@ -16,9 +16,10 @@ import (
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/schema"
 
+	redirects "github.com/halogenhq/halogen-redirects/go"
+
 	"demo/admin"
 	"demo/models"
-	"redirects"
 )
 
 // Parents come first.
@@ -310,14 +311,25 @@ func newsroom(ctx context.Context) error {
 	// guide became the style guide.
 	for _, p := range published[:3] {
 		to := postPath + p.Slug
-		redirect := redirects.Redirect{PostID: &p.ID, FromPath: to + "-first-look", ToPath: to}
+		redirect := redirects.Redirect{OwnerType: new(model.MorphName[models.Post]()), OwnerID: new(strconv.FormatInt(p.ID, 10)), FromPath: to + "-first-look", ToPath: to}
 		if err := model.Create(ctx, &redirect); err != nil {
 			return err
 		}
 	}
-	guide := redirects.Redirect{FromPath: "/writers-guide", ToPath: "/style-guide", Status: redirects.StatusPermanentRedirect}
-	if err := model.Create(ctx, &guide); err != nil {
+	if err := model.Create(ctx, &redirects.Redirect{FromPath: "/writers-guide", ToPath: "/style-guide"}); err != nil {
 		return err
+	}
+
+	// Readers asked for these, and the website has neither: the home page
+	// links to the first, and an old newsletter to the second.
+	now := date.Now(ctx)
+	for _, page := range []redirects.MissingPage{
+		{Path: "/read/forge/the-borrow-checker-in-practice", Hits: 42, LinkedFrom: new("/"), HasOwnLink: true, FirstSeenAt: now.AddDate(0, 0, -2), LastSeenAt: now},
+		{Path: "/events/2025", Hits: 17, LinkedFrom: new("https://news.example.com/issues/12"), FirstSeenAt: now.AddDate(0, 0, -5), LastSeenAt: now},
+	} {
+		if err := model.Create(ctx, &page); err != nil {
+			return err
+		}
 	}
 
 	// The moderator opens The Forge's comments on their spam sweep, the

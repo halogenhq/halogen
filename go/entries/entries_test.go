@@ -7,6 +7,7 @@ import (
 	"errors"
 	"html"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/langtest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -390,6 +392,30 @@ func TestALoadedEntryShowsWhatItsLoadReadsForTheRecordsKey(t *testing.T) {
 	probe, _ := bind.NewProbe[post]()
 	_, err := form.New(entries.NewLoadedTextEntry("views", slug, views)).BindForm(probe)
 	wantProblem(t, err, "the views entry loads its value from another service")
+}
+
+func TestALoadedFileEntryShowsThePathsThatItsLoadReadsForTheRecordsKey(t *testing.T) {
+	contracts := func(_ context.Context, keys []string) (map[string][]entries.EntryFile, error) {
+		return map[string][]entries.EntryFile{"rust": {{Path: "contracts/1.pdf", Name: "Contract.pdf"}, {Path: "contracts/2.pdf"}}}, nil
+	}
+	slug := func(p *post) string { return p.Slug }
+	shown := bound(t, func(*post) *entries.Infolist {
+		return entries.New(entries.NewLoadedFileEntry("contracts", slug, contracts).Disk("local"))
+	})
+	for slug, want := range map[string]any{"rust": []any{"contracts/1.pdf", "contracts/2.pdf"}, "go": []any{}} {
+		got, err := shown.Entries[0].State(files.ReadingEveryPath(t.Context()), &post{Slug: slug}, schema.ResourceRecord{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("the entry of %q shows %#v", slug, got)
+		}
+	}
+
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewLoadedFileEntry("contracts", slug, contracts).Disk("local").FileNames(&p.Title))
+	})
+	wantProblem(t, err, "the contracts entry names its files in its load: drop its FileNames")
 }
 
 func TestAnEntryLinksOnlyOverTheWebMailOrThePhone(t *testing.T) {
@@ -976,7 +1002,9 @@ type photo struct {
 	URL  *string `json:"url"`
 }
 
-func (p photo) NamedImage() schema.NamedImage { return schema.NamedImage{Name: p.Name, URL: p.URL} }
+func (p photo) NamedImage(context.Context) schema.NamedImage {
+	return schema.NamedImage{Name: p.Name, URL: p.URL}
+}
 
 type album struct {
 	ID     int64   `json:"id"`

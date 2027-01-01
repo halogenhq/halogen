@@ -593,7 +593,7 @@ export const nextMeetup = () => new Date(Date.parse(process.env.SEEDED_AT!) + 6 
 export const cards = (page: Page, name: string) => page.getByRole('list', { name, exact: true }).getByRole('listitem');
 
 // The seed gives each of the first three published posts, post 1 among them, an old link: its own with `-first-look`.
-export const redirectsNotice = (page: Page, withOldLinks = true) =>
+export const headlineNotice = (page: Page, withOldLinks = true) =>
     page.getByText(
         withOldLinks
             ? /^Renamed posts keep their old \/read\/ links\. This post's old links lead here: \/read\/forge\/[a-z0-9-]+-first-look\.$/
@@ -712,3 +712,31 @@ export async function ask(panel: Locator, said: Record<string, string>, question
     await expect(panel.getByRole('button', { name: said['assistant.stop'], exact: true })).toHaveCount(0);
     return answers(panel, said).last();
 }
+
+// A 1×1 PNG.
+export const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+);
+
+/**
+ * Pastes the PNG `name` into `target`, with the `text` that the clipboard holds beside it by type, or drops it at
+ * `place`, as the events that a page gets from the system, which Playwright can't ask for a file.
+ */
+export const giveImage = (
+    target: Locator,
+    name: string,
+    { text = {}, place }: { text?: Record<string, string>; place?: { x: number; y: number } } = {},
+) =>
+    target.evaluate(
+        (element, { name, text, place, bytes }) => {
+            const data = new DataTransfer();
+            for (const [type, value] of Object.entries(text)) data.setData(type, value);
+            data.items.add(new File([new Uint8Array(bytes)], name, { type: 'image/png' }));
+            const init = { bubbles: true, cancelable: true };
+            if (!place) return element.dispatchEvent(new ClipboardEvent('paste', { ...init, clipboardData: data }));
+            const at = { ...init, clientX: place.x, clientY: place.y, dataTransfer: data };
+            for (const type of ['dragenter', 'dragover', 'drop']) element.dispatchEvent(new DragEvent(type, at));
+        },
+        { name, text, place, bytes: [...PNG] },
+    );

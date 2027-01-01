@@ -1,12 +1,13 @@
 <script lang="ts">
     import { errorId, initialValues, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
-    import { listAbilities, blockType, itemsOf } from '@halogenhq/core/list-fields';
+    import { foldsTogether, listAbilities, blockType, itemsOf, type Fold } from '@halogenhq/core/list-fields';
     import PlusIcon from '@lucide/svelte/icons/plus';
     import { untrack } from 'svelte';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import ItemButton from '@/components/fields/item-button.svelte';
     import {
         AddButton,
+        FoldButtons,
         ItemList,
         ListItem,
         useItemKeys,
@@ -31,6 +32,7 @@
     const t = useTranslator();
     const instructions = $props.id();
     let root = $state<HTMLElement>();
+    let fold = $state.raw<Fold>();
 
     const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(blockType));
     const count = $derived(types.current.length);
@@ -83,6 +85,7 @@
         aria-labelledby={`${id}-legend`}
         class="grid grid-cols-1 gap-3 outline-none"
     >
+        {#if foldsTogether(component, count)}<FoldButtons onFold={(next) => (fold = next)} />{/if}
         {#if count > 0}
             <SharedTips>
                 <ItemList
@@ -103,6 +106,7 @@
                                 itemKey={key}
                                 instructions={sortable ? instructions : undefined}
                                 collapsed={!!component.collapsed && keys.initial.has(key)}
+                                {fold}
                                 editing={editing.has(key)}
                                 editable={!disabled}
                                 can={{ ...can, clone: canClone(index) }}

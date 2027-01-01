@@ -24,6 +24,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch,
 import { AssistantOwner } from '@/components/assistant/assistant-button';
 import { EnvironmentLine } from '@/components/environment-indicator';
 import ErrorBoundary from '@/components/error-boundary.vue';
+import ActionFile from '@/components/files/action-file.vue';
 import ImpersonationBanner from '@/components/impersonation-banner.vue';
 import NetworkStatus from '@/components/network-status.vue';
 import { QueuedRuns } from '@/components/queued-runs';
@@ -204,6 +205,7 @@ const widths = computed(() => {
                 <ImpersonationBanner />
                 <NetworkStatus />
                 <QueuedRuns />
+                <ActionFile />
                 <SidePanelDock>
                     <div
                         :class="

@@ -1,7 +1,12 @@
+use std::collections::HashMap;
+use std::hash::Hash;
 use std::marker::PhantomData;
 
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use super::text_entry::{Loader, key_state, keyed_loader};
 use super::{EntryBase, EntrySpec, PrivateFiles, ShownFiles, entry, entry_component};
 use crate::file_details::all_file_details;
 use crate::form::{FileStorage, FileVisibility, FormValue};
@@ -30,6 +35,32 @@ struct FileEntrySpec {
     entry: EntryBase,
     storage: Option<FileStorage>,
     names: Option<&'static str>,
+    loader: Option<Loader>,
+}
+
+/// A file that the `load` of a [`FileEntry::loaded`] answers with: its path on the entry's disk, and
+/// the name that it shows and downloads under.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntryFile {
+    path: String,
+    name: Option<String>,
+}
+
+impl EntryFile {
+    /// The file at `path`, which shows under the path's last segment unless [`name`](Self::name) names
+    /// it.
+    pub fn new(path: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            name: None,
+        }
+    }
+
+    /// Shows and downloads the file as `name`.
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
 }
 
 impl<M, V> std::fmt::Debug for FileEntry<M, V> {
@@ -52,6 +83,7 @@ impl<M, V> FileEntry<M, V> {
                 entry: EntryBase::new(column.name()),
                 storage: None,
                 names: None,
+                loader: None,
             },
             model: PhantomData,
         }
@@ -99,6 +131,35 @@ impl<M, V> FileEntry<M, V> {
     }
 }
 
+impl<M: 'static> FileEntry<M, Vec<EntryFile>> {
+    /// Lists the files that `load` reads for the record, under `name`, which also gives the default
+    /// label: files that rows of their own keep, such as an invoice's documents, newest first. `load`
+    /// takes the key that `key` gives the record and answers a map from it to its files, as
+    /// [`TextEntry::loaded`](super::TextEntry::loaded)'s does. A record whose key the map lacks shows
+    /// none.
+    ///
+    /// ```ignore
+    /// FileEntry::loaded("documents", |order: &Order| order.id, documents::of_orders).disk("local")
+    /// ```
+    pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
+    where
+        K: Serialize + DeserializeOwned + Eq + Hash + Clone + Send + Sync + 'static,
+        F: Fn(&M) -> K + Send + Sync + 'static,
+        L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<HashMap<K, Vec<EntryFile>>>> + Send + 'static,
+    {
+        Self {
+            spec: FileEntrySpec {
+                entry: EntryBase::computed(name, key_state(key)),
+                storage: None,
+                names: None,
+                loader: Some(keyed_loader(load)),
+            },
+            model: PhantomData,
+        }
+    }
+}
+
 impl EntrySpec for FileEntrySpec {
     fn base(&self) -> &EntryBase {
         &self.entry
@@ -133,6 +194,10 @@ impl EntrySpec for FileEntrySpec {
             .and_then(|names| attributes.get(names))
             .unwrap_or(&Value::Null);
         let value = self.entry.value(record, attributes);
+        // The record's key, by which `resolve` loads its files.
+        if self.loader.is_some() {
+            return Ok(value);
+        }
         if self
             .storage
             .as_ref()
@@ -161,14 +226,28 @@ impl EntrySpec for FileEntrySpec {
     /// Puts what the browser may know of each file in place of its path.
     fn resolve<'a>(&'a self, state: &'a mut Value, private_files: PrivateFiles) -> BoxFuture<'a, ()> {
         Box::pin(async move {
+            let is_hidden = self.has_private_files() && private_files == PrivateFiles::Hidden;
+            if let Some(load) = &self.loader
+                && !is_hidden
+            {
+                *state = match load(state.take()).await? {
+                    Value::Null => Value::Array(Vec::new()),
+                    files => files,
+                };
+            }
             if self
                 .storage
                 .as_ref()
                 .is_some_and(|storage| private_files.is_path(storage))
             {
+                if self.loader.is_some()
+                    && let Value::Array(files) = state
+                {
+                    *state = files.iter_mut().map(|file| file["path"].take()).collect();
+                }
                 return Ok(());
             }
-            if self.has_private_files() && private_files == PrivateFiles::Hidden {
+            if is_hidden {
                 *state = Value::Array(Vec::new());
                 return Ok(());
             }
@@ -237,6 +316,33 @@ mod tests {
             let state = reading_paths(async { entry.state(&record(&Post), &attributes) }).await;
             assert_eq!(state.unwrap(), read, "{disk}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_loaded_entry_lists_the_files_of_the_records_key() {
+        async fn documents(keys: Vec<String>) -> laravel::Result<HashMap<String, Vec<EntryFile>>> {
+            let files = vec![EntryFile::new("2.pdf").name("Invoice 12.pdf"), EntryFile::new("1.pdf")];
+            Ok(keys
+                .into_iter()
+                .filter(|key| key == "hello")
+                .map(|key| (key, files.clone()))
+                .collect())
+        }
+        for (key, paths) in [("hello", json!(["2.pdf", "1.pdf"])), ("elsewhere", json!([]))] {
+            let entry = FileEntry::loaded("documents", move |_: &Post| key.to_owned(), documents)
+                .disk("local")
+                .spec;
+            assert!(entry.problems().is_empty());
+            let mut state = entry.state(&record(&Post), &Map::new()).unwrap();
+            entry.resolve(&mut state, PrivateFiles::Paths).await.unwrap();
+            assert_eq!(state, paths, "{key}");
+        }
+        let hidden = FileEntry::loaded("documents", |_: &Post| "hello".to_owned(), documents)
+            .disk("local")
+            .spec;
+        let mut state = hidden.state(&record(&Post), &Map::new()).unwrap();
+        hidden.resolve(&mut state, PrivateFiles::Hidden).await.unwrap();
+        assert_eq!(state, json!([]));
     }
 
     #[test]

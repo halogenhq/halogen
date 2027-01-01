@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"io"
 	"iter"
 	"maps"
 	"reflect"
@@ -15,7 +16,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/callsite"
@@ -274,8 +274,11 @@ type Action struct {
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *RateLimit
 	// Downloads is an action whose run answers with a file, which a
-	// one-time link runs once the request has checked the input.
+	// one-time link runs once the request has checked the input, unless the
+	// panel keeps the file.
 	Downloads bool
+	// Openable is an action whose file opens over the page.
+	Openable bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
 	// DeniedMessage is what a tooltip or a toast of a denial shows for a
@@ -356,6 +359,15 @@ const (
 	DeniedNotification
 )
 
+// File is the file that a run answers with, which Write writes as it is sent
+// or kept.
+type File struct {
+	Name  string
+	Write func(w io.Writer) error
+	// IsOpenable is whether the file opens over the page.
+	IsOpenable bool
+}
+
 // Result is what a run leads to: its toast, which the panel sends on the
 // request, and where it goes, as Leads says.
 type Result struct {
@@ -369,7 +381,7 @@ type Result struct {
 	Data    jsontext.Value
 	DataErr error
 	// Download is the file that a download action's run answers with.
-	Download *web.Response
+	Download *File
 	// Partial is the steps of a run that did part of its work.
 	Partial *Partial
 }

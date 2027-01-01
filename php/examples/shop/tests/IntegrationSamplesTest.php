@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Admin;
 use App\Enums\Role;
+use App\Listeners\ReportLargeRead;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
@@ -32,12 +33,18 @@ use Docs\Results\Data\BookPickup;
 use Docs\Tenancy;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
+use Halogen\Events\AiToolCalled;
+use Halogen\Events\AiToolOutcome;
+use Halogen\Events\Origin;
 use Halogen\Panel;
+use Halogen\Schema\ActivityOriginKind;
 use Halogen\Schema\AiScope;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
@@ -57,6 +64,7 @@ it('boots', function (Panel $panel) {
     fn (): Panel => Snippets::apiSettings(Snippets::api()),
     fn (): Panel => Snippets::mcp(),
     fn (): Panel => Snippets::mcpLimits(Snippets::mcp()),
+    fn (): Panel => Snippets::mcpInstructions(Snippets::mcp()),
     fn (): Panel => Snippets::mcpWithoutScreens(Snippets::mcp()),
     fn (): Panel => Snippets::mcpOrigins(Snippets::mcp()),
     fn (): Panel => Snippets::tokens(),
@@ -240,4 +248,17 @@ it('answers a program with the reference of a pickup, and cancels an order', fun
     expect((new BookPickup)->handle($order)->data)->toBe(['reference' => "PU-{$order->number}"]);
     (new Destructive\CancelOrder)->handle($order);
     expect($order->refresh()->status->value)->toBe('cancelled');
+});
+
+it('tells the team of an app that reached many orders at once', function () {
+    $logged = [];
+    Log::listen(function (MessageLogged $message) use (&$logged): void {
+        $logged[] = [$message->level, $message->message, $message->context];
+    });
+    $read = fn (int $records): AiToolCalled => new AiToolCalled('admin', 1, new Origin(ActivityOriginKind::Mcp, 'Claude', '7'), null, 'list-records', 'orders', $records, AiToolOutcome::Answered);
+
+    (new ReportLargeRead)->handle($read(20));
+    (new ReportLargeRead)->handle($read(50));
+
+    expect($logged)->toBe([['warning', 'An AI app reached many orders.', ['app' => 'Claude', 'user' => 1, 'records' => 50]]]);
 });

@@ -33,8 +33,8 @@ use crate::resource::{
     ResourceFacts, ResourceParts, edit_attributes, registration_slug,
 };
 use crate::resource::{
-    Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceIdentity,
-    ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Sealed,
+    Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceConfiguration,
+    ResourceIdentity, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Sealed,
 };
 use crate::schema::{BuiltinActionName, Icon, Width};
 use crate::site::Site;
@@ -51,6 +51,10 @@ use crate::{ModelResource, PanelUser, ResourcePage, SubNavigationPage};
 pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Sized {
     /// The store that holds the records.
     type Store: RecordStore<Self::User, Row = Self::Model>;
+
+    /// The configuration of each registration of the resource, as `configuration = Shelf` declares it. `()` without
+    /// one.
+    type Configuration: ResourceConfiguration;
 
     /// The resource's names: its slug, under its cluster's when it joins one, and its labels.
     fn labels() -> Labels;

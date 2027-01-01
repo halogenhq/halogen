@@ -6,11 +6,16 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/cache"
 	"go.laravel.com/model"
+	"go.laravel.com/notificationtest"
+	"go.laravel.com/queuetest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -84,4 +89,66 @@ func TestAnAdminDownloadsTheFeeStatementsOfTheSelectedWritersInOneFile(t *testin
 
 	halogentest.ReadList(t, tests.As(t, client, models.RoleEditor).Get("/admin/forge/staff").AssertOK()).
 		AssertBulkActionNotAllowed(contributor.ID, "download-fee-statements")
+}
+
+func TestAnAdminGetsEveryFeeStatementFromTheBellOnceTheQueueMadeTheFile(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	paid, err := model.Query[models.Post]().WhereNotNull("fee").Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue, notifications := queuetest.New(client), notificationtest.New(client)
+	admin := tests.As(t, client, models.RoleAdmin).From("/admin/forge/staff")
+	halogentest.CallResourceAction(admin, "/admin/forge/staff", "download-all-fee-statements", nil).
+		AssertRedirect("/admin/forge/staff").
+		AssertFlashMissing("file")
+	batch := halogentest.AssertActionQueued(t, queue, "staff", "download-all-fee-statements")
+	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	client.Attempt(halogentest.QueuedRunFinish(t, queue, "staff")).AssertSucceeded()
+
+	var open string
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		if len(n.Actions) != 1 || n.Actions[0].Label != "Download" || n.Actions[0].RunURL == nil {
+			return false
+		}
+		open = *n.Actions[0].RunURL
+
+		return n.Status == schema.StatusSuccess
+	})
+
+	file := admin.PostJSON(open, map[string]any{}).AssertRedirect("/admin/forge/staff").Flash[schema.FileDetails]("file")
+	if file.Viewer != "" || file.URL != nil {
+		t.Errorf("the statements open as %+v", file)
+	}
+	rows := halogentest.ReadCSV(t, []byte(admin.Get(*file.DownloadURL).AssertOK().AssertDownload("Fee statements.csv").Body))
+	if len(rows) != int(paid)+1 || rows[0][0] != "Writer" {
+		t.Errorf("the statements hold %d rows, for %d paid posts", len(rows), paid)
+	}
+
+	tests.As(t, client, models.RoleEditor).PostJSON(open, map[string]any{}).AssertNotFound()
+	admin.PostJSON(open+"x", map[string]any{}).AssertNotFound()
+
+	var kept []string
+	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept = append(kept, path)
+	}
+	if len(kept) != 1 {
+		t.Fatalf("the files disk holds %v, not the statements alone", kept)
+	}
+
+	// The prune deletes the file past its retention, and the bell says so before it and after.
+	client.Travel(49 * time.Hour)
+	for range 2 {
+		admin.PostJSON(open, map[string]any{}).
+			AssertRedirect("/admin/forge/staff").
+			AssertFlashMissing("file").
+			AssertFlash("toasts.0.title", "Files are kept for 2 days. Run it again for a new one.")
+		client.Command("halogen:prune").AssertSuccessful()
+	}
+	client.Disk("local").AssertMissing(kept[0])
 }

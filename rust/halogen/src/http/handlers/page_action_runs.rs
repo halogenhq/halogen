@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use super::action_runs::{DOWNLOAD_LIFETIME_MINUTES, PendingDownload};
 use crate::action::QueuedRun;
+use crate::action::files::{RanAt, keep_files};
 use crate::action::run::RunInput;
 use crate::http::precognition::{self, Precognition};
 use crate::page::PanelPage;
@@ -24,6 +25,7 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
     let transactions = panel.writes.database_transactions;
     let input = RunInput::sent(input, Precognition::current());
     let checks = input.is_check();
+    keep_files(false);
     let mut ran = actions.run(&user, page.slug(), &action, input, transactions).await;
     // The run goes back to the page that it came from, or to its own page for a request that names none.
     let page_url = request
@@ -55,7 +57,14 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
         let link = laravel::url::temporary_signed_route(downloads::show::<P, I>, lifetime, params)?;
         return Ok(laravel::inertia::location(link)?.into_response());
     }
-    respond(&*panel, ran.map(|result| result.back_to(page_url)))
+    let ran = match ran {
+        Ok(result) => {
+            let ran_at = (RanAt::page(page.slug()), &*action);
+            result.back_to(page_url).with_file(&panel, &user, ran_at).await
+        }
+        Err(error) => Err(error),
+    };
+    respond(&*panel, ran)
 }
 
 pub(super) fn respond<U: PanelUser>(

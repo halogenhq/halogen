@@ -245,6 +245,121 @@ pub mod filtered_reports {
     //#endregion widgets/dashboards/5
 }
 
+pub mod sales_filters {
+    //#region widgets/dashboards/period-filters
+    use halogen::i18n::timezone;
+    use halogen::{HasLabel, HasOptions};
+    use laravel::time::{ToSpan, civil};
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Clone, Copy, Serialize, Deserialize, HasLabel, HasOptions)]
+    #[serde(rename_all = "snake_case")]
+    pub enum Period {
+        #[label("Last 7 days")]
+        Week,
+        #[label("Last 30 days")]
+        Month,
+        #[label("Last 90 days")]
+        Quarter,
+    }
+
+    #[derive(halogen::Input, Serialize, Deserialize)]
+    pub struct SalesFilters {
+        pub period: Option<Period>,
+    }
+
+    impl SalesFilters {
+        /// The first and the last day of the period: the last 30 days, unless set.
+        pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
+            let days = match self.period.unwrap_or(Period::Month) {
+                Period::Week => 7,
+                Period::Month => 30,
+                Period::Quarter => 90,
+            };
+            let today = laravel::now().with_time_zone(timezone()).date();
+            Ok((today.checked_sub((days - 1).days())?, today))
+        }
+    }
+    //#endregion widgets/dashboards/period-filters
+}
+
+pub mod sales_dashboard {
+    use super::sales_filters::SalesFilters;
+    use super::sales_overview::SalesOverview;
+    use halogen::form::{Form, Select};
+    use halogen::i18n::Label;
+    use halogen::widgets::Widgets;
+    use halogen::{Dashboard, PanelPage};
+
+    use crate::models::User;
+
+    pub struct SalesDashboard;
+
+    impl PanelPage for SalesDashboard {
+        type User = User;
+        const SLUG: &'static str = "sales";
+
+        fn title() -> Label {
+            "Sales".into()
+        }
+    }
+
+    impl Dashboard for SalesDashboard {
+        type Filters = SalesFilters;
+
+        //#region widgets/dashboards/period-select
+        fn filters(form: Form<SalesFilters>) -> Form<SalesFilters> {
+            form.components((Select::new(SalesFilters::period)
+                .enum_options()
+                .label("Period")
+                .placeholder("Last 30 days"),))
+        }
+        //#endregion widgets/dashboards/period-select
+
+        fn widgets(widgets: Widgets<User, SalesFilters>) -> Widgets<User, SalesFilters> {
+            widgets.add::<SalesOverview>()
+        }
+    }
+}
+
+pub mod sales_overview {
+    use super::sales_filters::SalesFilters;
+    use halogen::widgets::{Context, Interval, Stat, StatsOverviewWidget, Trend, Widget};
+
+    use crate::models::{Order, User};
+
+    #[derive(Widget)]
+    pub struct SalesOverview;
+
+    impl Widget for SalesOverview {
+        type User = User;
+        type Filters = SalesFilters;
+        type Content = StatsOverviewWidget;
+
+        //#region widgets/dashboards/period-stat
+        async fn content(
+            context: &Context<'_, Self>,
+        ) -> laravel::Result<StatsOverviewWidget> {
+            let (from, to) = context.filters().days()?;
+            let orders = context.scope::<Order>(Order::query());
+            let days = Trend::of(orders.clone(), Order::placed_at)
+                .per(Interval::Day)
+                .between(from, to)
+                .count()
+                .await?;
+            let stat = Stat::of(orders)
+                .label("Orders")
+                .compare_between(Order::placed_at, from, to)
+                .count()
+                .await?
+                .chart(days.iter().map(|day| day.aggregate));
+
+            Ok(StatsOverviewWidget::new([stat]))
+        }
+        //#endregion widgets/dashboards/period-stat
+    }
+}
+
 pub mod filter_options {
     use super::report_filters::ReportFilters;
     use halogen::form::Form;

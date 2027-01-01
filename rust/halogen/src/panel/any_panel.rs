@@ -172,6 +172,13 @@ impl<U> AnyPanel<U> {
         self.localization.translator.locales()
     }
 
+    /// The languages that the panel's records are written in, each [`content_locale`](crate::Panel::content_locale)
+    /// with its label, the main one first. None in a panel that names none.
+    pub fn content_locales(&self) -> Vec<(&str, &i18n::Label)> {
+        let locales = self.localization.content_locales.iter();
+        locales.map(|locale| (locale.code.as_str(), &locale.label)).collect()
+    }
+
     /// Whether the panel's users work inside tenants ([`tenant`](crate::Panel::tenant)).
     pub fn has_tenancy(&self) -> bool {
         self.tenancy.is_enabled()

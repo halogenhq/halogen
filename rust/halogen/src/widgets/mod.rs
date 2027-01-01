@@ -27,7 +27,7 @@ pub use aggregate::{
     PartitionLabels, PartitionValue, StatAggregate, Stretch, Summable, Trend, TrendRow, TrendValue, Within,
 };
 pub(crate) use aggregate::{
-    Held, OTHER, TrendTable, Trends, arranged, compared, decimal_average, grouped, last_buckets, other, ranked,
+    Covers, Held, OTHER, TrendTable, Trends, arranged, compared, decimal_average, grouped, last_buckets, other, ranked,
     zero_for_no_sum,
 };
 pub use calendar::CalendarWidget;

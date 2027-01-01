@@ -14,7 +14,7 @@ pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
 pub use crate::action::followed::{FollowedRun, RETRY_AFTER, end_run};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
-pub use crate::action::queued::{RUN_TIMEOUT as QUEUED_RUN_TIMEOUT, finish_run, queued_actions, run_chunk};
+pub use crate::action::queued::{RUN_TIMEOUT as QUEUED_RUN_TIMEOUT, declared_actions, finish_run, run_chunk};
 pub use crate::action::run::RunInput;
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::links::{Links, tell_links};

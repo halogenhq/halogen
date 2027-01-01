@@ -4,6 +4,7 @@ import { builtinName } from './builtin-actions';
 import type { Action, RecordActionState } from './contract.gen';
 import type { Translator } from './i18n';
 import type { KeyBinding } from './key-bindings';
+import { onRecord } from './record-run';
 import { isPanelUrl, isSafeUrl, pathOf } from './url';
 
 export type ActionRun = {
@@ -37,6 +38,23 @@ export function actionKeyBinding(
             else on?.run(action, focused());
         },
     };
+}
+
+// The actions that a page's header shows, named as on its buttons, one without a shortcut too. That one has an id of its
+// own, as a list on the page may bind a shortcut to an action of the same name.
+export function headerKeyBindings(
+    actions: Action[],
+    shown: () => ActionRun,
+    panelPath: () => string,
+    t: Translator,
+): KeyBinding[] {
+    return actions.flatMap((action) => {
+        const state = shown().states[action.name];
+        if (!state) return [];
+        const label = actionLabel(onRecord(action, state), t);
+        const binding = actionKeyBinding(action, shown, panelPath, t);
+        return [{ ...binding, id: binding.keys ? binding.id : `header:${binding.id}`, label }];
+    });
 }
 
 // The key of the row of `list` that has the focus. `list` is the `data-halogen-table` that holds the rows, each with its

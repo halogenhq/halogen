@@ -2,7 +2,6 @@ package migrations
 
 import (
 	"context"
-	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
@@ -182,23 +181,4 @@ func createCommentsTable(ctx context.Context) error {
 	// outside the trash alone.
 	return exec(ctx, "CREATE INDEX comments_status_created_at_id_index "+
 		"ON comments (status, created_at, id) INCLUDE (post_id) WHERE deleted_at IS NULL")
-}
-
-// The plugin's own table can't name the posts, so the host's foreign key removes a deleted post's kept links.
-func constrainRedirectsToPosts(ctx context.Context) error {
-	keys, err := schema.ForeignKeys(ctx, "redirects")
-	if err != nil {
-		return err
-	}
-	// A database that created the table before the plugin took it over, under
-	// the migration's name that the plugin keeps, has the key already.
-	for _, key := range keys {
-		if key.ForeignTable == "posts" && slices.Equal(key.Columns, []string{"post_id"}) {
-			return nil
-		}
-	}
-
-	return schema.Alter(ctx, "redirects", func(table *schema.Blueprint) {
-		table.Foreign("post_id").References("posts", "id").CascadeOnDelete()
-	})
 }

@@ -27,6 +27,14 @@ it('allows the images of the CDN', function () {
         ->toContain("img-src 'self' data: blob: https://cdn.shop.example.com;");
 });
 
+it('allows the files of a disk', function () {
+    config(['filesystems.disks.s3' => ['driver' => 'local', 'root' => storage_path('app'), 'url' => 'https://files.shop.example.com']]);
+    ServesPanel::serve(Snippets::disk());
+
+    expect(get('/admin/login')->assertOk()->headers->get('Content-Security-Policy'))
+        ->toContain("img-src 'self' data: blob: https://files.shop.example.com;");
+});
+
 it('says where the browser reports', function (Panel $panel, string $header, string $url) {
     ServesPanel::serve($panel);
 

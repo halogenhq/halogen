@@ -1048,7 +1048,7 @@ final class Panel
         return $this;
     }
 
-    /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
+    /** The disk of the panel's own files: the uploads that wait for a save, the exports, the rows that an import couldn't write and the files that actions make. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
         $this->plugins->hostSets(__FUNCTION__);
@@ -1579,6 +1579,17 @@ final class Panel
             $this->plugins->hostSets('contentSecurityPolicy(Directive::FrameAncestors)');
         }
         $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allow($directive, $sources);
+
+        return $this;
+    }
+
+    /**
+     * Allows the addresses that serve the files of a disk to the panel's images, audio and video: its public URL's and, for a
+     * private bucket, the one that signs its temporary URLs. A local disk needs no call, since the application serves its files.
+     */
+    public function contentSecurityPolicyDisk(string $disk): self
+    {
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allowDisk($disk);
 
         return $this;
     }

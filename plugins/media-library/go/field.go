@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -31,19 +32,24 @@ const mediaUploadComponent = "MediaUpload"
 // NewMediaUpload returns the field of collection's media over field, a
 // pointer to a field of the probe that no column holds, tagged db:"-" with a
 // json name, a custom element of the plugin's module: it uploads files
-// through the panel's upload route, and reorders, renames, crops and deletes
-// the media. Its props and its uploads' rules come from the collection, and
-// it has every setter of a field:
+// through the panel's upload route, and reorders, renames, describes, crops
+// and deletes the media. Its props and its uploads' rules come from the
+// collection, and it has every setter of a field:
 //
 //	medialibrary.NewMediaUpload(&m.Photos, photos).Label("Photos")
 func NewMediaUpload[M any](field *[]MediaItem, collection *MediaCollection[M]) *form.CustomField {
 	upload := form.NewRelatedCustomField[M](field, mediaUploadComponent, collection).
-		Props(collection.props()).
+		Props(collection.props(mediaTexts{properties: collection.properties})).
 		Uploads(collection.rules())
-	if collection.existing {
+	// Whether the user may choose, and the panel's content languages, come with
+	// each request.
+	if collection.existing || len(collection.properties) > 0 {
 		upload.PropsFunc(func(ctx context.Context) (any, error) {
-			props := collection.props()
-			var err error
+			texts, err := collection.texts(ctx)
+			if err != nil {
+				return nil, err
+			}
+			props := collection.props(texts)
 			props.Existing, err = collection.mayChoose(ctx)
 			return props, err
 		})
@@ -90,13 +96,19 @@ type MediaUploadProps struct {
 	// Existing is whether the user may choose among the files of every
 	// record.
 	Existing bool `json:"existing"`
+	// Properties are the texts that the user gives each media, in their
+	// order.
+	Properties []MediaPropertyProps `json:"properties"`
+	// Languages are the languages of a text that has several, the main one
+	// first.
+	Languages []MediaLanguage `json:"languages"`
 	// Labels are the field's words.
 	Labels MediaUploadLabels `json:"labels"`
 }
 
 // MediaUploadLabels are the words that the MediaUpload element shows, labels
 // that encode in each request's locale. The element fills :name, :size,
-// :position and :count, and picks the form of the count of TooMany,
+// :position, :count and :property, and picks the form of the count of TooMany,
 // ExistingNewest and ExistingTooMany, whose forms a | separates.
 type MediaUploadLabels struct {
 	Drop        i18n.Label `json:"drop"`
@@ -139,6 +151,21 @@ type MediaUploadLabels struct {
 	ExistingAdd     i18n.Label `json:"existingAdd"`
 	ExistingCancel  i18n.Label `json:"existingCancel"`
 	ExistingAdded   i18n.Label `json:"existingAdded"`
+
+	Decorative        i18n.Label `json:"decorative"`
+	DecorativeHelp    i18n.Label `json:"decorativeHelp"`
+	NotEditable       i18n.Label `json:"notEditable"`
+	Details           i18n.Label `json:"details"`
+	DetailsPlace      i18n.Label `json:"detailsPlace"`
+	DetailsPrevious   i18n.Label `json:"detailsPrevious"`
+	DetailsNext       i18n.Label `json:"detailsNext"`
+	DetailsDone       i18n.Label `json:"detailsDone"`
+	DetailsCancel     i18n.Label `json:"detailsCancel"`
+	DetailsName       i18n.Label `json:"detailsName"`
+	DetailsForAll     i18n.Label `json:"detailsForAll"`
+	DetailsUsedForAll i18n.Label `json:"detailsUsedForAll"`
+	NoAlternativeText i18n.Label `json:"noAlternativeText"`
+	TextMissing       i18n.Label `json:"textMissing"`
 }
 
 // mediaUploadLabels returns the plugin's words, for a collection of one
@@ -190,14 +217,29 @@ func mediaUploadLabels(single bool) MediaUploadLabels {
 		ExistingAdd:     i18n.LabelOf("Add"),
 		ExistingCancel:  i18n.LabelOf("Cancel"),
 		ExistingAdded:   i18n.LabelOf(":name added."),
+
+		Decorative:        i18n.LabelOf("Decorative image"),
+		DecorativeHelp:    i18n.LabelOf("A screen reader skips it."),
+		NotEditable:       i18n.LabelOf("The application keeps this text in another form, so it can't be edited here."),
+		Details:           i18n.LabelOf("Edit details of :name"),
+		DetailsPlace:      i18n.LabelOf(":name, file :position of :count"),
+		DetailsPrevious:   i18n.LabelOf("Previous"),
+		DetailsNext:       i18n.LabelOf("Next"),
+		DetailsDone:       i18n.LabelOf("Done"),
+		DetailsCancel:     i18n.LabelOf("Cancel"),
+		DetailsName:       i18n.LabelOf("Name"),
+		DetailsForAll:     i18n.LabelOf("Use for all :count files"),
+		DetailsUsedForAll: i18n.LabelOf(":property used for all :count files."),
+		NoAlternativeText: i18n.LabelOf("No alternative text"),
+		TextMissing:       i18n.LabelOf(":property is missing"),
 	}
 }
 
 // MediaItem is an item of a MediaUpload field's value: a media that the
 // collection keeps, by its UUID, a file that it adds, by its upload's token,
 // or a file that it copies, by the UUID of its media. A save reads a kept
-// media's UUID, name and crop, and ignores what the field loads for showing
-// it.
+// media's UUID, name, crop and texts, and ignores what the field loads for
+// showing it.
 type MediaItem struct {
 	// UUID is Spatie's UUID of a kept media.
 	UUID string `json:"uuid,omitzero"`
@@ -224,6 +266,16 @@ type MediaItem struct {
 	Original *string `json:"original,omitzero"`
 	// Crop is the part of the image that its conversions show.
 	Crop *Crop `json:"crop,omitzero"`
+	// Properties are the media's texts by their keys, each a string, or a map
+	// of them by the tags of the content languages. One that a write leaves
+	// out stays, and null removes one.
+	Properties map[string]any `json:"properties,omitzero"`
+	// Decorative is whether the image needs no alternative text.
+	Decorative *bool `json:"decorative,omitzero"`
+}
+
+func (i MediaItem) sent() sentTexts {
+	return sentTexts{i.Properties, i.Decorative}
 }
 
 // IsNew reports whether the item is a file that the collection adds, an
@@ -232,13 +284,16 @@ func (i MediaItem) IsNew() bool {
 	return i.Upload != "" || i.Existing != ""
 }
 
-// NamedImage is what an image column or entry shows of the item.
-func (i MediaItem) NamedImage() schema.NamedImage {
-	return schema.NamedImage{Name: i.Name, URL: i.URL}
+// NamedImage is what an image column or entry shows of the item: its
+// alternative text, or else its name, with its caption and its credit.
+func (i MediaItem) NamedImage(ctx context.Context) schema.NamedImage {
+	name, caption := shown(ctx, i.Name, i.Properties, i.Decorative)
+
+	return schema.NamedImage{Name: name, Caption: caption, URL: i.URL}
 }
 
 // UnmarshalJSONFrom reads an item that is either a kept media, with what the
-// field loads for showing it, or a new file, with its name and crop alone.
+// field loads for showing it, or a new file, with its name, crop and texts.
 func (i *MediaItem) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type item MediaItem
 	var read item
@@ -324,6 +379,10 @@ func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaI
 	if err != nil {
 		return nil, err
 	}
+	texts, err := c.texts(ctx)
+	if err != nil {
+		return nil, err
+	}
 	links := newLinks(ctx, c.visibility)
 	values := make([][]MediaItem, len(found))
 	for at, media := range found {
@@ -337,9 +396,10 @@ func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaI
 			if err != nil {
 				return nil, err
 			}
+			properties, decorative := texts.of(m.CustomProperties, m.MIMEType)
 			items = append(items, MediaItem{
 				UUID: m.UUID, Name: m.Name, FileName: m.FileName, MIMEType: m.MIMEType, Size: &m.Size,
-				URL: url, Original: original, Crop: cropOf(m),
+				URL: url, Original: original, Crop: cropOf(m), Properties: properties, Decorative: decorative,
 			})
 		}
 		values[at] = items
@@ -351,9 +411,10 @@ func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaI
 // Check refuses each item at its place, as photos.1, that the save can't
 // write: a blank or long name, an empty crop, a UUID that names none of
 // record's media in the collection, as any does on a create, or names one
-// twice, an upload that isn't there, and an existing file that the user may
-// not choose, chose twice or that the collection doesn't take. More than 500
-// existing files are refused as a whole, before it reads any.
+// twice, an upload that isn't there, an existing file that the user may not
+// choose, chose twice or that the collection doesn't take, and a text that is
+// missing, too long or in another shape. More than 500 existing files are
+// refused as a whole, before it reads any.
 func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []MediaItem, check *form.Check) error {
 	var invalid validation.Errors
 	existing := 0
@@ -365,6 +426,10 @@ func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []Media
 	if existing > mostCopied {
 		invalid.Add(check.Field, lang.Get(ctx, "Choose at most :count existing files.", "count", mostCopied))
 		return inputError(invalid)
+	}
+	texts, err := c.texts(ctx)
+	if err != nil {
+		return err
 	}
 	owned, err := c.owned(ctx, record, items)
 	if err != nil {
@@ -388,6 +453,9 @@ func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []Media
 			if chosen[id] {
 				problem = lang.Get(ctx, "The file is chosen twice.")
 			}
+			if problem == "" {
+				problem = textProblem(ctx, texts, source, item)
+			}
 			if problem != "" {
 				invalid.Add(at, problem)
 			}
@@ -401,34 +469,52 @@ func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []Media
 			}
 			if upload == nil {
 				invalid.Add(at, lang.Get(ctx, "The file's upload is gone. Upload it again."))
+				continue
+			}
+			if texts.isEmpty() {
+				continue
+			}
+			mimeType, err := mimeTypeOf(ctx, upload)
+			if err != nil {
+				return err
+			}
+			if problem := texts.problem(ctx, nil, mimeType, item.sent(), strings.TrimSpace(item.Name)); problem != "" {
+				invalid.Add(at, problem)
 			}
 			continue
 		}
 		id := canonical(item.UUID)
-		if !owned[id] || kept[id] {
+		m, found := owned[id]
+		if !found || kept[id] {
 			invalid.Add(at, lang.Get(ctx, "The media isn't one of this record's collection."))
 			continue
 		}
 		kept[id] = true
+		if problem := textProblem(ctx, texts, m, item); problem != "" {
+			invalid.Add(at, problem)
+		}
 	}
 
 	return inputError(invalid)
 }
 
 // Version returns what of items versions the edit page: each media's UUID,
-// name and crop, in their order, without the links that each read signs
-// again.
+// name, crop and texts, in their order, without the links that each read
+// signs again.
 func (c *MediaCollection[M]) Version(items []MediaItem) any {
 	versioned := make([]MediaItem, len(items))
 	for at, item := range items {
-		versioned[at] = MediaItem{UUID: item.UUID, Upload: item.Upload, Existing: item.Existing, Name: item.Name, Crop: item.Crop}
+		versioned[at] = MediaItem{
+			UUID: item.UUID, Upload: item.Upload, Existing: item.Existing, Name: item.Name, Crop: item.Crop,
+			Properties: item.Properties, Decorative: item.Decorative,
+		}
 	}
 
 	return versioned
 }
 
-// Save keeps the media that items name in their order, renames and crops
-// them, adds the uploads, copies the existing files and deletes the
+// Save keeps the media that items name in their order, renames, describes and
+// crops them, adds the uploads, copies the existing files and deletes the
 // collection's other media.
 func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaItem, save *form.Save) (*form.Change, error) {
 	library := spatie.From(ctx)
@@ -452,12 +538,16 @@ func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaI
 	if err != nil {
 		return nil, err
 	}
-	before := make([]string, len(existing))
+	texts, err := c.texts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	before, places := make([]string, len(existing)), make(map[string]int, len(existing))
 	changed := false
 	// Deleted first, so that Spatie's own limit of the collection never
 	// takes a media that the value keeps.
 	for at, m := range existing {
-		before[at] = m.Name
+		before[at], places[canonical(m.UUID)] = m.Name, at
 		if _, ok := kept[canonical(m.UUID)]; ok {
 			continue
 		}
@@ -471,13 +561,19 @@ func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaI
 		after[place] = strings.TrimSpace(item.Name)
 		order := int64(place) + 1
 		if !item.IsNew() {
-			m := kept[canonical(item.UUID)]
-			if arrange(&m, item, order) {
+			id := canonical(item.UUID)
+			old := kept[id]
+			m := old
+			if !texts.isEmpty() {
+				m.CustomProperties = texts.apply(old.CustomProperties, old.MIMEType, item.sent())
+			}
+			if arrange(&m, item, order) || !maps.EqualFunc(m.CustomProperties, old.CustomProperties, reflect.DeepEqual) {
 				if err := library.Save(ctx, &m); err != nil {
 					return nil, err
 				}
 				changed = true
 			}
+			before[places[id]], after[place] = logged(ctx, texts, old, m), logged(ctx, texts, m, old)
 			continue
 		}
 		changed = true
@@ -533,10 +629,10 @@ func (c *MediaCollection[M]) Replicate(ctx context.Context, source, replica *M, 
 	return nil
 }
 
-// owned returns the UUIDs of record's media in the collection, none on a
+// owned returns record's media in the collection by their UUIDs, none on a
 // create, read only when items keep a media.
-func (c *MediaCollection[M]) owned(ctx context.Context, record *M, items []MediaItem) (map[string]bool, error) {
-	owned := map[string]bool{}
+func (c *MediaCollection[M]) owned(ctx context.Context, record *M, items []MediaItem) (map[string]spatie.Media, error) {
+	owned := map[string]spatie.Media{}
 	if record == nil || !slices.ContainsFunc(items, func(item MediaItem) bool { return !item.IsNew() }) {
 		return owned, nil
 	}
@@ -549,13 +645,14 @@ func (c *MediaCollection[M]) owned(ctx context.Context, record *M, items []Media
 		return nil, err
 	}
 	for _, m := range media {
-		owned[canonical(m.UUID)] = true
+		owned[canonical(m.UUID)] = m
 	}
 
 	return owned, nil
 }
 
-// add hands upload's stream to Spatie with its name, its place and its crop.
+// add hands upload's stream to Spatie with its name, its place, its crop and
+// its texts.
 func (c *MediaCollection[M]) add(ctx context.Context, library *spatie.Library, owner spatie.Owner, upload *form.Upload, item MediaItem, order int64, save *form.Save, at string) (err error) {
 	file, err := upload.Open(ctx)
 	if err != nil {
@@ -565,6 +662,13 @@ func (c *MediaCollection[M]) add(ctx context.Context, library *spatie.Library, o
 	adder := library.AddMediaFromStream(owner, upload.Name(), file).UsingName(strings.TrimSpace(item.Name)).SetOrder(order)
 	if item.Crop != nil {
 		adder.WithManipulations(cropped(nil, item.Crop))
+	}
+	texts, err := c.texts(ctx)
+	if err != nil {
+		return err
+	}
+	if !texts.isEmpty() {
+		adder.WithCustomProperties(texts.apply(nil, file.ContentType, item.sent()))
 	}
 
 	return c.store(ctx, adder, save, at)
@@ -599,6 +703,37 @@ func itemProblem(ctx context.Context, item MediaItem) string {
 	}
 
 	return ""
+}
+
+// textProblem returns the problem with the texts that item, over the stored m,
+// would have.
+func textProblem(ctx context.Context, texts mediaTexts, m spatie.Media, item MediaItem) string {
+	return texts.problem(ctx, m.CustomProperties, m.MIMEType, item.sent(), strings.TrimSpace(item.Name))
+}
+
+// mimeTypeOf returns the MIME type of an upload, whose file has the extension
+// of its contents.
+func mimeTypeOf(ctx context.Context, upload *form.Upload) (string, error) {
+	file, err := upload.Open(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	return file.ContentType, file.Close()
+}
+
+// logged returns m in the activity log, with its texts and its crop that
+// other doesn't have.
+func logged(ctx context.Context, texts mediaTexts, m, other spatie.Media) string {
+	changes := texts.changed(ctx, m.CustomProperties, other.CustomProperties, m.MIMEType)
+	if crop := cropOf(m); crop != nil && !sameCrop(crop, cropOf(other)) {
+		changes = append(changes, fmt.Sprintf("%s: %d × %d, %d, %d", lang.Get(ctx, "Cropped"), crop.Width, crop.Height, crop.X, crop.Y))
+	}
+	if len(changes) == 0 {
+		return m.Name
+	}
+
+	return m.Name + " (" + strings.Join(changes, "; ") + ")"
 }
 
 // canonical returns id in one form, so that two spellings of a UUID match.

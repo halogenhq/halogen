@@ -55,9 +55,11 @@ const PAGES = {
     admin: [
         ...SHARED,
         ...['/staff/create', '/staff/{record}/edit', '/staff/lenses/top-writers', '/activity'],
-        ...['/website/settings', '/website/redirects', '/website/check-link'],
+        ...['/website/settings', '/website/redirects', '/website/missing-pages'],
         ...['/backups', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
-        ...['queues', 'failed-jobs', 'batches', 'workflow-runs', 'schedule'].map((page) => `/operations/${page}`),
+        ...['queues', 'failed-jobs', 'finished-jobs', 'batches', 'workflow-runs', 'schedule', 'operations-tasks'].map(
+            (page) => `/operations/${page}`,
+        ),
     ].filter(has),
     editor: [...SHARED, '/staff/{record}'].filter(has),
 };
@@ -385,7 +387,7 @@ test("a phone's tab row opens with the selected tab in view after the visit that
     await signIn(page, 'admin');
     for (const [start, tab, end] of [
         ['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview'],
-        ['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule'],
+        ['/admin/forge/operations', 'Tasks', '/admin/forge/operations/operations-tasks'],
     ]) {
         await page.goto(start);
         const row = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
@@ -590,7 +592,7 @@ test("a phone's controls reach 44 px in a list, its pager, a record's header and
         main.getByRole('button', { name: 'Export', exact: true }),
     ];
     expect(await short(toolbar), 'the toolbar').toEqual([]);
-    const section = cards(page, 'Posts').getByRole('button', { name: 'Category', exact: true });
+    const section = cards(page, 'Posts').getByRole('button', { name: /^Category / });
     expect(await short([section.first()]), "a card's section").toEqual([]);
     const pager = main.getByRole('navigation', { name: 'Pagination' });
     await pager.scrollIntoViewIfNeeded();

@@ -33,6 +33,13 @@ func MediaLibrary(change ...func(*spatie.Config)) *spatie.Package {
 	}}, change...)...)
 }
 
+// photoTexts are what the event page says with each photo. A photo often comes
+// up on the night, so neither holds its save, and the editors describe the
+// rest on the Photos page.
+func photoTexts() []*medialibrary.MediaProperty {
+	return []*medialibrary.MediaProperty{medialibrary.NewAlternativeText(), medialibrary.NewCredit()}
+}
+
 // meetupPhotos are the photos as a meetup's form, its page and its list read
 // them: a dozen at most, in the organiser's order, each cropped as the
 // announcement needs. A photo of another meetup's night may be one of them,
@@ -43,6 +50,7 @@ func meetupPhotos() *medialibrary.MediaCollection[models.Meetup] {
 		MaxFiles(12).
 		Reorderable().
 		ImageEditor().
+		Properties(photoTexts()...).
 		ExistingMedia()
 }
 
@@ -53,5 +61,6 @@ func photosPlugin() *medialibrary.Plugin[models.User] {
 		NavigationGroup(deskEvents).
 		NavigationLabel("Photos").
 		Preview("thumb").
+		Properties(photoTexts()...).
 		AcrossTenants()
 }

@@ -38,8 +38,9 @@ var masked = jsontext.Value(`"[redacted]"`)
 // Origin is where a write or a refused request comes from: an AI client
 // through the panel's MCP server, a script through its HTTP API, the panel's
 // assistant, or a user who acts as the actor. The zero Origin is the actor on
-// the panel's own pages. The write events and AuthorizationDenied carry it,
-// and the activity log shows it, as "Minh Nguyen via Claude".
+// the panel's own pages. The write events, AuthorizationDenied and
+// AIToolCalled carry it, and the activity log shows it, as "Minh Nguyen via
+// Claude".
 type Origin struct {
 	// Kind is what acted as the user, and empty for the user on the panel's
 	// own pages.
@@ -352,6 +353,49 @@ type ImportEnded struct {
 	Refused int
 }
 
+// AIToolOutcome is what came of a tool's call.
+type AIToolOutcome string
+
+// The values of AIToolOutcome.
+const (
+	// AIToolOutcomeAnswered is a call that read or wrote, or whose run goes on
+	// in the queue.
+	AIToolOutcomeAnswered AIToolOutcome = "answered"
+	// AIToolOutcomeProposed is a call that waits for the user's yes, and wrote
+	// nothing. The call that follows it is an event of its own.
+	AIToolOutcomeProposed AIToolOutcome = "proposed"
+	// AIToolOutcomeRefused is a call that was refused, such as for a record
+	// that the user may not read or a value that isn't valid.
+	AIToolOutcomeRefused AIToolOutcome = "refused"
+	// AIToolOutcomeFailed is a call that failed on an error of the server,
+	// which is reported.
+	AIToolOutcomeFailed AIToolOutcome = "failed"
+)
+
+// AIToolCalled is a call of one of the panel's tools by an AI client or the
+// panel's assistant: what it did and on how many records, never what it sent
+// or what it read. A call over the rate limit reaches no tool, so it
+// dispatches none.
+type AIToolCalled struct {
+	Panel string
+	// Actor is the key of the user whom the call acted as.
+	Actor string
+	// Origin is the AI client with its token, or the assistant with its
+	// conversation.
+	Origin Origin
+	// Tenant is the key of the tenant that the call ran under, and empty
+	// outside one.
+	Tenant string
+	// Tool is the tool's wire name, such as list-records.
+	Tool string
+	// Resource is the slug of the resource that the call named. It is empty for
+	// a tool over several, and for a slug that the panel doesn't have.
+	Resource string
+	// Records is how many records it read or wrote, or asks to write.
+	Records int
+	Outcome AIToolOutcome
+}
+
 // QueuedActionStarted is an action on the queue whose first job began, once
 // the panel let its user in again. What its modal took stays out, since it
 // may hold a secret.
@@ -518,4 +562,18 @@ func (e ImportEnded) log(ctx context.Context) {
 		level = slog.LevelWarn
 	}
 	slog.Log(ctx, level, "Panel import "+string(e.End), "panel", e.Panel, "resource", e.Resource, "actor", e.Actor, "written", e.Written, "refused", e.Refused)
+}
+
+func (e AIToolCalled) log(ctx context.Context) {
+	attrs := []any{"panel", e.Panel, "actor", e.Actor}
+	if e.Origin.Client != "" {
+		attrs = append(attrs, "client", e.Origin.Client, "token", e.Origin.Token)
+	}
+	if e.Tenant != "" {
+		attrs = append(attrs, "tenant", e.Tenant)
+	}
+	if e.Resource != "" {
+		attrs = append(attrs, "resource", e.Resource)
+	}
+	slog.InfoContext(ctx, "Panel AI tool called", append(attrs, "tool", e.Tool, "records", e.Records, "outcome", e.Outcome)...)
 }

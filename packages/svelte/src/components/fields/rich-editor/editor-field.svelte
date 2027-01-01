@@ -3,9 +3,6 @@
 
     // The modal loads the form renderer, so it loads as it first opens.
     const BlockDialog = lazyPart(() => import('./block-dialog.svelte'), 'BlockDialog');
-
-    // File Input holds no file of its own: each goes to the upload as it is chosen.
-    const NO_FILES: File[] = [];
 </script>
 
 <script lang="ts">
@@ -16,10 +13,10 @@
         editorAdapter,
         editorExtensions,
         editorTriggers,
+        holdPlace,
         holds,
         floatingToolbars,
         imageSource,
-        insertUpload,
         placeBlock,
         toContent,
         toolsOf,
@@ -28,10 +25,11 @@
         type CollaborationTarget,
     } from '@halogenhq/core/rich-editor';
     import type { AnyExtension, Editor } from '@tiptap/core';
-    import { createFileInputController, FileInput } from '@ui-sdk/svelte/file-input';
+    import { createFileInputController } from '@ui-sdk/svelte/file-input';
     import { TriggerMenu } from '@ui-sdk/svelte/trigger-menu';
     import { getAllContexts, untrack } from 'svelte';
     import AttachmentStatus from '@/components/fields/attachment-status.svelte';
+    import AttachmentZone from '@/components/fields/attachment-zone.svelte';
     import { useAttachments } from '@/components/fields/use-attachments.svelte';
     import MentionList from '@/components/patterns/mention-list.svelte';
     import { useLiveFields } from '@/components/presence-avatars';
@@ -219,10 +217,8 @@
 
     const attachments = useAttachments(
         () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),
-        (token, file) => editor && insertUpload(editor, token, file),
+        (dropped) => editor && holdPlace(editor, dropped),
     );
-    // The first file that the picker refused.
-    let wrongType = $state<string>();
 
     const triggers = $derived(
         editorTriggers({ url: serverUrl, mentions: !!component.mentions, mergeTags: component.mergeTags ?? [] }),
@@ -230,10 +226,11 @@
     const adapter = $derived(editor && triggers.length > 0 ? editorAdapter(editor) : undefined);
 
     const floating = $derived(floatingToolbars(component.floatingToolbars));
+    const tools = $derived([...new Set([...toolsOf(component.toolbarButtons), ...Object.values(floating).flat()])]);
     provideTools(
         () => ready,
         () => ({
-            tools: [...new Set([...toolsOf(component.toolbarButtons), ...Object.values(floating).flat()])],
+            tools,
             colors: component.textColors ?? [],
             blocks: component.customBlocks ?? [],
             mergeTags: component.mergeTags ?? [],
@@ -250,30 +247,45 @@
     }
 </script>
 
-<div bind:this={box} data-table-toolbar={floating.table && ''} class="relative">
-    <InputGroup
-        aria-disabled={disabled || undefined}
-        class={cn('h-auto flex-col items-stretch', disabled && 'opacity-50')}
-    >
-        {#if ready}
-            <EditorTools
-                groups={component.toolbarButtons}
-                label={t('forms.fields.editor.toolbar', { label: component.label })}
-                sticky={!component.withoutStickyToolbar}
-            />
+<AttachmentZone
+    {id}
+    types={component.fileAttachmentsAcceptedFileTypes}
+    disabled={!ready || !target || !tools.includes('attachFiles')}
+    controller={picker}
+    onFiles={attachments.attach}
+    onRefuse={attachments.refuse}
+>
+    <div bind:this={box} data-table-toolbar={floating.table && ''} class="relative">
+        <InputGroup
+            aria-disabled={disabled || undefined}
+            class={cn(
+                'h-auto flex-col items-stretch group-data-dragging/attachments:bg-muted',
+                disabled && 'opacity-50',
+            )}
+        >
+            {#if ready}
+                <EditorTools
+                    groups={component.toolbarButtons}
+                    label={t('forms.fields.editor.toolbar', { label: component.label })}
+                    sticky={!component.withoutStickyToolbar}
+                />
+            {/if}
+            <div {@attach tiptap.hold}></div>
+            {#if ready}
+                <FloatingToolbars editor={ready} toolbars={floating} container={box} />
+                <PromptPopover bind:this={popover} editor={ready} />
+            {/if}
+        </InputGroup>
+        {#if adapter && !locked}
+            <TriggerMenu editor={adapter} {triggers} onOpenChange={(open) => (isMenuOpen = open)}>
+                <MentionList
+                    label={t('forms.fields.editor.suggestions')}
+                    empty={t('forms.fields.editor.no_suggestions')}
+                />
+            </TriggerMenu>
         {/if}
-        <div {@attach tiptap.hold}></div>
-        {#if ready}
-            <FloatingToolbars editor={ready} toolbars={floating} container={box} />
-            <PromptPopover bind:this={popover} editor={ready} />
-        {/if}
-    </InputGroup>
-    {#if adapter && !locked}
-        <TriggerMenu editor={adapter} {triggers} onOpenChange={(open) => (isMenuOpen = open)}>
-            <MentionList label={t('forms.fields.editor.suggestions')} empty={t('forms.fields.editor.no_suggestions')} />
-        </TriggerMenu>
-    {/if}
-</div>
+    </div>
+</AttachmentZone>
 {#if editor && blockEdit && resourceUrl}
     <Suspense>
         <BlockDialog
@@ -285,22 +297,4 @@
         />
     </Suspense>
 {/if}
-<FileInput
-    controller={picker}
-    bind:value={() => NO_FILES, () => {}}
-    multiple
-    accept={component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'}
-    announcement={() => null}
-    class="hidden"
-    onValueChange={(_, details) => {
-        wrongType = undefined;
-        void attachments.attach(details.added);
-    }}
-    onReject={(rejected) => (wrongType = rejected[0]?.file.name)}
-/>
-<AttachmentStatus
-    uploading={attachments.uploading}
-    failure={wrongType === undefined
-        ? attachments.failure
-        : t('forms.fields.file_upload.wrong_type', { label: wrongType })}
-/>
+<AttachmentStatus uploading={attachments.uploading} failure={attachments.failure} />
