@@ -221,8 +221,8 @@ If you give abilities to roles, with [Halogen Permissions](https://halogenhq.dev
 | `DocumentsPolicy::delete` | Deleting a file there | `can_manage_documents` |
 | `OpenKeptDocument::authorize` | Opening a file there | `can_view_documents` |
 | `EmailKeptDocument::authorize` | Emailing a file from there | `can_manage_documents` |
-| `open-invoice::authorize`, `open-selected-invoice::authorize` | Opening a record's invoice | `Document::authorize` |
-| `email-invoice::authorize`, `email-selected-invoice::authorize`, `remake-invoice::authorize` | Emailing it and making it again | `Document::authorize_changes` |
+| `OpenInvoice::authorize`, `OpenSelectedInvoice::authorize` | Opening a record's invoice | `Document::authorize` |
+| `EmailInvoice::authorize`, `EmailSelectedInvoice::authorize`, `RemakeInvoice::authorize` | Emailing it and making it again | `Document::authorize_changes` |
 
 `DocumentsPolicy::view`, `DocumentsPolicy::create` and `DocumentsPolicy::update` are in the list too, but nothing uses them.
 

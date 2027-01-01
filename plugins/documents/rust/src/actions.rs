@@ -44,6 +44,24 @@ impl Name {
         Self { bytes, length }
     }
 
+    // The name's words with a capital first, `OpenInvoice`, since an ability's owner is an identifier.
+    const fn upper_camel(&self) -> Self {
+        let mut bytes = [0; Self::LENGTH];
+        let (mut at, mut length, mut starts) = (0, 0, true);
+        while at < self.length {
+            let byte = self.bytes[at];
+            if byte == b'-' {
+                starts = true;
+            } else {
+                bytes[length] = if starts { byte.to_ascii_uppercase() } else { byte };
+                length += 1;
+                starts = false;
+            }
+            at += 1;
+        }
+        Self { bytes, length }
+    }
+
     const fn text(&self) -> &str {
         match str::from_utf8(self.bytes.split_at(self.length).0) {
             Ok(text) => text,
@@ -60,12 +78,13 @@ macro_rules! action {
 
         impl<D: Document> $action<D> {
             const NAMED: &'static Name = &Name::new($prefix, D::ID);
+            const OWNED: &'static Name = &Self::NAMED.upper_camel();
         }
 
         impl<D: Document> ActionName for $action<D> {
             const NAME: &'static str = Self::NAMED.text();
             // Apart for each document, since an ability is checked by its name.
-            const OWNER: &'static str = Self::NAMED.text();
+            const OWNER: &'static str = Self::OWNED.text();
         }
     };
 }
@@ -456,5 +475,6 @@ mod tests {
     fn an_action_s_name_joins_its_prefix_and_the_document() {
         const NAMED: &Name = &Name::new("open-selected-", "fee-statement");
         assert_eq!(NAMED.text(), "open-selected-fee-statement");
+        assert_eq!(NAMED.upper_camel().text(), "OpenSelectedFeeStatement");
     }
 }

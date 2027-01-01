@@ -35,6 +35,7 @@ type Definition[M, I any] struct {
 	modal[*Definition[M, I]]
 
 	name                 string
+	abilityOwner         string
 	past                 string
 	pastKey              *i18n.Label
 	requiresConfirmation bool
@@ -88,6 +89,16 @@ func newDefinition[M, I any]() *Definition[M, I] {
 // kebab-case word such as "publish-now".
 func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
 	d.name = name
+
+	return d
+}
+
+// AbilityOwner names the action's own Authorize for the panel's grants,
+// ExportOrders::authorize for "ExportOrders", in place of its type's name. An
+// action of a generic type needs one where each instance decides for itself,
+// since every instance has the type's name.
+func (d *Definition[M, I]) AbilityOwner(owner string) *Definition[M, I] {
+	d.abilityOwner = owner
 
 	return d
 }
@@ -382,8 +393,14 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Atomic:              d.atomic,
 		WithoutTransactions: d.withoutTransactions,
 		Undoable:            d.undoable,
+		AbilityOwner:        d.abilityOwner,
 	}
 	var problems []error
+	if d.abilityOwner != "" {
+		if _, err := names.Ability(d.abilityOwner, "authorize"); err != nil {
+			problems = append(problems, fmt.Errorf("the %s action's AbilityOwner %q names nothing: %w: give it an ASCII letter, then ASCII letters, digits and underscores", name, d.abilityOwner, err))
+		}
+	}
 	if d.atomic && d.withoutTransactions {
 		problems = append(problems, fmt.Errorf("the %s action is Atomic, so it runs in a transaction: remove its WithoutDatabaseTransactions", name))
 	}
