@@ -11,6 +11,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/1",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/1/edit",
                 "json": {

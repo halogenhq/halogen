@@ -9,8 +9,8 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
-                    "record": { "id": 5, "published": false, "version": 0, "$etc": true },
-                    "actionStates": { "publish": { "version": 0 }, "delete": {}, "$etc": true },
+                    "record": { "id": 5, "published": false, "$version": "$any", "$etc": true },
+                    "actionStates": { "publish": { "version": { "$capture": "read" } }, "delete": { "version": "$any" }, "$etc": true },
                     "$etc": true
                 }
             }
@@ -19,7 +19,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/5/actions/publish",
-                "query": { "version": "0" },
+                "headers": { "if-match": "{read}" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
                 "json": {}

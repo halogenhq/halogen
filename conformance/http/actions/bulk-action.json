@@ -17,7 +17,7 @@
                 "path": "/admin/forge/posts/bulk-actions/publish-selected",
                 "inertia": true,
                 "from": "/admin/forge/posts",
-                "json": { "keys": ["1", "2", "4"], "input": {} }
+                "json": { "keys": ["1", "2", "4"], "versions": { "1": "*", "2": "*", "4": "*" }, "input": {} }
             },
             "response": { "status": 302, "redirect": "/admin/forge/posts" }
         },

@@ -1,9 +1,8 @@
-// Stale-write protection (D24): two sessions edit the same staff member, by the `updated_at` version token, and
-// neither hears the other's saves, as on a network that drops their realtime connections, through which a live form
-// would take a save in as it lands (`live-forms.spec.ts`). A save that another save overtook merges the other save's
-// changes to the fields it left alone without asking, and asks which value to keep where both changed a field. It
-// creates a staff member whose email is unique to the run. The settings, a page with a version of its own, ask the same
-// and end as the seed left them.
+// Stale-write protection (D24): two sessions edit the same staff member, and neither hears the other's saves, as on a
+// network that drops their realtime connections, through which a live form would take a save in as it lands
+// (`live-forms.spec.ts`). A save that another save overtook merges the other save's changes to the fields it left alone
+// without asking, and asks which value to keep where both changed a field. It creates a staff member whose email is
+// unique to the run. The settings, a page with a version of its own, ask the same and end as the seed left them.
 import type { Browser, Page } from '@playwright/test';
 
 import { expect, logInThroughForm, saveForm, test, toast } from './support';
@@ -27,14 +26,14 @@ const saved = (page: Page) => toast(page, 'Staff member saved').first();
 
 /** Saves a form that another save overtook: it lands back, merges, and saves again without asking. */
 async function saveMerging(page: Page) {
-    const saves: Record<string, unknown>[] = [];
+    const saves: { version?: string; values: Record<string, unknown> }[] = [];
     // The email checks itself as the user leaves it, through a Precognition request that saves nothing.
     page.on(
         'request',
         (request) =>
             request.method() === 'PATCH' &&
             !request.headers()['precognition'] &&
-            saves.push(JSON.parse(request.postData() ?? '{}')),
+            saves.push({ version: request.headers()['if-match'], values: JSON.parse(request.postData() ?? '{}') }),
     );
     await saveForm(page);
     await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
@@ -61,8 +60,9 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     await email(mine).fill(`mine-${run}@example.com`);
     const saves = await saveMerging(mine);
     expect(saves, 'the overtaken save is sent again, merged').toHaveLength(2);
+    expect(saves[0].version, 'a save names the version that it was made from').toBeTruthy();
     expect(saves[1].version, 'the merged save carries the current version').not.toBe(saves[0].version);
-    expect(saves[1].name, 'the merged save keeps their name').toBe('Their Name');
+    expect(saves[1].values.name, 'the merged save keeps their name').toBe('Their Name');
     await expect(mine.getByRole('alertdialog'), 'changes to different fields open no dialog').toHaveCount(0);
     await mine.reload();
     await expect(name(mine), 'their name is saved').toHaveValue('Their Name');

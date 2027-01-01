@@ -11,7 +11,15 @@
             "response": { "status": 301, "redirect": "/read/forge/react-19-in-practice" }
         },
         {
-            "request": { "method": "PATCH", "path": "/admin/forge/posts/3", "persona": "editor", "inertia": true, "from": "/admin/forge/posts/3/edit", "json": { "title": "React 19, a year on", "excerpt": "What a year with it changed.", "version": 0 } },
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/3",
+                "headers": { "if-match": "*" },
+                "persona": "editor",
+                "inertia": true,
+                "from": "/admin/forge/posts/3/edit",
+                "json": { "title": "React 19, a year on", "excerpt": "What a year with it changed." }
+            },
             "response": { "status": 303 }
         },
         {
@@ -31,7 +39,15 @@
             "response": { "status": 404, "headers": { "location": null } }
         },
         {
-            "request": { "method": "PATCH", "path": "/admin/forge/posts/3", "persona": "editor", "inertia": true, "from": "/admin/forge/posts/3/edit", "json": { "title": "React 19 in practice", "excerpt": "What a year with it changed.", "version": 1 } },
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/3",
+                "headers": { "if-match": "*" },
+                "persona": "editor",
+                "inertia": true,
+                "from": "/admin/forge/posts/3/edit",
+                "json": { "title": "React 19 in practice", "excerpt": "What a year with it changed." }
+            },
             "response": { "status": 303 }
         },
         {

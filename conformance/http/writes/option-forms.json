@@ -101,6 +101,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/fields/venue_id/option-form/{venue}",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/create",
                 "json": {
