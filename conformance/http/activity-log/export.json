@@ -1,0 +1,122 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor-in-chief exports the Activity page, whose ability is apart from the page's own: the file has the entries that the page's filters show, a row for each field that an entry changed, with its values as the page words them. The export has an entry of its own in the log. An unknown column or kind of file is refused, and one whose role may not open the page can neither start an export nor open the link of one.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": { "filter[resource][]": "posts", "filter[record_key]": "60", "filter[event][]": "updated" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "exporter": {
+                                "columns": [
+                                    { "name": "time", "label": "Time", "selected": true },
+                                    { "name": "actor", "label": "User", "selected": true },
+                                    { "name": "event", "label": "Event", "selected": true },
+                                    { "name": "resource", "label": "Resource", "selected": true },
+                                    { "name": "record", "label": "Record", "selected": true },
+                                    { "name": "record_key", "label": "Record ID", "selected": true },
+                                    { "name": "field", "label": "Field", "selected": true },
+                                    { "name": "before", "label": "Before", "selected": true },
+                                    { "name": "after", "label": "After", "selected": true }
+                                ],
+                                "formats": ["csv"]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "records": { "data": [{ "event": "updated", "record": "The case for open-source funding", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/activity/exports",
+                "inertia": true,
+                "from": "/admin/forge/activity",
+                "json": {
+                    "query": "filter%5Bresource%5D%5B%5D=posts&filter%5Brecord_key%5D=60&filter%5Bevent%5D%5B%5D=updated",
+                    "columns": ["after", "actor", "event", "resource", "record", "record_key", "field", "before"],
+                    "format": "csv"
+                }
+            },
+            "response": { "status": 409, "headers": { "x-inertia-location": { "$capture": "file" } } }
+        },
+        { "request": { "method": "GET", "path": "{file}", "persona": "viewer" }, "response": { "status": 403 } },
+        {
+            "request": { "method": "GET", "path": "{file}" },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=activity.csv" },
+                "body": "\ufeffUser,Event,Resource,Record,Record ID,Field,Before,After\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Title,Why open source needs funding,The case for open-source funding\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Excerpt,Maintainers can't live on stars.,Why The Forge thinks open-source funding deserves your next sprint.\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Reviewer,,Minh Nguyen (editor@example.com)\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Stage,In review,Ready\r\n",
+                "php": {
+                    "replace": {
+                        "/body": "\ufeffUser,Event,Resource,Record,\"Record ID\",Field,Before,After\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Title,\"Why open source needs funding\",\"The case for open-source funding\"\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Excerpt,\"Maintainers can't live on stars.\",\"Why The Forge thinks open-source funding deserves your next sprint.\"\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Reviewer,,\"Minh Nguyen (editor@example.com)\"\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Stage,\"In review\",Ready\r\n"
+                    },
+                    "note": "`fputcsv` quotes a cell that holds a space."
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/activity", "query": { "filter[event][]": "export_downloaded" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "event": "export_downloaded",
+                                "label": "Downloaded an export",
+                                "actor": "Linh Tran (Admin)",
+                                "resource": "activity",
+                                "record": null,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/activity/exports",
+                "headers": { "accept": "application/json" },
+                "json": { "columns": ["ip"] }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "columns": ["The export has no column ip"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/activity/exports",
+                "headers": { "accept": "application/json" },
+                "json": { "format": "pdf" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "format": ["Choose a format from the list"] } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/activity/exports",
+                "headers": { "accept": "application/json" },
+                "persona": "viewer",
+                "json": { "format": "csv" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}
