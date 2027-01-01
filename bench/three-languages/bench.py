@@ -104,13 +104,13 @@ def psql(sql, database='postgres'):
 
 def database():
     sh('docker', 'run', '-d', '--name', 'pg', '--network', 'host', '--cpuset-cpus', LOAD_CPUS, '--shm-size', '256m', '-e', 'POSTGRES_PASSWORD=password',
-       'postgres:19', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=none', '-c', 'listen_addresses=127.0.0.1')
+       'postgres:19', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'listen_addresses=127.0.0.1')
     for _ in range(120):
         # The image serves a socket alone while it prepares its directory.
         if subprocess.run(['docker', 'exec', 'pg', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'], capture_output=True).returncode == 0:
             break
         time.sleep(0.5)
-    psql('create extension pg_stat_statements')
+    psql("create extension pg_stat_statements;\nalter system set pg_stat_statements.track = 'none';\nselect pg_reload_conf();")
     for name in ('forge_rust', 'forge_go', 'forge_php'):
         psql(f'create database {name}')
         psql('create extension if not exists unaccent', name)
@@ -142,7 +142,7 @@ def environment(mode):
     if mode == 'rust':
         return {**COMMON, 'DB_CONNECTION': 'postgres', 'DATABASE_URL': url('forge_rust'), 'DB_MAX_CONNECTIONS': str(WORKERS)}
     if mode == 'go':
-        return {**COMMON, 'DB_CONNECTION': 'postgres', 'DATABASE_URL': url('forge_go'), 'DB_MAX_CONNECTIONS': str(WORKERS)}
+        return {**COMMON, 'DATABASE_URL': url('forge_go'), 'DB_MAX_CONNECTIONS': str(WORKERS)}
     return {**COMMON, 'DB_CONNECTION': 'pgsql', 'DB_URL': url('forge_php'), 'PHP_INI_SCAN_DIR': f':{HERE / "php"}'}
 
 
@@ -347,7 +347,7 @@ def build_rust():
 
 def build_go():
     took = []
-    for at in range(3):
+    for at in range(1):
         cache = TMP / f'gocache-{at}'
         took.append(timed('go', 'build', '-o', 'forge', '.', cwd=GO, env={**os.environ, 'GOCACHE': str(cache)}))
     results['builds']['go_clean_s'] = took
@@ -374,9 +374,13 @@ def build_php():
     say('php', results['builds']['php_clean_s'])
 
 
-def seed():
-    for mode, command in (('rust', [BINARY['rust']]), ('go', [BINARY['go']]), ('fpm', ['php', 'artisan'])):
-        guarded(f'seed {mode}', seed_one, mode, command)
+def check_load():
+    """k6 against a closed port, so that a fault of the script shows before the builds."""
+    (TMP / 'sessions-none.json').write_text(json.dumps({'cookies': ['a=b'], 'version': 'x'}))
+    out = TMP / 'k6-check.json'
+    print(sh('k6', 'run', '--quiet', '--no-usage-report', HERE / 'load.js', env={**os.environ, 'SESSIONS': str(TMP / 'sessions-none.json'), 'USERS': '1', 'DURATION': '1s', 'OUT': str(out), 'PATHNAME': '/up'}, check=False)[-800:])
+    metrics = json.loads(out.read_text())
+    metrics['http_reqs']['values']['rate'], metrics['bad']['values']['count'], metrics['http_req_duration']['values']['p(95)'], metrics['http_req_duration']['values']['med']
 
 
 def seed_one(mode, command):
@@ -511,9 +515,9 @@ def turn(round_, mode, stat):
         for page in ('list', 'edit'):
             load(server, stat, mode, page, WORKERS, 5, 'warm')
         for page in ('list', 'edit'):
-            entry['loads'].append(load(server, stat, mode, page, 1, 10, 'one'))
+            entry['loads'].append(load(server, stat, mode, page, 1, 12, 'one'))
         for page in ('list', 'edit'):
-            entry['loads'].append(load(server, stat, mode, page, USERS, 15, 'many'))
+            entry['loads'].append(load(server, stat, mode, page, USERS, 20, 'many'))
         time.sleep(3)
         entry['memory_after'] = server.memory()
         results['turns'].append(entry)
@@ -534,41 +538,29 @@ def starts(mode):
     say('starts', mode, took)
 
 
-def rebuild():
-    """A production build after one changed line of the posts' resource."""
-    for name, path, command, cwd in (('go', GO / 'admin/posts.go', ['go', 'build', '-o', 'forge', '.'], GO),
-                                     ('rust', RUST / 'src/admin/resources/posts.rs', ['cargo', 'build', '--release', '--locked', '-p', 'halogen-demo'], ROOT / 'rust')):
-        took = []
-        for at in range(3 if name == 'go' else 1):
-            if name == 'go':
-                env = {**os.environ, 'GOCACHE': str(TMP / 'gocache-2')}
-                path.write_text(path.read_text() + f'\nfunc edited{at}(n int) int {{ return n * {at + 3} }}\n\nvar _ = edited{at}\n')
-            else:
-                env = os.environ
-                path.write_text(path.read_text() + f'\npub fn edited_{at}(n: i64) -> i64 {{\n    n * {at + 3}\n}}\n')
-            took.append(timed(*command, cwd=cwd, env=env))
-        results['builds'][f'{name}_after_a_change_s'] = took
-        say('rebuild', name, took)
-        save()
-
-
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     TMP.mkdir(parents=True, exist_ok=True)
     machine()
     stat = database()
+    check_load()
     guarded('install', install)
     guarded('lines', lines)
     guarded('build go', build_go)
-    guarded('build rust', build_rust)
-    seed()
+    guarded('seed go', seed_one, 'go', [BINARY['go']])
+    guarded('seed php', seed_one, 'fpm', ['php', 'artisan'])
     guarded('build php', build_php)
-    guarded('sizes', sizes)
-    for mode in MODES:
+    for mode in ('go', 'fpm', 'octane'):
         guarded(f'probe {mode}', probe, mode)
+    if results['errors']:
+        sys.exit('stopped before the long build: ' + '; '.join(results['errors']))
+    guarded('build rust', build_rust)
+    guarded('seed rust', seed_one, 'rust', [BINARY['rust']])
+    guarded('probe rust', probe, 'rust')
+    guarded('sizes', sizes)
     for round_, order in enumerate((('rust', 'go', 'fpm', 'octane'), ('octane', 'fpm', 'go', 'rust'), ('go', 'octane', 'rust', 'fpm'), ('fpm', 'rust', 'octane', 'go'))):
-        if elapsed() > (46 if round_ < 3 else 45) * 60:
+        if elapsed() > 48 * 60:
             results['errors'].append(f'round {round_ + 1} left out for time')
             break
         for mode in order:
@@ -576,8 +568,6 @@ def main():
     for mode in MODES:
         if elapsed() < 53 * 60:
             guarded(f'starts {mode}', starts, mode)
-    if elapsed() < 53 * 60:
-        guarded('rebuild', rebuild)
     say('errors', results['errors'])
 
 
