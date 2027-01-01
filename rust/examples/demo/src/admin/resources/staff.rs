@@ -12,6 +12,7 @@ use halogen::form::{
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, SelectFilter, Sort, SortDirection, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon, Lens, SubNavigation, ability};
+use halogen_documents::{EmailDocument, OpenDocument, OpenDocuments, RemakeDocument};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
 use laravel::model::Relation;
@@ -22,6 +23,7 @@ use crate::admin::actions::{
     ChangeRole, DownloadAllFeeStatements, DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken,
     ResetMultiFactorAuthentication,
 };
+use crate::admin::documents::FeeStatement;
 use crate::admin::navigation::Desk;
 use crate::admin::pages::{AccessPage, ContactDetailsPage};
 use crate::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
@@ -340,6 +342,9 @@ impl halogen::ResourceHooks for StaffResource {
                 .add::<ViewAction>()
                 .add::<EditAction>()
                 .add::<ChangeRole>()
+                .add::<OpenDocument<FeeStatement>>()
+                .add::<EmailDocument<FeeStatement>>()
+                .add::<RemakeDocument<FeeStatement>>()
                 .add::<DownloadFeeStatement>()
                 .add::<ResetMultiFactorAuthentication>()
                 .add::<halogen::action::ImpersonateAction>()
@@ -350,6 +355,7 @@ impl halogen::ResourceHooks for StaffResource {
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.group(
             BulkActionGroup::new()
+                .add_collection::<OpenDocuments<FeeStatement>>()
                 .add_collection::<DownloadFeeStatements>()
                 .add::<DeleteBulkAction>(),
         )

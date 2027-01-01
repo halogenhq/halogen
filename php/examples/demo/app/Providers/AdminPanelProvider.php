@@ -22,6 +22,7 @@ use App\Admin\PersonaRoles;
 use App\Admin\PostResource;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
+use App\Documents\FeeStatement;
 use App\ForgeRenderer;
 use App\Models\Post;
 use App\Models\Publication;
@@ -38,6 +39,7 @@ use Halogen\Assistant\Assistant;
 use Halogen\Backup\Backup;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
+use Halogen\Documents\Documents;
 use Halogen\Form\FormDefaults;
 use Halogen\HeadlineNotice\HeadlineNotice;
 use Halogen\Health\Health;
@@ -209,6 +211,8 @@ final class AdminPanelProvider extends PanelProvider
                 Backup::make()->timeout(1800)->navigationGroup(Desk::Administration->name),
                 Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->finishedJobs()->tasks([RebuildSearchIndex::class])->scheduleMonitor(),
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
+                // The writers' fee statements that the admins opened or sent, each as the writer got it.
+                Documents::make()->documents([FeeStatement::class])->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
                 Maps::make(),

@@ -42,6 +42,7 @@ it('opens the host\'s pages to those who keep it', function (string $page, array
 })->with([
     ['health', [Role::Admin]],
     ['backups', [Role::Admin]],
+    ['generated-documents', [Role::Admin]],
     ['operations/queues', [Role::Admin, Role::Editor]],
     ['operations/failed-jobs', [Role::Admin, Role::Editor]],
     ['operations/finished-jobs', [Role::Admin, Role::Editor]],

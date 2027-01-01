@@ -2830,6 +2830,7 @@ dependencies = [
  "flate2",
  "halogen",
  "halogen-backup",
+ "halogen-documents",
  "halogen-forge-theme",
  "halogen-headline-notice",
  "halogen-health",
