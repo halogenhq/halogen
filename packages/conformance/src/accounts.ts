@@ -89,6 +89,16 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 expect(screen.queryByText(wrong)).toBeNull();
             });
 
+            it('says that the server gave the login no answer', async () => {
+                await login();
+                const visit = { url: new URL('/admin/login', location.href), method: 'post', prefetch: false };
+                document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
+                const error = new HttpNetworkError('Network error', visit.url.href);
+                document.dispatchEvent(new CustomEvent('inertia:networkError', { detail: { error } }));
+                document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
+                await find({ text: /^The server didn't answer\./ });
+            });
+
             it('shows the other ways to log in alone where there is no password, or says that it has none', async () => {
                 const okta = { name: 'okta', label: 'Okta', url: '/admin/auth/okta' };
                 await login({ form: undefined, socialProviders: [okta] });

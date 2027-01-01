@@ -211,6 +211,12 @@ Announce the time as the dialog opens and once more at 20 seconds, and not each 
 
 The [`Login` page](page-props.md#account-pages) has `idleTimeout` after such a logout. Say above the form why the user was logged out.
 
+### When the server doesn't answer
+
+While the application restarts, a proxy in front of it, such as Nginx, answers with an error page of its own. Call `followGateway` once when your renderer starts. Such a request then fails with Inertia's `networkError` event, as it does when the connection is lost. An error that your application answers itself still shows its message.
+
+When a visit of the user fails in this way, keep the page and show a toast with a button to try again. Do this on the account pages as well.
+
 ### When the server is updated
 
 A page that is open during a release may ask for a script that is gone. Call `followVersion` once when your renderer starts, and give it the function that shows a toast. When a part doesn't load, it asks the server for its version. If the version is another one, a toast offers to reload the page. It never reloads by itself.

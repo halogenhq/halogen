@@ -193,8 +193,8 @@
     --tone-text: var(--gray-text);
 }
 
-/* The panel's header takes no room in a panel without one: the shell marks its root then. */
-:root:has([data-halogen-layout][data-without-topbar]) {
+/* The panel's header takes no room on a page without one: the shell marks its root then, as the guests' pages do. */
+:root:has(:is([data-halogen-layout][data-without-topbar], [data-halogen-auth-page])) {
     --header-height: 0px;
 }
 
