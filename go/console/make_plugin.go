@@ -145,7 +145,9 @@ func (m *makePluginCommand) makeInApplication(c *console.Console, base string, p
 		return err
 	}
 	c.Successf("Created `%s`, whose Test%sConforms fails on what keeps the plugin from conforming with the panel's renderer.", filepath.ToSlash(test), p.name)
-	c.Infof("List it with `.Plugins(plugins.%s{})` on the panel.", p.name)
+	if err := (line{method: "Plugins", item: "plugins." + p.name + "{}", imports: []string{path.Join(module, m.dir, "plugins")}}).addToPanel(c, base, m.dir); err != nil {
+		return err
+	}
 	if !m.element {
 		c.Warnf("Build the plugin's components for %s into `%s`, register each in `%s` with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.Bundle().ID, dist, bundle)
 	}

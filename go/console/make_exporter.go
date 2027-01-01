@@ -79,9 +79,8 @@ func (m *makeExporterCommand) Run(ctx context.Context, c *console.Console) error
 		return err
 	}
 	c.Successf("Export created at `%s`.", display)
-	c.Infof("Give it to the %s resource with `.Export(%s)`: its list's header shows the export.", data["Label"], function)
 
-	return nil
+	return line{method: "Export", item: function, isSingle: true}.addToResource(c, base, m.dir, model)
 }
 
 func exporterData(models map[string]modelStruct, model string) (map[string]any, error) {

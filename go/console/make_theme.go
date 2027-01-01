@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -94,9 +95,8 @@ func (m *makeThemeCommand) Run(ctx context.Context, c *console.Console) error {
 	if err := scripts.write(c, base); err != nil {
 		return err
 	}
-	c.Infof("Load it with `.Theme(%q)` on the panel.", themeURL)
 
-	return nil
+	return line{method: "Theme", item: strconv.Quote(themeURL), isSingle: true}.addToPanel(c, base, m.dir)
 }
 
 func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, renderer halogen.Renderer) error {

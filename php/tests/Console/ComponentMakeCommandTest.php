@@ -80,6 +80,35 @@ it('writes a custom element, and registers each in the module once', function ()
         ->and(File::exists(base_path('vite.halogen.config.ts')))->toBeFalse();
 });
 
+it('lists the component in the module that the panel loads, and prints the line where it finds no such list', function () {
+    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition());
+    $provider = app_path('Providers/AdminPanelProvider.php');
+    $panel = fn (string $calls): string => "<?php\n\nnamespace App\\Providers;\n\nuse App\\Models\\User;\nuse Halogen\\Panel;\nuse Halogen\\PanelProvider;\n\nclass AdminPanelProvider extends PanelProvider\n{\n    public function panel(): Panel\n    {\n        return Panel::make('admin')\n            ->accessFor('open-admin'){$calls};\n    }\n}\n";
+    File::ensureDirectoryExists(dirname($provider));
+    File::put($provider, $panel(''));
+    foreach ([['Rating', ['--element' => true]], ['Byline', ['--element' => true, '--entry' => true]], ['LoginHelp', ['--element' => true, '--hook' => true]], ['MapPicker', []]] as [$name, $options]) {
+        ScratchTestCase::command('make:halogen-component', ['name' => $name, ...$options])
+            ->expectsOutputToContain("[{$name}] listed in the panel's asset module in [app/Providers/AdminPanelProvider.php].")
+            ->doesntExpectOutputToContain('Load the module with')->assertSuccessful();
+    }
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Calendar', '--custom' => true, '--element' => true])->doesntExpectOutputToContain('Load the module with')->assertSuccessful();
+
+    expect(File::get($provider))->toBe(str_replace('use Halogen\Panel;', "use Halogen\AssetModule;\nuse Halogen\Panel;", $panel(<<<'PHP'
+
+                    ->assetModules([AssetModule::make('/halogen/elements.js')->components(['Rating', 'Byline', 'LoginHelp'])->pages(['Calendar']), AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker'])])
+        PHP)));
+
+    File::put($provider, $panel("\n            ->assetModules([\n                AssetModule::make('/halogen/elements.js')->components([\n                    'Rating',\n                ]),\n            ])"));
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Stars', '--element' => true])->assertSuccessful();
+    expect(File::get($provider))->toContain("                    'Rating',\n                    'Stars',\n                ]),\n            ])");
+
+    foreach (["\n            ->assetModules([elements('/halogen/elements.js')])" => 'Waves', "\n            ->accessFor('a'); return Panel::make('b')" => 'Peaks'] as $calls => $name) {
+        File::put($provider, $panel($calls));
+        ScratchTestCase::command('make:halogen-component', ['name' => $name, '--element' => true])->expectsOutputToContain('Load the module with')->assertSuccessful();
+        expect(File::get($provider))->toBe($panel($calls));
+    }
+});
+
 it('writes the component of a render hook, whose props the panel gives', function () {
     ScratchTestCase::command('make:halogen-component', ['name' => 'LoginHelp', '--element' => true, '--hook' => true])
         ->expectsOutputToContain("HookComponent::make(RenderHook::BodyEnd, 'LoginHelp')")->assertSuccessful();

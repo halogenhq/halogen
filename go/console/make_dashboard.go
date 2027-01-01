@@ -105,14 +105,8 @@ func (m *makeDashboardCommand) Run(ctx context.Context, c *console.Console) erro
 		return err
 	}
 	c.Successf("Dashboard created at `%s`.", display)
-	listed, err := registerOnPanel(base, m.dir, "Dashboards", function)
-	if err != nil {
+	if err := (line{method: "Dashboards", item: function + "()"}).addToPanel(c, base, m.dir); err != nil {
 		return err
-	}
-	if listed {
-		c.Successf("Listed it in the panel's Dashboards in `%s`.", filepath.ToSlash(filepath.Join(m.dir, "panel.go")))
-	} else {
-		c.Infof("List it with `.Dashboards(%s())` on the panel.", function)
 	}
 	c.Info("Create its widgets with `make:halogen-widget`. Every user of the panel may open it, unless its `.VisibleFor(ability)` names a stricter ability.")
 
@@ -225,9 +219,7 @@ func listedModels(dir string) ([]modelList, error) {
 		ast.Inspect(file, func(node ast.Node) bool {
 			switch node := node.(type) {
 			case *ast.IndexExpr:
-				function, isMethod := node.X.(*ast.SelectorExpr)
-				model, isModel := modelIn(node.Index)
-				if isMethod && isModel && function.Sel.Name == "NewResource" && !slices.ContainsFunc(lists, func(list modelList) bool { return list.model == model }) {
+				if model, ok := newResourceOf(node); ok && !slices.ContainsFunc(lists, func(list modelList) bool { return list.model == model }) {
 					lists = append(lists, modelList{model: model})
 				}
 			case *ast.CompositeLit:

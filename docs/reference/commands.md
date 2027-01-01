@@ -245,9 +245,18 @@ The tests of the admin panel go in `tests/admin/`, and those of another panel in
 | `--dir` | Choose the panel's directory. The default is `admin`. |
 | `--force`, `-F` | Replace a file that exists. Only the commands for a panel, a cluster and the templates have it. |
 
-The commands add a panel to `Packages` in `bootstrap/app.go`, a migration to `All` in `database/migrations/migrations.go` and a resource to the `Resources` of `panel.go`. If one of these files is laid out in another way, the command leaves it alone and prints the line to add.
+The commands also register what they write:
 
-For anything else, such as a page or an action, the command prints the line that registers it. Add it to your panel or resource.
+| What | Where |
+|---|---|
+| A panel | `Packages` in `bootstrap/app.go` |
+| A migration | `All` in `database/migrations/migrations.go` |
+| A resource, a page, a dashboard, a component, a plugin or a theme | The panel, in `panel.go` |
+| A relation manager, an export or an import | The resource of the model |
+
+If the file is laid out in another way, the command leaves it alone and prints the line to add. For an action, a widget and a cluster it always prints the line, since you choose the place.
+
+Your application checks at the start that the files of a panel exist. After you add a theme, or a component that needs a build, run the build before the next command.
 :::
 
 :::php
@@ -256,7 +265,9 @@ For anything else, such as a page or an action, the command prints the line that
 | `--panel` | Choose the panel, by its ID. The default is `admin`. |
 | `--force`, `-f` | Replace a file that exists. Without it, the command stops. |
 
-The classes go to a directory named after the panel, such as `app/Admin`. Each command prints the line that registers what it wrote. Add it to your panel or resource.
+The classes go to a directory named after the panel, such as `app/Admin`. The panel finds the resources, the pages and the dashboards there by itself. A command adds an export, an import and a relation manager to the resource of the model, and a component to the asset module in your panel's provider.
+
+If the file is laid out in another way, the command leaves it alone and prints the line to add. For anything else, such as an action, a widget or a plugin, it always prints the line.
 :::
 
 ### make:halogen-resource
@@ -342,7 +353,7 @@ laravel make:halogen-relation-manager Customer Orders
 
 It reads the related model and its table, and fills in the fields, the columns and the filters.
 
-It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
+It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`. The command adds the manager to the resource of the owner.
 :::
 
 :::php

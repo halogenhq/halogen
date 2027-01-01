@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"go.laravel.com/console"
+	"go.laravel.com/str"
 )
 
 const (
@@ -295,36 +296,102 @@ func (l *listing) all() (*ast.CompositeLit, bool) {
 	return nil, false
 }
 
-// registerOnPanel lists what function returns in a call of method on the panel in dir, such as Resources.
-func registerOnPanel(base, dir, method, function string) (bool, error) {
-	return register(base, path.Join(filepath.ToSlash(dir), "panel.go"), func(l *listing) bool {
-		if l.calls(function) {
-			return true
-		}
-		chain, listed, ok := l.panel(method)
-		if !ok {
-			return false
-		}
-		if listed == nil {
-			l.edits = append(l.edits, edit{l.offset(chain.End()), ".\n" + method + "(" + function + "())"})
-			return true
-		}
-		if listed.Ellipsis != token.NoPos {
-			return false
-		}
-		l.add(listed.Args, listed.Rparen, function+"()")
-
-		return true
-	})
+// A line of the panel's or of a resource's that registers what a generator wrote: a call of method with item, which needs
+// imports.
+type line struct {
+	method, item string
+	imports      []string
+	// Whether the method takes one alone, so that the host's own stays.
+	isSingle bool
 }
 
-func (l *listing) calls(function string) bool {
+func (n line) call() string { return "." + n.method + "(" + n.item + ")" }
+
+func (n line) report(c *console.Console, owner, file string, listed bool) {
+	done, todo := "Listed it in", "List"
+	if n.isSingle {
+		done, todo = "Set it as", "Set"
+	}
+	if listed {
+		c.Successf("%s %s's %s in `%s`.", done, owner, n.method, file)
+	} else {
+		c.Infof("%s it with `%s` on %s.", todo, n.call(), owner)
+	}
+}
+
+func panelFile(dir string) string { return path.Join(filepath.ToSlash(dir), "panel.go") }
+
+// addToPanel adds the line to the panel in dir.
+func (n line) addToPanel(c *console.Console, base, dir string) error {
+	file := panelFile(dir)
+	listed, err := register(base, file, func(l *listing) bool { return l.list(isNewPanel, n) })
+	if err != nil {
+		return err
+	}
+	n.report(c, "the panel", file, listed)
+
+	return nil
+}
+
+// addToResource adds the line to the one resource of model that the panel's package in dir declares.
+func (n line) addToResource(c *console.Console, base, dir, model string) error {
+	// A package that doesn't parse gets the line printed.
+	files, _ := packageOf(filepath.Join(base, dir))
+	isResource := func(call *ast.CallExpr) bool {
+		of, ok := newResourceOf(call.Fun)
+
+		return ok && of == model
+	}
+	file, resources := "", 0
+	for name, parsed := range files {
+		if _, _, found := (&listing{parsed: parsed}).chain(isResource, ""); found > 0 {
+			file, resources = path.Join(filepath.ToSlash(dir), filepath.Base(name)), resources+found
+		}
+	}
+	listed := false
+	if resources == 1 {
+		var err error
+		if listed, err = register(base, file, func(l *listing) bool { return l.list(isResource, n) }); err != nil {
+			return err
+		}
+	}
+	n.report(c, "the "+strings.ToLower(str.Headline(model))+" resource", file, listed)
+
+	return nil
+}
+
+// list adds the line to the calls on the file's one root, unless the file has its item already, as in a branch.
+func (l *listing) list(isRoot func(*ast.CallExpr) bool, n line) bool {
+	if l.has(func(node ast.Node) bool { item, ok := node.(ast.Expr); return ok && l.text(item) == n.item }) {
+		return true
+	}
+	chain, called, roots := l.chain(isRoot, n.method)
+	if roots != 1 || n.isSingle && l.calls(n.method) {
+		return false
+	}
+	if called == nil {
+		l.edits = append(l.edits, edit{l.offset(chain.End()), ".\n" + strings.TrimPrefix(n.call(), ".")})
+	} else if !l.append(called, n.item) {
+		return false
+	}
+
+	return l.imports(n.imports...)
+}
+
+// append adds item to the arguments of call, and returns false when they come from a slice.
+func (l *listing) append(call *ast.CallExpr, item string) bool {
+	if call.Ellipsis != token.NoPos {
+		return false
+	}
+	l.add(call.Args, call.Rparen, item)
+
+	return true
+}
+
+func (l *listing) has(is func(ast.Node) bool) bool {
 	found := false
 	ast.Inspect(l.parsed, func(node ast.Node) bool {
-		if call, ok := node.(*ast.CallExpr); ok {
-			name, ok := call.Fun.(*ast.Ident)
-			found = found || ok && name.Name == function
-		}
+		found = found || node != nil && is(node)
 
 		return !found
 	})
@@ -332,40 +399,92 @@ func (l *listing) calls(function string) bool {
 	return found
 }
 
-// panel returns the calls on the file's one halogen.NewPanel, the last around the others, and the call of method among
-// them.
-func (l *listing) panel(method string) (chain, called *ast.CallExpr, ok bool) {
-	panels := 0
+// calls reports whether the file calls a method of this name, as in a branch that not every panel takes.
+func (l *listing) calls(method string) bool {
+	return l.has(func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		selector, ok := call.Fun.(*ast.SelectorExpr)
+
+		return ok && selector.Sel.Name == method
+	})
+}
+
+func isNewPanel(call *ast.CallExpr) bool {
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || selector.Sel.Name != "NewPanel" {
+		return false
+	}
+	name, ok := selector.X.(*ast.Ident)
+
+	return ok && name.Name == "halogen"
+}
+
+// newResourceOf returns the model of panels.NewResource[models.Post].
+func newResourceOf(function ast.Expr) (string, bool) {
+	typed, ok := function.(*ast.IndexExpr)
+	if !ok {
+		return "", false
+	}
+	if method, ok := typed.X.(*ast.SelectorExpr); !ok || method.Sel.Name != "NewResource" {
+		return "", false
+	}
+
+	return modelIn(typed.Index)
+}
+
+// listInModule adds name to what the file's one asset module at url holds of a kind, method, such as Components.
+func (l *listing) listInModule(url, method, name string) bool {
+	name = strconv.Quote(name)
+	chain, listed, modules := l.chain(func(call *ast.CallExpr) bool {
+		constructor, ok := call.Fun.(*ast.SelectorExpr)
+
+		return ok && constructor.Sel.Name == "NewAssetModule" && len(call.Args) == 2 && l.text(call.Args[1]) == strconv.Quote(url)
+	}, method)
+	switch {
+	case modules != 1:
+		return false
+	case listed == nil:
+		l.edits = append(l.edits, edit{l.offset(chain.End()), "." + method + "(" + name + ")"})
+		return true
+	case slices.ContainsFunc(listed.Args, func(held ast.Expr) bool { return l.text(held) == name }):
+		return true
+	}
+
+	return l.append(listed, name)
+}
+
+// chain returns the calls on the file's first root, the last around the others, the call of method among them, and how
+// many roots the file has.
+func (l *listing) chain(isRoot func(*ast.CallExpr) bool, method string) (chain, called *ast.CallExpr, roots int) {
 	ast.Inspect(l.parsed, func(node ast.Node) bool {
 		outer, isCall := node.(*ast.CallExpr)
 		if !isCall {
 			return true
 		}
 		var found *ast.CallExpr
-		for call := outer; ; {
-			selector, isMethod := call.Fun.(*ast.SelectorExpr)
-			if !isMethod {
-				return true
-			}
-			if name, isName := selector.X.(*ast.Ident); isName {
-				if name.Name == "halogen" && selector.Sel.Name == "NewPanel" {
-					panels++
+		for call := outer; isCall; {
+			if isRoot(call) {
+				if roots++; roots == 1 {
 					chain, called = outer, found
-					return false
 				}
 
+				return false
+			}
+			selector, isMethod := call.Fun.(*ast.SelectorExpr)
+			if !isMethod {
 				return true
 			}
 			if selector.Sel.Name == method && found == nil {
 				found = call
 			}
-			before, isCall := selector.X.(*ast.CallExpr)
-			if !isCall {
-				return true
-			}
-			call = before
+			call, isCall = selector.X.(*ast.CallExpr)
 		}
+
+		return true
 	})
 
-	return chain, called, panels == 1
+	return chain, called, roots
 }

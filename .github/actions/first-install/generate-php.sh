@@ -79,11 +79,12 @@ make:halogen-page Reports
 make:halogen-page Newsletter --form
 make:halogen-page Usage --read-only
 make:halogen-cluster Website
-make:halogen-component MapPicker
+make:halogen-component MapPicker --element
 make:halogen-plugin Notices --element
 halogen:install write --renderer=react
 COMMANDS
 
+grep -F "->components(['MapPicker'])" app/Providers/AdminPanelProvider.php
 # What the commands print to add, for the tests that they write, and a policy that lets the action run.
 sed -i \
   -e "s/^            ->savedViews()\$/&\\
