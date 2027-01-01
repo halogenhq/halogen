@@ -104,7 +104,8 @@ func (s *Signature[M]) Input(field **Value) *form.CustomField {
 }
 
 // Entry returns who signed, when and on what, with the picture, over the
-// field of the probe that the form's field takes too.
+// field of the probe that the form's field takes too. It reads that field's
+// value, so the form has the field as well.
 func (s *Signature[M]) Entry(field **Value) *entries.CustomEntry {
 	entry := entries.NewRelatedCustomEntry(field, entryComponent).PropsFunc(func(ctx context.Context) (any, error) {
 		return entryProps{reader: readerOf(ctx), Labels: shownLabels()}, nil
@@ -128,7 +129,8 @@ func (s *Signature[M]) Column() *table.ImageColumn {
 }
 
 // Filter returns the filter that keeps the signed records, or those that
-// nobody signed, in a panel whose users are Us.
+// nobody signed, in a panel whose users are Us. Whoever sees the table may
+// use it, so leave it out of one that some users read without the field.
 func (s *Signature[M]) Filter[U any]() *table.TernaryFilter {
 	filter := table.NewQueryTernaryFilter(s.name).
 		TrueLabel("Signed").

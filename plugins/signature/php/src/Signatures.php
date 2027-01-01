@@ -92,7 +92,7 @@ final class Signatures implements Plugin
             AssetModule::embedded('signature-panel', __DIR__.'/../dist', 'signature.js')->schema(1)
                 ->components([self::PAD, self::ENTRY])
                 ->stylesheets(['signature.css']),
-        ])->onBoot($this->boot(...));
+        ])->contentSecurityPolicyDisk($pictures->disk())->onBoot($this->boot(...));
     }
 
     private function boot(PanelInfo $panel): void
@@ -102,6 +102,7 @@ final class Signatures implements Plugin
         $problem = match (true) {
             ! is_array($settings) => "config/filesystems.php has no disk [{$disk}]",
             $disk === 'public' || ($settings['visibility'] ?? null) === 'public' => "anybody reads the files of the disk [{$disk}]",
+            // A bucket's policy, out of the plugin's sight, decides who reads its files, whether it has a `url` or not.
             // Building the client of another driver would cost each request some time.
             ($settings['driver'] ?? null) === 'local' && ! Storage::disk($disk)->providesTemporaryUrls() => "the disk [{$disk}] signs no URLs. Set 'serve' => true on it",
             default => null,

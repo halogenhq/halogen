@@ -92,7 +92,8 @@ impl Signatures {
     }
 
     /// Deletes the signatures of a deleted `M` with it, in the delete's transaction, and their pictures once it
-    /// commits. Name each model that is signed. A delete of a query bypasses this, as it does every model event.
+    /// commits. Name each model that is signed. A record in the trash keeps its signatures, and a delete of a query
+    /// bypasses this, as it does every model event.
     pub fn owner<M: Model>(mut self) -> Self {
         self.owners.push(listen::<M>);
         self
@@ -109,24 +110,26 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Signatures {
     const SCHEMA: u32 = 1;
     const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
     const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
-    type Config = ();
+    // Whose default disk holds the pictures without `disk`.
+    type Config = Filesystems;
 
     fn providers(&self, providers: &mut Providers) {
         providers.add(SignatureServiceProvider(self.clone()));
     }
 
-    fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        panel.asset_module(
-            AssetModule::embedded(CustomElements, "signature-panel", BUNDLE, "signature.js")
-                .components([PAD, ENTRY])
-                .stylesheets(["signature.css"])
-                .schema(1),
-        )
+    fn register(&self, panel: Panel<U, P>, disks: &Filesystems) -> Panel<U, P> {
+        panel
+            .asset_module(
+                AssetModule::embedded(CustomElements, "signature-panel", BUNDLE, "signature.js")
+                    .components([PAD, ENTRY])
+                    .stylesheets(["signature.css"])
+                    .schema(1),
+            )
+            .content_security_policy_disk(self.disk_name(disks))
     }
 
-    async fn boot(&self, _panel: &AnyPanel<U>, _config: &()) -> laravel::Result<()> {
-        let disks = &laravel::config().filesystems;
-        if let Some(problem) = disk_problem(disks, self.disk_name(disks)) {
+    async fn boot(&self, _panel: &AnyPanel<U>, disks: &Filesystems) -> laravel::Result<()> {
+        if let Some(problem) = disk_problem(disks, self.disk_name(disks), 0) {
             return Err(laravel::Error::msg(format!(
                 "the signatures are kept on a private disk that signs URLs, and {problem}: name another with \
                  `Signatures::disk`"
@@ -137,8 +140,12 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Signatures {
     }
 }
 
-// What keeps the disk `name` from holding pictures that only the panel's pages show.
-fn disk_problem(disks: &Filesystems, name: &str) -> Option<String> {
+// What keeps the disk `name` from holding pictures that only the panel's pages show. An S3 bucket's policy, out of the
+// plugin's sight, decides who reads its files, whether it has a public URL or not.
+fn disk_problem(disks: &Filesystems, name: &str, depth: usize) -> Option<String> {
+    if depth > disks.disks.len() {
+        return Some(format!("the disk `{name}` reads through itself"));
+    }
     let open = || Some(format!("anybody reads the files of the disk `{name}`"));
     match disks.disks.get(name) {
         None => Some(format!("the application has no disk named `{name}`")),
@@ -146,10 +153,9 @@ fn disk_problem(disks: &Filesystems, name: &str) -> Option<String> {
         Some(DiskConfig::Local(disk)) if disk.mount.is_none() => {
             Some(format!("the disk `{name}` signs no URLs without a mount"))
         }
-        Some(DiskConfig::S3(disk)) if disk.public_url.is_some() => open(),
         Some(DiskConfig::LaravelCloud(disk)) if disk.public_url.is_some() => open(),
         Some(DiskConfig::ReadThrough(disk)) => {
-            disk_problem(disks, &disk.primary).or_else(|| disk_problem(disks, &disk.fallback))
+            disk_problem(disks, &disk.primary, depth + 1).or_else(|| disk_problem(disks, &disk.fallback, depth + 1))
         }
         Some(_) => None,
     }
@@ -192,7 +198,7 @@ impl Authenticatable for CheckUser {
 
 #[cfg(test)]
 mod tests {
-    use laravel::config::filesystems::{LocalDisk, ReadThroughDisk, S3Disk};
+    use laravel::config::filesystems::{LaravelCloudDisk, LocalDisk, ReadThroughDisk, S3Disk};
 
     use super::*;
 
@@ -201,16 +207,21 @@ mod tests {
         let mut disks = Filesystems::default();
         disks
             .add_disk("unmounted", LocalDisk::new("unmounted"))
-            .add_disk("bucket", S3Disk::new("signatures", "us-east-1"))
+            .add_disk(
+                "bucket",
+                S3Disk::new("signatures", "us-east-1").public_url("https://cdn.example.com"),
+            )
             .add_disk(
                 "website",
-                S3Disk::new("website", "us-east-1").public_url("https://cdn.example.com"),
+                LaravelCloudDisk::new("website", "https://account.r2.example.com", "key", "secret")
+                    .public_url("https://website.example.com"),
             )
-            .add_disk("through", ReadThroughDisk::new("bucket", "public"));
-        let problem = |name| disk_problem(&disks, name);
+            .add_disk("through", ReadThroughDisk::new("bucket", "public"))
+            .add_disk("loop", ReadThroughDisk::new("bucket", "loop"));
+        let problem = |name| disk_problem(&disks, name, 0);
 
         assert_eq!(problem("local"), None);
-        assert_eq!(problem("bucket"), None);
+        assert_eq!(problem("bucket"), None, "a URL doesn't make a bucket public");
         assert_eq!(
             problem("public").as_deref(),
             Some("anybody reads the files of the disk `public`")
@@ -223,6 +234,7 @@ mod tests {
             problem("through").as_deref(),
             Some("anybody reads the files of the disk `public`")
         );
+        assert_eq!(problem("loop").as_deref(), Some("the disk `loop` reads through itself"));
         assert_eq!(
             problem("unmounted").as_deref(),
             Some("the disk `unmounted` signs no URLs without a mount")

@@ -140,12 +140,14 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	return nil
 }
 
-// Register adds the elements' module to panel.
+// Register adds the elements' module to panel, and the addresses of the
+// pictures' disk to its Content Security Policy.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "signature-panel", bundle, "signature.js").
 		Components(padComponent, entryComponent).
 		Stylesheets("signature.css").
 		Schema(1))
+	panel.ContentSecurityPolicyDisk(p.disk)
 }
 
 // Boot refuses a disk that anybody reads, and one that signs no URLs, which
@@ -153,14 +155,19 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 func (p *Plugin[U]) Boot(app *laravel.Registrar, _ halogen.PanelInfo) error {
 	disks := app.Config().Filesystems
 	name := cmp.Or(p.disk, disks.Default)
-	if problem := diskProblem(disks, name); problem != "" {
+	if problem := diskProblem(disks, name, 0); problem != "" {
 		return fmt.Errorf("the signatures are kept on a private disk that signs URLs, and %s: name another with Disk", problem)
 	}
 
 	return nil
 }
 
-func diskProblem(disks config.Filesystems, name string) string {
+// An S3 bucket's policy, out of the plugin's sight, decides who reads its
+// files, whether it has a URL or not.
+func diskProblem(disks config.Filesystems, name string, depth int) string {
+	if depth > len(disks.Disks) {
+		return "the disk " + strconv.Quote(name) + " reads through itself"
+	}
 	disk, ok := disks.Disks[name]
 	if !ok {
 		return "the application has no disk named " + strconv.Quote(name)
@@ -179,7 +186,7 @@ func diskProblem(disks config.Filesystems, name string) string {
 			return open
 		}
 	case config.ReadThroughDisk:
-		return cmp.Or(diskProblem(disks, disk.Primary), diskProblem(disks, disk.Fallback))
+		return cmp.Or(diskProblem(disks, disk.Primary, depth+1), diskProblem(disks, disk.Fallback, depth+1))
 	}
 
 	return ""

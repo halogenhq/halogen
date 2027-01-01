@@ -8,10 +8,11 @@ use halogen::testing::{FieldPath, assert_custom_props, assert_plugin_conforms};
 use halogen_react::React;
 use halogen_signature::{CheckUser, Signatures};
 use laravel::Application;
+use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::{ADA, DeliveryResource, Member, application, create, integer_signatures, panel, signatures};
+use crate::{ADA, DeliveryResource, Member, application, configure, create, integer_signatures, panel, signatures};
 
 const WORDS: &str = include_str!("../../lang/vi.json");
 
@@ -56,9 +57,52 @@ fn create_without_the_disk() -> Application {
 }
 
 #[laravel::test(app = create_without_the_disk)]
-#[should_panic(expected = "the application has no disk named `attic`")]
+#[should_panic(expected = "is `attic`, which the `filesystems` configuration doesn't have")]
 async fn the_boot_fails_without_the_disk(_app: Application) {
     unreachable!("the application boots before the test");
+}
+
+/// The application whose disk `s3` is a private bucket behind a CDN.
+fn with_a_bucket(plugin: Signatures) -> ApplicationBuilder {
+    configure(panel(plugin), integer_signatures())
+        .with_env("AWS_BUCKET", "deliveries")
+        .with_env("AWS_DEFAULT_REGION", "eu-west-1")
+        .with_env("AWS_URL", "https://cdn.example.com")
+}
+
+fn create_on_a_bucket() -> Application {
+    with_a_bucket(signatures().disk("s3")).create()
+}
+
+fn create_on_a_bucket_by_default() -> Application {
+    with_a_bucket(Signatures::new())
+        .with_env("FILESYSTEM_DISK", "s3")
+        .create()
+}
+
+async fn assert_the_browser_loads_from_the_bucket(app: &Application) {
+    let page = app.get("/admin").acting_as(&ADA).await;
+    let policy = page.header("content-security-policy").expect("the panel's policy");
+    let images = policy
+        .split(';')
+        .find(|directive| directive.trim_start().starts_with("img-src"))
+        .expect("the images' sources");
+    for address in [
+        "https://cdn.example.com",
+        "https://deliveries.s3.eu-west-1.amazonaws.com",
+    ] {
+        assert!(images.contains(address), "{images}");
+    }
+}
+
+#[laravel::test(app = create_on_a_bucket)]
+async fn the_panel_allows_the_address_of_the_pictures_bucket(app: Application) {
+    assert_the_browser_loads_from_the_bucket(&app).await;
+}
+
+#[laravel::test(app = create_on_a_bucket_by_default)]
+async fn the_panel_allows_the_address_of_a_bucket_that_is_the_default_disk(app: Application) {
+    assert_the_browser_loads_from_the_bucket(&app).await;
 }
 
 fn create_in_vietnamese() -> Application {

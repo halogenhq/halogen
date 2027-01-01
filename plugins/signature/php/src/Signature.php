@@ -138,7 +138,7 @@ final class Signature extends RelatedValue
         return $this->label === null ? $column : $column->label($this->label);
     }
 
-    /** Keeps the signed records, or those that nobody signed. */
+    /** Keeps the signed records, or those that nobody signed. Whoever sees the table may use it, so leave it out of one that some users read without the field. */
     public function filter(): TernaryFilter
     {
         $filter = TernaryFilter::query($this->name)->trueLabel(trans()->string('Signed'))->falseLabel(trans()->string('Not signed'))

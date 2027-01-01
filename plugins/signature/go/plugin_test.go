@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -36,6 +37,7 @@ func TestThePicturesNeedAPrivateDiskThatSignsURLs(t *testing.T) {
 		"set to be public": {"open", `anybody reads the files of the disk "open"`},
 		"without links":    {"vault", `the disk "vault" signs no URLs without a Mount`},
 		"without settings": {"gone", `the application has no disk named "gone"`},
+		"of itself":        {"loop", `the disk "loop" reads through itself`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			admin := halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(signature.NewPlugin[user]().Disk(test.disk))
@@ -44,11 +46,43 @@ func TestThePicturesNeedAPrivateDiskThatSignsURLs(t *testing.T) {
 				Packages: []laravel.Package{admin},
 				Configure: func(cfg *config.Config, _ *config.Env) {
 					cfg.Filesystems.Disks["vault"] = config.LocalDisk{Root: t.TempDir()}
+					cfg.Filesystems.Disks["loop"] = config.ReadThroughDisk{Primary: "local", Fallback: "loop"}
 					cfg.Filesystems.Disks["open"] = config.LocalDisk{Root: t.TempDir(), Mount: "/open", Public: true}
 				},
 			})
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("the application boots with %v, which doesn't say %q", err, test.want)
+			}
+		})
+	}
+}
+
+// A bucket behind a CDN is private where its policy says so.
+func TestThePanelAllowsTheAddressOfThePicturesBucket(t *testing.T) {
+	for name, test := range map[string]struct {
+		plugin *signature.Plugin[user]
+		disk   string
+	}{
+		"by its name":         {signature.NewPlugin[user]().Disk("s3"), "local"},
+		"as the default disk": {signature.NewPlugin[user](), "s3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			admin := halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(test.plugin).Resources(deliveries())
+			client := newApp(t, admin, integers, laraveltest.Env(map[string]string{
+				"FILESYSTEM_DISK":       test.disk,
+				"AWS_BUCKET":            "deliveries",
+				"AWS_DEFAULT_REGION":    "eu-west-1",
+				"AWS_ACCESS_KEY_ID":     "key",
+				"AWS_SECRET_ACCESS_KEY": "secret",
+				"AWS_URL":               "https://cdn.example.com",
+			}))
+			policy := browser(client, &ada).Get("/admin/deliveries").AssertOK().Header.Get("Content-Security-Policy")
+			_, images, _ := strings.Cut(policy, "img-src ")
+			images, _, _ = strings.Cut(images, ";")
+			for _, address := range []string{"https://cdn.example.com", "https://deliveries.s3.eu-west-1.amazonaws.com"} {
+				if !strings.Contains(images, address) {
+					t.Errorf("the panel's images come from %s, without %s", images, address)
+				}
 			}
 		})
 	}

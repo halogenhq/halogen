@@ -8,6 +8,7 @@ use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Schema\AiScope;
 use Halogen\Schema\Status;
+use Halogen\Signature\Signed;
 use Halogen\Signature\SigningMethod;
 use Halogen\Testing\ResourceTester;
 use Illuminate\Database\Eloquent\Model;
@@ -86,6 +87,7 @@ final class SignatureTest extends TestCase
 
         $refuse(['signer' => 'Mai'], $accept);
         $refuse(['signer' => ''], $accept);
+        $refuse(['signer' => 'Mai', 'method' => 'drawn', 'upload' => ''], $accept);
         $refuse([...$this->signature('Mai'), 'method' => 'stamped'], $accept);
         $refuse($this->signature(' '), 'Type the signer\'s name, in at most 255 characters.');
         $refuse($this->signature(str_repeat('a', 256)), 'Type the signer\'s name, in at most 255 characters.');
@@ -264,6 +266,24 @@ final class SignatureTest extends TestCase
         $update($delivery, ['title' => 'Hanoi evening', 'receipt' => $held])->assertJsonPath('result.isError', false);
         $this->assertSame('Nguyễn Thị Ánh', Receipt::signature()->find($delivery)?->signer);
         $this->assertFalse(Receipt::signature()->isSigned($unsigned));
+    }
+
+    public function test_the_table_refuses_a_second_signature_that_passed_the_check(): void
+    {
+        $delivery = Delivery::query()->create(['title' => 'Hanoi round']);
+        $receipt = $this->signature('Hoa');
+        $isFirst = true;
+        // Another request signs once this one found the delivery unsigned.
+        Signed::creating(function (Signed $signed) use (&$isFirst): void {
+            if ($isFirst) {
+                $isFirst = false;
+                Signed::query()->create([...$signed->getAttributes(), 'signer' => 'Mai', 'path' => 'signatures/another.png']);
+            }
+        });
+
+        $this->deliveries()->update($delivery, ['title' => 'Hanoi evening', 'receipt' => $receipt])->assertInvalid(['receipt' => 'The record is already signed.']);
+        $this->assertSame('Hanoi round', $delivery->refresh()->title);
+        $this->assertSame([], $this->pictures());
     }
 
     /**

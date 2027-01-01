@@ -14,7 +14,7 @@ use laravel::db::{self, IntoExpr, TransactionOutcome, col};
 use laravel::lang;
 use laravel::model::Model;
 use laravel::time::Timestamp;
-use laravel::validation::InvalidInput;
+use laravel::validation::{Field, InvalidInput, Rule, RuleError, ValidationRule};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -111,6 +111,7 @@ impl<M: Model> Signature<M> {
     {
         let props = PadProps::new(self.statement.clone());
         self.dressed(<SignaturePad as CustomField>::new(column, props))
+            .rule(Rule::custom(Accepted))
     }
 
     fn dressed<I, V>(&self, field: HostField<I, V>) -> HostField<I, V> {
@@ -147,7 +148,8 @@ impl<M: Model> Signature<M> {
         }
     }
 
-    /// Keeps the signed records, or those that nobody signed, in a panel whose users are `U`s.
+    /// Keeps the signed records, or those that nobody signed, in a panel whose users are `U`s. Whoever sees the table may
+    /// use it, so leave it out of one that some users read without the field.
     pub fn filter<U: PanelUser>(&self) -> TernaryFilter<M> {
         let name = self.name;
         let filter = TernaryFilter::<M>::query(name)
@@ -494,6 +496,20 @@ impl FormValue for SignatureValue {
 
     fn json_schema() -> Schema {
         SchemaGenerator::default().into_root_schema_for::<Self>()
+    }
+}
+
+// The rule of an action's input, so that its `handle` never starts with a signature that nobody accepted.
+struct Accepted;
+
+impl ValidationRule for Accepted {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        // The form itself refuses what isn't a signature.
+        let value = field.value.and_then(|value| value.deserialize::<SignatureValue>().ok());
+        match value.and_then(|value| value.problem()) {
+            Some(problem) => Err(RuleError::invalid(problem)),
+            None => Ok(()),
+        }
     }
 }
 

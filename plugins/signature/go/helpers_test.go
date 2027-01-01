@@ -313,13 +313,13 @@ func createHalogenTables(ctx context.Context) error {
 
 var database = laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")})
 
-func newApp(t *testing.T, panel *halogen.Panel[user], keys keys) *laraveltest.Client {
+func newApp(t *testing.T, panel *halogen.Panel[user], keys keys, with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Packages:   []laravel.Package{panel},
 		Migrations: []db.Migration{{Name: "2027_01_01_000001_create_tables_of_" + keys.kind + "_keys", Run: createTables(keys)}},
-	}, database, laraveltest.RefreshDatabase, laraveltest.FakeDisk("local"))
+	}, append([]laraveltest.Option{database, laraveltest.RefreshDatabase, laraveltest.FakeDisk("local")}, with...)...)
 	for _, member := range []user{ada, bao, dan} {
 		if err := model.Create(client.Context(), &member); err != nil {
 			t.Fatal(err)

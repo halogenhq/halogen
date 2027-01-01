@@ -249,7 +249,8 @@ pub(crate) async fn store<M: Model>(
         disk: &signed.disk,
         path: &signed.path,
     };
-    match db::table(TABLE).insert_get_id(row, "id").await {
+    // In a transaction of its own, which an engine takes back alone.
+    match db::transaction(async |_| db::table(TABLE).insert_get_id(row, "id").await).await {
         Ok(id) => {
             signed.id = id;
             Ok(signed)

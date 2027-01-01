@@ -345,6 +345,8 @@ async fn an_action_signs_the_record(app: Application) -> laravel::Result<()> {
     run(&session, "Mai", None, false)
         .await
         .assert_invalid_messages(&[(FIELD, UNACCEPTED)]);
+    let kept = Delivery::find_or_fail(delivery.id).await?;
+    assert_eq!(kept.title, "Hanoi round", "the action never ran");
 
     run(&session, "Mai", Some(SigningMethod::Drawn), true).await;
     assert_eq!(signer_of(&delivery).await?, None);
@@ -566,7 +568,7 @@ where
 }
 
 #[laravel::test(app = create_with_uuids)]
-async fn a_record_with_a_uuid_signs(app: Application) -> laravel::Result<()> {
+async fn a_record_with_a_uuid_signs_and_keeps_it_in_the_trash(app: Application) -> laravel::Result<()> {
     let _local = storage::fake("local")?;
     sign_one::<ParcelResource>(&app).await?;
     let parcel = Parcel::query()
@@ -586,6 +588,12 @@ async fn a_record_with_a_uuid_signs(app: Application) -> laravel::Result<()> {
         .acting_as(&ADA)
         .await
         .assert_redirect();
+    let parcel = Parcel::find_or_fail(parcel.id).await?;
+    assert!(parcel.deleted_at.is_some());
+    assert!(Signature::<Parcel>::new(FIELD).is_signed(&parcel).await?);
+    assert_eq!(pictures().await?.len(), 1, "a parcel in the trash keeps its picture");
+
+    parcel.delete().await?;
     app.assert_database_empty("halogen_signatures").await;
     assert!(pictures().await?.is_empty());
     Ok(())

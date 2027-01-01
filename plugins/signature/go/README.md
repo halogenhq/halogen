@@ -75,7 +75,7 @@ entries.New(Receipt().Entry(&d.Receipt))
 |---|---|
 | `Field(&d.Receipt)` | A name and a box to sign in, in a form. It takes every setter of a field, such as `Required()` |
 | `Input(&in.Receipt)` | The same, in an action's modal |
-| `Entry(&d.Receipt)` | Who signed, when and on what, with the picture. |
+| `Entry(&d.Receipt)` | Who signed, when and on what, with the picture. It reads the value of the form's field, so keep the field in the form |
 | `Column()` | The picture in a list |
 | `Filter[models.User]()` | The signed records, or the others |
 
@@ -87,7 +87,7 @@ entries.New(Receipt().Entry(&d.Receipt))
 
 The signer types a name, signs in the box and accepts. The save of the form stores the signature. Somebody who can't draw uses the name as the signature, with the keyboard alone, and the record says that it was typed.
 
-If you give the field a `VisibleFor`, give the entry and the column the same one.
+If you give the field a `VisibleFor`, give the entry and the column the same one. A filter has no such setter, and it tells who uses it which records are signed. Leave it out of a table whose readers may not know that.
 
 A signature's `Statement` and `Label` are texts of your application, so its language files translate them.
 
@@ -163,7 +163,7 @@ message.Attachments = append(message.Attachments, mail.AttachData(picture, "sign
 
 The pictures are in the directory `signatures` of your application's default disk. `Disk` and `Directory` change that. If several panels add the plugin, give it the same disk in each.
 
-The disk is private and signs URLs. The application doesn't start with a disk that anybody reads, or one that signs no URLs. A local disk signs URLs once it has a `Mount`. A page links to a picture for 30 minutes.
+The disk is private and signs URLs. The application doesn't start with a disk that anybody reads, or one that signs no URLs. If it's a bucket, such as one on S3, keep the bucket itself private: its policy decides who reads the files, and the plugin can't see it. The panel lets the browser load the pictures from the bucket's address. A local disk signs URLs once it has a `Mount`. A page links to a picture for 30 minutes.
 
 ## Personal data
 

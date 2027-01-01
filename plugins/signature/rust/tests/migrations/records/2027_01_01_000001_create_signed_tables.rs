@@ -11,6 +11,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("parcels", |table| {
             table.uuid("id").primary();
             table.string("title");
+            table.soft_deletes();
         })
         .await?;
     tx.schema()

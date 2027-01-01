@@ -46,7 +46,7 @@ Panel::new(AdminPolicy::view_panel)
     .plugin_with(Signatures::new().disk("local").owner::<Delivery>())
 ```
 
-`owner` deletes the signatures of a deleted record with it, and their pictures. A query that deletes many records at once fires no events, so delete their signatures yourself.
+`owner` deletes the signatures of a deleted record with it, and their pictures. A record in the trash keeps its signatures until it is gone for good. A query that deletes many records at once fires no events, so delete their signatures yourself.
 
 ## Sign a record
 
@@ -96,7 +96,7 @@ impl halogen::ResourceHooks for DeliveryResource {
 
 The signer types a name, signs in the box and accepts. The save of the form stores the signature. Somebody who can't draw uses the name as the signature, with the keyboard alone, and the record says that it was typed.
 
-If you give the field a `visible_for`, give the entry and the column the same one.
+If you give the field a `visible_for`, give the entry and the column the same one. A filter has no such setter, and it tells who uses it which records are signed. Leave it out of a table whose readers may not know that.
 
 A signature's `statement` and `label` are texts of your application, so its language files translate them.
 
@@ -173,7 +173,7 @@ if let Some(signed) = receipt().find(&delivery).await? {
 
 The pictures are in the directory `signatures` of your application's default disk. `disk` and `directory` change that. If several panels add the plugin, give it the same disk in each.
 
-The disk is private and signs URLs. The application doesn't start with a disk that anybody reads, or one that signs no URLs. A local disk signs URLs once it has a `mount`. A page links to a picture for 30 minutes.
+The disk is private and signs URLs. The application doesn't start with a disk that anybody reads, or one that signs no URLs. If it's a bucket, such as one on S3, keep the bucket itself private: its policy decides who reads the files, and the plugin can't see it. The panel lets the browser load the pictures from the bucket's address. A local disk signs URLs once it has a `mount`. A page links to a picture for 30 minutes.
 
 ## Personal data
 

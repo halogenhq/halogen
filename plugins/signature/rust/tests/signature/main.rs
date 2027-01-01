@@ -17,6 +17,7 @@ use halogen_signature::{Signature, SignatureValue, Signatures};
 use laravel::Application;
 use laravel::auth::{Access, Authenticatable, UserProvider};
 use laravel::db::{self, Json};
+use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use laravel::model::model;
 use laravel::str::{Ulid, Uuid};
@@ -38,6 +39,7 @@ pub struct Delivery {
 pub struct Parcel {
     pub id: Uuid,
     pub title: String,
+    pub deleted_at: Option<Timestamp>,
 }
 
 #[model]
@@ -206,7 +208,7 @@ fn receipt() -> Signature<Delivery> {
         .clearable_for(DeliveryPolicy::clear_signature)
 }
 
-/// Signs a delivery, in a transaction that a late one rolls back.
+/// Signs a delivery, in a transaction that a late one rolls back, once it wrote the delivery's title.
 #[derive(Action)]
 struct HandOver;
 
@@ -233,6 +235,7 @@ impl Action for HandOver {
     }
 
     async fn handle(delivery: &mut Delivery, _member: &Member, input: HandOverInput) -> laravel::Result<ActionResult> {
+        delivery.update().title("At the door").await?;
         db::transaction(async |_| {
             receipt().sign(delivery, input.receipt).await?;
             if input.late {
@@ -280,7 +283,7 @@ impl halogen::ResourceHooks for DeliveryResource {
     }
 }
 
-#[halogen::resource(model = Parcel, policy = ParcelPolicy, user = Member)]
+#[halogen::resource(model = Parcel, policy = ParcelPolicy, user = Member, soft_deletes = Parcel::deleted_at)]
 impl halogen::ResourceHooks for ParcelResource {
     fn form(form: Form<Parcel>) -> Form<Parcel> {
         form.components((
@@ -344,7 +347,7 @@ fn panel(plugin: Signatures) -> Panel<Member> {
 }
 
 /// The application of `panel`, whose table of signatures `signatures` makes for one kind of key.
-fn application(panel: Panel<Member>, signatures: db::Migrations) -> Application {
+fn configure(panel: Panel<Member>, signatures: db::Migrations) -> ApplicationBuilder {
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", "sqlite::memory:")
@@ -364,7 +367,10 @@ fn application(panel: Panel<Member>, signatures: db::Migrations) -> Application 
         Ok(url) => app.with_env("DATABASE_URL", url),
         Err(_) => app,
     }
-    .create()
+}
+
+fn application(panel: Panel<Member>, signatures: db::Migrations) -> Application {
+    configure(panel, signatures).create()
 }
 
 fn create() -> Application {
