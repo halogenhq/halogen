@@ -87,7 +87,7 @@ jobs:
               - 'rust/**'
             go-lint:
               - *workflow
-              - '.golangci.yml'
+              - '{.golangci.yml,.golangci-lint-version}'
               - 'go/**'
               - 'plugins/*/go/**'
             go-test:
@@ -356,20 +356,21 @@ jobs:
       - uses: ./.github/actions/use-copies
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
       - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          module: go
+          version-file: .golangci-lint-version
+          install-only: true
+          # Only main saves, so pull requests' caches don't evict main's from the repository's quota.
+          skip-save-cache: ${{ github.ref != 'refs/heads/main' }}
+      # Shop has more than a hundred packages, which take longer than all the others. The night lints them.
       - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/demo
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/demo/plugins/redirects
-      # The action leaves the linter on the path.
-      - if: ${{ !cancelled() }}
-        run: for module in plugins/*/go; do (cd "$module" && golangci-lint run ./...) || exit 1; done
+        run: |
+          status=0
+          for module in $MODULES; do
+            [ "$module" = go/examples/shop ] && continue
+            (cd "$module" && golangci-lint run ./...) || status=1
+          done
+          exit "$status"
       - if: ${{ !cancelled() }}
         run: >-
           for module in $MODULES; do
@@ -439,11 +440,10 @@ jobs:
         working-directory: go/examples/shop
         env:
           DATABASE_URL: ${{ env.FORGE_URL }}
-      # Here rather than in go-lint, since the linter reads the build of more than a hundred packages that the tests leave.
-      - if: ${{ !cancelled() && matrix.name == 'Shop' && contains(fromJSON(needs.changes.outputs.jobs), 'go-lint') }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/shop
+      # Here rather than in go-lint, since it reads the build that the tests leave.
+      - if: ${{ !cancelled() && matrix.name == 'Shop' }}
+        run: go vet ./...
+        working-directory: go/examples/shop
 
   php-lint:
     needs: changes

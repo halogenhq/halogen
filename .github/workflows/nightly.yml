@@ -531,6 +531,29 @@ jobs:
         env:
           RELEASE: ${{ steps.release.outputs.tag }}
 
+  # The docs' samples are more than a hundred packages, which take golangci-lint longer than a push may wait.
+  go-shop-lint:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: nightly-copies
+      - uses: ./.github/actions/setup-go
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version-file: .golangci-lint-version
+          install-only: true
+          skip-cache: true
+      - run: golangci-lint run ./...
+        working-directory: go/examples/shop
+
   # The crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each verifies
   # against the others of this commit, and the dependencies' advisories, which a day may add with no push.
   packages:
@@ -748,7 +771,7 @@ jobs:
   # The check that the release workflow reads before it publishes, named as ci.yml's.
   ci:
     if: always()
-    needs: [checks, copies, engines, newest-engines, laravel, first-install, breaking, packages, plugin, browser]
+    needs: [checks, copies, engines, newest-engines, laravel, first-install, breaking, go-shop-lint, packages, plugin, browser]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}

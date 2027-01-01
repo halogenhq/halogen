@@ -108,17 +108,23 @@ The test `parity` compares the builders with the shared corpus. For the types of
 
 ### Checking Go
 
-Run these commands in `go/`, with the package that you changed. The tools have a fixed version in `tools/go.mod`:
+The linter is the binary of [golangci-lint](https://golangci-lint.run/docs/welcome/install/local/), at the version in `.golangci-lint-version`. Install it from `go/`:
+
+```sh
+curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$(go env GOPATH)/bin" "$(cat ../.golangci-lint-version)"
+```
+
+Then run these commands there, with the package that you changed:
 
 ```sh
 gofmt -l ./form
-go tool -modfile=tools/go.mod golangci-lint run ./form/...
+golangci-lint run ./form/...
 go tool -modfile=tools/go.mod govulncheck ./form/...
 go test ./form/...
 go mod tidy -diff
 ```
 
-Shop, The Forge and the Redirects plugin are modules of their own, so run the commands in their folders. For Shop and The Forge, the file is `../../tools/go.mod`. For the plugin, it is `../../../../tools/go.mod`. Don't commit a `go.work` file.
+Shop, The Forge and the Redirects plugin are modules of their own, so run the commands in their folders. The path of `govulncheck` is then `../../tools/go.mod` for Shop and The Forge, and `../../../../tools/go.mod` for the plugin. The linter takes minutes on Shop, so CI runs it there at night. Don't commit a `go.work` file.
 
 The tests of the applications write to a database, so give them one that you use for nothing else.
 
