@@ -234,7 +234,7 @@ An action that calls a service still works. Use [`WithoutDatabaseTransactions`](
 :::
 
 :::php
-An action on a record locks its row, which needs the right to update that table. Grant it for the tables whose records have an action of yours.
+An action on a record locks its row, which needs the right to update that table. Grant it for the tables whose records have an action of yours, or use [`withoutDatabaseTransactions`](../actions/index.md#call-a-service), which reads the record without locking it.
 :::
 
 Leave out what keeps its own rows in the database: the [activity log](../resources/activity-log.md), saved views, dashboard layouts, notifications, discussions and exports on the queue. Or grant the right to write their tables.

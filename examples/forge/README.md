@@ -93,7 +93,7 @@ Writers work for one title. The editor, the moderator and the board work for bot
 | Newsroom | Posts, Categories, Archived posts, New post, Comments and Media. A post links to its Comments, Tags and SEO preview |
 | Events | Meetups and Venues, with the Tags plugin's Topics and the Media library plugin's Photos |
 | Audience | The community team's Overview, Subscribers and Issues |
-| Administration | Staff, Backups, Roles, Website, Health, Operations, Analytics, Activity and Search Console. Website holds Settings, Redirects and Missing pages. Operations holds Queues, Failed jobs, Finished jobs, Batches, Workflows, Schedule and Tasks |
+| Administration | Staff, Backups, Roles, Documents, Website, Health, Operations, Analytics, Activity and Search Console. Website holds Settings, Redirects and Missing pages. Operations holds Queues, Failed jobs, Finished jobs, Batches, Workflows, Schedule and Tasks |
 
 You see only the pages that your role may open. On **Roles**, Linh narrows what a role may do. The seed has her take Activity from the viewers.
 

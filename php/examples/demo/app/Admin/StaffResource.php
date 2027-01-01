@@ -8,7 +8,11 @@ use App\Admin\Actions\ChangeRole;
 use App\Admin\Actions\DownloadAllFeeStatements;
 use App\Admin\Actions\DownloadFeeStatement;
 use App\Admin\Actions\DownloadFeeStatements;
+use App\Admin\Actions\EmailFeeStatement;
+use App\Admin\Actions\OpenFeeStatement;
+use App\Admin\Actions\OpenFeeStatements;
 use App\Admin\Actions\RegenerateApiToken;
+use App\Admin\Actions\RemakeFeeStatement;
 use App\Admin\Actions\ResetMultiFactorAuthentication;
 use App\Admin\Pages\AccessPage;
 use App\Admin\Pages\ContactDetailsPage;
@@ -230,8 +234,8 @@ final class StaffResource extends Resource
                 ->queryUsing(fn (Builder $query, array $zones) => in_array(self::NEWSROOM, $zones, true)
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
-        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, DownloadFeeStatement::class, ResetMultiFactorAuthentication::class, ImpersonateAction::make(), DeleteAction::make()])])
-            ->toolbarActions([DownloadFeeStatements::class, DeleteBulkAction::make()]);
+        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, OpenFeeStatement::class, EmailFeeStatement::class, RemakeFeeStatement::class, DownloadFeeStatement::class, ResetMultiFactorAuthentication::class, ImpersonateAction::make(), DeleteAction::make()])])
+            ->toolbarActions([OpenFeeStatements::class, DownloadFeeStatements::class, DeleteBulkAction::make()]);
     }
 
     public function indexHeaderActions(): array

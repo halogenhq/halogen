@@ -76,6 +76,9 @@ final class Definition extends Modal
 
     public private(set) bool $isAtomic = false;
 
+    /** @internal */
+    public private(set) bool $leavesTransactions = false;
+
     public private(set) bool $isQueued = false;
 
     public private(set) ?string $queue = null;
@@ -323,6 +326,18 @@ final class Definition extends Modal
     public function atomic(): static
     {
         $this->isAtomic = true;
+
+        return $this;
+    }
+
+    /**
+     * Runs a record's or a bulk action outside the transaction that it has otherwise, for one that calls a service, such as a
+     * payment gateway: a transaction holds its locks for the length of the call, and can't take the call back. The record is
+     * read and authorized again right before, but stays unlocked, and an exception undoes nothing that the action wrote.
+     */
+    public function withoutDatabaseTransactions(): static
+    {
+        $this->leavesTransactions = true;
 
         return $this;
     }

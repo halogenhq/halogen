@@ -239,6 +239,9 @@ type Action struct {
 	// answer first: an action's own Authorize, such as Publish::authorize,
 	// or a URL action's VisibleFor, nil for a built-in.
 	Check *users.Named
+	// AbilityOwner names the action's own Authorize in place of its type, ""
+	// for the type's name.
+	AbilityOwner string
 	// Ability is the ability of the resource's policy that an action that
 	// the panel adds to every resource needs, which the panel checks before
 	// its Authorize, "" for a resource's own action.
@@ -660,10 +663,13 @@ func (a *Action) Authorizes[U any](takesRecord bool, authorize func(ctx context.
 }
 
 // AsksGrants has the action's Authorize ask the panel's grants about the
-// user that user gives first, under the name of its type's method, such as
-// Publish::authorize, which the panel lists.
+// user that user gives first, under the name of its AbilityOwner's or its
+// type's method, such as Publish::authorize, which the panel lists.
 func (a *Action) AsksGrants(takesRecord bool, user func(ctx context.Context) auth.Authenticatable) {
 	own, name := a.Authorize, AuthorizeName(a.Type)
+	if a.AbilityOwner != "" {
+		name, _ = names.Ability(a.AbilityOwner, "authorize")
+	}
 	a.Authorize = func(ctx context.Context, record any) error {
 		return users.Granted(ctx, user(ctx), name, takesRecord, func() error { return own(ctx, record) })
 	}

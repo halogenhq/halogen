@@ -128,6 +128,14 @@ final readonly class BoundAction
         return $this->own()?->isUndoable || $this->definition instanceof DeleteBulkAction ? new UndoLog : null;
     }
 
+    /** Whether a run is in no transaction, and locks no record: it calls a service, or a file streams once the transaction would be over. */
+    public function leavesTransactions(): bool
+    {
+        $own = $this->own();
+
+        return $own !== null && ($own->isDownload || $own->leavesTransactions);
+    }
+
     public function isBuiltin(string $name): bool
     {
         return $this->definition instanceof BuiltinAction && $this->name === $name;
@@ -173,6 +181,8 @@ final readonly class BoundAction
             'runs on the queue, after the request: it can\'t take an upload, change its row at once or be undoable().' => $own !== null && $own->isQueued
                 && ($own->isUndoable || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles())),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
+            'is atomic(), so it runs in a transaction: remove its withoutDatabaseTransactions().' => $own?->isAtomic && $own->leavesTransactions,
+            'runs in no transaction already: remove its withoutDatabaseTransactions().' => $own?->leavesTransactions && ! $this->isOnRecords(),
             'is undoable(), which takes the change of a record back: it runs on none, or answers with a file.' => $own?->isUndoable && ($isRecordless || $own->isDownload),
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record

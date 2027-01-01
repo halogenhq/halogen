@@ -151,7 +151,7 @@ impl KeptFile {
         };
         storage(panel)
             .disk()?
-            .write_stream(&kept.path(), response.into_body().into_data_stream())
+            .write_stream(&kept.path(), response.into_http().into_body().into_data_stream())
             .await?;
         Ok(kept)
     }

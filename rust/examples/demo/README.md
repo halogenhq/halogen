@@ -28,6 +28,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 - **Another renderer.** Set `FORGE_RENDERER` to `vue` or `svelte`.
 - **Queued work.** `cargo run -- queue:work --queue=default,mail,search,backups,media` runs the exports, imports, actions, mail, search index, backups and photo thumbnails.
 - **Scheduled work.** `cargo run -- schedule:work` runs the health checks, the cleanup and the nightly backup, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `cargo run -- schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
+- **Fee statements.** An admin opens a writer's from the Staff list. Chromium prints them, or the browser that `LARAVEL_PDF_CHROME_BINARY` names.
 - **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting#configuration), then run `cargo run -- reverb:start`. Without Reverb the lists poll.
 - **The assistant.** It answers from a script. To ask a model, set `AI_PROVIDER` and the provider's variables.
 

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	documents "github.com/halogenhq/halogen-documents/go"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/hash"
@@ -164,13 +165,20 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			action.NewViewAction(),
 			action.NewEditAction(),
 			action.NewRecordAction(ChangeRole{}),
+			documents.NewOpenAction(FeeStatement{}),
+			documents.NewEmailAction(FeeStatement{}),
+			documents.NewRemakeAction(FeeStatement{}),
 			action.NewRecordAction(DownloadFeeStatement{}),
 			action.NewRecordAction(ResetMultiFactorAuthentication{}),
 			accounts.NewImpersonateAction(),
 			action.NewDeleteAction(),
 		)).
 		IndexHeaderActions(action.NewResourceAction(DownloadAllFeeStatements{})).
-		ToolbarActions(action.NewActionGroup(action.NewBulkCollectionAction(DownloadFeeStatements{}), action.NewDeleteBulkAction())).
+		ToolbarActions(action.NewActionGroup(
+			documents.NewOpenBulkAction(FeeStatement{}),
+			action.NewBulkCollectionAction(DownloadFeeStatements{}),
+			action.NewDeleteBulkAction(),
+		)).
 		RelationManagers(StaffPosts(posts), Reviews(), Beats()).
 		// A staff member's pages: their profile, its editing, and their
 		// contact details, which the newsroom keeps current on a page of

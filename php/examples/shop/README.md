@@ -60,7 +60,7 @@ A page of the docs shows a region of a file here, between `// #region <id>` and 
 | `docs/app` | The samples that are whole classes, such as a panel, a resource, an action or a policy |
 | `docs/themes/soft`, `docs/solid` | A theme and a renderer, laid out as packages |
 | `docs/announcements`, `docs/maintenance-banner`, `docs/tag-manager` | Plugins, laid out as packages |
-| `docs/admin`, `docs/jobs`, `docs/mail`, `docs/models`, `docs/notifications`, `docs/routes`, `docs/services`, `docs/database` | What only the samples use, in the namespaces of the reader's application: actions, jobs, mail, models, notifications, scheduled tasks, services, tables and factories. `docs/database/samples` holds the reader's own migrations and `docs/database/tutorial` the tutorial's |
+| `docs/admin`, `docs/mail`, `docs/models`, `docs/notifications`, `docs/routes`, `docs/services`, `docs/database` | What only the samples use, in the namespaces of the reader's application: actions, mail, models, notifications, scheduled tasks, services, tables and factories. `docs/database/samples` holds the reader's own migrations and `docs/database/tutorial` the tutorial's |
 
 ## Running the tests
 
