@@ -84,7 +84,7 @@ make:halogen-plugin Notices --element
 halogen:install write --renderer=react
 COMMANDS
 
-grep -F "->components(['MapPicker'])" app/Providers/AdminPanelProvider.php
+grep -F -- "->components(['MapPicker'])" app/Providers/AdminPanelProvider.php
 # What the commands print to add, for the tests that they write, and a policy that lets the action run.
 sed -i \
   -e "s/^            ->savedViews()\$/&\\

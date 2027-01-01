@@ -4,7 +4,7 @@ See the queues, failed and finished jobs, batches and scheduled tasks of your ap
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/operations/cover-dark.webp">
-  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/operations/cover-light.webp" alt="The Batches page: a running export at 40% and a finished send, under the tabs Queues, Failed Jobs, Batches, Workflows and Schedule">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/operations/cover-light.webp" alt="The Failed jobs page: an email's job that failed two days ago, with Retry, under the tabs Queues, Failed jobs, Finished jobs, Batches and Workflows">
 </picture>
 
 - The size of each queue, and how long its oldest job has waited.
