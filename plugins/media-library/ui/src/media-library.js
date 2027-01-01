@@ -3,3 +3,4 @@
 import { registerHalogenElement } from '@halogenhq/core/registry';
 
 registerHalogenElement('MediaUpload', 'media-library-upload', () => import('./media-upload.js'));
+registerHalogenElement('MediaTexts', 'media-library-texts', () => import('./media-texts.js'));

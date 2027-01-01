@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/users"
@@ -35,6 +36,9 @@ type PanelInfo struct {
 	// Locales are the tags of the locales that the panel has messages for,
 	// including en and vi.
 	Locales []string
+	// ContentLocales are the languages that the panel's records are written
+	// in, each ContentLocale that it names, the main one first.
+	ContentLocales []ContentLocale
 	// TenantModel is the type of the panel's tenants' model, nil in a panel
 	// without tenants.
 	TenantModel reflect.Type
@@ -44,6 +48,13 @@ type PanelInfo struct {
 	// Plugins are the IDs of the panel's plugins, in the order they were
 	// added.
 	Plugins []string
+}
+
+// ContentLocale is a language that a panel's records are written in, such as
+// vi, whose label reads in each request's locale.
+type ContentLocale struct {
+	Code  string
+	Label i18n.Label
 }
 
 // HasTenancy reports whether the panel's users work inside tenants.
@@ -88,6 +99,13 @@ func (p *panel) Info() PanelInfo {
 	}
 	if p.languages.translator != nil {
 		info.Locales = p.languages.translator.Locales()
+	}
+	for _, locale := range p.languages.contentLocales {
+		label := i18n.LabelOf(locale.label)
+		if locale.labelKey != nil {
+			label = *locale.labelKey
+		}
+		info.ContentLocales = append(info.ContentLocales, ContentLocale{Code: locale.code, Label: label})
 	}
 	if p.tenancy != nil {
 		info.TenantModel = p.tenancy.model()

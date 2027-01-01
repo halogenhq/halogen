@@ -7,7 +7,7 @@ namespace App\Policies;
 use App\Models\User;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-/** The community team sees the photos that it adds to the meetups, and the editors rename and delete them. */
+/** The community team sees the photos that it adds to the meetups, and the editors edit and delete them. */
 final class PhotoPolicy
 {
     public function viewAny(User $user): bool

@@ -156,8 +156,9 @@ it('asks the policy again once the user approved, and lets a proposal lapse', fu
     $desk->ada->update(['role' => 'proofreader']);
     $chat->approve($asked)->assertToolError('update-record', '')->assertText('You may not.');
     Event::assertDispatched(AuthorizationDenied::class, fn (AuthorizationDenied $denied): bool => $denied->path === "aide/assistant/conversations/{$chat->conversation()}");
-    $update = Event::dispatched(AiToolCalled::class, fn (AiToolCalled $called): bool => $called->tool === 'update-record' && $called->origin?->conversation === $chat->conversation());
-    expect($update->map(fn (array $event): AiToolOutcome => $event[0]->outcome)->values()->all())->toBe([AiToolOutcome::Proposed, AiToolOutcome::Refused]);
+    /** @var list<AiToolCalled> $calls */
+    $calls = Event::dispatched(AiToolCalled::class, fn (AiToolCalled $called): bool => $called->tool === 'update-record' && $called->origin?->conversation === $chat->conversation())->flatten()->all();
+    expect(array_map(fn (AiToolCalled $called): AiToolOutcome => $called->outcome, $calls))->toBe([AiToolOutcome::Proposed, AiToolOutcome::Refused]);
 
     $desk->ada->update(['role' => 'editor']);
     $asked = $chat->send('Again');

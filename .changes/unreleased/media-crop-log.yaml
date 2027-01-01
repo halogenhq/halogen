@@ -1,0 +1,3 @@
+kind: Fixed
+body: The activity log says which file a save cropped, where the Media library plugin's field logged the same names before and after.
+time: 2027-01-01T22:02:00+07:00

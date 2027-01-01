@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int $hits How many visits it answered.
  * @property Carbon|null $last_hit_at
  * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 #[UsePolicy(RedirectPolicy::class)]
 final class Redirect extends Model
