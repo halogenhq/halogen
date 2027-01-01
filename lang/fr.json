@@ -249,6 +249,8 @@
     ":name via the API": ":name via l’API",
     ":name via the assistant": ":name via l’assistant",
     ":name, :current of :total": ":name, :current sur :total",
+    ":name, by :impersonator": ":name, par :impersonator",
+    ":name, by another user": ":name, par un autre utilisateur",
     ":names weren't notified, because they can't see this": {
         "one": ":names n’a pas reçu de notification, faute d’accès à ce contenu",
         "many": ":names n’ont pas reçu de notification, faute d’accès à ce contenu",
@@ -742,6 +744,7 @@
     "failed job": "tâche en échec",
     "Failed jobs": "Tâches en échec",
     "failed jobs": "tâches en échec",
+    "Failed the second step of a login": "Échec de la deuxième étape de la connexion",
     "Failing": "En échec",
     "feature flag": "indicateur de fonctionnalité",
     "Feature flags": "Indicateurs de fonctionnalité",
@@ -956,6 +959,7 @@
     "Log out your other devices?": "Déconnecter vos autres appareils ?",
     "Logged in": "Connexion",
     "Logged out": "Déconnexion",
+    "Logged out at the time limit of their login": "Déconnexion après la durée maximale de la session",
     "Logged out because they weren't active": "Déconnexion pour inactivité",
     "Logged out their other devices": "A déconnecté ses autres appareils",
     "Login cancelled": "Connexion annulée",
@@ -2039,6 +2043,7 @@
         "many": "Vous avez été déconnecté après :count de minutes d’inactivité.",
         "other": "Vous avez été déconnecté après :count minutes d’inactivité."
     },
+    "You were logged out because your login reached its time limit.": "Vous avez été déconnecté, car votre session a atteint sa durée maximale.",
     "You'll be logged out everywhere, and your access tokens and passkeys stop working. This can't be undone.": "Vous serez déconnecté partout, et vos jetons d’accès et clés d’accès ne fonctionneront plus. Cette action est irréversible.",
     "You'll be logged out in :count seconds.": {
         "one": "Vous serez déconnecté dans :count seconde.",
@@ -2064,6 +2069,7 @@
     "Your login code": "Votre code de connexion",
     "Your login details are wrong. Check them and try again.": "Vos informations de connexion sont incorrectes. Vérifiez-les, puis réessayez.",
     "Your login has expired. Log in again.": "Votre connexion a expiré. Reconnectez-vous.",
+    "Your login is about to end": "Votre session est sur le point de se terminer",
     "Your other devices were logged out": "Vos autres appareils ont été déconnectés",
     "Your password has been reset. You can log in with it now.": "Votre mot de passe a été réinitialisé. Vous pouvez l’utiliser pour vous connecter.",
     "Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password.": "Votre mot de passe est correct, mais la règle d’accès du panneau d’administration vous refuse l’accès. Hors du mode débogage, ce message signale un mot de passe incorrect.",

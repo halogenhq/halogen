@@ -71,7 +71,7 @@ You may add several themes. They load in the order that you list them, so when t
 
 ## Compiling your own stylesheet
 
-Halogen's stylesheet only contains the Tailwind classes that Halogen's components use. To use other classes in your [custom components](custom-components.md), compile a stylesheet that includes them. :rust[This command creates the file and loads it in your panel:]:go[This command creates the file:]:php[This command creates the file:]
+Halogen's stylesheet only contains the Tailwind classes that Halogen's components use. To use other classes in your [custom components](custom-components.md), compile a stylesheet that includes them. :rust[This command creates the file and loads it in your panel:]:go[This command creates the file and loads it in your panel:]:php[This command creates the file:]
 
 :::rust
 ```shell
@@ -112,7 +112,7 @@ npm run build:halogen-theme
 
 While you work on the CSS, run `npm run watch:halogen-theme` instead. It compiles the file again after each change.
 
-The :rust[`theme`]:go[`Theme`]:php[`theme`] method loads the compiled file in place of Halogen's stylesheet. :rust[The command has already added it to your panel:]:go[Add it to your panel:]:php[Add it to your panel:]
+The :rust[`theme`]:go[`Theme`]:php[`theme`] method loads the compiled file in place of Halogen's stylesheet. :rust[The command has already added it to your panel:]:go[The command has already added it to your panel:]:php[Add it to your panel:]
 
 ::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/4]{meta='title="src/admin/mod.rs"'}
 
@@ -254,35 +254,53 @@ To leave out a part of your own component, give it the class `print:hidden`, if 
 
 ## Writing a theme to share [#write-a-theme-crate]
 
-To use your CSS in several applications, or share it with others, put it in a package. This command creates a repository for it under `packages/`:
+To use your CSS in several applications, or share it with others, put it in a package:
 
 :::rust
-```shell
-laravel make:halogen-theme Soft --crate --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
+```text
+acme-halogen-soft-theme/
+├── Cargo.toml
+├── dist/
+│   └── theme.css
+└── src/
+    └── lib.rs
 ```
+
+The crate needs `halogen` and `laravel-rust`, both without their default features. If you list files under `include` in `Cargo.toml`, list `/dist` too.
 :::
 
 :::go
-```shell
-laravel make:halogen-theme Soft --module --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
+```text
+acme-halogen-soft-theme/
+├── dist/
+│   └── theme.css
+├── go.mod
+└── theme.go
 ```
 :::
 
 :::php
-```shell
-php artisan make:halogen-theme Soft --package --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
+```text
+acme-halogen-soft-theme/
+├── composer.json
+├── dist/
+│   └── theme.css
+└── src/
+    └── SoftTheme.php
 ```
+
+`composer.json` requires `halogen/halogen`, and its `autoload` names the namespace of `src/`.
 :::
 
-Replace `acme` and the address with your own. Write your CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts to :rust[`rust/dist/`, which the crate embeds]:go[`go/dist/`, which the module embeds]:php[`php/dist/`, which the package ships].
+Write your CSS in `dist/theme.css`, and put its fonts beside it.
 
 :rust[A type in the crate implements `Theme`:]:go[A function in the module returns a `*halogen.Theme`:]:php[A class in the package returns a `Theme` from its `make` method:]
 
-::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="rust/src/lib.rs"'}
+::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="src/lib.rs"'}
 
-::include[../../go/examples/shop/docs/extending/themes/softtheme/theme.go#extending/themes/7]{meta='title="go/theme.go"'}
+::include[../../go/examples/shop/docs/extending/themes/softtheme/theme.go#extending/themes/7]{meta='title="theme.go"'}
 
-::include[../../php/examples/shop/docs/themes/soft/src/SoftTheme.php#extending/themes/7]{meta='title="php/src/SoftTheme.php"'}
+::include[../../php/examples/shop/docs/themes/soft/src/SoftTheme.php#extending/themes/7]{meta='title="src/SoftTheme.php"'}
 
 :::rust
 - `ID` names the theme. The panel serves its files at `/vendor/<id>/`.
@@ -341,23 +359,19 @@ The panel always checks the version and the ID. It checks the files while `APP_D
 
 You may check your CSS against the contract using :rust[`assert_theme_conforms`]:go[`halogentest.AssertThemeConforms`]:php[`assertThemeConforms`]:
 
-::include[../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="rust/tests/theme.rs"'}
+::include[../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="tests/theme.rs"'}
 
-::include[../../go/examples/shop/docs/extending/themes/softtheme/theme_test.go#extending/themes/9]{meta='title="go/theme_test.go"'}
+::include[../../go/examples/shop/docs/extending/themes/softtheme/theme_test.go#extending/themes/9]{meta='title="theme_test.go"'}
 
-::include[../../php/examples/shop/tests/Samples/SoftThemeTest.php#extending/themes/9]{meta='title="php/tests/SoftThemeTest.php"'}
+::include[../../php/examples/shop/tests/Samples/SoftThemeTest.php#extending/themes/9]{meta='title="tests/SoftThemeTest.php"'}
 
 The test fails if your CSS sets a token that isn't in the contract. It also fails if a rule selects anything other than `:root`, `.dark` and the CSS hooks, such as a class name or an element.
 
 The test then measures the contrast of each pair of colors in [Halogen's list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json), in light and dark mode and in both densities. Text needs a contrast of 4.5 to 1. The borders of controls, focus rings and charts need 3 to 1. If you use two colors together that aren't in the list, check them yourself.
 
-The repository also runs Stylelint, which reports a fixed color that isn't the value of a token.
-
 ### Releasing the theme
 
-The :rust[crate]:go[Go module]:php[Composer package] and the npm package contain the same CSS, so release them together with the same version. The workflow of the repository does this when you push a tag such as `v0.1.0`. It stops if `ui/package.json` has another version.
-
-Publish the first npm version by hand, because npm only trusts a workflow for a package that already exists. The other steps are the same as for [a plugin](../plugins/publish-a-plugin.md#releasing-the-plugin).
+:rust[Set the version in `Cargo.toml` and run `cargo publish`.]:go[Push a tag with the version, such as `v0.1.0`. `go get` then finds it.]:php[Submit the address of your repository [to Packagist](https://packagist.org/packages/submit), then push a tag with the version, such as `v0.1.0`.] In your README, say which releases of Halogen the theme supports. To help people find it, [list it in the plugin directory](../plugins/publish-a-plugin.md#list-it-in-the-plugin-directory).
 
 ## Available methods
 

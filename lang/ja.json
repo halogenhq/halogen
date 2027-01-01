@@ -185,6 +185,8 @@
     ":name via the API": ":name（API経由）",
     ":name via the assistant": ":name（アシスタント経由）",
     ":name, :current of :total": ":name、:current / :total",
+    ":name, by :impersonator": ":name（:impersonatorが操作）",
+    ":name, by another user": ":name（別のユーザーが操作）",
     ":names weren't notified, because they can't see this": {
         "other": ":namesには、これを閲覧する権限がないため通知されませんでした"
     },
@@ -662,6 +664,7 @@
     "failed job": "失敗したジョブ",
     "Failed jobs": "失敗したジョブ",
     "failed jobs": "失敗したジョブ",
+    "Failed the second step of a login": "ログインの2段階目の認証に失敗しました",
     "Failing": "異常あり",
     "feature flag": "機能フラグ",
     "Feature flags": "機能フラグ",
@@ -872,6 +875,7 @@
     "Log out your other devices?": "ほかのデバイスからログアウトしますか？",
     "Logged in": "ログインしました",
     "Logged out": "ログアウトしました",
+    "Logged out at the time limit of their login": "セッションの制限時間に達したためログアウトしました",
     "Logged out because they weren't active": "操作がなかったためログアウトしました",
     "Logged out their other devices": "ほかのデバイスからログアウトしました",
     "Login cancelled": "ログインをキャンセルしました",
@@ -1917,6 +1921,7 @@
     "You were logged out because you weren't active for :count minutes.": {
         "other": ":count分間操作がなかったため、ログアウトしました。"
     },
+    "You were logged out because your login reached its time limit.": "セッションの制限時間に達したため、ログアウトしました。",
     "You'll be logged out everywhere, and your access tokens and passkeys stop working. This can't be undone.": "すべてのデバイスからログアウトし、アクセストークンとパスキーは使用できなくなります。この操作は元に戻せません。",
     "You'll be logged out in :count seconds.": {
         "other": ":count秒後にログアウトします。"
@@ -1940,6 +1945,7 @@
     "Your login code": "ログインコード",
     "Your login details are wrong. Check them and try again.": "ログイン情報が正しくありません。確認して、もう一度お試しください。",
     "Your login has expired. Log in again.": "ログインの有効期限が切れました。もう一度ログインしてください。",
+    "Your login is about to end": "まもなくセッションが終了します",
     "Your other devices were logged out": "ほかのデバイスからログアウトしました",
     "Your password has been reset. You can log in with it now.": "パスワードをリセットしました。新しいパスワードでログインできます。",
     "Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password.": "パスワードは正しいものの、管理画面のアクセスルールによって拒否されました。デバッグモード以外では、パスワードの誤りとして表示されます。",

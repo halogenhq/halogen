@@ -249,6 +249,8 @@
     ":name via the API": ":name mediante la API",
     ":name via the assistant": ":name mediante el asistente",
     ":name, :current of :total": ":name, :current de :total",
+    ":name, by :impersonator": ":name, por :impersonator",
+    ":name, by another user": ":name, por otro usuario",
     ":names weren't notified, because they can't see this": {
         "one": "No se notificó a :names porque no puede ver esto",
         "many": "No se notificó a :names porque no pueden ver esto",
@@ -742,6 +744,7 @@
     "failed job": "trabajo fallido",
     "Failed jobs": "Trabajos fallidos",
     "failed jobs": "trabajos fallidos",
+    "Failed the second step of a login": "No superó el segundo paso del inicio de sesión",
     "Failing": "Con errores",
     "feature flag": "feature flag",
     "Feature flags": "Feature flags",
@@ -956,6 +959,7 @@
     "Log out your other devices?": "¿Cerrar la sesión en tus otros dispositivos?",
     "Logged in": "Inició sesión",
     "Logged out": "Cerró sesión",
+    "Logged out at the time limit of their login": "Se cerró su sesión al alcanzar el límite de tiempo",
     "Logged out because they weren't active": "Se cerró su sesión por inactividad",
     "Logged out their other devices": "Cerró la sesión en sus otros dispositivos",
     "Login cancelled": "Inicio de sesión cancelado",
@@ -2039,6 +2043,7 @@
         "many": "Se cerró tu sesión tras :count de minutos de inactividad.",
         "other": "Se cerró tu sesión tras :count minutos de inactividad."
     },
+    "You were logged out because your login reached its time limit.": "Se cerró tu sesión porque alcanzó su límite de tiempo.",
     "You'll be logged out everywhere, and your access tokens and passkeys stop working. This can't be undone.": "Se cerrará tu sesión en todas partes, y tus tokens de acceso y llaves de acceso dejarán de funcionar. Esto no se puede deshacer.",
     "You'll be logged out in :count seconds.": {
         "one": "Tu sesión se cerrará en :count segundo.",
@@ -2064,6 +2069,7 @@
     "Your login code": "Tu código de inicio de sesión",
     "Your login details are wrong. Check them and try again.": "Los datos de acceso no son correctos. Revísalos e inténtalo de nuevo.",
     "Your login has expired. Log in again.": "El inicio de sesión caducó. Inicia sesión de nuevo.",
+    "Your login is about to end": "Tu sesión está a punto de terminar",
     "Your other devices were logged out": "Se cerró la sesión en tus otros dispositivos",
     "Your password has been reset. You can log in with it now.": "Se restableció tu contraseña. Ya puedes iniciar sesión con ella.",
     "Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password.": "Tu contraseña es correcta, pero la regla de acceso del panel no te deja entrar. Fuera del modo de depuración, esto se muestra como una contraseña incorrecta.",
