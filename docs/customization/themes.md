@@ -167,9 +167,17 @@ You may put a picture behind the card of the login page. The `data-halogen-auth-
 }
 ```
 
+    [data-halogen-auth-page] [data-halogen-brand-logo='light'] {
+        display: none;
+    }
+
+    [data-halogen-auth-page] [data-halogen-brand-logo='dark'] {
+        display: block;
+    }
+
 The other pages that a guest sees get the picture too, such as those for registration, for a password reset and for a login error. On a phone the card fills the screen, so the rule only applies from 40rem on.
 
-The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The text inside the card keeps its own color.
+The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The last two rules are for a panel with [a second logo for dark mode](../panels/appearance.md#setting-the-name-and-logo): they show that one in light mode too, as this picture is dark. The text inside the card keeps its own color.
 
 Put the picture beside your CSS file. One from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
 
