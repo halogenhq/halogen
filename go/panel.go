@@ -130,6 +130,8 @@ type panel struct {
 	fixed   inertia.Props
 	// csp with the broadcast server that the browser connects to.
 	served *contentSecurityPolicy
+	// served's sources with the addresses of its disks.
+	allowed func() map[string][]string
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
@@ -358,6 +360,9 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
+	if err := errors.Join(p.policyDiskProblems(app.Config().Filesystems)...); err != nil {
+		return err
+	}
 	if err := p.idleTimeoutProblem(app.Config().Session.Lifetime); err != nil {
 		return err
 	}
@@ -388,6 +393,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if p.broadcasting.connection != nil {
 		p.served.add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
 	}
+	p.allowed = p.served.withDisks(app.Config().Filesystems)
 	if p.fixed, err = p.fixedPanel(); err != nil {
 		return err
 	}

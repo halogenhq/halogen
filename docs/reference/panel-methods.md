@@ -163,6 +163,7 @@ These methods control what the browser may load and keep:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | [Other addresses](../production/security.md#allowing-another-address) | `content_security_policy` | `ContentSecurityPolicy` | `contentSecurityPolicy` | Load images, scripts or styles from another host. |
+| [Disks](../production/security.md#allowing-the-files-of-a-disk) | `content_security_policy_disk` | `ContentSecurityPolicyDisk` | `contentSecurityPolicyDisk` | Show the images, audio and video of a disk with an address of its own. |
 | [Try it first](../production/security.md#trying-a-policy-first) | `content_security_policy_report_only` | `ContentSecurityPolicyReportOnly` | `contentSecurityPolicyReportOnly` | Report what would be refused without refusing it. |
 | [Reports](../production/security.md#seeing-what-was-refused) | `content_security_policy_report_to`, `content_security_policy_report_to_panel` | `ContentSecurityPolicyReportTo`, `ContentSecurityPolicyReportToPanel` | `contentSecurityPolicyReportTo`, `contentSecurityPolicyReportToPanel` | Send reports to a service, or to your own log. |
 | [History](../production/security.md#protecting-the-browsers-history) | `without_history_encryption` | `WithoutHistoryEncryption` | `withoutHistoryEncryption` | Keep pages in the browser's history as plain text. |

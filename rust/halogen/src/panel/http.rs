@@ -203,6 +203,22 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Allows the addresses that serve the files of the disk named `disk`, as `config/filesystems`
+    /// configures it, to the panel's images, audio and video: its public URL's and, for a private
+    /// bucket, the one that signs its temporary URLs. A read-through disk allows those of both its
+    /// disks. A local disk needs no call, since the application serves its files.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).content_security_policy_disk("media")
+    /// ```
+    ///
+    /// Each call adds a disk. The panel fails to boot when the configuration has no disk of that name.
+    pub fn content_security_policy_disk(mut self, disk: impl Into<String>) -> Self {
+        let policy = ContentSecurityPolicy::clone(&self.http.content_security_policy).add_disk(disk);
+        self.http.content_security_policy = Arc::new(policy);
+        self
+    }
+
     /// Asks browsers to report each violation of the panel's Content Security Policy to `url`, such as
     /// a reporting service's endpoint, with the policy's `report-to`, which the `Reporting-Endpoints`
     /// header names, and the older `report-uri`, which the browsers without the Reporting API read.
