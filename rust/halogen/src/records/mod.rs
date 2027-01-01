@@ -1300,8 +1300,8 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     /// [`NotFound`](ResourceError::NotFound) when no action of that name runs on `target`,
     /// [`Forbidden`](ResourceError::Forbidden) when the user may not run it,
     /// [`Stale`](ResourceError::Stale) when a record isn't at its version, and
-    /// [`Failed`](ResourceError::Failed) for an action that asks for a password, opens a URL or downloads
-    /// a file, which only the panel's pages run.
+    /// [`Failed`](ResourceError::Failed) for an action that asks for a password, opens a URL, downloads
+    /// a file or requires one, which only the panel's pages run.
     pub async fn run(
         &self,
         name: &str,
@@ -1630,6 +1630,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return Err(laravel::abort_with(
                 406,
                 "This action answers with a file, which only the panel's pages download: run it there.",
+            ));
+        }
+        if action.requires_file {
+            return Err(laravel::abort_with(
+                406,
+                "This action takes a file, which only the panel's pages upload: run it there.",
             ));
         }
         let on = match run {

@@ -278,21 +278,43 @@ func (e exposed) action(name string, target runTarget) (*bind.Action, error) {
 	return nil, web.Errorf(http.StatusNotFound, "Not Found")
 }
 
-// A program can't give the password that an action asks for, nor download the file that one answers with.
-func refuseProgramRun(action *bind.Action) error {
+// A program can't give the password that an action asks for, nor download the file that one answers with, nor upload the
+// one that another requires.
+func refuseProgramRun(ctx context.Context, action *bind.Action) error {
 	if confirms := action.Schema.RequiresPasswordConfirmation; confirms != nil && *confirms {
 		return web.Errorf(http.StatusLocked, "%s", "This action asks for the user's password, which only the panel's pages take: run it there.")
 	}
 	if action.Downloads {
 		return web.Errorf(http.StatusNotAcceptable, "%s", "This action answers with a file, which only the panel's pages download: run it there.")
 	}
+	requires := slices.DeleteFunc(slices.Clone(action.Inputs), func(input bind.Input) bool { return !requiresFile(input) })
+	if len(requires) == 0 {
+		return nil
+	}
+	access, err := bind.ResolveAccess(ctx, requires)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(requires, func(input bind.Input) bool { return !access.IsHidden(input.Field.Column) }) {
+		return web.Errorf(http.StatusNotAcceptable, "%s", "This action takes a file, which only the panel's pages upload: run it there.")
+	}
 
 	return nil
 }
 
+func requiresFile(input bind.Input) bool {
+	for _, field := range bind.FieldsOf([]bind.Input{input}, "") {
+		if (holdsFiles(field) || handsFiles(field)) && slices.Contains(field.RequiredOn, schema.OperationCreate) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // ready checks the run as the pages that show the action check theirs, and answers what runs it.
 func (e exposed) ready(r *web.Request, action *bind.Action, run programRun, input jsontext.Value) (readyRun, error) {
-	if err := refuseProgramRun(action); err != nil {
+	if err := refuseProgramRun(r.Context(), action); err != nil {
 		return readyRun{}, err
 	}
 	pg, name := e.pages(), action.Schema.Name
@@ -792,7 +814,7 @@ func (o panelRun) ready(r *web.Request, input jsontext.Value, asks bool) (readyR
 			return readyRun{}, err
 		}
 	}
-	if err := refuseProgramRun(o.action); err != nil {
+	if err := refuseProgramRun(r.Context(), o.action); err != nil {
 		return readyRun{}, err
 	}
 	pages, name := &resourcePages{panel: o.panel}, o.action.Schema.Name
