@@ -197,7 +197,7 @@ If your panel has an [activity log](https://halogenhq.dev/php/docs/0.x/resources
 
 ## Languages
 
-The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and yours in your application's [language files](https://laravel.com/php/docs/0.x/localization):
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys):
 
 ```json
 {
