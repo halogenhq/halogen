@@ -987,7 +987,7 @@ It writes to `lang/es.json`, with the English text as the key and an empty trans
 
 ## Cleaning up [#halogenprune]
 
-The `halogen:prune` command deletes files and rows that aren't needed, such as old exports and uploads that were never saved:
+The `halogen:prune` command deletes files and rows that aren't needed, such as old exports, uploads that were never saved and the old rows of a plugin:
 
 :::rust
 ```sh

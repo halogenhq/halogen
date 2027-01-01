@@ -545,15 +545,16 @@ func (p *panel) expired(ctx context.Context, id string) *web.Response {
 // as long ago. It deletes the discussions' messages of the records that no
 // longer exist, the collaborative drafts left idle past their retention, and
 // the access tokens and OAuth codes that expired or were revoked more than a
-// day ago, too. A part that fails leaves the others to run, and the error
-// joins each one's. The panel runs it every hour on the application's
-// schedule, and halogen:prune at once.
+// day ago, too, and runs what OnPrune added. A part that fails leaves the
+// others to run, and the error joins each one's. The panel runs it every hour
+// on the application's schedule, and halogen:prune at once.
 func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
-	return p.engine.Prune(ctx)
+	return p.engine.Prune(ctx, func(string, int64) {})
 }
 
-func (p *panel) Prune(ctx context.Context) (int, error) {
-	deleted, err := files.Prune(ctx, p.files())
+// Prune calls deleted with the count of each part of OnPrune's.
+func (p *panel) Prune(ctx context.Context, deleted func(name string, count int64)) (int, error) {
+	count, err := files.Prune(ctx, p.files())
 	failed := []error{err}
 	disks := []string{p.filesDisk}
 	for _, resource := range p.resources {
@@ -588,14 +589,14 @@ func (p *panel) Prune(ctx context.Context) (int, error) {
 		for i, storage := range storages {
 			for _, directory := range directories[i] {
 				pruned, err := files.PruneOlder(ctx, storage, directory, p.retention())
-				deleted += pruned
+				count += pruned
 				failed = append(failed, err)
 			}
 		}
 	}
-	failed = append(failed, p.pruneDiscussions(ctx), p.pruneDrafts(ctx), p.pruneCredentials(ctx), p.pruneConversations(ctx), p.pruneActivity(ctx))
+	failed = append(failed, p.pruneDiscussions(ctx), p.pruneDrafts(ctx), p.pruneCredentials(ctx), p.pruneConversations(ctx), p.pruneActivity(ctx), p.pruneExtensions(ctx, deleted))
 
-	return deleted, errors.Join(failed...)
+	return count, errors.Join(failed...)
 }
 
 // Panels may share the disk, so each reads only its own directories.
@@ -641,7 +642,7 @@ func importsIn(ctx context.Context, storage files.Storage, directories []string)
 func (p *panel) schedulePrune(app *laravel.Registrar) {
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Call("halogen:"+p.id+":prune", func(ctx context.Context) error {
-			_, err := p.Prune(ctx)
+			_, err := p.Prune(ctx, func(string, int64) {})
 			return err
 		}).Hourly().OnOneRunner().WithoutOverlappingFor(6 * time.Hour)
 	})

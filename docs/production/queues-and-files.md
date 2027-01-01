@@ -225,6 +225,8 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Discussions | When their record doesn't exist any more. |
 :::
 
+A [plugin may add its own rows](../plugins/build-a-plugin.md#deleting-old-rows), which your application may do too. For a table of yours, call :rust[`on_prune`]:go[`OnPrune`]:php[`onPrune`] on the panel.
+
 Everything else stays until you delete it. [Personal Data](personal-data.md) lists what your panel holds about people and how to remove it.
 
 You may also run the command yourself, which cleans up every panel.:go[ To clean up one panel from your own code, call its `Prune` method.]
