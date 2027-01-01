@@ -8,7 +8,7 @@ use halogen::action::DeleteAction;
 use halogen::testing::assert_plugin_conforms;
 use halogen::testing::prelude::*;
 use halogen::{AbilitySubject, AnyPanel, Cluster, HasTenants, Panel, Plugin, Tenant, any_user, i18n::Label};
-use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, MediaRecord, ModelRef};
+use halogen_media_library::spatie_medialibrary::{Config, Media, MediaLibrary, MediaRecord, ModelRef};
 use halogen_media_library::{
     CheckUser, DownloadMedia, EditMedia, EditMediaInput, MediaLibraryPlugin, MediaResource, RegenerateConversions,
     RegenerateMedia,
@@ -391,7 +391,7 @@ async fn a_panel_with_tenants_boots_the_media_page_once_the_host_lets_it_cross_t
     let panel = Panel::new(any_user::<User>).tenant::<Team>();
     let panel: &AnyPanel<User> = &panel;
     let boot = |plugin: MediaLibraryPlugin| async move {
-        <MediaLibraryPlugin as Plugin<User>>::boot(&plugin, panel, &()).await
+        <MediaLibraryPlugin as Plugin<User>>::boot(&plugin, panel, &Config::default()).await
     };
 
     let error = boot(MediaLibraryPlugin::default())

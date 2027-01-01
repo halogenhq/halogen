@@ -15,7 +15,7 @@ use stdClass;
  *
  * @extends Action<Endpoint>
  */
-final class SendTest extends Action
+final class SendPing extends Action
 {
     public function ability(): string
     {

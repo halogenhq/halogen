@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Go, a relation manager lists the records of a resource that is in a cluster. The panel didn't start.
+time: 2027-01-02T09:00:00+07:00

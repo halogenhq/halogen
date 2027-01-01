@@ -73,7 +73,7 @@ final class WebhookSeeder extends Seeder
     /** @param non-empty-list<int> $tries The seconds after the post came out that each try came, all with the same answer. */
     private function deliver(Endpoint $endpoint, string $id, Post $post, DeliveryStatus $status, int $code, string $answer, array $tries): Delivery
     {
-        $sent = $post->published_at ?? $post->created_at;
+        $sent = $post->published_at ?? now();
         DB::table('halogen_webhook_deliveries')->insert([
             'id' => $id,
             'endpoint_id' => $endpoint->id,

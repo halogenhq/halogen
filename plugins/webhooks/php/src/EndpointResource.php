@@ -131,7 +131,7 @@ final class EndpointResource extends Resource implements HasNavigationBadge
 
     public function viewHeaderActions(Columns $webhook): array
     {
-        return [SendTest::class, ShowSecret::class, ChangeSecret::class, EditAction::make(), DeleteAction::make()];
+        return [SendPing::class, ShowSecret::class, ChangeSecret::class, EditAction::make(), DeleteAction::make()];
     }
 
     public function relationManagers(): array

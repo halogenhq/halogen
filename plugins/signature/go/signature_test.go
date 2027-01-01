@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/schema"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/ai"
@@ -284,9 +285,9 @@ func TestALinkToThePictureIsSignedAndExpires(t *testing.T) {
 	stranger := client.Client.NewBrowser()
 	stranger.Get(link).AssertOK()
 	bare, _, _ := strings.Cut(link, "?")
-	stranger.Get(bare).AssertForbidden()
+	stranger.Get(bare).AssertNotFound()
 	client.Travel(31 * time.Minute)
-	stranger.Get(link).AssertForbidden()
+	stranger.Get(link).AssertNotFound()
 
 	// The link differs from the one that the form was opened with, and nothing else does.
 	writer(editor).WithHeader("If-Match", version).PatchJSON(pathOf(d), map[string]any{"title": "Hanoi evening", "receipt": held}).AssertFound()
@@ -344,7 +345,7 @@ func TestAProgramReadsASignatureAndNeverSignsOrClearsOne(t *testing.T) {
 
 func TestARecordSignsWhateverItsKeyIs(t *testing.T) {
 	t.Run("a UUID, in the trash and out of it", func(t *testing.T) {
-		client := newApp(t, panel(), uuids)
+		client := keyedApp(t, (*schema.Blueprint).UUIDMorphs)
 		p := signs[parcel](t, client, "parcels")
 		key := p.ID.String()
 		halogentest.CallAction(writer(browser(client, &ada)), "/admin/parcels/"+key, "delete", nil)
@@ -355,7 +356,7 @@ func TestARecordSignsWhateverItsKeyIs(t *testing.T) {
 		forget(t, client, &p)
 	})
 	t.Run("a ULID", func(t *testing.T) {
-		client := newApp(t, panel(), ulids)
+		client := keyedApp(t, (*schema.Blueprint).ULIDMorphs)
 		c := signs[crate](t, client, "crates")
 		forget(t, client, &c)
 	})
@@ -396,7 +397,7 @@ func forget[M any](t *testing.T, client *laraveltest.Client, record *M) {
 }
 
 func TestTheFieldSpeaksThePanelsLanguage(t *testing.T) {
-	client := newApp(t, panel().Locale("vi"), integers)
+	client := newApp(t, panel().Locale("vi"))
 	page := halogentest.ReadFormPage(t, browser(client, &ada).Get("/admin/deliveries/create").AssertOK())
 	props, _ := page.Field("receipt")["props"].(map[string]any)
 	if props["locale"] != "vi" || props["timeZone"] != "Asia/Ho_Chi_Minh" {

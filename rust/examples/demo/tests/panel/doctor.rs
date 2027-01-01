@@ -14,6 +14,7 @@ use app::models::{Tag, User};
 use halogen::Plugin;
 use halogen_backup::Backup;
 use halogen_barcodes::Barcodes;
+use halogen_documents::Documents;
 use halogen_email_texts::EmailTexts;
 use halogen_headline_notice::HeadlineNotice;
 use halogen_health::Health;
@@ -120,6 +121,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "id": "permissions",
                 "name": "Permissions",
                 "version": <Permissions<TeamRole> as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [],
+                "configSection": "none",
+            },
+            {
+                "id": "documents",
+                "name": "Documents",
+                "version": <Documents as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [],
                 "configSection": "none",

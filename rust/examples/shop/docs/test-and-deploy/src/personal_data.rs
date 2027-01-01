@@ -23,8 +23,6 @@ pub mod set_periods {
 }
 
 pub mod erase {
-    use laravel::prelude::*;
-
     use crate::models::User;
 
     //#region production/personal-data/forget-user

@@ -67,6 +67,7 @@ abstract class TestCase extends Testbench
             }
         });
         $config = $app->make('config');
+        $config->set('auth.providers.users.model', Member::class);
         $config->set('queue.default', 'sync');
         $config->set('database.connections.testing.foreign_key_constraints', true);
         $config->set('webhook-client.configs', [[

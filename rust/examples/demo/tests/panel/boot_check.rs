@@ -489,7 +489,7 @@ fn a_problem_names_the_line_that_a_developer_changes() {
     let report = placed_report(
         &Panel::<User>::new(any_user)
             .renderer::<React>()
-            .navigation_items([NavigationItem::resource::<UploadsResource>()])
+            .navigation_item(NavigationItem::resource::<UploadsResource>())
             .resource::<CategoryTreeResource>()
             .resource::<PaidPostResource>()
             .resource::<TitledMeetupResource>(),

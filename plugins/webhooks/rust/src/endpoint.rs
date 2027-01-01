@@ -224,7 +224,7 @@ impl<U: WebhooksUser> halogen::ResourceHooks for EndpointResource<U> {
 
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add::<SendTest<U>>()
+            .add::<SendPing<U>>()
             .add::<ShowSecret<U>>()
             .add::<ChangeSecret<U>>()
             .add::<EditAction>()
@@ -385,9 +385,9 @@ impl<U: WebhooksUser> Action for ChangeSecret<U> {
 
 /// Sends a `ping` to the webhook, on or off.
 #[derive(Action)]
-pub struct SendTest<U>(PhantomData<fn() -> U>);
+pub struct SendPing<U>(PhantomData<fn() -> U>);
 
-impl<U: WebhooksUser> Action for SendTest<U> {
+impl<U: WebhooksUser> Action for SendPing<U> {
     type Model = Endpoint;
     type User = U;
     type Input = ();

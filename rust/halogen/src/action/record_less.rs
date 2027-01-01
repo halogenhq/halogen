@@ -211,6 +211,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             schema,
             source: Cow::Borrowed(source),
             words: definition.words(),
+            answers: definition.answers(),
             visible: definition.visible,
             disabled: definition.disabled,
             authorization: definition.authorization,
@@ -222,7 +223,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ability: None,
             destructive: definition.destructive,
             without_database_transactions: definition.without_database_transactions,
-            answers: definition.answers(),
             run: definition.run,
         }
     }

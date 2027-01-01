@@ -24,8 +24,8 @@ use Halogen\Webhooks\ProcessAgain;
 use Halogen\Webhooks\ReceivedCallResource;
 use Halogen\Webhooks\SendAgain;
 use Halogen\Webhooks\Sender;
+use Halogen\Webhooks\SendPing;
 use Halogen\Webhooks\SendSelectedAgain;
-use Halogen\Webhooks\SendTest;
 use Halogen\Webhooks\ShowSecret;
 use Halogen\Webhooks\WebhookDisabled;
 use Halogen\Webhooks\Webhooks;
@@ -214,7 +214,7 @@ final class WebhooksTest extends TestCase
         $this->deliveries()->callAction(SendAgain::class, $again)->assertNotified(Status::Danger, "It wasn't queued. The log has the error.");
         $this->assertSame(DeliveryStatus::Delivered, $again->refresh()->status);
         $this->assertNotNull($again->finished_at);
-        $this->webhooks()->callAction(SendTest::class, $webhook)->assertNotified(Status::Danger, "The test wasn't queued. The log has the error.");
+        $this->webhooks()->callAction(SendPing::class, $webhook)->assertNotified(Status::Danger, "The test wasn't queued. The log has the error.");
 
         $test = Delivery::query()->where('event', 'ping')->sole();
         $this->assertSame([DeliveryStatus::Failed, 0], [$test->status, $test->attempts]);
@@ -299,7 +299,8 @@ final class WebhooksTest extends TestCase
         $webhook = Endpoint::query()->sole();
         $this->assertSame([['post.published'], 40, null], [$webhook->events, strlen($webhook->secret), $webhook->tenant]);
         $this->actingAs(Member::who(sees: true, manages: false));
-        $this->webhooks()->store($fields)->assertForbidden();
+        $this->webhooks()->store($fields)->assertNotified(Status::Danger);
+        $this->assertDatabaseCount('halogen_webhook_endpoints', 1);
     }
 
     public function test_the_secret_shows_to_who_confirms_their_password_alone(): void
@@ -326,7 +327,7 @@ final class WebhooksTest extends TestCase
         Http::fake(['*' => Http::response('', 404)]);
         $webhook = $this->webhook(isActive: false);
 
-        $this->webhooks()->callAction(SendTest::class, $webhook)->assertNotified(Status::Success, 'The test is on its way. Its answer shows below.');
+        $this->webhooks()->callAction(SendPing::class, $webhook)->assertNotified(Status::Success, 'The test is on its way. Its answer shows below.');
 
         $delivery = Delivery::query()->sole();
         $this->assertSame(['ping', 404, 0], [$delivery->event, $delivery->response_status, $webhook->refresh()->failures]);

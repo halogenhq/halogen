@@ -13,7 +13,6 @@ import (
 	spatie "github.com/spatie/laravel-medialibrary-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -102,7 +101,6 @@ func gallery(t *testing.T) (*laraveltest.Client, *webtest.Client) {
 			ContentLocale("en", "English").
 			ContentLocale("vi", "Vietnamese").
 			Resources(albums())
-		options.Migrations = append(options.Migrations, db.Migration{Name: "2027_01_01_000001_create_albums_table", Run: createAlbums})
 	}))
 
 	return client, browser(client, &ada)

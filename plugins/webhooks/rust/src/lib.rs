@@ -39,6 +39,7 @@ use serde::{Deserialize, Serialize};
 pub use spatie_laravel_webhook_client;
 pub use spatie_laravel_webhook_server;
 
+use self::calls::CallsPlacement;
 pub use self::calls::{
     ProcessAgain, ProcessSelectedAgain, ReceivedCall, ReceivedCallResource, ReceivedCallStatus, ReceivedCalls, Sender,
 };
@@ -46,7 +47,7 @@ pub use self::delivery::{
     DeliveriesRelationManager, Delivery, DeliveryAttempt, DeliveryResource, DeliveryStatus, SendAgain,
     SendSelectedAgain,
 };
-pub use self::endpoint::{ChangeSecret, Endpoint, EndpointResource, EndpointStatus, SendTest, ShowSecret};
+pub use self::endpoint::{ChangeSecret, Endpoint, EndpointResource, EndpointStatus, SendPing, ShowSecret};
 use self::event::{DeclaredEvent, PING};
 pub use self::event::{SendEvent, WebhookEvent};
 pub use self::job::CallWebhook;
@@ -247,7 +248,10 @@ impl<U: WebhooksUser, P: PanelId> Plugin<U, P> for Webhooks {
         if self.senders.is_empty() {
             panel
         } else {
-            panel.configured_resource(ReceivedCallResource::<U>::with_configuration(self.placement.clone()))
+            panel.configured_resource(ReceivedCallResource::<U>::with_configuration(CallsPlacement {
+                placement: self.placement.clone(),
+                is_searchable: self.senders.iter().any(Sender::is_searchable),
+            }))
         }
     }
 

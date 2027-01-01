@@ -1124,7 +1124,8 @@ func (r *resource) bootProblems() []error {
 		}
 		r.resolved.columnRules[field.Column] = append(r.resolved.columnRules[field.Column], extra.rules)
 	}
-	if !names.IsKebab(r.labels.Slug) {
+	// A relation manager's is its related resource's, whose cluster's path it holds already.
+	if !r.managed && !names.IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, names.Kebab(r.labels.Slug)))
 	}
 	if r.in != nil {

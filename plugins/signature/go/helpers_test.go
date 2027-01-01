@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -24,8 +25,6 @@ import (
 	"go.laravel.com/str"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
-
-	"github.com/google/uuid"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -234,23 +233,14 @@ func panel() *halogen.Panel[user] {
 		Resources(deliveries(), parcels(), crates())
 }
 
-// keys is how the table of the signatures keeps its records' keys.
-type keys struct {
-	kind   string
-	morphs func(table *schema.Blueprint, name string)
-}
+// morphs is how the table of the signatures keeps its records' keys.
+type morphs func(table *schema.Blueprint, name string)
 
-var (
-	integers = keys{"integer", (*schema.Blueprint).Morphs}
-	uuids    = keys{"uuid", (*schema.Blueprint).UUIDMorphs}
-	ulids    = keys{"ulid", (*schema.Blueprint).ULIDMorphs}
-)
-
-// signatures makes the README's table, for records whose keys are keys.
-func signatures(ctx context.Context, keys keys) error {
+// signatures makes the README's table.
+func signatures(ctx context.Context, morphs morphs) error {
 	return schema.Create(ctx, "halogen_signatures", func(table *schema.Blueprint) {
 		table.ID()
-		keys.morphs(table, "record")
+		morphs(table, "record")
 		table.String("name")
 		table.String("signer")
 		table.String("method")
@@ -263,30 +253,28 @@ func signatures(ctx context.Context, keys keys) error {
 	})
 }
 
-func createTables(keys keys) func(ctx context.Context) error {
-	return func(ctx context.Context) error {
-		return cmp.Or(
-			schema.Create(ctx, "users", func(table *schema.Blueprint) {
-				table.ID()
-				table.String("name")
-			}),
-			schema.Create(ctx, "deliveries", func(table *schema.Blueprint) {
-				table.ID()
-				table.String("title")
-			}),
-			schema.Create(ctx, "parcels", func(table *schema.Blueprint) {
-				table.UUID("id").Primary()
-				table.String("title")
-				table.Timestamp("deleted_at").Nullable()
-			}),
-			schema.Create(ctx, "crates", func(table *schema.Blueprint) {
-				table.ULID("id").Primary()
-				table.String("title")
-			}),
-			signatures(ctx, keys),
-			createHalogenTables(ctx),
-		)
-	}
+func createTables(ctx context.Context) error {
+	return cmp.Or(
+		schema.Create(ctx, "users", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("name")
+		}),
+		schema.Create(ctx, "deliveries", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("title")
+		}),
+		schema.Create(ctx, "parcels", func(table *schema.Blueprint) {
+			table.UUID("id").Primary()
+			table.String("title")
+			table.Timestamp("deleted_at").Nullable()
+		}),
+		schema.Create(ctx, "crates", func(table *schema.Blueprint) {
+			table.ULID("id").Primary()
+			table.String("title")
+		}),
+		signatures(ctx, (*schema.Blueprint).Morphs),
+		createHalogenTables(ctx),
+	)
 }
 
 func createHalogenTables(ctx context.Context) error {
@@ -323,12 +311,12 @@ func createHalogenTables(ctx context.Context) error {
 
 var database = laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")})
 
-func newApp(t *testing.T, panel *halogen.Panel[user], keys keys, with ...laraveltest.Option) *laraveltest.Client {
+func newApp(t *testing.T, panel *halogen.Panel[user], with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Packages:   []laravel.Package{panel},
-		Migrations: []db.Migration{{Name: "2027_01_01_000001_create_tables_of_" + keys.kind + "_keys", Run: createTables(keys)}},
+		Migrations: []db.Migration{{Name: "2027_01_01_000001_create_tables", Run: createTables}},
 	}, append([]laraveltest.Option{database, laraveltest.RefreshDatabase, laraveltest.FakeDisk("local")}, with...)...)
 	for _, member := range []user{ada, bao, dan} {
 		if err := model.Create(client.Context(), &member); err != nil {
@@ -339,10 +327,22 @@ func newApp(t *testing.T, panel *halogen.Panel[user], keys keys, with ...laravel
 	return client
 }
 
+// keyedApp keeps another kind of key in the table of the signatures. A test
+// program migrates a server's database once, so the test swaps the table.
+func keyedApp(t *testing.T, morphs morphs) *laraveltest.Client {
+	t.Helper()
+	client := newApp(t, panel())
+	if err := cmp.Or(schema.Drop(client.Context(), "halogen_signatures"), signatures(client.Context(), morphs)); err != nil {
+		t.Fatal(err)
+	}
+
+	return client
+}
+
 func deliveriesApp(t *testing.T) *laraveltest.Client {
 	t.Helper()
 
-	return newApp(t, panel(), integers)
+	return newApp(t, panel())
 }
 
 // browser returns a browser of its own that sends its requests as u, once a
