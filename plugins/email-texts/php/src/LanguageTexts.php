@@ -92,7 +92,7 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
 
     public function version(Model $text): string
     {
-        return $text->own?->version() ?? '0';
+        return $text->version;
     }
 
     public function update(string $key, Model $text, ?string $version): LanguageText
@@ -150,6 +150,7 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
             },
             'updated_at' => $own?->updatedAt,
             'email' => $this->email,
+            'version' => $own?->version() ?? '0',
             'notice' => $faults?->notice(),
             'default_subject' => MergeTags::fill($default->subject, $shown),
             'default_body' => RichContentRenderer::make()->mergeTagsUsing($shown)->toHtml($default->body)->toHtml(),
