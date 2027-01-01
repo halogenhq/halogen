@@ -206,8 +206,10 @@ async fn a_prune_runs_the_part_of_a_plugin_and_the_rest_when_one_fails(app: Appl
     app.command("halogen:prune")
         .await
         .assert_failed()
-        .assert_error_output_contains("The webhook deliveries couldn't be deleted, as the error log reports.")
-        .assert_error_output_contains("Deleted 3 webhook deliveries.");
+        .assert_error_output_contains(
+            "The webhook deliveries of the panel at `/admin` couldn't be deleted, as the error log reports.",
+        )
+        .assert_error_output_contains("Deleted 3 webhook deliveries of the panel at `/write`.");
 }
 
 #[laravel::test]
