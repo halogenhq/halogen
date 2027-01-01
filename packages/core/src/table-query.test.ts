@@ -9,6 +9,7 @@ import {
     sameSearches,
     searchParams,
     withoutNamespace,
+    withoutPlace,
 } from './table-query';
 
 const table = { columns: [], filters: [], recordActions: [] } as unknown as Table;
@@ -54,6 +55,18 @@ describe('table query', () => {
             search: 'rust',
             sort: '-title',
             'filter[status]': 'draft',
+        });
+    });
+
+    it("keeps a planner's view and date, which another layout leaves behind", () => {
+        const planned: TableQuery = { ...query, layout: 'planner', planner: 'week', date: '2027-01-04' };
+        expect(listParams(table, planned, undefined, {}, {})).toEqual({
+            layout: 'planner',
+            planner: 'week',
+            date: '2027-01-04',
+        });
+        expect(listParams(table, planned, undefined, {}, { ...withoutPlace(planned), layout: 'calendar' })).toEqual({
+            layout: 'calendar',
         });
     });
 
