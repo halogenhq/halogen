@@ -12,7 +12,7 @@ use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput, Toggle};
 use halogen::store::AccessTokenStore;
 use halogen::table::{Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, Input, Panel, any_user};
+use halogen::{Action, ActionDefinition, ActionResult, Input, Panel, PolicyAbility, ability, any_user};
 use halogen_react::React;
 use halogen_signature::{Signature, SignatureValue, Signatures};
 use laravel::Application;
@@ -284,7 +284,7 @@ fn receipt() -> Signature<Delivery> {
     Signature::new("receipt")
         .label("Received by")
         .statement(STATEMENT)
-        .clearable_for(DeliveryPolicy::clear_signature)
+        .clearable_for(ability!(DeliveryPolicy::clear_signature))
 }
 
 /// Signs a delivery, in a transaction that a late one rolls back, once it wrote the delivery's title.
@@ -462,6 +462,20 @@ fn application(panel: Panel<Member>, signatures: db::Migrations) -> Application 
 
 fn create() -> Application {
     application(panel(signatures()), integer_signatures())
+}
+
+/// Answers as a roles plugin does: Dan's role holds the ability to clear, which the policy refuses, and nobody
+/// else's does.
+async fn grants_dan_the_clear(member: &Member, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
+    let clears = PolicyAbility::of_record("DeliveryPolicy", "clear_signature");
+    Ok((ability == clears).then(|| *member == DAN))
+}
+
+fn create_with_roles() -> Application {
+    application(
+        panel(signatures()).authorize_with(grants_dan_the_clear),
+        integer_signatures(),
+    )
 }
 
 fn create_with_uuids() -> Application {

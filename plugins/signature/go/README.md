@@ -96,10 +96,12 @@ A signature's `Statement` and `Label` are texts of your application, so its lang
 Nobody changes a saved signature. Whoever the ability allows clears it, and may sign again in the same save:
 
 ```go
-func ClearSignature(*models.Delivery) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin) }
-}
+var ClearSignature = ability.NewRecord("DeliveryPolicy", "clear_signature", func(_ context.Context, user *models.User, _ *models.Delivery) error {
+	return auth.Allow(user.IsAdmin)
+})
 ```
+
+If you give abilities to roles with [Halogen Permissions](https://halogenhq.dev/plugins/permissions), this one is listed with your policy's others, under the name that `ability.NewRecord` gives it. The role and the policy both have to allow the user.
 
 To keep a signed record as it is, add a column such as `delivered_at`, set it when somebody signs, and refuse the edit in your policy's `update`.
 

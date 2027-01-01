@@ -7,7 +7,6 @@ use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::model::{BelongsTo, create, model};
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -114,7 +113,7 @@ impl halogen::ResourceHooks for ReportResource {
 fn with_discussions() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<DiscussionResource>()

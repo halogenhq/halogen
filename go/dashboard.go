@@ -80,12 +80,11 @@ type dashboard struct {
 	boundActions []bind.ActionItem
 }
 
-// NewDashboard returns the dashboard at slug, "" for the panel's home, of
-// two columns from the md container size.
+// NewDashboard returns the dashboard at slug, "" for the panel's home.
 func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] {
 	engine := &dashboard{
 		site: callsite.Here(),
-		user: reflect.TypeFor[U](), slug: slug, columns: grid.Columns(2),
+		user: reflect.TypeFor[U](), slug: slug,
 		filtersType: reflect.TypeFor[F](), newFilters: func() any { return new(F) },
 	}
 
@@ -624,7 +623,7 @@ func (d *dashboard) filtersFor(ctx context.Context, values map[string]jsontext.V
 	}
 	shown := maps.Clone(values)
 	access.Hide(shown)
-	labels, err := formLabels(ctx, d.form.Inputs, schema.OperationCreate, shown)
+	labels, err := formLabels(ctx, d.form.Inputs, schema.OperationCreate, access, shown)
 
 	return form, labels, err
 }

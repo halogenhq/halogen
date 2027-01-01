@@ -14,10 +14,12 @@ use serde_json::{Map, Value};
 use super::related_values::{RelatedFiles, RelatedValue, RelatedWrite, Taken};
 use super::writer::Writer;
 use super::writes::EditForm;
+use crate::PolicyAbility;
 use crate::events::FieldChange;
 use crate::form::input::{FormInput, FormValue};
 use crate::form::spec::FormSpec;
-use crate::form::{Check, FileRules, ItemKeys, Offer, Read, Save};
+use crate::form::{Check, FileRules, ItemKeys, Offer, Read, RelatedAbility, Save};
+use crate::panel::Decider;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::CheckboxListOptions;
 use crate::table::option_text;
@@ -54,6 +56,14 @@ where
 {
     fn name(&self) -> &'static str {
         self.name
+    }
+
+    fn abilities(&self) -> Vec<(PolicyAbility, Decider)> {
+        self.value
+            .abilities()
+            .into_iter()
+            .filter_map(RelatedAbility::named)
+            .collect()
     }
 
     fn problems(&self) -> Vec<String> {

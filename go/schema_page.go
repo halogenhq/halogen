@@ -646,7 +646,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	} else {
 		record = startingValues(pg.inputs, operation, access, defaults)
 	}
-	labels, err := formLabels(r, pg.inputs, operation, record)
+	labels, err := formLabels(r, pg.inputs, operation, access, record)
 	if err != nil {
 		return web.Fail(err)
 	}

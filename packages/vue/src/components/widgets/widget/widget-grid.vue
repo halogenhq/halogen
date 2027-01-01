@@ -1,15 +1,7 @@
-<script lang="ts">
-import type { ResponsiveCount } from '@halogenhq/core';
-
-// A page's header or footer widgets carry no columns of their own: as many of two as keep 14rem each, as the
-// dashboard's are unless it sets them.
-const PAGE_COLUMNS: ResponsiveCount = { default: 1, md: 2 };
-</script>
-
 <script setup lang="ts">
-import type { Widget } from '@halogenhq/core';
+import type { ResponsiveCount, Widget } from '@halogenhq/core';
 import type { ChartSize } from '@halogenhq/core/chart';
-import { fillingSpans, gridColumns, gridItem, HIDDEN_BELOW } from '@halogenhq/core/grid';
+import { gridItem, HIDDEN_BELOW, widgetPlaces } from '@halogenhq/core/grid';
 import { computed } from 'vue';
 import WidgetCard from './widget-card.vue';
 import { GridLayout } from '@/components/fields/grid';
@@ -18,27 +10,25 @@ import { cn } from '@/lib/cn';
 // Each widget's data is a prop of the page that loads right after it, in a group of its own, or once the widget scrolls
 // into view for a chart, unless the widget is eager. A widget that a narrow grid leaves out never scrolls into view
 // there, so its chart's data doesn't load.
-const { widgets, columns = PAGE_COLUMNS } = defineProps<{
+const { widgets, columns } = defineProps<{
     widgets: Widget[];
     columns?: ResponsiveCount;
     chartSize: ChartSize;
 }>();
 
-const tracks = computed(() => gridColumns(columns));
-const items = computed(() => {
-    // A widget that a row would hold alone takes the row, rather than leave half of it empty.
-    const spans = fillingSpans(tracks.value, widgets, 1);
-    return widgets.map((widget, index) => ({
+const places = computed(() => widgetPlaces(columns, widgets));
+const items = computed(() =>
+    widgets.map((widget, index) => ({
         widget,
-        span: gridItem(tracks.value, { ...widget, columnSpan: spans[index] }, 1),
-    }));
-});
+        span: gridItem(places.value.columns, { ...widget, columnSpan: places.value.spans[index] }, 1),
+    })),
+);
 </script>
 
 <template>
     <!-- Widgets that draw nothing, as an overview without figures does, leave no gap where they stand. -->
     <div class="not-has-[section:not(:empty)]:hidden">
-        <GridLayout :columns="tracks" class="gap-4">
+        <GridLayout :columns="places.columns" class="gap-4">
             <div
                 v-for="{ widget, span } in items"
                 :key="widget.name"

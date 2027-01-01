@@ -90,6 +90,33 @@ export function runItems({ mount }: ItemsOptions): void {
                 await form.audit();
             });
 
+            it('names the choices that an added item starts with, and one added to a list of its own', async () => {
+                const select = { component: 'Select', required: false, searchResults: true };
+                const stops = {
+                    component: 'Repeater',
+                    name: 'stops',
+                    label: 'Stops',
+                    default: [],
+                    columns: {},
+                    children: [{ ...select, name: 'zone', label: 'Zone', default: 'hue' }],
+                };
+                const children = [
+                    { ...text, name: 'name', label: 'Name', default: 'Day one' },
+                    { ...select, name: 'city', label: 'City', default: 'han' },
+                    stops,
+                ];
+                const optionLabels = {
+                    'title.city': [{ value: 'han', label: 'Hanoi' }],
+                    'title.stops.zone': [{ value: 'hue', label: 'Hue' }],
+                };
+                await form.field({ ...repeater, children }, [], { props: { page: { optionLabels } } });
+                await push('Add to Members');
+                expect(await chosenIn('Day one', 'City')).toBe('Hanoi');
+                await push('Add to Stops');
+                expect((await get<HTMLInputElement>('combobox', 'Zone')).value).toBe('Hue');
+                await form.audit();
+            });
+
             it('writes each item through its own fields, whose conditions are the item’s', async () => {
                 await show();
                 expect((await item('Ada')).getByLabelText('Email')).toBeTruthy();

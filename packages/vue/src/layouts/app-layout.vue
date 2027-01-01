@@ -67,6 +67,7 @@ const {
     headerFilters,
     maxContentWidth,
     formWidth,
+    isWide,
 } = defineProps<{
     title: string;
     heading?: string;
@@ -77,6 +78,7 @@ const {
     headerFilters?: VNode;
     maxContentWidth?: Width | null;
     formWidth?: Width;
+    isWide?: boolean;
 }>();
 
 const page = usePage<{ subNavigation?: SubNavigationItem[] }>();
@@ -214,7 +216,7 @@ const widths = computed(() => {
                             cn(
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 hasActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                                pageWidth(width, formWidth),
+                                pageWidth(width, formWidth, isWide),
                                 slowVisit && 'relative',
                             )
                         "

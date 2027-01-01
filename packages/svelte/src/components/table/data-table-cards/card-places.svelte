@@ -106,7 +106,7 @@
             </div>
         {/if}{#if places.badge || facts.length > 0}
             <dl
-                class="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6"
+                class="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:flex-wrap [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6"
             >
                 <!-- First, so that the badges of a list's cards line up. -->
                 {#if places.badge}

@@ -13,6 +13,7 @@ use super::children::field_of;
 use super::model::ModelFacts;
 use super::writer::Writer;
 use super::writes::{EditForm, record_object};
+use crate::PolicyAbility;
 use crate::action::Replica;
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
@@ -20,6 +21,7 @@ use crate::form::item_passwords::leave_item_passwords_out;
 use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
 use crate::form::{FieldAccess, FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
+use crate::panel::Decider;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::CheckboxListOptions;
 
@@ -116,6 +118,11 @@ pub(crate) trait RelatedValue: Send + Sync {
     ) -> BoxFuture<'a, Option<CheckboxListOptions>> {
         let _ = (record, user);
         Box::pin(async { Ok(None) })
+    }
+
+    /// The abilities over the record that the value asks and that have a name, with what decides each. None by default.
+    fn abilities(&self) -> Vec<(PolicyAbility, Decider)> {
+        Vec::new()
     }
 
     /// What the value can't work with, which the boot reports. None by default.

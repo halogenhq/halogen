@@ -30,9 +30,11 @@ const FORM_PAGE_WIDTHS: Record<Width, string> = {
     full: 'max-w-none',
 };
 
-// A page's content, within the width that the host sets and, where a form is all that it shows, the form's.
+// A page's content, within the width that the host sets and, where a form is all that it shows, the form's. A dashboard
+// and a list, which hold no long lines to read, go on to 96rem unless the host sets one.
 /** @internal */
-export function pageWidth(set: Width | null | undefined, form: Width | undefined): string {
+export function pageWidth(set: Width | null | undefined, form: Width | undefined, isWide = false): string {
+    if (isWide && !set) return 'max-w-(--breakpoint-2xl)';
     const widths = Object.keys(MAX_WIDTHS);
     if (form && widths.indexOf(form) < widths.indexOf(set ?? '7xl')) return FORM_PAGE_WIDTHS[form];
     return MAX_WIDTHS[set ?? '7xl'];

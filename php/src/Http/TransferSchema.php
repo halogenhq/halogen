@@ -37,6 +37,7 @@ final readonly class TransferSchema
             self::ids($exporter->formats),
             formatLabels: $labels === [] ? Absent::Property : new Map($labels),
             options: $this->actions->options($resource, $exporter->options),
+            optionLabels: $this->actions->optionLabels($resource, $exporter->options),
         );
     }
 
@@ -54,6 +55,7 @@ final readonly class TransferSchema
             headerOffset: $importer->headerOffset ?: Absent::Property,
             csvEncoding: $importer->csvEncoding ?? Absent::Property,
             options: $this->actions->options($resource, $importer->options),
+            optionLabels: $this->actions->optionLabels($resource, $importer->options),
         );
     }
 

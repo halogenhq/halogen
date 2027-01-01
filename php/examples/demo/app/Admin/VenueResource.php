@@ -177,7 +177,7 @@ final class VenueResource extends Resource
                     TextEntry::make($meetup->price)->label(__('Entry'))->money('VND')->placeholder(__('Free')),
                 ])
                 ->columnSpanFull(),
-        ])->columns(2);
+        ]);
     }
 
     public function table(Columns $venue): Table
@@ -200,7 +200,7 @@ final class VenueResource extends Resource
                 TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable()->summarize(Sum::make()),
             ])->from(ContainerSize::Xs),
             Panel::make([self::place($venue)->column('place')])->collapsed(),
-        ])->contentGrid(['default' => 1, '3xl' => 2, '5xl' => 3])->clientSide();
+        ])->contentGrid(['default' => 1, 'xl' => 2, '4xl' => 3, '7xl' => 4])->clientSide();
     }
 
     /** @param Columns<Venue> $venue */

@@ -1,5 +1,5 @@
 use halogen_webhooks::spatie_laravel_webhook_client;
-use laravel::foundation::ApplicationBuilder;
+use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::{Application, inertia, model};
 
 use crate::admin;
@@ -8,6 +8,13 @@ use crate::models::User;
 use crate::{routes, write};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
+
+/// What the application registers beside its panels, for a test that builds the panels its own way.
+pub fn providers() -> Providers {
+    let mut providers = Providers::default();
+    providers.add(spatie_laravel_webhook_client::service_provider());
+    providers
+}
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
@@ -29,10 +36,10 @@ pub fn configure() -> ApplicationBuilder {
                 web.append(inertia::middleware(HandleInertiaRequests));
             });
         })
-        .with_providers(|providers| {
-            providers.add(admin::panel());
-            providers.add(write::panel());
-            providers.add(spatie_laravel_webhook_client::service_provider());
+        .with_providers(|registered| {
+            *registered = providers();
+            registered.add(admin::panel());
+            registered.add(write::panel());
         })
         .with_config(|config, _| {
             admin::backup::configure(config);

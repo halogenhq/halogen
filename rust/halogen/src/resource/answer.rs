@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::Serialize;
 
 use super::pages::{table_schema_for, without_actions, without_related_filters};
-use crate::action::ActionsAccess;
+use crate::action::{ActionsAccess, ModalAccess};
 use crate::entries::InfolistAccess;
 use crate::form::{FieldAccess, FormDefaults};
 use crate::hash::content_hash;
@@ -124,10 +124,10 @@ pub struct TableAnswer {
     pub added_columns: Vec<schema::Column>,
     /// What the user may see and change of the options that the export's dialog asks for, for one who may
     /// export.
-    pub export_options: Option<FieldAccess>,
+    pub export_options: Option<ModalAccess>,
     /// What the user may see and change of the options that the import's dialog asks for, for one who may
     /// import.
-    pub import_options: Option<FieldAccess>,
+    pub import_options: Option<ModalAccess>,
 }
 
 /// What one request shows of a resource's schema, which [`ResourceSchema::schema_answer`] finds:

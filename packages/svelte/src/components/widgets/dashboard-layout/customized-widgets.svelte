@@ -1,14 +1,14 @@
 <script lang="ts">
     import type { Dashboard, Widget } from '@halogenhq/core';
     import {
-        customizedSpans,
+        customizedPlaces,
         glide,
         moveWidget,
         orderWidgets,
         showLastWidget,
         widgetLabel,
     } from '@halogenhq/core/dashboard-layout';
-    import { gridColumns, gridItem } from '@halogenhq/core/grid';
+    import { gridItem } from '@halogenhq/core/grid';
     import { announce } from '@ui-sdk/core';
     import { flushSync, tick, untrack } from 'svelte';
     import { GridLayout } from '@/components/fields/grid';
@@ -29,13 +29,13 @@
     const instructions = $props.id();
     let root = $state.raw<HTMLElement>();
     const widgets = $derived(dashboard.widgets);
-    const tracks = $derived(gridColumns(dashboard.columns));
+    const places = $derived(customizedPlaces(dashboard));
     const placed = $derived.by(() => {
-        const spans = customizedSpans(tracks, widgets);
+        const { columns, spans } = places;
         return new Map(
             widgets.map((widget, index) => [
                 widget.name,
-                { widget, index, span: gridItem(tracks, { columnSpan: spans[index] }, 1) },
+                { widget, index, span: gridItem(columns, { columnSpan: spans[index] }, 1) },
             ]),
         );
     });
@@ -86,7 +86,7 @@
             {step}
         >
             {#snippet children(order)}
-                <GridLayout class="gap-4" columns={tracks}>
+                <GridLayout class="gap-4" columns={places.columns}>
                     {#each inOrder(order) as { widget, index, span } (widget.name)}
                         <SortableItem
                             class={cn(

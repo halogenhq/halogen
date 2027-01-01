@@ -89,6 +89,7 @@ impl halogen::ResourceHooks for NightResource {
         form.components((
             TextInput::new(Meetup::title)
                 .required()
+                .default("Online night")
                 .disabled_when(field(Meetup::online).is_true()),
             Toggle::new(Meetup::online),
             DateTimePicker::new(Meetup::starts_at).required(),

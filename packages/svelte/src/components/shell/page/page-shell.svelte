@@ -61,6 +61,7 @@
         headerFilters,
         maxContentWidth,
         formWidth,
+        isWide,
         children,
     }: LayoutProps & { children: Snippet } = $props();
 
@@ -198,7 +199,7 @@
                     class={cn(
                         '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                         hasActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                        pageWidth(width, formWidth),
+                        pageWidth(width, formWidth, isWide),
                         slowVisit && 'relative',
                     )}
                     aria-busy={slowVisit || undefined}

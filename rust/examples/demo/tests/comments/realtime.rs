@@ -14,7 +14,6 @@ use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::Application;
 use laravel::broadcast;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -25,7 +24,7 @@ fn with_reverb_and_a_plugins_column() -> Application {
     app::testing::configure()
         .with_envs(REVERB)
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resources_with(|_, additions| {
                 additions.add_column(PanelColumn::new("audits", audits).label("Audits"))
             }));

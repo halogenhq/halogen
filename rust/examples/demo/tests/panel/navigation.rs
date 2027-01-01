@@ -15,7 +15,6 @@ use app::models::{Post, Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::{Badge, NavigationItem};
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -227,20 +226,18 @@ async fn a_members_sidebar_follows_their_role_and_not_their_other_attributes(app
 #[laravel::test]
 async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    // The browser writes the cookie in plain text, which the panel reads as it is.
-    app.get("/admin/forge")
-        .acting_as_past_challenge(&masthead.editor)
-        .cookie("sidebar_state", "false")
-        .await
-        .assert_halogen()
-        .equals("panel.sidebar", json!({ "isCollapsed": true }));
-    for open in [Some("true"), None] {
+    for (cookie, sidebar) in [
+        (Some("false"), json!({ "isCollapsed": true })),
+        (Some("true"), json!({ "isCollapsed": false })),
+        (None, json!({})),
+    ] {
         let request = app.get("/admin/forge").acting_as_past_challenge(&masthead.editor);
-        let request = match open {
+        // The browser writes the cookie in plain text, which the panel reads as it is.
+        let request = match cookie {
             Some(open) => request.cookie("sidebar_state", open),
             None => request,
         };
-        request.await.assert_halogen().equals("panel.sidebar", json!({}));
+        request.await.assert_halogen().equals("panel.sidebar", sidebar);
     }
     Ok(())
 }
@@ -338,7 +335,7 @@ async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Appl
 fn with_a_count_that_is_down() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .navigation_item(

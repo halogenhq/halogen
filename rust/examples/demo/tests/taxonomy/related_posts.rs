@@ -7,7 +7,6 @@ use halogen::form::{Form, TextInput};
 use halogen::relation_manager::{HeaderActions, RelationManagers};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -56,7 +55,7 @@ impl halogen::RelationManagerHooks for ShelvedPostsRelationManager {
 fn with_shelves() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<ShelfResource>());
             providers.add(app::write::panel());
         })

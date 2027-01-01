@@ -1,5 +1,5 @@
 @if ($paint->kind === 'app')
-    <div data-halogen-shell="app" data-breakpoint="{{ $paint->breakpoint() }}" @if ($paint->has('sidebar.isCollapsed')) data-collapsed @endif aria-hidden="true" @style([
+    <div data-halogen-shell="app" data-breakpoint="{{ $paint->breakpoint() }}" @if ($paint->has('sidebar.isCollapsed')) data-collapsed @elseif ($paint->collapses()) data-collapses @endif aria-hidden="true" @style([
         "--shell-width: {$paint->text('sidebar.width')}" => $paint->text('sidebar.width') !== '',
         "--shell-width-collapsed: {$paint->text('sidebar.collapsedWidth')}" => $paint->text('sidebar.collapsedWidth') !== '',
     ])>
@@ -37,6 +37,7 @@
             <div class="content" @style([
                 "max-width: calc(var(--container-{$paint->formWidth}) + 3rem)" => $paint->formWidth !== '',
                 "max-width: var(--container-{$paint->width}, none)" => $paint->formWidth === '' && $paint->width !== '',
+                'max-width: 96rem' => $paint->formWidth === '' && $paint->width === '' && $paint->isWide(),
             ])>
                 @if ($paint->hangsOnForm && $paint->title !== '')
                     <div class="title of-form"><bdi>{{ $paint->title }}</bdi></div>

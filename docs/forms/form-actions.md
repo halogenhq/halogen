@@ -103,7 +103,7 @@ Some actions need an answer first. For example, your team may write a product co
 
 ::include[../../php/examples/shop/docs/app/Forms/ComposeSkuInput.php#forms/form-actions/input]{meta='title="app/Admin/Actions/ComposeSkuInput.php"'}
 
-:rust[The struct is the action's `Input`, and `handle` receives it as the last argument.]:go[The struct is the action's last type, and `Handle` receives it as the last argument.]:php[The class is the second type in the action's `@extends` line, and `handle` receives it as the last argument.] The server checks the values against the rules of the fields first. If one is wrong, its message shows in the modal. Once the action has run, the modal closes and the form shows what changed.
+:rust[The struct is the action's `Input`, and `handle` receives it as the last argument.]:go[The struct is the action's last type, and `Handle` receives it as the last argument.]:php[The class is the second type in the action's `@extends` line, and `handle` receives it as the last argument.] The server checks the values against the rules of the fields first. If one is wrong, its message shows in the modal. To refuse a value from :rust[`handle`]:go[`Handle`]:php[`handle`], :rust[return an `InvalidInput`]:go[return a `web.InputError`]:php[throw a `ValidationException`] with a message for its field. Once the action has run, the modal closes and the form shows what changed.
 
 The fields work in the browser alone. You may use layouts, [conditions](conditional-fields.md) and [validation rules](validation.md), and a select with options that you list. The panel doesn't start if a field needs more:
 

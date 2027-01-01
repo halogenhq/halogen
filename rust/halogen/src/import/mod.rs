@@ -520,6 +520,7 @@ impl Importer {
             header_offset: self.header_offset as u64,
             csv_encoding: self.csv_encoding.clone(),
             options: self.options_form().map(|options| options.form().to_schema().components),
+            option_labels: schema::props::OptionLabels::default(),
         }
     }
 

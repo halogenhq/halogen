@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, the activity log names the runs of an action that only a page's header has as its `past_label` says, and filters by them.
+time: 2027-01-02T02:12:00.000000+07:00
