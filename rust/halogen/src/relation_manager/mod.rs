@@ -1176,7 +1176,7 @@ mod tests {
             false
         }
 
-        fn queued_actions(&self) -> Vec<String> {
+        fn declared_actions(&self) -> Vec<crate::schema::Action> {
             Vec::new()
         }
 

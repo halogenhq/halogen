@@ -17,7 +17,7 @@ use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
 use crate::schema::props::FileDetails;
 use crate::workplace::Workplace;
-use crate::{NotificationAction, PanelUser};
+use crate::{NotificationAction, PanelUser, ResourcePage};
 
 const KEEPS: &str = "halogen.action.files";
 
@@ -38,10 +38,11 @@ pub(super) fn makes_file(is_openable: bool) -> bool {
         || (Context::current().is_some() && context::get_hidden::<bool>(KEEPS).is_some_and(|all| all || is_openable))
 }
 
-/// Where an action ran: a resource's list, or a relation manager of one of its records, or a page.
+/// Where an action ran: a resource's list, one of its records, a relation manager of one, or a page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct RanAt {
     slug: String,
+    record: Option<String>,
     manager: Option<Managed>,
     is_page: bool,
 }
@@ -50,8 +51,16 @@ impl RanAt {
     pub(crate) fn resource(slug: &str) -> Self {
         Self {
             slug: slug.to_owned(),
+            record: None,
             manager: None,
             is_page: false,
+        }
+    }
+
+    pub(super) fn record(slug: &str, key: &str) -> Self {
+        Self {
+            record: Some(key.to_owned()),
+            ..Self::resource(slug)
         }
     }
 
@@ -74,7 +83,9 @@ impl RanAt {
         format!("{}/actions", place(&self.slug, self.manager.as_ref()))
     }
 
-    // The action itself isn't asked again: a run often leaves its record in a state that the action doesn't take.
+    // The user's access to the record that the action ran on alone, where the policy has a `view`, or else to the place.
+    // The action itself isn't asked again: a run often leaves its record in a state that the action doesn't take, and so
+    // does `update`, which stands for a `view` that the policy lacks.
     async fn authorize<U: PanelUser>(&self, panel: &AnyPanel<U>, user: &U, action: &str) -> laravel::Result<()> {
         if self.is_page {
             let page = panel.pages.iter().find(|page| page.slug() == self.slug);
@@ -82,7 +93,13 @@ impl RanAt {
             return page.authorize(user).await?.authorize();
         }
         let resource = reach(panel, user, &self.slug, self.manager.as_ref(), action).await?;
-        if self.manager.is_none() && !resource.authorization().can(user, ResourceAbility::ViewAny).await? {
+        if self.manager.is_some() {
+            return Ok(());
+        }
+        let authorization = resource.authorization();
+        if let Some(key) = self.record.as_deref().filter(|_| authorization.declares_view()) {
+            authorization.owner(user, ResourcePage::View(key)).await?;
+        } else if !authorization.can(user, ResourceAbility::ViewAny).await? {
             return Err(laravel::abort(403));
         }
         Ok(())

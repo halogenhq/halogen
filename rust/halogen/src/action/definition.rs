@@ -817,6 +817,8 @@ impl ActionSpec {
             requires_version: self.requires_version,
             optimistic: self.optimistic.clone(),
             queued: self.queued,
+            downloads: self.downloads,
+            openable: self.openable,
             past_label: self.past_label.as_ref().map(Label::text),
             ..schema::Action::default()
         };

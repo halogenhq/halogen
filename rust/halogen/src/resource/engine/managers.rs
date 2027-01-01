@@ -53,10 +53,9 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
     fn has_visibility(&self) -> bool;
 
-    /// The names of the [queued](crate::ActionDefinition::queued) actions of the manager's rows and
-    /// toolbar, whose runs tell their user how they went in a database notification, which the
-    /// panel's boot asks for.
-    fn queued_actions(&self) -> Vec<String>;
+    /// The actions of the manager's rows and toolbar. The panel's boot asks for the database
+    /// notifications of those that run on the queue and for the files disk of those that make a file.
+    fn declared_actions(&self) -> Vec<crate::schema::Action>;
 
     /// The form that creates and edits the manager's records, whose selects' option forms the panel's
     /// boot checks. None by default.
