@@ -8,6 +8,8 @@ use Halogen\Doctor\Finding;
 use Halogen\Events\AccessTokenCreated;
 use Halogen\Events\AccessTokenRevoked;
 use Halogen\Events\AiGrantRefused;
+use Halogen\Events\AiToolCalled;
+use Halogen\Events\AiToolOutcome;
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\SecondFactorChanged;
@@ -373,9 +375,11 @@ it('logs what gave a program access and what took it away, by the ID of its toke
     event($created);
     event(new AccessTokenRevoked('archive', '2', '1', '7', 'Warehouse', '127.0.0.1'));
     event(new AiGrantRefused('archive', 'https://login.example.com', 'app', 'expired', '192.0.2.1'));
+    event(new AiToolCalled('archive', '1', null, 3, 'list-records', 'papers', 25, AiToolOutcome::Answered));
 
     $log->shouldHaveReceived('info')->with('Panel access token created', get_object_vars($created));
     $log->shouldHaveReceived('info')->with('Panel access token revoked', ['panel' => 'archive', 'actor' => '2', 'user' => '1', 'token' => '7', 'name' => 'Warehouse', 'ip' => '127.0.0.1']);
+    $log->shouldHaveReceived('info')->with('Panel AI tool called', ['panel' => 'archive', 'actor' => '1', 'origin' => null, 'tenant' => 3, 'tool' => 'list-records', 'resource' => 'papers', 'records' => 25, 'outcome' => 'answered']);
     $log->shouldHaveReceived('warning')->with('Panel AI grant refused', ['panel' => 'archive', 'issuer' => 'https://login.example.com', 'client' => 'app', 'reason' => 'expired', 'ip' => '192.0.2.1']);
 });
 

@@ -100,6 +100,18 @@ An app that calls too often gets the error `rate_limited` and the number of seco
 
 One network may send 600 requests per minute. If you let a user make more calls than that, one network may send as many as the user. A request may not be larger than 4 MiB, and you can't change that limit.
 
+### Following what apps do
+
+Each call of a tool writes a line to your log and sends the :rust[`AiToolCalled`]:go[`AIToolCalled`]:php[`AiToolCalled`] [event](../reference/events.md#token-and-ai-app-events). It says which user and which app called, the tool, the resource, how many records it reached and [what came of it](../reference/events.md#tool-outcomes). It never holds what the app read. For example, this listener tells your team when an app reaches more than 20 orders in one call:
+
+::include[../../rust/examples/shop/docs/integrations/tests/samples/mcp_server.rs#integrations/mcp-server/tool-called]{meta='title="src/listeners/orders.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/mcp-server/listeners/orders.go#integrations/mcp-server/tool-called]{meta='title="listeners/orders.go"'}
+
+::include[../../php/examples/shop/docs/listeners/ReportLargeRead.php#integrations/mcp-server/tool-called]{meta='title="app/Listeners/ReportLargeRead.php"'}
+
+The assistant inside your panel sends the same event, with the ID of its conversation in place of an app.
+
 ### Accepting calls from another website
 
 Most apps call your panel from their own servers. If an app calls it from a page in the browser, the browser sends the website's address along. By default, only your panel's own address is accepted, and any other gets a `403`. To accept more, use the :rust[`allowed_origins`]:go[`AllowedOrigins`]:php[`allowedOrigins`] method:

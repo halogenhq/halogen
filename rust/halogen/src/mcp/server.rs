@@ -21,9 +21,9 @@ use super::screens::{self, ScreenDocument};
 use super::tasks;
 use crate::PanelUser;
 use crate::ai::admission::{self, Limits};
-use crate::ai::tools::{Answer, Definition, Refusal, Reply, ToolError, Toolbox};
+use crate::ai::tools::{Answer, Definition, Refusal, Reply, ToolError, Toolbox, records_in};
 use crate::ai::{AiCaller, ResourceScope, Tool};
-use crate::events::{AuthorizationDenied, Origin, dispatch_security};
+use crate::events::{AiToolOutcome, AuthorizationDenied, Origin, dispatch_security};
 use crate::panel::AnyPanel;
 use crate::screens::show::NAME as SHOW_SCREEN;
 
@@ -111,7 +111,17 @@ impl<U: PanelUser> McpServer<U> {
         if let Some(refused) = self.admitted(false).await? {
             return Ok(refused.into());
         }
-        match screens::call(&self.toolbox(), arguments).await {
+        let toolbox = self.toolbox();
+        let shown = screens::call(&toolbox, arguments).await;
+        let (outcome, records) = match &shown {
+            Ok(result) => (
+                AiToolOutcome::Answered,
+                result.structured_content.as_ref().map_or(0, records_in),
+            ),
+            Err(refusal) => (refusal.outcome(), 0),
+        };
+        toolbox.tell(SHOW_SCREEN, None, outcome, records).await;
+        match shown {
             Ok(result) => Ok(result.into()),
             Err(refusal) => self.refused(refusal).await,
         }

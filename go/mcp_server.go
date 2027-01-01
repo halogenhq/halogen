@@ -3,7 +3,6 @@ package halogen
 import (
 	"bytes"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -145,7 +144,7 @@ func (s *mcpServer) Call(call mcpwire.Call) (mcpwire.Result, error) {
 			return mcpwire.Result{}, &mcpwire.Error{Code: mcpwire.InvalidParams, Message: "Unknown tool: " + call.Tool}
 		}
 		about := []any{"halogen.tool", call.Tool}
-		if slug := s.resourceNamed(call.Arguments); slug != "" {
+		if slug := s.panel.resourceNamed(call.Arguments); slug != "" {
 			about = append(about, "halogen.resource", slug)
 		}
 		ctx, span := tracing.Start(s.request.Context(), "halogen.mcp", about...)
@@ -163,22 +162,6 @@ func (s *mcpServer) Call(call mcpwire.Call) (mcpwire.Result, error) {
 		}
 		return result, nil
 	})
-}
-
-func (s *mcpServer) resourceNamed(arguments jsontext.Value) string {
-	var asked struct {
-		Resource string `json:"resource"`
-	}
-	if json.Unmarshal(arguments, &asked) != nil {
-		return ""
-	}
-	for _, resource := range s.panel.resources {
-		if resource.labels.Slug == asked.Resource {
-			return asked.Resource
-		}
-	}
-
-	return ""
 }
 
 func (s *mcpServer) toolbox() *toolbox {

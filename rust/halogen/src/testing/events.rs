@@ -5,13 +5,13 @@ use laravel::event::EventFake;
 
 use crate::events::{
     AccessTokenCreated, AccessTokenRevoked, AccountDeleted, ActionRan, AiClientAuthorized, AiClientRevoked,
-    AiGrantRefused, AiScopeElevated, AuthorizationDenied, BulkActionRan, EmailChangeRequested, EmailChangeReverted,
-    EmailChanged, ExportDownloaded, FilesNotDeleted, ImpersonationStarted, ImpersonationStopped, ImportEnd,
-    ImportEnded, ImportStarted, Lockout, LoggedIn, LoggedOut, LoggedOutForInactivity, LoginFailed, LoginFailure,
-    OtherDevicesLoggedOut, PageActionRan, PageSaved, PanelActionRan, PasswordChanged, PasswordConfirmationFailed,
-    PasswordConfirmed, PasswordReset, PasswordResetRequested, RecordCreated, RecordDeleted, RecordUpdated,
-    RecoveryCodesRegenerated, Registered, ResourceActionRan, SecondFactorChanged, SecondFactorFailed, SecurityEvent,
-    WriteEvent,
+    AiGrantRefused, AiScopeElevated, AiToolCalled, AiToolOutcome, AuthorizationDenied, BulkActionRan,
+    EmailChangeRequested, EmailChangeReverted, EmailChanged, ExportDownloaded, FilesNotDeleted, ImpersonationStarted,
+    ImpersonationStopped, ImportEnd, ImportEnded, ImportStarted, Lockout, LoggedIn, LoggedOut, LoggedOutForInactivity,
+    LoginFailed, LoginFailure, OtherDevicesLoggedOut, PageActionRan, PageSaved, PanelActionRan, PasswordChanged,
+    PasswordConfirmationFailed, PasswordConfirmed, PasswordReset, PasswordResetRequested, RecordCreated, RecordDeleted,
+    RecordUpdated, RecoveryCodesRegenerated, Registered, ResourceActionRan, SecondFactorChanged, SecondFactorFailed,
+    SecurityEvent, WriteEvent,
 };
 
 /// Assert that the panel dispatched a write event of type `E` that `matches`, as the framework's
@@ -154,4 +154,5 @@ fixtures! {
     AiClientRevoked { actor, user, client, name, ip }
     AiScopeElevated { actor, client, added, name, ip }
     AiGrantRefused { issuer, client, reason, ip }
+    AiToolCalled { actor, origin, tenant, tool, resource, records, outcome: AiToolOutcome::Answered }
 }

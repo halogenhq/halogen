@@ -24,7 +24,7 @@ type SecurityEvent interface {
 		halogen.SecondFactorChanged | halogen.RecoveryCodesRegenerated | halogen.SecondFactorFailed |
 		halogen.PasswordResetRequested | halogen.PasswordReset | halogen.PasswordChanged |
 		halogen.OtherDevicesLoggedOut | halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted |
-		halogen.ImportEnded
+		halogen.ImportEnded | halogen.AIToolCalled
 }
 
 // AssertWriteEvent fails t unless the panel dispatched a write event of type

@@ -1,7 +1,7 @@
 use app::models::{Comment, CommentStatus, Issue, Post, Role, User, Venue};
 use halogen::ai::Tool;
 use halogen::assistant::Assistant;
-use halogen::events::{AuthorizationDenied, Origin};
+use halogen::events::{AiToolCalled, AiToolOutcome, AuthorizationDenied, Origin};
 use halogen::schema::MessageStatus;
 use halogen::testing::prelude::*;
 use halogen::testing::{Reply, assert_security_event};
@@ -368,6 +368,13 @@ async fn a_refused_call_is_logged_with_the_assistant_as_its_origin(app: Applicat
             == Origin::Assistant {
                 conversation: conversation.clone(),
             }
+    });
+    assert_security_event::<AiToolCalled>(&events, |called| {
+        called.origin
+            == Origin::Assistant {
+                conversation: conversation.clone(),
+            }
+            && (called.tool.as_str(), called.outcome) == ("delete-record", AiToolOutcome::Refused)
     });
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
     Ok(())
