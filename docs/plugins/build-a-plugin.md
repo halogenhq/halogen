@@ -289,6 +289,7 @@ These functions tell you more about the request:
 
 :::php
 - `CurrentPanel::id()` returns the ID of the open panel, and `CurrentPanel::is('admin')` compares it.
+- The `of` method of `UserNames` returns the name of a user, as the panel shows it.
 - `app()->getLocale()` returns the language of the page.
 - The `of` method of `RecordLinks` returns the title and the page of records that the user may see, from the type and the keys of a polymorphic relation. Show the record that a file or a comment belongs to with it.
 - The `get` method of `CurrentTenant` returns the open [tenant](../users/tenancy.md), or `null` if there is none. Name `CurrentTenant` as a parameter to receive it.
