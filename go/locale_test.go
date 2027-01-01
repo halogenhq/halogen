@@ -119,7 +119,7 @@ func TestAPanelWritesNumbersInItsFormattingLocale(t *testing.T) {
 
 func TestAPanelTakesALocaleAsALangFileSpellsIt(t *testing.T) {
 	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] {
-		return panel.Locale("pt_BR").Locales("pt_BR", "en").FormattingLocale("de_DE").Translations("pt_BR", []byte(`{"auth.password": "Senha"}`))
+		return panel.Locale("pt_BR").Locales("pt_BR", "en").FormattingLocale("de_DE").Translations("pt_BR", []byte(`{"resources.saved": "Salvo"}`))
 	})
 
 	page := client.Get("/admin/login").AssertOK().AssertProp("panel.locale", "pt-BR").AssertProp("panel.formattingLocale", "de-DE")

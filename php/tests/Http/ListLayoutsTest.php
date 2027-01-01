@@ -76,9 +76,8 @@ it('has a column for as many related records as its limit', function () {
     expect(data_get(bench('layout=board'), 'boardColumns.*.label'))->toBe(['Ada']);
 
     $repair = new Columns(Repair::class);
-    $problems = fn (Board $board): array => Table::make([])->board($board)->problems();
-    expect($problems(Board::enum($repair->stage)->optionsLimit(5)))->toBe(['the board has no column for a related record, which optionsLimit() counts: start it with Board::relationship().'])
-        ->and($problems(Board::relationship($repair->mechanic->name)->optionsLimit(0)))->toBe(['the board shows no column: give optionsLimit() one at least.']);
+    expect(Board::enum($repair->stage)->optionsLimit(5)->problems())->toBe(['has no column for a related record, which optionsLimit() counts: start it with Board::relationship().'])
+        ->and(Board::relationship($repair->mechanic->name)->optionsLimit(0)->problems())->toBe(['shows no column: give optionsLimit() one at least.']);
 });
 
 it("moves a card where the board's rule lets it, whether or not a cell shows the column", function () {

@@ -266,11 +266,15 @@ it('counts the text of every cell as unpacked', function () {
     $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');
     $writer = new Writer(new Options(SHOULD_USE_INLINE_STRINGS: false));
     $writer->openToFile($path);
-    $writer->addRow(Row::fromValues(['Reference', 'Email']));
-    foreach (range(1, 5) as $ignored) {
-        $writer->addRow(Row::fromValues(['F-1', str_repeat('a', 50_000)]));
-    }
+    $writer->addRows([Row::fromValues(['Reference', 'Email']), Row::fromValues(['F-1', str_repeat('a', 30_000)])]);
     $writer->close();
+    // Ten cells show the one shared string.
+    $archive = new ZipArchive;
+    $archive->open($path);
+    $cells = implode('', array_map(fn (string $column): string => "<c r=\"{$column}2\" t=\"s\"><v>3</v></c>", range('B', 'K')));
+    $archive->addFromString('xl/worksheets/sheet1.xml', (string) preg_replace('~<c r="B2".*?</c>~', $cells, (string) $archive->getFromName('xl/worksheets/sheet1.xml'), count: $shared));
+    $archive->close();
+    expect($shared)->toBe(1);
 
     import((string) file_get_contents($path))->assertSessionHasErrors(['file' => 'The file is larger than 1 MB once opened. Split it.']);
 });

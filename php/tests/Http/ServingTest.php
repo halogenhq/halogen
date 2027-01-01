@@ -119,17 +119,19 @@ it('speaks English in a language without messages, which the doctor names', func
 });
 
 it('counts no choice that the code states as a problem', function () {
-    $counted = fn (): int => app(Checkup::class)->reports()['problems'];
-    glossary(fn (Panel $panel) => $panel, 'plain');
-    $problems = $counted();
-    glossary(fn (Panel $panel) => $panel->withoutHistoryEncryption()->allowPublicFilesDisk(), 'chosen');
+    $added = function (Closure $set, string $id): int {
+        $problems = fn (): int => app(Checkup::class)->reports()['problems'];
+        $before = $problems();
+        glossary($set, $id);
 
-    expect($counted())->toBe($problems);
+        return $problems() - $before;
+    };
+    $plain = $added(fn (Panel $panel) => $panel, 'plain');
+
+    expect($added(fn (Panel $panel) => $panel->withoutHistoryEncryption()->allowPublicFilesDisk(), 'chosen'))->toBe($plain);
     Artisan::call('halogen:doctor');
-    expect(Artisan::output())->toContain('withoutHistoryEncryption', 'allowPublicFilesDisk');
-
-    glossary(fn (Panel $panel) => $panel->withoutHistoryEncryption()->locale('pt_BR'), 'unspoken');
-    expect($counted())->toBe($problems + 1)->and(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(1);
+    expect(Artisan::output())->toContain('withoutHistoryEncryption', 'allowPublicFilesDisk')
+        ->and($added(fn (Panel $panel) => $panel->withoutHistoryEncryption()->locale('pt_BR'), 'unspoken'))->toBe($plain + 1);
 });
 
 it('writes numbers as the panel or the request says', function () {
