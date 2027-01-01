@@ -82,3 +82,20 @@ func createAgendaItemsTable(ctx context.Context) error {
 		table.Index("meetup_id", "position")
 	})
 }
+
+func createSignaturesTable(ctx context.Context) error {
+	return schema.Create(ctx, "halogen_signatures", func(table *schema.Blueprint) {
+		table.ID()
+		table.Morphs("record")
+		table.String("name")
+		table.String("signer")
+		table.String("method")
+		table.Text("statement").Nullable()
+		table.String("disk")
+		table.String("path")
+		table.String("collected_by").Nullable()
+		table.Timestamp("signed_at")
+
+		table.Unique("record_type", "record_id", "name")
+	})
+}

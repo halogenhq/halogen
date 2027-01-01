@@ -16,6 +16,7 @@ use halogen_backup::Backup;
 use halogen_barcodes::Barcodes;
 use halogen_documents::Documents;
 use halogen_email_texts::EmailTexts;
+use halogen_feature_flags::FeatureFlags;
 use halogen_headline_notice::HeadlineNotice;
 use halogen_health::Health;
 use halogen_maps::Maps;
@@ -25,6 +26,7 @@ use halogen_permissions::Permissions;
 use halogen_permissions::spatie_permission::TeamRole;
 use halogen_redirects::Redirects;
 use halogen_settings::Settings;
+use halogen_signature::Signatures;
 use halogen_tags::TagsPlugin;
 use halogen_translatable::Translatable;
 use halogen_webhooks::Webhooks;
@@ -118,6 +120,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "configSection": "none",
             },
             {
+                "id": "feature-flags",
+                "name": "FeatureFlags",
+                "version": <FeatureFlags<User> as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [],
+                "configSection": "none",
+            },
+            {
                 "id": "permissions",
                 "name": "Permissions",
                 "version": <Permissions<TeamRole> as Plugin<User>>::VERSION,
@@ -171,6 +181,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <Barcodes as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "barcodes-panel/barcodes.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
+                "id": "signature",
+                "name": "Signatures",
+                "version": <Signatures as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "signature-panel/signature.js", "renderer": null }],
                 "configSection": "none",
             },
             {

@@ -9,10 +9,10 @@ use Illuminate\Http\File;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Finder\Finder;
 
-/** The files that the records name. The covers are licensed, so they stay off the public disk. */
+/** The files that the records name. The covers are licensed and the signatures are personal, so they stay off the public disk. */
 final class MediaSeeder extends Seeder
 {
-    private const array DISKS = ['avatars' => 'public', 'covers' => 'local', 'slides' => 'public', 'venues' => 'public'];
+    private const array DISKS = ['avatars' => 'public', 'covers' => 'local', 'signatures' => 'local', 'slides' => 'public', 'venues' => 'public'];
 
     /** The photos of a write-up of the Hanoi meetup that never ran, which wait in the Media library for an editor. */
     private const array ARTICLE_IMAGES = ['hanoi-meetup-room.jpg' => 'venues/hanoi-1.jpg', 'hanoi-meetup-crowd.jpg' => 'venues/hanoi-2.jpg'];

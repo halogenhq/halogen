@@ -17,6 +17,7 @@ import (
 	barcodes "github.com/halogenhq/halogen-barcodes/go"
 	maps "github.com/halogenhq/halogen-maps/go"
 	settings "github.com/halogenhq/halogen-settings/go"
+	signature "github.com/halogenhq/halogen-signature/go"
 	translatable "github.com/halogenhq/halogen-translatable/go"
 
 	"halogenhq.dev/halogen"
@@ -248,7 +249,8 @@ func Panel() *halogen.Panel[models.User] {
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
 		// and the queued work is the Operations cluster's, with the webhooks
-		// of the syndication partners and the newsletter provider's calls. The meetups'
+		// of the syndication partners, the newsletter provider's calls and the
+		// flags that the editor-in-chief opens to the writers. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
 		// of the Events desk, and so are the photos that the community team
 		// adds to the meetups. The community team words the email that
@@ -264,12 +266,16 @@ func Panel() *halogen.Panel[models.User] {
 			nightlyBackups(),
 			queuedWork(),
 			partnerWebhooks(),
+			rollouts(),
 			topicsPlugin(),
 			photosPlugin(),
 			emailsPlugin(),
 			maps.New[models.User](),
 			// The QR code on a meetup's page.
 			barcodes.New[models.User](),
+			// The venue's caretaker signs on the organiser's tablet that the room
+			// is back in good order, and the picture stays on the private disk.
+			signature.NewPlugin[models.User]().Disk("local").Owner[models.Meetup](),
 			settings.New[models.User](),
 			// The issues' preheaders go through Spatie's laravel-translatable-go,
 			// as the rest of the newsroom's code reads them.

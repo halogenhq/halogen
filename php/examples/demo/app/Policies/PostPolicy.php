@@ -11,6 +11,7 @@ use App\Models\Post;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
+use Laravel\Pennant\Feature;
 
 final class PostPolicy
 {
@@ -37,6 +38,16 @@ final class PostPolicy
         return $this->writes($user, $post)
             ? Response::allow()
             : Response::deny(__('You can only edit your own posts'));
+    }
+
+    /** Whoever holds the link reads the draft, so the editor-in-chief opens it to the writers one at a time. */
+    public function sharePreview(User $user, Post $post): Response
+    {
+        $answer = $this->update($user, $post);
+
+        return $answer->denied() || Feature::for($user)->active('shared_previews')
+            ? $answer
+            : Response::deny(__("The editor-in-chief hasn't opened shared previews to you"));
     }
 
     public function delete(User $user, Post $post): Response

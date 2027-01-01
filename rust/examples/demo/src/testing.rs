@@ -19,7 +19,7 @@ pub fn configure() -> ApplicationBuilder {
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
-            ("FEATURE_STORE", "memory"),
+            ("FEATURE_STORE", "database"),
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
             ("WEBHOOK_CLIENT_SECRET", "newsletter-secret"),
