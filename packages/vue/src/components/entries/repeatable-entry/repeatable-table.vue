@@ -61,6 +61,7 @@ const cellOf = (column: Column, index: number) => {
                             :components="[cellOf(column, index)]"
                             :columns="gridColumns({})"
                             :states="item"
+                            :index="row"
                             :fits="true"
                         />
                     </TableCell>

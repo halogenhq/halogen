@@ -8,13 +8,16 @@ import {
     type Page,
     type VisitOptions,
 } from '@inertiajs/core';
+import { announce } from '@ui-sdk/core';
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component, FormAction, Operation, SaveButton } from './contract.gen';
 import { optionParent } from './form-around';
 import { isHidden } from './form-layout';
 import { createFormSession, type FormSessionOptions } from './form-session';
+import { changeField, leaveField } from './form-store';
 import { translator } from './i18n';
+import { itemKeys, listEdits } from './list-fields';
 import { endSession } from './session-ended';
 import { shownPanel } from './toast';
 import { isVisitingConfirmation } from './writes';
@@ -29,6 +32,11 @@ vi.mock('./writes', async (original) => ({
         inFlight.listeners.add(listener);
         return () => inFlight.listeners.delete(listener);
     },
+}));
+
+vi.mock('@ui-sdk/core', async (original) => ({
+    ...(await original<typeof import('@ui-sdk/core')>()),
+    announce: vi.fn(),
 }));
 
 vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
@@ -311,9 +319,9 @@ describe("a changed field's error", () => {
         session.setErrors({ speakers: 'Too few', ...first, 'speakers.1.name': 'Taken' });
         session.item('speakers', 0).setValue('name', 'An');
         expect(form().errors).toEqual({ 'speakers.0.role': 'Required', 'speakers.1.name': 'Taken' });
-        session.moveItems('speakers', [1, 0]);
+        session.moveItems('speakers', [1, 0], () => {});
         expect(form().errors).toEqual({ 'speakers.1.role': 'Required', 'speakers.0.name': 'Taken' });
-        session.moveItems('speakers', [1]);
+        session.moveItems('speakers', [1], () => {});
         expect(form().errors).toEqual({ 'speakers.0.role': 'Required' });
     });
 });
@@ -413,6 +421,23 @@ describe('an entry with HTML', () => {
         expect(drawn({}, 'view')).toBe(html);
         const hidden = { hiddenOn: ['edit'] };
         expect(drawn(hidden, 'edit', entry({ html: true, ...hidden }))).toEqual(entry(hidden));
+    });
+
+    it('keeps it beside a field of its name where the server rendered it', () => {
+        const components = [text('bio'), html];
+        const shown = (rendered: Record<string, string>) =>
+            open({ components, record: { ...record, $html: rendered }, entryStatesOn: 'edit' }).form().components;
+        expect(shown({ bio: 'Ada' })).toBe(components);
+        expect(shown({ title: 'Ada' })).toEqual([text('bio'), entry()]);
+    });
+
+    it('sends what the field holds, not what the entry shows', () => {
+        const { form } = open({
+            components: [text('bio'), html],
+            record: { bio: '*Ada*', $html: { bio: '<em>Ada</em>' } },
+            entryStatesOn: 'edit',
+        });
+        expect(form().submitted).toEqual({ bio: '*Ada*' });
     });
 
     it('shows text in an item and in a related record, whatever the form holds', () => {
@@ -708,9 +733,157 @@ describe("a session's live fields", () => {
         } as Component;
         const { session, form } = open({ components: [speakers], live });
         session.updateState('speakers.0.name');
-        session.moveItems('speakers', [1, 0]);
+        session.moveItems('speakers', [1, 0], () => {});
         await asked[0].answer({ fields: { 'speakers.0.bio': { hidden: true } } });
         expect(form().patches).toEqual({ 'speakers.1.bio': { hidden: true } });
+    });
+
+    describe('whose hook adds and removes items', () => {
+        const speakers = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            children: [
+                text('name', { live: {} }),
+                text('role', { default: 'Speaker' }),
+                { component: 'Repeater', name: 'links', label: 'Links', required: false, children: [text('url')] },
+            ],
+        } as unknown as Component;
+        const record = {
+            speakers: [
+                { name: 'Ada', role: 'Host', links: [{ url: '/ada' }, { url: '/a' }] },
+                { name: '', role: '', links: [] },
+                { name: 'Grace', role: 'Host', links: [] },
+            ],
+        };
+        const show = () => {
+            const opened = open({ components: [speakers, text('notes')], record, operation: 'edit', live });
+            const keys = () => itemKeys(opened.form(), 'speakers');
+            return { ...opened, keys };
+        };
+
+        it('puts them where the answer says, and sets and patches them by their places after the change', async () => {
+            const { session, form, keys } = show();
+            const before = keys();
+            session.setErrors({ 'speakers.2.role': 'Taken' });
+            session.updateState('speakers.0.name');
+            await asked[0].answer({
+                items: { speakers: [0, 2, null], 'speakers.0.links': [1, null] },
+                state: { 'speakers.2.name': 'Linus', 'speakers.0.links.1.url': '/new' },
+                fields: { 'speakers.1.role': { disabled: true } },
+            });
+            expect(form().values.speakers).toEqual([
+                { name: 'Ada', role: 'Host', links: [{ url: '/a' }, { url: '/new' }] },
+                { name: 'Grace', role: 'Host', links: [] },
+                { name: 'Linus', role: 'Speaker', links: [] },
+            ]);
+            expect(form().patches).toEqual({ 'speakers.1.role': { disabled: true } });
+            expect(form().errors).toEqual({ 'speakers.1.role': 'Taken' });
+            expect(keys().slice(0, 2)).toEqual([before[0], before[2]]);
+            expect(new Set([...before, ...keys()]).size).toBe(4);
+            const said = vi.mocked(announce).mock.lastCall![0];
+            expect(said.split('. ')).toEqual([
+                'forms.fields.repeater.items_added',
+                'forms.fields.repeater.items_removed',
+                'forms.fields.repeater.items_added',
+                'forms.fields.repeater.items_removed',
+            ]);
+        });
+
+        it("moves another field's waiting change with its item, and drops one of an item that goes", async () => {
+            vi.useFakeTimers();
+            for (const [item, field] of [
+                [2, 'speakers.1.name'],
+                [1, undefined],
+            ] as const) {
+                asked = [];
+                const { session } = show();
+                session.updateState('speakers.0.name');
+                session.updateState(`speakers.${item}.name`, 500);
+                await asked[0].answer({ items: { speakers: [0, 2] } });
+                vi.advanceTimersByTime(500);
+                expect(asked[1]?.config.data).toEqual(field && expect.objectContaining({ field }));
+            }
+        });
+
+        it('moves an upload under way with its item, and stops that of an item that goes', async () => {
+            const { session, form } = show();
+            const [blank, grace] = [new AbortController(), new AbortController()];
+            session.item('speakers', 1).holdUpload('role', { name: 'b.png', controller: blank });
+            const upload = session.item('speakers', 2).holdUpload('role', { name: 'g.png', controller: grace });
+            session.updateState('speakers.0.name');
+            await asked[0].answer({ items: { speakers: [0, 2, null] } });
+            expect(Object.keys(form().uploads)).toEqual(['speakers.1.role']);
+            expect([blank.signal.aborted, grace.signal.aborted]).toEqual([true, false]);
+            upload.finish(() => 'stored/g.png');
+            expect(form().values.speakers).toMatchObject([{ name: 'Ada' }, { role: 'stored/g.png' }, { name: '' }]);
+        });
+
+        it('leaves the list alone that the user edited since, with all that the answer says of its items', async () => {
+            const { session, form } = show();
+            session.updateState('speakers.0.name');
+            session.item('speakers', 2).setValue('name', 'Grace H');
+            const mine = form().values.speakers;
+            await asked[0].answer({
+                items: { speakers: [2, null] },
+                state: { 'speakers.0.role': 'Guest', notes: 'Checked' },
+                fields: { 'speakers.0.role': { disabled: true } },
+            });
+            expect(form().values).toEqual({ speakers: mine, notes: 'Checked' });
+            expect(form().patches).toEqual({});
+        });
+    });
+
+    it('asks the hook of a list that waits for a field of an item once the user leaves it, or changes the items', async () => {
+        const list = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            live: { onBlur: true },
+            children: [text('name')],
+        } as unknown as Component;
+        const { session } = open({ components: [list], record: { speakers: [{ name: 'Ada' }] }, live });
+        const ada = session.item('speakers', 0);
+        changeField(ada, text('name') as never, 'Ada L');
+        expect(asked).toHaveLength(0);
+        leaveField(ada, text('name') as never, 'create');
+        await asked[0].answer({});
+        listEdits(session, () => list as never).insert(1, { name: '' });
+        expect(asked.map(({ config }) => (config.data as { field: string }).field)).toEqual(['speakers', 'speakers']);
+    });
+
+    it('tells of an edit of a list once its items and their keys are both there', () => {
+        const list = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            children: [text('name')],
+        } as unknown as Component;
+        const { session, form } = open({ components: [list], record: { speakers: [{ name: 'Ada' }, { name: '' }] } });
+        const heard: unknown[] = [];
+        stops.push(session.subscribe(() => heard.push([itemKeys(form(), 'speakers'), form().values.speakers])));
+        const edits = listEdits(session, () => list as never);
+        const [ada, blank] = itemKeys(form(), 'speakers');
+        const added = edits.insert(1, { name: 'Grace' });
+        expect(edits.remove(2)).toEqual({ name: '' });
+        edits.reorder([added, ada]);
+        expect(heard).toEqual([
+            [
+                [ada, added, blank],
+                [{ name: 'Ada' }, { name: 'Grace' }, { name: '' }],
+            ],
+            [
+                [ada, added],
+                [{ name: 'Ada' }, { name: 'Grace' }],
+            ],
+            [
+                [added, ada],
+                [{ name: 'Grace' }, { name: 'Ada' }],
+            ],
+        ]);
     });
 });
 
@@ -1105,8 +1278,7 @@ describe("a session's save", () => {
                 endpoint: { method: 'patch', url: '/p/1' },
                 autosave: { delay: 1000 },
             });
-            session.moveItems('chapters', [0, -1]);
-            session.setValue('chapters', [one, added]);
+            session.moveItems('chapters', [0, -1], () => session.setValue('chapters', [one, added]));
             vi.advanceTimersByTime(1000);
             expect(visits[0].data.chapters).toEqual([one, added]);
             edit(session);
@@ -1121,24 +1293,23 @@ describe("a session's save", () => {
 
         it('follows a moved item', async () => {
             const kept = await during((session) => {
-                session.moveItems('chapters', [1, 0]);
-                session.setValue('chapters', [added, one]);
+                session.moveItems('chapters', [1, 0], () => session.setValue('chapters', [added, one]));
             });
             expect(kept).toEqual([saved.chapters[1], one]);
         });
 
         it('gives an item added before another no key', async () => {
             const kept = await during((session) => {
-                session.moveItems('chapters', [-1, 0, 1]);
-                session.setValue('chapters', [{ title: 'Preface', cover: null }, one, added]);
+                session.moveItems('chapters', [-1, 0, 1], () =>
+                    session.setValue('chapters', [{ title: 'Preface', cover: null }, one, added]),
+                );
             });
             expect(kept).toEqual([{ title: 'Preface', cover: null }, one, saved.chapters[1]]);
         });
 
         it('leaves out a deleted item', async () => {
             const kept = await during((session) => {
-                session.moveItems('chapters', [1]);
-                session.setValue('chapters', [added]);
+                session.moveItems('chapters', [1], () => session.setValue('chapters', [added]));
             });
             expect(kept).toEqual([saved.chapters[1]]);
         });

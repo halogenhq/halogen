@@ -253,6 +253,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
                 optionLabel={optionLabel}
                 resourceUrl={resourceUrl}
                 recordKey={recordKey}
+                idPrefix={context.idPrefix}
             />
         );
     }

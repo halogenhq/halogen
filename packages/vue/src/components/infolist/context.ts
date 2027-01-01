@@ -15,6 +15,8 @@ export type InfolistContext = {
     headerAction?: RecordActionSlot;
     // Inside a card, a section is drawn flat rather than as a card of its own.
     nested?: boolean;
+    // Of a repeated item, such as `comments.0.`, which starts the ids of its entries.
+    idPrefix?: string;
     // What the record's page shows at the end of its main column.
     after?: () => unknown;
 };

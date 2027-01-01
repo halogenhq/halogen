@@ -110,6 +110,7 @@
         {optionLabel}
         resourceUrl={context.resourceUrl}
         recordKey={context.recordKey}
+        idPrefix={context.idPrefix}
     />
 {:else}
     <Control {component} {...shared} {...own} />

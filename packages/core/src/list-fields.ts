@@ -1,10 +1,13 @@
 /** @module @internal */
 
-// `@halogenhq/core/list-fields`: what a repeater's and a builder's items may do and are named.
-import { shownFields } from './components';
+// `@halogenhq/core/list-fields`: what a repeater's and a builder's items may do and are named, their edits and the focus
+// that follows them.
+
+import type { FormDataConvertible } from '@inertiajs/core';
+import { shownFields, type FormField } from './components';
 import type { Alignment, BuilderBlock, Repeater, RepeaterColumn } from './contract.gen';
 import { valueText } from './field-text';
-import type { FormSnapshot } from './form-store';
+import { changeField, flushField, type FormSnapshot, type FormStore } from './form-store';
 import type { FormValues } from './form-values';
 import type { Locale, Translator } from './i18n';
 import { isObject } from './json';
@@ -104,17 +107,104 @@ export function blockType(item: unknown): string {
     return isObject(item) ? String(item.type ?? '') : '';
 }
 
-let lastKey = 0;
-
-export function newItemKey(): string {
-    lastKey += 1;
-    return `item-${lastKey}`;
+// What an item is drawn under, which follows it as the list's items come, go and move. A list that changed length
+// otherwise, such as a reset one, goes by its items' places again.
+export function itemKeys({ values, itemKeys }: Pick<FormSnapshot, 'values' | 'itemKeys'>, name: string): string[] {
+    const items = itemsOf({ values }, name);
+    const kept = itemKeys[name];
+    return kept?.length === items.length ? kept : items.map((_, place) => `item-at-${place}`);
 }
 
-export function insertAt<T>(list: T[], index: number, value: T): T[] {
+// A change reads the items as it is made, since the list draws again only as they come, go or move.
+export function listEdits<T extends FormDataConvertible>(
+    store: FormStore,
+    field: () => FormField,
+): Omit<ListEdits<T>, 'remove'> & { remove: (index: number) => T } {
+    const items = () => itemsOf(store.getSnapshot(), field().name) as T[];
+    const keys = () => itemKeys(store.getSnapshot(), field().name);
+    const places = () => items().map((_, place) => place);
+    const write = (from: number[], next: T[]) => {
+        store.moveItems(field().name, from, () => changeField(store, field(), next));
+        flushField(store, field());
+    };
+    return {
+        insert: (index, item) => {
+            const at = Math.min(index, items().length);
+            write(insertAt(places(), at, -1), insertAt(items(), at, item));
+            return keys()[at];
+        },
+        remove: (index) => {
+            const item = items()[index];
+            write(removeAt(places(), index), removeAt(items(), index));
+            return item;
+        },
+        reorder: (order) => {
+            const before = keys();
+            const from = order.map((key) => before.indexOf(key)).filter((place) => place >= 0);
+            write(
+                from,
+                from.map((place) => items()[place]),
+            );
+        },
+    };
+}
+
+function insertAt<T>(list: T[], index: number, value: T): T[] {
     return [...list.slice(0, index), value, ...list.slice(index)];
 }
 
-export function removeAt<T>(list: T[], index: number): T[] {
+function removeAt<T>(list: T[], index: number): T[] {
     return list.filter((_, at) => at !== index);
+}
+
+const FIELDS = 'input, select, textarea, [role=combobox], [role=radio], [role=switch], [contenteditable=true]';
+
+// The focus of a list whose items come and go: an added item's first field, and after a delete the next item, then the
+// one before, then the list's Add. Each item is marked `data-item`, and Add `data-item-add`.
+export function itemFocus() {
+    let pending: { key?: string; fields: boolean } | undefined;
+    // A nested list has items of its own.
+    const itemsIn = (list: HTMLElement) =>
+        [...list.querySelectorAll('[data-item]')].filter(
+            (item) => !list.contains(item.parentElement!.closest('[data-item]')),
+        );
+    return {
+        added: (key: string) => void (pending = { key, fields: true }),
+        removed: (keys: string[], index: number) =>
+            void (pending = { key: keys[index + 1] ?? keys[index - 1], fields: false }),
+        // The same for an item that goes without the user's Delete, as one that a hook removes, if it holds the focus.
+        follow: (root: () => HTMLElement | null | undefined, store: FormStore, keysOf: () => string[]) => {
+            let keys = keysOf();
+            return store.subscribe(() => {
+                const before = keys;
+                keys = keysOf();
+                const list = root();
+                const held = list ? itemsIn(list).findIndex((item) => item.contains(document.activeElement)) : -1;
+                if (held < 0 || held >= before.length || keys.includes(before[held])) return;
+                const nearest = [...before.slice(held), ...before.slice(0, held).reverse()];
+                pending = { key: nearest.find((key) => keys.includes(key)), fields: false };
+            });
+        },
+        // Once the page shows the items of `keys`.
+        settle: (list: HTMLElement | null | undefined, keys: string[]) => {
+            const next = pending;
+            if (!list || !next) return;
+            pending = undefined;
+            const item = next.key === undefined ? undefined : itemsIn(list)[keys.indexOf(next.key)];
+            const places = [
+                ...(item && next.fields ? item.querySelectorAll<HTMLElement>(FIELDS) : []),
+                ...(item ? item.querySelectorAll<HTMLElement>(`button, ${FIELDS}`) : []),
+                ...list.querySelectorAll<HTMLElement>(':scope > [data-item-add]'),
+                list,
+            ];
+            // After the page has drawn, since a tooltip that the focus opens renders its text at once.
+            queueMicrotask(() => {
+                for (const place of places) {
+                    if (place !== list && place.tabIndex < 0) continue;
+                    place.focus();
+                    if (document.activeElement === place) return;
+                }
+            });
+        },
+    };
 }

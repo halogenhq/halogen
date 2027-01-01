@@ -111,6 +111,7 @@ const own = computed(() => {
         :option-label="optionLabel"
         :resource-url="context.resourceUrl"
         :record-key="context.recordKey"
+        :id-prefix="context.idPrefix"
     />
     <component :is="CONTROLS[component.component]" v-else :component="component" v-bind="{ ...shared, ...own }" />
 </template>

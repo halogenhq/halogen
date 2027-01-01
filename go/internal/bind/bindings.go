@@ -80,10 +80,30 @@ func (b FormActionBinding[S]) BindFormAction(probe *Probe, run StateRun[S]) (For
 	return b(probe, run)
 }
 
-// StateRun runs hook on a form's state S on operation's page, values by
-// column as the browser holds them, over probe, the form's model, and
-// returns what the hook changed.
-type StateRun[S any] func(ctx context.Context, probe *Probe, operation schema.Operation, values map[string]jsontext.Value, hook func(ctx context.Context, state S) error) (schema.FormStatePatch, error)
+// StateRun runs hook on the state S of a form as held, over probe, the
+// form's model, and returns what the hook changed.
+type StateRun[S any] func(ctx context.Context, probe *Probe, held FormState, hook func(ctx context.Context, state S) error) (schema.FormStatePatch, error)
+
+// FormState is a form as the browser holds it.
+type FormState struct {
+	Operation schema.Operation
+	// Values are the fields' values, by column.
+	Values map[string]jsontext.Value
+	// Lists are the repeaters that the user sees, by column.
+	Lists map[string]StateList
+}
+
+// StateList is a repeater of a form that the browser holds.
+type StateList struct {
+	// Start is what an added item starts with.
+	Start map[string]jsontext.Value
+	// IsLocked is whether the user may not change it.
+	IsLocked bool
+	// MaxItems is the most items that it takes, or nil for any.
+	MaxItems *int
+	// Lists are the repeaters of an item, by column.
+	Lists map[string]StateList
+}
 
 // HeaderActionBinder is a record action in a form section's header.
 type HeaderActionBinder interface {

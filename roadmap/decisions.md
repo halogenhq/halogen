@@ -404,6 +404,21 @@ Each queued action, import and export has one toast:
 
 Why: a user who starts long work wants to go on, and to hear once how it went. A run that failed must never read as done.
 
+### D104: A hook adds and removes the items of a list as the user does
+
+A live field's hook adds an item at the end of a repeater, and removes the ones it names:
+
+- **The API** is beside what sets the fields of the items there. In Rust, `items_mut` gives a list with `add` and `retain`, as a `Vec` has. In Go, `AddItem` returns a pointer as `Items` does, and `RemoveItem` takes one. In PHP, `addItem` and `removeItems` take a closure as `eachItem` does, and `addItemIn` and `removeItemsIn` a column as `eachItemIn` does.
+- **The wire** names places, and holds no item whole. `items` of the patch has the list's path, and for each item its place before or `null` for an added one. The page starts that one at its fields' defaults, as its Add button does, and the paths of `state` and `fields` name the places after. A list that the hook sets whole goes whole.
+- **The items that stay** keep their keys, and with them the focus, the text that isn't saved, their errors and the uploads under way. An upload stops with its item.
+- **An edit wins over the answer.** If the user changed the list since, the answer leaves all of it alone.
+- **The page shows it without moving.** An added item is open, the focus stays where it was, and a status message says how many items came and went (WCAG 3.2.2 and 4.1.3). If the focus was in a removed item, it goes where a delete by the user takes it.
+- **The limits are the user's.** A full list takes no item, and one that the user can't change keeps its items. The save checks the least number of items and the policy of the related records. A list without its Add and Delete buttons takes both, since those methods remove the buttons alone.
+
+Inserting at a place, reordering, a builder's blocks and a join table's rows stay out until an application needs them.
+
+Why: Filament, React Hook Form and Phoenix LiveView give each item an identity of its own, so that a change around it loses nothing, and React-Admin starts an added item at its defaults. React Hook Form moves the focus to an item that the user's own click adds. One that comes with an answer from the server would take the focus from what the user is typing.
+
 ### D100: 0.8.0 takes the breaking changes that a review of every language found
 
 - **A related column in Go is a pointer,** `&o.Customer.Name`, and a function where the relationship leads to several records.
