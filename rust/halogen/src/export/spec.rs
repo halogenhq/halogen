@@ -139,6 +139,7 @@ impl ExportSpec {
                 .filter_map(|format| Some((format.id().to_owned(), format.label()?.text())))
                 .collect(),
             options: self.options_form().map(|options| options.form().to_schema().components),
+            option_labels: schema::props::OptionLabels::default(),
         }
     }
 

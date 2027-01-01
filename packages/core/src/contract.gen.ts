@@ -13526,7 +13526,7 @@ export interface ContentLocale {
 /**
  * The labels of the records that a record's relationship fields have chosen, by field, or for a
  * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
- * preload.
+ * preload. Those at such a path also name what an item that the user adds to the list starts with.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionLabels".
@@ -14665,6 +14665,10 @@ export interface Exporter {
      */
     formats: ExportFormat[];
     /**
+     * The labels of the choices that the options' selects start with by their defaults.
+     */
+    optionLabels?: OptionLabels;
+    /**
      * The components of the options that the dialog asks for under the columns and the kinds of file,
      * whose values the request sends as `options`.
      */
@@ -14994,6 +14998,10 @@ export interface Importer {
      * The most rows that a file may hold.
      */
     maxRows: number;
+    /**
+     * The labels of the choices that the options' selects start with by their defaults.
+     */
+    optionLabels?: OptionLabels;
     /**
      * The components of the options that the dialog asks for under the file's columns. The request
      * sends their values as `options`, a JSON object as text, since its body holds the file.
