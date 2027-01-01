@@ -15,6 +15,7 @@ import {
     setLink,
     toolStates,
     toolsOf,
+    fittingTools,
     visibleGroups,
 } from './rich-editor-tools';
 
@@ -170,6 +171,14 @@ describe('what a menu inserts', () => {
         expect(editor.getHTML()).toBe(
             '<p><span data-type="mergeTag" data-id="first_name">{{ First name }}</span> </p>',
         );
+    });
+});
+
+describe('fittingTools', () => {
+    it('keeps the first tools of a group that has no room', () => {
+        expect(fittingTools([180, 80], [28, 28, 28, 28, 28, 28], 200, 28)).toEqual({ groups: 0, tools: 5 });
+        expect(fittingTools([180, 80], [28, 28, 28, 28, 28, 28], 270, 28)).toEqual({ groups: 2, tools: 0 });
+        expect(fittingTools([180, 80], [28, 28, 28, 28, 28, 28], 220, 28)).toEqual({ groups: 1, tools: 0 });
     });
 });
 

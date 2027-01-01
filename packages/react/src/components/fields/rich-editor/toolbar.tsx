@@ -1,5 +1,6 @@
 import type { RichEditorTool, RichEditorToolbarItem, ToolbarButtonGroup } from '@halogenhq/core';
 import {
+    fittingTools,
     floatingAnchor,
     floatingNode,
     floatingOptions,
@@ -10,7 +11,6 @@ import {
     ALT_TEXT_PROMPT,
     LINK_PROMPT,
     RICH_TEXT_TOOLS,
-    visibleGroups,
 } from '@halogenhq/core/rich-editor';
 import { type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -35,8 +35,8 @@ import { ColorMenu, InsertMenu, MenuTools } from './toolbar-menus';
 import { TOOL_ICONS } from './tool-icons';
 import { keepSelection, useTools } from './tools-context';
 
-// A group that doesn't fit the toolbar's width moves into the overflow menu at its end, with every group after it. A
-// `sticky` toolbar stays below the page's sticky layers (`--sticky-offset`) while the editor is in view.
+// A group that doesn't fit the toolbar's width moves into the overflow menu at its end, with every group after it, and
+// where the first one doesn't, it keeps the tools that do. A `sticky` toolbar stays below the page's sticky layers (`--sticky-offset`) while the editor is in view.
 export function RichEditorToolbar({
     groups,
     label,
@@ -49,8 +49,8 @@ export function RichEditorToolbar({
     const t = useTranslator();
     const toolbar = useRef<HTMLDivElement>(null);
     const more = useRef<HTMLButtonElement>(null);
-    const visible = useVisibleGroups(toolbar, groups.length);
-    const hidden = groups.slice(visible);
+    const { visible, tools } = useFittingTools(toolbar, groups.length);
+    const hidden = tools > 0 ? [groups[0].slice(tools), ...groups.slice(1)] : groups.slice(visible);
     useStickyHeight(toolbar, sticky);
 
     return (
@@ -70,11 +70,12 @@ export function RichEditorToolbar({
                         <div
                             key={groupKey(group)}
                             data-group={index}
-                            hidden={index >= visible}
+                            data-part={(index === 0 && tools > 0) || undefined}
+                            hidden={index >= visible && !(index === 0 && tools > 0)}
                             className="flex shrink-0 items-center gap-0.5 pe-0.5"
                         >
                             {index > 0 && <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />}
-                            {group.map((item) =>
+                            {(index === 0 && tools > 0 ? group.slice(0, tools) : group).map((item) =>
                                 isToolGroup(item) ? (
                                     <ToolbarDropdown key={itemKey(item)} group={item} />
                                 ) : (
@@ -126,19 +127,25 @@ export function RichEditorToolbar({
     );
 }
 
-// The overflow menu takes the room of a tool. Each group's width is measured while it shows, and every group shows
-// before the first measure.
-function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: number): number {
+// How many groups show, or else how many tools of the first. The overflow menu takes the room of a tool. Each group's
+// width is measured while it shows whole, and every group shows before the first measure.
+function useFittingTools(toolbar: RefObject<HTMLDivElement | null>, count: number) {
     const [visible, setVisible] = useState(count);
+    const [tools, setTools] = useState(0);
     const widths = useRef<number[]>([]);
+    const toolWidths = useRef<number[]>([]);
     const menu = useRef(0);
 
     useLayoutEffect(() => {
         const element = toolbar.current;
         if (!element) return;
         const measure = () => {
-            for (const group of element.querySelectorAll<HTMLElement>(':scope > [data-group]:not([hidden])')) {
+            for (const group of element.querySelectorAll<HTMLElement>(
+                ':scope > [data-group]:not([hidden], [data-part])',
+            )) {
                 widths.current[Number(group.dataset.group)] = group.getBoundingClientRect().width;
+                if (group.dataset.group === '0')
+                    toolWidths.current = [...group.querySelectorAll('button')].map((tool) => tool.offsetWidth);
             }
             const style = getComputedStyle(element);
             const room =
@@ -149,7 +156,9 @@ function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: numb
             // A group that is hidden has no button to go by, so the last width that was seen stands.
             const more = element.querySelector(':scope > :not([data-group]) button') ?? element.querySelector('button');
             menu.current = more?.getBoundingClientRect().width || menu.current;
-            setVisible(visibleGroups(sizes, room, menu.current));
+            const fitting = fittingTools(sizes, toolWidths.current, room, menu.current);
+            setVisible(fitting.groups);
+            setTools(fitting.tools);
         };
         const observer = new ResizeObserver(measure);
         observer.observe(element);
@@ -157,7 +166,7 @@ function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: numb
         return () => observer.disconnect();
     }, [toolbar, count]);
 
-    return visible;
+    return { visible, tools };
 }
 
 function ToolbarTool({ tool }: { tool: RichEditorTool }) {

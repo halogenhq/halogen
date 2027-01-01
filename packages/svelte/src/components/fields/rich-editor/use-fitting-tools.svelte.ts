@@ -1,24 +1,31 @@
-import { visibleGroups } from '@halogenhq/core/rich-editor';
+import { fittingTools } from '@halogenhq/core/rich-editor';
 import { untrack } from 'svelte';
-import type { Current } from '@/lib/use-snapshot.svelte';
 
-// How many of the groups show of the toolbar that `hold` is attached to. The overflow menu takes the room of a tool.
-// Each group's width is measured while it shows, and every group shows before the first measure.
-export function useVisibleGroups(
-    count: () => number,
-): Current<number> & { hold: (toolbar: HTMLElement) => () => void } {
+// How many of the groups show of the toolbar that `hold` is attached to, or else how many tools of the first. The
+// overflow menu takes the room of a tool. Each group's width is measured while it shows whole, and every group shows
+// before the first measure.
+export function useFittingTools(count: () => number) {
     let visible = $state(untrack(count));
+    let tools = $state(0);
     const widths: number[] = [];
+    let toolWidths: number[] = [];
     let menu = 0;
     return {
-        get current() {
+        get visible() {
             return visible;
         },
-        hold(toolbar) {
+        get tools() {
+            return tools;
+        },
+        hold(toolbar: HTMLElement) {
             const total = count();
             const measure = () => {
-                for (const group of toolbar.querySelectorAll<HTMLElement>(':scope > [data-group]:not([hidden])')) {
+                for (const group of toolbar.querySelectorAll<HTMLElement>(
+                    ':scope > [data-group]:not([hidden], [data-part])',
+                )) {
                     widths[Number(group.dataset.group)] = group.getBoundingClientRect().width;
+                    if (group.dataset.group === '0')
+                        toolWidths = [...group.querySelectorAll('button')].map((tool) => tool.offsetWidth);
                 }
                 const style = getComputedStyle(toolbar);
                 const room =
@@ -30,7 +37,9 @@ export function useVisibleGroups(
                 const more =
                     toolbar.querySelector(':scope > :not([data-group]) button') ?? toolbar.querySelector('button');
                 menu = more?.getBoundingClientRect().width || menu;
-                visible = visibleGroups(sizes, room, menu);
+                const fitting = fittingTools(sizes, toolWidths, room, menu);
+                visible = fitting.groups;
+                tools = fitting.tools;
             };
             const observer = new ResizeObserver(measure);
             observer.observe(toolbar);

@@ -13,6 +13,7 @@ use Halogen\Form\TakesLayoutColumns;
 use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Infolist as Schema;
+use Halogen\Support\Responsive;
 
 /** What a page or a modal shows of a record: entries, and the layouts that hold them. */
 final class Infolist
