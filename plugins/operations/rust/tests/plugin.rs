@@ -889,11 +889,11 @@ async fn a_scheduled_task_lists_its_newest_runs(app: Application) -> laravel::Re
         .await
         .assert_ok()
         .assert_halogen()
-        .equals("record.runs.0.outcome", "failed")
-        .equals("record.runs.0.took", "1.5 s")
-        .equals("record.runs.0.error", "The mail server refused the message.")
-        .equals("record.runs.1.outcome", "succeeded")
-        .equals("record.runs.1.took", "1 min 0 s")
+        .equals("record.runs.0.values.outcome", "failed")
+        .equals("record.runs.0.values.took", "1.5 s")
+        .equals("record.runs.0.values.error", "The mail server refused the message.")
+        .equals("record.runs.1.values.outcome", "succeeded")
+        .equals("record.runs.1.values.took", "1 min 0 s")
         .missing("record.runs.2");
     app.get("/admin/schedule/newsletter")
         .acting_as(&eve())
@@ -1035,7 +1035,7 @@ async fn a_task_runs_on_its_queue_and_keeps_its_runs(app: Application) -> larave
         .await
         .assert_ok()
         .assert_halogen()
-        .equals("record.runs.0.outcome", "succeeded")
+        .equals("record.runs.0.values.outcome", "succeeded")
         .missing("record.runs.1");
     Ok(())
 }

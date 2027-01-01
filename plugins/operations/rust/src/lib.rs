@@ -171,14 +171,15 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
         let panel = panel
             .page_with::<QueuesPage<U>>(place)
             .configured_resource(FailedJobResource::<U>::with_configuration(self.placement.clone()))
-            .configured_resource(BatchResource::<U>::with_configuration(self.placement.clone()))
-            .configured_resource(WorkflowRunResource::<U>::with_configuration(self.placement.clone()))
             .on_prune("finished jobs", runs::prune);
         let panel = if self.finished_jobs {
             panel.configured_resource(FinishedJobResource::<U>::with_configuration(self.placement.clone()))
         } else {
             panel
         };
+        let panel = panel
+            .configured_resource(BatchResource::<U>::with_configuration(self.placement.clone()))
+            .configured_resource(WorkflowRunResource::<U>::with_configuration(self.placement.clone()));
         let panel = if U::tasks(Tasks::default()).is_empty() {
             panel
         } else {
