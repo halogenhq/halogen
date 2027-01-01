@@ -16,6 +16,7 @@ use super::run::{
     ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, throttle,
     validated, validated_with_files,
 };
+use super::uploads::Taking;
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, PendingQueue, RateLimit};
 use crate::form::{FormSpec, UploadTarget};
@@ -429,7 +430,8 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 input.values,
             )));
         }
-        let (values, files) = validated_with_files(self.form.as_ref(), user, input, uploads).await?;
+        let (values, mut files) = validated_with_files(self.form.as_ref(), user, input, uploads).await?;
+        let taking = Taking::of(self.form.as_ref(), uploads, &values);
         let run = match runner.run(user, values) {
             Ok(run) => run,
             Err(error) => {
@@ -437,7 +439,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 return Err(error);
             }
         };
-        let ran = run.await;
+        let ran = taking.during(&mut files, run).await;
         files.settle(&ran).await;
         ran
     }

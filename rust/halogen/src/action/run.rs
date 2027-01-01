@@ -19,8 +19,8 @@ use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, Res
 use crate::form::input::{check_current_passwords, check_relationships, stop_precognition_after_step};
 use crate::form::options::{form_option_labels, grant_select_modals, related_models, related_resources, selects};
 use crate::form::{
-    FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads,
-    html_entry_problem, save_buttons_problem, store_files,
+    FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, html_entry_problem,
+    save_buttons_problem, store_files, takes_uploads,
 };
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
@@ -399,7 +399,7 @@ async fn store_modal_files(
     values: &mut Map<String, Value>,
     uploads: Option<&UploadTarget>,
 ) -> laravel::Result<StoredFiles> {
-    let Some(form) = form.filter(|form| has_uploads(form)) else {
+    let Some(form) = form.filter(|form| takes_uploads(form)) else {
         return Ok(StoredFiles::default());
     };
     let target = uploads.ok_or_else(|| {
@@ -421,7 +421,7 @@ pub(super) async fn validated_with_files<U: Send + Sync + 'static>(
 
 #[track_caller]
 pub(crate) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str) {
-    if form.is_some_and(has_uploads) {
+    if form.is_some_and(takes_uploads) {
         panic!("the action `{name}` can't upload files: {place} take no uploads, only a resource's and a page's do");
     }
 }

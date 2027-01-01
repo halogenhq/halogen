@@ -156,7 +156,7 @@ func isQueued(action *bind.Action) bool {
 
 // A job has no session, which the uploads of a modal belong to.
 func queuedProblem(action *bind.Action) string {
-	if isQueued(action) && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
+	if isQueued(action) && slices.ContainsFunc(action.Inputs, upload.TakesFiles) {
 		return "which runs on the queue, whose jobs have no session for the files that its modal uploads: drop its Queued or its file fields"
 	}
 

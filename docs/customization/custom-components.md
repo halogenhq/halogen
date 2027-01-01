@@ -574,6 +574,22 @@ Call :rust[`upload`]:go[`Upload`]:php[`upload`] in both methods:
 
 If the save fails after you stored the file, the database goes back to how it was, but your file is still on the disk. Delete it in :rust[`on_rollback`]:go[`OnRollback`]:php[`onRollback`], which runs in that case. :rust[It never runs for a save without a transaction.]:go[It never runs for a save without a transaction.]
 
+### Uploading files in an action
+
+A component in the [modal of an action](../actions/modals.md) may upload files too. The value is a field of the action's input, and it holds the token. This action asks the customer to sign for an order, in a component that draws the signature box:
+
+::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/action-upload]{meta='title="src/admin/actions/sign_for_delivery.rs"'}
+
+::include[../../go/examples/shop/docs/extending/custom-components/admin/sign_for_delivery.go#extending/custom-components/action-upload]{meta='title="admin/sign_for_delivery.go"'}
+
+::include[../../php/examples/shop/docs/app/RelatedValues/SignInput.php#extending/custom-components/action-upload]{meta='title="app/Admin/Actions/SignInput.php"'}
+
+::include[../../php/examples/shop/docs/app/RelatedValues/SignForDelivery.php#extending/custom-components/action-upload]{meta='title="app/Admin/Actions/SignForDelivery.php"'}
+
+:rust[`Upload::take`]:go[`form.TakeUpload`]:php[`Upload::take`] returns the file, and shows an error under the field if the token isn't valid. Store the file somewhere else, because Halogen deletes the uploaded copy once the action has run. If the action fails, the copy stays, and the user can run it again.
+
+An action can take files wherever it can have a [file upload](../actions/modals.md#uploading-files).
+
 ### Copying and importing the value
 
 When a user [replicates a record](../actions/built-in-actions.md), the copy doesn't have the value by default. To copy it, :rust[implement `replicate`]:go[implement `form.RelatedReplicator`]:php[write a `replicate` method]:
@@ -661,6 +677,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Change | `Change::new` | `form.Change` | `Change` | Report the old and new value to the activity log. |
 | File rules | `accepted_file_types`, `max_size`, `min_size`, `image` | `AcceptedFileTypes`, `MaxSize`, `MinSize`, `Image` | `acceptedFileTypes`, `maxSize`, `minSize`, `image` | Limit the type and size of the files. |
 | Uploaded file | `Check::upload`, `Save::upload`, with `name` and `read` | `Check.Upload`, `Save.Upload`, with `Name` and `Open` | `Check::upload`, `Save::upload`, with `name` and `file` | Look at a file, or take it. |
+| File of an action | `Upload::take` | `form.TakeUpload` | `Upload::take` | Take a file in the handler of an action. |
 | Undo | `Save::on_rollback` | `Save.OnRollback` | `Save::onRollback` | Clean up when a save fails. |
 | Copy | `replicate` | `RelatedReplicator` | `replicate` | Copy the value with its record. |
 | Import | `IMPORTS`, `import` | `RelatedImporter` | `ImportsValue` | Read the value from a file's cell. |

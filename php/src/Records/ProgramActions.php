@@ -12,7 +12,7 @@ use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Ai\Program;
 use Halogen\Ai\ProgramOperation;
-use Halogen\Files\HoldsFiles;
+use Halogen\Files\TakesUploads;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
 use Halogen\Http\ActionForm;
@@ -331,7 +331,7 @@ final readonly class ProgramActions
         if ($own?->isDownload) {
             throw new HttpException(406, 'This action answers with a file, which only the panel\'s pages download: run it there.');
         }
-        if (array_any(iterator_to_array(FormTree::declared($fields), false), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles() && $field->requiresOn(Operation::Create))) {
+        if (array_any(iterator_to_array(FormTree::declared($fields), false), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles() && $field->requiresOn(Operation::Create))) {
             throw new HttpException(406, 'This action takes a file, which only the panel\'s pages upload: run it there.');
         }
     }

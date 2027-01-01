@@ -17,6 +17,7 @@ use Halogen\Panel;
 use Halogen\PanelChecks;
 use Halogen\PanelResources;
 use Halogen\RelatedValues\FileRules;
+use Halogen\RelatedValues\Upload;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Gazette\Extra;
 use Halogen\Tests\Fixtures\Gazette\GazetteArticleResource;
@@ -276,6 +277,21 @@ describe('a file that a component uploads', function () {
         Photos::$fails = false;
         change($article, ['photos' => [$token]])->assertSessionHasNoErrors();
         expect(extras($article, 'photo'))->toBe(['harbour.png']);
+    });
+
+    it('goes to the action whose modal uploaded it', function () {
+        [, , $article] = gazette();
+        $url = GAZETTE."/{$article->id}";
+        $token = post("/gazette/forge/uploads?resource=articles&record={$article->id}&action=file-print&field=print", ['file' => sent(png(), 'harbour.png')], ['Accept' => 'application/json'])->assertOk()->json('token');
+        $file = fn (mixed $print, bool $sealed = false): TestResponse => postJson("{$url}/actions/file-print", ['print' => $print, 'sealed' => $sealed]);
+
+        $file(photo())->assertUnprocessable()->assertJsonValidationErrors(['print' => 'The selected print is invalid.']);
+        $file($token, sealed: true)->assertUnprocessable()->assertJsonValidationErrors('sealed');
+        expect(Storage::disk('local')->allFiles())->toHaveCount(2);
+
+        $file($token)->assertRedirect();
+        expect(Storage::disk('public')->allFiles('prints'))->toBe(['prints/harbour.png'])->and(Storage::disk('local')->allFiles())->toHaveCount(1)
+            ->and(fn () => Upload::take($token))->toThrow(LogicException::class, 'no such action runs here');
     });
 });
 

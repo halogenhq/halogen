@@ -26,6 +26,7 @@ use Docs\BulkActions;
 use Docs\CommandPalette;
 use Docs\Modals;
 use Docs\Policies;
+use Docs\RelatedValues\SignForDelivery;
 use Docs\Results;
 use Docs\Users;
 use Halogen\Action\ActionResult;
@@ -304,4 +305,11 @@ it('cancels the stale orders and archives what sold out', function () {
     expect(Order::query()->where('status', OrderStatus::Pending)->where('placed_at', '<', now()->subDays(30))->exists())->toBeFalse()
         ->and(Product::query()->where('status', ProductStatus::Active)->where('stock', 0)->exists())->toBeFalse()
         ->and(User::query()->where('name', 'Olivia M.')->exists())->toBeTrue();
+});
+
+it('hands an action the file that its component uploads', function () {
+    $resource = ActionSampleResource::of(SignForDelivery::class);
+    checkActions($resource);
+
+    expect(data_get(actionsOf($resource), '0.schema.0.upload'))->toEqual(['image' => true, 'maxSize' => 512]);
 });

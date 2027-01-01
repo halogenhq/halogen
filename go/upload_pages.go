@@ -5,7 +5,10 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
+	"sync"
 
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -111,6 +114,52 @@ func storeActionFiles(ctx context.Context, run actionRun, target files.Target) (
 	}
 
 	return value.Elem().Interface(), settled, nil
+}
+
+// takingUploads returns r, on which the action of run takes the files that its modal uploaded for target through custom
+// fields, and stored, which then ends those that it took with the files of the modal's file fields.
+func takingUploads(r *web.Request, run actionRun, target files.Target, stored *upload.Stored) (*web.Request, *upload.Stored) {
+	taking := map[string]bind.Input{}
+	var paths []string
+	for path, input := range bind.FieldsOf(run.action.Inputs, "") {
+		if input.RelatedUploads != nil {
+			taking[path] = input
+			paths = append(paths, path)
+		}
+	}
+	if len(paths) == 0 {
+		return r, stored
+	}
+	if stored == nil {
+		stored = &upload.Stored{}
+	}
+	var mu sync.Mutex
+	take := func(ctx context.Context, token string) (files.Token, error) {
+		var refusedField, refusal string
+		for _, path := range paths {
+			input := taking[path]
+			found, problem, err := upload.Waiting(ctx, run.session, target, path, token, *input.RelatedUploads, input.AttributeIn(ctx))
+			if err != nil {
+				return files.Token{}, err
+			}
+			if problem == "" {
+				mu.Lock()
+				defer mu.Unlock()
+				stored.Take(upload.File{Storage: files.Storage{Disk: found.Disk}, Path: found.Path})
+				return found, nil
+			}
+			column, _, _ := strings.Cut(path, ".")
+			if refusal == "" || strings.Contains(string(run.values[column]), token) && !strings.Contains(string(run.values[refusedField]), token) {
+				refusedField, refusal = column, problem
+			}
+		}
+		var invalid validation.Errors
+		invalid.Add(refusedField, refusal)
+
+		return files.Token{}, &web.InputError{Fields: invalid}
+	}
+
+	return r.WithContext(bind.TakingUploads(r.Context(), take)), stored
 }
 
 // Only the page that registers a tenant posts outside one.

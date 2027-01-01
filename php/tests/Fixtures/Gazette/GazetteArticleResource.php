@@ -72,7 +72,7 @@ class GazetteArticleResource extends Resource
     public function table(Columns $article): Table
     {
         return Table::make([TextColumn::make($article->title), TextColumn::loaded('quota', (new Quota)->load(...))->visibleFor('annotate'), CustomColumn::loaded('stickers', 'StickerList', (new Stickers)->load(...))])
-            ->recordActions([EditAction::make(), ReplicateAction::make()->excludedAttributes([$article->input('slots')])]);
+            ->recordActions([EditAction::make(), FilePrint::class, ReplicateAction::make()->excludedAttributes([$article->input('slots')])]);
     }
 
     public function import(Columns $article): Importer
