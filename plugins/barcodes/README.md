@@ -4,7 +4,7 @@ Show, scan and print barcodes and QR codes in your [Halogen](https://halogenhq.d
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/barcodes/cover-dark.webp">
-  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/barcodes/cover-light.webp" alt="A sheet of product labels in the panel, each with a name and a barcode, beside the choice of paper and copies">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/barcodes/cover-light.webp" alt="A record's page with a QR code under Watch the stream, above the reserved seats and the topics">
 </picture>
 
 - A field that takes a code from a hand scanner or the keyboard, and checks its digits.

@@ -4,7 +4,7 @@ Give the records of your [Halogen](https://halogenhq.dev) panel a PDF, such as a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/documents/cover-dark.webp">
-  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/documents/cover-light.webp" alt="An order's invoice open over the list of orders, with the Download and Print buttons">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/documents/cover-light.webp" alt="A writer's fee statement, a PDF open over the page: two articles with their dates and fees, and the total">
 </picture>
 
 - Open a record's document over the page, to read, print or download.
