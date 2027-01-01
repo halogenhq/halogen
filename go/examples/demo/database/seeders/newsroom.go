@@ -494,6 +494,13 @@ func post(
 	if index == 22 {
 		embed = "<script>window.planExplorer = true</script>"
 	}
+	// "A field guide to open-source funding" shows what a sponsor pays for,
+	// with the photographer's credit.
+	photo := ""
+	if index == 23 {
+		photo = `<figure><img src="/storage/venues/saigon-1.jpg" alt="Lit office towers at dusk">` +
+			"<figcaption>Ho Chi Minh City, where sponsors pay for the hall of our meetups. Photo: Bao Le</figcaption></figure>"
+	}
 	// A performance post measures before it claims, and a field guide
 	// answers its readers' questions.
 	benchmarks := ""
@@ -531,7 +538,7 @@ func post(
 		ReviewerID:    reviewer,
 		Title:         title,
 		Content: new("<p>" + teaser + "</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you " +
-			"something about " + subject.name + ".</p>" + benchmarks + faq + ask + embed),
+			"something about " + subject.name + ".</p>" + photo + benchmarks + faq + ask + embed),
 		Excerpt:         &teaser,
 		Stage:           stage,
 		Published:       published,
