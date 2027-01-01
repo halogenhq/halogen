@@ -1,0 +1,5 @@
+kind: Feature
+body: The [Signature plugin](https://halogenhq.dev/plugins/signature) takes a signature on a record, in a form or in an action's modal. Somebody types their name, draws on your colleague's device and accepts, or takes the typed name for a signature. The record's page, a list and a filter show who signed and when. Nobody changes a saved signature, and you choose who may clear one. Your code reads the picture for a PDF or an email.
+custom:
+  Title: Signature plugin
+time: 2027-01-01T22:05:00+07:00

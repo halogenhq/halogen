@@ -61,7 +61,7 @@ final class ComponentMakeCommand extends GeneratorCommand
             return false;
         }
         $name = class_basename($this->getNameInput());
-        if ($this->refusesExisting($this->componentFiles($name))) {
+        if (! $this->findsRenderer() || $this->refusesExisting($this->componentFiles($name))) {
             return false;
         }
         $this->writeComponent($name, 'hook');
