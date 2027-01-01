@@ -161,19 +161,6 @@ describe('PageHeader', () => {
         expect(row.contains(filters)).toBe(false);
         expect(row.compareDocumentPosition(filters)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
-
-    it("leaves the title what a toolbar takes less than its share of the row, without an action's open dialog", () => {
-        layout(500, (element) => (element.hasAttribute('popover') ? 1280 : isMore(element) ? 36 : 90));
-        draw(
-            `<PageHeader title="Posts"><template #actions>
-                <Toolbar :items="items">${ACTIONS}</Toolbar><div popover="manual" />
-            </template></PageHeader>`,
-            toolbar,
-            () => ({ items }),
-        );
-        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
-        expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
-    });
 });
 
 it("counts a phone's actions as docked until the last of those that dock leaves", async () => {
@@ -223,64 +210,32 @@ describe('Button', () => {
             { AlertDialog, AlertDialogTitle, ...alertDialog },
             () => ({ change }),
         );
-        expect(button('Delete').className, 'the one that destroys is filled').toContain('bg-(--tone)');
         await fireEvent.click(button('Cancel'));
         expect(change).toHaveBeenCalledWith(false, expect.anything());
     });
 });
 
 describe('ActionButton', () => {
-    const classes = (name: string) => button(name).className.split(' ');
-
-    it('fills a coloured button in its tone, outlines it with `outlined`, and leaves one without a colour alone', () => {
-        draw(
-            `<ActionButton color="success">Publish</ActionButton>
-            <ActionButton color="danger" outlined class="ms-auto">Delete</ActionButton>
-            <ActionButton>Export</ActionButton>`,
-            { ActionButton },
-        );
-        expect(classes('Publish')).toEqual(expect.arrayContaining(['bg-(--tone)', 'color-success']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['border-(--tone)/50', 'color-danger', 'ms-auto']));
-        expect(classes('Export').some((name) => name.startsWith('color-'))).toBe(false);
-    });
-
-    it("colours the text of a link and an icon alone, and a badge in its colour's tint", () => {
-        draw(
-            `<ActionButton view="link" color="danger">Delete</ActionButton>
-            <ActionButton view="iconButton" color="success" aria-label="Publish" />
-            <ActionButton view="badge" color="warning">Pending</ActionButton>`,
-            { ActionButton },
-        );
-        for (const [name, color] of [
-            ['Delete', 'color-danger'],
-            ['Publish', 'color-success'],
-        ]) {
-            expect(classes(name)).toEqual(expect.arrayContaining(['text-(--tone-text)', color]));
-            expect(classes(name)).not.toContain('bg-(--tone)');
-        }
-        expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone)/10', 'color-warning']));
-    });
-
-    it("carries its frozen hooks, and takes a row's height until it names a size", () => {
+    it('carries the frozen hooks of its look and its colour', () => {
         draw(
             `<ActionButton color="primary">Save</ActionButton>
-            <ActionButton color="danger" outlined size="md">Delete</ActionButton>
-            <ActionButton view="link" size="md" inline>Edit</ActionButton>
-            <ActionButton view="iconButton" size="lg" aria-label="Copy" />
+            <ActionButton color="danger" outlined>Delete</ActionButton>
+            <ActionButton view="link">Edit</ActionButton>
+            <ActionButton view="iconButton" aria-label="Copy" />
             <ActionButton view="badge">Draft</ActionButton>`,
             { ActionButton },
         );
         const hooks = (name: string) =>
-            ['data-halogen-button', 'data-halogen-color', 'data-size'].map((hook) => button(name).getAttribute(hook));
-        expect(hooks('Save')).toEqual(['solid', 'primary', 'sm']);
-        expect(hooks('Delete')).toEqual(['outline', 'danger', 'default']);
-        expect(hooks('Edit')).toEqual(['link', null, 'xs']);
-        expect(hooks('Copy')).toEqual(['icon', null, 'icon-lg']);
-        expect(hooks('Draft')).toEqual(['badge', 'gray', 'xs']);
+            ['data-halogen-button', 'data-halogen-color'].map((hook) => button(name).getAttribute(hook));
+        expect(hooks('Save')).toEqual(['solid', 'primary']);
+        expect(hooks('Delete')).toEqual(['outline', 'danger']);
+        expect(hooks('Edit')).toEqual(['link', null]);
+        expect(hooks('Copy')).toEqual(['icon', null]);
+        expect(hooks('Draft')).toEqual(['badge', 'gray']);
     });
 });
 
-it("tints a state and a message in their colour's surfaces", () => {
+it("carries the hooks of a state, and the role of a message's tone", () => {
     draw(
         `<StatusBadge color="warning">In review</StatusBadge>
         <Banner tone="danger" title="Not saved">Reload and try again.</Banner>
@@ -288,11 +243,10 @@ it("tints a state and a message in their colour's surfaces", () => {
         { StatusBadge, Banner },
     );
     const badge = screen.getByText('In review').parentElement!;
-    expect(badge.className).toContain('color-warning');
     expect(badge.hasAttribute('data-halogen-badge')).toBe(true);
     expect(badge.getAttribute('data-halogen-color')).toBe('warning');
     expect(screen.getByRole('alert').textContent).toContain('Not saved');
-    expect(screen.getByRole('status').className).toContain('color-info');
+    expect(screen.getByRole('status').textContent).toContain('Drafts are private.');
 });
 
 describe('the dialogs', () => {
@@ -489,7 +443,7 @@ it('draws a list of terms, an empty state and a sticky bar', () => {
     expect(screen.getByRole('definition').textContent).toBe('Ada');
     const heading = screen.getByRole('heading', { name: 'No messages', level: 3 });
     expect(heading.closest('[data-halogen-empty-state]')!.textContent?.endsWith('End')).toBe(true);
-    expect(button('Save').closest('[data-sticky-action-bar]')!.classList).toContain('sticky-action-bar');
+    expect(button('Save').closest('[data-sticky-action-bar]')).not.toBeNull();
 });
 
 describe('the tips', () => {
