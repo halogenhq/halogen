@@ -1,8 +1,8 @@
 // The meetups' planner, which the toolbar offers beside the calendar: an organiser drags a meetup to another evening
 // and another venue at once and back, does the same from the keyboard, and selects a free evening to book. The meetup
-// ends each scenario where the seed put it.
-import type { Locator, Page } from '@playwright/test';
-import { audit, expect, nextMeetup, staff, test } from './support';
+// ends each scenario where the seed put it. The scenarios that only look attach what they saw to the report.
+import type { Locator, Page, TestInfo } from '@playwright/test';
+import { audit, expect, gotoRightToLeft, nextMeetup, staff, test } from './support';
 
 const TITLE = 'WebAssembly beyond the browser';
 const VENUE = { name: 'The Forge Loft', id: '1' };
@@ -25,6 +25,9 @@ const written = (page: Page) =>
     page.waitForResponse(
         (response) => response.request().method() === 'PATCH' && response.url().endsWith('/columns/starts_at'),
     );
+
+const attach = async (info: TestInfo, name: string, page: Page) =>
+    info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
 
 async function middle(locator: Locator) {
     const box = (await locator.boundingBox())!;
@@ -101,6 +104,35 @@ test.describe('an organiser', () => {
             expect((await saved).request().postDataJSON()).toMatchObject({ row: venue.id });
             await expect(meetup(page)).toBeFocused();
         }
+    });
+
+    for (const colorScheme of ['light', 'dark'] as const)
+        test(`reads a month in ${colorScheme} mode, on a wide screen and on a phone`, async ({ page }, info) => {
+            await page.emulateMedia({ colorScheme });
+            for (const [width, height] of [
+                [1440, 900],
+                [390, 844],
+            ]) {
+                await page.setViewportSize({ width, height });
+                await page.goto(`/admin/forge/meetups?layout=planner&planner=month&date=${nextMeetup()}`);
+                await meetup(page).scrollIntoViewIfNeeded();
+                await expect(page.getByRole('main').getByText(VENUE.name, { exact: true })).toBeInViewport();
+                expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+                await audit(page, `the planner at ${width} px in ${colorScheme} mode`);
+                await attach(info, `${colorScheme}-${width}`, page);
+            }
+        });
+
+    test('has the venues at the right and the end of a meetup at its left in a right-to-left language', async ({
+        page,
+    }, info) => {
+        await gotoRightToLeft(page, week(nextMeetup()));
+        const card = await middle(meetup(page));
+        const venue = page.getByRole('main').getByText(VENUE.name, { exact: true });
+        expect((await middle(venue)).x).toBeGreaterThan(card.x);
+        const end = page.locator('.ec-event').filter({ hasText: TITLE }).locator('.ec-resizer');
+        expect((await middle(end)).x, 'the handle that moves the end').toBeLessThan(card.x);
+        await attach(info, 'right-to-left', page);
     });
 
     test('selects an evening at a venue to plan a meetup on it', async ({ page }) => {
