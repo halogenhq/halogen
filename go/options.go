@@ -229,16 +229,16 @@ func startingValues(inputs []bind.Input, operation schema.Operation, access bind
 	return start
 }
 
-// heldValues are the values of a form of inputs, and what each item that the user adds to one of its lists starts with,
+// heldChoices are the values of a form of inputs, and what each item that the user adds to one of its lists starts with,
 // by the path of the list and, in a builder, of the block.
-type heldValues struct {
+type heldChoices struct {
 	inputs []bind.Input
 	values schema.ResourceRecord
 	added  map[string]schema.ResourceRecord
 }
 
 // The items that hold the field at path, or the form's own values for a field of no list.
-func (h heldValues) items(path string) []schema.ResourceRecord {
+func (h heldChoices) items(path string) []schema.ResourceRecord {
 	items := itemsHolding(h.inputs, h.values, path)
 	if at := strings.LastIndex(path, "."); at > 0 {
 		if start, ok := h.added[path[:at]]; ok {
@@ -249,7 +249,7 @@ func (h heldValues) items(path string) []schema.ResourceRecord {
 	return items
 }
 
-func (h heldValues) add(operation schema.Operation, access bind.Access, defaults map[string]jsontext.Value) {
+func (h heldChoices) add(operation schema.Operation, access bind.Access, defaults map[string]jsontext.Value) {
 	for _, list := range h.inputs {
 		// The one record of a layout that is there already starts nothing but the items of its own lists.
 		isHeld := list.Items != nil && list.Items.One && h.values[list.Field.Column].Kind() == '{'
@@ -257,7 +257,7 @@ func (h heldValues) add(operation schema.Operation, access bind.Access, defaults
 	}
 }
 
-func (h heldValues) addTo(list bind.Input, operation schema.Operation, access bind.Access, defaults map[string]jsontext.Value, prefix string, isHeld bool) {
+func (h heldChoices) addTo(list bind.Input, operation schema.Operation, access bind.Access, defaults map[string]jsontext.Value, prefix string, isHeld bool) {
 	column := list.Field.Column
 	if list.Items == nil || access.IsHidden(column) {
 		return
@@ -296,7 +296,7 @@ func addsChoices(list bind.Input) bool {
 // that an item that the user of access adds starts with.
 func formLabels(ctx context.Context, inputs []bind.Input, operation schema.Operation, access bind.Access, values schema.ResourceRecord) (schema.OptionLabels, error) {
 	inputs = bind.On(inputs, operation)
-	held := heldValues{inputs: inputs, values: values, added: map[string]schema.ResourceRecord{}}
+	held := heldChoices{inputs: inputs, values: values, added: map[string]schema.ResourceRecord{}}
 	lists := slices.DeleteFunc(slices.Clone(inputs), func(input bind.Input) bool { return !addsChoices(input) })
 	if operation != schema.OperationView && len(lists) > 0 {
 		defaults, err := bind.ResolveDefaults(ctx, lists)
@@ -384,7 +384,7 @@ func chosenLabel(ctx context.Context, input bind.Input, raw jsontext.Value) (sch
 	return schema.OptionLabel{Label: found[0].Label}, true, nil
 }
 
-func itemOptionLabels(ctx context.Context, held heldValues) (schema.OptionLabels, error) {
+func itemOptionLabels(ctx context.Context, held heldChoices) (schema.OptionLabels, error) {
 	labels := schema.OptionLabels{}
 	for path, input := range optionFields(held.inputs) {
 		if !strings.Contains(path, ".") {

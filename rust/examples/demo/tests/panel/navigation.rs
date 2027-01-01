@@ -226,20 +226,18 @@ async fn a_members_sidebar_follows_their_role_and_not_their_other_attributes(app
 #[laravel::test]
 async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    // The browser writes the cookie in plain text, which the panel reads as it is.
-    app.get("/admin/forge")
-        .acting_as_past_challenge(&masthead.editor)
-        .cookie("sidebar_state", "false")
-        .await
-        .assert_halogen()
-        .equals("panel.sidebar", json!({ "isCollapsed": true }));
-    for open in [Some("true"), None] {
+    for (cookie, sidebar) in [
+        (Some("false"), json!({ "isCollapsed": true })),
+        (Some("true"), json!({ "isCollapsed": false })),
+        (None, json!({})),
+    ] {
         let request = app.get("/admin/forge").acting_as_past_challenge(&masthead.editor);
-        let request = match open {
+        // The browser writes the cookie in plain text, which the panel reads as it is.
+        let request = match cookie {
             Some(open) => request.cookie("sidebar_state", open),
             None => request,
         };
-        request.await.assert_halogen().equals("panel.sidebar", json!({}));
+        request.await.assert_halogen().equals("panel.sidebar", sidebar);
     }
     Ok(())
 }
