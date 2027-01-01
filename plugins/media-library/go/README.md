@@ -41,6 +41,8 @@ Thumbnails of PDF, SVG and video files need other programs too. Spatie lists the
 A collection says which files a record takes and which smaller versions, called conversions, to make of them:
 
 ```go
+import spatie "github.com/spatie/laravel-medialibrary-go"
+
 func Photos() spatie.Collection {
 	return spatie.Collection{
 		Name:             "photos",

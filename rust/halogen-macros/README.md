@@ -11,14 +11,14 @@ You don't need to install this crate: `halogen` exports every macro, such as `#[
 ```rust
 use halogen::HasLabel;
 
-#[derive(halogen_macros::HasLabel)]
+#[derive(HasLabel)]
 enum ProductStatus {
     Draft,
     #[label("For sale")]
     Active,
 }
 
-assert_eq!(ProductStatus::Active.label(), "For sale");
+assert_eq!(ProductStatus::Active.label().to_string(), "For sale");
 ```
 
 The docs cover [resources](https://halogenhq.dev/rust/docs/0.x/resources) and [labels in a select](https://halogenhq.dev/rust/docs/0.x/forms/select#enum_options).
