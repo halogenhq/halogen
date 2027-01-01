@@ -9,9 +9,11 @@ See the queues, failed jobs, batches and scheduled tasks of your application in 
 
 - The size of each queue, and how long its oldest job has waited.
 - Failed jobs with their errors.
+- Finished jobs, with how they ended and how long they took.
 - Batches with their progress, to cancel.
 - Workflow runs with their steps, in Rust and Go.
-- Each scheduled task's last and next run, and whether it's healthy.
+- Each scheduled task's runs, its next one, and whether it's healthy.
+- Tasks that you name and your staff starts from the panel, with who started each run.
 - Seeing the work and changing it are separate permissions.
 
 ## Install

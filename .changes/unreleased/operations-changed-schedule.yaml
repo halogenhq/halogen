@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The Operations plugin''s Schedule is a resource, which Rust and PHP export as `ScheduledTaskResource` in place of `SchedulePage`, and the plugin has a migration. Run `migrate`, and give the abilities of its scheduled tasks to your roles again.'
+time: 2027-01-01T20:36:00.000000+07:00
