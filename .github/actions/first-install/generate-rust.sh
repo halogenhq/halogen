@@ -73,7 +73,5 @@ make:halogen-resource User --panel Write
 make:halogen-dashboard Desk --home --panel Write
 COMMANDS
 
-# The first run writes the snapshot for review. The second checks it, as in docs/getting-started/quickstart.md.
 cargo clippy --all-targets -- -D warnings
-cargo test || test -s tests/snapshots/users.user.json
 cargo test
