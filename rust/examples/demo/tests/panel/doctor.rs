@@ -157,7 +157,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn an_advisory_of_the_directory_names_the_redirects_plugin(app: Application) -> laravel::Result<()> {
+async fn an_advisory_names_halogen_or_the_redirects_plugin(app: Application) -> laravel::Result<()> {
     let version = <Redirects<PostResource> as Plugin<User>>::VERSION.expect("the plugin's crate has a version");
     let advisories = format!(
         r#"
@@ -172,6 +172,29 @@ async fn an_advisory_of_the_directory_names_the_redirects_plugin(app: Applicatio
     );
     let http = client::fake()
         .with("raw.githubusercontent.com/halogenhq/plugins/*", advisories)
+        .with(
+            "api.github.com/repos/halogenhq/halogen/security-advisories?per_page=100",
+            client::response()
+                .header(
+                    "link",
+                    r#"<https://api.github.com/repos/halogenhq/halogen/security-advisories?after=1>; rel="next""#,
+                )
+                .json(json!([])),
+        )
+        .with(
+            "api.github.com/repos/halogenhq/halogen/security-advisories?after=1",
+            json!([{
+                "ghsa_id": "GHSA-aaaa-aaaa-aaaa",
+                "severity": "medium",
+                "summary": "A list shows a title",
+                "html_url": "https://github.com/halogenhq/halogen/security/advisories/GHSA-aaaa-aaaa-aaaa",
+                "vulnerabilities": [{
+                    "package": { "ecosystem": "rust", "name": "halogen" },
+                    "vulnerable_version_range": ">= 0.1.0",
+                    "patched_versions": null,
+                }],
+            }]),
+        )
         .prevent_stray_requests();
 
     app.command("halogen:doctor").await.assert_successful();
@@ -184,11 +207,16 @@ async fn an_advisory_of_the_directory_names_the_redirects_plugin(app: Applicatio
     app.command("halogen:doctor --advisories --strict")
         .await
         .assert_exit_code(1)
-        .assert_error_output_contains(&warning);
+        .assert_error_output_contains(&warning)
+        .assert_error_output_contains(
+            "has a medium severity advisory, GHSA-aaaa-aaaa-aaaa: A list shows a title. No version fixes it yet: \
+             https://github.com/halogenhq/halogen/security/advisories/GHSA-aaaa-aaaa-aaaa",
+        );
 
     let command = app.command("halogen:doctor --advisories --json").await;
     command.assert_successful();
     let report: Value = serde_json::from_str(command.output())?;
+    assert_eq!(report["advisories"][0]["id"], "GHSA-aaaa-aaaa-aaaa");
     let redirects = report["panels"]
         .as_array()
         .into_iter()
@@ -211,12 +239,24 @@ async fn an_advisory_of_the_directory_names_the_redirects_plugin(app: Applicatio
 
 #[laravel::test]
 async fn advisories_that_cannot_be_fetched_fail_the_command(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("raw.githubusercontent.com/*", 404);
+    let _http = client::fake().with("raw.githubusercontent.com/*", 404).with(
+        "api.github.com/*",
+        client::sequence().push(json!([])).push(
+            client::response()
+                .status(403)
+                .json(json!({ "message": "API rate limit exceeded for 192.0.2.1." })),
+        ),
+    );
 
     app.command("halogen:doctor --advisories")
         .await
         .assert_failed()
         .assert_error_output_contains("the plugin directory's advisories couldn't be fetched from");
+    app.command("halogen:doctor --advisories")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("the advisories of Halogen couldn't be fetched from GitHub")
+        .assert_error_output_contains("API rate limit exceeded");
     Ok(())
 }
 

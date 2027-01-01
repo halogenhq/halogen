@@ -1,0 +1,3 @@
+kind: Added
+body: "`halogen:doctor --advisories` names the published advisories that affect your version of Halogen, in Laravel PHP too."
+time: 2027-01-01T18:40:00+07:00

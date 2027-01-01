@@ -59,17 +59,50 @@ You may pass these options:
 |---|---|
 | `--strict` | Fail when there is a finding. [Your own choices](#your-own-choices) and the advice on [large tables](#large-tables) and [translations](#texts-without-a-translation) don't count. |
 | `--json` | Print the report as JSON. |
+| `--advisories` | Also [look for known security problems](#advisories). |
+
+### Checking for known security problems [#advisories]
+
+The `--advisories` option looks for known security problems in the version of Halogen that you run:rust[, and in your plugins]:go[, and in your plugins]. It downloads Halogen's [published advisories](https://github.com/halogenhq/halogen/security/advisories) from GitHub:rust[, and a list for plugins]:go[, and a list for plugins]. For each one that names your version, it says how severe it is and which release fixes it.
+
+If the command can't download them, it fails. If your production server has no internet access, run it in your continuous integration instead:
 
 :::rust
-A third option, `--advisories`, looks for known security problems in your plugins. It downloads a list from GitHub, and fails if it can't. If your production server has no internet access, run it in your continuous integration instead. It can't check a plugin whose version is unknown.
+```yaml {title=".github/workflows/security.yml"}
+- run: ./shop halogen:doctor --advisories --strict
+  env:
+    GITHUB_TOKEN: ${{ github.token }}
+```
 :::
 
 :::go
-A third option, `--advisories`, looks for known security problems in your plugins. It downloads a list from GitHub, and fails if it can't. If your production server has no internet access, run it in your continuous integration instead. It can't check a plugin whose version is unknown.
+```yaml {title=".github/workflows/security.yml"}
+- run: ./shop halogen:doctor --advisories --strict
+  env:
+    GITHUB_TOKEN: ${{ github.token }}
+```
 :::
 
 :::php
-The command lists your [plugins](../plugins/index.md) with their versions. To look for known security problems in them, run `composer audit` in your continuous integration.
+```yaml {title=".github/workflows/security.yml"}
+- run: php artisan halogen:doctor --advisories --strict
+  env:
+    GITHUB_TOKEN: ${{ github.token }}
+```
+:::
+
+Why the token? Without one, GitHub answers 60 requests an hour for each IP address, and the command fails once they are used up. The machines of a continuous integration share their addresses, so others may have used them. The token needs no permission.
+
+:::rust
+The command can't check a plugin whose version is unknown.
+:::
+
+:::go
+The command can't check a module whose version is unknown, such as one that a `replace` line reads from a directory.
+:::
+
+:::php
+The command can't check Halogen if Composer installed it from a branch or a directory. For your [plugins](../plugins/index.md) and other packages, run `composer audit` as well.
 :::
 
 ## Fixing what it finds
@@ -214,7 +247,8 @@ The report has `problems` and `panels` at the top.:php[ On your own machine, `an
 
 | Path | Holds |
 |---|---|
-| `problems` | The number of :rust[findings and advisories]:go[findings and advisories]:php[findings], without [your own choices](#your-own-choices). |
+| `problems` | The number of findings and advisories, without [your own choices](#your-own-choices). |
+| `advisories[]` | The known problems of your version of Halogen, with `--advisories`. |
 | `panels[].id`, `panels[].findings` | The name of a panel, and what is wrong with it. |
 | `panels[].resources[]` | The `slug` and the `findings` of each resource. Its `policy` pairs each `ability` with the `method` that answers it. |
 | `panels[].resources[].growth[]` | The advice for a resource whose table is large. It is missing when there is none. |
@@ -224,15 +258,13 @@ The report has `problems` and `panels` at the top.:php[ On your own machine, `an
 
 A plugin's `version` is `null` when it isn't known:php[, as for one inside your own application].
 
-:::rust
-With `--advisories`, each plugin also has `advisories`, with the `id`, `severity`, `summary`, `url` and `fixed` version of each known problem. The `fixed` version is `null` when no version fixes the problem. The `severity` is `low`, `medium`, `high` or `critical`.
+Each of the `advisories` has the `id`, `severity`, `summary`, `url` and `fixed` version of a known problem. The `fixed` version is `null` when no version fixes the problem. The `severity` is `low`, `medium`, `high` or `critical`.:rust[ With `--advisories`, each plugin has its own `advisories` too.]:go[ With `--advisories`, each plugin has its own `advisories` too.]
 
+:::rust
 The `configSection` is `set` when your configuration has the plugin's section, `default` when it uses the default values, and `none` when the plugin has no settings.
 :::
 
 :::go
-With `--advisories`, each plugin also has `advisories`, with the `id`, `severity`, `summary`, `url` and `fixed` version of each known problem. The `fixed` version is `null` when no version fixes the problem. The `severity` is `low`, `medium`, `high` or `critical`.
-
 The `settings` are `checked` when the plugin checks its settings at boot, and `none` otherwise.
 :::
 

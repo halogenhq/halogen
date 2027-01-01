@@ -23,7 +23,7 @@ use laravel::model::Model;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use self::advisories::{Advisories, Match};
+use self::advisories::{Advisories, HalogensAdvisories, Match};
 use super::default_order::DefaultOrder;
 use crate::PanelUser;
 use crate::assistant::Assistant;
@@ -39,6 +39,8 @@ pub(crate) mod readiness;
 
 // How many rows a table holds before a page that counts, sorts or searches them all is slow.
 const LARGE_TABLE: u64 = 100_000;
+
+const HALOGEN: &str = env!("CARGO_PKG_VERSION");
 
 /// What `halogen:doctor` reads of a resource: its model's table as the database has it, and how the
 /// resource reads the table. `#[halogen::resource]` builds it.
@@ -917,7 +919,7 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
-    /// Fetch the plugin directory's advisories, and warn about each plugin whose version one names.
+    /// Fetch the advisories of Halogen and of the plugin directory, and warn about each that names an installed version.
     #[arg(long)]
     advisories: bool,
     /// Exit with a failure when there is a problem.
@@ -930,12 +932,21 @@ pub(crate) async fn doctor(
 ) -> laravel::Result<u8> {
     let mut checkups = checkups(&panels).await?;
     if advisories {
-        checkups.advise(&Advisories::fetch().await?);
+        checkups.advise(
+            HalogensAdvisories::fetch().await?.of(HALOGEN)?,
+            &Advisories::fetch().await?,
+        );
     }
     if json {
         console.line(serde_json::to_string_pretty(&checkups)?);
     } else {
         print(console, &checkups.panels);
+        for advisory in checkups.advisories.iter().flatten() {
+            console.warn(advisory.line(&format!("Halogen {HALOGEN}")));
+        }
+        if checkups.advisories.as_ref().is_some_and(Vec::is_empty) {
+            console.line("No advisories name Halogen's version.");
+        }
         match checkups.problems {
             0 => console.success("No problems found."),
             1 => console.warn("1 problem found."),
@@ -952,20 +963,24 @@ struct PanelReport {
     report: Report,
 }
 
-/// What `halogen:doctor --json` prints: each panel's report, and how many problems they have
-/// together.
+/// What `halogen:doctor --json` prints: each panel's report, and how many problems they and
+/// Halogen's version have together.
 #[derive(Serialize)]
 pub(crate) struct Checkups {
     panels: Vec<PanelReport>,
+    /// Halogen's advisories that name its version, with `--advisories`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    advisories: Option<Vec<Match>>,
     problems: usize,
 }
 
 impl Checkups {
-    fn advise(&mut self, advisories: &Advisories) {
+    fn advise(&mut self, halogens: Vec<Match>, plugins: &Advisories) {
         for plugin in self.panels.iter_mut().flat_map(|panel| &mut panel.report.plugins) {
-            plugin.advisories = Some(advisories.of(plugin.id, plugin.version));
+            plugin.advisories = Some(plugins.of(plugin.id, plugin.version));
         }
-        self.problems = self.panels.iter().map(|panel| panel.report.count()).sum();
+        self.problems = halogens.len() + self.panels.iter().map(|panel| panel.report.count()).sum::<usize>();
+        self.advisories = Some(halogens);
     }
 }
 
@@ -980,6 +995,7 @@ pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
     Ok(Checkups {
         problems: reports.iter().map(|panel| panel.report.count()).sum(),
         panels: reports,
+        advisories: None,
     })
 }
 
@@ -1001,7 +1017,11 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
             );
             for plugin in &report.plugins {
                 for advisory in plugin.advisories.iter().flatten() {
-                    console.warn(advisory.line(plugin.id, plugin.version.unwrap_or_default()));
+                    console.warn(advisory.line(&format!(
+                        "The `{}` plugin {}",
+                        plugin.id,
+                        plugin.version.unwrap_or_default()
+                    )));
                 }
             }
             if report

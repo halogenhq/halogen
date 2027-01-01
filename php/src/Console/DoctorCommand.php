@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Composer\InstalledVersions;
+use Halogen\Doctor\Advisories;
 use Halogen\Doctor\Analysis;
 use Halogen\Doctor\Checkup;
 use Halogen\Doctor\Finding;
 use Halogen\Panels;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Str;
 
 /**
@@ -18,25 +21,41 @@ use Illuminate\Support\Str;
 final class DoctorCommand extends Command
 {
     protected $signature = 'halogen:doctor
+    {--advisories : Fetch the advisories of Halogen, and warn about each that names its version}
     {--strict : Fail when there is a finding}
     {--json : Print the report as JSON}';
 
     protected $description = 'Check the panels against the database, the disk and the settings of production';
 
-    public function handle(Panels $panels, Checkup $checkup, Analysis $analysis): int
+    public function handle(Panels $panels, Checkup $checkup, Analysis $analysis, Advisories $advisories): int
     {
         if ($panels->all() === []) {
             $this->components->error('The application has no panel: create one with [php artisan halogen:install].');
 
             return self::FAILURE;
         }
+        $version = InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev';
+        try {
+            $named = $this->option('advisories') ? $advisories->of($version) : null;
+        } catch (HttpClientException $error) {
+            $this->components->error("The advisories of Halogen couldn't be fetched from GitHub: {$error->getMessage()}");
+
+            return self::FAILURE;
+        }
         ['panels' => $panels, 'problems' => $problems] = $checkup->reports();
+        $problems += count($named ?? []);
         // A release installs no development package, so only a developer's machine is asked for one.
         $advice = $this->laravel->environment('local') ? $analysis->advice() : [];
         if ($this->option('json')) {
-            $this->line(json_encode(['panels' => $panels, 'problems' => $problems, ...($advice === [] ? [] : ['analysis' => $advice])], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $this->line(json_encode(['panels' => $panels, ...($named === null ? [] : ['advisories' => $named]), 'problems' => $problems, ...($advice === [] ? [] : ['analysis' => $advice])], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } else {
             array_map($this->print(...), $panels);
+            array_map(fn (array $advisory) => $this->components->warn(Advisories::line($version, $advisory)), $named ?? []);
+            if ($named !== null && ! Advisories::isRelease($version)) {
+                $this->components->warn("Halogen {$version} is no release, so its advisories weren't checked.");
+            } elseif ($named === []) {
+                $this->components->info("No advisories name Halogen's version.");
+            }
             if ($advice !== []) {
                 $this->components->info('To check your columns with PHPStan');
                 $this->components->bulletList($advice);

@@ -150,7 +150,7 @@ You may list the plugins of each panel, and check them for known security proble
 laravel halogen:doctor --advisories
 ```
 
-This check compares the version of each plugin with a list of known problems. A plugin inside your own application has no version, so the command can't check it.
+This check compares the versions of Halogen and of each plugin with [lists of known problems](../production/health-checks.md#advisories). A plugin inside your own application has no version, so the command can't check it.
 :::
 
 :::go
@@ -160,7 +160,7 @@ You may list the plugins of each panel, and check them for known security proble
 laravel halogen:doctor --advisories
 ```
 
-This check compares the version of each plugin with a list of known problems. A plugin inside your own application has no version, so the command can't check it. The same is true for a module that a `replace` line reads from a directory.
+This check compares the versions of Halogen and of each plugin with [lists of known problems](../production/health-checks.md#advisories). A plugin inside your own application has no version, so the command can't check it. The same is true for a module that a `replace` line reads from a directory.
 :::
 
 :::php
