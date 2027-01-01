@@ -3,7 +3,6 @@ module github.com/halogenhq/halogen-signature/go
 go 1.27.5
 
 require (
-	github.com/google/uuid v1.6.0
 	go.laravel.com v0.7.0
 	halogenhq.dev/halogen v0.10.0
 )
@@ -28,6 +27,7 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/go-tpm v0.9.8 // indirect
 	github.com/google/jsonschema-go v0.4.4 // indirect
+	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
