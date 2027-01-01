@@ -27,6 +27,8 @@ trait WritesComponents
     /** Whether the component can be written, which it says otherwise. */
     private function findsRenderer(): bool
     {
+        // One process may run the command more than once.
+        $this->renderer = null;
         if ($this->option('element')) {
             return true;
         }
