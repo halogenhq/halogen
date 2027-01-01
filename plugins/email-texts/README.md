@@ -2,6 +2,11 @@
 
 Let your team word the emails that your application sends, in each language, from your [Halogen](https://halogenhq.dev) panel.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/email-texts/cover-dark.webp">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/email-texts/cover-light.webp" alt="An email's form: the subject and the body, with tags for the reader's first name, the publication and the confirm button">
+</picture>
+
 - The subject and the body of each email, in every language that you send it in.
 - A preview of the whole email as you type, with sample values.
 - A test to your own address, and one button back to the default text.
