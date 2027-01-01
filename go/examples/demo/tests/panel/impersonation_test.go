@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
@@ -47,6 +48,22 @@ func TestWhatAnAdminChangesAsAWriterNamesThemBoth(t *testing.T) {
 		halogentest.AssertActivityLogged(t, client.Context(), admin.Activity, "/admin", "posts", 5, func(e halogen.StoredActivity[models.User]) bool {
 			return e.Event == event && e.Actor == "3" && e.Origin == want && e.Impersonator != nil && e.Impersonator.ID == 1
 		})
+	}
+}
+
+func TestTheReturnToTheAdminsAccountIsTheirOwn(t *testing.T) {
+	origins := []halogen.Origin{}
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Listeners = append(options.Listeners, laravel.Listen(func(ctx context.Context, _ accounts.ImpersonationStopped) error {
+			origins = append(origins, halogen.OriginOf(ctx))
+
+			return nil
+		}))
+	}))
+	acting(t, client).Delete("/admin/impersonation").AssertRedirect("/admin")
+
+	if len(origins) != 1 || origins[0] != (halogen.Origin{}) {
+		t.Errorf("the return's origins are %+v", origins)
 	}
 }
 

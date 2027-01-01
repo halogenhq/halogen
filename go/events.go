@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/log"
 
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -33,8 +34,6 @@ import (
 // them, since nobody logged in.
 
 var masked = jsontext.Value(`"[redacted]"`)
-
-const originKey = "halogen.origin"
 
 // Origin is where a write or a refused request comes from: an AI client
 // through the panel's MCP server, a script through its HTTP API, the panel's
@@ -63,13 +62,13 @@ type Origin struct {
 // dispatched ctx's job or workflow. It is the zero Origin for the panel's own
 // pages and outside a request.
 func OriginOf(ctx context.Context) Origin {
-	origin, _ := log.Hidden[Origin](ctx, originKey)
+	origin, _ := log.Hidden[Origin](ctx, accountflows.OriginKey)
 
 	return origin
 }
 
 func withOrigin(ctx context.Context, origin Origin) context.Context {
-	return log.WithHidden(ctx, originKey, origin)
+	return log.WithHidden(ctx, accountflows.OriginKey, origin)
 }
 
 // FieldChange is the change that a write made to one of its form's fields:

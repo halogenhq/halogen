@@ -258,8 +258,7 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return security(ctx, e.Panel, "", e.Actor, "impersonation_started", detail("account", e.Impersonated), detail("ip", e.IP))
 		}),
 		laravel.Listen(func(ctx context.Context, e accounts.ImpersonationStopped) error {
-			// The request began as the other user's.
-			return security(withOrigin(ctx, Origin{}), e.Panel, "", e.Actor, "impersonation_stopped", detail("account", e.Impersonated), detail("ip", e.IP))
+			return security(ctx, e.Panel, "", e.Actor, "impersonation_stopped", detail("account", e.Impersonated), detail("ip", e.IP))
 		}),
 		laravel.Listen(func(ctx context.Context, e ai.AccessTokenCreated) error {
 			return security(ctx, e.Panel, "", e.Actor, "access_token_created", present(detail("token", e.Name), detail("scopes", e.Grant.String()), detail("ip", e.IP))...)
