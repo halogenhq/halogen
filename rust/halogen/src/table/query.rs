@@ -5,6 +5,7 @@ use std::sync::Arc;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::calendar::CalendarSpec;
 use super::callback::{Argument, QueryCallback};
 use super::column::{Collation, Column, Nulls};
 use super::filter::{Constraint, FilterValue};
@@ -91,13 +92,12 @@ impl TableSpec {
         self.shown_columns().map(|column| column.column())
     }
 
-    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, or a move on its board or its
-    /// calendar does, so that each row carries its version, which the write sends.
+    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, or a move on its board, its
+    /// calendar or its planner does, so that each row carries its version, which the write sends.
     pub fn has_editable_columns(&self) -> bool {
         self.shown_board().is_some()
-            || self
-                .shown_calendar()
-                .is_some_and(|calendar| calendar.written().next().is_some())
+            || self.shown_calendar().is_some_and(CalendarSpec::is_movable)
+            || self.shown_planner().is_some_and(|planner| planner.is_movable())
             || self.iter_columns().any(Column::is_editable)
     }
 
@@ -826,6 +826,7 @@ impl TableSpec {
         let has_layout = match query.layout {
             Some(ListLayout::Board) => self.shown_board().is_some(),
             Some(ListLayout::Calendar) => self.shown_calendar().is_some(),
+            Some(ListLayout::Planner) => self.shown_planner().is_some(),
             None => true,
         };
         if !has_layout {
@@ -1063,7 +1064,7 @@ impl TableQuery {
     /// - filtered by the filters' defaults when the query string sets none of the table's filters,
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
     ///   `filter[]`, which sets none;
-    /// - on its calendar's default view and today, when the calendar's query names neither;
+    /// - on its calendar's or its planner's default view and today, when the query names neither;
     /// - in the request's content locale, for a table with translatable columns.
     pub fn apply_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
         self.locale = table.locales.as_ref().and_then(|_| crate::form::translatable::shown());
@@ -1114,6 +1115,11 @@ impl TableQuery {
             && let Some(calendar) = &table.calendar
         {
             super::calendar::shown(&mut self, calendar);
+        }
+        if self.layout == Some(ListLayout::Planner)
+            && let Some(planner) = &table.planner
+        {
+            super::planner::shown(&mut self, planner);
         }
         self
     }

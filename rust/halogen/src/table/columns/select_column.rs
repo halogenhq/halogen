@@ -150,7 +150,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
 
 impl<M, V> SelectColumn<M, V> {
     pub(in crate::table) fn relationship_mut(&mut self) -> Option<&mut RecordOptions> {
-        self.spec.relationship.as_mut()
+        self.spec.relationship_mut()
     }
 
     /// Lets users sort the table by this column.
@@ -228,6 +228,10 @@ impl<M, V> SelectColumn<M, V> {
 }
 
 impl SelectColumnSpec {
+    pub(in crate::table) fn relationship_mut(&mut self) -> Option<&mut RecordOptions> {
+        self.relationship.as_mut()
+    }
+
     pub(crate) fn select_schema(&self) -> schema::SelectColumn {
         let disabled_options = match &self.disabled_options {
             Some(disabled) => self

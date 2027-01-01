@@ -13,12 +13,14 @@ pub(crate) mod filters;
 mod group;
 mod layout;
 pub(crate) mod pagination;
+pub(crate) mod planner;
 mod query;
 pub(crate) mod reorder;
 pub(crate) mod saved_view;
 pub(crate) mod search;
 pub(crate) mod sort;
 pub(crate) mod source;
+pub(crate) mod span;
 pub(crate) mod spec;
 mod summaries;
 mod tab;
@@ -30,7 +32,6 @@ pub(crate) mod tree;
 pub use crate::sparkline::{RelatedRows, Trended};
 pub use board::Board;
 pub use calendar::Calendar;
-pub(crate) use calendar::is_backwards;
 pub use callback::{KeysCallback, QueryCallback, SortCallback};
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
@@ -68,6 +69,7 @@ pub use filters::untranslated_filter::UntranslatedFilter;
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{CollapsiblePanel, ColumnGroup, IntoLayoutComponents, LayoutComponent, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PaginationMode};
+pub use planner::{Planner, PlannerRows};
 pub use query::LazyStates;
 pub use reorder::ReorderColumn;
 pub(crate) use search::MAX_RELATED_MATCHES;
@@ -86,7 +88,7 @@ pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::resource::TableQuery;
-pub use crate::schema::props::CalendarView;
+pub use crate::schema::props::{CalendarView, PlannerView};
 pub use crate::schema::{
     Alignment, CardRole, Columns, ContainerSize, DateRange, DateStyle, FiltersLayout, FontFamily, FontWeight, IconSize,
     PhoneFormat, RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment, Width,

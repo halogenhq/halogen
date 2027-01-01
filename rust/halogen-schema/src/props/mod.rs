@@ -39,11 +39,11 @@ pub use pages::{DashboardProps, ErrorDenial, ErrorProps, HiddenResource, HomeGui
 pub use resources::{
     ActivityIndexProps, BoardColumnRecords, BulkActionNames, BulkActionRun, BulkSelection, CalendarView,
     ColumnSummaries, FileDetails, FileDetailsByPath, FileUrls, FileViewer, FilterValue, ListLayout, NamedImage,
-    OptionLabel, OptionLabels, RecordAbilities, RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps,
-    RecordModal, RecordNavigation, RecordParents, RecordPeek, RecordUrls, RecordVersions, RecordView,
-    RelationManagerTab, RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps,
-    ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViewLink, SavedViewWrite,
-    SavedViews, SortLevel, TableLayout, TableQuery, TableState, TableSummaries,
+    OptionLabel, OptionLabels, PlannerRow, PlannerView, RecordAbilities, RecordAbility, RecordActionStates,
+    RecordGroup, RecordKeyedProps, RecordModal, RecordNavigation, RecordParents, RecordPeek, RecordUrls,
+    RecordVersions, RecordView, RelationManagerTab, RelationManagerTable, RelationManagerTables, ResourcesCreateProps,
+    ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViewLink,
+    SavedViewWrite, SavedViews, SortLevel, TableLayout, TableQuery, TableState, TableSummaries, UnavailableTime,
 };
 pub use screens::{ScreensIndexProps, ScreensShowProps};
 

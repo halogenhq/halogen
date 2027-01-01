@@ -10,35 +10,37 @@ use super::records::Records;
 use crate::resource::TableQuery;
 use crate::schema::props::BoardColumnRecords;
 use crate::table::TableSpec;
-use crate::table::board::{BoardSpec, Lane};
+use crate::table::board::{Lane, LaneColumn};
 
-/// The columns of `board` for the viewer.
-pub(super) async fn lanes(engine: &dyn ResourceEngine, board: &BoardSpec) -> laravel::Result<Vec<Lane>> {
-    let related = match board.relationship() {
+/// The columns of a board, or the rows of a planner, for the viewer.
+pub(super) async fn lanes(engine: &dyn ResourceEngine, column: &LaneColumn) -> laravel::Result<Vec<Lane>> {
+    let related = match column.relationship() {
         Some(options) => engine.viewer().related_options(options).await?,
         None => Vec::new(),
     };
-    Ok(board.lanes(related))
+    Ok(column.lanes(related))
 }
 
-/// The `records` that a column of `board` holds, so that a selection of every match has none that the board leaves out.
-pub(super) fn on_board(model: &ModelFacts, records: ModelQuery, board: &BoardSpec, lanes: &[Lane]) -> ModelQuery {
-    let held = lanes.iter().filter_map(|lane| condition(model, board.constraint(lane)));
+/// The `records` that one of `lanes` holds, so that a selection of every match has none that the layout leaves out.
+pub(super) fn on_lanes(model: &ModelFacts, records: ModelQuery, column: &LaneColumn, lanes: &[Lane]) -> ModelQuery {
+    let held = lanes
+        .iter()
+        .filter_map(|lane| condition(model, column.constraint(lane)));
     records.filter(db::any(held.collect::<Vec<_>>()))
 }
 
-/// The first records of each of `lanes`, one column after another, on one page, with how many each holds.
+/// The first records of each of `lanes`, a board's columns, one after another, on one page, with how many each holds.
 pub(super) async fn read(
     table: &TableSpec,
     query: &TableQuery,
-    board: &BoardSpec,
+    column: &LaneColumn,
     lanes: Vec<Lane>,
     listing: &Listing<'_>,
 ) -> laravel::Result<(Records, Paginator<()>, Vec<BoardColumnRecords>)> {
     let model = listing.model;
     let conditions: Vec<_> = lanes
         .iter()
-        .map(|lane| condition(model, board.constraint(lane)).unwrap_or_else(|| db::any(Vec::<db::Condition>::new())))
+        .map(|lane| condition(model, column.constraint(lane)).unwrap_or_else(|| db::any(Vec::<db::Condition>::new())))
         .collect();
     let matching = conditions
         .iter()

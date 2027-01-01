@@ -42,9 +42,9 @@ use halogen::schema::{
 use halogen::table::{
     Average, Board, Calendar, CalendarView, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, Count,
     CustomSummary, DateConstraint, DateFilter, DateRange, DateStyle, FiltersGrid, FiltersSection, FontFamily,
-    FontWeight, IconColumn, IconSize, ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range,
-    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
-    SparklineColumn, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
+    FontWeight, IconColumn, IconSize, ImageColumn, Planner, PlannerView, ProgressColumn, QueryBuilder, QueryFilter,
+    Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint,
+    SelectFilter, SparklineColumn, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
     TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
@@ -3073,6 +3073,33 @@ fn calendar() -> Vec<Built> {
     ]
 }
 
+fn planner() -> Vec<Built> {
+    let table = || Table::<Post>::new().columns((TextColumn::new(Post::title),));
+    vec![
+        Built::table(
+            table()
+                .planner(
+                    Planner::new(Post::published_at)
+                        .relationship(Post::author_id, Staff::name)
+                        .title(Post::title)
+                        .hours(civil::time(8, 0, 0, 0), civil::time(18, 0, 0, 0)),
+                )
+                .to_schema(),
+        ),
+        Built::table(
+            table()
+                .planner(
+                    Planner::new(Post::embargo_on)
+                        .relationship(Post::author_id, Staff::name)
+                        .color(Color::Success)
+                        .default_view(PlannerView::Month)
+                        .without_moves(),
+                )
+                .to_schema(),
+        ),
+    ]
+}
+
 fn custom_colors() -> Vec<Built> {
     const TEAL: Color = Color::custom("teal");
     vec![Built::table(
@@ -4012,6 +4039,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("tree", tree),
         ("board", board),
         ("calendar", calendar),
+        ("planner", planner),
         ("custom-colors", custom_colors),
         ("select-column-relationship", select_column_relationship),
         ("cell-links", cell_links),

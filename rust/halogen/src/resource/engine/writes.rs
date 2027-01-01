@@ -31,7 +31,8 @@ use crate::resource::writes::{SaveTransactions, takes_files};
 use crate::resource::{
     BoxFuture, Conflict, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token,
 };
-use crate::table::{ReorderColumn, is_backwards, option_text};
+use crate::table::span::is_backwards;
+use crate::table::{ReorderColumn, option_text};
 use crate::trace::Trace;
 use crate::version::{ExpectedVersion, VersionMissing, etag};
 use crate::{Notification, RecordAbility, schema, tenancy};
@@ -808,7 +809,7 @@ async fn update_or_preview(
             return Err(errors.into());
         }
         if let WriteKind::Cell(column) = &write.kind
-            && let Some((start, end)) = engine.table().calendar.and_then(|calendar| calendar.span_of(column))
+            && let Some((start, end)) = engine.table().span_of(column)
         {
             // The form's own rules read the values of the request alone, and a resize sends no start.
             let moment = |name: &str| match write.values.get(name) {
@@ -943,7 +944,8 @@ async fn update_or_preview(
     }
 }
 
-// Refuses the write of a cell that is disabled on `record`, and a move of a card that the board's rule does.
+// Refuses the write of a cell that is disabled on `record`, and a move on the board or between the rows of the planner
+// that the board's rule does.
 fn authorize_cell(
     engine: &dyn ResourceEngine,
     edit: &EditForm<'_>,
@@ -957,10 +959,10 @@ fn authorize_cell(
         return Err(laravel::abort(403));
     }
     if write.refusal.is_none()
-        && let Some(board) = engine.table().board.as_deref().filter(|board| board.column() == column)
-        && let Some(to) = write.values.get(column)
+        && let Some(board) = engine.table().board.as_deref()
+        && let Some(to) = write.values.get(board.column())
     {
-        let from = edit.record.attribute(record, column)?;
+        let from = edit.record.attribute(record, board.column())?;
         board.access(record, from, to, engine.viewer().user())?.authorize()?;
     }
     Ok(())

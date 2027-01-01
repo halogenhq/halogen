@@ -21,6 +21,7 @@ mod left_out_pages;
 mod meetup_photos;
 mod number_rules;
 mod photos;
+mod planner;
 mod reactivity;
 mod related_files;
 mod relation_pages;

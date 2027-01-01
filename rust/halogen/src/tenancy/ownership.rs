@@ -267,6 +267,17 @@ fn table_problems(owner: &str, what: &str, owning: &[&str], table: &TableSpec) -
             board.column(),
         ));
     }
+    if let Some(planner) = table
+        .planner
+        .as_deref()
+        .filter(|planner| owning.contains(&planner.rows().name()))
+    {
+        problems.push(format!(
+            "{owner}'s planner has a row for each value of `{}`, {what}, which holds the record's tenant: give it the \
+             rows of another column",
+            planner.rows().name(),
+        ));
+    }
     for filter in table.to_schema().filters {
         let relation = filter
             .props

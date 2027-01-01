@@ -39,12 +39,19 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         _ => None,
     };
     let mut values = Map::from_iter([(column.clone(), value)]);
-    // A record that moves on the calendar takes its end along.
+    // A record that moves on the calendar or the planner takes its end along.
     if let (Some(end), Some(value)) = (written.end, update.remove("end")) {
         if access.is_locked(&end) {
             return Err(laravel::abort(403));
         }
         values.insert(end, value);
+    }
+    // One that moves to another row of the planner takes the row's key, which the form's field checks.
+    if let (Some(row), Some(value)) = (written.row, update.remove("row")) {
+        if access.is_locked(&row) {
+            return Err(laravel::abort(403));
+        }
+        values.insert(row, value);
     }
     let write = Write {
         refusal,
@@ -131,10 +138,12 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
 }
 
 struct EditableColumn {
-    // None for a column that only a move on the calendar writes.
+    // None for a column that only a move on the calendar or the planner writes.
     cell: Option<BuiltinColumn>,
-    // The column that a move on the calendar writes beside this one.
+    // The column that a move on the calendar or the planner writes beside this one.
     end: Option<String>,
+    // The column that a move to another row of the planner writes beside this one.
+    row: Option<String>,
     infinite: bool,
 }
 
@@ -168,17 +177,25 @@ async fn editable_column<U: PanelUser>(
                 .map(|_| BuiltinColumn::SelectColumn(declared))
         });
     let calendar = table.calendar.filter(|calendar| !calendar.without_moves);
-    let moves = calendar
-        .as_ref()
-        .is_some_and(|calendar| calendar.start == name || calendar.end.as_deref() == Some(name));
-    if cell.is_none() && !moves {
+    let planner = table.planner.filter(|planner| !planner.without_moves);
+    let spans: Vec<(&str, Option<&str>)> = calendar
+        .iter()
+        .map(|calendar| (&*calendar.start, calendar.end.as_deref()))
+        .chain(planner.iter().map(|planner| (&*planner.start, planner.end.as_deref())))
+        .collect();
+    if cell.is_none() && !spans.iter().any(|&(start, end)| start == name || end == Some(name)) {
         return Err(laravel::abort(404));
     }
     Ok(EditableColumn {
         cell,
-        end: calendar
-            .filter(|calendar| calendar.start == name)
-            .and_then(|calendar| calendar.end),
+        end: spans
+            .iter()
+            .filter(|(start, _)| *start == name)
+            .find_map(|(_, end)| end.map(str::to_owned)),
+        row: planner
+            .as_ref()
+            .filter(|planner| planner.start == name)
+            .map(|planner| planner.row.clone()),
         infinite: table.infinite_scroll,
     })
 }

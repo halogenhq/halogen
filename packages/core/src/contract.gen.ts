@@ -4598,6 +4598,10 @@ export type ResourcesIndexProps = SharedProps & {
      */
     pageSummaries?: ColumnSummaries | null;
     /**
+     * The rows of the table's planner, in order, when the query lays the list out as one.
+     */
+    plannerRows?: PlannerRow[] | null;
+    /**
      * The table's search, sort, group, filters, tab and page, absent where `records` is.
      */
     query?: TableQuery;
@@ -6815,7 +6819,14 @@ export type GroupParam = string;
  * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
  * via the `definition` "ListLayout".
  */
-export type ListLayout = 'board' | 'calendar';
+export type ListLayout = 'board' | 'calendar' | 'planner';
+/**
+ * What a planner shows across, around its date.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "PlannerView".
+ */
+export type PlannerView = 'day' | 'week' | 'month';
 /**
  * A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an "or" block, whose groups are rules of their own, joined by "and". A builder takes at most 100 rules, nested at most five deep.
  *
@@ -7063,7 +7074,7 @@ export interface TableQuery {
      */
     cursor: string | null;
     /**
-     * The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone. The other layouts have none.
+     * The date that the calendar or the planner shows, `?date=2026-12-24`, or else today in the panel's time zone. The other layouts have none.
      */
     date?: string;
     /**
@@ -7078,7 +7089,7 @@ export interface TableQuery {
      */
     group: SortLevel | null;
     /**
-     * The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must offer.
+     * The layout in place of the rows, `?layout=board`, `?layout=calendar` or `?layout=planner`, which the table must offer.
      */
     layout?: ListLayout;
     /**
@@ -7102,6 +7113,10 @@ export interface TableQuery {
      * The page size that the query string asks for, `?per_page=..`, or the table's default for one that it doesn't offer; `null` when it asks for none, unless a table widget sets its own.
      */
     perPage: number | null;
+    /**
+     * What the planner shows, `?planner=week`, or else its default view. The other layouts have none.
+     */
+    planner?: PlannerView;
     /**
      * The search, `?search=..`.
      */
@@ -7175,8 +7190,9 @@ export interface TableQueryString {
         [k: string]: string;
     };
     calendar?: CalendarView;
+    planner?: PlannerView;
     /**
-     * The date that the calendar shows. The list holds the records that the view around it may show: those of its month and a week on each side for `month`, of the six days before and after for `week`, of the day for `day` and of its month for `agenda`, at most the table's `maxSelectableRecords`.
+     * The date that the calendar or the planner shows. A calendar's list holds the records that the view around it may show: those of its month and a week on each side for `month`, of the six days before and after for `week`, of the day for `day` and of its month for `agenda`. A planner's holds those of the day for `day`, of the six days before and after for `week` and of its month for `month`. Each holds at most the table's `maxSelectableRecords`.
      */
     date?: string;
     /**
@@ -7196,6 +7212,7 @@ export interface TableQueryString {
           }
         | ListLayout
         | CalendarView
+        | PlannerView
         | {
               builder?: QueryBuilderRule[];
               [k: string]: FilterParam | QueryBuilderRule[] | undefined;
@@ -7450,6 +7467,42 @@ export interface NamedImage {
      * The URL that shows the image. Absent for a file that has no picture, which shows as an icon.
      */
     url?: string;
+}
+/**
+ * A row of a planner for the user.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "PlannerRow".
+ */
+export interface PlannerRow {
+    /**
+     * The title of the related record that the row is of.
+     */
+    label?: string;
+    /**
+     * The time that the row isn't free, which the planner shades and which refuses nothing. Absent when there is none.
+     */
+    unavailable?: UnavailableTime[];
+    /**
+     * The key of the related record as text, or none for the row of the records without one.
+     */
+    value: string | null;
+}
+/**
+ * A stretch of time in a row of a planner, whose moments are as its columns hold them: instants in UTC, wall times, or dates.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "UnavailableTime".
+ */
+export interface UnavailableTime {
+    /**
+     * When it ends: the moment itself, or the last day for a planner of dates.
+     */
+    end: string;
+    /**
+     * When it starts.
+     */
+    start: string;
 }
 /**
  * What the user may do to each record of a table's page, by route key.
@@ -14375,7 +14428,7 @@ export interface Widget {
     columnSpan?: ResponsiveColumnSpan;
     /**
      * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`,
-     * `CalendarWidget`, or the name that the host's asset module registers a custom widget under.
+     * `CalendarWidget`, `PlannerWidget`, or the name that the host's asset module registers a custom widget under.
      */
     component: string;
     /**
@@ -15010,6 +15063,70 @@ export interface PageHeading {
     title?: string;
 }
 /**
+ * A layout that shows a table's records in a row for each related record, over the hours of a day or the days of a week or a month. A record that the user moves writes its columns through `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and the key of its new row, or null for the row without one, as the `row` when that changes. One that they resize goes through `PATCH {panel}/{resource}/{key}/columns/{end}`. The page's `plannerRows` holds the rows.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Planner".
+ */
+export interface Planner {
+    /**
+     * The color of the records in the rows, `primary` unless set.
+     */
+    color?: Color;
+    /**
+     * The view that opens when the query names none: unless set, the day, or the week for columns of dates, which have no day.
+     */
+    defaultView?: PlannerView;
+    /**
+     * The model's column that holds when a record ends, which may be null: the moment itself, or the last day for a column of dates.
+     */
+    end?: string;
+    /**
+     * The hours that the day shows, which widen for a record outside them: the whole day unless set.
+     */
+    hours?: PlannerHours;
+    /**
+     * The model's column that holds the key of the related record whose row a record is in, whose value each record carries.
+     */
+    row: string;
+    /**
+     * The model's column that holds when a record starts, whose value each record carries.
+     */
+    start: string;
+    /**
+     * The model's column that names a record, in place of the resource's record title.
+     */
+    title?: string;
+    /**
+     * Whether the records keep their place.
+     */
+    withoutMoves?: boolean;
+    /**
+     * Whether the columns hold dates, which take whole days.
+     */
+    withoutTime?: boolean;
+    /**
+     * Whether the columns hold wall times, which no time zone shifts.
+     */
+    withoutTimezone?: boolean;
+}
+/**
+ * The hours of a day that a planner shows.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PlannerHours".
+ */
+export interface PlannerHours {
+    /**
+     * The time of the day that they start at, as in `08:00`.
+     */
+    from: string;
+    /**
+     * The time of the day that they end at, as in `18:00`, or `24:00` for the end of the day.
+     */
+    until: string;
+}
+/**
  * What each record action is on each record of a table's page, by route key, then by action
  * name. A record doesn't show an action that it has no state for.
  *
@@ -15350,6 +15467,10 @@ export interface Table {
      * The page sizes that the per-page selector offers, the only ones a request may ask for.
      */
     paginationPageOptions: number[];
+    /**
+     * The planner that the list offers beside its rows, which `?layout=planner` shows.
+     */
+    planner?: Planner;
     /**
      * How often the list reloads its records, in milliseconds: once a second at most.
      */
@@ -15746,8 +15867,8 @@ export interface StatsOverview {
     stats: Stat[];
 }
 /**
- * The data of a `TableWidget`, and of a `CalendarWidget`, whose `query` lays the records out on the
- * table's calendar: its resource's schema and a page of its records, as a relation
+ * The data of a `TableWidget`, and of a `CalendarWidget` or a `PlannerWidget`, whose `query` lays the
+ * records out on the table's calendar or planner: its resource's schema and a page of its records, as a relation
  * manager's tab receives them, with the record actions that the widget offers, whether the table
  * has a pager, and its columns' summaries.
  *
@@ -15769,6 +15890,10 @@ export interface TableWidgetData {
      * Whether the table pages its records, rather than showing the first of them alone.
      */
     paginated: boolean;
+    /**
+     * The rows of the planner that a `PlannerWidget` shows, in order.
+     */
+    plannerRows?: PlannerRow[];
     /**
      * The table's search, sort, filters, tab and page.
      */

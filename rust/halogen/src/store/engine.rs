@@ -319,6 +319,7 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
             }
             Ok(Listed {
                 board_columns: None,
+                planner_rows: None,
                 record_parents: None,
                 records: Records::new(page.rows),
                 page: Page::Source {

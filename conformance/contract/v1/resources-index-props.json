@@ -202,6 +202,33 @@
             }
         },
         {
+            "field": "plannerRows",
+            "state": "absent"
+        },
+        {
+            "field": "plannerRows",
+            "state": "null"
+        },
+        {
+            "field": "plannerRows",
+            "state": "value",
+            "value": [
+                {
+                    "value": null
+                },
+                {
+                    "value": "7",
+                    "label": "The Loft",
+                    "unavailable": [
+                        {
+                            "start": "2027-01-04T00:00:00Z",
+                            "end": "2027-01-05T00:00:00Z"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "field": "recordActions",
             "state": "absent"
         },

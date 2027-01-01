@@ -11,7 +11,7 @@ use crate::form::json_schema::{self, string_matching};
 use crate::i18n;
 use crate::model_column::{DateTime as DateTimeValue, ModelColumn};
 use crate::schema;
-use crate::table::calendar::today;
+use crate::table::span::today;
 use crate::table::{Constraint, DateRange, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// Filters a date, date and time, or timestamp column on a range: the records from one day, until

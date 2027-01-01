@@ -101,16 +101,39 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
         .calendar
         .iter()
         .filter(|calendar| !calendar.without_moves)
-        .flat_map(|calendar| std::iter::once(&calendar.start).chain(&calendar.end))
-        .filter(|column| {
-            !fields
-                .iter()
-                .any(|field| field.name() == **column && field.is_writable_on(Operation::Edit))
-        })
-        .map(|column| {
+        .flat_map(|calendar| [Some(&calendar.start), calendar.end.as_ref()].map(|column| ("calendar", column)));
+    let planner = table
+        .planner
+        .iter()
+        .filter(|planner| !planner.without_moves)
+        .flat_map(|planner| {
+            [Some(&planner.start), planner.end.as_ref(), Some(&planner.row)].map(|column| ("planner", column))
+        });
+    let written = |name: &str| {
+        fields
+            .iter()
+            .find(|field| field.name() == name && field.is_writable_on(Operation::Edit))
+    };
+    let moves = calendar
+        .chain(planner)
+        .filter_map(|(layout, column)| Some((layout, column?)))
+        .filter(|(_, column)| written(column).is_none())
+        .map(|(layout, column)| {
             format!(
-                "{name}'s calendar writes `{column}` through the form's field of its name, which the form must have \
-                 and its edit page write: add the field, or keep the records at their time with `without_moves()`"
+                "{name}'s {layout} writes `{column}` through the form's field of its name, which the form must have \
+                 and its edit page write: add the field, or keep the records in place with `without_moves()`"
+            )
+        });
+    let rows = table
+        .planner
+        .iter()
+        .filter(|planner| !planner.without_moves)
+        .filter(|planner| written(&planner.row).is_some_and(|field| field.relationship().is_none()))
+        .map(|planner| {
+            format!(
+                "{name}'s planner moves records to the row of another related record of `{}`, so the form's field of \
+                 its name must be a `Select::relationship` over the same column",
+                planner.row,
             )
         });
     table
@@ -138,7 +161,8 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
             }
         })
         .chain(board)
-        .chain(calendar)
+        .chain(moves)
+        .chain(rows)
         .collect()
 }
 

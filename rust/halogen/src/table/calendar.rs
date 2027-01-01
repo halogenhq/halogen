@@ -1,11 +1,10 @@
 use std::marker::PhantomData;
 
-use laravel::time::civil::{self, Date};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::ToSpan;
+use laravel::time::civil::Date;
 
-use super::filters::date_filter::{End, Moments};
+use super::span::{Span, day_of, month_of, today, week_around};
 use super::{Constraint, Table, TableSpec};
-use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::resource::TableQuery;
 use crate::schema;
@@ -41,13 +40,8 @@ impl<M, V> std::fmt::Debug for Calendar<M, V> {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CalendarSpec {
-    start: &'static str,
-    end: Option<&'static str>,
-    title: Option<&'static str>,
-    color: Option<Color>,
+    pub(super) span: Span,
     view: Option<CalendarView>,
-    without_moves: bool,
-    moments: Moments,
 }
 
 impl<M, V: DateTime> Calendar<M, V> {
@@ -56,13 +50,8 @@ impl<M, V: DateTime> Calendar<M, V> {
     pub fn new<C: ModelColumn<M, Value = V>>(start: C) -> Self {
         Self {
             spec: CalendarSpec {
-                start: start.name(),
-                end: None,
-                title: None,
-                color: None,
+                span: Span::starting_at::<M, C>(&start),
                 view: None,
-                without_moves: false,
-                moments: Moments::of::<V>(),
             },
             model: PhantomData,
         }
@@ -80,26 +69,19 @@ impl<M, V: DateTime> Calendar<M, V> {
     where
         C::Value: DateTime,
     {
-        assert!(
-            Moments::of::<C::Value>() == self.spec.moments,
-            "the calendar starts a record at `{}` and ends it at `{}`, which hold moments of two kinds: give it two \
-             columns of dates, of wall times or of timestamps",
-            self.spec.start,
-            end.name(),
-        );
-        self.spec.end = Some(end.name());
+        self.spec.span.end_at::<M, C>("calendar", &end);
         self
     }
 
     /// Names each record by `title`, in place of the resource's record title.
     pub fn title<C: ModelColumn<M>>(mut self, title: C) -> Self {
-        self.spec.title = Some(title.name());
+        self.spec.span.title = Some(title.name());
         self
     }
 
     /// Draws the records in `color`, in place of the panel's primary color.
     pub fn color(mut self, color: Color) -> Self {
-        self.spec.color = Some(color);
+        self.spec.span.color = Some(color);
         self
     }
 
@@ -111,7 +93,7 @@ impl<M, V: DateTime> Calendar<M, V> {
 
     /// Keeps each record at its time, which only its edit page then changes.
     pub fn without_moves(mut self) -> Self {
-        self.spec.without_moves = true;
+        self.spec.span.without_moves = true;
         self
     }
 }
@@ -127,82 +109,43 @@ impl<M: 'static> Table<M> {
 
 impl CalendarSpec {
     pub(crate) fn columns(self) -> impl Iterator<Item = &'static str> {
-        [Some(self.start), self.end, self.title].into_iter().flatten()
+        self.span.columns()
     }
 
-    /// The columns that a move and a resize write.
-    pub(crate) fn written(self) -> impl Iterator<Item = &'static str> {
-        [Some(self.start), self.end]
-            .into_iter()
-            .flatten()
-            .filter(move |_| !self.without_moves)
-    }
-
-    /// The columns of the start and the end, when a move or a resize writes `column`.
-    pub(crate) fn span_of(self, column: &str) -> Option<(&'static str, &'static str)> {
-        let end = self.end?;
-        self.written()
-            .any(|written| written == column)
-            .then_some((self.start, end))
+    pub(super) fn is_movable(self) -> bool {
+        self.span.written().next().is_some()
     }
 
     fn to_schema(self) -> schema::Calendar {
         schema::Calendar {
-            start: self.start.to_owned(),
-            end: self.end.map(str::to_owned),
-            title: self.title.map(str::to_owned),
-            color: self.color,
+            start: self.span.start().to_owned(),
+            end: self.span.end().map(str::to_owned),
+            title: self.span.title.map(str::to_owned),
+            color: self.span.color,
             default_view: self.view,
-            without_moves: self.without_moves,
-            without_time: self.moments.without_time(),
-            without_timezone: self.moments.without_timezone(),
+            without_moves: self.span.without_moves,
+            without_time: self.span.moments().without_time(),
+            without_timezone: self.span.moments().without_timezone(),
         }
     }
 
-    /// What keeps the records of the days that `query`'s calendar shows: the ones that start on them,
-    /// and the ones that started before and end later.
+    /// What keeps the records of the days that `query`'s calendar shows.
     pub(crate) fn constraint(self, query: &TableQuery) -> Option<Constraint> {
         let view = query.calendar.or(self.view).unwrap_or_default();
-        let day = query.date.as_deref().and_then(|date| date.parse().ok());
-        let (from, until) = shown_days(view, day.unwrap_or_else(today))?;
-        let from = self.moments.first(End::Day(from))?;
-        let until = self.moments.first(End::Day(until))?;
-        let starts = Constraint::Gte(self.start, from.clone());
-        let within = match self.end {
-            Some(end) if self.moments.without_time() => Constraint::Any(vec![starts, Constraint::Gte(end, from)]),
-            Some(end) => Constraint::Any(vec![starts, Constraint::Gt(end, from)]),
-            None => starts,
-        };
-        Some(Constraint::All(vec![Constraint::Lt(self.start, until), within]))
-    }
-}
-
-/// Whether a record that takes the time from `start` to `end`, two moments as the wire holds them, ends before it
-/// starts.
-pub(crate) fn is_backwards(start: &str, end: &str) -> bool {
-    fn moments<T: std::str::FromStr>(start: &str, end: &str) -> Option<(T, T)> {
-        Some((start.parse().ok()?, end.parse().ok()?))
-    }
-    match moments::<Timestamp>(start, end) {
-        Some((start, end)) => end < start,
-        None => moments::<civil::DateTime>(start, end).is_some_and(|(start, end)| end < start),
+        let (from, until) = shown_days(view, day_of(query.date.as_deref()))?;
+        self.span.within(from, until)
     }
 }
 
 /// The days that `view` may show around `day`, whichever day a week starts on, and the day after them.
 fn shown_days(view: CalendarView, day: Date) -> Option<(Date, Date)> {
-    let month = day.first_of_month();
-    let next = month.checked_add(1.month()).ok()?;
+    let (month, next) = month_of(day)?;
     Some(match view {
         CalendarView::Month => (month.checked_sub(7.days()).ok()?, next.checked_add(7.days()).ok()?),
-        CalendarView::Week => (day.checked_sub(6.days()).ok()?, day.checked_add(7.days()).ok()?),
+        CalendarView::Week => week_around(day)?,
         CalendarView::Day => (day, day.tomorrow().ok()?),
         CalendarView::Agenda => (month, next),
     })
-}
-
-pub(super) fn today() -> Date {
-    laravel::now().with_time_zone(i18n::timezone()).date()
 }
 
 /// Sets what the calendar of `query` shows where the query string doesn't say: its default view, and
@@ -216,11 +159,9 @@ impl TableSpec {
     /// The table's calendar, without what the user may not see of it: none when that is when a record
     /// starts.
     pub(crate) fn shown_calendar(&self) -> Option<CalendarSpec> {
-        let calendar = self.calendar.filter(|calendar| !self.is_withheld(calendar.start))?;
-        let is_shown = |name: &&'static str| !self.is_withheld(name);
+        let calendar = self.calendar?;
         Some(CalendarSpec {
-            end: calendar.end.filter(is_shown),
-            title: calendar.title.filter(is_shown),
+            span: calendar.span.shown_in(self)?,
             ..calendar
         })
     }
@@ -324,15 +265,6 @@ mod tests {
             ]))
         );
         assert!(table.calendar_of(&TableQuery::default()).is_none());
-    }
-
-    #[test]
-    fn a_record_ends_no_earlier_than_it_starts() {
-        assert!(is_backwards("2026-12-24T11:00:00Z", "2026-12-24T17:30:00+07:00"));
-        assert!(!is_backwards("2026-12-24T11:00:00Z", "2026-12-24T18:00:00+07:00"));
-        assert!(is_backwards("2026-12-24T11:00:00", "2026-12-24T10:00:00"));
-        assert!(is_backwards("2026-12-24", "2026-12-23"));
-        assert!(!is_backwards("2026-12-24", "someday"));
     }
 
     #[test]

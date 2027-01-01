@@ -652,6 +652,9 @@ impl Boolean for bool {}
     note = "date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one"
 )]
 pub trait DateTime {
+    /// The moment that the column holds, without its `Option`.
+    type Moment: Serialize + DeserializeOwned + Send + 'static;
+
     /// Whether the column takes `null`.
     const NULLABLE: bool;
 
@@ -663,24 +666,32 @@ pub trait DateTime {
 }
 
 impl DateTime for Timestamp {
+    type Moment = Self;
+
     const NULLABLE: bool = false;
     const WITHOUT_TIME: bool = false;
     const WITHOUT_TIMEZONE: bool = false;
 }
 
 impl DateTime for civil::Date {
+    type Moment = Self;
+
     const NULLABLE: bool = false;
     const WITHOUT_TIME: bool = true;
     const WITHOUT_TIMEZONE: bool = true;
 }
 
 impl DateTime for civil::DateTime {
+    type Moment = Self;
+
     const NULLABLE: bool = false;
     const WITHOUT_TIME: bool = false;
     const WITHOUT_TIMEZONE: bool = true;
 }
 
 impl<T: DateTime> DateTime for Option<T> {
+    type Moment = T::Moment;
+
     const NULLABLE: bool = true;
     const WITHOUT_TIME: bool = T::WITHOUT_TIME;
     const WITHOUT_TIMEZONE: bool = T::WITHOUT_TIMEZONE;

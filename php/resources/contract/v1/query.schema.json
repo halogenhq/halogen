@@ -86,6 +86,27 @@
                 {
                     "const": "calendar",
                     "description": "The table's `calendar`."
+                },
+                {
+                    "const": "planner",
+                    "description": "The table's `planner`."
+                }
+            ]
+        },
+        "PlannerView": {
+            "description": "What a planner shows across, around its date.",
+            "oneOf": [
+                {
+                    "const": "day",
+                    "description": "The hours of the date."
+                },
+                {
+                    "const": "week",
+                    "description": "The days of the date's week."
+                },
+                {
+                    "const": "month",
+                    "description": "The days of the date's month."
                 }
             ]
         },
@@ -389,7 +410,7 @@
                     ]
                 },
                 "date": {
-                    "description": "The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone. The other layouts have none.",
+                    "description": "The date that the calendar or the planner shows, `?date=2026-12-24`, or else today in the panel's time zone. The other layouts have none.",
                     "format": "date",
                     "type": "string"
                 },
@@ -413,7 +434,7 @@
                 },
                 "layout": {
                     "$ref": "#/$defs/ListLayout",
-                    "description": "The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must offer."
+                    "description": "The layout in place of the rows, `?layout=board`, `?layout=calendar` or `?layout=planner`, which the table must offer."
                 },
                 "limits": {
                     "additionalProperties": {
@@ -445,6 +466,10 @@
                         "null"
                     ],
                     "maximum": 9007199254740991
+                },
+                "planner": {
+                    "$ref": "#/$defs/PlannerView",
+                    "description": "What the planner shows, `?planner=week`, or else its default view. The other layouts have none."
                 },
                 "search": {
                     "description": "The search, `?search=..`.",
@@ -551,10 +576,13 @@
                 "calendar": {
                     "$ref": "#/$defs/CalendarView"
                 },
+                "planner": {
+                    "$ref": "#/$defs/PlannerView"
+                },
                 "date": {
                     "type": "string",
                     "format": "date",
-                    "description": "The date that the calendar shows. The list holds the records that the view around it may show: those of its month and a week on each side for `month`, of the six days before and after for `week`, of the day for `day` and of its month for `agenda`, at most the table's `maxSelectableRecords`."
+                    "description": "The date that the calendar or the planner shows. A calendar's list holds the records that the view around it may show: those of its month and a week on each side for `month`, of the six days before and after for `week`, of the day for `day` and of its month for `agenda`. A planner's holds those of the day for `day`, of the six days before and after for `week` and of its month for `month`. Each holds at most the table's `maxSelectableRecords`."
                 },
                 "filter": {
                     "anyOf": [

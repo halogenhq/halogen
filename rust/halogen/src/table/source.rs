@@ -333,6 +333,7 @@ impl TableSpec {
             (self.has_groups(), "groups, which order a model's query"),
             (self.board.is_some(), "a board, which groups a model's query"),
             (self.calendar.is_some(), "a calendar, which narrows a model's query"),
+            (self.planner.is_some(), "a planner, which narrows a model's query"),
             (
                 self.is_reorderable(),
                 "`reorderable(..)`, which writes the positions through a model's query",

@@ -12,6 +12,7 @@ use super::callback::QueryClosure;
 use super::filters::custom::FilterInput;
 use super::layout::ColumnGroupSpec;
 use super::pagination::Pagination;
+use super::planner::PlannerSpec;
 use super::search::SearchEngine;
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
@@ -239,6 +240,7 @@ pub struct TableSpec {
     pub(super) max_depth: Option<u64>,
     pub(crate) board: Option<Arc<BoardSpec>>,
     pub(crate) calendar: Option<CalendarSpec>,
+    pub(crate) planner: Option<Arc<PlannerSpec>>,
     pub(super) groups: Vec<GroupSpec>,
     pub(super) default_group: Option<&'static str>,
     pub(super) record_url: RowLink,
@@ -311,6 +313,7 @@ impl Default for TableSpec {
             max_depth: None,
             board: None,
             calendar: None,
+            planner: None,
             groups: Vec::new(),
             default_group: None,
             record_url: RowLink::Page,
@@ -385,6 +388,7 @@ impl Clone for TableSpec {
             max_depth: self.max_depth,
             board: self.board.clone(),
             calendar: self.calendar,
+            planner: self.planner.clone(),
             groups: self.groups.clone(),
             default_group: self.default_group,
             record_url: self.record_url.clone(),

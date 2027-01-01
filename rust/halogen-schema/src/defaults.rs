@@ -302,6 +302,8 @@ fn checked() -> Vec<Checked> {
         PanelTenant,
         PanelUser,
         PhoneInput,
+        Planner,
+        PlannerHours,
         ProgressColumn,
         ProgressEntry,
         QueryBuilder,
@@ -424,6 +426,7 @@ fn checked() -> Vec<Checked> {
         props::PagesShowProps,
         props::PasswordConfirmation,
         props::PasswordConfirmationStatus,
+        props::PlannerRow,
         props::PresenceMember,
         props::QueuedRun,
         props::RecordAbilities,
@@ -458,6 +461,7 @@ fn checked() -> Vec<Checked> {
         props::TableState,
         props::TableSummaries,
         props::TenantItem,
+        props::UnavailableTime,
         props::WidgetData,
     ]
     .to_vec()

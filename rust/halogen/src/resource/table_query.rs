@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::schema::props::{CalendarView, ListLayout, SortLevel};
+use crate::schema::props::{CalendarView, ListLayout, PlannerView, SortLevel};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, read_filter_key};
 
 /// A table's search, sort, group, filters, tab and page, read from a query string such as
@@ -46,7 +46,7 @@ pub struct TableQuery {
     /// it for a table with translatable columns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
-    /// The layout in place of the rows, `?layout=board` or `?layout=calendar`.
+    /// The layout in place of the rows, `?layout=board`, `?layout=calendar` or `?layout=planner`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<ListLayout>,
     /// How many records each column of a board shows, by its value, `?limits[draft]=50`, with the
@@ -56,7 +56,10 @@ pub struct TableQuery {
     /// What a calendar shows, `?calendar=week`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calendar: Option<CalendarView>,
-    /// The date that a calendar shows, `?date=2026-12-24`.
+    /// What a planner shows, `?planner=week`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planner: Option<PlannerView>,
+    /// The date that a calendar or a planner shows, `?date=2026-12-24`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
 }
@@ -101,6 +104,7 @@ impl TableQuery {
                     table.layout = match value {
                         "board" => Some(ListLayout::Board),
                         "calendar" => Some(ListLayout::Calendar),
+                        "planner" => Some(ListLayout::Planner),
                         _ => None,
                     };
                     is_whole &= table.layout.is_some();
@@ -114,6 +118,15 @@ impl TableQuery {
                         _ => None,
                     };
                     is_whole &= table.calendar.is_some();
+                }
+                "planner" => {
+                    table.planner = match value {
+                        "day" => Some(PlannerView::Day),
+                        "week" => Some(PlannerView::Week),
+                        "month" => Some(PlannerView::Month),
+                        _ => None,
+                    };
+                    is_whole &= table.planner.is_some();
                 }
                 "date" => {
                     table.date = value.parse::<Date>().ok().map(|date| date.to_string());
@@ -229,6 +242,15 @@ mod tests {
     }
 
     #[test]
+    fn a_planner_reads_its_view_and_its_date() {
+        let query = TableQuery::parse("layout=planner&planner=week&date=2027-01-04");
+        assert_eq!(query.layout, Some(ListLayout::Planner));
+        assert_eq!(query.planner, Some(PlannerView::Week));
+        assert_eq!(query.date.as_deref(), Some("2027-01-04"));
+        assert_eq!(TableQuery::parse("planner=agenda").planner, None);
+    }
+
+    #[test]
     fn a_nul_goes_from_every_text() {
         let query = TableQuery::parse("search=%00ru%00st%00&search_columns[title]=no%00te&filter[words]=%00");
         assert_eq!(query.search.as_deref(), Some("rust"));
@@ -259,6 +281,7 @@ mod tests {
             "search=ann&page=2&utm=x&filter[]=&filter[status]=&filter[status][]=draft&filters=x",
             "layout=board&calendar=&date=",
             "layout=calendar&calendar=week&date=2026-12-24",
+            "layout=planner&planner=month&date=2027-01-04",
             &many(crate::table::MAX_FILTER_VALUES),
         ] {
             assert_eq!(
@@ -272,6 +295,7 @@ mod tests {
             "filter[status=draft",
             "layout=wall",
             "calendar=year",
+            "planner=agenda",
             "date=someday",
             &many(crate::table::MAX_FILTER_VALUES + 1),
             &deep(20),

@@ -15,7 +15,7 @@ use halogen::i18n::{Label, timezone};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
     Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, ImageColumn, Indicator,
-    ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
+    Planner, PlannerView, ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
 use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation, ability};
 use halogen_maps::Coordinates;
@@ -602,6 +602,15 @@ impl halogen::ResourceHooks for MeetupResource {
                     .end(Meetup::ends_at)
                     .title(Meetup::title)
                     .color(Color::custom("chlorine")),
+            )
+            // Before they book a venue, they look at which nights of the month it is taken.
+            .planner(
+                Planner::new(Meetup::starts_at)
+                    .end(Meetup::ends_at)
+                    .relationship(Meetup::venue_id, Venue::name)
+                    .title(Meetup::title)
+                    .color(Color::custom("chlorine"))
+                    .default_view(PlannerView::Month),
             )
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).order_with(
