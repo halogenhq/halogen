@@ -1,9 +1,8 @@
 <script lang="ts">
-    import type { IconPrime } from '@halogenhq/core';
+    import { textColor, type IconPrime } from '@halogenhq/core';
     import Icon from '@/components/icon.svelte';
     import { NameTip } from '@/components/patterns/tip';
     import { cn } from '@/lib/cn';
-    import { textColor } from './text-color';
 
     // Screen readers name it by its label, and pass over one without.
     let { component }: { component: IconPrime } = $props();

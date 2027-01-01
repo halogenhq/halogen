@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Proposal } from '@halogenhq/core';
+import { namesItsRecord } from '@halogenhq/core/assistant';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useTranslator } from '@/lib/i18n';
-import { namesItsRecord } from './records';
 
 // A proposal's records, each with the first line that tells it apart, and how many more the approval writes. The one
 // record that the summary names keeps its line alone.

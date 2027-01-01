@@ -502,3 +502,21 @@ async fn the_doctor_names_the_checks_that_no_hook_answers() {
     }
     assert!(!doctor.output().contains("the page `desk`"), "{}", doctor.output());
 }
+
+#[laravel::test]
+async fn a_choice_that_the_code_states_stops_no_release() {
+    let chosen = || panel().without_history_encryption().allow_public_files_disk();
+    support::create(chosen())
+        .command("halogen:doctor --strict")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("`without_history_encryption` lets a browser's history restore the pages")
+        .assert_error_output_contains("`allow_public_files_disk` lets anyone with a link download")
+        .assert_error_output_contains("No problems found.");
+
+    support::create(chosen().locale("pt_BR"))
+        .command("halogen:doctor --strict")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("1 problem found.");
+}

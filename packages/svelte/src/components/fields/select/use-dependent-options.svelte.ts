@@ -1,5 +1,5 @@
 import type { SelectOption } from '@halogenhq/core';
-import { toKey } from '@halogenhq/core/choices';
+import { offeredValue } from '@halogenhq/core/choices';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/svelte/async-options';
 import { untrack } from 'svelte';
@@ -57,7 +57,7 @@ export function useDependentOptions(
         untrack(() => {
             loaded = true;
             if (!changed || status === 'error') return;
-            const kept = offered(value(), items);
+            const kept = offeredValue(value(), items);
             if (kept !== value()) change(kept);
         });
     });
@@ -71,15 +71,4 @@ export function useDependentOptions(
             return { options: failed ? [] : items, loading: status === 'loading', loaded, failed };
         },
     };
-}
-
-// The value itself when every choice is among the options, or else without the others.
-function offered(value: FormDataConvertible, options: SelectOption[]): FormDataConvertible {
-    const isOffered = (key: string) => options.some((option) => option.value === key);
-    if (Array.isArray(value)) {
-        const kept = value.filter((key) => isOffered(String(key)));
-        return kept.length === value.length ? value : kept;
-    }
-    const key = toKey(value);
-    return key === null || isOffered(key) ? value : null;
 }

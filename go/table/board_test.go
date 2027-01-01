@@ -77,6 +77,9 @@ func TestABoardRefusesWhatItCantShow(t *testing.T) {
 		"its Board has no columns": func(c *card) *table.Table {
 			return table.New(table.NewTextColumn(&c.Title)).Board(table.NewBoard(&c.Phase))
 		},
+		"its Board calls OptionsLimit, which counts related records": func(c *card) *table.Table {
+			return table.New(table.NewTextColumn(&c.Title)).Board(table.NewBoard(&c.Phase).Columns(phaseReady).OptionsLimit(5))
+		},
 		"its Board loads more of each column on its own": func(c *card) *table.Table {
 			return table.New(table.NewTextColumn(&c.Title)).CursorPaginate().Board(table.NewBoard(&c.Phase).Columns(phaseReady))
 		},

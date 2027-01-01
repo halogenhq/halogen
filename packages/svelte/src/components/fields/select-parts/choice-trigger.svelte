@@ -1,10 +1,10 @@
 <script lang="ts">
+    import { isLocked, type SelectChoice } from '@halogenhq/core/choices';
     import type { Snippet } from 'svelte';
     import { FieldLabel } from '@/components/ui/field';
     import { SelectTrigger } from '@/components/ui/select';
     import { cn } from '@/lib/cn';
     import ChoiceAffix from './choice-affix.svelte';
-    import { isLocked, type Choice } from './choice';
 
     // A select that can't change shows no chevron, which offers nothing to open.
     let {
@@ -13,7 +13,7 @@
         onBlur,
         children,
     }: {
-        choice: Choice;
+        choice: SelectChoice;
         // Whether a `ClearButton` sits before the chevron.
         clears?: boolean;
         onBlur?: () => void;

@@ -1,8 +1,7 @@
-import { forgetUserStorage, type Action, type IconAlias, type MessageKey } from '@halogenhq/core';
+import { forgetUserStorage, type Action, type IconAlias, type MessageKey, type Appearance } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { MonitorIcon, MoonIcon, SunIcon, type LucideIcon } from 'lucide-react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import type { Appearance } from '@/hooks/use-appearance';
 import { usePanel } from '@/lib/panel-context';
 
 export const APPEARANCES: { value: Appearance; label: MessageKey; alias: IconAlias; icon: LucideIcon }[] = [

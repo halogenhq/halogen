@@ -1,6 +1,7 @@
 /** @module @internal */
 
 // `@halogenhq/core/value-look`: how a column and an entry show each of their values.
+import type { EntryComponent } from './components';
 import type { FontWeight, IconColumn, IconSize, ImageColumn, TextColumn } from './contract.gen';
 
 // How a text column or a text entry shows each of its values.
@@ -94,3 +95,8 @@ export function colorsOf(value: unknown): string[] {
 export const ENTRY_LABEL = 'text-xs font-medium text-muted-foreground';
 
 export { entryOf } from './field-entry';
+
+// A formatted text without a label reads as the card's own.
+export function isArticle(component: EntryComponent): boolean {
+    return component.component === 'TextEntry' && !!component.hiddenLabel && !!component.html;
+}

@@ -110,7 +110,7 @@ func (p *panel) aiRoutes(route *routing.Router) {
 	}
 	if p.ai.mcp != nil {
 		limited(route.Get(protectedResourcePath+base+mcpPath, p.showProtectedResource).Name(name+"mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
-		served(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", 600, programBody)
+		served(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", max(perNetwork, p.ai.mcp.RateLimit), programBody)
 	}
 	if p.ai.mcp != nil && p.tenancy != nil {
 		postOnly(base + mcpPath)
@@ -120,7 +120,7 @@ func (p *panel) aiRoutes(route *routing.Router) {
 		}
 		// Each tenant's URL has its own metadata, since a client checks that it names the very URL that it called.
 		limited(tenants.Get(protectedResourcePath+path, p.showProtectedResource).Name(name+"tenant.mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
-		served(tenants.Post(path, p.callMCP).Name(name+"tenant.mcp"), "halogen.mcp", 600, programBody)
+		served(tenants.Post(path, p.callMCP).Name(name+"tenant.mcp"), "halogen.mcp", max(perNetwork, p.ai.mcp.RateLimit), programBody)
 	}
 	if p.ai.endpoints == nil {
 		return

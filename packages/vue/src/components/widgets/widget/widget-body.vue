@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { Widget } from '@halogenhq/core';
+import { widgetProp, type Widget } from '@halogenhq/core';
 import type { ChartSize } from '@halogenhq/core/chart';
 import { computed } from 'vue';
 import Loading from './loading.vue';
 import { Poll } from './poll';
 import WidgetData from './widget-data.vue';
-import { widgetProp } from './widget-prop';
 import WhenShown from '@/components/when-shown.vue';
 
 const { widget } = defineProps<{

@@ -151,3 +151,21 @@ export type PendingUpload = {
     error?: string;
     controller: AbortController;
 };
+
+// Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
+/** @internal */
+export type UploadOwner = { resource: string } | { page: string };
+
+// What they upload for: the action of its owner, on the record that it runs on.
+/** @internal */
+export function uploadTarget(owner: UploadOwner, action: string, key: string | undefined): UploadTarget {
+    if ('page' in owner) return { page: owner.page, action };
+    return { resource: owner.resource, action, ...(key !== undefined && { record: key }) };
+}
+
+// A file input's `accept`. The types are MIME types, and extensions with or without their dot.
+/** @internal */
+export function acceptedTypes(types: string[], image: boolean): string | undefined {
+    if (types.length === 0) return image ? 'image/*' : undefined;
+    return types.map((type) => (type.includes('/') || type.startsWith('.') ? type : `.${type}`)).join(',');
+}

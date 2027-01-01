@@ -10,14 +10,20 @@ import {
 } from '@halogenhq/core';
 import { canShow, type FileItemValue } from '@halogenhq/core/files';
 import { filesOf, forgetUploaded, isWritableImage, uploadedFile, uploadToField } from '@halogenhq/core/image';
-import { createUploadQueue, holdFileFocus, storedFileName, type PendingUpload } from '@halogenhq/core/upload';
+import {
+    createUploadQueue,
+    holdFileFocus,
+    storedFileName,
+    type PendingUpload,
+    acceptedTypes,
+} from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { UserIcon, XIcon } from 'lucide-react';
 import { Fragment, useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Suspense } from '@/components/suspense';
-import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
+import { FileDropZone } from '@/components/fields/file-drop-zone';
 import { FileItem, PendingItem } from '@/components/fields/file-items';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
@@ -158,7 +164,7 @@ export function FileUploadField(props: Props) {
             id={id}
             label={component.label}
             multiple={!!multiple}
-            accept={accepted(acceptedFileTypes ?? [], !!image)}
+            accept={acceptedTypes(acceptedFileTypes ?? [], !!image)}
             room={room}
             replacing={replacing}
             row={layout === 'avatar'}

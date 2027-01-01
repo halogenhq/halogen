@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import type { ActionGroup, DropdownPlacement } from '@halogenhq/core';
+import type { ActionGroup } from '@halogenhq/core';
+import { menuPlacement } from '@halogenhq/core/action-items';
 import { DropdownMenuContent } from '@/components/ui/dropdown-menu';
 
 const { group } = defineProps<{ group: ActionGroup }>();
 defineSlots<{ default?: (scope: { state: { payload?: unknown } }) => unknown }>();
-
-function position(placement: DropdownPlacement | null | undefined) {
-    const [side, align = 'center'] = (placement ?? 'bottom-end').split('-') as [
-        'top' | 'bottom' | 'left' | 'right',
-        'start' | 'end' | 'center' | undefined,
-    ];
-    return { side, align };
-}
 </script>
 
 <template>
@@ -20,7 +13,7 @@ function position(placement: DropdownPlacement | null | undefined) {
         from aligns, so its sections' labels line up with their items.
     -->
     <DropdownMenuContent
-        v-bind="position(group.dropdownPlacement)"
+        v-bind="menuPlacement(group.dropdownPlacement)"
         class="w-max! max-w-(--available-width) text-start"
         :style="group.maxHeight ? { maxHeight: `min(${group.maxHeight}px, var(--available-height))` } : undefined"
     >

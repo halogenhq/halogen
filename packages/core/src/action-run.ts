@@ -5,7 +5,16 @@ import { router, type FormDataConvertible, type OptimisticCallback } from '@iner
 import { finalFocus, NOWHERE, originOf, restoreFocus } from './action-focus';
 import type { ActionLink } from './action-link';
 import { resourceCacheTag } from './cache-tags';
-import type { Action, ActionItem, BulkSelection, Notification, RecordActionState, ActionGroup } from './contract.gen';
+import { shownFields } from './components';
+import type {
+    Action,
+    ActionItem,
+    BulkSelection,
+    Component,
+    Notification,
+    RecordActionState,
+    ActionGroup,
+} from './contract.gen';
 import { errorToasts, keepPageOnRefusal } from './errors';
 import type { Translator } from './i18n';
 import { resetFailedParts } from './part-load-error';
@@ -270,4 +279,14 @@ export function sectionKey(section: ActionGroup) {
     return actionsOf(section.group)
         .map((action) => action.name)
         .join(' ');
+}
+
+// What a modal's form starts with: the values of `fill`, and each other field's default.
+export function filledValues(components: Component[], fill: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries(
+        shownFields(components, 'create').map((field) => [
+            field.name,
+            field.name in fill ? fill[field.name] : field.default,
+        ]),
+    );
 }

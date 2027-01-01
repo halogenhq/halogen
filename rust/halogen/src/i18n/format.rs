@@ -19,11 +19,16 @@ pub(crate) fn set_formatting_locale(tag: &str) {
     laravel::context::add_hidden(FORMATTING_LOCALE, tag);
 }
 
-// `Intl` refuses any other, such as `vi_VN`, `en-US-US` or `en-a`.
-pub(crate) fn tag_problem(tag: &str) -> Option<String> {
-    icu_locale_core::Locale::try_from_str(tag)
-        .is_err()
-        .then(|| format!("{tag:?} isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\""))
+/// `locale` as the tag that `Intl` reads, from Laravel's spelling of it too, such as `pt_BR`. `Intl` refuses any other,
+/// such as `en-US-US` or `en-a`.
+pub(crate) fn tag_of(locale: &str) -> Result<String, String> {
+    let tag = locale.replace('_', "-");
+    match icu_locale_core::Locale::try_from_str(&tag) {
+        Ok(_) => Ok(tag),
+        Err(_) => Err(format!(
+            "{locale:?} isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\""
+        )),
+    }
 }
 
 pub(crate) fn is_currency(code: &str) -> bool {
@@ -59,13 +64,15 @@ mod tests {
             "th-TH-u-nu-thai",
         ];
         for tag in tags {
-            assert_eq!(tag_problem(tag), None, "{tag}");
+            assert_eq!(tag_of(tag).as_deref(), Ok(tag));
         }
+        assert_eq!(tag_of("pt_BR").as_deref(), Ok("pt-BR"));
+        assert_eq!(tag_of("zh_Hant_TW").as_deref(), Ok("zh-Hant-TW"));
         let malformed = [
             "",
             "v",
-            "vi_VN",
             "vi-",
+            "vi_",
             "-VN",
             "vi-VN-toolongsubtag",
             "v1",
@@ -77,11 +84,11 @@ mod tests {
             "en-x",
         ];
         for tag in malformed {
-            assert!(tag_problem(tag).is_some(), "{tag:?}");
+            assert!(tag_of(tag).is_err(), "{tag:?}");
         }
         assert_eq!(
-            tag_problem("vi_VN").unwrap(),
-            "\"vi_VN\" isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\""
+            tag_of("en_US_US").unwrap_err(),
+            "\"en_US_US\" isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\""
         );
     }
 

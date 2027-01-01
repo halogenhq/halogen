@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { localeName, type Action } from '@halogenhq/core';
+import { localeName, type Action, type Appearance, updateAppearance } from '@halogenhq/core';
 import { ChevronsUpDownIcon, LogOutIcon } from '@lucide/vue';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import AliasedIcon from '@/components/aliased-icon.vue';
@@ -20,7 +20,7 @@ import { body } from '@/lib/body';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
-import { useAppearance, type Appearance } from '@/lib/use-appearance';
+import { useAppearance } from '@/lib/use-appearance';
 import { useShellSidebar } from '@/lib/use-shell-sidebar';
 import { APPEARANCES, useUserMenu } from '@/lib/use-user-menu';
 import LoginLink from './login-link.vue';
@@ -33,7 +33,7 @@ const { placement } = defineProps<{ placement: 'sidebar' | 'topbar' }>();
 const panel = usePanel();
 const auth = useAuth();
 const { overPage } = useShellSidebar();
-const { appearance, updateAppearance } = useAppearance();
+const appearance = useAppearance();
 const t = useTranslator();
 const { modal: UserMenuModal, run, chooseLocale, logOut } = useUserMenu();
 

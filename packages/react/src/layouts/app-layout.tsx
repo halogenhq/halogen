@@ -7,6 +7,7 @@ import {
     watchSlowVisits,
     type BreadcrumbItem,
     type SubNavigationItem,
+    paletteKeys,
 } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
@@ -24,7 +25,7 @@ import { Suspense } from '@/components/suspense';
 import { ErrorBoundary, PartFailed } from '@/components/error-boundary';
 import { PageFailed } from '@/components/page-failed';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
-import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { AppSidebarHeader, PageBreadcrumbs } from '@/components/shell/app-sidebar-header';
 import { CommandPalette } from '@/components/shell/command-palette';
 import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';

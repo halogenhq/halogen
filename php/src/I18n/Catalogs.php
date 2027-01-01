@@ -28,6 +28,9 @@ final class Catalogs
     /** @var array<string, Catalog> */
     private array $catalogs = [];
 
+    /** @var array<string, Catalog> Halogen's English, for the languages of a panel that have no messages. */
+    private array $unspoken = [];
+
     /** @var array<string, array<string, string>> */
     private array $lines = [];
 
@@ -63,7 +66,15 @@ final class Catalogs
     {
         [$tag, $language] = [self::tag($locale), self::language($locale)];
 
-        return $this->find($panel, $tag) ?? $this->find($panel, $language) ?? $this->find($panel, 'en') ?? throw new LogicException('Halogen has no messages in English.');
+        $catalog = $this->find($panel, $tag) ?? $this->find($panel, $language);
+        if ($catalog !== null) {
+            return $catalog;
+        }
+        $english = $this->find($panel, 'en') ?? throw new LogicException('Halogen has no messages in English.');
+
+        return $panel === null || ! in_array($tag, self::named($panel), true)
+            ? $english
+            : $this->unspoken["{$panel->id} {$tag}"] ??= new Catalog($tag, static fn (): string => json_encode($english->messages, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /** @return array<string, Catalog> Each that a page of the panel may name, by its locale. */
@@ -94,13 +105,20 @@ final class Catalogs
         return $catalog;
     }
 
-    /** The locale that has words in the panel or in the application, as its files spell it: the one asked for, or its language. */
+    /**
+     * The locale that has words in the panel or in the application, as its files spell it: the one asked for, or its
+     * language. One that the panel names needs none.
+     */
     public function negotiate(PanelDefinition $panel, string $asked): ?string
     {
-        return ! self::isLocale($asked) ? null : array_find(
+        if (! self::isLocale($asked)) {
+            return null;
+        }
+
+        return array_find(
             [$asked, str_replace('-', '_', $asked), self::tag($asked), self::language($asked)],
             fn (string $locale): bool => is_dir($this->app->langPath($locale)) || $this->find($panel, self::tag($locale)) !== null || $this->lines($locale) !== [],
-        );
+        ) ?? array_find([self::tag($asked), self::language($asked)], fn (string $tag): bool => in_array($tag, self::named($panel), true));
     }
 
     /** @return list<string> */
@@ -114,20 +132,35 @@ final class Catalogs
                 $problems[] = "The [{$panel->id}] panel's translations in [{$locale}] name messages that Halogen doesn't have: ".implode(', ', $unknown).'.';
             }
         }
-        if ($panel->languages->locale !== null && $this->find($panel, self::tag($panel->languages->locale)) === null && $this->find($panel, self::language($panel->languages->locale)) === null) {
-            $problems[] = "The [{$panel->id}] panel's locale [{$panel->languages->locale}] has no messages: translate Halogen's in the file that `halogen:lang {$panel->languages->locale}` writes, or give them with `translations()`.";
+        if ($panel->languages->locale !== null && ! self::isLocale($panel->languages->locale)) {
+            $problems[] = "The [{$panel->id}] panel's locale [{$panel->languages->locale}] is no language tag, such as `en` or `pt-BR`.";
         }
         $own = self::tag($panel->languages->locale ?? config()->string('app.locale'));
         if ($panel->languages->offered !== [] && ! in_array($own, $panel->languages->offered, true)) {
             $problems[] = "The [{$panel->id}] panel's locales() leave out its own language [{$own}].";
         }
-        foreach ($panel->languages->offered as $locale) {
-            if ($this->find($panel, $locale) === null && $this->find($panel, self::language($locale)) === null) {
-                $problems[] = "The [{$panel->id}] panel offers the language [{$locale}], which has no messages: translate Halogen's in the file that `halogen:lang {$locale}` writes, or give them with `translations()`.";
-            }
-        }
 
         return $problems;
+    }
+
+    /** @return list<string> Why each language of the panel that has no messages reads in English. */
+    public function unspoken(PanelDefinition $panel): array
+    {
+        $tags = array_unique([self::tag($panel->languages->locale ?? config()->string('app.locale')), ...$panel->languages->offered]);
+        sort($tags);
+        $unspoken = array_filter($tags, fn (string $tag): bool => $this->find($panel, $tag) === null && $this->find($panel, self::language($tag)) === null);
+
+        return array_values(array_map(function (string $tag): string {
+            $file = str_replace('-', '_', $tag);
+
+            return "The panel's locale [{$tag}] has no messages: add them to `lang/{$file}.json` with `halogen:lang {$file}`, or with `translations('{$tag}', ...)`.";
+        }, $unspoken));
+    }
+
+    /** @return list<string> The languages that the panel itself names. */
+    private static function named(PanelDefinition $panel): array
+    {
+        return [...$panel->languages->offered, ...($panel->languages->locale === null ? [] : [self::tag($panel->languages->locale)])];
     }
 
     /** @return list<string> Those of the languages that Halogen speaks. */

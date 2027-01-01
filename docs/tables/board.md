@@ -65,7 +65,7 @@ You may also give each related record a column, such as each category of your pr
 
 ::include[../../php/examples/shop/docs/tables/board.php#tables/board/relationship]{meta='title="app/Admin/ProductResource.php"'}
 
-The categories need a resource in the panel, and the user sees the ones that it lets them list. The board shows the first 50 by name.
+The categories need a resource in the panel, and the user sees the ones that it lets them list. By default, the board shows the first 50 by name. You may change this number using the :rust[`options_limit`]:go[`OptionsLimit`]:php[`optionsLimit`] method.
 
 ## Styling the headings
 
@@ -195,6 +195,7 @@ Since each column loads its own cards, a board can't be combined with [cursor pa
 | Columns | `columns` | `Columns` | `only`, `columns` | Choose the values that have a column, and their order. |
 | Empty value | | | `nullable` | Give the records without a value a column. |
 | Related record | `Board::relationship` | `Relationship` | `Board::relationship` | Give each related record a column. |
+| Number of related records | `options_limit` | `OptionsLimit` | `optionsLimit` | Change how many related records have a column. |
 | Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | `colors` | Color the headings. |
 | Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons`, `withoutIcons` | Show an icon in the headings. |
 | Moves | `can_move_with` | `CanMoveFunc` | `canMoveUsing` | Allow or refuse a move. |

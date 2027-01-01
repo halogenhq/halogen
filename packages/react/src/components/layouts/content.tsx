@@ -1,21 +1,15 @@
 import {
-    colorClass,
-    type Color,
     type EmptyState,
     type IconPrime,
     type ImagePrime,
     type TextPrime,
     type UnorderedList,
+    textColor,
 } from '@halogenhq/core';
 import { Icon } from '@/components/icon';
 import { EmptyState as EmptyStatePattern } from '@/components/patterns/empty-state';
 import { NameTip } from '@/components/patterns/tip';
 import { cn } from '@/lib/cn';
-
-// The muted text's unless the prime sets one.
-function textColor(color: Color | null | undefined): string {
-    return color ? colorClass(color, 'text') : 'text-muted-foreground';
-}
 
 // Dashed, since the form's own content surrounds the place that it holds.
 export function EmptyStateView({ component }: { component: EmptyState }) {

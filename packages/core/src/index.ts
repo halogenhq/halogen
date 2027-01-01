@@ -79,7 +79,7 @@ export type { FieldProps, WithOnceProps } from './types';
 export { loadCatalog, registerCatalog } from './catalog';
 export { localeOf } from './i18n';
 export { BAND_FOLDS_BELOW, WIDGETS_FOLD } from './counts-band';
-export { pageStorageKey, SINGLE_KEYS } from './user-storage';
+export { pageStorageKey } from './user-storage';
 export { openSavedView } from './saved-view-links';
 export { fieldOptions } from './custom';
 export { fieldQuery, fieldUrl } from './field-url';
@@ -123,6 +123,9 @@ export {
     hasWizard,
     statusLabels,
 } from './components';
+export { textColor } from './color-map';
+export { filtersQuery } from './remembered-query';
+export { requestUrl } from './url';
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
 export { isBlankText, trim, trimEnd } from './whitespace';
 export { avatarClass } from './avatar-tone';
@@ -161,12 +164,12 @@ export {
     backCrumb,
     countTone,
 } from './navigation';
-export { listUrl, recordUrl, breadcrumbItems, inCurrency, ownCurrency, peekUrl } from './record';
+export { listUrl, recordUrl, breadcrumbItems, inCurrency, ownCurrency, peekUrl, createPageProps } from './record';
 export { listOf, withList } from './record-navigation';
 export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type FormPart, pageStarter, startControls } from './page-parts';
-export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
+export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt, renderHooksOn } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
 export { holdBackgroundReloads, isPageVisit, watchLandings, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
@@ -217,8 +220,14 @@ export {
     subscribeToPanelUpdate,
 } from './panel-update';
 export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
-export { managerProp } from './relation-managers';
-export { isPrinting, watchPrint } from './print';
+export { managerProp, showsTable, widgetProp } from './page-props';
+export {
+    type Appearance,
+    getAppearance,
+    initializeAppearance,
+    subscribeToAppearance,
+    updateAppearance,
+} from './appearance';
 export { reportFailure } from './report-failure';
 export {
     visitOptions,
@@ -230,4 +239,13 @@ export {
     type RecordWrite,
 } from './writes';
 export { mediaBelow, type Breakpoint } from './breakpoint';
-export { availableKeys, isSingleKey, readSingleKeys, type KeyBinding } from './key-bindings';
+export {
+    availableKeys,
+    isSingleKey,
+    type KeyBinding,
+    pageKeyBindings,
+    paletteKeys,
+    readSingleKeys,
+    subscribeToSingleKeys,
+    writeSingleKeys,
+} from './key-bindings';

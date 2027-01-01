@@ -10,6 +10,7 @@ const SavedViewLayout = lazyPart(() => import('@/components/table/saved-views-me
 
 <script setup lang="ts">
 import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
+import type { HeadingLevel } from '@halogenhq/core/table';
 import { computed, inject, shallowRef } from 'vue';
 import { RenderHook } from '@/components/render-hook';
 import PartSuspense from '@/components/suspense.vue';
@@ -19,7 +20,6 @@ import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Bare } from '@/lib/bare';
 import { cn } from '@/lib/cn';
 import { useIsHydrated } from '@/lib/use-hydrated';
-import type { HeadingLevel } from './context';
 import CountedTabs from './counted-tabs.vue';
 import ListBody from './list-body.vue';
 import ListCard from './list-card.vue';

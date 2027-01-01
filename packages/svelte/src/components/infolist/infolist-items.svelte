@@ -1,15 +1,11 @@
 <script module lang="ts">
-    import type { ColumnSpan, Component, EntryComponent, EntryStates } from '@halogenhq/core';
+    import type { ColumnSpan, Component, EntryStates } from '@halogenhq/core';
     import { gridColumns } from '@halogenhq/core/grid';
 
     const ONE = gridColumns({});
 
     // A formatted text without a label reads as the card's own, between rules that part it from the entries around it.
     const ARTICLE = 'not-first:border-t not-first:pt-5 not-last:border-b not-last:pb-5';
-
-    function isArticle(component: EntryComponent) {
-        return component.component === 'TextEntry' && !!component.hiddenLabel && !!component.html;
-    }
 </script>
 
 <script lang="ts">
@@ -26,6 +22,7 @@
     } from '@halogenhq/core';
     import { fallbackLocale } from '@halogenhq/core/content-locales';
     import { gridItem, type PerSize } from '@halogenhq/core/grid';
+    import { isArticle } from '@halogenhq/core/value-look';
     import { EntryView } from '@/components/entries/entry';
     import { GridLayout } from '@/components/fields/grid';
     import CustomLayoutView from '@/components/layouts/custom-layout.svelte';

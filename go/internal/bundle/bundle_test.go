@@ -2,8 +2,10 @@ package bundle
 
 import (
 	"encoding/json/v2"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 	"testing/fstest"
@@ -50,7 +52,7 @@ func TestTheThemeContractIsCores(t *testing.T) {
 	if err := json.Unmarshal(data, &versions); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := versions[strconv.Itoa(ThemeContract)]; !ok || len(versions) != ThemeContract {
-		t.Errorf("core's theme-contract.json has %d versions, and version %d isn't its last", len(versions), ThemeContract)
+	if _, ok := versions[strconv.Itoa(ThemeContract)]; !ok || len(versions) != 1 {
+		t.Errorf("core's theme-contract.json holds the versions %v, not version %d alone", slices.Sorted(maps.Keys(versions)), ThemeContract)
 	}
 }

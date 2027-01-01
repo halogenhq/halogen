@@ -1,10 +1,17 @@
 import { recordKey, recordTitle, type ActionGroup, type ActionItem, type ActionView } from '@halogenhq/core';
-import { type RecordRunOptions, hasShownAction, recordActionRun, type RowSlots } from '@halogenhq/core/action-items';
+import {
+    type ActionRun,
+    type RecordRunOptions,
+    hasShownAction,
+    recordActionRun,
+    type RowSlots,
+    quietItem,
+} from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import type { ReactNode } from 'react';
 import { ActionGroupMenu, MenuItems, type MenuTarget } from '@/components/actions/action-group-menu';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { useActionKeyBindings, type ActionRun } from '@/hooks/use-key-bindings';
+import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -59,16 +66,10 @@ export function RowActions(props: RowProps) {
     };
     return (
         <div className="flex items-center justify-end gap-1">
-            {only !== 'menu' && slot(slots.primary, reserved.primary, (item) => trigger(quiet(item), 0, drawn))}
+            {only !== 'menu' && slot(slots.primary, reserved.primary, (item) => trigger(quietItem(item), 0, drawn))}
             {only !== 'primary' && slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>
     );
-}
-
-// A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
-// fills the button that confirms it.
-function quiet(item: ActionItem): ActionItem {
-    return 'group' in item || item.view ? item : { ...item, view: 'link', size: item.size ?? 'md', color: undefined };
 }
 
 type Drawn = ActionRun & {

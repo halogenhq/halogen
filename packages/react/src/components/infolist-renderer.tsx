@@ -12,7 +12,6 @@ import {
     type Component,
     type BuiltinComponent,
     type ColumnSpan,
-    type EntryComponent,
     type EntryStates,
     type Infolist,
     type LayoutComponent,
@@ -23,6 +22,7 @@ import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { flexColumn, flexItem } from '@halogenhq/core/form-layout';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { listCount, mainColumn, pageCards } from '@halogenhq/core/page-cards';
+import { isArticle } from '@halogenhq/core/value-look';
 import { WhenVisible } from '@inertiajs/react';
 import { use, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
@@ -140,10 +140,6 @@ export function InfolistRenderer({
 
 // A formatted text without a label reads as the card's own, between rules that part it from the entries around it.
 const ARTICLE = 'not-first:border-t not-first:pt-5 not-last:border-b not-last:pb-5';
-
-function isArticle(component: EntryComponent) {
-    return component.component === 'TextEntry' && !!component.hiddenLabel && !!component.html;
-}
 
 // `fallback` is the span of a component without a `columnSpan`, where a short fact still takes one column. An infolist
 // holds no fields, so a field shows nothing.

@@ -1,4 +1,4 @@
-import { removeStorage, SINGLE_KEYS, writeJson, type KeyBinding, readSingleKeys, availableKeys } from '@halogenhq/core';
+import { availableKeys, readSingleKeys, subscribeToSingleKeys, type KeyBinding } from '@halogenhq/core';
 import { shortcuts } from '@ui-sdk/svelte/shortcuts';
 import { onMount, untrack } from 'svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
@@ -52,32 +52,21 @@ export function useRegisteredKeyBindings(): Current<KeyBinding[]> {
     };
 }
 
-// Each once, though two of a page's lists may declare the same action.
-export function pageKeyBindings(bindings: KeyBinding[]) {
-    const seen = new Set<string>();
-    return bindings.filter((binding) => !binding.isPanel && !seen.has(binding.id) && seen.add(binding.id));
-}
-
-// A user who speaks to the page or types by mistake turns the single-key shortcuts off (WCAG 2.1.4). It is a preference
-// of the browser's user, as the theme is, which a logout keeps.
 let singleKeys = $state(true);
 let followed = false;
 
-export function useSingleKeyShortcuts(): { current: boolean } {
+// What the server drew until the first component that reads it mounts.
+export function useSingleKeyShortcuts(): Current<boolean> {
     onMount(() => {
         if (followed) return;
         followed = true;
-        singleKeys = readSingleKeys();
-        window.addEventListener('storage', () => (singleKeys = readSingleKeys()));
+        const read = () => void (singleKeys = readSingleKeys());
+        read();
+        subscribeToSingleKeys(read);
     });
     return {
         get current() {
             return singleKeys;
-        },
-        set current(enabled) {
-            if (enabled) removeStorage(SINGLE_KEYS);
-            else writeJson(SINGLE_KEYS, 'off', 'text');
-            singleKeys = enabled;
         },
     };
 }

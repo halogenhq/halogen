@@ -7,8 +7,9 @@ const FieldSuggestion = lazyPart(() => import('@/components/form/suggestions/fie
 
 <script setup lang="ts">
 import type { FieldState, FormField } from '@halogenhq/core';
+import { inlineLabel } from '@halogenhq/core/form-control';
 import { computed } from 'vue';
-import { inlineLabel, type FormContext } from '@/components/form/form-field';
+import type { FormContext } from '@/components/form/form-field';
 import PartSuspense from '@/components/suspense.vue';
 import { cn } from '@/lib/cn';
 import { useFormSelector } from '@/lib/use-form-store';

@@ -17,6 +17,7 @@ import {
     type ListAbilities,
     CELL_ALIGNMENTS,
     type ListEdits,
+    itemsOf,
 } from '@halogenhq/core/list-fields';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -28,7 +29,6 @@ import {
     ExtraActions,
     ItemActions,
     ItemList,
-    itemsOf,
     type ListFieldProps,
     ListItem,
     useItem,

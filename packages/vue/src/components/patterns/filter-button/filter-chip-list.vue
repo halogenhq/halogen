@@ -1,6 +1,4 @@
 <script lang="ts">
-import { focusList, focusNeighbour } from '@halogenhq/core/table';
-
 export interface FilterChip {
     key: string;
     label: string;
@@ -8,15 +6,10 @@ export interface FilterChip {
     onRemove?: (() => void) | null;
     class?: string;
 }
-
-// The next chip, or the one before it, takes the focus of one that goes, and the list the last one's.
-function passFocus(remove: HTMLElement) {
-    if (!focusNeighbour(remove, '[data-filter-chip-remove]'))
-        focusList(remove.closest<HTMLElement>('[data-halogen-table]'));
-}
 </script>
 
 <script setup lang="ts" generic="Chip extends FilterChip">
+import { passChipFocus } from '@halogenhq/core/table';
 import { XIcon } from '@lucide/vue';
 import { Button } from '@/components/patterns/button';
 import { badgeVariants } from '@/components/ui/badge';
@@ -28,7 +21,7 @@ defineSlots<{ editor?: (scope: { chip: Chip }) => unknown }>();
 const t = useTranslator();
 
 function remove(chip: Chip, event: MouseEvent) {
-    passFocus(event.currentTarget as HTMLElement);
+    passChipFocus(event.currentTarget as HTMLElement);
     chip.onRemove?.();
 }
 </script>

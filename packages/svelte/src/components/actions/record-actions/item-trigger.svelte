@@ -2,7 +2,7 @@
     import type { ActionItem, ActionView } from '@halogenhq/core';
     import { ActionGroupMenu } from '@/components/actions/action-group-menu';
     import { ActionTrigger } from '@/components/actions/action-trigger';
-    import type { ActionRun } from '@/lib/use-action-key-bindings.svelte';
+    import type { ActionRun } from '@halogenhq/core/action-items';
 
     let {
         item,

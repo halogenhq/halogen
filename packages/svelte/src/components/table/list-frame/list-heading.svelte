@@ -1,6 +1,6 @@
 <script lang="ts">
+    import type { HeadingLevel } from '@halogenhq/core/table';
     import { cn } from '@/lib/cn';
-    import type { HeadingLevel } from './context';
 
     let {
         level = 'h2',

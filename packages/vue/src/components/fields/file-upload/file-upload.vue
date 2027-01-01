@@ -15,7 +15,13 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 import { avatarClass, initials, type FileDetails } from '@halogenhq/core';
 import { canShow, type FileItemValue } from '@halogenhq/core/files';
 import { filesOf, forgetUploaded, isWritableImage, uploadedFile, uploadToField } from '@halogenhq/core/image';
-import { createUploadQueue, holdFileFocus, storedFileName, type PendingUpload } from '@halogenhq/core/upload';
+import {
+    createUploadQueue,
+    holdFileFocus,
+    storedFileName,
+    type PendingUpload,
+    acceptedTypes,
+} from '@halogenhq/core/upload';
 import { UserIcon } from '@lucide/vue';
 import type { ImageCrop } from '@ui-sdk/vue/image-cropper';
 import { computed, nextTick, shallowRef, useId } from 'vue';
@@ -27,7 +33,7 @@ import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import FileDropZone, { accepted } from '@/components/fields/file-drop-zone.vue';
+import FileDropZone from '@/components/fields/file-drop-zone.vue';
 import FileHints from './file-hints.vue';
 import FileList from './file-list.vue';
 import type { Editing } from './files';
@@ -171,7 +177,7 @@ const zone = computed(() => ({
     id,
     label: component.label,
     multiple: !!component.multiple,
-    accept: accepted(component.acceptedFileTypes ?? [], !!component.image),
+    accept: acceptedTypes(component.acceptedFileTypes ?? [], !!component.image),
     room: room.value,
     replacing: !component.multiple && values.value.length > 0,
     row: layout.value === 'avatar',

@@ -6,7 +6,6 @@ import { cleanup, draw } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { component, part } from '@/test/parts';
 import FormRenderer from '@/components/form/form-renderer.svelte';
-import { rowColumns } from '@/components/layouts/fused-group';
 import { useFormStore } from '@/lib/use-form-store.svelte';
 
 afterEach(cleanup);
@@ -34,11 +33,6 @@ const Form = component(() => {
 });
 
 describe('FusedGroupLayout', () => {
-    it('keeps its fields on one row of its widest count, with no container steps', () => {
-        expect(rowColumns(group)).toEqual({ default: 3 });
-        expect(rowColumns({ ...group, columns: {} })).toEqual({ default: 2 });
-    });
-
     it("joins its fields' controls under its legend, each named by its own label", async () => {
         draw(() => part(Form));
         const city = await screen.findByRole('textbox', { name: 'City' });

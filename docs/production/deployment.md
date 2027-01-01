@@ -589,7 +589,7 @@ Before your team uses the panel, check that:
 - [Live updates](../panels/realtime.md) reach the browser, if you use them, through `BROADCAST_CONNECTION` and the `REVERB_*` settings.
 - The [content security policy](security.md#csp) allows every address your panel loads images or scripts from.
 :php[- `php artisan optimize` runs in each release, and Octane's workers reload after it.]
-- `halogen:doctor --strict` finds nothing.
+- `halogen:doctor --strict` succeeds.
 - You have [restored a backup](#backing-up) once, and an [error tracker](health-checks.md#error-tracker) tells somebody about errors.
 
 ## Available methods

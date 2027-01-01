@@ -1,5 +1,12 @@
-import { changeField, hasError, type FormAction, type FormSnapshot, type FormStore } from '@halogenhq/core';
-import type { ListAbilities, ListEdits } from '@halogenhq/core/list-fields';
+import { changeField, hasError, type FormAction, type FormStore } from '@halogenhq/core';
+import {
+    removeAt,
+    type ListAbilities,
+    type ListEdits,
+    insertAt,
+    newItemKey,
+    itemsOf,
+} from '@halogenhq/core/list-fields';
 import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
@@ -54,11 +61,11 @@ function listEdits<T extends FormDataConvertible>(
     };
     return {
         insert: (index, item) => {
-            const key = newKey();
-            write(insert(items(), index, item), insert(keys, index, key));
+            const key = newItemKey();
+            write(insertAt(items(), index, item), insertAt(keys, index, key));
             return key;
         },
-        remove: (index) => write(remove(items(), index), remove(keys, index)),
+        remove: (index) => write(removeAt(items(), index), removeAt(keys, index)),
         reorder: (order) => write(inOrder(items(), keys, order), order),
     };
 }
@@ -88,11 +95,6 @@ export function useListEdits<T extends FormDataConvertible>(
         },
     };
     return [edit, root] as const;
-}
-
-export function itemsOf({ values }: FormSnapshot, name: string): unknown[] {
-    const value = values[name];
-    return Array.isArray(value) ? value : [];
 }
 
 // The item at `index` as a form of its own, and what the list shows of it around its fields.
@@ -283,30 +285,15 @@ export function AddBetween({ label, onClick }: { label: string; onClick: () => v
     );
 }
 
-let lastKey = 0;
-
-function newKey() {
-    lastKey += 1;
-    return `item-${lastKey}`;
-}
-
 // An item's key follows it as items move. A list that changes length without the field, such as a reset one, takes new
 // keys.
 export function useItemKeys(count: number) {
-    const [keys, setKeys] = useState(() => Array.from({ length: count }, newKey));
+    const [keys, setKeys] = useState(() => Array.from({ length: count }, newItemKey));
     const [initial] = useState(() => new Set(keys));
     if (keys.length !== count) {
-        const fresh = Array.from({ length: count }, newKey);
+        const fresh = Array.from({ length: count }, newItemKey);
         setKeys(fresh);
         return [fresh, setKeys, initial] as const;
     }
     return [keys, setKeys, initial] as const;
-}
-
-function insert<T>(list: T[], index: number, value: T) {
-    return [...list.slice(0, index), value, ...list.slice(index)];
-}
-
-function remove<T>(list: T[], index: number) {
-    return list.filter((_, at) => at !== index);
 }

@@ -6,7 +6,7 @@ import {
     type Select,
     type SelectOption,
 } from '@halogenhq/core';
-import { toKey, toKeys, toList } from '@halogenhq/core/choices';
+import { toKey, toKeys, toList, listData, isLocked, offeredValue, type SelectChoice } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { FormDataConvertible } from '@inertiajs/core';
@@ -17,8 +17,6 @@ import { useLabelInside } from '@/components/fields/field-label';
 import {
     Chips,
     ClearButton,
-    isLocked,
-    listData,
     Options,
     SearchInput,
     SelectOptions,
@@ -48,50 +46,7 @@ type Props = FieldProps<Select> & {
     recordKey?: string;
 };
 
-// `label` is empty for options without a heading, which a line sets apart from a group before them.
-export type Group = { label: string; items: SelectOption[] };
-
-// The field's own, or else the catalog's.
-type Messages = {
-    loading: string;
-    failed: string;
-    empty: string;
-};
-
-export type Choice = {
-    name: string;
-    id: string;
-    // In the order shown.
-    options: SelectOption[];
-    // When some options have a heading.
-    groups: Group[] | null;
-    // Whose values are codes, such as a country's, which a search finds too.
-    codes: boolean;
-    // A chosen value's, which may be one that the options leave out.
-    label: (key: string) => string;
-    // They show but can't be chosen.
-    disabledOptions: string[];
-    // What a multiple select holds at most.
-    maxItems: number | null;
-    // The user orders the choices.
-    reorderable: boolean;
-    required: boolean;
-    clearable: boolean;
-    disabled: boolean;
-    readOnly: boolean;
-    placeholder: string;
-    // Disabled until the field that it depends on has a value, which its placeholder asks for.
-    waiting?: boolean;
-    invalid: boolean;
-    describedBy?: string;
-    // The label that its control draws, in a row of filters.
-    labelInside?: string;
-    affixes?: Pick<Select, 'prefix' | 'prefixIcon' | 'suffix' | 'suffixIcon'>;
-    onBlur?: () => void;
-    messages: Messages;
-    // When the field sets one.
-    side?: 'top' | 'bottom';
-};
+export type Choice = SelectChoice & { onBlur?: () => void };
 
 // `null` stands for no choice, and a multiple select writes `[]` once it is cleared.
 export function SelectField(props: Props) {
@@ -263,7 +218,7 @@ function useDependentOptions(
         setQuery(parent);
     }, [url, parent, setQuery]);
     const dropOthers = useEffectEvent(() => {
-        const kept = offered(value, items);
+        const kept = offeredValue(value, items);
         if (kept !== value) onChange(kept);
     });
     // The options of the parents that the form holds have come, or failed to.
@@ -278,17 +233,6 @@ function useDependentOptions(
     const failed = status === 'error';
     // A failed load keeps the items of the parents before, which these don't offer.
     return { options: failed ? [] : items, loading: status === 'loading', loaded, failed };
-}
-
-// The value itself when every choice is among the options, or else without the others.
-function offered(value: FormDataConvertible, options: SelectOption[]): FormDataConvertible {
-    const isOffered = (key: string) => options.some((option) => option.value === key);
-    if (Array.isArray(value)) {
-        const kept = value.filter((key) => isOffered(String(key)));
-        return kept.length === value.length ? value : kept;
-    }
-    const key = toKey(value);
-    return key === null || isOffered(key) ? value : null;
 }
 
 export type SingleProps = { choice: Choice; value: string | null; onChange: (key: string | null) => void };

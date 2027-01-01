@@ -58,6 +58,7 @@ use function Pest\Laravel\call;
 use function Pest\Laravel\flushSession;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\postJson;
 use function Pest\Laravel\travel;
 
 uses(WireTestCase::class);
@@ -281,6 +282,17 @@ it("limits a user's calls across their tokens", function () {
 
     WireTestCase::wire($second, 'GET', '/wire/forge/api/articles')->assertStatus(429)->assertHeader('Retry-After')->assertHeader('Content-Type', 'application/problem+json');
     WireTestCase::wire($other, 'GET', '/wire/forge/api/articles')->assertOk();
+});
+
+it('lets a network make as many calls as the panel gives a user', function () {
+    $post = fn () => postJson('/feed/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']);
+    getJson('/feed/api/posts')->assertUnauthorized()->assertHeader('X-RateLimit-Limit', '600');
+    $post()->assertUnauthorized()->assertHeader('X-RateLimit-Limit', '600');
+
+    app(Panels::class)->get('feed')->programs->api?->rateLimit(1_000);
+
+    getJson('/feed/api/posts')->assertUnauthorized()->assertHeader('X-RateLimit-Limit', '1000');
+    $post()->assertUnauthorized()->assertHeader('X-RateLimit-Limit', '1000');
 });
 
 it('limits the writes below the reads', function () {

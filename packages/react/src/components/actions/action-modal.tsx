@@ -1,9 +1,9 @@
 import type { Action, FormValues } from '@halogenhq/core';
 import { hasForm, type LoadedModal, type RunOptions } from '@halogenhq/core/action-run';
+import type { UploadOwner } from '@halogenhq/core/upload';
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
-import type { UploadOwner } from '@/components/actions/action-runner';
 import { Suspense } from '@/components/suspense';
 import { useActionModal } from '@/hooks/use-action-modal';
 import { lazyExport } from '@/lib/lazy';

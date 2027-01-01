@@ -1,7 +1,6 @@
 <script lang="ts">
-    import type { TextPrime } from '@halogenhq/core';
+    import { textColor, type TextPrime } from '@halogenhq/core';
     import { cn } from '@/lib/cn';
-    import { textColor } from './text-color';
 
     let { component }: { component: TextPrime } = $props();
 </script>

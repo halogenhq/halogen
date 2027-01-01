@@ -544,7 +544,7 @@ pub(crate) fn problems(
 ) -> Vec<String> {
     let mut problems = Vec::new();
     for (position, locale) in locales.iter().enumerate() {
-        if let Some(problem) = i18n::tag_problem(&locale.code) {
+        if let Err(problem) = i18n::tag_of(&locale.code) {
             problems.push(format!("the panel's content locales: {problem}"));
         }
         if locales[..position]

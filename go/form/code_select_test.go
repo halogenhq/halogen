@@ -101,7 +101,7 @@ func TestASelectOfCodesSearchesUnlessTheHostNamesThem(t *testing.T) {
 		searches  bool
 		preferred []string
 	}{
-		"every country": {func(i *issue) *form.Select { return form.NewCountrySelect(&i.Keywords).Preferred("VN") }, true, []string{"VN"}},
+		"every country": {func(i *issue) *form.Select { return form.NewCountrySelect(&i.Keywords).Preferred("VN", "VN") }, true, []string{"VN"}},
 		"two countries": {func(i *issue) *form.Select { return form.NewCountrySelect(&i.Keywords).Only("VN", "SG") }, false, nil},
 		"two of them, searched": {
 			func(i *issue) *form.Select { return form.NewCountrySelect(&i.Keywords).Searchable().Only("VN", "SG") }, true, nil,

@@ -284,7 +284,7 @@ Here is an import with all four:
 
 :php[PHP has limits of its own for an upload, `upload_max_filesize` and `post_max_size`. Raise both in `php.ini` if a file is larger than they allow. ]
 
-Three other limits are fixed. A row may have 200 columns, and a cell may hold 32 KiB. A workbook may grow to ten times the file limit once it's unpacked.
+Two other limits are fixed. A row may have 200 columns. A workbook may grow to ten times the file limit once it's unpacked.
 
 ## Available methods
 

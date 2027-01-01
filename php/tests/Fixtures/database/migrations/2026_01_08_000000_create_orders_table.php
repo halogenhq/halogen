@@ -25,7 +25,7 @@ return new class extends Migration
             $table->timestamp('paid_at')->nullable();
             $table->boolean('is_gift')->default(false);
             $table->json('tags')->nullable();
-            $table->string('note')->nullable();
+            $table->text('note')->nullable();
             $table->timestamps();
         });
         Schema::create('jobs', function (Blueprint $table) {

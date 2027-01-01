@@ -24,6 +24,7 @@ import {
     type ResourceRecord,
     type ResourcesIndexProps,
     type WithOnceProps,
+    widgetProp,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
@@ -38,7 +39,7 @@ import PartSuspense from '@/components/suspense.vue';
 import DataTableLoading from '@/components/table/data-table-loading.vue';
 import { COUNTS_PLACE } from '@/components/table/late-props';
 import ListBand from '@/components/widgets/list-band.vue';
-import { Widgets, widgetProp } from '@/components/widgets/widget';
+import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout.vue';
 import { useRecordModalStart } from '@/lib/use-record-modal-start';
 import type { PageLayout } from '@/types';

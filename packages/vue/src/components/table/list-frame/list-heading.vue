@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HeadingLevel } from './context';
+import type { HeadingLevel } from '@halogenhq/core/table';
 import { cn } from '@/lib/cn';
 
 const { level = 'h2' } = defineProps<{

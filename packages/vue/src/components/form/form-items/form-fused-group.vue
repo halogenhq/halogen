@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { hasError, type BuiltinComponent } from '@halogenhq/core';
 import { fieldNames } from '@halogenhq/core/form-layout';
+import { rowColumns } from '@halogenhq/core/grid';
 import { isBlank } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import type { FormContext } from '@/components/form/form-field';
-import { FusedGroupLayout, rowColumns } from '@/components/layouts/fused-group';
+import { FusedGroupLayout } from '@/components/layouts/fused-group';
 import { useFormSelector } from '@/lib/use-form-store';
 import OwnColumns from './own-columns.vue';
 

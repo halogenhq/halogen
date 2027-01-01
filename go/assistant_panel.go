@@ -50,6 +50,9 @@ func (p *panel) assistantProblems() []error {
 	if settings.MaxSteps < 1 || settings.MaxSteps > mostSteps {
 		problem("its assistant takes %d steps at most, and a run takes from 1 to %d", settings.MaxSteps, mostSteps)
 	}
+	if settings.RateLimit < 1 {
+		problem("its assistant takes %d messages a minute from a user: let it take 1 or more", settings.RateLimit)
+	}
 	if budget := settings.DailyTokenBudget; budget != nil && *budget < 1 {
 		problem("its assistant's daily token budget is %d, which no message fits: raise it", *budget)
 	}

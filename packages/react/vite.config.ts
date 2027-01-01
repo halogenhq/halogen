@@ -68,8 +68,7 @@ const modules = (...paths: string[]) => new RegExp(paths.join('|').replaceAll('/
 // `test` names with all that they import, but what a group above it has taken: a chunk imports only chunks of the groups
 // above its own, so no two import each other. The pages stay out of the groups, since the backends look each one up in
 // the manifest to preload it, and so does what loads on use: a control, an editor, a dialog. A module that no `test`
-// names goes to the first group that imports it, so a page can come to load a group that it has no other use for. Its
-// budget catches that.
+// names goes to the first group that imports it, so a page can come to load a group that it has no other use for.
 const groups = [
     // Changes with React and Lucide alone. The browser keeps its copy when the panel's code changes.
     {

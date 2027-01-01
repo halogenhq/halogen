@@ -6,6 +6,7 @@ import {
     type ResourceRecord,
     type ResourcesIndexProps,
     type WithOnceProps,
+    widgetProp,
 } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { withHeading } from '@halogenhq/core/heading';
@@ -32,7 +33,7 @@ import { RenderHook } from '@/components/render-hook';
 import { CountsSlotContext } from '@/components/table/late-props';
 import { SubNavigation } from '@/components/sub-navigation';
 import { ListBand } from '@/components/widgets/list-band';
-import { Widgets, widgetProp } from '@/components/widgets/widget';
+import { Widgets } from '@/components/widgets/widget';
 import { useSlot } from '@/hooks/use-slot';
 import { useAllSummaries } from '@/hooks/use-all-summaries';
 import AppLayout from '@/layouts/app-layout';

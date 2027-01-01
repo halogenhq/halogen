@@ -72,7 +72,7 @@ func TestASummaryTakesOnlyTheValuesItComputes(t *testing.T) {
 			return table.NewTextColumn(&l.Rating).Summarize(table.NewSum(), table.NewSum())
 		},
 		"the locale of the count summary": func(l *ledger) *table.TextColumn {
-			return table.NewTextColumn(&l.Rating).Summarize(table.NewCount().Locale("vi_VN"))
+			return table.NewTextColumn(&l.Rating).Summarize(table.NewCount().Locale("en_US_US"))
 		},
 	} {
 		probe, l := bindProbe[ledger]()

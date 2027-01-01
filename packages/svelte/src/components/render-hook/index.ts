@@ -1,2 +1,2 @@
-export { renderHooksOn, useRenderHook } from './hooks.svelte';
+export { useRenderHook } from './hooks.svelte';
 export { default as RenderHook } from './render-hook.svelte';

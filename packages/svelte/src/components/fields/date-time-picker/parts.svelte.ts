@@ -75,17 +75,6 @@ export function useZoneNote(
     };
 }
 
-export function calendarProps(component: DateTimePicker, zone: string) {
-    return {
-        min: component.minDate ?? undefined,
-        max: component.maxDate ?? undefined,
-        unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
-        weekStartsOn: component.firstDayOfWeek ?? undefined,
-        closeOnSelect: true,
-        timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
-    };
-}
-
 // The date's input is as wide as its container lets it, up to the field's `inputWidth`, which fits a date at 14 px. On a
 // coarse pointer the text is 16 px.
 export const INPUT_WIDTH = 'max-w-(--input-width) pointer-coarse:max-w-[calc(var(--input-width)*16/14)]';

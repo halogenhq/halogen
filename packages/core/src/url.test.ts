@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isPanelUrl, isSafeUrl, pathOf } from './url';
+import { isPanelUrl, isSafeUrl, pathOf, requestUrl } from './url';
 
 describe('isSafeUrl', () => {
     it('allows relative URLs and the web, mail and phone schemes', () => {
@@ -84,4 +84,9 @@ describe('restoreAddress', () => {
         (await boot())('/admin/posts');
         expect(window.location.hash).toBe('#latest');
     });
+});
+
+it("names a visit's URL as its request does, without the hash", () => {
+    expect(requestUrl('/admin/posts?page=2#top')).toBe(`${window.location.origin}/admin/posts?page=2`);
+    expect(requestUrl(new URL('https://example.com/a#b'))).toBe('https://example.com/a');
 });

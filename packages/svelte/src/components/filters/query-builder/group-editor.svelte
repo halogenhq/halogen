@@ -7,10 +7,12 @@
         type Group,
         type OrGroups,
         type Rule,
+        replaceItem,
+        itemKey,
     } from '@halogenhq/core/query-builder';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
-    import { changeAndFocus, keyOf, replacing, type Context } from './items';
+    import { changeAndFocus, type Context } from './items';
     import OrEditor from './or-editor.svelte';
     import RuleEditor from './rule-editor.svelte';
 
@@ -34,7 +36,7 @@
         return () => (addRule = null);
     }
 
-    const change = (next: Group) => onChange(replacing(group, next));
+    const change = (next: Group) => onChange(replaceItem(group, next));
 
     function add(item: Rule | OrGroups) {
         void changeAndFocus(
@@ -45,7 +47,7 @@
     }
 
     function replace(index: number, item: Rule | OrGroups | null) {
-        if (item) return change(group.map((current, at) => (at === index ? replacing(current, item) : current)));
+        if (item) return change(group.map((current, at) => (at === index ? replaceItem(current, item) : current)));
         const rest = group.filter((_, at) => at !== index);
         void changeAndFocus(
             () => change(rest),
@@ -57,7 +59,7 @@
 </script>
 
 <div class="flex flex-col gap-2" bind:this={list}>
-    {#each group as item, index (keyOf(item))}
+    {#each group as item, index (itemKey(item))}
         {#if isOr(item)}
             <OrEditor groups={item} {depth} {context} onChange={(next) => replace(index, next)} />
         {:else}

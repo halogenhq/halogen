@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/phone"
@@ -57,7 +58,7 @@ func (p *PhoneInput) DefaultCountry(country string) *PhoneInput {
 // Only takes the numbers of country and more alone, as ISO 3166-1 alpha-2
 // codes, in the order that the picker offers them.
 func (p *PhoneInput) Only(country string, more ...string) *PhoneInput {
-	p.numbers.Only = append([]string{country}, more...)
+	p.numbers.Only = codes.Unique(append([]string{country}, more...))
 
 	return p
 }
@@ -138,12 +139,9 @@ func (p *PhoneInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 
 func (p *PhoneInput) countryProblem() error {
 	only, country := p.numbers.Only, p.numbers.DefaultCountry
-	for i, code := range only {
+	for _, code := range only {
 		if !phone.IsCountry(code) {
 			return fmt.Errorf("offers %q, which isn't the ISO 3166-1 alpha-2 code of a country with phone numbers", code)
-		}
-		if slices.Contains(only[:i], code) {
-			return fmt.Errorf("offers %q twice", code)
 		}
 	}
 	switch {

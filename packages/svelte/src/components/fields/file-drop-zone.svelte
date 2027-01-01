@@ -1,10 +1,4 @@
 <script module lang="ts">
-    // MIME types, and extensions with their dot.
-    export function accepted(types: string[], image: boolean) {
-        if (types.length === 0) return image ? 'image/*' : undefined;
-        return types.map((type) => (type.includes('/') || type.startsWith('.') ? type : `.${type}`)).join(',');
-    }
-
     // File Input holds no file of its own: the field keeps tokens, so each accepted file goes to `onFiles` at once.
     const NO_FILES: File[] = [];
 </script>

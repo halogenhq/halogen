@@ -1,4 +1,4 @@
-import { type Translator, type KeyBinding, availableKeys } from '@halogenhq/core';
+import { type Translator, type KeyBinding, availableKeys, pageKeyBindings, writeSingleKeys } from '@halogenhq/core';
 import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useState } from 'react';
@@ -7,7 +7,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
-import { pageKeyBindings, useRegisteredKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
+import { useRegisteredKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
 import { useHasNavigation } from '@/hooks/use-row-navigation';
 import { SIDEBAR_KEYS, useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
@@ -107,7 +107,7 @@ function runnable(bindings: KeyBinding[]): KeyBinding[] {
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const t = useTranslator();
     const bindings = useRegisteredKeyBindings();
-    const [singleKeys, setSingleKeys] = useSingleKeyShortcuts();
+    const singleKeys = useSingleKeyShortcuts();
     const switchId = useId();
     const hasRows = useHasNavigation('rows');
     const hasBranches = useHasNavigation('branches');
@@ -147,7 +147,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                     <Switch
                         id={switchId}
                         checked={singleKeys}
-                        onCheckedChange={setSingleKeys}
+                        onCheckedChange={writeSingleKeys}
                         aria-describedby={`${switchId}-description`}
                     />
                     <FieldContent>

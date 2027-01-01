@@ -1,13 +1,13 @@
 <script setup lang="ts">
+import { isLocked, type SelectChoice } from '@halogenhq/core/choices';
 import { computed } from 'vue';
 import ValueChips, { CHIPS_BOX } from '@/components/fields/value-chips.vue';
 import { ComboboxChips, ComboboxChipsInput } from '@/components/ui/combobox';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import ChoiceAffix from './choice-affix.vue';
-import { isLocked, type Choice } from './choice';
 
-const { choice } = defineProps<{ choice: Choice; label: (key: string) => string }>();
+const { choice } = defineProps<{ choice: SelectChoice; label: (key: string) => string }>();
 const emit = defineEmits<{ reorder: [keys: string[]]; blur: [] }>();
 defineSlots<{ actions?: () => unknown }>();
 const t = useTranslator();

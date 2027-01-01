@@ -156,6 +156,18 @@ func TestARelationshipSelectRefusesSettingsItCantApply(t *testing.T) {
 			},
 			"loads one at least",
 		},
+		"no related record in a checkbox list": {
+			func(s *story) *form.Form {
+				return form.New(form.NewBelongsToManyCheckboxList(&s.Editors, func(a *author) *string { return &a.Name }).OptionsLimit(0))
+			},
+			"a checkbox list shows 0 related records: it shows one at least",
+		},
+		"a limit of a checkbox list's own options": {
+			func(s *story) *form.Form {
+				return form.New(form.NewCheckboxList(&s.Status).Options(form.Option("draft", "Draft")).OptionsLimit(5))
+			},
+			"calls OptionsLimit, which counts a relationship's records",
+		},
 		"a query of another model": {
 			func(s *story) *form.Form {
 				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).

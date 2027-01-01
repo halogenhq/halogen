@@ -17,14 +17,14 @@ import {
     trackVisits,
     translator,
     type SharedProps,
+    renderHooksOn,
+    initializeAppearance,
 } from '@halogenhq/core';
 import { defineHalogenElement, loadAssetModules, modulesOf, registeredElement } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/svelte';
 import { hydrate, mount } from 'svelte';
 import PanelApp from '@/components/panel-app.svelte';
-import { renderHooksOn } from '@/components/render-hook';
-import { initializeAppearance } from '@/lib/use-appearance.svelte';
 import { startChunks } from '@/lib/page-chunks';
 import { appOptions, loadPage } from '@/lib/panel-app';
 import { providePanel } from '@/lib/panel-context.svelte';

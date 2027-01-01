@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Chooses a related record in the tree that its model's records form. It offers 1000 records at most.
+ * Chooses a related record in the tree that its model's records form.
  *
  * @template TRelated of Model = Model
  */
@@ -45,7 +45,7 @@ final class TreeSelect extends Field implements ChoosesRecords
         /** @var self<T> $field */
         $field = new self($title);
         $field->parent = $parent;
-        $field->settings = new OptionSettings;
+        $field->settings = new OptionSettings(1000);
 
         return $field;
     }
@@ -64,6 +64,14 @@ final class TreeSelect extends Field implements ChoosesRecords
     public function queryUsing(Closure $query): static
     {
         $this->settings->query = $query;
+
+        return $this;
+    }
+
+    /** How many records the tree has at most, the first by title, which are 1000 unless set. */
+    public function optionsLimit(int $limit): static
+    {
+        $this->settings->limit = $limit;
 
         return $this;
     }
@@ -131,9 +139,10 @@ final class TreeSelect extends Field implements ChoosesRecords
     {
         assert($this->column instanceof RelatedColumn);
 
-        return $this->parent->relation() === $this->column->relation() && $this->parent->model() === $this->column->model()
-            ? []
-            : ["nests its records by a column of {$this->parent->relation()}: name one of {$this->column->relation()}."];
+        return array_keys(array_filter([
+            "nests its records by a column of {$this->parent->relation()}: name one of {$this->column->relation()}." => $this->parent->relation() !== $this->column->relation() || $this->parent->model() !== $this->column->model(),
+            'loads no options: give `optionsLimit()` one at least.' => $this->settings->limit < 1,
+        ]));
     }
 
     protected function needsChoice(): bool

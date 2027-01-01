@@ -42,3 +42,11 @@ func TestATreeSelectRefusesANilQueryFunc(t *testing.T) {
 		t.Errorf("a nil QueryFunc binds with %v", err)
 	}
 }
+
+func TestATreeSelectLoadsOneRecordAtLeast(t *testing.T) {
+	probe, s := bind.NewProbe[section]()
+	_, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, &s.Parent.Name, &s.Parent.ParentID).OptionsLimit(0)).BindForm(probe)
+	if want := "a tree select loads 0 records: it loads one at least"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a tree without records binds with %v", err)
+	}
+}

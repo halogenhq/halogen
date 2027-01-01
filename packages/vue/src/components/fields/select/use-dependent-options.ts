@@ -1,5 +1,5 @@
 import type { SelectOption } from '@halogenhq/core';
-import { toKey } from '@halogenhq/core/choices';
+import { offeredValue } from '@halogenhq/core/choices';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/vue/async-options';
 import { computed, ref, watch, type ComputedRef } from 'vue';
@@ -56,7 +56,7 @@ export function useDependentOptions(
             if (!settled) return;
             loaded.value = true;
             if (!changed || state.value.status === 'error') return;
-            const kept = offered(value(), state.value.items);
+            const kept = offeredValue(value(), state.value.items);
             if (kept !== value()) change(kept);
         },
         { immediate: true },
@@ -69,15 +69,4 @@ export function useDependentOptions(
         // A failed load keeps the items of the parents before, which these don't offer.
         return { options: failed ? [] : items, loading: status === 'loading', loaded: loaded.value, failed };
     });
-}
-
-// The value itself when every choice is among the options, or else without the others.
-function offered(value: FormDataConvertible, options: SelectOption[]): FormDataConvertible {
-    const isOffered = (key: string) => options.some((option) => option.value === key);
-    if (Array.isArray(value)) {
-        const kept = value.filter((key) => isOffered(String(key)));
-        return kept.length === value.length ? value : kept;
-    }
-    const key = toKey(value);
-    return key === null || isOffered(key) ? value : null;
 }

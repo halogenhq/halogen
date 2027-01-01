@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { listData } from '@halogenhq/core/choices';
 import { useTemplateRef, type ComponentPublicInstance } from 'vue';
 import {
-    listData,
     Options,
     SearchInput,
     useSelectedLabel,
