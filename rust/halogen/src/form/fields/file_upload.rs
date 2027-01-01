@@ -555,6 +555,7 @@ impl<M, V> std::fmt::Debug for FileUpload<M, V> {
 impl<M, V> FileUpload<M, V> {
     /// A field for one file, or for a list column, as many files as the user picks. It stores them
     /// on the default disk, which is private, at its root.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

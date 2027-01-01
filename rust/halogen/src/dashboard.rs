@@ -228,11 +228,15 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             }
         }
         if let Err(error) = self.filters.check(&[]) {
-            problems.push(format!("{name}'s filters: {error}"));
+            problems.push(self.filters.problem(&format!("{name}'s filters"), &error));
         }
         for field in self.filters.fields() {
             if let Some(need) = unserved_choice(field) {
-                problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
+                problems.push(
+                    field
+                        .site()
+                        .of(format!("{name}'s filters can't have `{}`: {need}", field.name())),
+                );
             }
         }
         problems.extend(live_fields_problem(&self.filters, &format!("{name}'s filters")));

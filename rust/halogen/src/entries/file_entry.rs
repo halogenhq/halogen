@@ -41,6 +41,7 @@ impl<M, V> std::fmt::Debug for FileEntry<M, V> {
 impl<M, V> FileEntry<M, V> {
     /// An entry that lists the files of `column`, labelled from the column's name unless `label` sets
     /// another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

@@ -36,6 +36,7 @@ impl<M: Model, J: 'static> Repeater<M, J> {
     /// writes the record and inside the save's transaction, writing each item's fields into its join row. A record
     /// appears once among the items, and each must exist and be one that the select offers, from the related
     /// model's resource in the panel, which the panel fails to boot without.
+    #[track_caller]
     pub fn belongs_to_many<R, N, T>(_relation: R, title: T) -> Self
     where
         R: Fn(&M) -> ManyToMany<M, N, J> + 'static,
@@ -149,6 +150,7 @@ impl<M, N: HasQuery> Repeater<M, N> {
     /// filter or paginate, their resource's `query` scope, their own actions, or to be written one
     /// at a time. A has-many repeater suits a few records that only make sense with their owner, such
     /// as the lines of an order, which a user edits together with it in one save.
+    #[track_caller]
     pub fn has_many<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,

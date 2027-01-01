@@ -52,6 +52,7 @@ impl<M: Send + Sync + 'static, N: 'static> SparklineColumn<M, N, Trended> {
     /// [`max`](Self::max) computes a column of theirs. One query reads the values of every record of the
     /// page. The column is named after both, as `posts_trend_published_at`, so a table has one trend of
     /// a relation by a date.
+    #[track_caller]
     pub fn trend<R, Q, D>(relation: R, date: D) -> Self
     where
         R: Fn(&M) -> Q + Send + Sync + 'static,
@@ -73,6 +74,7 @@ impl<M> SparklineColumn<M> {
     /// gives the default label, as [`TextColumn::loaded`](crate::table::TextColumn::loaded) shows a
     /// value: `load` takes the keys that `key` gives the page's records and answers a map from each key
     /// to its numbers. The cell shows a placeholder until the table shows and asks for them.
+    #[track_caller]
     pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
     where
         M: 'static,

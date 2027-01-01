@@ -81,6 +81,7 @@ impl<M, V: FormValue> Board<M, V> {
     /// A board with a column for each value of `column`'s type, an enum that implements
     /// [`HasOptions`](crate::HasOptions), in their order. A nullable column's board starts with the
     /// records without a value.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self
     where
         V: EnumColumn,
@@ -94,6 +95,7 @@ impl<M, V: FormValue> Board<M, V> {
     /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) records by title, unless
     /// [`options_limit`](Self::options_limit) sets another number, of the related model's resource in the
     /// panel, in its query scope, for a user whom it allows to `view_any`.
+    #[track_caller]
     pub fn relationship<K, T, R>(key: K, title: T) -> Self
     where
         K: ModelColumn<M, Value = V>,

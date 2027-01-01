@@ -105,6 +105,7 @@ mod resource_url;
 pub mod rich_content;
 mod saved_views;
 pub mod screens;
+mod site;
 mod sparkline;
 pub mod store;
 pub mod table;

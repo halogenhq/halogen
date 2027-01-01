@@ -152,38 +152,38 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 for field in form.fields() {
                     if ::halogen::macro_support::keeps_related_value(field) {
                         for problem in ::halogen::macro_support::related_value_problems(field) {
-                            problems.push(::std::format!(
+                            problems.push(::halogen::macro_support::field_problem(field, ::std::format!(
                                 "{}'s field `{}`: {problem}",
                                 ::core::stringify!(#resource),
                                 field.name(),
-                            ));
+                            )));
                         }
                         if columns.contains(&field.name()) {
-                            problems.push(::std::format!(
+                            problems.push(::halogen::macro_support::field_problem(field, ::std::format!(
                                 "{}'s field `{}` keeps a related value in rows of its own under the name of a \
                                  column or a relation of {}: name the field apart from them",
                                 ::core::stringify!(#resource),
                                 field.name(),
                                 ::core::stringify!(#model_name),
-                            ));
+                            )));
                         }
                         continue;
                     }
                     if !columns.contains(&field.name()) && !field.is_extra_input() {
-                        problems.push(::std::format!(
+                        problems.push(::halogen::macro_support::field_problem(field, ::std::format!(
                             "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
                             ::core::stringify!(#resource),
                             field.name(),
                             ::core::stringify!(#model_name),
                             field.name(),
-                        ));
+                        )));
                     }
                     if field.is_unique() && !field.has_unique_in() && unique_rule(field.name()).is_none() {
-                        problems.push(::std::format!(
+                        problems.push(::halogen::macro_support::field_problem(field, ::std::format!(
                             "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type",
                             ::core::stringify!(#resource),
                             field.name(),
-                        ));
+                        )));
                     }
                 }
                 // A resource without pages has no form for its `rules` to follow: they check its input.
@@ -229,7 +229,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 ));
                 // A resource without pages fills its required columns from its input, which the model checks.
                 if let (true, ::core::result::Result::Err(error)) = (#has_pages, form.check(&#filled_on_create)) {
-                    problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
+                    problems.push(::halogen::macro_support::form_problem(::core::stringify!(#resource), &form, &error));
                 }
                 let mut table = ::halogen::macro_support::TableSpec::from(
                     #table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*])#registration),

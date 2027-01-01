@@ -27,8 +27,8 @@ use halogen::table::{Group, QueryBuilder, RelationshipConstraint, Table, TextCol
 use halogen::testing::assert_panel_boots;
 use halogen::widgets::CustomWidget;
 use halogen::{
-    Action, ActionDefinition, ActionResult, Admin, AssetModule, Input, Key, KeyBinding, MenuItem, Panel, PanelId,
-    PanelPage, any_user,
+    Action, ActionDefinition, ActionResult, Admin, AssetModule, Input, Key, KeyBinding, MenuItem, NavigationItem,
+    Panel, PanelId, PanelPage, any_user,
 };
 use halogen_react::React;
 use laravel::Application;
@@ -37,10 +37,25 @@ use laravel::config::database::{ConnectionConfig, Source};
 use laravel::model::{BelongsTo, HasMany, model};
 use serde::{Deserialize, Serialize};
 
-/// The report that `panel` fails to boot with.
-pub fn boot_report<I: PanelId>(panel: &Panel<User, I>) -> String {
+fn placed_report<I: PanelId>(panel: &Panel<User, I>) -> String {
     let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
     *panic.downcast::<String>().expect("the report")
+}
+
+fn placed(line: &str) -> Option<(&str, &str, &str)> {
+    let (file, rest) = line.strip_prefix("- ")?.split_once(".rs:")?;
+    let (number, problem) = rest.split_once(": ")?;
+    (!file.contains(' ')).then_some((file, number, problem))
+}
+
+/// The report that `panel` fails to boot with, without the lines in front of its problems, which move with the tests.
+pub fn boot_report<I: PanelId>(panel: &Panel<User, I>) -> String {
+    let report = placed_report(panel);
+    let lines = report.lines().map(|line| match placed(line) {
+        Some((_, _, problem)) => format!("- {problem}"),
+        None => line.to_owned(),
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 struct StyleGuide;
@@ -453,6 +468,45 @@ impl Action for AssignCategory {
         _input: AssignCategoryInput,
     ) -> laravel::Result<ActionResult> {
         Ok(ActionResult::none())
+    }
+}
+
+#[test]
+fn a_problem_names_the_line_that_a_developer_changes() {
+    let report = placed_report(
+        &Panel::<User>::new(any_user)
+            .renderer::<React>()
+            .navigation_items([NavigationItem::resource::<UploadsResource>()])
+            .resource::<CategoryTreeResource>()
+            .resource::<PaidPostResource>(),
+    );
+    let source: Vec<&str> = include_str!("boot_check.rs").lines().collect();
+    for (problem, line) in [
+        (
+            "CategoryTreeResource can't sort by `parent_id`",
+            "TextColumn::new(Category::parent_id)",
+        ),
+        (
+            "PaidPostResource can't link `tags__handle`",
+            "TextColumn::relationship(Post::tags, Tag::handle)",
+        ),
+        (
+            "PaidPostResource's relationship select of `fee`",
+            "#[halogen::resource(model = Post",
+        ),
+        ("`UploadsResource`", "NavigationItem::resource::<UploadsResource>()"),
+    ] {
+        let (file, number, _) = report
+            .lines()
+            .filter_map(placed)
+            .find(|(_, _, text)| text.contains(problem))
+            .unwrap_or_else(|| panic!("no line for {problem}\n\n{report}"));
+        assert_eq!(format!("{file}.rs"), file!(), "{report}");
+        let number: usize = number.parse().expect("a line");
+        assert!(
+            source[number - 1].contains(line),
+            "{problem} is at {number}\n\n{report}"
+        );
     }
 }
 

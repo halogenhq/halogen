@@ -81,6 +81,7 @@ impl DatePicker {
         reason = "a date picker is a date and time picker without the time"
     )]
     /// A date picker that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<M, C>(column: C) -> DateTimePicker<M, C::Value>
     where
         C: ModelColumn<M>,
@@ -101,6 +102,7 @@ impl<M, V> DateTimePicker<M, V> {
 
 impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     /// A date and time picker that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

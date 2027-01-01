@@ -32,7 +32,7 @@ pub(super) fn field_problems(name: &str, form: &FormSpec) -> Vec<String> {
             } else {
                 return None;
             };
-            Some(format!("{name} can't show `{path}`: {need}"))
+            Some(field.site().of(format!("{name} can't show `{path}`: {need}")))
         })
         .collect()
 }

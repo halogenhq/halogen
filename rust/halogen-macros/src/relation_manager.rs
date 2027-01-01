@@ -1703,7 +1703,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             },
             policy: quote!(::core::option::Option::None),
             construct: quote!(Self {
-                parts: ::std::sync::Arc::new(parts),
+                parts: ::std::sync::Arc::new(parts.placed()),
                 header_actions,
                 #join_row_field
             }),

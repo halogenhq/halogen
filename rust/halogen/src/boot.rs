@@ -11,7 +11,6 @@ use crate::PanelUser;
 use crate::cluster::ClusterInfo;
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
-use crate::entries::InfolistSpec;
 use crate::http::routes::PANEL_SEGMENTS;
 use crate::page::{AnyPage, Page, Registered};
 use crate::panel;
@@ -19,6 +18,7 @@ use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::{Resource, TableAnswer};
 use crate::schema::{self, ActionItem, names};
+use crate::site::{place, within};
 use crate::widgets::WidgetConfiguration;
 
 #[derive(Debug, Clone, Default)]
@@ -61,14 +61,8 @@ impl BootChecks {
         if self.plugin.is_some() {
             self.plugin_resources.push(resource.identity().slug().to_owned());
         }
+        let reported = self.problems.len();
         self.problems.extend_from_slice(resource.schema().problems());
-        let infolist = resource
-            .schema()
-            .infolist()
-            .into_iter()
-            .flat_map(InfolistSpec::problems);
-        self.problems
-            .extend(infolist.map(|problem| format!("{name}'s infolist: {problem}")));
         let schema = resource.schema().declared();
         self.custom_components(name, &schema);
         self.custom_widgets(name, resource.schema().header_widgets());
@@ -110,6 +104,7 @@ impl BootChecks {
             &format!("{name}'s form"),
             &resource.schema().form_actions(),
         ));
+        place(&mut self.problems[reported..], resource.schema().site());
     }
 
     // Its actions and its form are the resource's, which checks them.
@@ -343,7 +338,7 @@ impl BootChecks {
         };
         let id = plugin.id;
         for problem in &mut self.problems[plugin.problems..] {
-            *problem = format!("the `{id}` plugin: {problem}");
+            *problem = within(problem, |problem| format!("the `{id}` plugin: {problem}"));
         }
         let schema = plugin.schema;
         for module in &plugin.modules {

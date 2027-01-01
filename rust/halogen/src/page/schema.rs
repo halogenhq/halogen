@@ -334,7 +334,7 @@ impl<P: Page> Registered<P> {
             problems.extend(table.problems(&format!("{name}'s table")));
         }
         if let Err(error) = self.form.check(&[]) {
-            problems.push(format!("{name}'s form: {error}"));
+            problems.push(self.form.problem(&format!("{name}'s form"), &error));
         }
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));

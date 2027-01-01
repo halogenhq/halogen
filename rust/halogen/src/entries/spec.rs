@@ -14,6 +14,7 @@ use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
+use crate::site::Site;
 use crate::sparkline::RelatedTrend;
 use crate::url::is_safe_url;
 
@@ -149,6 +150,12 @@ pub trait EntrySpec: Send + Sync + 'static {
     /// holds it reports. None by default.
     fn problems(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// The problems, each with the line in front of it that makes the entry.
+    fn placed_problems(&self) -> Vec<String> {
+        let site = self.base().site();
+        self.problems().into_iter().map(|problem| site.of(problem)).collect()
     }
 
     /// The relation that the entry shows, which the View page loads with the record: a relationship
@@ -472,6 +479,7 @@ impl ShownAction {
 /// What every entry has: its name, its words, where and to whom it shows, and its place.
 pub struct EntryBase {
     name: &'static str,
+    site: Site,
     label: Option<Label>,
     hidden_label: bool,
     inline_label: bool,
@@ -508,9 +516,11 @@ impl fmt::Debug for EntryBase {
 }
 
 impl EntryBase {
+    #[track_caller]
     pub(crate) fn new(name: &'static str) -> Self {
         Self {
             name,
+            site: Site::here(),
             label: None,
             hidden_label: false,
             inline_label: false,
@@ -555,6 +565,7 @@ impl EntryBase {
         self.translatable
     }
 
+    #[track_caller]
     pub(crate) fn computed(name: &'static str, state: RecordFn<Value>) -> Self {
         Self {
             state: Some(state),
@@ -572,6 +583,10 @@ impl EntryBase {
 
     pub(crate) fn name(&self) -> &'static str {
         self.name
+    }
+
+    pub(crate) fn site(&self) -> Site {
+        self.site
     }
 
     pub(crate) fn label(&self) -> String {

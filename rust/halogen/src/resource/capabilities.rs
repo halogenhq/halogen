@@ -52,6 +52,7 @@ use crate::relation_manager::RelationManager;
 use crate::resource::Write;
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
 use crate::schema::{self, Icon, Operation};
+use crate::site::Site;
 use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
@@ -376,6 +377,9 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
     fn problems(&self) -> &[String];
+
+    /// The line that declares the resource, which the report names in front of a problem.
+    fn site(&self) -> Site;
 
     /// Lists in `list` what the resource's parts check beside its policy, which
     /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists under it: its record pages'

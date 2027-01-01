@@ -21,9 +21,15 @@ A mistake of the last kind has no message here. If a field is missing for one us
 
 ## Reading the report
 
-If the panel can't start, you get every problem at once. Each line describes one problem and says where it is. Fix them, then start the application again.
+If the panel can't start, you get every problem at once. Fix them, then start the application again:
 
-A report starts with `the panel at` and the panel's path, then `can't boot`. For example, `share the slug` means that two resources have the same address, so rename one of them.
+```text
+the panel at `/admin` can't boot:
+- src/admin/resources/orders.rs:31: OrderResource can't sort by `note`: a cursor-paginated table can't sort by a column that holds NULL. Remove `sortable()` or `cursor_paginate()`
+- OrderResource and PurchaseResource share the slug `orders`, so only the first would be reachable: give each its own
+```
+
+A line starts with the file and the line number to change, which is that of a field, a column, an entry or a menu item. Any other problem of a resource has the line of its `#[halogen::resource]`. A problem of the panel itself, or of several parts together, has no line number.
 
 The installer writes a test that starts the panel. It shows you the same report before you deploy:
 

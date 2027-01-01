@@ -7,6 +7,7 @@ use crate::i18n::Label;
 use crate::resource::PageHeaders;
 use crate::schema;
 use crate::schema::{ActionItem, Columns, ContainerSize, FiltersLayout, Responsive, Width};
+use crate::site::within;
 
 impl TableSpec {
     /// The table's schema, whose cards take their default places without the record's title: the
@@ -129,7 +130,8 @@ impl TableSpec {
         for (index, column) in self.columns.iter().enumerate() {
             let name = column.column().name();
             if self.columns[..index].iter().any(|other| other.column().name() == name) {
-                problems.push(format!("{owner}'s table has two columns named `{name}`: keep one"));
+                let problem = format!("{owner}'s table has two columns named `{name}`: keep one");
+                problems.push(column.column().site().of(problem));
             }
         }
         problems.extend(self.closure_problems(owner));
@@ -141,19 +143,19 @@ impl TableSpec {
         problems.extend(self.calendar_problems(owner));
         for column in self.columns.iter().map(|column| column.column()) {
             if column.searches_locale_map() {
-                problems.push(format!(
+                problems.push(column.site().of(format!(
                     "{owner}'s `{}` column searches a JSON column, whose text only a translatable column reads: add \
                      `translatable()` to it",
                     column.name()
-                ));
+                )));
             }
         }
         for column in self.columns.iter().map(|column| column.column()) {
             if column.opens_images() && column.storage().is_none() {
-                problems.push(format!(
+                problems.push(column.site().of(format!(
                     "{owner}'s `{}` column opens its images' files, which it reads from no disk: add `disk(..)`",
                     column.name()
-                ));
+                )));
             }
         }
         for filter in &self.filters {
@@ -162,7 +164,8 @@ impl TableSpec {
             }
         }
         let expansion = self.expansion.iter().flat_map(|expansion| expansion.problems());
-        problems.extend(expansion.map(|problem| format!("{owner}'s row expansion: {problem}")));
+        problems
+            .extend(expansion.map(|problem| within(&problem, |problem| format!("{owner}'s row expansion: {problem}"))));
         let place = format!("{owner}'s row expansion");
         problems.extend(
             self.expansion
