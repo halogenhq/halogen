@@ -894,6 +894,8 @@
     "forms.fields.repeater.items_removed.one": "Đã xóa :count mục khỏi :label",
     "forms.fields.repeater.items_removed.other": "Đã xóa :count mục khỏi :label",
     "forms.fields.repeater.numbered": ":position. :label",
+    "forms.fields.repeater.collapse_all": "Thu gọn tất cả",
+    "forms.fields.repeater.expand_all": "Mở rộng tất cả",
     "forms.fields.repeater.add_between": "Chèn sau :label",
     "forms.fields.repeater.confirm_delete": "Xóa :label?",
     "forms.fields.repeater.confirm_delete_description": "Bị xóa khi bạn lưu",
