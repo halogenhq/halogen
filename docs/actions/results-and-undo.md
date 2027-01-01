@@ -129,7 +129,7 @@ A toast may offer the next step. For example, once a payment arrives, your team 
 
 ::include[../../php/examples/shop/docs/app/Notifications/Messages.php#actions/results/2]
 
-This works for actions without fields. Halogen checks access and the rate limit when someone presses the button, not when you send the toast. To close the toast at the same time, use :rust[`close`]:go[`Close`]:php[`close`].
+This works for actions without fields, which don't [require a version](#requiring-the-version-the-user-saw). Halogen checks access and the rate limit when someone presses the button, not when you send the toast. To close the toast at the same time, use :rust[`close`]:go[`Close`]:php[`close`].
 
 ## Returning data
 

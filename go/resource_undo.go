@@ -179,7 +179,7 @@ func (pg *resourcePages) offerReversal(r *web.Request, toast *Notification, key 
 		if !ok {
 			continue
 		}
-		if a.Kind != bind.ActionRecord || a.Downloads || len(a.Schema.Schema) > 0 {
+		if a.Kind != bind.ActionRecord || a.Downloads || len(a.Schema.Schema) > 0 || requiresVersion(a) {
 			return fmt.Errorf("the %s action cannot run from a toast", a.Schema.Name)
 		}
 		record, err := pg.resource.find(r, key)

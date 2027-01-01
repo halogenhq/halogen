@@ -474,7 +474,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     ///
     /// # Errors
     ///
-    /// Fails for an action that collects input or opens a URL, which a toast can't run.
+    /// Fails for an action that collects input, opens a URL or requires a version, which a toast can't run.
     pub(crate) async fn undo_offer(
         &self,
         user: &U,
@@ -482,10 +482,10 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         url: &str,
     ) -> laravel::Result<Option<NotificationAction>> {
         match &self.kind {
-            Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() => {}
+            Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() && !self.requires_version => {}
             _ => {
                 return Err(laravel::Error::msg(format!(
-                    "the action `{}` undoes a run from its toast, which can't open a modal or a page",
+                    "the action `{}` undoes a run from its toast, which can't open a modal or a page, nor name a version",
                     self.name()
                 )));
             }

@@ -33,6 +33,17 @@ func (markAsShipped) Handle(context.Context, *post, *staffer, struct{}) (*action
 	return nil, nil
 }
 
+type archivePost struct{}
+
+func (archivePost) Authorize(context.Context, *staffer, *post) error { return nil }
+
+// refundPost runs on the post as the user saw it, which no notification names.
+type refundPost struct{ markAsShipped }
+
+func (refundPost) Definition(d *action.Definition[post, struct{}]) *action.Definition[post, struct{}] {
+	return d.Name("refund").RequiresVersion()
+}
+
 type links struct {
 	posts *halogen.Resource[post, staffer]
 	fresh func() *halogen.Resource[post, staffer]
@@ -54,6 +65,7 @@ func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]st
 		return nil, err
 	}
 	_, unplaced := l.posts.RunURL[archivePost](ctx, &post{ID: 12})
+	_, versioned := l.posts.RunURL[refundPost](ctx, &post{ID: 12})
 	fresh, err := l.fresh().RunURL[markAsShipped](ctx, &post{ID: 12})
 	if err != nil {
 		return nil, err
@@ -67,12 +79,8 @@ func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]st
 		return nil, err
 	}
 
-	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh, "filled": filled, "filed": filed}, nil
+	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "versioned": versioned.Error(), "fresh": fresh, "filled": filled, "filed": filed}, nil
 }
-
-type archivePost struct{}
-
-func (archivePost) Authorize(context.Context, *staffer, *post) error { return nil }
 
 func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
@@ -85,7 +93,7 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 			Policy(halogen.Policy[post, staffer]{Owner: "PostPolicy", ViewAny: all, Create: all, Update: each, Delete: each}).
 			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
-			RecordActions(action.NewRecordAction(markAsShipped{}))
+			RecordActions(action.NewRecordAction(markAsShipped{}), action.NewRecordAction(refundPost{}))
 	}
 	desk := halogen.NewCluster("Desk")
 	// The archive's URLs are under its cluster's path, which a boot gives.
@@ -103,6 +111,7 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 		AssertProp("props.ship", "http://example.com/admin/posts?action=ship&record=12").
 		AssertProp("props.run", "http://example.com/admin/posts/12/actions/ship").
 		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
+		AssertProp("props.versioned", "halogen: the refund action requires the version of the record, which a notification's run doesn't name: link to the record's page").
 		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/ship").
 		AssertProp("props.filled", "http://example.com/admin/posts/create?fill%5Btitle%5D=Shipped").
 		AssertProp("props.filed", "http://example.com/admin/desk/archive/12")
