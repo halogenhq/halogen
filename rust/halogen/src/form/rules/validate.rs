@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use laravel::validation::{self, InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
-use super::field_rules::Others;
+use super::field_rules::{FieldRules, Others};
 use super::{RuleKind, Wording};
 use crate::form::expr::FieldStates;
 use crate::form::translatable;
@@ -39,13 +39,16 @@ impl FormSpec {
         mut unique: impl FnMut(&'static str) -> Option<R>,
         wording: &Wording,
     ) -> Rules {
+        let named = |is: fn(&FieldRules) -> bool| {
+            self.fields()
+                .filter(|field| is(field.field_rules()))
+                .map(Field::name)
+                .collect()
+        };
         let others = Others {
             input,
-            numbers: self
-                .fields()
-                .filter(|field| field.field_rules().is_number())
-                .map(Field::name)
-                .collect(),
+            numbers: named(FieldRules::is_number),
+            days: named(FieldRules::is_day),
         };
         self.fields()
             .filter(|field| !field.is_hidden_on(operation) && !states.is_excluded(field.name()))

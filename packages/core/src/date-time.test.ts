@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import vector from '../../../conformance/vectors/imports.json';
 import type { DateTimePicker } from './contract.gen';
 import { nativeText, partsOf, steppedTimes, timeRuns, toWire, wireOf, withSeconds, zoneNote } from './date-time';
 
@@ -44,6 +45,28 @@ describe('a date and time picker', () => {
             date: '2026-03-29',
             time: '03:30:00',
         });
+    });
+
+    it.each(vector.cells.filter(({ field, cell }) => field.timezone && /^[\d-]+ [\d:]+$/.test(cell)))(
+        'writes $name as the server reads it',
+        ({ field, cell, reads }) => {
+            const [day, time] = cell.split(' ');
+            const written = wireOf({ date: day, time }, instant, field.timezone!);
+            expect(Date.parse(written!)).toBe(Date.parse(reads!));
+        },
+    );
+
+    it('keeps the moment of a date and time that nobody changed', () => {
+        // The second 02:30 of the day, and a time behind a date.
+        const [second, stored] = ['2026-10-25T01:30:00Z', '2026-12-02T10:00:00Z'];
+        const shown = partsOf(second, instant, 'Europe/Paris');
+        expect(shown).toEqual({ date: '2026-10-25', time: '02:30:00' });
+        expect(wireOf(shown, instant, 'Europe/Paris', second)).toBe(second);
+        expect(wireOf({ ...shown, time: '02:30' }, instant, 'Europe/Paris', second)).toBe(second);
+        expect(wireOf({ ...shown, time: '02:45' }, instant, 'Europe/Paris', second)).toBe('2026-10-25T00:45:00.000Z');
+        expect(wireOf(partsOf(stored, date, 'UTC'), date, 'UTC', stored)).toBe(stored);
+        expect(wireOf({ date: '2026-12-03', time: null }, date, 'UTC', stored)).toBe('2026-12-03');
+        expect(wireOf({ date: null, time: null }, date, 'UTC', stored)).toBeNull();
     });
 
     it('notes the offset of an instant’s zone alone', () => {

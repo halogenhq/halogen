@@ -37,7 +37,7 @@ export function usePickerParts(
         },
         change: (next: Parts) => {
             const before = wire;
-            const written = wireOf(next, component(), zone());
+            const written = wireOf(next, component(), zone(), before);
             picked = {
                 wire: written ?? '',
                 parts:

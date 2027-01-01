@@ -1,3 +1,0 @@
-kind: Fixed
-body: An import fails a row that several records match, by the column that finds its record or by the title of a related one, instead of taking the first.
-time: 2026-12-31T19:20:00.000000+07:00

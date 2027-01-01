@@ -261,12 +261,8 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 		text = c.Cast(text)
 	}
 	text = strings.TrimSpace(text)
-	separator := ","
-	if c.Separator != nil {
-		separator = *c.Separator
-	}
 	if c.Related != nil && c.Related.Several {
-		encoded, _ := json.Marshal(SplitList(text, separator))
+		encoded, _ := json.Marshal(SplitList(text, c.separator()))
 		return encoded, text != "" || !c.IgnoreBlank, nil
 	}
 	if text == "" {
@@ -276,19 +272,10 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 		encoded, _ := json.Marshal(text)
 		return encoded, true, nil
 	}
-	column := c.Type
-	for column != nil && column.Kind() == reflect.Pointer {
-		column = column.Elem()
-	}
-	// Laravel Go's db.JSON holds its value in V.
-	if column != nil && column.Kind() == reflect.Struct && column.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(column.Name(), "JSON[") {
-		if value, ok := column.FieldByName("V"); ok {
-			column = value.Type
-		}
-	}
-	if column != nil && column.Kind() == reflect.Slice && column.Elem().Kind() != reflect.Uint8 {
+	column := heldType(c.Type)
+	if isList(column) {
 		items := []jsontext.Value{}
-		for _, item := range SplitList(text, separator) {
+		for _, item := range SplitList(text, c.separator()) {
 			read, err := CellText(field, item, zone)
 			if err != nil {
 				return nil, false, err
@@ -304,6 +291,32 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 	}
 
 	return TextJSON(column, read), true, err
+}
+
+func (c ImportColumn) separator() string {
+	if c.Separator != nil {
+		return *c.Separator
+	}
+
+	return ","
+}
+
+func heldType(column reflect.Type) reflect.Type {
+	for column != nil && column.Kind() == reflect.Pointer {
+		column = column.Elem()
+	}
+	// Laravel Go's db.JSON holds its value in V.
+	if column != nil && column.Kind() == reflect.Struct && column.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(column.Name(), "JSON[") {
+		if value, ok := column.FieldByName("V"); ok {
+			return value.Type
+		}
+	}
+
+	return column
+}
+
+func isList(column reflect.Type) bool {
+	return column != nil && column.Kind() == reflect.Slice && column.Elem().Kind() != reflect.Uint8
 }
 
 // TextJSON returns the JSON of text, a file's cell or a query string's value,

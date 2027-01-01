@@ -294,7 +294,7 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 		return schema.Component{}, nil, err
 	}
 	end := &inputs[1]
-	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: inputs[0].AttributeIn})
+	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: inputs[0].AttributeIn, days: d.end.withoutTime})
 	for i, input := range inputs {
 		other := inputs[1-i]
 		if isNullable(columns[0].Type) && isNullable(input.Field.Type) {
@@ -414,6 +414,8 @@ func (requiredWith) Implicit() bool {
 type endsFromStart struct {
 	start string
 	label func(ctx context.Context) string
+	// days is whether the range shows its days alone, whatever the time behind them.
+	days bool
 }
 
 // Validate fails on an end before the start.
@@ -424,7 +426,7 @@ func (r endsFromStart) Validate(ctx context.Context, field validation.Field) err
 		return nil
 	}
 	before := end.day.Before(start.day)
-	if end.hasTime && start.hasTime {
+	if end.hasTime && start.hasTime && !r.days {
 		before = end.clock.Before(start.clock)
 	}
 	if before {

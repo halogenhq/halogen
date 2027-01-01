@@ -68,6 +68,28 @@ impl Cells {
         }
     }
 
+    // `text` as a message may quote it: as it is, as the field `name` reads it, and as the amount, the day or the number
+    // that it is.
+    pub(super) fn spellings(&self, name: &str, text: &str) -> Vec<String> {
+        let read = self.read(name, text).unwrap_or_else(|_| text.to_owned());
+        let field = self.fields.get(name).unwrap_or(&Value::Null);
+        let amount = field["currency"]
+            .as_str()
+            .filter(|_| field["minorUnits"] == true)
+            .and_then(|currency| codes::amount(&read, currency));
+        let day = |text: &str| {
+            text.get(..10)
+                .filter(|day| has_shape(day, "0000-00-00"))
+                .map(str::to_owned)
+        };
+        let number = text.parse::<f64>().ok().map(|number| number.to_string());
+        let others = [amount, day(text), day(&read), number];
+        [text.to_owned(), read]
+            .into_iter()
+            .chain(others.into_iter().flatten())
+            .collect()
+    }
+
     fn time(&self, field: &Value, text: &str) -> Option<String> {
         let (date, clock) = match text.split_once(['T', ' ']) {
             Some((date, clock)) => (date, clock),
