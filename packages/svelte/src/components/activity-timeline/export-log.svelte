@@ -5,7 +5,7 @@
     import { ResourceHeaderActions } from '@/components/actions/header-actions';
 
     // The button in the Activity page's header.
-    const page = usePage<ActivityIndexProps>();
+    const page = usePage<Pick<ActivityIndexProps, 'resource'>>();
 </script>
 
 <ResourceHeaderActions resource={page.props.resource} actions={EXPORT_ACTIONS} states={EXPORT_STATES} deepLinks />
