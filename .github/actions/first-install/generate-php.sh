@@ -122,6 +122,4 @@ sed -i \
   -e 's|^    - vendor/nesbot.*$|&\n    - vendor/halogen/halogen/extension.neon|' \
   -e 's|^    level: 7$|&\n    parseModelCastsMethod: true|' phpstan.neon
 vendor/bin/phpstan analyse --no-progress --memory-limit=1G
-# The first run writes the resource's schema for review. The second checks it.
-php artisan test || test -s tests/snapshots/users.user.json
 php artisan test

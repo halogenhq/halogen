@@ -29,7 +29,6 @@ use function Pest\Laravel\travel;
 /** @return array<string, Closure(): Notification> */
 function notifications(): array
 {
-    /** @var array<string, Closure(): Notification> */
     return require dirname(__DIR__).'/docs/panels/notifications.php';
 }
 
@@ -71,7 +70,6 @@ it('ships an order from the button of a toast', function (Closure $send, string 
 
     expect($toast)->toMatchArray(['title' => "Order #{$order->number} {$title}"]);
     $url = data_get($toast, 'actions.0.runUrl');
-    assert(is_string($url));
     post($url);
     expect($order->refresh()->status)->toBe(OrderStatus::Shipped);
 })->with([

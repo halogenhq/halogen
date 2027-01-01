@@ -32,11 +32,9 @@ use Halogen\Action\ActionResult;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Fail;
 use Halogen\Action\HasDefinition;
-use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\Skip;
 use Halogen\Declarations;
-use Halogen\Entries\Infolist;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
@@ -70,7 +68,6 @@ function actionSamples(): array
 
 function actionSample(string $file, string $id): ActionSampleResource
 {
-    /** @var array<string, Table|Infolist|list<Item|class-string<HasDefinition<*, *>>>> $samples */
     $samples = require $file;
     $models = [
         'actions/built-in-actions/visibility' => Product::class,

@@ -271,7 +271,7 @@ it('lists when an issue goes out on Hanoi time, and the meetups in the zone of t
     actingAs(persona($role));
 
     foreach (['meetups' => ['starts_at', null], 'issues' => ['send_at', 'Asia/Ho_Chi_Minh']] as $slug => [$column, $own]) {
-        $page = (array) json_decode((string) json_encode(get("/admin/forge/{$slug}")->assertOk()->viewData('page')), true);
+        $page = json_decode((string) json_encode(get("/admin/forge/{$slug}")->assertOk()->viewData('page')), true);
         $columns = data_get($page, 'props.resource.table.columns');
         expect(data_get($page, 'props.panel.timezone'))->toBe($zone)
             ->and(data_get(collect(is_array($columns) ? $columns : [])->firstWhere('name', $column), 'timezone'))->toBe($own);
@@ -325,7 +325,7 @@ it('shows each reader the facts of a post that they may see', function (Role $ro
     $post = Post::query()->whereNotNull('fee')->has('tags')->firstOrFail();
     actingAs(persona($role));
 
-    $record = (array) get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record');
+    $record = get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record');
     expect([array_key_exists('fee', $record), $record['user__name'], array_key_exists('content', $record)])->toBe([$shown[0], $shown[1] ? $post->user?->name : null, true]);
 })->with([
     'an admin' => [Role::Admin, [true, true]],
@@ -340,7 +340,7 @@ it("shows a venue's door code to the community team alone, and its coordinates o
         actingAs(persona($role));
         $page = get("/admin/forge/venues/{$venue->id}")->assertOk();
         HalogenPage::from($page)->assertCustomProps('MapsEntry', MAPS_SCHEMAS.'/maps-entry.schema.json');
-        $record = (array) $page->inertiaProps('record');
+        $record = $page->inertiaProps('record');
         expect(array_key_exists('details', $record))->toBe($isTeam)->and($record['place'])->toBe(['lat' => $venue->latitude, 'lng' => $venue->longitude]);
     }
     Session::flush();
@@ -352,7 +352,6 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
     persona(Role::Editor)->forceFill(['locale' => 'en'])->save();
     actingAs(persona(Role::Editor));
     $page = get('/admin/forge/tags')->assertOk();
-    /** @var list<array{label: string, items: list<array{label: string}>}> $groups */
     $groups = $page->inertiaProps('panel.navigation');
 
     expect(array_map(fn (array $group): array => [$group['label'], ...array_column($group['items'], 'label')], $groups))->toBe([
@@ -382,7 +381,6 @@ it("peeks at a comment's post in its own magazine alone, for those who may view 
     $peeks = fn (): Collection => collect((array) get('/admin/forge/comments?tab=all')->assertOk()->inertiaProps('records.data'))->pluck('$cells.post__title.peek')->filter();
     actingAs(persona(Role::Admin));
     $url = $peeks()->first();
-    assert(is_string($url));
     expect(parse_url($url, PHP_URL_PATH))->toMatch('#^/admin/forge/posts/\d+/peek$#');
     getJson($url)->assertOk()->assertJsonCount(3, 'infolist.components')->assertJsonMissingPath('infolist.components.0.suffixAction');
     $other = Post::query()->whereRelation('publication', 'slug', '!=', 'forge')->firstOrFail();
@@ -401,7 +399,7 @@ it('files a section under any at the top but its own branch', function () {
     $news = $category('news');
     $below = Category::query()->where('parent_id', $news->id)->firstOrFail();
 
-    $offered = array_column((array) getJson('/admin/forge/categories/fields/parent_id/options?record=news')->assertOk()->json(), 'value');
+    $offered = array_column(getJson('/admin/forge/categories/fields/parent_id/options?record=news')->assertOk()->json(), 'value');
     expect($offered)->not->toBeEmpty()
         ->and(in_array((string) $news->id, $offered, true))->toBeFalse();
     // News has sections of its own, which under another would be a third level.

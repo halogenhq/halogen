@@ -48,7 +48,7 @@ it('leads a writer through the magazine\'s login page to their drafts', function
 it('leaves the portal for the magazine\'s login page, which Inertia can\'t draw', function () {
     $version = get('/write/register')->assertOk()->inertiaPage()['version'];
 
-    get('/write', ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : ''])->assertStatus(409)->assertHeader('X-Inertia-Location', url('/login'));
+    get('/write', ['X-Inertia' => 'true', 'X-Inertia-Version' => $version])->assertStatus(409)->assertHeader('X-Inertia-Location', url('/login'));
 });
 
 it('keeps the editors out of the portal', function () {
@@ -237,7 +237,6 @@ it('puts a new API token in an admin\'s form, and writes it with the save', func
     expect($edit->getContent())->not->toContain($old)->and($edit->inertiaProps('formActions'))->toHaveKey('regenerate-api-token');
 
     $token = postJson('/admin/forge/staff/form-actions/regenerate-api-token', ['action' => 'update', 'key' => $leaving->id, 'state' => ['api_token' => $old]])->assertOk()->json('state.api_token');
-    assert(is_string($token));
     expect(strlen($token))->toBe(40)->and($token === $old)->toBeFalse()
         ->and($leaving->refresh()->api_token)->toBe($old);
 

@@ -24,7 +24,6 @@ it('shows no licensed cover to the freelancer who lists the post', function () {
     $covers = function (User $user): array {
         actingAs($user);
 
-        /** @var list<array{id: int, cover: string|null}> $posts */
         $posts = data_get(get('/admin/forge/posts?per_page=100')->assertOk()->inertiaProps(), 'records.data');
 
         return array_filter(array_column($posts, 'cover', 'id'));
@@ -60,7 +59,6 @@ it("shows a post's cover by a signed link, and none once its file is gone", func
     $cover = fn (): mixed => get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record.cover');
 
     $url = $cover();
-    assert(is_string($url));
     get($url)->assertOk();
     expect($url)->toContain('signature=');
 

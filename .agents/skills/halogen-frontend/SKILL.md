@@ -45,7 +45,7 @@ One npm workspace with one lock file covers `packages/*`, `examples/forge/fronte
 The contract, the conformance data outside the browser suite, `@halogenhq/core`, `@halogenhq/conformance` and each backend's packages outside its renderers' (`rust/halogen-<renderer>`, `go/<renderer>`, `php/<renderer>`) and its examples name no UI framework, adapter or framework library, in code, comments, data, stubs or tests. Review holds the words. Two checks hold the code:
 
 - `no-restricted-imports` in the root `.oxlintrc.json`, which refuses a framework's import outside a renderer.
-- `neutrality:check` in the root `package.json`, an `npm ls` that finds no framework under core or the conformance package.
+- `neutrality:check` in the root `package.json`, an `npm ls` that finds no framework under core or the conformance package, and prints the path of one that it does.
 
 Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream, `libphonenumber-js` for phone numbers, `yjs` and the framework-free packages of TipTap for the rich editor. A rule that the renderers share belongs in core, with its dependency and its test. A renderer imports it from core, with no alias or re-export in between.
 
@@ -123,7 +123,7 @@ Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages. The Forge's ow
 
 ## Checks
 
-The root's `npm run check` runs the neutrality check, Knip, the generated props of the demo, its plugin and Shop, then each workspace's `check`. It needs no build. CI also runs `bundle:check`, which reads the bundle that `npm run copies` builds. Before a push, run the formatter and the linter on the files you changed, or one test (D72).
+The root's `npm run check` runs Knip, the generated props of the demo, its plugin and Shop, each workspace's `check`, then the neutrality check. It needs no build. CI also runs `bundle:check`, which reads the bundle that `npm run copies` builds. Before a push, run the formatter and the linter on the files you changed, or one test (D72).
 
 | Check | What it holds |
 |---|---|

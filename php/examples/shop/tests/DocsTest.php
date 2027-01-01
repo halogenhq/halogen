@@ -58,7 +58,6 @@ use function Pest\Laravel\actingAs;
 /** @return \Halogen\Resource<*> */
 function resource(string $class): Resource
 {
-    /** @var \Halogen\Resource<*> */
     return app()->make($class);
 }
 
@@ -75,7 +74,6 @@ beforeEach(function () {
     }
 });
 
-/** @var list<class-string<\Halogen\Resource<*>>> $classes */
 $classes = [
     Authorization\CustomerResource::class,
     Authorization\OrderResource::class,
@@ -138,7 +136,6 @@ it('declares what a panel with stores can serve', function () {
 
 it('builds the page that the preview shows', function (string $class, string $id) {
     actingAs(member(Role::Staff))->get('/admin/orders');
-    /** @var array{resource?: array{form: mixed, table: array<string, mixed>}, form?: mixed} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
     $resource = resource($class);
     $fields = app(RecordForm::class)->fields($resource, null);

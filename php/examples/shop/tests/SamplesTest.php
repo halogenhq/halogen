@@ -46,7 +46,6 @@ function samples(): array
 
 function sample(string $file, string $id): Form|Table|Infolist
 {
-    /** @var array<string, Form|Table|Infolist> $samples */
     $samples = require $file;
 
     return $samples[$id];
@@ -91,7 +90,6 @@ it('declares what the panel can serve', function (string $file, string $id) {
 it('builds what its preview shows', function (string $file, string $id) {
     // A request makes the panel current, as the fields of related records need.
     actingAs(User::query()->where('email', 'admin@example.com')->firstOrFail())->get('/admin/orders');
-    /** @var array{form?: mixed, resource?: array{form?: mixed, infolist?: mixed, table: array<string, mixed>}, infolist?: mixed, record?: array<string, mixed>} $expected */
     $expected = decoded(json_decode((string) file_get_contents(scene($id))));
     $sample = sample($file, $id);
     $resource = new SampleResource($sample);
@@ -107,7 +105,6 @@ it('builds what its preview shows', function (string $file, string $id) {
     if ($sample instanceof Infolist) {
         // A condition and a button of the record read it.
         $record = (new ($resource->model()))->forceFill(array_filter($expected['record'] ?? [], is_scalar(...)));
-        /** @var array<string, mixed> $infolist */
         $infolist = decoded(app(RecordEntries::class)->infolist($resource, $sample, $record)->infolist);
         // The scene's panel names no language of its content.
         expect(array_diff_key($infolist, ['locales' => true]))->toEqual($expected['infolist'] ?? $expected['resource']['infolist'] ?? null);
@@ -115,7 +112,6 @@ it('builds what its preview shows', function (string $file, string $id) {
         return;
     }
 
-    /** @var array{table: array<string, mixed>} $schema */
     $schema = decoded(app(ResourceSchema::class)->of($resource, app(ActionSchema::class)->form($resource, [], null), app(ListTables::class)->of($resource)));
     // Each list edits and deletes its records until a builder places the actions (T78.13).
     $placed = ['recordActions' => [], 'toolbarActions' => [], 'headerActions' => []];
