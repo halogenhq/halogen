@@ -3716,7 +3716,7 @@
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
-                    "description": "The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`."
+                    "description": "The columns that the widgets lay out in, each spanning one unless it sets its `columnSpan`. An empty object leaves them to the renderer, which fills every row."
                 },
                 "filters": {
                     "$ref": "#/$defs/Form",

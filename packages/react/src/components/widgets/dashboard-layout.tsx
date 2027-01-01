@@ -2,7 +2,7 @@ import { keepPageOnRefusal, type Dashboard, type Widget } from '@halogenhq/core'
 import {
     addWidget,
     arrangeDashboard,
-    customizedSpans,
+    customizedPlaces,
     glide,
     gridWidth,
     menuBeside,
@@ -16,7 +16,7 @@ import {
     widthChoices,
     type LayoutChange,
 } from '@halogenhq/core/dashboard-layout';
-import { gridColumns, gridItem } from '@halogenhq/core/grid';
+import { gridItem } from '@halogenhq/core/grid';
 import { announce } from '@ui-sdk/core';
 import { MoreHorizontalIcon, PlusIcon, RotateCcwIcon } from 'lucide-react';
 import {
@@ -79,8 +79,7 @@ export function CustomizedWidgets({ dashboard }: { dashboard: Dashboard }) {
     const root = useRef<HTMLDivElement>(null);
     useShowAdded(root, widgets);
     if (widgets.length === 0) return <NoWidgets />;
-    const tracks = gridColumns(dashboard.columns);
-    const spans = customizedSpans(tracks, widgets);
+    const { columns: tracks, spans } = customizedPlaces(dashboard);
     const byName = new Map(widgets.map((widget, index) => [widget.name, { widget, columnSpan: spans[index] }]));
     const move = (widget: Widget, by: 1 | -1) => {
         arrange(moveWidget(widget.name, by));

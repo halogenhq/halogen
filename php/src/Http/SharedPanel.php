@@ -119,7 +119,11 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             locale: $catalog->locale,
             loginField: $this->panel->accounts->loginField,
             path: $this->path(),
-            sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
+            sidebar: $this->panel->sidebar->toSchema(match ($request->cookie('sidebar_state')) {
+                'false' => true,
+                'true' => false,
+                default => null,
+            }),
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
             assistant: $isMember ? $this->assistant($request, $user) : Absent::Property,

@@ -85,7 +85,9 @@
             "expansion": {
                 "columns": {
                     "default": 1,
-                    "md": 2
+                    "md": 2,
+                    "2xl": 3,
+                    "4xl": 4
                 },
                 "components": [
                     {

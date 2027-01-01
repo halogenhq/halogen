@@ -130,9 +130,7 @@ impl halogen::ResourceHooks for VenueResource {
     }
 
     fn infolist(infolist: Infolist<Venue>) -> Infolist<Venue> {
-        // The address beside the capacity, and the city beside its country: an entry spans both columns
-        // unless it takes one.
-        infolist.columns(2).components((
+        infolist.components((
             TextEntry::new(Venue::address).icon(Icon::MapPin),
             TextEntry::new(Venue::capacity).numeric(0).suffix(" seats"),
             TextEntry::new(Venue::city),
@@ -217,8 +215,9 @@ impl halogen::ResourceHooks for VenueResource {
             ))
             .content_grid(
                 Responsive::new(1)
-                    .from(ContainerSize::Xl3, 2)
-                    .from(ContainerSize::Xl5, 3),
+                    .from(ContainerSize::Xl, 2)
+                    .from(ContainerSize::Xl4, 3)
+                    .from(ContainerSize::Xl7, 4),
             )
             // The meetups' venues stay a few dozen, which an organiser sorts and searches in the
             // browser while planning.

@@ -52,6 +52,7 @@ export function runShell({ mount }: ShellOptions): void {
     describe('the panel', { timeout: 20_000 }, () => {
         const scene = panelPage(mount);
         const { show, visits } = scene;
+        beforeEach(() => void vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440));
         const onPhone = () => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         const navigation = async () => within(await get('navigation', 'Navigation'));
         const banner = async () => within(await get('banner'));
@@ -246,9 +247,21 @@ export function runShell({ mount }: ShellOptions): void {
                 await waitFor(() => expect(isOpen()).toBe(false));
             });
 
+            it('starts as its icons on a narrow desktop window, until the user opens it', async () => {
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1100);
+                await show();
+                const button = await toggle();
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                await click(button);
+                expect(button.getAttribute('aria-expanded')).toBe('true');
+                await show({ sidebar: { isCollapsed: false } });
+                expect((await toggle()).getAttribute('aria-expanded'), 'as they left it').toBe('true');
+            });
+
             it('makes room for the assistant beside a narrow page, and comes back as the user left it', async () => {
                 const assistant = { conversationsUrl: '/admin/assistant/conversations' };
-                await show({ assistant }, { user: member });
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1100);
+                await show({ assistant, sidebar: { isCollapsed: false } }, { user: member });
                 const isOpen = async () => (await toggle()).getAttribute('aria-expanded');
                 const open = async () => click(await get('button', 'Open the assistant'));
                 const close = async () => click(await get('button', 'Close'));

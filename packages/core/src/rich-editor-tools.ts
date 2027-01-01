@@ -303,6 +303,21 @@ export function visibleGroups(widths: number[], room: number, menu: number): num
     return fits;
 }
 
+// The same, and where not even the first group fits, how many of its tools do, whose widths are `tools`.
+export function fittingTools(
+    groups: number[],
+    tools: number[],
+    room: number,
+    menu: number,
+): { groups: number; tools: number } {
+    const visible = visibleGroups(groups, room, menu);
+    if (visible > 0) return { groups: visible, tools: 0 };
+    let used = menu + 6;
+    let fits = 0;
+    while (fits < tools.length && used + tools[fits] + 2 <= room) used += tools[fits++] + 2;
+    return { groups: 0, tools: fits };
+}
+
 // That the selection is in, or that it selects, such as an image, with its caption or without.
 export function floatingNode(editor: Editor, nodes: string[]): { name: string; at: number } | undefined {
     const { selection } = editor.state;
