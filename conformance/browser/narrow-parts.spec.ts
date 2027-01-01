@@ -352,6 +352,12 @@ for (const { name, url, parts, stays } of [
         stays: (page: Page) => page.getByRole('button', { name: 'Reset', exact: true }),
     },
     {
+        name: "a list's groups",
+        url: '/admin/forge/comments',
+        parts: /data-table-group-row/,
+        stays: (page: Page) => records(page.getByRole('table', { name: 'Comments', exact: true })).last(),
+    },
+    {
         name: "a page's discussion",
         url: '/admin/forge/posts/57/edit',
         parts: /discussion-button/,
