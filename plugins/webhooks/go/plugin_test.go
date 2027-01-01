@@ -32,6 +32,7 @@ import (
 	laravelschema "go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/console"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -135,7 +136,7 @@ func newApp(t *testing.T, panel *halogen.Panel[member], options ...laraveltest.O
 
 	return laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages: []laravel.Package{webhookclient.New(), panel},
+		Packages: []laravel.Package{webhookclient.New(), panel, console.New[member]()},
 		Jobs:     []any{processMailerCall{}},
 		Migrations: []db.Migration{
 			{Name: "0001_01_01_000000_create_publications_table", Run: createPublications},
