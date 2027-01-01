@@ -1150,7 +1150,7 @@ func (r *resource) bootProblems() []error {
 	}
 	problems = append(problems, narrowingProblems(form.Inputs, r.users.Type())...)
 	for _, input := range form.Inputs {
-		if counter := r.resolved.versionField; counter != nil && input.Field.Column == counter.Column && input.Writes(schema.OperationEdit) {
+		if counter := r.resolved.versionField; counter != nil && input.Field.Column == counter.Column && (input.Writes(schema.OperationCreate) || input.Writes(schema.OperationEdit)) {
 			problems = append(problems, input.Site.At(fmt.Errorf("its form has a field for %s, the column that its Version names, which each save counts up: remove the field", counter.Column)))
 		}
 		if input.UniqueWhere != nil && input.UniqueIn != modelType {
