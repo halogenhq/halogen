@@ -2,9 +2,7 @@ name: Set up Rust
 description: Installs the toolchain that rust/rust-toolchain.toml pins and restores the dependencies' build.
 inputs:
   cache:
-    description: >-
-      The name of the build's cache, which jobs that build the same thing share; empty for none, as in a job that runs
-      once a day, whose cache would take the repository's quota from those that run on each push.
+    description: The name of the build's cache, which jobs that build the same thing share, or empty for none.
     default: ''
   save:
     description: false for a job that builds part of what its cache's owner builds, and only restores it.
