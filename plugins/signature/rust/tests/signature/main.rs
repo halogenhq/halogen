@@ -173,6 +173,14 @@ impl ParcelPolicy {
     pub fn delete(_member: &Member, _parcel: &Parcel) -> bool {
         true
     }
+
+    pub fn restore(_member: &Member, _parcel: &Parcel) -> bool {
+        true
+    }
+
+    pub fn force_delete(_member: &Member, _parcel: &Parcel) -> bool {
+        true
+    }
 }
 
 pub struct PalletPolicy;

@@ -104,11 +104,13 @@ func clearReceipt(d *delivery) auth.Ability[user] {
 
 func policy[M any]() halogen.Policy[M, user] {
 	return halogen.Policy[M, user]{
-		ViewAny: everyone,
-		Create:  everyoneButBao,
-		View:    func(*M) auth.Ability[user] { return everyone() },
-		Update:  func(*M) auth.Ability[user] { return everyoneButBao() },
-		Delete:  onlyAda[M],
+		ViewAny:     everyone,
+		Create:      everyoneButBao,
+		View:        func(*M) auth.Ability[user] { return everyone() },
+		Update:      func(*M) auth.Ability[user] { return everyoneButBao() },
+		Delete:      onlyAda[M],
+		Restore:     onlyAda[M],
+		ForceDelete: onlyAda[M],
 	}
 }
 
