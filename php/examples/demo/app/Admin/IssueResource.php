@@ -37,6 +37,7 @@ use Halogen\Form\Radio;
 use Halogen\Form\RelativeDate;
 use Halogen\Form\RichEditor;
 use Halogen\Form\Select;
+use Halogen\Form\Slot;
 use Halogen\Form\Step;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -134,7 +135,10 @@ final class IssueResource extends Resource
                             [RichEditorTool::MergeTags],
                             [RichEditorTool::Undo, RichEditorTool::Redo],
                         ])
-                        ->mergeTags(['first_name' => __('First name'), 'email' => __('Email')]),
+                        ->mergeTags(['first_name' => __('First name'), 'email' => __('Email')])
+                        // The stories start on the first screen.
+                        ->maxLength(400)
+                        ->belowContent(Slot::characterCount()),
                 ]),
                 Step::make(__('Sections'))->key('sections')->icon(Icon::LayoutList)->schema([$this->sections($issue)]),
                 Step::make(__('Sending time'))->key('sending-time')->icon(Icon::CalendarClock)->schema([

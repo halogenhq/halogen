@@ -289,6 +289,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | Rich content rendered outside the panel | Preview sends the post as the website will show it to whoever was interviewed, for a day. | [RichEditor](../../docs/forms/rich-editor.md) |
 | A short editor over JSON, with a link protocol | A meetup's public blurb links the chapter's calendar feed. | [RichEditor](../../docs/forms/rich-editor.md) |
 | Merge tags that a mail fills for each reader | The newsletter's note greets each reader by their first name. Issue `intro`. | [RichEditor](../../docs/forms/rich-editor.md) |
+| A length limit of rich text, with its count | The editor's note holds 400 characters, so that the stories start on the first screen. Issue `intro`. Case `writes/rich-text-length`. | [RichEditor](../../docs/forms/rich-editor.md#limiting-the-length) |
 | A Markdown editor with attachments | Readers comment in Markdown, with the screenshots of what they ran into. Comment `body`. `markdown-editor.spec.ts`. | [MarkdownEditor](../../docs/forms/rich-editor.md) |
 | A color with swatches | A section's accent comes from the theme's palette. | [ColorPicker](../../docs/forms/color-picker.md) |
 | An icon by its drawing | The website's section menu shows each section's icon, which leads its row in the list. | [IconPicker](../../docs/forms/icon-picker.md) |

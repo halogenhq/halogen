@@ -64,6 +64,17 @@ func ScrollingToolbarForm(p *models.Product) *form.Form {
 	)
 }
 
+// LimitedForm counts the characters of the description.
+func LimitedForm(p *models.Product) *form.Form {
+	return form.New(
+		//#region forms/rich-editor/max-length
+		form.NewRichEditor(&p.Description).
+			MaxLength(300).
+			BelowContent(form.NewCharacterCountSlot()),
+		//#endregion forms/rich-editor/max-length
+	)
+}
+
 // TableToolsForm offers row commands beside the cursor in a table of the
 // description.
 func TableToolsForm(p *models.Product) *form.Form {

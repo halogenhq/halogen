@@ -1307,7 +1307,10 @@ fn rich_editor_tools() -> Vec<Built> {
                 .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDeleteRow][..])])
                 .without_sticky_toolbar()
                 .min_height("16rem")
-                .max_height("40rem"),))
+                .max_height("40rem")
+                .min_length(10)
+                .max_length(300)
+                .below_content(Slot::character_count()),))
             .to_schema(),
     )]
 }

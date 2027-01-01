@@ -38,6 +38,9 @@ type RichEditor struct {
 	LinkProtocols []string `json:"linkProtocols,omitzero"`
 	// MaxHeight is the editor's greatest height, a CSS length, past which its content scrolls.
 	MaxHeight *string `json:"maxHeight,omitzero"`
+	// MaxLength is the most characters that the content's text may have. The markup, the images and
+	// the line ends don't count, as `conformance/vectors/rich-text-lengths.json` has it.
+	MaxLength *int64 `json:"maxLength,omitzero"`
 	// Mentions is whether the user mentions records by typing `@`, which the server searches at
 	// `{resource}/fields/{name}/mentions?search=..`.
 	Mentions *bool `json:"mentions,omitzero"`
@@ -46,6 +49,8 @@ type RichEditor struct {
 	MergeTags []MergeTag `json:"mergeTags,omitzero"`
 	// MinHeight is the editor's least height, a CSS length, `10rem` unless set.
 	MinHeight *string `json:"minHeight,omitzero"`
+	// MinLength is the fewest characters that the content's text may have.
+	MinLength *int64 `json:"minLength,omitzero"`
 	// Nullable is whether the column takes `null`, which the renderer sends for an empty editor.
 	Nullable *bool `json:"nullable,omitzero"`
 	// Extensions are the names that the editor's TipTap extensions are registered under, which it loads from the registry.

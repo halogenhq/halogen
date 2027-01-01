@@ -13,6 +13,7 @@ use Halogen\Files\FileVisibility;
 use Halogen\Form\Form;
 use Halogen\Form\RichEditor;
 use Halogen\Form\RichEditorNode;
+use Halogen\Form\Slot;
 use Halogen\Form\ToolbarButtonGroup;
 use Halogen\RichContent\RichContentExtension;
 use Halogen\RichContent\TextColor;
@@ -76,6 +77,13 @@ return [
         // #region forms/rich-editor/without-sticky-toolbar
         RichEditor::make($product->description)->nullable()->withoutStickyToolbar(),
         // #endregion forms/rich-editor/without-sticky-toolbar
+    ]),
+    'forms/rich-editor/max-length' => Form::make([
+        // #region forms/rich-editor/max-length
+        RichEditor::make($product->description)->nullable()
+            ->maxLength(300)
+            ->belowContent(Slot::characterCount()),
+        // #endregion forms/rich-editor/max-length
     ]),
     'forms/rich-editor/8' => Form::make([
         // #region forms/rich-editor/8

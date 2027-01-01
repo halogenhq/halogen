@@ -1,0 +1,3 @@
+kind: Added
+body: A rich editor limits the characters of its text with `max_length` and `min_length`, and the character count below it counts the text without its markup.
+time: 2027-01-01T18:00:00+07:00

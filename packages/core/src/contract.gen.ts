@@ -10099,6 +10099,11 @@ export type RichEditor = FieldBase & {
      */
     maxHeight?: string;
     /**
+     * The most characters that the content's text may have. The markup, the images and the line
+     * ends don't count, as `conformance/vectors/rich-text-lengths.json` has it.
+     */
+    maxLength?: number;
+    /**
      * Whether the user mentions records by typing `@`, which the server searches at
      * `{resource}/fields/{name}/mentions?search=..`.
      */
@@ -10111,6 +10116,10 @@ export type RichEditor = FieldBase & {
      * The editor's least height, a CSS length, `10rem` unless set.
      */
     minHeight?: string;
+    /**
+     * The fewest characters that the content's text may have.
+     */
+    minLength?: number;
     /**
      * Whether the column takes `null`, which the renderer sends for an empty editor.
      */

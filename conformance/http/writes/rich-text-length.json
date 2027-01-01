@@ -1,0 +1,56 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "The editor's note of an issue holds 400 characters of text. The address of a link and the other markup don't count, so a note of 400 characters with a link is saved, and the next one is refused.",
+  "persona": "editor",
+  "steps": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/issues",
+        "json": {
+          "number": 999,
+          "subject": "Rust in production",
+          "status": "draft",
+          "track_opens": false,
+          "intro": "<p>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</p>"
+        }
+      },
+      "response": {
+        "status": 422,
+        "json": {
+          "errors": {
+            "intro": ["Trường lời ban biên tập không được dài quá 400 ký tự."]
+          },
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/issues",
+        "inertia": true,
+        "followRedirects": true,
+        "from": "/admin/forge/issues/create",
+        "json": {
+          "number": 999,
+          "subject": "Rust in production",
+          "status": "draft",
+          "track_opens": false,
+          "intro": "<p><a href=\"https://example.com/the-whole-story\"><strong>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</strong></a></p>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/Edit",
+        "props": {
+          "record": {
+            "number": 999,
+            "$etc": true
+          },
+          "$etc": true
+        }
+      }
+    }
+  ]
+}
