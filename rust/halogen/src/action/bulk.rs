@@ -1274,6 +1274,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             schema,
             source,
             words: definition.words(),
+            answers: definition.answers(),
             visible: definition.visible,
             disabled: definition.disabled,
             rate_limit: definition.rate_limit,
@@ -1286,7 +1287,6 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             run: definition.run.clone(),
             without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
-            answers: definition.answers(),
             form: definition.form,
             runner,
         }
