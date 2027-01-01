@@ -1,0 +1,156 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "BarcodesScanProps",
+    "description": "What the `BarcodesScan` button of the top bar receives as its props.",
+    "type": "object",
+    "properties": {
+        "url": {
+            "description": "Takes a `code` by POST and answers the records that have it, as JSON with a `records` list.",
+            "type": "string"
+        },
+        "labels": {
+            "$ref": "#/$defs/ScanLabels"
+        },
+        "camera": {
+            "description": "The words of the camera, in the reader's language. Null where the panel has none.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/CameraLabels"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        }
+    },
+    "required": [
+        "url",
+        "labels",
+        "camera"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "CameraLabels": {
+            "description": "The words of the camera, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "use": {
+                    "description": "The name of the button that opens the camera.",
+                    "type": "string"
+                },
+                "hint": {
+                    "description": "What to do with the code.",
+                    "type": "string"
+                },
+                "light": {
+                    "description": "The name of the button that turns the camera's light on and off.",
+                    "type": "string"
+                },
+                "stop": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "refused": {
+                    "description": "When the user or the page lets the panel use no camera.",
+                    "type": "string"
+                },
+                "missing": {
+                    "description": "When the device has no camera.",
+                    "type": "string"
+                },
+                "busy": {
+                    "description": "When another application has the camera.",
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "When the reader of the codes doesn't load.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "use",
+                "hint",
+                "light",
+                "stop",
+                "refused",
+                "missing",
+                "busy",
+                "failed"
+            ],
+            "additionalProperties": false
+        },
+        "ScanLabels": {
+            "description": "The words of the window, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "scan": {
+                    "description": "The button's name.",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "The window's title.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "The input's name and placeholder.",
+                    "type": "string"
+                },
+                "searching": {
+                    "description": "While the search runs, with the code in `:code`.",
+                    "type": "string"
+                },
+                "none": {
+                    "description": "When no record has the code `:code`.",
+                    "type": "string"
+                },
+                "several": {
+                    "description": "Above the records that have the code `:code`.",
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "When the search fails.",
+                    "type": "string"
+                },
+                "close": {
+                    "description": "A button's name.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "scan",
+                "title",
+                "code",
+                "searching",
+                "none",
+                "several",
+                "failed",
+                "close"
+            ],
+            "additionalProperties": false
+        },
+        "ScannedRecord": {
+            "description": "A record that has the code and that the user may open.",
+            "type": "object",
+            "properties": {
+                "title": {
+                    "description": "The record's title.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The resource's name for one record, such as \"Order\".",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The record's page in the panel.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "title",
+                "label",
+                "url"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

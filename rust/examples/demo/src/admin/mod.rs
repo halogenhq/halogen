@@ -28,6 +28,7 @@ use halogen::{
     Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
     ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
+use halogen_barcodes::Barcodes;
 use halogen_forge_theme::Forge;
 use halogen_headline_notice::HeadlineNotice;
 use halogen_maps::Maps;
@@ -325,6 +326,8 @@ pub fn panel() -> Panel<User> {
         .plugin_with(photos::plugin())
         // The venues on OpenStreetMap, where organisers pin them.
         .plugin::<Maps>()
+        // The QR code on a meetup's page.
+        .plugin::<Barcodes>()
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.

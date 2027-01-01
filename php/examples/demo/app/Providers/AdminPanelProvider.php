@@ -37,6 +37,7 @@ use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Assistant\Assistant;
 use Halogen\Backup\Backup;
+use Halogen\Barcodes\Barcodes;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Form\FormDefaults;
@@ -213,6 +214,8 @@ final class AdminPanelProvider extends PanelProvider
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
                 Maps::make(),
+                // The QR code on a meetup's page.
+                Barcodes::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
                 Translatable::make(),
             ])
