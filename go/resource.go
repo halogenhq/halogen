@@ -1778,7 +1778,7 @@ func (r *resource) filterForms(ctx context.Context, list *bind.Table, query sche
 			return nil, err
 		}
 		access.Hide(values)
-		labels, err := formLabels(ctx, filter.Inputs, schema.OperationCreate, values)
+		labels, err := formLabels(ctx, filter.Inputs, schema.OperationCreate, access, values)
 		if err != nil {
 			return nil, err
 		}

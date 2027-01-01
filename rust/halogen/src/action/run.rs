@@ -19,8 +19,8 @@ use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, Res
 use crate::form::input::{check_current_passwords, check_relationships, stop_precognition_after_step};
 use crate::form::options::{form_option_labels, grant_select_modals, related_models, related_resources, selects};
 use crate::form::{
-    FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, html_entry_problem,
-    save_buttons_problem, store_files, takes_uploads,
+    FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, adds_choices,
+    html_entry_problem, save_buttons_problem, store_files, takes_uploads,
 };
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
@@ -203,7 +203,7 @@ pub(crate) fn assert_no_option_forms(name: &str, form: Option<&FormSpec>) {
 /// What one user may see and do in the modal of an action: its fields, the labels of the choices that they start with,
 /// the entries of a record action's content, and the modals of its footer actions, in their order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub(super) struct ModalAccess {
+pub struct ModalAccess {
     pub(super) form: FieldAccess,
     #[serde(skip_serializing_if = "OptionLabels::is_empty")]
     pub(super) option_labels: OptionLabels,
@@ -214,7 +214,7 @@ pub(super) struct ModalAccess {
 }
 
 impl ModalAccess {
-    pub(super) async fn of<U: Send + Sync + 'static>(form: Option<&FormSpec>, user: &U) -> laravel::Result<Self> {
+    pub(crate) async fn of<U: Send + Sync + 'static>(form: Option<&FormSpec>, user: &U) -> laravel::Result<Self> {
         let access = modal_access(form, user).await?;
         let start = form
             .map(|form| starting_values(form.fields(), Operation::Create, &access))
@@ -226,9 +226,13 @@ impl ModalAccess {
         })
     }
 
+    /// The components of `form`, the modal's, and the labels of the choices that they start with.
+    pub(crate) fn shown(&self, form: Option<&FormSpec>) -> (Option<Vec<schema::Component>>, OptionLabels) {
+        (modal_with(form, &self.form), self.option_labels.clone())
+    }
+
     pub(super) fn apply(&self, schema: &mut schema::Action, form: Option<&FormSpec>) {
-        schema.schema = modal_with(form, &self.form);
-        schema.option_labels = self.option_labels.clone();
+        (schema.schema, schema.option_labels) = self.shown(form);
     }
 }
 
@@ -246,7 +250,7 @@ impl ActionsAccess {
     }
 }
 
-pub(crate) async fn modal_access<U: Send + Sync + 'static>(
+pub(super) async fn modal_access<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
 ) -> laravel::Result<FieldAccess> {
@@ -260,7 +264,7 @@ pub(crate) async fn modal_access<U: Send + Sync + 'static>(
     }
 }
 
-pub(crate) fn modal_with(form: Option<&FormSpec>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+pub(super) fn modal_with(form: Option<&FormSpec>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
     form.map(|form| form.to_schema_for(access).components)
 }
 
@@ -417,7 +421,7 @@ pub(super) async fn option_labels<U: Send + Sync + 'static>(
     user: &U,
     values: &Map<String, Value>,
 ) -> laravel::Result<OptionLabels> {
-    let Some(form) = form.filter(|_| !values.is_empty()) else {
+    let Some(form) = form.filter(|form| !values.is_empty() || adds_choices(form.fields())) else {
         return Ok(OptionLabels::default());
     };
     let panel = relating_panel::<U>(form).await?;

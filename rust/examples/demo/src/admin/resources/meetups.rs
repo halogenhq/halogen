@@ -402,7 +402,7 @@ impl halogen::ResourceHooks for MeetupResource {
     /// The meetup as its organisers read it: what it is and for whom, when on Hanoi time and where,
     /// and its guest speakers in the order they take the stage, as the rows of a running order.
     fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
-        infolist.columns(2).components((
+        infolist.components((
             TextEntry::new(Meetup::title)
                 .hidden_label()
                 .size(TextSize::Large)

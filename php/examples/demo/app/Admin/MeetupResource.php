@@ -355,7 +355,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     EntryColumn::make(__('Keynote'))->hiddenHeaderLabel()->alignment(Alignment::Center)->width('4rem'),
                 ])
                 ->columnSpanFull(),
-        ])->columns(2);
+        ]);
     }
 
     public function table(Columns $meetup): Table

@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -464,12 +465,14 @@ func (r *resource) boundFormActions() []bind.FormAction {
 type actionAnswer struct {
 	Label *string `json:"label,omitzero"`
 	// By their schema's key.
-	Texts   map[string]string    `json:"texts,omitempty"`
-	Modal   *bind.Adjusted       `json:"modal,omitzero"`
-	Access  *bind.Access         `json:"access,omitzero"`
-	Labels  schema.OptionLabels  `json:"labels,omitempty"`
-	Content *bind.InfolistAccess `json:"content,omitzero"`
-	Footers []actionAnswer       `json:"footers,omitempty"`
+	Texts  map[string]string   `json:"texts,omitempty"`
+	Modal  *bind.Adjusted      `json:"modal,omitzero"`
+	Access *bind.Access        `json:"access,omitzero"`
+	Labels schema.OptionLabels `json:"labels,omitempty"`
+	// What the modal's fields that compute their default start with.
+	Defaults map[string]jsontext.Value `json:"defaults,omitempty"`
+	Content  *bind.InfolistAccess      `json:"content,omitzero"`
+	Footers  []actionAnswer            `json:"footers,omitempty"`
 	// A group's actions.
 	Items []actionAnswer `json:"items,omitempty"`
 }
@@ -569,7 +572,7 @@ func answerAction(ctx context.Context, action *bind.Action) (actionAnswer, error
 			return answer, err
 		}
 		answer.Access = &access
-		if answer.Labels, err = modalLabels(ctx, action.Inputs, access); err != nil {
+		if answer.Defaults, answer.Labels, err = modalStart(ctx, action.Inputs, access); err != nil {
 			return answer, err
 		}
 	}
@@ -654,7 +657,7 @@ func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 		shown.Schema = modal.Components
 	}
 	if a.Access != nil {
-		shown.Schema = a.Access.Form(schema.Form{Components: shown.Schema}).Components
+		shown.Schema = bind.Fill(a.Access.Form(schema.Form{Components: shown.Schema}), a.Defaults).Components
 	}
 	shown.OptionLabels = a.Labels
 	if a.Content != nil {

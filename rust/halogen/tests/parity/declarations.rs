@@ -1020,7 +1020,6 @@ fn phone_input() -> Vec<Built> {
         ),
         Built::infolist(
             Infolist::<Post>::new()
-                .columns(2)
                 .components((
                     TextEntry::new(Post::keywords)
                         .label("Phone")
@@ -1954,7 +1953,6 @@ fn text_entry() -> Vec<Built> {
     vec![
         Built::infolist(
             Infolist::<Post>::new()
-                .columns(2)
                 .components((
                     TextEntry::new(Post::title)
                         .copyable()
@@ -3573,7 +3571,6 @@ fn codes() -> Vec<Built> {
         ),
         Built::infolist(
             Infolist::<Post>::new()
-                .columns(2)
                 .components((
                     TextEntry::new(Post::keywords).label("Country").country_name(),
                     TextEntry::new(Post::slug).label("Time zone").time_zone_name(),

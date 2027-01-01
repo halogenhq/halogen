@@ -7,7 +7,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceParts, ResourceSchema};
-use crate::action::run::{modal_access, modal_with};
+use crate::action::ModalAccess;
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
@@ -71,14 +71,14 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         &self,
         ability: ResourceAbility,
         user: Option<&U>,
-    ) -> laravel::Result<Option<FieldAccess>> {
+    ) -> laravel::Result<Option<ModalAccess>> {
         let (action, declared) = match ability {
             ResourceAbility::Import => (BuiltinActionName::Import, self.parts.import.is_some()),
             _ => (BuiltinActionName::Export, self.parts.export.is_some()),
         };
         match user {
             Some(user) if declared && self.places(action) && self.can(user, ability).await? => {
-                modal_access(self.parts.options_form(action), user).await.map(Some)
+                ModalAccess::of(self.parts.options_form(action), user).await.map(Some)
             }
             _ => Ok(None),
         }
@@ -427,20 +427,28 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         let seen = self.table().for_access(&answer.access);
         let mut table = self.parts.table_schema(&seen);
         table.reorderable &= answer.reorderable;
-        let options = |action, access| modal_with(self.parts.options_form(action), access);
+        let shown = |action, access: &ModalAccess| access.shown(self.parts.options_form(action));
         table.exporter = table
             .exporter
             .zip(answer.export_options.as_ref())
-            .map(|(exporter, access)| schema::Exporter {
-                options: options(BuiltinActionName::Export, access),
-                ..exporter
+            .map(|(exporter, access)| {
+                let (options, option_labels) = shown(BuiltinActionName::Export, access);
+                schema::Exporter {
+                    options,
+                    option_labels,
+                    ..exporter
+                }
             });
         table.importer = table
             .importer
             .zip(answer.import_options.as_ref())
-            .map(|(importer, access)| schema::Importer {
-                options: options(BuiltinActionName::Import, access),
-                ..importer
+            .map(|(importer, access)| {
+                let (options, option_labels) = shown(BuiltinActionName::Import, access);
+                schema::Importer {
+                    options,
+                    option_labels,
+                    ..importer
+                }
             });
         for filter in &self.parts.facts.relation_filters {
             seen.fill_relationship_options(&mut table, filter, Vec::new());

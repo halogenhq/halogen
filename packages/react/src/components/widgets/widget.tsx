@@ -14,7 +14,7 @@ import {
     showsTable,
 } from '@halogenhq/core';
 import { CHART_HEIGHT, type ChartSize } from '@halogenhq/core/chart';
-import { fillingSpans, gridColumns, gridItem, HIDDEN_BELOW } from '@halogenhq/core/grid';
+import { gridItem, HIDDEN_BELOW, widgetPlaces } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { memo, useId, useState, type CSSProperties, type ReactNode } from 'react';
@@ -43,16 +43,12 @@ const ChartControls = lazyExport(chunks.chart, 'ChartControls');
 const ChartTools = lazyExport(chunks.chart, 'ChartTools');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 
-// A page's header or footer widgets carry no columns of their own: as many of two as keep 14rem each, as the
-// dashboard's are unless it sets them.
-const pageColumns: ResponsiveCount = { default: 1, md: 2 };
-
 // Each widget's data is a prop of the page that loads right after it, in a group of its own, or once the widget scrolls
 // into view for a chart, unless the widget is eager. A widget that a narrow grid leaves out never scrolls into view
 // there, so its chart's data doesn't load.
 export const Widgets = memo(function Widgets({
     widgets,
-    columns = pageColumns,
+    columns,
     aboveList = false,
 }: {
     widgets: Widget[];
@@ -61,9 +57,7 @@ export const Widgets = memo(function Widgets({
     aboveList?: boolean;
 }) {
     if (widgets.length === 0) return null;
-    const tracks = gridColumns(columns);
-    // A widget that a row would hold alone takes the row, rather than leave half of it empty.
-    const spans = fillingSpans(tracks, widgets, 1);
+    const { columns: tracks, spans } = widgetPlaces(columns, widgets);
     // Widgets that draw nothing, as an overview without figures does, leave no gap where they stand.
     const grid = (
         <div className="not-has-[section:not(:empty)]:hidden">

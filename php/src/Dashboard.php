@@ -45,10 +45,15 @@ abstract class Dashboard extends PanelPage
         return Form::make([]);
     }
 
-    /** @return int|array<string, int> The columns of the widgets' grid, or how many from each size of the page. */
+    /**
+     * The columns of the widgets' grid, or how many from each size of the page. Unless set, the widgets of each row fill
+     * it: one to a row, two from 42rem and up to three from 64rem.
+     *
+     * @return int|array<string, int>
+     */
     public function columns(): int|array
     {
-        return 2;
+        return [];
     }
 
     /** Whether a button opens the filters, rather than the page showing them. */

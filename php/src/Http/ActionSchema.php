@@ -34,10 +34,12 @@ use Halogen\Schema\Color;
 use Halogen\Schema\Component;
 use Halogen\Schema\FormAction;
 use Halogen\Schema\Icon;
+use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\SectionAction;
+use Halogen\Schema\SelectOption;
 use Halogen\Schema\Width;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
@@ -213,6 +215,28 @@ final readonly class ActionSchema
     }
 
     /**
+     * What names the choices that the options of an export's or an import's dialog start with.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return Map<Map<list<IconElement>>|list<SelectOption>|string>|Absent
+     */
+    public function optionLabels(Resource $resource, ?BoundAction $options): Map|Absent
+    {
+        return $options === null ? Absent::Property : $this->startingLabels($this->fields($resource, $options));
+    }
+
+    /**
+     * @param  list<Field>  $fields  Those that the user sees.
+     * @return Map<Map<list<IconElement>>|list<SelectOption>|string>|Absent
+     */
+    private function startingLabels(array $fields): Map|Absent
+    {
+        $labels = $this->form->optionLabels($fields, null, Operation::Create);
+
+        return $labels->entries === [] ? Absent::Property : $labels;
+    }
+
+    /**
      * What the user sees of the action's modal.
      *
      * @param  \Halogen\Resource<*>  $resource
@@ -253,7 +277,6 @@ final readonly class ActionSchema
         };
         $fields = $this->fields($resource, $bound);
         $components = $this->modal($resource, $bound, $fields);
-        $labels = $this->form->optionLabels($fields, null, Operation::Create);
         $isFilled = $bound->fields !== [] || $own?->content !== null || $bound->footers !== [];
 
         return new Action(
@@ -283,7 +306,7 @@ final readonly class ActionSchema
             },
             openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
-            optionLabels: $labels->entries === [] ? Absent::Property : $labels,
+            optionLabels: $this->startingLabels($fields),
             outlined: $shown->isOutlined ?: Absent::Property,
             queued: $own?->isQueued ? true : Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,

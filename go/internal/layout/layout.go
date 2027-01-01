@@ -39,8 +39,11 @@ type Shell struct {
 	// and the items without a group.
 	Groups []Group
 	// Breakpoint is the width below which the sidebar opens over the page.
-	Breakpoint     string
-	Collapsed      bool
+	Breakpoint string
+	Collapsed  bool
+	// Collapses is set where the sidebar starts as its icons on a narrow
+	// window, since the user has chosen neither.
+	Collapses      bool
 	Width          string
 	CollapsedWidth string
 	WithNavigation bool
@@ -50,6 +53,9 @@ type Shell struct {
 	// ContentWidth is how wide the page is at most, by the name of the width,
 	// or "" for the renderer's own.
 	ContentWidth schema.Width
+	// IsWide is set where the page goes on to 96rem without a width of its
+	// own, as a dashboard and a list do.
+	IsWide bool
 	// FormWidth is the width of the form that narrows the page, or "".
 	FormWidth schema.Width
 	// HangsOnForm is set where the renderer alone knows whether the form
@@ -111,6 +117,7 @@ func Of(component string, props map[string]any, words func(key string) string) S
 	held := pageOf(props)
 	painted.Title = held.title(component)
 	painted.ContentWidth = cmp.Or(held.Resource.MaxContentWidth, panel.MaxContentWidth)
+	painted.IsWide = component == string(schema.PageComponentDashboard) || component == string(schema.PageComponentResourcesIndex)
 	if besideForm, ok := besideForms[schema.PageComponent(component)]; ok {
 		painted.readForm(component, props, besideForm, panel.MaxContentWidth)
 	}
@@ -127,6 +134,7 @@ func Of(component string, props map[string]any, words func(key string) string) S
 		painted.Breakpoint = string(panel.Sidebar.Breakpoint)
 	}
 	painted.Collapsed = optional.Value(panel.Sidebar.IsCollapsed)
+	painted.Collapses = panel.Sidebar.IsCollapsed == nil && cmp.Or(panel.Sidebar.Collapsible, schema.SidebarCollapsibleIcon) == schema.SidebarCollapsibleIcon
 	if panel.Sidebar.Width != nil {
 		painted.Width = *panel.Sidebar.Width
 	}

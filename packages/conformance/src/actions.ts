@@ -924,6 +924,23 @@ export function runActions({ mount }: ActionsOptions): void {
                 await dialog.findByText('The campaign is over.');
             });
 
+            it("names the choices that the export's options start with", async () => {
+                const options = [
+                    { component: 'Select', name: 'month', label: 'Month', searchResults: true, default: '2026-12' },
+                ];
+                const choosing = {
+                    ...exporter,
+                    options,
+                    optionLabels: { month: 'December' },
+                } as unknown as typeof exporter;
+                await index({ exporter: choosing }, narrowed, [{ ...exporting, resourceAction: true }]);
+                await push('Export');
+                const dialog = within(await get('dialog', 'Export posts'));
+                const month = await dialog.findByRole<HTMLInputElement>('combobox', { name: 'Month' });
+                await waitFor(() => expect(month.value).toBe('December'));
+                await scene.audit();
+            });
+
             describe('imports a file, and', () => {
                 const importing = simple('import', 'Import', { resourceAction: true });
                 const importer = {
@@ -970,6 +987,15 @@ export function runActions({ mount }: ActionsOptions): void {
                     expect(run.data).toEqual({ file, mapping: { title: 'title', published_at: 'Went live' } });
                     await run.options.onError!({ 'mapping.title': 'The title is too long.' }, {} as never);
                     await dialog.findByText('The title is too long.');
+                });
+
+                it('names the choices that its options start with', async () => {
+                    const options = [
+                        { component: 'Select', name: 'month', label: 'Month', searchResults: true, default: '2026-12' },
+                    ];
+                    const dialog = await open({ options, optionLabels: { month: 'December' } });
+                    const month = await dialog.findByRole<HTMLInputElement>('combobox', { name: 'Month' });
+                    await waitFor(() => expect(month.value).toBe('December'));
                 });
 
                 it('sends its options as JSON beside it', async () => {

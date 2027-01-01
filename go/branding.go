@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -521,10 +522,12 @@ func (l *panelLook) sidebarSchema(r *web.Request) schema.Sidebar {
 	if l.sidebar != nil {
 		sidebar = l.sidebar.schema
 	}
-	// The browser writes the cookie, false once the user collapses the
+	// The browser writes the cookie once the user opens or collapses the
 	// sidebar.
-	if cookie, err := r.Cookie(sidebarCookie); err == nil && cookie.Value == "false" && sidebar.Collapsible != schema.SidebarCollapsibleNone {
-		sidebar.IsCollapsed = new(true)
+	if cookie, err := r.Cookie(sidebarCookie); err == nil && sidebar.Collapsible != schema.SidebarCollapsibleNone {
+		if isOpen, err := strconv.ParseBool(cookie.Value); err == nil {
+			sidebar.IsCollapsed = new(!isOpen)
+		}
 	}
 
 	return sidebar

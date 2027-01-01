@@ -346,7 +346,7 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 				entries.NewTableColumn("Keynote").HiddenHeaderLabel().Alignment(schema.AlignmentCenter).Width("4rem"),
 			).
 			ColumnSpanFull(),
-	).Columns(2)
+	)
 }
 
 // The organisers' plan of the coming meetups. A meetup called off shows its
