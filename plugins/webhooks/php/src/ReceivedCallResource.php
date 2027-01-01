@@ -93,6 +93,8 @@ final class ReceivedCallResource extends Resource
                 SelectFilter::enum($call->status)->label(__('Status')),
             ])
             ->defaultSort($call->created_at, SortDirection::Descending)
+            // The source looks in the senders' places, so the list has a search where a sender names one.
+            ->searchable(array_any($this->plugin->senders, fn (Sender $sender): bool => $sender->searchableAt !== []) ? [$call->sender] : [])
             ->searchPlaceholder(__('Search what the calls carry'))
             ->recordActions([ViewAction::make(), ProcessAgain::class])
             ->toolbarActions([ProcessSelectedAgain::class])
