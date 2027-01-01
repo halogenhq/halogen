@@ -28,6 +28,7 @@
                     "halogen/operations": "dev-main",
                     "halogen/permissions": "dev-main",
                     "halogen/settings": "dev-main",
+                    "halogen/signature": "dev-main",
                     "halogen/tags": "dev-main",
                     "halogen/translatable": "dev-main"
                 }
@@ -45,6 +46,7 @@
         "halogen/operations": "dev-main",
         "halogen/permissions": "dev-main",
         "halogen/settings": "dev-main",
+        "halogen/signature": "dev-main",
         "halogen/tags": "dev-main",
         "halogen/translatable": "dev-main"
     },
@@ -69,6 +71,7 @@
             "Halogen\\Operations\\Tests\\": "operations/php/tests/",
             "Halogen\\Permissions\\Tests\\": "permissions/php/tests/",
             "Halogen\\Settings\\Tests\\": "settings/php/tests/",
+            "Halogen\\Signature\\Tests\\": "signature/php/tests/",
             "Halogen\\Tags\\Tests\\": "tags/php/tests/",
             "Halogen\\Translatable\\Tests\\": "translatable/php/tests/"
         }

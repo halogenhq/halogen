@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b9330bab6fd48a8232f01b5cf307e1d4",
+    "content-hash": "1d347cf98fa7ccfd228f4f3510d0f950",
     "packages": [
         {
             "name": "brick/math",
@@ -1662,6 +1662,49 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-settings"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/signature",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "./signature"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Signature\\SignatureServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Signature\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "A signature on a record of a Halogen panel, drawn or typed on a colleague's device.",
+            "keywords": [
+                "delivery",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "signature"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-signature"
             },
             "transport-options": {
                 "relative": true
@@ -12305,6 +12348,7 @@
         "halogen/operations": 20,
         "halogen/permissions": 20,
         "halogen/settings": 20,
+        "halogen/signature": 20,
         "halogen/tags": 20,
         "halogen/translatable": 20
     },
