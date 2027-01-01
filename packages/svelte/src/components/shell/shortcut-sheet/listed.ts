@@ -4,14 +4,13 @@ import { shortcuts } from '@ui-sdk/svelte/shortcuts';
 
 export type Listed = Pick<KeyBinding, 'id' | 'label' | 'keys' | 'onRow'>;
 
-export function rowKeys(
-    t: Translator,
-    { hasCells, hasBranches }: { hasCells: boolean; hasBranches: boolean },
-): Listed[] {
+type RowsHave = { hasLinks: boolean; hasCells: boolean; hasBranches: boolean };
+
+export function rowKeys(t: Translator, { hasLinks, hasCells, hasBranches }: RowsHave): Listed[] {
     return [
         { id: 'previous', label: t('shortcuts.row.previous'), keys: ROW_KEYS.previous },
         { id: 'next', label: t('shortcuts.row.next'), keys: ROW_KEYS.next },
-        { id: 'open', label: t('shortcuts.row.open'), keys: ROW_KEYS.open },
+        ...(hasLinks ? [{ id: 'open', label: t('shortcuts.row.open'), keys: ROW_KEYS.open }] : []),
         { id: 'select', label: t('shortcuts.row.select'), keys: ROW_KEYS.select },
         ...(hasCells ? [{ id: 'cell', label: t('shortcuts.row.cell'), keys: CELL_KEYS }] : []),
         ...(hasBranches
@@ -23,13 +22,13 @@ export function rowKeys(
     ];
 }
 
-export function cardKeys(t: Translator): Listed[] {
+export function cardKeys(t: Translator, hasLinks: boolean): Listed[] {
     return [
         { id: 'previous', label: t('shortcuts.card.previous'), keys: CARD_KEYS.previous },
         { id: 'next', label: t('shortcuts.card.next'), keys: CARD_KEYS.next },
         { id: 'left', label: t('shortcuts.card.left'), keys: CARD_KEYS.left },
         { id: 'right', label: t('shortcuts.card.right'), keys: CARD_KEYS.right },
-        { id: 'open', label: t('shortcuts.card.open'), keys: CARD_KEYS.open },
+        ...(hasLinks ? [{ id: 'open', label: t('shortcuts.card.open'), keys: CARD_KEYS.open }] : []),
         { id: 'select', label: t('shortcuts.card.select'), keys: CARD_KEYS.select },
     ];
 }

@@ -3,11 +3,13 @@
     import { config, Link } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
     import { useIsPanelUrl } from '@/lib/use-is-panel-url.svelte';
+    import { useNavigation } from '@/lib/use-row-navigation.svelte';
 
     // Out of the tab order where the row takes the focus. A panel link prefetches on mousedown, which a pointer sweeping
     // across the rows never starts; any other may lead to a page that isn't Inertia's, so it is a plain link.
     let { target, focusable, children }: { target: RowTarget; focusable: boolean; children: Snippet } = $props();
     const isPanelUrl = useIsPanelUrl();
+    useNavigation('links');
     const link = $derived({ tabindex: focusable ? undefined : -1, 'data-row-link': '' });
 </script>
 

@@ -21,6 +21,7 @@ const bindings = useRegisteredKeyBindings();
 const singleKeys = useSingleKeyShortcuts();
 const switchId = useId();
 const hasRows = useHasNavigation('rows');
+const hasLinks = useHasNavigation('links');
 const hasBranches = useHasNavigation('branches');
 const hasCells = useHasNavigation('cells');
 const hasCards = useHasNavigation('cards');
@@ -71,18 +72,16 @@ const rowKeys = computed<Listed[]>(() => {
     return [
         row('previous'),
         row('next'),
-        row('open'),
+        ...(hasLinks.value ? [row('open')] : []),
         row('select'),
         ...(hasCells.value ? [cell] : []),
         ...(hasBranches.value ? branches : []),
     ];
 });
 const cardKeys = computed<Listed[]>(() =>
-    (['previous', 'next', 'left', 'right', 'open', 'select'] as const).map((id) => ({
-        id,
-        label: t(`shortcuts.card.${id}`),
-        keys: CARD_KEYS[id],
-    })),
+    (['previous', 'next', 'left', 'right', 'open', 'select'] as const)
+        .filter((id) => id !== 'open' || hasLinks.value)
+        .map((id) => ({ id, label: t(`shortcuts.card.${id}`), keys: CARD_KEYS[id] })),
 );
 </script>
 

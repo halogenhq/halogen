@@ -865,6 +865,16 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(page).not.toContain('On the row that has the focus');
             });
 
+            it('lists Enter only where a row opens its record', async () => {
+                const rowsOf = async (table: object) => {
+                    await show({}, { resource: { table: { ...posts.table, ...table } } as object });
+                    await find({ text: 'Rust in production' });
+                    return said((await open()).getByRole('region', { name: 'Rows of the table' }));
+                };
+                expect(await rowsOf({})).toContain("Open the row's record");
+                expect(await rowsOf({ recordClick: 'select' })).not.toContain("Open the row's record");
+            });
+
             it("lists the keys of a cell's input only beside a column that the user types in", async () => {
                 const rowsOf = async (columns: object[]) => {
                     await show({}, { resource: { table: { ...posts.table, columns } } as object });
@@ -874,7 +884,6 @@ export function runShell({ mount }: ShellOptions): void {
                 const cell = /Save a cell and go to the one below or above.*Enter.*Shift\+Enter/;
                 const [title] = posts.table.columns;
                 expect(await rowsOf([title])).not.toMatch(cell);
-                await scene.clear();
                 expect(await rowsOf([title, { ...title, component: 'TextInputColumn', name: 'status' }])).toMatch(cell);
             });
 
