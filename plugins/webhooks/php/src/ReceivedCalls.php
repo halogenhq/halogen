@@ -98,7 +98,7 @@ final class ReceivedCalls extends RecordStore implements FindsRecords
         return new ReceivedCall([
             'id' => (string) $call->id,
             'name' => $call->name,
-            'sender' => $sender->label ?? $call->name,
+            'sender' => $sender === null ? $call->name : __($sender->label),
             'is_known' => $sender !== null,
             'event' => $sender?->eventOf($payload),
             'status' => $call->exception === null ? ReceivedCallStatus::Received : ReceivedCallStatus::Failed,

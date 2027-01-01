@@ -89,7 +89,7 @@ final class ReceivedCallResource extends Resource
             TextColumn::make($call->created_at)->label(__('Time'))->since()->dateTooltip()->sortable(),
         ])
             ->filters([
-                SelectFilter::make($call->name)->label(__('Sender'))->options(array_map(fn (Sender $sender): string => $sender->label, $this->plugin->senders)),
+                SelectFilter::make($call->name)->label(__('Sender'))->options(array_map(fn (Sender $sender): string => __($sender->label), $this->plugin->senders)),
                 SelectFilter::enum($call->status)->label(__('Status')),
             ])
             ->defaultSort($call->created_at, SortDirection::Descending)
