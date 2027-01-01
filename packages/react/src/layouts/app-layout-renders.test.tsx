@@ -44,6 +44,7 @@ const page = {
     component: 'Halogen/Resources/Index',
     url: '/admin/posts',
     version: null,
+    flash: {},
     props: {
         panel: {
             path: '/admin',
