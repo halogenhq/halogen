@@ -192,6 +192,31 @@ pub(crate) fn text_of(html: &str) -> String {
     text.trim().to_owned()
 }
 
+// Of sanitized content, as `conformance/vectors/rich-text-lengths.json` counts it.
+pub(super) fn text_length(content: &Value) -> usize {
+    match content {
+        Value::String(html) => pieces(html)
+            .map(|piece| match piece {
+                Piece::Text(text) => unescape(text).chars().count(),
+                Piece::Tag(_) => 0,
+            })
+            .sum(),
+        document => node_length(document),
+    }
+}
+
+// A mention and a merge tag count as the editor shows them, `@Ann` and `{{ first_name }}`.
+fn node_length(node: &Value) -> usize {
+    let length = |value: &Value| value.as_str().unwrap_or_default().chars().count();
+    let attrs = &node["attrs"];
+    match node["type"].as_str() {
+        Some("text") => length(&node["text"]),
+        Some("mention") => 1 + length(attrs.get("label").unwrap_or(&attrs["id"])),
+        Some("mergeTag") => 6 + length(&attrs["id"]),
+        _ => node["content"].as_array().into_iter().flatten().map(node_length).sum(),
+    }
+}
+
 fn html_builder(rules: &Rules) -> Builder<'_> {
     static GRID_COLUMNS: LazyLock<Vec<String>> =
         LazyLock::new(|| (1..=MAX_GRID_COLUMNS).map(|columns| columns.to_string()).collect());

@@ -3,8 +3,11 @@
 </script>
 
 <script lang="ts">
-    import type { FormAction, FormStore, RecordActionState } from '@halogenhq/core';
+    import { resetFailedParts, type FormAction, type FormStore, type RecordActionState } from '@halogenhq/core';
+    import { hasForm } from '@halogenhq/core/action-run';
+    import { ActionModal } from '@/components/actions/action-modal';
     import { ActionTrigger } from '@/components/actions/action-trigger';
+    import { InCard } from '@/components/patterns/section';
     import { toast } from '@/lib/toast';
     import { useFormSelector } from '@/lib/use-form-store.svelte';
     import AffixTrigger from './affix-trigger.svelte';
@@ -19,6 +22,10 @@
     }: { action: FormAction; state: RecordActionState; store: FormStore; place: Place } = $props();
 
     let confirming = $state(false);
+    // Each opening draws the modal anew, also where the last one's code didn't load, which left it open.
+    let modal = $state.raw<{ trigger: HTMLElement }>();
+    let modalOpen = $state(false);
+    const finalFocus = () => (modal?.trigger.isConnected ? modal.trigger : null);
     // svelte-ignore state_referenced_locally
     const runningAction = useFormSelector(store, (form) => form.runningAction);
     const running = $derived(runningAction.current === action.name);
@@ -27,9 +34,13 @@
         disabled: shown.disabled || (runningAction.current !== null && !running),
     });
 
-    function onRun() {
+    function onRun(trigger: HTMLElement) {
         if (shown.authorizationNotification) void toast({ status: 'danger', title: shown.authorizationNotification });
-        else if (action.requiresConfirmation) confirming = true;
+        else if (hasForm(action)) {
+            resetFailedParts();
+            modal = { trigger };
+            modalOpen = true;
+        } else if (action.requiresConfirmation) confirming = true;
         else store.runAction(action);
     }
 
@@ -51,4 +62,25 @@
         {onRun}
     />
 {/if}
-{#if action.requiresConfirmation}<ConfirmationDialog bind:open={confirming} {action} {onConfirm} />{/if}
+{#if modal}
+    {#key modal}
+        <InCard value={false}>
+            <ActionModal
+                bind:open={modalOpen}
+                {action}
+                url=""
+                name={action.name}
+                resourceUrl=""
+                slug=""
+                options={{ form: store }}
+                {finalFocus}
+                onClosed={() => (modal = undefined)}
+            />
+        </InCard>
+    {/key}
+{/if}
+{#if action.requiresConfirmation && !hasForm(action)}<ConfirmationDialog
+        bind:open={confirming}
+        {action}
+        {onConfirm}
+    />{/if}

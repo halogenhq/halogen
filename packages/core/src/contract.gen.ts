@@ -10159,6 +10159,11 @@ export type RichEditor = FieldBase & {
      */
     maxHeight?: string;
     /**
+     * The most characters that the content's text may have. The markup, the images and the line
+     * ends don't count, as `conformance/vectors/rich-text-lengths.json` has it.
+     */
+    maxLength?: number;
+    /**
      * Whether the user mentions records by typing `@`, which the server searches at
      * `{resource}/fields/{name}/mentions?search=..`.
      */
@@ -10171,6 +10176,10 @@ export type RichEditor = FieldBase & {
      * The editor's least height, a CSS length, `10rem` unless set.
      */
     minHeight?: string;
+    /**
+     * The fewest characters that the content's text may have.
+     */
+    minLength?: number;
     /**
      * Whether the column takes `null`, which the renderer sends for an empty editor.
      */
@@ -11495,8 +11504,9 @@ export type FontWeight =
     'thin' | 'extralight' | 'light' | 'normal' | 'medium' | 'semibold' | 'bold' | 'extrabold' | 'black';
 /**
  * An action that a form shows beside a field or among its components. Without a `transform`, it runs
- * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
- * answers with what it changed. With one, the browser runs the transform alone, without a request.
+ * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it and what
+ * its modal collected as `input`, and answers with what it changed. With one, the browser runs the
+ * transform alone, without a request.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "FormAction".
@@ -12119,7 +12129,8 @@ export interface Action {
     outlined?: boolean;
     /**
      * Whether the action runs on the queue rather than during the request: its run answers at once,
-     * and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+     * and the shared `queuedRuns` prop reports its progress until a notification sums it up. A queued bulk action runs on up to
+     * 100,000 records, whatever the table's `maxSelectableRecords` is.
      */
     queued?: boolean;
     /**
@@ -15408,8 +15419,8 @@ export interface Table {
      */
     locales?: FormLocales;
     /**
-     * The most records that a bulk action runs on. The list offers to select every matching
-     * record only when they are no more.
+     * The most records that a bulk action runs on during the request. The list offers to select every
+     * matching record only when one of its bulk actions runs on that many.
      */
     maxSelectableRecords: number;
     /**

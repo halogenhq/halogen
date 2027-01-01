@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 type note struct {
@@ -24,14 +25,14 @@ func (c clean) Definition(d *Definition[note, struct{}]) *Definition[note, struc
 
 func (clean) Authorize(context.Context, *editor, *note) error { return nil }
 
-func (clean) Handle(context.Context, *form.State, *note, *editor) (*Result, error) {
+func (clean) Handle(context.Context, *form.State, *note, *editor, struct{}) (*Result, error) {
 	return None(), nil
 }
 
 func TestAFormActionRefusesWhatOnlyARecordActionsModalHas(t *testing.T) {
 	for want, define := range map[string]func(d *Definition[note, struct{}]) *Definition[note, struct{}]{
-		"the clean form action has no modal of its own": func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
-			return d.Schema(func(*struct{}) []form.Component { return nil })
+		"its modal is a dialog that starts from its fields' defaults": func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
+			return d.SlideOver()
 		},
 		"the clean form action has no key bindings": func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
 			return d.KeyBindings(NewKeyBinding(KeyS).Alt())
@@ -58,6 +59,43 @@ func TestAFormActionRefusesWhatOnlyARecordActionsModalHas(t *testing.T) {
 	}}
 	if _, err := NewFormAction(confirmed).BindFormAction(probe, nil); err != nil {
 		t.Errorf("a confirmed form action binds with %v", err)
+	}
+}
+
+type addressee struct {
+	Name string `json:"name"`
+}
+
+type address struct {
+	name func(in *addressee) *form.TextInput
+}
+
+func (a address) Definition(d *Definition[note, addressee]) *Definition[note, addressee] {
+	return d.Schema(func(in *addressee) []form.Component { return []form.Component{a.name(in)} })
+}
+
+func (address) Authorize(context.Context, *editor, *note) error { return nil }
+
+func (address) Handle(context.Context, *form.State, *note, *editor, addressee) (*Result, error) {
+	return None(), nil
+}
+
+func TestTheModalOfAFormActionWorksInTheBrowserAlone(t *testing.T) {
+	probe, _ := bind.NewProbe[note]()
+	bound, err := NewFormAction(address{func(in *addressee) *form.TextInput { return form.NewTextInput(&in.Name).Required() }}).BindFormAction(probe, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound.Schema.Schema) != 1 || len(bound.Modal.Inputs) != 1 || bound.Schema.ModalWidth != schema.Width2XL {
+		t.Errorf("the modal has %d components, %d inputs and the width %q", len(bound.Schema.Schema), len(bound.Modal.Inputs), bound.Schema.ModalWidth)
+	}
+
+	live := address{func(in *addressee) *form.TextInput {
+		return form.NewTextInput(&in.Name).AfterStateUpdated(func(context.Context, *form.State) error { return nil })
+	}}
+	want := "the address form action's modal can't have the field name"
+	if _, err := NewFormAction(live).BindFormAction(probe, nil); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("want %q, got %v", want, err)
 	}
 }
 

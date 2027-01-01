@@ -5,10 +5,14 @@ import { computed } from 'vue';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-// Turns red past `max`.
-const { value, max } = defineProps<{ value?: unknown; max?: number | null }>();
+// Turns red past the field's length.
+const { component, value } = defineProps<{
+    component: { component?: string; maxLength?: number | null };
+    value?: unknown;
+}>();
 const t = useTranslator();
-const count = computed(() => characterCount(value as FormDataConvertible));
+const max = computed(() => component.maxLength);
+const count = computed(() => characterCount(component, value as FormDataConvertible));
 </script>
 
 <template>

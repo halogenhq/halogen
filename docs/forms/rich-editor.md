@@ -121,6 +121,18 @@ By default, the editor is 10rem tall and grows with its text. You may choose the
 
 Longer text scrolls inside the editor. Both methods take a CSS length, such as `16rem` or `400px`.
 
+## Limiting the length
+
+You may limit the characters of the text using :rust[`max_length`]:go[`MaxLength`]:php[`maxLength`], and ask for a few of them using :rust[`min_length`]:go[`MinLength`]:php[`minLength`]. Show [the count](fields.md#counting-characters) below the editor, so that your team sees what's left:
+
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/max-length]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/max-length]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/max-length]{meta='title="app/Admin/ProductResource.php"'}
+
+Only the text counts. Formatting, links, images and line ends don't, and a mention counts as the name it shows. The editor lets someone write past the limit, where the count turns red, and the save asks for a shorter text.
+
 ## Choosing the text colors
 
 By default, the `TextColor` button offers eight colors. You may offer your own using the :rust[`text_colors`]:go[`TextColors`]:php[`textColors`] method. The button isn't in the default toolbar, so add it too:
@@ -404,6 +416,7 @@ A rich editor also has the [methods fields share](fields.md).
 | Floating toolbar | `floating_toolbars` | `FloatingToolbar` | `floatingToolbar` | Show buttons beside the cursor. |
 | Scrolling toolbar | `without_sticky_toolbar` | `WithoutStickyToolbar` | `withoutStickyToolbar` | Let the toolbar scroll away. |
 | Height | `min_height`, `max_height` | `MinHeight`, `MaxHeight` | `minHeight`, `maxHeight` | Set where the editor starts and stops growing. |
+| Length | `max_length`, `min_length` | `MaxLength`, `MinLength` | `maxLength`, `minLength` | Limit the characters of the text. |
 | Colors | `text_colors`, `TextColor::new`, `dark`, `TextColor::defaults` | `TextColors`, `NewTextColor`, `Dark`, `DefaultTextColors` | `textColors`, `TextColor::make`, `label`, `TextColor::defaults` | Choose the text colors. |
 | Links | `link_protocols` | `LinkProtocols` | `linkProtocols` | Allow other kinds of link. |
 | Image types | `file_attachments_accepted_file_types` | `FileAttachmentsAcceptedFileTypes` | `fileAttachmentsAcceptedFileTypes` | Limit the types of image. |

@@ -376,6 +376,28 @@ func TestTheBoundsOfAnAmountInMinorUnitsReadAsAmounts(t *testing.T) {
 	}
 }
 
+func TestARichEditorLimitsItsTextAndNotItsMarkup(t *testing.T) {
+	build := func(s *story) *form.Form {
+		return form.New(form.NewRichEditor(&s.Title).MinLength(3).MaxLength(5))
+	}
+	for body, want := range map[string]map[string][]string{
+		`{"title": "<p><strong>Hello</strong></p>"}`: {},
+		`{"title": "<p>Hi</p>"}`:                     {"title": {"The title field must be at least 3 characters."}},
+		`{"title": "<p>Hello!</p>"}`:                 {"title": {"The title field must not be greater than 5 characters."}},
+	} {
+		if got := errorsOf(t, build, body); !equalErrors(got, want) {
+			t.Errorf("%s answers %v, not %v", body, got, want)
+		}
+	}
+	bound, err := bindForm(t, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.Inputs[0].Describes; got != "Between 3 and 5 characters of text, without the markup." {
+		t.Errorf("a program reads %q", got)
+	}
+}
+
 func TestAMessageReplacesTheOneOfItsKindOfTextRule(t *testing.T) {
 	for kind, test := range map[form.RuleKind]struct {
 		rule func(input *form.TextInput) *form.TextInput

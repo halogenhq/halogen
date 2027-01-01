@@ -11,11 +11,12 @@
 use std::io;
 
 use app::admin::pages::SettingsPage;
-use app::models::{Role, User};
+use app::models::{Post, Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::{Badge, NavigationItem};
 use laravel::foundation::Providers;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -260,15 +261,29 @@ async fn the_first_paint_draws_the_posts_icon_and_shows_categories_under_them(ap
 }
 
 #[laravel::test]
-async fn the_first_paint_titles_the_posts_list(app: Application) -> laravel::Result<()> {
+async fn the_first_paint_titles_the_posts_and_a_post(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    let html = app
-        .get("/admin/forge/posts")
-        .acting_as_past_challenge(&masthead.editor)
-        .await
-        .assert_ok()
-        .text();
-    assert!(html.contains(r#"<div class="title"><bdi>Posts</bdi></div>"#), "{html}");
+    let post = create!(Post::factory() { user: &masthead.author, title: "Arenas & lifetimes" })
+        .recycle(&forge().await?)
+        .await?;
+    let view = format!("/admin/forge/posts/{}", post.id);
+    let edit = format!("{view}/edit");
+    for (path, title) in [
+        ("/admin/forge/posts", "Posts"),
+        (view.as_str(), "Arenas &amp; lifetimes"),
+        (edit.as_str(), "Arenas &amp; lifetimes"),
+    ] {
+        let html = app
+            .get(path)
+            .acting_as_past_challenge(&masthead.editor)
+            .await
+            .assert_ok()
+            .text();
+        assert!(
+            html.contains(&format!(r#"<div class="title"><bdi>{title}</bdi></div>"#)),
+            "{path}: {html}"
+        );
+    }
     Ok(())
 }
 

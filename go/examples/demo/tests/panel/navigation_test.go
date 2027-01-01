@@ -202,9 +202,16 @@ func TestTheFirstPaintDrawsThePostsIconAndShowsCategoriesUnderThem(t *testing.T)
 	}
 }
 
-func TestTheFirstPaintTitlesThePostsList(t *testing.T) {
-	page := tests.As(t, tests.New(t), models.RoleEditor).Get("/admin/forge/posts").AssertOK()
-	if want := `<div class="title"><bdi>Bài viết</bdi></div>`; !strings.Contains(page.Body, want) {
-		t.Errorf("the first paint doesn't hold %s:\n%s", want, page.Body)
+func TestTheFirstPaintTitlesThePostsAndAPost(t *testing.T) {
+	editor := tests.As(t, tests.New(t), models.RoleEditor)
+	for path, title := range map[string]string{
+		"/admin/forge/posts":        "Bài viết",
+		"/admin/forge/posts/1":      "Rust 1.92 in practice",
+		"/admin/forge/posts/1/edit": "Rust 1.92 in practice",
+	} {
+		page := editor.Get(path).AssertOK()
+		if want := `<div class="title"><bdi>` + title + `</bdi></div>`; !strings.Contains(page.Body, want) {
+			t.Errorf("the first paint of %s doesn't hold %s:\n%s", path, want, page.Body)
+		}
 	}
 }

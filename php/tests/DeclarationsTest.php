@@ -876,7 +876,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
     expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), $problems))->toBe([
         'form(): the section [Review] saves itself from its header: move SaveSectionAction to its footer.',
         'form(): the callout [Fees] has no fields to save: remove SaveSectionAction.',
-        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.",
+        "form(): [praise] runs on the form as the user fills it in: keep slideOver(), its modal's closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.",
         "form(): [delete] can't run there: it runs on one record, so place it on the rows, or in the header of a record's page.",
         'form(): two actions are [praise]. Give one a name() of its own.',
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
@@ -885,6 +885,37 @@ it('lists what keeps an action from a form, and a form from a modal', function (
         "table() recordActions: [plan]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
         'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits. Remove one of the conditions.',
     ]);
+});
+
+it("lists what keeps the modal of a form's action from working in the browser alone", function () {
+    $talks = new /** @extends resource<Talk> */ class extends Resource
+    {
+        protected string $model = Talk::class;
+
+        public function form(Columns $talk): Form
+        {
+            return Form::make([
+                Section::make('Review')->headerActions([
+                    Desk\QuoteFee::using(fn (Definition $action): Definition => $action->slideOver()->schema(Desk\QuoteFeeInput::class, fn (Columns $input): array => [
+                        TextInput::make($input->hours)->integer()->required()->afterStateUpdated(fn (): null => null),
+                    ])),
+                    Agenda\InviteSpeakers::class,
+                ]),
+            ]);
+        }
+
+        public function table(Columns $talk): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), problems(fn (Declarations $declarations) => $declarations->check([$talks])));
+
+    $browserAlone = 'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, as an editor with attachments does, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.';
+
+    expect($problems)
+        ->toContain('form(): [quote-fee] runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.')
+        ->toContain("form(): [quote-fee] {$browserAlone}", "form(): [invite-speakers] {$browserAlone}");
 });
 
 it('refuses an action of a page that a simple resource lacks', function () {

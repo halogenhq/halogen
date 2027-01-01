@@ -135,7 +135,7 @@ final class Definition extends Modal
      */
     public function isOfForm(): bool
     {
-        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
+        return ! $this->isSlideOver && ! $this->isVersioned && ! $this->isDownload && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
             && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 

@@ -48,7 +48,7 @@ func (LocateOnMap) Authorize(ctx context.Context, user *models.User, venue *mode
 
 // Handle asks the geocoder for its best match in the venue's country, and
 // refuses a form that holds no street or city.
-func (LocateOnMap) Handle(ctx context.Context, state *form.State, v *models.Venue, _ *models.User) (*action.Result, error) {
+func (LocateOnMap) Handle(ctx context.Context, state *form.State, v *models.Venue, _ *models.User, _ struct{}) (*action.Result, error) {
 	street, _ := state.Get(&v.Address)
 	city, _ := state.Get(&v.City)
 	if strings.TrimSpace(street) == "" || strings.TrimSpace(city) == "" {

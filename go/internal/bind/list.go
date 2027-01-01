@@ -1,7 +1,6 @@
 package bind
 
 import (
-	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -955,22 +954,33 @@ func indexMatch(d db.Dialect, searched Searched, words []string) (match, bool) {
 			args:   []any{fulltext.FTS5(searched.FullText, words)},
 		}, true
 	}
-	if d == db.Postgres && searched.Vector {
+	if d == db.Postgres {
 		return match{
-			clause: fulltext.VectorMatch(d, searched.Table),
-			args:   []any{cmp.Or(searched.Language, "english"), fulltext.Postgres(words)},
+			clause: fulltext.VectorMatch(searched.vector(d), searched.Language),
+			args:   []any{fulltext.Postgres(words)},
 		}, true
 	}
-	search := db.FullText{Language: searched.Language, Terms: fulltext.Postgres(words), Mode: db.WebSearch}
-	if d != db.Postgres {
-		search.Terms, _ = fulltext.MySQL(words)
-		search.Mode = db.Boolean
-	}
-	for _, name := range searched.FullText {
-		search.Columns = append(search.Columns, searched.Table+"."+name)
+	terms, _ := fulltext.MySQL(words)
+
+	return match{fullText: &db.FullText{Columns: searched.indexed(), Terms: terms, Mode: db.Boolean}}, terms != ""
+}
+
+// The table's search_vector column, which holds the text parsed, or else the vector of the columns.
+func (s Searched) vector(d db.Dialect) string {
+	if s.Vector {
+		return d.Quote(s.Table + ".search_vector")
 	}
 
-	return match{fullText: &search}, search.Terms != ""
+	return fulltext.Vector(d, s.indexed(), s.Language)
+}
+
+func (s Searched) indexed() []string {
+	columns := make([]string, len(s.FullText))
+	for i, name := range s.FullText {
+		columns[i] = s.Table + "." + name
+	}
+
+	return columns
 }
 
 const (
@@ -1041,10 +1051,10 @@ func (s Searched) relevance(d db.Dialect, search string) []orderTerm {
 			SelectRaw("rank as "+rankedScore).
 			WhereRaw(d.Quote(fts)+" match ?", found.args...).
 			Distinct()
-	case found.fullText == nil:
-		scores.sub = found.where(matched).SelectRaw(fulltext.VectorScore(d, s.Table)+" as "+rankedScore, found.args...)
+	case d == db.Postgres:
+		scores.sub = found.where(matched).SelectRaw(fulltext.VectorScore(s.vector(d), s.Language)+" as "+rankedScore, found.args...)
 	default:
-		scores.sub = found.where(matched).SelectRaw(fulltext.Score(d, found.fullText.Columns, s.Language)+" as "+rankedScore, found.fullText.Terms)
+		scores.sub = found.where(matched).SelectRaw(fulltext.Score(d, found.fullText.Columns)+" as "+rankedScore, found.fullText.Terms)
 	}
 	// An order keeps PostgreSQL from pulling the scores up into the page's join, where a nested loop, the plan of
 	// statistics that count no row, would scan the table again for each record. It sorts them once instead and reads the

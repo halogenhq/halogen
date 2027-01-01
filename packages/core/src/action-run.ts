@@ -17,6 +17,7 @@ import type {
     ActionGroup,
 } from './contract.gen';
 import { errorToasts, keepPageOnRefusal } from './errors';
+import type { FormStore } from './form-store';
 import type { Translator } from './i18n';
 import { resetFailedParts } from './part-load-error';
 import { confirmFirst, type ConfirmedAction } from './password-confirmation';
@@ -49,6 +50,8 @@ export type RunOptions = {
     onSuccess?: () => void;
     // The page props that the page the run comes back to reloads, such as a relation manager's table alone.
     only?: string[];
+    // The page's form, on whose state a form action runs with the modal's input, rather than at the modal's URL.
+    form?: FormStore;
     // Whether the modal shows only once the page has authorized the action on its record, as it does for a deep link: a
     // refusal shows as a toast, and no modal.
     authorize?: boolean;

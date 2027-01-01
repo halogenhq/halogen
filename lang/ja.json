@@ -354,6 +354,7 @@
     },
     "at least :pixels px tall": "高さ:pixels px以上",
     "at least :pixels px wide": "幅:pixels px以上",
+    "At most :count records at a time": "一度に選べるのは:count件までです",
     "At most :count rules": "条件は:count件までです",
     "at most :pixels px tall": "高さ:pixels px以下",
     "at most :pixels px wide": "幅:pixels px以下",

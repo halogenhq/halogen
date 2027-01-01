@@ -129,13 +129,13 @@ abstract class Field
     /** What the create page's URL starts the field with. */
     private mixed $started = null;
 
-    /** @var list<Item|class-string<FormAction<*>>> */
+    /** @var list<Item|class-string<FormAction<*, *>>> */
     private array $hintActions = [];
 
-    /** @var list<Item|class-string<FormAction<*>>> */
+    /** @var list<Item|class-string<FormAction<*, *>>> */
     protected array $prefixActions = [];
 
-    /** @var list<Item|class-string<FormAction<*>>> */
+    /** @var list<Item|class-string<FormAction<*, *>>> */
     protected array $suffixActions = [];
 
     /** @var array{hint?: list<Schema>|Absent, prefix?: list<Schema>|Absent, suffix?: list<Schema>|Absent} Those that the user sees. */
@@ -273,7 +273,7 @@ abstract class Field
     /**
      * Adds an action beside the hint, such as one that shortens the value.
      *
-     * @param  Item|class-string<FormAction<*>>  $action
+     * @param  Item|class-string<FormAction<*, *>>  $action
      */
     public function hintAction(Item|string $action): static
     {
@@ -480,7 +480,7 @@ abstract class Field
     /**
      * @internal
      *
-     * @return list<Item|class-string<FormAction<*>>>
+     * @return list<Item|class-string<FormAction<*, *>>>
      */
     public function actions(): array
     {

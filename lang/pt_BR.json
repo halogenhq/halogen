@@ -430,6 +430,7 @@
     },
     "at least :pixels px tall": "pelo menos :pixels px de altura",
     "at least :pixels px wide": "pelo menos :pixels px de largura",
+    "At most :count records at a time": "No máximo :count registros por vez",
     "At most :count rules": "No máximo :count regras",
     "at most :pixels px tall": "no máximo :pixels px de altura",
     "at most :pixels px wide": "no máximo :pixels px de largura",

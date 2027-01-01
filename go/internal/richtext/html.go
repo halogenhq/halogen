@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/microcosm-cc/bluemonday"
 	"golang.org/x/net/html"
@@ -145,6 +146,21 @@ func IsBlankHTML(content string) bool {
 			if token.DataAtom == atom.Img || token.DataAtom == atom.Hr || Attribute(token, "data-type") == "customBlock" {
 				return false
 			}
+		}
+	}
+}
+
+// HTMLLength is the number of characters in the text of content that
+// [SanitizeHTML] returned, as conformance/vectors/rich-text-lengths.json
+// counts it.
+func HTMLLength(content string) int {
+	length, tokens := 0, html.NewTokenizer(strings.NewReader(content))
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken:
+			return length
+		case html.TextToken:
+			length += utf8.RuneCount(tokens.Text())
 		}
 	}
 }

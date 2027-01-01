@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\ComposeSku;
 use Docs\Forms\FormActions\ProductResource;
 use Docs\Forms\NormalizeSku;
 use Docs\Forms\UseCustomerCountry;
@@ -64,6 +65,9 @@ return [
         // #region forms/text-input/22
         TextInput::make($product->sku)->prefixAction(NormalizeSku::class),
         // #endregion forms/text-input/22
+    ]),
+    'forms/form-actions/input' => Form::make([
+        TextInput::make($product->sku)->prefixAction(ComposeSku::class),
     ]),
     'forms/field-basics/form-actions-3' => Form::make([
         // #region forms/field-basics/form-actions-3

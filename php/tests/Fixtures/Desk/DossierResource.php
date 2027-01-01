@@ -49,7 +49,7 @@ final class DossierResource extends Resource
     {
         return Form::make([
             TextInput::make($post->title)->required(),
-            TextInput::make($post->fee)->visibleFor('viewFee')->suffixAction(RoundFee::class)->hintAction(ClientAction::copy('Copy fee', $post->fee)),
+            TextInput::make($post->fee)->visibleFor('viewFee')->suffixAction(RoundFee::class)->suffixAction(QuoteFee::class)->hintAction(ClientAction::copy('Copy fee', $post->fee)),
             TextEntry::make($post->fee)->label('Fee, as paid')->money('USD'),
             TextEntry::make($post->status)->urlUsing(fn (Post $post): string => "/desk/stories/{$post->id}"),
         ]);

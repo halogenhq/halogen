@@ -14,6 +14,7 @@ pub mod usage {
 
     impl FormAction<Order> for UseCustomerCountry {
         type User = User;
+        type Input = ();
 
         fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
             definition
@@ -35,6 +36,7 @@ pub mod usage {
         async fn handle(
             state: &mut FormState<Order>,
             _user: &User,
+            _: (),
         ) -> laravel::Result<ActionResult> {
             let customer = match state.get(Order::customer_id) {
                 Some(id) => Customer::find(id).await?,
@@ -172,6 +174,76 @@ pub mod password {
             .requires_password_confirmation()
     }
     //#endregion forms/form-actions/password
+}
+
+pub mod input {
+    //#region forms/form-actions/input
+    use halogen::action::FormAction;
+    use halogen::form::{FormState, TextInput};
+    use halogen::{Action, ActionDefinition, ActionResult, Input};
+    use laravel::auth::Access;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Product, ProductPolicy, User};
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct ComposeSkuInput {
+        pub department: String,
+        pub number: i32,
+    }
+
+    /// Builds a product code from its department and its number.
+    #[derive(Action)]
+    pub struct ComposeSku;
+
+    impl FormAction<Product> for ComposeSku {
+        type User = User;
+        type Input = ComposeSkuInput;
+
+        fn definition(
+            definition: ActionDefinition<(), ComposeSkuInput>,
+        ) -> ActionDefinition<(), ComposeSkuInput> {
+            definition
+                .label("Compose")
+                .button()
+                .modal_heading("Compose the SKU")
+                .modal_submit_action_label("Fill in the SKU")
+                .schema((
+                    TextInput::new(ComposeSkuInput::department)
+                        .required()
+                        .max_length(3)
+                        .placeholder("AUD"),
+                    TextInput::new(ComposeSkuInput::number)
+                        .required()
+                        .min_value(1)
+                        .max_value(9999),
+                ))
+        }
+
+        async fn authorize(
+            user: &User,
+            _product: Option<&Product>,
+        ) -> laravel::Result<Access> {
+            Ok(ProductPolicy::create(user))
+        }
+
+        async fn handle(
+            state: &mut FormState<Product>,
+            _user: &User,
+            input: ComposeSkuInput,
+        ) -> laravel::Result<ActionResult> {
+            let department = input.department.to_uppercase();
+            state.set(Product::sku, format!("{department}-{:04}", input.number));
+            Ok(ActionResult::none())
+        }
+    }
+    //#endregion forms/form-actions/input
+
+    use halogen::form::Form;
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components([TextInput::new(Product::sku).prefix_action::<ComposeSku>()])
+    }
 }
 
 pub mod visibility {

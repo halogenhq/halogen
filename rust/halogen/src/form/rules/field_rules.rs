@@ -31,6 +31,8 @@ pub(crate) struct FieldRules {
     attribute: Option<Label>,
     max_length: Option<usize>,
     min_length: Option<usize>,
+    // The lengths count the text of a rich editor's content, which its markup makes longer.
+    markup: bool,
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
     number: bool,
@@ -298,6 +300,16 @@ impl FieldRules {
         self.replace(RuleKind::MinLength, Rule::min_length(min));
     }
 
+    /// Limits the text of content that holds markup with `rule`, which counts it.
+    pub(crate) fn content_length(&mut self, kind: RuleKind, limit: usize, rule: Rule) {
+        self.markup = true;
+        match kind {
+            RuleKind::MinLength => self.min_length = Some(limit),
+            _ => self.max_length = Some(limit),
+        }
+        self.replace(kind, rule);
+    }
+
     pub(crate) fn regex(&mut self, pattern: &str) {
         match Rule::regex(pattern) {
             Ok(rule) => self.add_with_pattern(RuleKind::Regex, rule, pattern),
@@ -413,6 +425,14 @@ impl FieldRules {
 
     /// What the value is, where it is a code or an amount in minor units, for a program that fills it in.
     pub(crate) fn value_description(&self) -> Option<Cow<'static, str>> {
+        if self.markup {
+            let limits = match (self.min_length, self.max_length) {
+                (Some(min), Some(max)) => format!("Between {min} and {max}"),
+                (Some(min), None) => format!("At least {min}"),
+                (None, max) => format!("At most {}", max?),
+            };
+            return Some(format!("{limits} characters of text, without the markup.").into());
+        }
         match (&self.choices, self.minor_currency()) {
             (Some((Choices::Codes(codes), _)), _) => Some(codes.description().into()),
             (_, Some(currency)) => {
@@ -504,10 +524,10 @@ impl FieldRules {
             }
             None => base,
         };
-        if let Some(max) = self.max_length {
+        if let Some(max) = self.max_length.filter(|_| !self.markup) {
             schema.insert("maxLength".into(), max.into());
         }
-        if let Some(min) = self.min_length {
+        if let Some(min) = self.min_length.filter(|_| !self.markup) {
             schema.insert("minLength".into(), min.into());
         }
         let patterns: Vec<&String> = self.patterns.iter().chain(&self.json_patterns).collect();

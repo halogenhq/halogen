@@ -290,6 +290,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | Rich content rendered outside the panel | Preview sends the post as the website will show it to whoever was interviewed, for a day. | [RichEditor](../../docs/forms/rich-editor.md) |
 | A short editor over JSON, with a link protocol | A meetup's public blurb links the chapter's calendar feed. | [RichEditor](../../docs/forms/rich-editor.md) |
 | Merge tags that a mail fills for each reader | The newsletter's subject and its note greet each reader by their first name. Issues `subject` and `intro`. | [TextInput](../../docs/forms/text-input.md), [RichEditor](../../docs/forms/rich-editor.md) |
+| A length limit of rich text, with its count | The editor's note holds 400 characters, so that the stories start on the first screen. Issue `intro`. Case `writes/rich-text-length`. | [RichEditor](../../docs/forms/rich-editor.md#limiting-the-length) |
 | A Markdown editor with attachments | Readers comment in Markdown, with the screenshots of what they ran into. Comment `body`. `markdown-editor.spec.ts`. | [MarkdownEditor](../../docs/forms/rich-editor.md) |
 | A color with swatches | A section's accent comes from the theme's palette. | [ColorPicker](../../docs/forms/color-picker.md) |
 | An icon by its drawing | The website's section menu shows each section's icon, which leads its row in the list. | [IconPicker](../../docs/forms/icon-picker.md) |
@@ -624,6 +625,7 @@ The Rust and Go Forges declare these indexes in `database/migrations`, and the P
 |---|---|---|
 | A button that sets the form's own fields | An author or an editor turns Published on and dates it in one click. `form-actions.spec.ts`. | [Form actions](../../docs/forms/fields.md) |
 | A button beside a page's field, throttled | An editor makes sure that the mail goes out from an address before saving it. | [Form actions](../../docs/forms/fields.md) |
+| A button that asks for input | An editor pastes the running order that an organiser mailed, and each line becomes a slot of the agenda to check before the save. Case `actions/paste-agenda`, `paste-agenda.spec.ts`. | [Ask for input](../../docs/forms/form-actions.md#asking-for-input) |
 | A token made again, and copied | An admin hands one to a writer who is joining. The form shows it once. Staff → Security. | [Form actions](../../docs/forms/fields.md) |
 | Client actions without a request | "Generate from name" gives a renamed section its slug again. | [Form actions](../../docs/forms/fields.md) |
 
