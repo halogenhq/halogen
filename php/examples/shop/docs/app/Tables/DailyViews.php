@@ -18,7 +18,6 @@ final class DailyViews
      */
     public static function of(Collection $products): array
     {
-        /** @var array<int, list<int>> */
         return Http::post('https://api.analytics.example/daily-views', ['products' => $products->modelKeys()])->throw()->json();
     }
 }

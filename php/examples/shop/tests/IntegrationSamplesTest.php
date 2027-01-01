@@ -222,7 +222,6 @@ it('draws the section of the profile', function () {
 /** @return array<array-key, mixed> */
 function formSceneOf(string $id): array
 {
-    /** @var array{form: array<array-key, mixed>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
 
     return $scene['form'];

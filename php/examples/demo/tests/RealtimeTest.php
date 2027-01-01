@@ -29,7 +29,6 @@ function followed(string $path, string $prop): array
 {
     config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => ['driver' => 'reverb', 'key' => 'forge-key', 'secret' => 'forge-secret', 'app_id' => 'forge', 'options' => ['host' => 'ws.theforge.test', 'port' => 443]]]);
     preg_match('/<script data-page="app" type="application\/json">(.*?)<\/script>/s', (string) get($path)->assertOk()->getContent(), $found);
-    /** @var list<array{channel: array{name: string}, events: list<string>}> $listeners */
     $listeners = data_get(json_decode($found[1] ?? '', true), ['liveProps', $prop, 'listeners'], []);
 
     return array_column(array_map(fn (array $listener): array => [$listener['channel']['name'], $listener['events']], $listeners), 1, 0);

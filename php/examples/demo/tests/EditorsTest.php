@@ -148,7 +148,6 @@ it('previews a post to whoever holds its link, for a day', function () {
     $post = Post::query()->whereBelongsTo(Publication::query()->where('slug', 'forge')->firstOrFail())->oldest('id')->firstOrFail();
     $post->forceFill(['title' => 'Draft & notes', 'content' => '<p>As you said.</p><script>steal()</script>'])->saveQuietly();
     $url = get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('actionStates.preview.url');
-    assert(is_string($url));
     Auth::logout();
 
     get($url)->assertOk()->assertSee('<h1>Draft &amp; notes</h1>', escape: false)->assertSee('<p>As you said.</p>', escape: false)->assertDontSee('steal()');

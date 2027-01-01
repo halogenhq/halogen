@@ -138,7 +138,6 @@ it('reports a lockout without the login', function () {
 
 it('reads the address of the visitor behind the load balancer, and answers its own hosts', function () {
     $shop = app();
-    /** @var Application $deployed */
     $deployed = require dirname(__DIR__).'/docs/bootstrap/app.php';
     Application::setInstance($shop);
     Facade::setFacadeApplication($shop);
