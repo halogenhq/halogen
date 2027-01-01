@@ -327,7 +327,7 @@ final readonly class ProgramActions
         if ($own?->isPasswordConfirmed || array_any($action->fields, RecordForm::isCurrentPassword(...))) {
             throw new HttpException(423, 'This action asks for the user\'s password, which only the panel\'s pages take: run it there.');
         }
-        if ($own?->isDownload) {
+        if ($own?->isDownload && ! $own->isQueued) {
             throw new HttpException(406, 'This action answers with a file, which only the panel\'s pages download: run it there.');
         }
         if (array_any(iterator_to_array(FormTree::declared($fields), false), fn (Field $field): bool => ProgramRecords::isFile($field) && $field->requiresOn(Operation::Create))) {

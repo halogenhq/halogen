@@ -295,9 +295,11 @@ final readonly class ProgramFiles
             $storage = self::storage($entry);
             if ($storage !== null) {
                 $names = $entry instanceof FileEntry ? $entry->names : null;
-                $visit($storage, $this->held($of, $entry), $path.$name, $place.$name, $shown !== null && $shown !== [], fn (array $paths): array => $of instanceof Model
-                    ? $this->files->names($names, $paths, $of)
-                    : FileSaves::namesOf($of[$names?->name()] ?? null, $paths));
+                $visit($storage, $this->held($of, $entry), $path.$name, $place.$name, $shown !== null && $shown !== [], fn (array $paths): array => match (true) {
+                    $of instanceof Model && $entry instanceof FileEntry && $entry->column instanceof Computed => array_filter(array_column($entry->loadedOf($of), 'name', 'path'), is_string(...)),
+                    $of instanceof Model => $this->files->names($names, $paths, $of),
+                    default => FileSaves::namesOf($of[$names?->name()] ?? null, $paths),
+                });
             } elseif ($entry instanceof RepeatableEntry && is_array($shown)) {
                 foreach ($this->itemsOf($of, $entry) as $index => $item) {
                     if (($shown[$index] ?? null) instanceof EntryStates) {
@@ -404,6 +406,7 @@ final readonly class ProgramFiles
     private function held(Model|array $of, Entry $entry): mixed
     {
         return match (true) {
+            $entry instanceof FileEntry && $entry->column instanceof Computed => $of instanceof Model ? array_column($entry->loadedOf($of), 'path') : null,
             $entry->column instanceof Computed => $of instanceof Model ? ($entry->column->state)($of) : null,
             ! $entry->column instanceof Column => null,
             $of instanceof Model => $this->values->attributes($of, [$entry->column->name()])[$entry->column->name()] ?? null,

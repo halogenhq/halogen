@@ -15,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Tests\TestCase;
@@ -78,6 +79,26 @@ it('puts the fees of the selected writers in one file', function () {
     $url = (string) post('/admin/forge/staff/bulk-actions/download-fee-statements', ['keys' => [(string) $writer->id, (string) $author->id]], ['X-Inertia' => 'true'])->assertStatus(409)->headers->get('X-Inertia-Location');
     expect(get($url)->assertOk()->assertDownload('Fee statements.csv')->streamedContent())
         ->toBe("Writer,Title,\"Published at\",\"Fee (VND)\"\n\"{$author->name}\",\"Laravel in Hue\",2026-10-01T02:00:00Z,900000\n\"{$writer->name}\",\"Rust, \"\"in\"\" the kernel\",2026-10-01T02:00:00Z,1500000\n");
+});
+
+it('hands the statements of the whole staff over under the bell', function () {
+    Storage::fake('local');
+    $admin = actAs(Role::Admin);
+    postJson('/admin/forge/staff/actions/download-all-fee-statements')->assertRedirect();
+    $message = $admin->notifications()->latest('id')->firstOrFail()->data;
+    expect(data_get($message, 'status'))->toBe('success')->and(data_get($message, 'actions.0.label'))->toBe('Download');
+    $open = data_get($message, 'actions.0.runUrl');
+    assert(is_string($open));
+
+    post($open)->assertRedirect();
+    $download = session('inertia.flash_data.file.downloadUrl');
+    assert(is_string($download));
+    $statements = get($download)->assertOk()->assertDownload('Fee statements.csv')->streamedContent();
+    expect(substr_count($statements, "\n"))->toBe(Post::query()->whereNotNull('fee')->count() + 1);
+
+    actAs(Role::Editor);
+    postJson('/admin/forge/staff/actions/download-all-fee-statements')->assertForbidden();
+    post($open)->assertNotFound();
 });
 
 it("rebuilds a title's search index on the search worker, and nobody else's", function () {

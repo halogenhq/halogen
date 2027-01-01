@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\ChangeRole;
+use App\Admin\Actions\DownloadAllFeeStatements;
 use App\Admin\Actions\DownloadFeeStatement;
 use App\Admin\Actions\DownloadFeeStatements;
 use App\Admin\Actions\RegenerateApiToken;
@@ -234,6 +235,11 @@ final class StaffResource extends Resource
     }
 
     /** What a colleague changed, as the editor-in-chief reads it before their review. */
+    public function indexHeaderActions(): array
+    {
+        return [DownloadAllFeeStatements::class];
+    }
+
     public function viewHeaderActions(Columns $user): array
     {
         return [

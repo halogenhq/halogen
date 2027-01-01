@@ -43,6 +43,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification as Notifications;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -193,6 +194,11 @@ final readonly class ActionQueue
                 $gathered = $this->gathered($run, $isCancelled);
                 $this->app->make(ProgramRuns::class)->finish($run, $gathered, $isCancelled);
                 $outcome = $this->outcome($run, $gathered, $isCancelled);
+                $file = self::file($run);
+                if ($file !== null) {
+                    $actions = $outcome['actions'] ?? [];
+                    $outcome['actions'] = [...(is_array($actions) ? $actions : []), $file];
+                }
                 Notifications::sendNow($user, new StoredNotification($outcome));
                 $this->app->make(UserRuns::class)->end($run->origin, $run->id, $outcome);
                 if ($started !== null) {
@@ -247,7 +253,24 @@ final readonly class ActionQueue
         $values = $this->app->make(ActionForm::class)->withoutPassword($resource, $action, $input);
         $outcome = BulkOutcome::of($action);
         $result = $this->app->make(ActionRunner::class)->onSelection($resource, $action, $keys, $values, $versions, chunk: new QueuedChunk($run->id, $outcome, $kept));
-        $kept->finish($outcome, $result instanceof ActionResult ? $result->notification?->toArray() : null);
+        $result = $result instanceof ActionResult ? $result : null;
+        $kept->finish($outcome, $result?->notification?->toArray(), $this->fileOf($run, $action, $result));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function fileOf(ActionRun $run, BoundAction $action, ?ActionResult $result): ?array
+    {
+        if ($result?->download === null) {
+            return null;
+        }
+        if (! ($action->own()->isDownload ?? false)) {
+            throw new LogicException("[{$action->name}] answered with a download: call downloads() in its definition.");
+        }
+        $files = $this->app->make(ActionFiles::class);
+        $offer = $files->offer($files->keep($run->origin, $action, $result->download));
+
+        /** @var array<string, mixed>|null */
+        return $offer === null ? null : json_decode(json_encode($offer->toSchema(), JSON_THROW_ON_ERROR), true);
     }
 
     /**
@@ -267,7 +290,8 @@ final readonly class ActionQueue
             if ($key === null) {
                 $action = $actions->onResource($resource, $run->action);
                 $this->app->make(ResourceAccess::class)->authorizeAction($resource, $action, null);
-                $kept->finish($outcome, $runner->onResource($resource, $action, $form->withoutPassword($resource, $action, $input))?->notification?->toArray());
+                $result = $runner->onResource($resource, $action, $form->withoutPassword($resource, $action, $input));
+                $kept->finish($outcome, $result?->notification?->toArray(), $this->fileOf($run, $action, $result));
 
                 return;
             }
@@ -276,8 +300,9 @@ final readonly class ActionQueue
             // What a refused input says of the record is for whoever may run the action.
             $this->app->make(ResourceAccess::class)->authorizeAction($resource, $action, $record);
             $result = $runner->onRecord($resource, $action, $record, $form->withoutPassword($resource, $action, $input), $versions[$key] ?? null);
+            $file = $this->fileOf($run, $action, $result);
             $outcome->succeed($key, null);
-            $kept->finish($outcome, $result?->notification?->toArray());
+            $kept->finish($outcome, $result?->notification?->toArray(), $file);
         } catch (Throwable $failure) {
             $reason = $failure instanceof ModelNotFoundException ? Catalog::current()->message('resources.missing') : ActionRunner::reason($failure);
 
@@ -319,6 +344,19 @@ final readonly class ActionQueue
         }
 
         return $gathered->toast()->toArray();
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function file(ActionRun $run): ?array
+    {
+        for ($chunk = 0; $chunk < $run->chunks(); $chunk++) {
+            $file = ChunkOutcome::of($run, $chunk)->read()['file'] ?? null;
+            if ($file !== null) {
+                return $file;
+            }
+        }
+
+        return null;
     }
 
     private static function notRun(bool $isCancelled): string

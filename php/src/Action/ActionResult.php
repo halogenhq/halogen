@@ -50,7 +50,7 @@ final class ActionResult
         return new self;
     }
 
-    /** A file, such as `response()->streamDownload(...)`, from an action whose definition `downloads()`. */
+    /** A file, such as `response()->streamDownload(...)`, from an action whose definition has `downloads()` or `openable()`. */
     public static function download(Response $response): self
     {
         return new self(download: $response);
