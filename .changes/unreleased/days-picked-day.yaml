@@ -1,0 +1,3 @@
+kind: Fixed
+body: "**Laravel Go:** A date picker without a time saves the day that the user picks in a column that holds a moment, as midnight UTC."
+time: 2027-01-01T07:04:00+07:00

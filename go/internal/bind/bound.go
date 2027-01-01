@@ -347,6 +347,9 @@ type Input struct {
 	// Distinct is whether no two items of the list that holds the field may
 	// hold the same value.
 	Distinct bool
+	// Day is whether the field shows the day alone of the moment that its
+	// column holds.
+	Day bool
 	// Content is an editor's format, and a rich editor's rules, blocks and
 	// mentions.
 	Content *Content

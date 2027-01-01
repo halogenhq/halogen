@@ -27,6 +27,7 @@
 mod cell;
 mod column;
 pub(crate) mod csv;
+mod sensitive;
 pub(crate) mod workflow;
 #[cfg(feature = "xlsx")]
 mod xlsx;
@@ -897,7 +898,7 @@ impl QueuedImport {
                         return Err(error);
                     }
                     failures.push(Failure {
-                        error: reason(&panel, &error),
+                        error: row_reason(&panel, importer, &row, &error),
                         row: row.cells.to_vec(),
                     });
                     laravel::report(error);
@@ -1253,8 +1254,17 @@ fn is_transient(error: &laravel::Error) -> bool {
     from_database || laravel::db::is_lost_connection(error) || error.is::<RecordNotLocked>()
 }
 
+pub(crate) fn row_reason<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    importer: &Importer,
+    row: &Row<'_>,
+    error: &laravel::Error,
+) -> String {
+    sensitive::conceal(reason(panel, error), importer, row)
+}
+
 // A server error may hold what the user mustn't see, so it says only that the row failed.
-pub(crate) fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) -> String {
+fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) -> String {
     if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
         let messages: Map<String, Value> = match serde_json::to_value(invalid) {
             Ok(Value::Object(messages)) => messages,
@@ -1284,7 +1294,7 @@ mod tests {
 
     use super::*;
     use crate::dialog_options::fixtures::{LOUD, Loudness, chosen};
-    use crate::form::{Form, Select, TagsInput, TextInput, Toggle};
+    use crate::form::{DateTimePicker, Form, Select, TagsInput, TextInput, Toggle};
     use crate::model_column::fixtures::{Post, Tag};
     use crate::testing::FixtureUser;
 
@@ -1554,6 +1564,57 @@ mod tests {
         let repeated = |title| action.importer().repeated_columns(&headers, &mapping(title), "Error");
         assert_eq!(repeated(0), [0, 1]);
         assert_eq!(repeated(3), [0, 1, 3], "the import reads the column");
+    }
+
+    #[test]
+    fn the_reason_of_a_failed_row_leaves_out_what_a_sensitive_column_holds() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            TextInput::new(Post::VIEWS).money("USD").minor_units(),
+            DateTimePicker::new(Post::PUBLISHED_AT),
+        ));
+        let reads = Cells::of(form.to_schema());
+        let headers = ["Title", "Reads", "Published", "Tags"].map(str::to_owned);
+        let mapping =
+            [("title", 0), ("views", 1), ("published_at", 2), ("tags", 3)].map(|(name, at)| (name.to_owned(), at));
+        let cells = ["Ann", " 12.50", "2026-12-07 16:05Z", "go, rust, \"c, d\""].map(str::to_owned);
+        let row = Row {
+            headers: &headers,
+            mapping: &mapping,
+            cells: &cells,
+            reads: &reads,
+            options: None,
+        };
+        let concealed = |is_sensitive: bool, reason: &str| {
+            let hide = |column: ImportColumn<Post>| if is_sensitive { column.sensitive() } else { column };
+            let action = ImportAction::<Post>::new().columns([
+                ImportColumn::new(Post::TITLE),
+                hide(ImportColumn::new(Post::VIEWS)),
+                hide(ImportColumn::new(Post::PUBLISHED_AT)),
+                hide(ImportColumn::new(Post::TAGS)),
+            ]);
+            sensitive::conceal(reason.to_owned(), action.importer(), &row)
+        };
+        for (reason, expected) in [
+            (
+                "\"12.50\" in the Reads column isn't an amount",
+                "\"•••\" in the Reads column isn't an amount",
+            ),
+            ("It must be more than 12.50 USD.", "It must be more than •••."),
+            (
+                "It must be more than 1250, or 12.5.",
+                "It must be more than •••, or •••.",
+            ),
+            ("c, d is taken.", "••• is taken."),
+            ("2026-12-07 can't be picked.", "••• can't be picked."),
+            (
+                "rust is taken, and Ann keeps 112.50 rusty tags.",
+                "••• is taken, and Ann keeps 112.50 rusty tags.",
+            ),
+        ] {
+            assert_eq!(concealed(true, reason), expected);
+            assert_eq!(concealed(false, reason), reason);
+        }
     }
 
     #[test]

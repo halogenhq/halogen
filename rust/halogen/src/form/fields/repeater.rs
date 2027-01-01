@@ -1,6 +1,7 @@
 // One file, since each part walks the same items.
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::marker::PhantomData;
@@ -11,6 +12,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use schemars::Schema;
 use serde_json::{Map, Value, json};
 
+use super::date_range_picker::Moment;
 use super::repeater_relationship::{HasMany, Relation, entries, entries_mut};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, Input};
@@ -1066,7 +1068,7 @@ impl Items {
     fn check_distinct(&self, list: &str, items: &[Value], errors: &mut InvalidInput, wording: &crate::form::Wording) {
         for kind in self.kinds() {
             for field in kind.form.fields().filter(|field| field.is_distinct()) {
-                let mut seen: Vec<&Value> = Vec::new();
+                let mut seen: Vec<Cow<'_, Value>> = Vec::new();
                 for (index, item) in items.iter().enumerate() {
                     let Some((of, values)) = self.kind_of(item) else {
                         continue;
@@ -1074,11 +1076,18 @@ impl Items {
                     if of.block != kind.block {
                         continue;
                     }
-                    let held: Vec<&Value> = match values.get(field.name()) {
-                        Some(Value::Array(values)) => values.iter().collect(),
+                    let held: Vec<Cow<'_, Value>> = match values.get(field.name()) {
+                        Some(Value::Array(values)) => values.iter().map(Cow::Borrowed).collect(),
                         Some(Value::Bool(false) | Value::Null) | None => Vec::new(),
                         Some(Value::String(text)) if text.trim().is_empty() => Vec::new(),
-                        Some(value) => vec![value],
+                        Some(value) if field.field_rules().is_day() => {
+                            let day = value
+                                .as_str()
+                                .and_then(Moment::of)
+                                .map(|at| at.compared(true).to_string());
+                            vec![day.map_or(Cow::Borrowed(value), |day| Cow::Owned(day.into()))]
+                        }
+                        Some(value) => vec![Cow::Borrowed(value)],
                     };
                     if held.iter().any(|value| seen.contains(value)) {
                         let attribute = field.field_rules().attribute(&field.label());
@@ -1525,6 +1534,7 @@ fn collect_item_fields<'a>(
 
 #[cfg(test)]
 mod tests {
+    use laravel::time::Timestamp;
     use serde::{Deserialize, Serialize};
     use serde_json::json;
 
@@ -1532,8 +1542,8 @@ mod tests {
     use crate::action::InputField;
     use crate::entries::TextEntry;
     use crate::form::{
-        Callout, FileUpload, FormComponentSpec, FormState, Section, Select, Step, TextInput, Toggle, Wizard, field,
-        outer_field,
+        Callout, DatePicker, FileUpload, FormComponentSpec, FormState, Section, Select, Step, TextInput, Toggle,
+        Wizard, field, outer_field,
     };
     use crate::model_column::fixtures::{Comment, Post};
     use crate::ready::ready;
@@ -1557,6 +1567,7 @@ mod tests {
         const EMAIL: InputField<Self, Option<String>> = InputField::new("email");
         const LEAD: InputField<Self, bool> = InputField::new("lead");
         const PHOTO: InputField<Self, Option<String>> = InputField::new("photo");
+        const JOINED_AT: InputField<Self, Option<Timestamp>> = InputField::new("joined_at");
     }
 
     impl Input for Member {}
@@ -1918,6 +1929,22 @@ mod tests {
                 ),
             ],
             "blank names and `false` repeat freely, and the role isn't distinct"
+        );
+    }
+
+    #[test]
+    fn a_distinct_picker_without_a_time_compares_its_days() {
+        let form =
+            Form::<Post>::new()
+                .components((Repeater::new(Members)
+                    .schema(|item| item.components((DatePicker::new(Member::JOINED_AT).distinct(),))),));
+        let members = json!({ "members": [{ "joined_at": "2026-12-06T10:00:00Z" }, { "joined_at": "2026-12-06" }] });
+        assert_eq!(
+            errors(validate(&form, members)),
+            [(
+                "members.1.joined_at".to_owned(),
+                vec!["The joined at field has a duplicate value.".to_owned()]
+            )]
         );
     }
 
