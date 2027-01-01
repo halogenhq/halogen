@@ -23,7 +23,9 @@ const rows = computed(() =>
     <Card data-halogen-card="" class="py-0">
         <ItemGroup class="gap-0 divide-y">
             <div v-for="{ record, opened } in rows" :key="record.url" role="listitem">
-                <Item class="flex-nowrap rounded-none border-0 px-4 focus-visible:ring-inset pointer-coarse:min-h-11">
+                <Item
+                    class="flex-nowrap rounded-none border-0 px-4 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11"
+                >
                     <template #render="{ props, children }">
                         <PanelLink v-bind="props" :href="record.url"><component :is="children" /></PanelLink>
                     </template>

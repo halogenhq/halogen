@@ -149,6 +149,16 @@
 }
 
 /*
+ * An invalid control keeps its red boundary in focus, where the registry's faint red ring is the one it has without the
+ * focus, so its ring takes the focus's colour in full. A one-time code's slot marks the focus by `data-active`.
+ */
+[aria-invalid='true']:is(:focus-visible, [data-active='true']),
+[data-slot='input-group']:has([data-slot][aria-invalid='true']:focus-visible),
+[data-slot='combobox-chips']:has([aria-invalid='true']:focus-visible) {
+    --tw-ring-color: var(--ring);
+}
+
+/*
  * A field that the user reads but never writes lies on the muted surface, over the registry's two fills, one of each
  * theme. A panel's form alone knows such a field from a read-only value elsewhere, such as a token to copy.
  */
