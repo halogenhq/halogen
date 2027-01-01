@@ -9,12 +9,12 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// Limits are what a file that an import reads holds at most: its rows,
-// a row's cells and a cell's bytes, and the bytes that a workbook's files
-// unpack to.
+// Limits are what a file that an import reads holds at most: its rows and a
+// row's cells, and the bytes that a workbook's files unpack to, which its
+// cells' text keeps to as well.
 type Limits struct {
-	Rows, Columns, CellBytes int
-	Unpacked                 int64
+	Rows, Columns int
+	Unpacked      int64
 }
 
 // WorkbookReader reads the first sheet of an Excel workbook into its rows of

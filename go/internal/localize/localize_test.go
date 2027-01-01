@@ -18,16 +18,19 @@ func TestPlaceholdersAreReplacedInOnePass(t *testing.T) {
 
 func TestATagIsALanguageAndItsSubtags(t *testing.T) {
 	for _, tag := range []string{"vi", "vi-VN", "en-GB", "pt-BR", "zh-Hant-TW", "de-CH-1996", "fil", "es-419", "th-TH-u-nu-thai", "VI"} {
-		if err := localize.CheckTag(tag); err != nil {
-			t.Error(err)
+		if got, err := localize.Tag(tag); err != nil || got != tag {
+			t.Errorf("%s is %q, %v", tag, got, err)
 		}
 	}
-	for _, tag := range []string{"", "v", "vi_VN", "vi-", "-VN", "vi-VN-toolongsubtag", "v1", "vi VN", "en-a", "en-abc", "en-US-US", "en-u", "en-x", "x-private"} {
-		if err := localize.CheckTag(tag); err == nil {
+	for _, tag := range []string{"", "v", "vi-", "vi_", "-VN", "vi-VN-toolongsubtag", "v1", "vi VN", "en-a", "en-abc", "en-US-US", "en-u", "en-x", "x-private"} {
+		if _, err := localize.Tag(tag); err == nil {
 			t.Errorf("%q is a tag", tag)
 		}
 	}
-	if err := localize.CheckTag("vi_VN"); err == nil || err.Error() != `"vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"` {
+	if got, err := localize.Tag("zh_Hant_TW"); err != nil || got != "zh-Hant-TW" {
+		t.Errorf("zh_Hant_TW is %q, %v", got, err)
+	}
+	if _, err := localize.Tag("en_US_US"); err == nil || err.Error() != `"en_US_US" isn't a BCP 47 language tag, such as "vi" or "vi-VN"` {
 		t.Errorf("the error is %v", err)
 	}
 }

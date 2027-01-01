@@ -53,7 +53,7 @@ final class PhoneInput extends Field
     /** The countries whose numbers the input takes. */
     public function only(string $country, string ...$others): self
     {
-        $this->only = array_values([$country, ...$others]);
+        $this->only = array_values(array_unique([$country, ...$others]));
 
         return $this;
     }
@@ -127,7 +127,6 @@ final class PhoneInput extends Field
         return [
             ...array_map(fn (string $code): string => "names [{$code}], which isn't the ISO 3166-1 code of a country with phone numbers.", $unknown),
             ...array_keys(array_filter([
-                'offers a country twice.' => array_unique($this->only) !== $this->only,
                 "defaults to [{$this->defaultCountry}], which `only()` leaves out." => $this->defaultCountry !== null && $this->only !== [] && ! in_array($this->defaultCountry, $this->only, true),
             ])),
         ];

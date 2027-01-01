@@ -27,8 +27,6 @@ final class OptionSettings
     /** @var list<Column<Model, mixed>|RelatedColumn<*, mixed>> */
     public array $searched = [];
 
-    public int $limit = 50;
-
     public bool $ignoresRecord = false;
 
     public bool $createsOption = false;
@@ -44,6 +42,8 @@ final class OptionSettings
 
     /** @var array<string, true> The setters that the host called, which need related records. */
     public array $called = [];
+
+    public function __construct(public int $limit = 50) {}
 
     /** @return list<self> Those of each model that the field chooses records of. */
     public static function of(object $field): array

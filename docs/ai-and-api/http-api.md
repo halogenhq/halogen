@@ -95,7 +95,7 @@ These methods belong to the API itself:
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/http-api/settings]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. To change these numbers, use :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`]. One network may send 600 requests per minute, and you can't change that limit.
+By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. To change these numbers, use :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`]. One network may send 600 requests per minute. If you let a user send more than that, one network may send as many as the user.
 
 The :rust[`search`]:go[`Search`]:php[`search`] method opens the panel's [global search](../resources/global-search.md) at `/admin/api/search?search=anna`. It is off by default, and allows 60 searches per minute for each user. It leaves out resources that hide fields from the API:php[ or that have a `representation`].
 

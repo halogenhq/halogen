@@ -22,7 +22,7 @@ func (s sheet) ReadWorkbook(_ []byte, limits bind.ImportLimits) ([][]string, err
 
 func TestAWorkbookIsReadByThePanelsReaderPastItsHeaderOffsetWithinTheImportsBytes(t *testing.T) {
 	data := append(slices.Clone(workbookSignature), "the rest of the archive"...)
-	limits := bind.ImportLimits{Rows: 10, Columns: 5, CellBytes: 64, Unpacked: 1 << 20}
+	limits := bind.ImportLimits{Rows: 10, Columns: 5, Unpacked: 1 << 20}
 	var asked bind.ImportLimits
 	reader := sheet{rows: [][]string{{"Meetup sign-ups"}, {"Email"}, {"mai@example.com"}}, asked: &asked}
 

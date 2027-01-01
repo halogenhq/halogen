@@ -80,6 +80,8 @@ func TestAPanelServesMCPOnlyWithACredentialAndOAuthOnlyWithAServer(t *testing.T)
 	}{
 		"no credential": {halogen.NewPanel("admin", everyone).MCP(mcp.New()), "its MCP server accepts no credential: keep personal access tokens with AccessTokens("},
 		"no server":     {halogen.NewPanel("admin", everyone).OAuth(ai.NewOAuthServer("halogen_oauth")), "its OAuth server issues tokens for an MCP server or an HTTP API, which the panel has neither of: add MCP(mcp.New()) or API(api.New()), or drop OAuth"},
+		"no calls":      {scripted().API(api.New().RateLimit(0)), "its API takes 0 calls a minute from a user: let it take 1 or more"},
+		"no writes":     {scripted().MCP(mcp.New().WriteRateLimit(0)), "its MCP server takes 0 writes a minute from a user: let it take 1 or more"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if message := boot(t, test.panel.Renderer(halogentest.NewFixtureRenderer())); !strings.Contains(message, "halogen: the admin panel: "+test.want) {

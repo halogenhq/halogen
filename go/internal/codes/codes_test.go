@@ -32,8 +32,6 @@ func TestASelectNamesTheStandardsCodes(t *testing.T) {
 		"no time zone":           {Options{Kind: schema.CodeKindTimeZone, Only: []string{"Hanoi"}}, `offers "Hanoi", which isn't a time zone of the IANA database`},
 		"a preferred code":       {Options{Kind: schema.CodeKindCurrency, Preferred: []string{"VND"}}, ""},
 		"another preferred one":  {Options{Kind: schema.CodeKindCountry, Only: []string{"VN"}, Preferred: []string{"SG"}}, `prefers "SG", which it doesn't offer`},
-		"a code twice":           {Options{Kind: schema.CodeKindCountry, Only: []string{"VN", "VN"}}, `offers "VN" twice`},
-		"a preferred code twice": {Options{Kind: schema.CodeKindCountry, Preferred: []string{"VN", "VN"}}, `prefers "VN" twice`},
 	} {
 		got := ""
 		if err := test.options.Check(); err != nil {

@@ -24,7 +24,7 @@ pub(crate) struct Localization<U> {
     pub(crate) translator: Arc<Translator>,
     pub(crate) timezone: Cow<'static, str>,
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
-    pub(crate) formatting_locale: Option<Cow<'static, str>>,
+    pub(crate) formatting_locale: Option<String>,
     pub(crate) formatting_locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) content_locales: Vec<ContentLocaleSpec>,
     pub(crate) translation_driver: Option<Arc<dyn TranslationDriver>>,
@@ -80,16 +80,20 @@ impl<U> Localization<U> {
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. Halogen ships `en` (the
-    /// default) and `vi`. Another language needs messages: in the application's `lang` files, where
-    /// `halogen:lang` writes them, or from [`translations`](Self::translations), or the panel fails to boot.
+    /// Shows the panel in `locale`, such as `vi` or `pt_BR`. Halogen ships `en` (the default) and `vi`. Another
+    /// language takes its messages from the application's `lang` files, where `halogen:lang` writes them, or from
+    /// [`translations`](Self::translations), and `halogen:doctor` reports one that has none.
     /// `<html lang dir>` follows the locale, and the `layout.direction` message sets the direction, `ltr` or
     /// `rtl`. The locale is the framework's too, so `lang::get!`, a mail and a job from the panel read in it.
     pub fn locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("locale");
-        let locale = locale.into();
-        Arc::make_mut(&mut self.localization.translator).declare(&locale);
-        self.localization.locale = locale;
+        match i18n::tag_of(&locale.into()) {
+            Ok(tag) => {
+                Arc::make_mut(&mut self.localization.translator).declare(&tag);
+                self.localization.locale = tag.into();
+            }
+            Err(problem) => self.checks.problem(format!("the panel's locale: {problem}")),
+        }
         self
     }
 
@@ -112,7 +116,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// Offers `locales` in the user menu, in this order, each named in its own language, as "Tiếng
-    /// Việt" and "English": BCP 47 tags such as `vi` and `en`, the panel's own
+    /// Việt" and "English": languages such as `vi` and `pt_BR`, the panel's own
     /// [`locale`](Self::locale) among them. A panel with one locale offers no choice.
     ///
     /// The user's choice keeps the page and its unsaved input. The browser keeps it, in a cookie of the
@@ -127,16 +131,17 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///     .locales(["vi", "en"])
     /// ```
     ///
-    /// The panel fails to boot when a locale isn't a language tag or has no messages, or when the
-    /// locales leave out the panel's own.
+    /// The panel fails to boot when a locale isn't a language tag, or when the locales leave out the
+    /// panel's own.
     pub fn locales<L: Into<String>>(mut self, locales: impl IntoIterator<Item = L>) -> Self {
-        let locales: Vec<String> = locales.into_iter().map(Into::into).collect();
-        for locale in &locales {
-            if let Some(problem) = i18n::tag_problem(locale) {
-                self.checks.problem(format!("the panel's locales: {problem}"));
+        let mut offered = Vec::new();
+        for locale in locales {
+            match i18n::tag_of(&locale.into()) {
+                Ok(tag) => offered.push(tag),
+                Err(problem) => self.checks.problem(format!("the panel's locales: {problem}")),
             }
         }
-        Arc::make_mut(&mut self.localization.translator).offer(locales);
+        Arc::make_mut(&mut self.localization.translator).offer(offered);
         self
     }
 
@@ -242,14 +247,13 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// the panel's [`timezone`](Self::timezone). A host's code reads the request's with
     /// [`halogen::i18n::formatting_locale()`](crate::i18n::formatting_locale).
     ///
-    /// The panel fails to boot when `locale` isn't a BCP 47 language tag, such as `vi_VN`.
+    /// The panel fails to boot when `locale` isn't a language tag.
     pub fn formatting_locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("formatting_locale");
-        let locale = locale.into();
-        if let Some(problem) = i18n::tag_problem(&locale) {
-            self.checks.problem(format!("the panel's formatting locale: {problem}"));
+        match i18n::tag_of(&locale.into()) {
+            Ok(tag) => self.localization.formatting_locale = Some(tag),
+            Err(problem) => self.checks.problem(format!("the panel's formatting locale: {problem}")),
         }
-        self.localization.formatting_locale = Some(locale);
         self
     }
 
@@ -270,8 +274,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds `locale`, a BCP 47 tag such as `vi`, to the content locales that a
-    /// [`translatable`](crate::form::TextInput::translatable) field keeps a value in, after those
+    /// Adds `locale`, such as `vi`, to the content locales that a
+    /// [`translatable`](crate::form::TextInput::translatable) field keeps a value in, `pt_BR`'s under `pt-BR`, after those
     /// that came before it, labelled for the switcher at the top of the form in the reader's
     /// language: an editor may write Vietnamese in
     /// an English panel. The first is the one whose value an expression reads, and the one that a
@@ -288,7 +292,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// when a form has a translatable field and the panel names no content locale.
     pub fn content_locale(mut self, locale: impl Into<String>, label: impl Into<Label>) -> Self {
         self.localization.content_locales.push(ContentLocaleSpec {
-            code: locale.into(),
+            code: locale.into().replace('_', "-"),
             label: label.into(),
         });
         self
@@ -378,12 +382,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
 pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
-    problems.extend(
-        panel
-            .localization
-            .translator
-            .locale_problems(&panel.localization.locale),
-    );
+    problems.extend(panel.localization.translator.offer_problem(&panel.localization.locale));
     let mut translated = Vec::new();
     for resource in &panel.resources {
         let (slug, model) = (resource.identity().slug(), resource.identity().model());

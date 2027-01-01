@@ -3,7 +3,7 @@
 //! A resource that has `fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber>`
 //! offers an Import button above its list. Its dialog maps the file's columns to the import's. The
 //! panel reads the file during the request, and refuses it at the first of its caps that it reaches,
-//! of bytes, rows, columns and a cell's bytes, before it reads the rest. It keeps the rows on its files
+//! of bytes, rows and columns, before it reads the rest. It keeps the rows on its files
 //! disk, or the import's [`file_disk`](ImportAction::file_disk), in a file for each
 //! [`chunk_size`](ImportAction::chunk_size) rows, and starts the import's workflow (see
 //! [`DurableImport`]): queue batches of a job for each chunk, then a notification that tells the user
@@ -80,9 +80,6 @@ pub const MAX_UNPACKED_RATIO: u64 = 10;
 /// The most columns a row of a file may hold.
 pub(crate) const MAX_COLUMNS: usize = 200;
 
-/// The most bytes a cell of a file may hold: 32 KiB.
-pub(crate) const MAX_CELL_BYTES: usize = 32 << 10;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refused {
     Unreadable,
@@ -92,21 +89,18 @@ pub(crate) enum Refused {
     Empty,
     TooManyRows,
     TooManyColumns,
-    CellTooLong(usize),
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Caps {
     pub(crate) rows: usize,
     pub(crate) columns: usize,
-    pub(crate) cell_bytes: usize,
 }
 
 impl Caps {
     pub(crate) const NONE: Self = Self {
         rows: usize::MAX,
         columns: usize::MAX,
-        cell_bytes: usize::MAX,
     };
 
     pub(crate) fn check_row(self, read: usize) -> Result<(), Refused> {
@@ -120,14 +114,6 @@ impl Caps {
     pub(crate) fn check_columns(self, count: usize) -> Result<(), Refused> {
         if count > self.columns {
             Err(Refused::TooManyColumns)
-        } else {
-            Ok(())
-        }
-    }
-
-    pub(crate) fn check_cell(self, cell: &str, read: usize) -> Result<(), Refused> {
-        if cell.len() > self.cell_bytes {
-            Err(Refused::CellTooLong(read + 1))
         } else {
             Ok(())
         }
@@ -585,7 +571,6 @@ impl Importer {
         let caps = Caps {
             rows: (self.header_offset + 1).saturating_add(usize::try_from(self.max_rows).unwrap_or(usize::MAX)),
             columns: MAX_COLUMNS,
-            cell_bytes: MAX_CELL_BYTES,
         };
         let rows = match bytes.starts_with(b"PK\x03\x04") {
             #[cfg(feature = "xlsx")]

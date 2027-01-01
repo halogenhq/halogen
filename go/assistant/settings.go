@@ -5,8 +5,6 @@ import (
 	"reflect"
 	"time"
 
-	"go.laravel.com/rate"
-
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/users"
 )
@@ -65,10 +63,10 @@ func (a *Assistant) Instructions(instructions string) *Assistant {
 	return a
 }
 
-// RateLimit sets how many messages a user sends, 10 a minute unless set. A
+// RateLimit sets how many messages a user sends a minute, 10 unless set. A
 // message over it is a 429 that says when to come back.
-func (a *Assistant) RateLimit(limit rate.Limit) *Assistant {
-	a.settings.RateLimit = limit
+func (a *Assistant) RateLimit(perMinute int) *Assistant {
+	a.settings.RateLimit = perMinute
 
 	return a
 }

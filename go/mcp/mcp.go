@@ -9,8 +9,6 @@ package mcp
 import (
 	"reflect"
 
-	"go.laravel.com/rate"
-
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/mcpserver"
 )
@@ -32,7 +30,7 @@ type mcpBinding = bind.MCPBinding
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New())
 func New() *MCP {
-	m := &MCP{settings: bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30), Serve: mcpserver.Serve}}
+	m := &MCP{settings: bind.MCP{RateLimit: 120, WriteRateLimit: 30, Serve: mcpserver.Serve}}
 	m.mcpBinding = m.bindMCP
 
 	return m
@@ -50,19 +48,19 @@ func (m *MCP) AllowedOrigins(origins ...string) *MCP {
 	return m
 }
 
-// RateLimit sets how many tools a user calls, across their tokens and
-// clients, 120 a minute unless set. A call over it is an error that says when
+// RateLimit sets how many tools a user calls a minute, across their tokens and
+// clients, 120 unless set. A call over it is an error that says when
 // to try again.
-func (m *MCP) RateLimit(limit rate.Limit) *MCP {
-	m.settings.RateLimit = limit
+func (m *MCP) RateLimit(perMinute int) *MCP {
+	m.settings.RateLimit = perMinute
 
 	return m
 }
 
 // WriteRateLimit sets how many of those calls may write a record or run an
 // action, 30 a minute unless set.
-func (m *MCP) WriteRateLimit(limit rate.Limit) *MCP {
-	m.settings.WriteRateLimit = limit
+func (m *MCP) WriteRateLimit(perMinute int) *MCP {
+	m.settings.WriteRateLimit = perMinute
 
 	return m
 }

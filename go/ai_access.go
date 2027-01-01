@@ -462,6 +462,19 @@ func (p *panel) uiProblems() []error {
 	return problems
 }
 
+// The framework has no limit under 1.
+func (p *panel) limitProblems(server string, calls, writes int) []error {
+	var problems []error
+	if calls < 1 {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel: %s takes %d calls a minute from a user: let it take 1 or more", p.id, server, calls))
+	}
+	if writes < 1 {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel: %s takes %d writes a minute from a user: let it take 1 or more", p.id, server, writes))
+	}
+
+	return problems
+}
+
 func (p *panel) aiProblems() []error {
 	var problems []error
 	problem := func(format string, values ...any) {
@@ -479,6 +492,7 @@ func (p *panel) aiProblems() []error {
 	}
 	problems = append(problems, p.modalProblems(p.owner("own actions", ""), p.ai.boundActions)...)
 	if p.ai.mcp != nil {
+		problems = append(problems, p.limitProblems("its MCP server", p.ai.mcp.RateLimit, p.ai.mcp.WriteRateLimit)...)
 		p.ai.mcp.Actions = slices.Clone(p.ai.mcp.Actions)
 		for _, unresolved := range p.openActionProblems("its MCP server opens", p.ai.mcp.Actions) {
 			problem("%w", unresolved)
@@ -493,6 +507,7 @@ func (p *panel) aiProblems() []error {
 	if p.ai.api == nil {
 		return problems
 	}
+	problems = append(problems, p.limitProblems("its API", p.ai.api.RateLimit, p.ai.api.WriteRateLimit)...)
 	if p.ai.tokens == nil && p.ai.oauth == nil {
 		problem(`its API accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}

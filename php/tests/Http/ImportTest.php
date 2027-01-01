@@ -36,7 +36,10 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Options;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\assertDatabaseCount;
@@ -246,9 +249,35 @@ it('refuses a file before it queues anything', function (string|array $file, str
     'a header alone' => ["Reference,Email\n", 'The file is empty. Choose another one.'],
     'too many rows' => ["Reference,Email\n".str_repeat("F,a@example.com\n", 7), 'The file has over 6 rows. Split it and import each part.'],
     'too many columns' => [str_repeat('a,', 201)."\nb", 'The file has over 200 columns. Remove some.'],
-    'a long cell' => ["Reference,Email\nF-1,".str_repeat('a', 33_000), 'A cell in row 2 is too long. Shorten it.'],
     'too many rows of a workbook' => [[['Reference', 'Email'], ...array_fill(0, 7, ['F', 'a@example.com'])], 'The file has over 6 rows. Split it and import each part.'],
 ]);
+
+it('takes a cell of any length', function () {
+    depot();
+    $note = str_repeat('é', 40_000);
+    import("Reference,Email,Note\nF-1,a@example.com,{$note}");
+
+    expect(Order::query()->sole()->note)->toBe($note);
+});
+
+it('counts the text of every cell as unpacked', function () {
+    depot();
+    OrderResource::$maxBytes = 20_000;
+    $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');
+    $writer = new Writer(new Options(SHOULD_USE_INLINE_STRINGS: false));
+    $writer->openToFile($path);
+    $writer->addRows([Row::fromValues(['Reference', 'Email']), Row::fromValues(['F-1', str_repeat('a', 30_000)])]);
+    $writer->close();
+    // Ten cells show the one shared string.
+    $archive = new ZipArchive;
+    $archive->open($path);
+    $cells = implode('', array_map(fn (string $column): string => "<c r=\"{$column}2\" t=\"s\"><v>3</v></c>", range('B', 'K')));
+    $archive->addFromString('xl/worksheets/sheet1.xml', (string) preg_replace('~<c r="B2".*?</c>~', $cells, (string) $archive->getFromName('xl/worksheets/sheet1.xml'), count: $shared));
+    $archive->close();
+    expect($shared)->toBe(1);
+
+    import((string) file_get_contents($path))->assertSessionHasErrors(['file' => 'The file is larger than 1 MB once opened. Split it.']);
+});
 
 it('counts what a workbook unpacks to', function () {
     depot();

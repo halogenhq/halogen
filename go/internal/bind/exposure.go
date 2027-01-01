@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/rate"
-
 	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/internal/names"
 )
@@ -240,9 +238,9 @@ type MCP struct {
 	// AllowedOrigins are the origins beside the panel's own that may reach the
 	// server, normalized.
 	AllowedOrigins []string
-	// RateLimit is how many calls a user makes across their credentials,
+	// RateLimit is how many calls a user makes a minute across their credentials,
 	// WriteRateLimit how many of them write.
-	RateLimit, WriteRateLimit rate.Limit
+	RateLimit, WriteRateLimit int
 	// Actions are the actions of the panel and of its pages that the server
 	// opens.
 	Actions []ActionRef
@@ -255,9 +253,9 @@ type MCP struct {
 
 // API is the settings of a panel's HTTP API.
 type API struct {
-	// RateLimit is how many calls a user makes across their tokens,
+	// RateLimit is how many calls a user makes a minute across their tokens,
 	// WriteRateLimit how many of them write.
-	RateLimit, WriteRateLimit rate.Limit
+	RateLimit, WriteRateLimit int
 	// Search serves the panel's global search.
 	Search bool
 	// Actions are the actions of the panel and of its pages that the API

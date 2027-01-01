@@ -134,6 +134,18 @@ func WeekStart(locale string) time.Weekday {
 	return time.Monday
 }
 
+// Unique returns codes in their order, each once.
+func Unique(codes []string) []string {
+	var unique []string
+	for _, code := range codes {
+		if !slices.Contains(unique, code) {
+			unique = append(unique, code)
+		}
+	}
+
+	return unique
+}
+
 // Options is the codes of a standard that a select offers: all of them, or
 // those that the host names.
 type Options struct {
@@ -171,11 +183,11 @@ func (o *Options) Accepted() []string {
 	return slices.Concat(o.Offered(), standard().TimeZoneLinks)
 }
 
-// Check fails when the select offers a code that its standard doesn't have or
-// one twice, or prefers one twice or one that it doesn't offer.
+// Check fails when the select offers a code that its standard doesn't have, or
+// prefers one that it doesn't offer.
 func (o *Options) Check() error {
 	accepted := (&Options{Kind: o.Kind}).Accepted()
-	for i, code := range o.Only {
+	for _, code := range o.Only {
 		known := slices.Contains(accepted, code)
 		if o.Kind == schema.CodeKindLanguage {
 			known = isLanguage(code)
@@ -183,16 +195,10 @@ func (o *Options) Check() error {
 		if !known {
 			return fmt.Errorf("offers %q, which isn't %s", code, o.standard())
 		}
-		if slices.Contains(o.Only[:i], code) {
-			return fmt.Errorf("offers %q twice", code)
-		}
 	}
-	for i, code := range o.Preferred {
+	for _, code := range o.Preferred {
 		if !slices.Contains(o.Offered(), code) {
 			return fmt.Errorf("prefers %q, which it doesn't offer", code)
-		}
-		if slices.Contains(o.Preferred[:i], code) {
-			return fmt.Errorf("prefers %q twice", code)
 		}
 	}
 

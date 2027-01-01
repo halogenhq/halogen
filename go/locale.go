@@ -56,9 +56,9 @@ type translation struct {
 	catalog []byte
 }
 
-// Locale shows the panel in locale, a BCP 47 tag such as vi or pt-BR. It is
-// en unless set. Halogen ships en and vi. Another language takes its messages
-// from the application's lang files, where halogen:lang writes them, or from
+// Locale shows the panel in locale, such as vi or pt_BR. It is en unless set.
+// Halogen ships en and vi. Another language takes its messages from the
+// application's lang files, where halogen:lang writes them, or from
 // Translations, and halogen:doctor reports one that has none.
 //
 // The request's language is the application's as well, so lang.Get, its mail
@@ -95,8 +95,8 @@ func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, erro
 }
 
 // Locales offers locales in the user menu, in this order, each named in its
-// own language, as "Tiếng Việt" and "English": BCP 47 tags such as vi and
-// en, the panel's own Locale among them. A panel with one locale offers no
+// own language, as "Tiếng Việt" and "English": languages such as vi and
+// pt_BR, the panel's own Locale among them. A panel with one locale offers no
 // choice.
 //
 // The user's choice keeps the page and its unsaved input. The browser keeps
@@ -224,7 +224,7 @@ func (p *Panel[U]) PreferredLocaleFunc(locale func(ctx context.Context, user *U)
 // Without it, a request writes them in its own locale. The renderer passes
 // it to every Intl.NumberFormat and Intl.DateTimeFormat, and a host's code
 // reads the request's with [i18n.FormattingLocale]. The panel fails to boot
-// when locale isn't a BCP 47 language tag, such as vi_VN.
+// when locale isn't a language tag.
 func (p *Panel[U]) FormattingLocale(locale string) *Panel[U] {
 	p.engine.checks.sets("FormattingLocale")
 	p.engine.languages.formattingLocale = locale
@@ -257,11 +257,12 @@ func (l *languages) boot() []error {
 			problems = append(problems, err)
 		}
 	}
-	locale := cmp.Or(l.locale, i18n.English)
-	translator.Declare(locale)
-	panelLocale, ok := translator.Negotiate(locale)
-	if !ok {
-		problems = append(problems, fmt.Errorf("the panel's locale: %w", localize.CheckTag(locale)))
+	locale, panelLocale := cmp.Or(l.locale, i18n.English), ""
+	if tag, err := localize.Tag(locale); err != nil {
+		problems = append(problems, fmt.Errorf("the panel's locale: %w", err))
+	} else {
+		translator.Declare(tag)
+		panelLocale, _ = translator.Negotiate(tag)
 	}
 	offered, offerProblems := offeredLocales(translator, l.locales, locale, panelLocale)
 	problems = append(problems, offerProblems...)
@@ -274,9 +275,11 @@ func (l *languages) boot() []error {
 		}
 	}
 	if l.formattingLocale != "" {
-		if err := localize.CheckTag(l.formattingLocale); err != nil {
+		tag, err := localize.Tag(l.formattingLocale)
+		if err != nil {
 			problems = append(problems, fmt.Errorf("the panel's formatting locale: %w", err))
 		}
+		l.formattingLocale = tag
 	}
 	l.translator, l.panelLocale, l.zone, l.offered = translator, panelLocale, zone, offered
 	l.attributes, l.modules = translator.Attributes(), &sync.Map{}
@@ -288,14 +291,14 @@ func offeredLocales(translator *messages.Translator, locales []string, locale, o
 	var problems []error
 	var offered []string
 	for _, requested := range locales {
-		if err := localize.CheckTag(requested); err != nil {
+		tag, err := localize.Tag(requested)
+		if err != nil {
 			problems = append(problems, fmt.Errorf("the panel's locales: %w", err))
 			continue
 		}
-		translator.Declare(requested)
-		if tag, ok := translator.Negotiate(requested); ok {
-			offered = append(offered, tag)
-		}
+		translator.Declare(tag)
+		tag, _ = translator.Negotiate(tag)
+		offered = append(offered, tag)
 	}
 	if own != "" && len(locales) > 0 && !slices.Contains(offered, own) {
 		problems = append(problems, fmt.Errorf("the panel's locales %q leave out its own locale %q: add it to Locales", locales, locale))
@@ -383,8 +386,8 @@ func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.
 		if err != nil {
 			return nil, err
 		}
-		if requested != "" && localize.CheckTag(requested) == nil {
-			formatting = requested
+		if tag, err := localize.Tag(requested); err == nil {
+			formatting = tag
 		}
 	}
 	ctx := l.carry(localize.WithTimezone(lang.WithLocale(r, locale), zone))
