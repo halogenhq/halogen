@@ -145,7 +145,9 @@ func (m *makePluginCommand) makeInApplication(c *console.Console, base string, p
 		return err
 	}
 	c.Successf("Created `%s`, whose Test%sConforms fails on what keeps the plugin from conforming with the panel's renderer.", filepath.ToSlash(test), p.name)
-	c.Infof("List it with `.Plugins(plugins.%s{})` on the panel.", p.name)
+	if err := (line{method: "Plugins", item: "plugins." + p.name + "{}", imports: []string{path.Join(module, m.dir, "plugins")}}).addToPanel(c, base, m.dir); err != nil {
+		return err
+	}
 	if !m.element {
 		c.Warnf("Build the plugin's components for %s into `%s`, register each in `%s` with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.Bundle().ID, dist, bundle)
 	}
@@ -233,12 +235,23 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 			[2]string{at("go/migrations/migrations.go"), "plugin.module.migrations.go.stub"},
 			[2]string{at("go/migrations/" + migration + ".go"), "plugin.module.migration.go.stub"})
 	}
-	files := append(append(repositoryFiles(root), uiFiles(root)...),
-		[2]string{at("go/go.mod"), "plugin.module.go.mod.stub"},
-		[2]string{at("go/README.md"), "plugin.module.readme.md.stub"},
-		[2]string{at(".github/workflows/go.yml"), "plugin.module.ci.yml.stub"},
-		[2]string{at(".github/workflows/ui.yml"), "plugin/ui.yml.stub"},
-		[2]string{at(".github/workflows/compatibility.yml"), "plugin/compatibility.yml.stub"})
+	files := [][2]string{
+		{at("README.md"), "plugin/readme.md.stub"},
+		{at("CHANGELOG.md"), "plugin/changelog.md.stub"},
+		{at("CONTRIBUTING.md"), "plugin/contributing.md.stub"},
+		{at("SECURITY.md"), "plugin/security.md.stub"},
+		{at("LICENSE"), "plugin/license.stub"},
+		{at("stylelint.config.mjs"), "plugin/stylelint.config.mjs.stub"},
+		{at(".github/dependabot.yml"), "plugin/dependabot.yml.stub"},
+		{at(".github/workflows/go.yml"), "plugin.module.ci.yml.stub"},
+		{at(".github/workflows/ui.yml"), "plugin/ui.yml.stub"},
+		{at(".github/workflows/compatibility.yml"), "plugin/compatibility.yml.stub"},
+		{at(".github/workflows/release.yml"), "plugin/release.yml.stub"},
+		{at(".github/workflows/zizmor.yml"), "plugin/zizmor.yml.stub"},
+		{at("go/go.mod"), "plugin.module.go.mod.stub"},
+		{at("go/README.md"), "plugin.module.readme.md.stub"},
+		{at("ui/.gitignore"), "plugin/gitignore.stub"},
+	}
 	// The elements in ui, or the build of the renderer's module there, and
 	// the module's copy.
 	bundleIn := func(directory, dist string) bundleFiles {
@@ -294,7 +307,6 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 	}
 	values := map[string]string{
 		"name":            name,
-		"kind":            "plugin",
 		"module":          modulePath,
 		"package":         pkg,
 		"plugin":          p.name,
@@ -309,7 +321,6 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 		"repository_url":  "https://" + repositoryPath,
 		"advisory_check":  " `halogen:doctor --advisories` then warns applications on an affected version.",
 		"renderers":       "",
-		"mode":            "",
 	}
 	addRequirement(values)
 	testJob, frontend := "plugin.module.ci.test.yml.stub", "plugin/contributing.element.md.stub"
@@ -330,7 +341,7 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 		"frontend":                   {frontend},
 		"copies":                     {"plugin/package.copy.json.stub"},
 		"compatibility_languages":    {"plugin.module.compatibility.yml.stub"},
-		"dependabot_languages":       uiDependabot,
+		"dependabot_languages":       {"plugin.module.dependabot.yml.stub", "plugin/dependabot.ui.yml.stub"},
 		"contributing_release":       {"plugin.module.contributing.release.md.stub"},
 		"contributing_first_release": {"plugin.module.contributing.first-release.md.stub"},
 		"release_checks":             {"plugin.module.release.check.yml.stub"},
@@ -397,35 +408,6 @@ func repositoryPath(link string) (string, error) {
 
 	return strings.TrimSuffix(strings.Trim(at, "/"), ".git"), nil
 }
-
-// repositoryFiles are the files of a repository that a plugin, a theme and
-// an icon set have the same, whichever languages it holds, but for the parts
-// that each language adds to them.
-func repositoryFiles(root string) [][2]string {
-	return [][2]string{
-		{root + "/README.md", "plugin/readme.md.stub"},
-		{root + "/CHANGELOG.md", "plugin/changelog.md.stub"},
-		{root + "/CONTRIBUTING.md", "plugin/contributing.md.stub"},
-		{root + "/SECURITY.md", "plugin/security.md.stub"},
-		{root + "/LICENSE", "plugin/license.stub"},
-		{root + "/.github/dependabot.yml", "plugin/dependabot.yml.stub"},
-		{root + "/.github/workflows/release.yml", "plugin/release.yml.stub"},
-		{root + "/.github/workflows/zizmor.yml", "plugin/zizmor.yml.stub"},
-	}
-}
-
-// uiFiles are the files of a repository whose frontend is in ui/, a
-// plugin's or a theme's, that its languages have the same.
-func uiFiles(root string) [][2]string {
-	return [][2]string{
-		{root + "/stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"},
-		{root + "/ui/.gitignore", "plugin/gitignore.stub"},
-	}
-}
-
-// uiDependabot is what dependabot updates of a repository whose frontend is
-// in ui/: the Go module's dependencies and the npm package's.
-var uiDependabot = []string{"plugin.module.dependabot.yml.stub", "plugin/dependabot.ui.yml.stub"}
 
 // addParts fills each key of parts with its stubs, and the README's table of
 // languages and SECURITY.md's list of advisory databases with Go's.

@@ -33,7 +33,7 @@ It also adds the component to your panel.
 laravel make:halogen-component StockStepper
 ```
 
-It prints the `AssetModules` line, which you [add to your panel](#registering-the-component).
+It also [adds the component to your panel](#registering-the-component).
 :::
 
 :::php
@@ -41,7 +41,7 @@ It prints the `AssetModules` line, which you [add to your panel](#registering-th
 php artisan make:halogen-component StockStepper
 ```
 
-It prints the `assetModules` line, which you [add to your panel](#registering-the-component).
+It also [adds the component to your panel](#registering-the-component).
 :::
 
 For a table column, add `--column`. For an infolist entry, add `--entry`. For a filter or a layout, you write the server half yourself.

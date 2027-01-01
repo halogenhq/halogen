@@ -138,7 +138,7 @@ The second argument is the tag. It must be in lowercase, start with a letter and
 
 ::include[../../php/examples/shop/docs/app/Components/Snippets.php#extending/custom-elements/5]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-When you create an element with a command, it writes the JavaScript file and :rust[adds the module to the panel]:go[prints the line to add to the panel]:php[prints the line to add to the panel]. For each element that you add yourself, add its name to :rust[`components`]:go[`Components`]:php[`components`], or to :rust[`pages`]:go[`Pages`]:php[`pages`] if it is a page.
+When you create an element with a command, it writes the JavaScript file and adds the module to the panel. For each element that you add yourself, add its name to :rust[`components`]:go[`Components`]:php[`components`], or to :rust[`pages`]:go[`Pages`]:php[`pages`] if it is a page.
 
 ## Properties of each kind
 
