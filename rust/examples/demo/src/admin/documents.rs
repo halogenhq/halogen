@@ -110,13 +110,14 @@ impl Document for FeeStatement {
     }
 }
 
-/// The last 12 months, the one under way first.
+/// The last 12 months that have ended, the newest first: a statement is kept, and posts still come out in the month under
+/// way.
 fn months() -> Vec<(String, String)> {
     let Ok(zone) = TimeZone::get(ZONE) else {
         return Vec::new();
     };
     let first = laravel::now().with_time_zone(zone).date().first_of_month();
-    (0..12_i64)
+    (1..=12_i64)
         .filter_map(|ago| first.checked_sub(ago.months()).ok())
         .map(|month| {
             let key = month.strftime("%Y-%m").to_string();

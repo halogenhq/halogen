@@ -106,7 +106,8 @@ func (FeeStatement) Data(ctx context.Context, writer *models.User, month string)
 	return data, nil
 }
 
-// lastMonths are the last 12 months, the one under way first.
+// lastMonths are the last 12 months that have ended, the newest first: a
+// statement is kept, and posts still come out in the month under way.
 func lastMonths(ctx context.Context) ([]schema.SelectOption, error) {
 	zone, err := time.LoadLocation(sendZone)
 	if err != nil {
@@ -114,9 +115,9 @@ func lastMonths(ctx context.Context) ([]schema.SelectOption, error) {
 	}
 	today := date.Now(ctx).In(zone)
 	months := make([]schema.SelectOption, 12)
-	for ago := range months {
-		key := time.Date(today.Year(), today.Month()-time.Month(ago), 1, 0, 0, 0, 0, zone).Format("2006-01")
-		months[ago] = schema.SelectOption{Value: key, Label: monthName(key)}
+	for i := range months {
+		key := time.Date(today.Year(), today.Month()-time.Month(i+1), 1, 0, 0, 0, 0, zone).Format("2006-01")
+		months[i] = schema.SelectOption{Value: key, Label: monthName(key)}
 	}
 
 	return months, nil

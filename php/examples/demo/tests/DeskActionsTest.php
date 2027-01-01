@@ -83,12 +83,15 @@ it("prints, keeps and emails a writer's fee statement of a month", function () {
     $writer->forceFill(['locale' => 'vi'])->saveQuietly();
     [$first, $second] = Post::query()->whereBelongsTo($writer)->oldest('id')->limit(2)->pluck('id');
     Post::query()->whereBelongsTo($writer)->update(['fee' => null]);
-    $month = CarbonImmutable::now('Asia/Ho_Chi_Minh')->startOfMonth();
+    $underWay = CarbonImmutable::now('Asia/Ho_Chi_Minh')->startOfMonth();
+    $month = $underWay->subMonth();
     // The second came out in the last minute of the month before, in Hanoi.
     Post::query()->whereKey($first)->update(['title' => '<b>Ownership</b>', 'fee' => 1_500_000, 'published' => true, 'published_at' => $month->addMinute()->utc()]);
     Post::query()->whereKey($second)->update(['title' => 'Lifetimes', 'fee' => 500_000, 'published' => true, 'published_at' => $month->subMinute()->utc()]);
 
     $key = $month->format('Y-m');
+    // The month under way gets no statement before it ends.
+    postJson("/admin/forge/staff/{$writer->id}/actions/open-fee-statement", ['key' => $underWay->format('Y-m')])->assertInvalid('key');
     postJson("/admin/forge/staff/{$writer->id}/actions/open-fee-statement", ['key' => $key])->assertRedirect()->assertSessionHasNoErrors();
     expect(session('inertia.flash_data.file.name'))->toBe("Bảng nhuận bút {$writer->name} {$month->format('m-Y')}.pdf");
     $pdf->assertViewIs('documents.fee-statement');

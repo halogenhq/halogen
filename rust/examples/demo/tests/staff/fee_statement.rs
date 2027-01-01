@@ -10,7 +10,8 @@ use halogen::testing::assert_plugin_conforms;
 use halogen::testing::prelude::*;
 use halogen_documents::spatie_pdf::testing::{FakeDriver, PdfFake};
 use halogen_documents::spatie_pdf::{PdfBuilder, PdfFactory};
-use halogen_documents::{EmailDocument, EmailInput, KeptDocument, KeyInput, OpenDocument, kept};
+use halogen_documents::testing::assert_document_kept;
+use halogen_documents::{EmailDocument, EmailInput, KeptDocument, KeyInput, OpenDocument};
 use halogen_react::React;
 use laravel::mail::{self, Message};
 use laravel::model::create;
@@ -46,7 +47,8 @@ async fn an_admin_opens_and_emails_a_writers_statement_of_a_month_as_it_was_firs
     .await?;
     // The second came out in the last minute of the month before, in Hanoi.
     let zone = TimeZone::get("Asia/Ho_Chi_Minh")?;
-    let first: civil::Date = laravel::now().with_time_zone(zone.clone()).date().first_of_month();
+    let under_way: civil::Date = laravel::now().with_time_zone(zone.clone()).date().first_of_month();
+    let first = under_way.checked_sub(1.month())?;
     let midnight = first.to_zoned_datetime(zone)?.timestamp();
     let mut ownership = create!(Post::factory().published() {
         user: &writer,
@@ -76,6 +78,14 @@ async fn an_admin_opens_and_emails_a_writers_statement_of_a_month_as_it_was_firs
             .follow_redirects()
     };
     open().acting_as_past_challenge(&editor).await.assert_forbidden();
+    // The month under way gets no statement before it ends.
+    let key = under_way.strftime("%Y-%m").to_string();
+    panel
+        .call_action::<StaffResource, OpenDocument<FeeStatement>>(writer.id, KeyInput { key })
+        .from(&list)
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_invalid(&["key"]);
     let page = open().acting_as_past_challenge(&admin).await.assert_halogen();
     let file = page.page().flash.get("file").expect("the file").clone();
     assert_eq!(file["viewer"], "pdf");
@@ -109,7 +119,7 @@ async fn an_admin_opens_and_emails_a_writers_statement_of_a_month_as_it_was_firs
         .assert_notified(Status::Success, "The email is on its way.");
     emails.assert_queued_to::<Message>("freelancer@example.com");
     assert_eq!(KeptDocument::query().count().await?, 1);
-    let statement = kept::<FeeStatement>(&writer, &month).await?.expect("the statement");
+    let statement = assert_document_kept::<FeeStatement>(&writer, &month).await;
     assert_eq!(statement.version, 1);
     assert!(statement.made_by.is_some_and(|name| name.starts_with(&admin.name)));
 

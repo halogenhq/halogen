@@ -58,12 +58,16 @@ final class FeeStatement extends Document
         ];
     }
 
-    /** @return array<string, string> The last 12 months, the one under way first. */
+    /**
+     * The last 12 months that have ended, the newest first: a statement is kept, and posts still come out in the month under way.
+     *
+     * @return array<string, string>
+     */
     private function months(): array
     {
         $first = CarbonImmutable::now(self::ZONE)->startOfMonth();
         $months = [];
-        for ($ago = 0; $ago < 12; $ago++) {
+        for ($ago = 1; $ago <= 12; $ago++) {
             $key = $first->subMonths($ago)->format('Y-m');
             $months[$key] = $this->name($key);
         }

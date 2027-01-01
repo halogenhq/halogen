@@ -83,7 +83,8 @@ func TestAnAdminOpensAndEmailsAWritersStatementOfAMonthAsItWasFirstMade(t *testi
 		t.Fatal(err)
 	}
 	now := client.Now().In(zone)
-	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, zone)
+	underWay := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, zone)
+	first := underWay.AddDate(0, -1, 0)
 	// The second came out in the last minute of the month before, in Hanoi.
 	for i, at := range []time.Time{first.Add(time.Minute), first.Add(-time.Minute)} {
 		if _, err := model.Query[models.Post]().Where("id", "=", posts[i].ID).
@@ -98,6 +99,8 @@ func TestAnAdminOpensAndEmailsAWritersStatementOfAMonthAsItWasFirstMade(t *testi
 	open := func() schema.FileDetails {
 		return halogentest.CallAction(admin, record, "open-fee-statement", month).AssertRedirect("/admin/forge/staff").Flash[schema.FileDetails]("file")
 	}
+	// The month under way gets no statement before it ends.
+	halogentest.CallAction(admin, record, "open-fee-statement", map[string]any{"key": underWay.Format("2006-01")}).AssertInvalid("key")
 	if file := open(); file.Viewer != schema.FileViewerPDF || !strings.HasSuffix(file.Name, first.Format("01-2006")+".pdf") {
 		t.Errorf("the statement opens as %+v", file)
 	}
