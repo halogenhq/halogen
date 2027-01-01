@@ -9,6 +9,7 @@ import {
     withSeconds,
     zoneNote,
     type Parts,
+    calendarProps,
 } from '@halogenhq/core/date-time';
 import {
     DatePicker,

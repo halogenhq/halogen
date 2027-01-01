@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ActionGroup } from '@halogenhq/core';
+import { menuPlacement } from '@halogenhq/core/action-items';
 import { DropdownMenuContent } from '@/components/ui/dropdown-menu';
 
 const { group } = defineProps<{ group: ActionGroup }>();
@@ -12,7 +13,7 @@ defineSlots<{ default?: (scope: { state: { payload?: unknown } }) => unknown }>(
         from aligns, so its sections' labels line up with their items.
     -->
     <DropdownMenuContent
-        v-bind="position(group.dropdownPlacement)"
+        v-bind="menuPlacement(group.dropdownPlacement)"
         class="w-max! max-w-(--available-width) text-start"
         :style="group.maxHeight ? { maxHeight: `min(${group.maxHeight}px, var(--available-height))` } : undefined"
     >

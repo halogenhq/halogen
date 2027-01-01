@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { canAddRule, newRule, type Group, type OrGroups, replaceItem } from '@halogenhq/core/query-builder';
+import { canAddRule, newRule, type Group, type OrGroups, replaceItem, itemKey } from '@halogenhq/core/query-builder';
 import { XIcon } from '@lucide/vue';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import GroupEditor from './group-editor.vue';
@@ -43,7 +43,7 @@ function add() {
 
 <template>
     <div ref="list" data-query-item="" class="flex flex-col gap-2 rounded-md border p-2">
-        <div v-for="(group, index) in groups.or" :key="keyOf(group)" data-query-item="" class="flex flex-col gap-2">
+        <div v-for="(group, index) in groups.or" :key="itemKey(group)" data-query-item="" class="flex flex-col gap-2">
             <span v-if="index > 0" class="text-xs font-medium text-muted-foreground uppercase">
                 {{ t('table.filters.query_builder.or') }}
             </span>

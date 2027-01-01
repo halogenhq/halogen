@@ -1,4 +1,5 @@
 import { builtinName, type Action, type ActionGroup, type ActionItem, type RecordActionState } from '@halogenhq/core';
+import { menuPlacement } from '@halogenhq/core/action-items';
 import { actionsOf, sectionKey } from '@halogenhq/core/action-run';
 import { createMenuController, type MenuController } from '@ui-sdk/react/menu';
 import { MoreHorizontalIcon } from 'lucide-react';
@@ -174,7 +175,7 @@ function Menu({ group, states, running, onRun, joined, inline, row, title }: Pro
 function MenuContent({ group, ...props }: ComponentProps<typeof DropdownMenuContent> & { group: ActionGroup }) {
     return (
         <DropdownMenuContent
-            {...position(group.dropdownPlacement)}
+            {...menuPlacement(group.dropdownPlacement)}
             // As wide as its longest label, rather than as its trigger, and aligned at the start, whatever the place it
             // opens from aligns, so its sections' labels line up with their items.
             className="w-max! max-w-(--available-width) text-start"
