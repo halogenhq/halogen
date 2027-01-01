@@ -26,7 +26,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Decision, Grant, Operation, ResourceScope, Scope, can, reads};
 use crate::activity_log::timeline::Narrowing;
-use crate::events::FieldChange;
+use crate::events::{AiToolCalled, AiToolOutcome, FieldChange, Origin, dispatch_security};
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use crate::records::{Interface, ResourceError, StaleRecord, UserRecords, WrittenRecord};
@@ -373,10 +373,37 @@ impl<U: PanelUser> Toolbox<'_, U> {
         approval: &dyn Approval,
     ) -> Result<Reply, Refusal> {
         let slug = arguments.get("resource").and_then(Value::as_str).map(str::to_owned);
-        match (self.answer(tool, arguments, approval).await, slug) {
-            (Err(Refusal::Tool(error)), Some(slug)) => Err(pinned(|| self.advised(tool, &slug, error)).await?.into()),
+        let reply = match (self.answer(tool, arguments, approval).await, &slug) {
+            (Err(Refusal::Tool(error)), Some(slug)) => pinned(|| self.advised(tool, slug, error))
+                .await
+                .and_then(|error| Err(error.into())),
             (reply, _) => reply,
-        }
+        };
+        let (outcome, records) = match &reply {
+            Ok(Reply::Answer(answer) | Reply::Queued { answer, .. } | Reply::Ran { answer, .. }) => {
+                (AiToolOutcome::Answered, records_in(&answer.value))
+            }
+            Ok(Reply::Proposal(proposal)) => (AiToolOutcome::Proposed, proposal.writes.keys.len() as u64),
+            Err(refusal) => (refusal.outcome(), 0),
+        };
+        pinned(|| self.tell(tool.name(), slug.as_deref(), outcome, records)).await;
+        reply
+    }
+
+    /// Tells the application's listeners of a call, and never what it sent or read.
+    pub(crate) async fn tell(&self, tool: &str, resource: Option<&str>, outcome: AiToolOutcome, records: u64) {
+        let registered = |slug: &&str| self.panel.resources().any(|resource| resource.slug() == *slug);
+        dispatch_security(AiToolCalled {
+            panel: self.panel.path.to_string(),
+            actor: serde_json::to_value(self.user.auth_id()).unwrap_or(Value::Null),
+            origin: Origin::current(),
+            tenant: Identified::current().map(|tenant| tenant.key),
+            tool: tool.to_owned(),
+            resource: resource.filter(registered).map(str::to_owned),
+            records,
+            outcome,
+        })
+        .await;
     }
 
     // `error` with what the model corrects the call by, from the tools that the caller is offered alone.
@@ -928,6 +955,21 @@ pub(crate) struct Answer {
     pub(crate) value: Value,
 }
 
+/// How many records an answer holds: those that it lists, or the one that it is of.
+pub(crate) fn records_in(answer: &Value) -> u64 {
+    if let Some(parts) = answer.get("parts").and_then(Value::as_array) {
+        return parts.iter().map(records_in).sum();
+    }
+    ["records", "results", "outcomes"]
+        .into_iter()
+        .find_map(|list| match answer.get(list)? {
+            Value::Array(records) => Some(records.len() as u64),
+            // A queued run answers how many it goes over.
+            count => count.as_u64(),
+        })
+        .unwrap_or_else(|| u64::from(answer.get("key").is_some() || answer.get("record").is_some()))
+}
+
 // What every record outside the user's reach answers.
 const NO_RECORD: &str = "No such record, or none that you may read.";
 
@@ -940,6 +982,15 @@ pub(crate) enum Refusal {
     StepUp(ResourceScope),
     /// The application's own failure.
     Internal(laravel::Error),
+}
+
+impl Refusal {
+    pub(crate) fn outcome(&self) -> AiToolOutcome {
+        match self {
+            Self::Tool(_) | Self::StepUp(_) => AiToolOutcome::Refused,
+            Self::Internal(_) => AiToolOutcome::Failed,
+        }
+    }
 }
 
 impl From<laravel::Error> for Refusal {
@@ -1080,6 +1131,30 @@ impl Key {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_counts_its_records_by_what_it_lists() {
+        for (answer, count) in [
+            (json!({ "resource": "posts", "records": [{}, {}], "count": 40 }), 2),
+            (json!({ "results": [{}, {}, {}] }), 3),
+            (
+                json!({ "resource": "posts", "outcomes": [{ "key": "1" }], "data": null }),
+                1,
+            ),
+            (json!({ "resource": "posts", "queued": true, "records": 250 }), 250),
+            (
+                json!({ "resource": "posts", "key": "1", "field": "body", "value": [1, 2] }),
+                1,
+            ),
+            (
+                json!({ "parts": [{ "figures": [{}] }, { "records": [{}, {}] }, { "record": {} }] }),
+                3,
+            ),
+            (json!({ "resources": [{}], "panelActions": [] }), 0),
+        ] {
+            assert_eq!(records_in(&answer), count, "{answer}");
+        }
+    }
 
     #[test]
     fn list_records_says_how_to_count_without_reading_every_record() {

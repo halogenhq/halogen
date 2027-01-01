@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Halogen\Ai\AiAccess;
 use Halogen\Ai\Grant;
 use Halogen\Eloquent\Columns;
+use Halogen\Events\AiToolCalled;
+use Halogen\Events\AiToolOutcome;
 use Halogen\Form\DatePicker;
 use Halogen\Form\Form;
 use Halogen\Mcp\Mcp;
@@ -14,6 +16,7 @@ use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
+use Illuminate\Support\Facades\Event;
 
 uses(WireTestCase::class);
 
@@ -51,6 +54,18 @@ it('refuses a fourth part, and a token that reads nothing', function () {
 
     expect(partOf(drawnScreen(WireTestCase::token($desk->ada), [$figures, $figures, $figures, $figures]), 'structuredContent', 'faults', 0, 'path'))->toBe('parts')
         ->and(mcp(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Actions)), 'tools/list', client: DRAWS)->json('result.tools.*.name'))->not->toContain('show-screen');
+});
+
+it('tells how many records a card holds', function () {
+    $desk = new Desk;
+    Event::fake([AiToolCalled::class]);
+    drawnScreen(WireTestCase::token($desk->ada), [
+        ['type' => 'table', 'resource' => 'articles'],
+        ['type' => 'record', 'resource' => 'articles', 'key' => (string) $desk->article->id],
+        ['type' => 'stats', 'stats' => [['label' => 'All', 'resource' => 'articles', 'aggregate' => 'count']]],
+    ]);
+
+    Event::assertDispatched(AiToolCalled::class, fn (AiToolCalled $called): bool => [$called->tool, $called->resource, $called->records, $called->outcome] === ['show-screen', null, 2, AiToolOutcome::Answered]);
 });
 
 it('cuts a long text', function () {

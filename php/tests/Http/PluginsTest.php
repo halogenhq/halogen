@@ -25,6 +25,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Finder\HelpCenter;
+use Halogen\Tests\Fixtures\Lexicon\TermTranslations;
 use Halogen\Tests\Fixtures\Plugins\CheckLinkPage;
 use Halogen\Tests\Fixtures\Plugins\Redirects;
 use Halogen\Tests\Fixtures\Plugins\WebsiteCluster;
@@ -80,6 +81,10 @@ it('takes how long a login takes from a plugin, where the panel leaves it', func
         ->and(plugged([new Redirects])->accounts->timeboxMilliseconds)->toBe(500);
 });
 
+it('takes who keeps the translations from a plugin, where the panel leaves it', function () {
+    expect(plugged([new Redirects(also: fn (Panel $panel) => $panel->translationDriver(TermTranslations::class))])->languages->driver)->toBe(TermTranslations::class);
+});
+
 it('refuses a plugin that another one, the panel or this Halogen cannot stand beside', function (Closure $boot, string $problem) {
     expect($boot)->toThrow(InvalidDeclarations::class, $problem);
 })->with([
@@ -94,6 +99,8 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     'who reads the log' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->activityLogPageFor('anyone'))]), 'sets activityLogPageFor(), which only the application may.'],
     "the panel's palette" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->globalSearchDebounce(100))], fn (Panel $panel) => $panel->globalSearchDebounce(200)), 'plugins(): [redirects] sets globalSearchDebounce(), which the panel sets too. Keep one of them.'],
     'how long a login takes' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->timebox(800))], fn (Panel $panel) => $panel->timebox(300)), 'plugins(): [redirects] sets timebox(), which the panel sets too. Keep one of them.'],
+    'who keeps the translations' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->translationDriver(TermTranslations::class))], fn (Panel $panel) => $panel->translationDriver(TermTranslations::class)), 'plugins(): [redirects] sets translationDriver(), which the panel sets too. Keep one of them.'],
+    'the languages of the records' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentLocale('en', 'English'))]), 'sets contentLocale(), which only the application may.'],
     'a policy that refuses nothing' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicyReportOnly())]), 'plugins(): [redirects] sets contentSecurityPolicyReportOnly(), which only the application may.'],
     'who embeds the panel' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::FrameAncestors, ['https://example.com']))]), 'sets contentSecurityPolicy(Directive::FrameAncestors), which only the application may.'],
     'no lock on the session' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->withoutSessionLock())]), 'sets withoutSessionLock(), which only the application may.'],

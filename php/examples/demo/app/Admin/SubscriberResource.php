@@ -8,6 +8,7 @@ use App\Admin\Actions\EmailSelectedSubscribers;
 use App\Admin\Actions\RemindPendingReaders;
 use App\Admin\Actions\UnsubscribeSelected;
 use App\Admin\Widgets\AudienceGrowth;
+use App\Admin\Widgets\SignUps;
 use App\Admin\Widgets\SubscribersByStatus;
 use App\Enums\SubscriberStatus;
 use App\Models\Subscriber;
@@ -245,7 +246,7 @@ final class SubscriberResource extends Resource
 
     public function headerWidgets(): array
     {
-        return [AudienceGrowth::make()->on(Page::Index), SubscribersByStatus::make()->on(Page::Index)];
+        return [AudienceGrowth::make()->on(Page::Index), SubscribersByStatus::make()->on(Page::Index), SignUps::make()->on(Page::Index)];
     }
 
     /** Such as m•••@example.com. */

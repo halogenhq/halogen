@@ -49,6 +49,21 @@ final class BootTest extends TestCase
         }
     }
 
+    public function test_the_panel_allows_the_addresses_of_spaties_disks_beside_the_hosts(): void
+    {
+        foreach (['photos', 'thumbs', 'scans'] as $disk) {
+            config(["filesystems.disks.{$disk}" => ['driver' => 'local', 'root' => storage_path('app'), 'url' => "https://{$disk}.example.com"]]);
+        }
+        config(['media-library.disk_name' => 'photos', 'media-library.conversions_disk_name' => 'thumbs']);
+        $this->boot(Panel::make('one')->renderer(React::class)->accessFor('open-admin')->plugins([MediaLibrary::make()])->contentSecurityPolicyDisk('scans'));
+
+        $policy = (string) $this->get('/one/login')->headers->get('Content-Security-Policy');
+
+        foreach (['photos', 'thumbs', 'scans'] as $disk) {
+            $this->assertSame(2, substr_count($policy, "https://{$disk}.example.com"), $policy);
+        }
+    }
+
     private function boot(Panel $panel): void
     {
         $provider = new class(app(), $panel) extends PanelProvider

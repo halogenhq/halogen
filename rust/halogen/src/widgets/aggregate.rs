@@ -763,8 +763,15 @@ impl<M: HasQuery> std::fmt::Debug for StatAggregate<M> {
 struct Comparison<M: HasQuery> {
     date: &'static str,
     moment: Held,
-    range: StatRange,
+    covers: Covers,
     copy: fn(&M::Query) -> M::Query,
+}
+
+/// What a compared stat covers: a range up to now, or the days from one to another, both included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Covers {
+    Range(StatRange),
+    Days(civil::Date, civil::Date),
 }
 
 struct Ranges {
@@ -806,7 +813,28 @@ impl<M: Aggregates> StatAggregate<M> {
         self.comparison = Some(Comparison {
             date: date.name(),
             moment: Moment::of::<D::Value>,
-            range: StatRange::days(days.max(1)),
+            covers: Covers::Range(StatRange::days(days.max(1))),
+            copy: Clone::clone,
+        });
+        self
+    }
+
+    /// Aggregates the records dated on the days between `from` and `to`, both included, and compares
+    /// the value with the same aggregate over as many days before them, as
+    /// [`compare_previous`](Self::compare_previous) does. They are the days that
+    /// [`Trend::between`] takes, such as those of a dashboard's filter, in the time zone that the page
+    /// shows its dates in. While the last day is today or later, both values stop at the current time,
+    /// so that a day in progress compares with the same part of an earlier one.
+    pub fn compare_between<D>(mut self, date: D, from: civil::Date, to: civil::Date) -> Self
+    where
+        D: ModelColumn<M>,
+        D::Value: DateTime,
+        M::Query: Clone,
+    {
+        self.comparison = Some(Comparison {
+            date: date.name(),
+            moment: Moment::of::<D::Value>,
+            covers: Covers::Days(from, to),
             copy: Clone::clone,
         });
         self
@@ -911,7 +939,7 @@ impl<M: Aggregates> StatAggregate<M> {
             let Some(Comparison {
                 date,
                 moment,
-                range,
+                covers,
                 copy,
             }) = comparison
             else {
@@ -923,41 +951,52 @@ impl<M: Aggregates> StatAggregate<M> {
                 let value = M::aggregate(query, aggregate, None).await?;
                 return Ok(stat(label, zero_for_no_sum(aggregate, value)));
             };
-            let (range, offered) = match ranges {
-                None => (range, Vec::new()),
-                Some(Ranges { offered, .. }) if !offered.contains(&range) => {
+            let (covers, picked) = match (covers, ranges) {
+                (covers, None) => (covers, None),
+                (Covers::Days(..), Some(_)) => {
+                    return Err(laravel::Error::msg(format!(
+                        "the `{label}` stat covers the days of `compare_between`, which no range replaces: leave out \
+                         its `ranges`, or compare with `compare_previous`"
+                    )));
+                }
+                (Covers::Range(range), Some(Ranges { offered, .. })) if !offered.contains(&range) => {
                     return Err(laravel::Error::msg(format!(
                         "the `{label}` stat covers {range} until the user picks a range, which isn't one of its \
                          `ranges`: add it to them"
                     )));
                 }
-                Some(Ranges { offered, picked }) => (picked.unwrap_or(range), offered),
+                (Covers::Range(range), Some(Ranges { offered, picked })) => {
+                    let range = picked.unwrap_or(range);
+                    (Covers::Range(range), Some((range, offered)))
+                }
             };
-            let (value, comparison) = compared(aggregate, date, moment, range, move |within| {
+            let (value, comparison) = compared(aggregate, date, moment, covers, move |within| {
                 M::aggregate(copy(&query), aggregate, Some(within))
             })
             .await?;
             let stat = stat(label, value).comparison(comparison);
-            Ok(if offered.is_empty() {
-                stat
-            } else {
-                stat.ranged(range, offered)
+            Ok(match picked {
+                None => stat,
+                Some((range, offered)) => stat.ranged(range, offered),
             })
         })
     }
 }
 
-// The value of `aggregate` over the rows whose `date` falls within `range`, and how it compares with its value over the
-// span before it, as `run` reads each.
+// The value of `aggregate` over the rows whose `date` falls within what the stat covers, and how it compares with its
+// value over the span before it, as `run` reads each.
 pub(crate) async fn compared(
     aggregate: Aggregate,
     date: &'static str,
     moment: Held,
-    range: StatRange,
+    covers: Covers,
     run: impl Fn(Within) -> BoxFuture<'static, Value>,
 ) -> laravel::Result<(Value, StatComparison)> {
     let now = laravel::now().with_time_zone(i18n::timezone());
-    let periods = Periods::of(range, &now)?;
+    let periods = match covers {
+        Covers::Range(range) => Periods::of(range, &now)?,
+        Covers::Days(from, to) => Periods::between(from, to, &now)?,
+    };
     let within = |(from, to): (Timestamp, Timestamp)| -> laravel::Result<Within> {
         let held = |at: Timestamp| moment(&at.to_zoned_datetime(now.time_zone().clone()));
         Ok(Within {
@@ -1005,6 +1044,27 @@ impl Periods {
                 Self::to_date(now, quarter, 3.months())?
             }
             StatRange::YearToDate => Self::to_date(now, now.date().first_of_year(), 1.year())?,
+        })
+    }
+
+    // The days from `from` to `to`, and as many before them. Days after today are left out, and today ends now.
+    fn between(from: civil::Date, to: civil::Date, now: &ZonedDateTime) -> laravel::Result<Self> {
+        let today = now.date();
+        let (from, to) = (from.min(to), from.max(to));
+        let to = if from <= today { to.min(today) } else { to };
+        let days = from.until(to)?.get_days() + 1;
+        let back = i64::from(days).days();
+        let midnight = |day: civil::Date| day.to_zoned_datetime(now.time_zone().clone());
+        let start = midnight(from)?.timestamp();
+        let (end, previous_end) = if to == today {
+            (now.timestamp(), now.checked_sub(back)?.timestamp())
+        } else {
+            (midnight(to.tomorrow()?)?.timestamp(), start)
+        };
+        Ok(Self {
+            current: (start, end),
+            previous: (midnight(from.checked_sub(back)?)?.timestamp(), previous_end),
+            days: days.unsigned_abs(),
         })
     }
 
@@ -2020,8 +2080,8 @@ mod tests {
     fn a_comparison_spans_at_least_a_day() {
         let stat = Stat::of(GiftCards(json!(1))).compare_previous(SOLD_AT, 0);
         assert_eq!(
-            stat.comparison.map(|comparison| comparison.range),
-            Some(StatRange::days(1))
+            stat.comparison.map(|comparison| comparison.covers),
+            Some(Covers::Range(StatRange::days(1)))
         );
     }
 
@@ -2063,6 +2123,32 @@ mod tests {
             assert_eq!(span(periods.current), case["current"], "{case}");
             assert_eq!(json!(periods.days), case["days"], "{case}");
         }
+        let cases = vectors["between"].as_array().expect("the cases of given days");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let text = |key: &str| case[key].as_str().expect("the moment and the days are text");
+            let now = text("now")
+                .parse::<Timestamp>()
+                .unwrap()
+                .to_zoned_datetime(TimeZone::get(text("timezone")).unwrap());
+            let periods = Periods::between(text("from").parse().unwrap(), text("to").parse().unwrap(), &now).unwrap();
+            let span = |(from, to): (Timestamp, Timestamp)| json!([from.to_string(), to.to_string()]);
+            assert_eq!(span(periods.previous), case["previous"], "{case}");
+            assert_eq!(span(periods.current), case["current"], "{case}");
+            assert_eq!(json!(periods.days), case["days"], "{case}");
+        }
+    }
+
+    #[test]
+    fn a_stat_over_given_days_offers_no_ranges() {
+        let mut stat =
+            Stat::of(GiftCards(json!(1))).compare_between(SOLD_AT, civil::date(2026, 12, 1), civil::date(2026, 12, 7));
+        stat.ranges = Some(Ranges {
+            offered: vec![StatRange::days(7)],
+            picked: None,
+        });
+        let error = ready(stat.count()).unwrap_err().to_string();
+        assert!(error.contains("`compare_between`"), "{error}");
     }
 
     #[test]
