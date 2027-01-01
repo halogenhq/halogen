@@ -747,6 +747,8 @@ fn types() -> Vec<(&'static str, Write)> {
         ResourcesIndexProps,
         ResourcesRelatedProps,
         ResourcesViewProps,
+        RevealedValue,
+        RevealedValues,
         RichEditor,
         RichEditorBlock,
         RichEditorBlockForm,

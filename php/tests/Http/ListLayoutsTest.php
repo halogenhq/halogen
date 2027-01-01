@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordUpdated;
 use Halogen\Schema\CalendarView;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
 use Halogen\Table\Pagination;
@@ -118,6 +120,19 @@ describe('the calendar', function () {
         ['calendar=agenda&date=2031-04-20', ['Long']],
         ['date=2031-03-08', ['Late', 'Open']],
     ]);
+
+    it('colors its records, and leaves the rows as they are', function () {
+        repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSort($repair->id)
+            ->calendar(Calendar::make($repair->due_at)->colorUsing(fn (Repair $repair): Color|CustomColor|null => match ($repair->title) {
+                'Late' => Color::Danger,
+                'Long' => new CustomColor('chlorine'),
+                default => null,
+            })));
+
+        $rows = data_get(bench('layout=calendar&date=2031-03-15'), 'records.data');
+        expect(array_column($rows, '$layoutColor', 'title'))->toBe(['Late' => 'danger', 'Long' => 'custom:chlorine'])->and($rows)->toHaveCount(3)
+            ->and(array_column(data_get(bench(), 'records.data'), '$layoutColor'))->toBe([]);
+    });
 
     it('shows today in its default view where the query names no other', function () {
         travelTo('2031-03-04 18:00:00');

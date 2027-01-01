@@ -1,0 +1,100 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor makes a link to a draft for whoever its writer interviewed. The page that the run leads back to shows the link once, with no toast, and the next page has none. The log tells of the run and not of the link. A moderator, who edits no post, is refused, and a published post has no use for one.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "headerActions": {
+                        "$contains": [
+                            { "name": "share-preview", "label": "Chia sẻ bản xem trước", "icon": "link", "$etc": true }
+                        ]
+                    },
+                    "actionStates": { "share-preview": "$any", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/share-preview",
+                "inertia": true,
+                "from": "/admin/forge/posts/5",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "$etc": true },
+                "flash": {
+                    "revealedValues": {
+                        "title": "Liên kết xem trước",
+                        "description": "Ai có liên kết đều đọc được bài trong một tuần",
+                        "values": [{ "label": "Liên kết", "value": "$any" }]
+                    }
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5", "inertia": true },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true }, "flash": {} }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "persona": "admin",
+                "query": { "filter[event][]": "share-preview" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "record_key": "5",
+                                "entry": {
+                                    "kind": "action",
+                                    "event": "share-preview",
+                                    "label": "Shared a preview",
+                                    "changes": [],
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/share-preview",
+                "persona": "moderator",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/3" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "actionStates": { "share-preview": "$absent", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

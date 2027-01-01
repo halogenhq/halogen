@@ -30,6 +30,7 @@ import { CommandPalette } from '@/components/shell/command-palette';
 import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { ActionFile } from '@/components/files/action-file';
+import { RevealedValues } from '@/components/actions/revealed-values';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { QueuedRuns } from '@/components/queued-runs';
@@ -235,6 +236,7 @@ function Shell({
                     <NetworkStatus />
                     <QueuedRuns />
                     <ActionFile />
+                    <RevealedValues />
                     <SidePanelDock>
                         <PageContent
                             className={cn(

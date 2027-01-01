@@ -587,6 +587,7 @@
     "Copy": "Copier",
     "Copy :label": "Copier :label",
     "Copy the token now: it won't be shown again": "Copiez le jeton dès maintenant : il ne sera plus affiché",
+    "Copy this now: it won't be shown again": "Copiez ceci dès maintenant : cela ne sera plus affiché",
     "Couldn't check this passkey. Try again.": "Cette clé d’accès n’a pas pu être vérifiée. Réessayez.",
     "Couldn't connect to Redis.": "Impossible de se connecter à Redis.",
     "Couldn't connect to the database.": "Impossible de se connecter à la base de données.",

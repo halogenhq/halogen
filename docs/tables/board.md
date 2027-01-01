@@ -101,7 +101,7 @@ If you use both, the icon takes the place of the dot and shows its color.
 
 ## What a card shows
 
-A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. Its menu holds every action of the record.
+A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. Its menu holds every action of the record. To tint a card by its record, [color its row](layout.md#coloring-a-row).
 
 To save space, a card leaves out the label of a value that is clear without it, such as a name. It keeps the label of a plain number, of an icon, and of two values that look alike, such as two dates.
 

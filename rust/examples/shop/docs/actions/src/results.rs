@@ -70,6 +70,64 @@ pub mod outcomes {
     //#endregion actions/results-and-undo/outcomes
 }
 
+pub mod reveal {
+    //#region actions/results-and-undo/reveal
+    use halogen::{Action, ActionDefinition, ActionResult, RevealedValues};
+    use laravel::auth::Access;
+
+    use crate::models::{Customer, CustomerPolicy, User};
+
+    #[derive(Action)]
+    pub struct RotateApiKey;
+
+    impl Action for RotateApiKey {
+        type Model = Customer;
+        type User = User;
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Customer, ()>,
+        ) -> ActionDefinition<Customer, ()> {
+            definition
+                .label("Rotate API key")
+                .requires_confirmation()
+                .reveals()
+        }
+
+        async fn authorize(user: &User, customer: &Customer) -> laravel::Result<Access> {
+            Ok(CustomerPolicy::update(user, customer).into())
+        }
+
+        async fn handle(
+            customer: &mut Customer,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            let key = rotate_key(customer).await?;
+            Ok(ActionResult::reveal(
+                RevealedValues::new("API key rotated")
+                    .description("Copy the key now. The old one stopped working.")
+                    .value("Key ID", key.id)
+                    .value("API key", key.secret),
+            ))
+        }
+    }
+    //#endregion actions/results-and-undo/reveal
+
+    pub struct ApiKey {
+        pub id: String,
+        pub secret: String,
+    }
+
+    // Stands for the service that stores the key's hash.
+    async fn rotate_key(customer: &Customer) -> laravel::Result<ApiKey> {
+        Ok(ApiKey {
+            id: format!("customer-{}", customer.id),
+            secret: laravel::str::random(40),
+        })
+    }
+}
+
 pub mod redirects {
     //#region actions/results-and-undo/redirects
     use halogen::{ActionResult, ResourcePage};

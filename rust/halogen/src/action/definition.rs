@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 use super::builtin::{IntoAttributes, IntoRelations, Replica};
 use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
+use super::result::Answers;
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{Footer, FooterAction, Input, InputField};
 use crate::form::{Form, FormComponent, FormData, FormSpec, IntoComponents, Step, Wizard};
@@ -211,6 +212,7 @@ pub(super) struct ActionSpec {
     pub(super) key_bindings: Vec<KeyBinding>,
     pub(super) downloads: bool,
     pub(super) openable: bool,
+    pub(super) reveals: bool,
     pub(super) atomic: bool,
     pub(super) without_database_transactions: bool,
     pub(super) titles: Titles,
@@ -245,6 +247,7 @@ impl std::fmt::Debug for ActionSpec {
             .field("in_modal", &self.in_modal)
             .field("downloads", &self.downloads)
             .field("openable", &self.openable)
+            .field("reveals", &self.reveals)
             .field("atomic", &self.atomic)
             .field("without_database_transactions", &self.without_database_transactions)
             .field("requires_version", &self.requires_version)
@@ -606,6 +609,20 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
+    /// Lets the action's `handle` answer with values that the page shows once, through
+    /// [`ActionResult::reveal`](super::ActionResult::reveal), such as the key that it just made. A record
+    /// action, a [`ResourceAction`](super::ResourceAction), a [`PageAction`](super::PageAction), a
+    /// [`PanelAction`](super::PanelAction) in the user menu and a
+    /// [`BulkCollectionAction`](super::BulkCollectionAction) reveal values.
+    ///
+    /// Only the panel's pages run it: the HTTP API, the MCP server and the assistant answer that it runs
+    /// there, before it does anything. The panel fails to boot when the action is also
+    /// [`queued`](Self::queued), whose page is gone by the time it ends, or [`downloads`](Self::downloads).
+    pub fn reveals(mut self) -> Self {
+        self.spec.reveals = true;
+        self
+    }
+
     /// Runs the bulk action on every selected record or on none: the records run in one
     /// transaction, and a record whose `handle` fails, with a [`Fail`](super::Fail) or any other
     /// error, rolls them all back. A [`Skip`](super::Skip) still skips its record alone.
@@ -806,6 +823,11 @@ impl ActionSpec {
             !(self.atomic && self.without_database_transactions),
             "the action `{name}` is `atomic`, so it runs in a transaction: remove its `without_database_transactions`",
         );
+        assert!(
+            !(self.reveals && (self.queued || self.downloads)),
+            "the action `{name}` reveals values, which only the page that ran it shows: remove its `reveals`, or its \
+             `queued`, `downloads` and `openable`",
+        );
         let mut action = schema::Action {
             name: name.to_owned(),
             requires_confirmation: self.requires_confirmation,
@@ -848,6 +870,14 @@ impl ActionSpec {
             !self.without_database_transactions,
             "the action `{name}` runs in no transaction already: remove its `without_database_transactions`",
         );
+    }
+
+    pub(super) fn answers(&self) -> Answers {
+        Answers {
+            downloads: self.downloads,
+            openable: self.openable,
+            reveals: self.reveals,
+        }
     }
 
     // The export and the import run from dialogs of their own, whose endpoints read none of these.
@@ -1126,6 +1156,26 @@ mod tests {
             .optimistic(RowPatch::new().set(Status, "approved"))
             .queued();
         super::super::queued::assert_queueable("approve-selected", &definition.spec);
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `rotate-key` reveals values, which only the page that ran it shows")]
+    fn a_queued_action_reveals_no_value() {
+        let _ = ActionDefinition::<(), ()>::new()
+            .reveals()
+            .queued()
+            .spec
+            .to_schema("rotate-key");
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `rotate-key` reveals values, which only the page that ran it shows")]
+    fn an_action_answers_with_a_file_or_with_values() {
+        let _ = ActionDefinition::<(), ()>::new()
+            .openable()
+            .reveals()
+            .spec
+            .to_schema("rotate-key");
     }
 
     #[test]

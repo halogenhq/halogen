@@ -52,6 +52,7 @@ type Definition[M, I any] struct {
 	requiresVersion      bool
 	downloads            bool
 	openable             bool
+	reveals              bool
 	keyBindings          []KeyBinding
 	modalHeading         func(ctx context.Context, record *M) string
 	modalDescription     func(ctx context.Context, record *M) string
@@ -238,6 +239,21 @@ func (d *Definition[M, I]) Openable() *Definition[M, I] {
 	return d
 }
 
+// Reveals lets the action's Handle answer with values that the page shows
+// once, through Reveal, such as the key that it just made. A record action, a
+// resource's, a page's, the user menu's and a [NewBulkCollectionAction] reveal
+// values.
+//
+// Only the panel's pages run it: the HTTP API, the MCP server and the assistant
+// answer that it runs there, before it does anything. The panel refuses to boot
+// when the action is also Queued, whose page is gone by the time it ends, or
+// Downloads.
+func (d *Definition[M, I]) Reveals() *Definition[M, I] {
+	d.reveals = true
+
+	return d
+}
+
 // RequiresVersion runs the action on the record as the page showed it: a
 // record that changed since is refused with a toast that says so.
 func (d *Definition[M, I]) RequiresVersion() *Definition[M, I] {
@@ -306,6 +322,8 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "runs in no transaction already: remove its WithoutDatabaseTransactions"
 	case d.downloads:
 		return "downloads no file: it runs on the form's state, so make it an action of the page"
+	case d.reveals:
+		return "reveals no value: it runs on the form's state, so make it an action of the page"
 	case d.optimistic != nil || d.optimisticFunc != nil:
 		return "patches no row: it runs on the form's state, which its Handle changes, so drop its Optimistic"
 	case d.style.isSet() || d.countBadge != nil:
@@ -390,12 +408,16 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Destructive:         d.destructive,
 		Downloads:           d.downloads,
 		Openable:            d.openable,
+		Reveals:             d.reveals,
 		Atomic:              d.atomic,
 		WithoutTransactions: d.withoutTransactions,
 		Undoable:            d.undoable,
 		AbilityOwner:        d.abilityOwner,
 	}
 	var problems []error
+	if d.reveals && (d.queued || d.downloads) {
+		problems = append(problems, fmt.Errorf("the %s action Reveals values, which only the page that ran it shows: remove its Reveals, or its Queued, Downloads and Openable", name))
+	}
 	if d.abilityOwner != "" {
 		if _, err := names.Ability(d.abilityOwner, "authorize"); err != nil {
 			problems = append(problems, fmt.Errorf("the %s action's AbilityOwner %q names nothing: %w: give it an ASCII letter, then ASCII letters, digits and underscores", name, d.abilityOwner, err))

@@ -15,13 +15,14 @@ import (
 
 // Result is what an action's run leads to: its toast, and the page it goes
 // to, back to the page it ran from unless Redirect sets one, or the file it
-// downloads.
+// downloads, or the values it reveals.
 type Result struct {
 	notification *schema.Notification
 	notifier     Notification
 	redirect     string
 	leads        bind.Leads
 	download     *bind.File
+	revealed     *RevealedValues
 	partial      *bind.Partial
 	data         jsontext.Value
 	dataErr      error
@@ -186,7 +187,7 @@ func (r *Result) bound(ctx context.Context) *bind.Result {
 	if r.notifier != nil {
 		notification = new(r.notifier.Toast(ctx))
 	}
-	return &bind.Result{Notification: notification, Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
+	return &bind.Result{Notification: notification, Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Revealed: r.revealed.bound(ctx), Partial: r.partial, Data: r.data, DataErr: r.dataErr}
 }
 
 // Skip skips one record of a bulk action's run for reason, which the toast

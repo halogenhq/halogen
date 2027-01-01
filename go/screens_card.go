@@ -241,7 +241,7 @@ func cardRecords(rows []schema.ResourceRecord, routeKey, titled string, columns 
 				cards[i][name], err = shortOf(value, false)
 			case name == schema.RecordColor && whole:
 				cards[i][name] = value
-			case strings.HasPrefix(name, "$") && name != schema.RecordTitle && name != schema.RecordColor && (whole || name == schema.RecordLocales):
+			case strings.HasPrefix(name, "$") && name != schema.RecordTitle && name != schema.RecordColor && name != schema.LayoutColor && (whole || name == schema.RecordLocales):
 				cards[i][name], err = membersOf(value, kept)
 			case name == schema.CellStates:
 				var named jsontext.Value

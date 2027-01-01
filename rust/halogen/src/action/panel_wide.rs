@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::builtin::assert_not_builtin;
 use super::bulk::Titles;
 use super::definition::ActionSpec;
+use super::result::Answers;
 use super::run::{RunInput, assert_no_uploads, modal_for, validated};
 use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction};
 use crate::PolicyAbility;
@@ -302,7 +303,11 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
             return Err(laravel::abort(404));
         }
         let values = validated(self.action.form(), user, input).await?;
-        self.runner.run(user, resource, key.unwrap_or_default(), values)?.await
+        let result = self
+            .runner
+            .run(user, resource, key.unwrap_or_default(), values)?
+            .await?;
+        result.declared(Answers::default())
     }
 
     pub(crate) async fn prepare_bulk(&self, user: &U, input: RunInput) -> laravel::Result<Box<dyn PreparedBulk<U>>> {
@@ -327,9 +332,9 @@ fn defined<A: 'static, U: Send + Sync + 'static>(name: &str, definition: ActionS
          `count_badge_with`: only a resource's or a page's own action on no record does",
     );
     assert!(
-        !definition.downloads,
-        "the action `{name}` that `Panel::resources_with` adds can't download a file: only a resource's or a page's own \
-         action does",
+        !definition.downloads && !definition.reveals,
+        "the action `{name}` that `Panel::resources_with` adds can't download a file or reveal values: only a \
+         resource's or a page's own action does",
     );
     let action = RecordLessAction::defined(name, type_name::<A>(), definition);
     assert_no_uploads(name, action.form(), "the actions that `Panel::resources_with` adds");

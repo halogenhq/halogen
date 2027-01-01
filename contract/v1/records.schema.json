@@ -527,6 +527,10 @@
                     "description": "What the columns' closures, such as `TextColumn::tooltip_with`, give the record's cells, by column name, on a list's row.",
                     "type": "object"
                 },
+                "$color": {
+                    "$ref": "./schema.schema.json#/$defs/Color",
+                    "description": "The color that the table's `recordColor` gives the record, which tints its row and its card on a phone or a board."
+                },
                 "$currencies": {
                     "additionalProperties": {
                         "type": "string"
@@ -540,6 +544,10 @@
                     },
                     "description": "The HTML that the server rendered and sanitized for each text entry with `html` beside a field of its name, by name, on a create or edit page, where the record holds the field's own value under the name. An entry without a text isn't among them, nor one of a translatable field, which holds a text for each locale: it shows the field's value as text.",
                     "type": "object"
+                },
+                "$layoutColor": {
+                    "$ref": "./schema.schema.json#/$defs/Color",
+                    "description": "The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` lays out."
                 },
                 "$locales": {
                     "additionalProperties": {

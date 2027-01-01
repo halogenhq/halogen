@@ -13,7 +13,7 @@ use super::files::makes_file;
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
-use super::result::{ActionResult, PendingQueue};
+use super::result::{ActionResult, Answers, PendingQueue};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
@@ -52,8 +52,7 @@ pub struct RecordAction<U> {
     record_modal: RecordModal,
     selected_records: Option<&'static str>,
     pub(super) kind: Kind<U>,
-    downloads: bool,
-    openable: bool,
+    answers: Answers,
     replica: Option<Replica>,
     pub(super) requires_version: bool,
     undoable: bool,
@@ -70,7 +69,7 @@ impl<U> std::fmt::Debug for RecordAction<U> {
         formatter
             .debug_struct("RecordAction")
             .field("selected_records", &self.selected_records)
-            .field("downloads", &self.downloads)
+            .field("answers", &self.answers)
             .field("requires_version", &self.requires_version)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
@@ -231,8 +230,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 footers,
                 page: definition.url,
             })),
-            downloads: definition.downloads,
-            openable: definition.openable,
+            answers: definition.answers(),
             replica,
             requires_version: definition.requires_version,
             undoable: definition.undoable,
@@ -272,8 +270,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             record_modal: RecordModal::default(),
             selected_records: None,
             kind: Kind::Url(url, action.ability),
-            downloads: false,
-            openable: false,
+            answers: Answers::default(),
             replica: None,
             requires_version: false,
             undoable: false,
@@ -618,7 +615,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             }
         };
         let ran = taking.during(&mut files, run).await;
-        match ran.and_then(|result| result.declared(self.downloads, self.openable)) {
+        match ran.and_then(|result| result.declared(self.answers)) {
             Ok(result) => Ok((result, files)),
             failed => {
                 files.settle(&failed).await;
@@ -649,7 +646,13 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
 
     /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
     pub fn is_download(&self) -> bool {
-        self.downloads
+        self.answers.downloads
+    }
+
+    /// Whether the action answers with values that the page shows once (see
+    /// [`ActionDefinition::reveals`]).
+    pub(crate) fn reveals(&self) -> bool {
+        self.answers.reveals
     }
 
     /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
@@ -658,7 +661,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     }
 
     fn waits_for_link(&self) -> bool {
-        self.downloads && !self.queued && !makes_file(self.openable)
+        self.answers.downloads && !self.queued && !makes_file(self.answers.openable)
     }
 
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that

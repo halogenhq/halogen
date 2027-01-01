@@ -3,16 +3,13 @@
     import { cn } from '@/lib/cn';
     import DayNumber from './day-number.svelte';
 
-    // The most dots that a day of a narrow month has the room for.
-    const DOTS = 3;
-
     // A day of a month that has no room for its records' titles, with a dot for each.
-    let { number, isToday, count, color }: { number: string; isToday: boolean; count: number; color: Color } = $props();
+    let { number, isToday, colors }: { number: string; isToday: boolean; colors: Color[] } = $props();
 </script>
 
 <DayNumber {isToday}>{number}</DayNumber>
 <span class="flex h-2 items-center gap-1">
-    {#each { length: Math.min(count, DOTS) }}
+    {#each colors as color, index (index)}
         <span class={cn('size-2 rounded-full', colorClass(color, 'mark'))} data-dot=""></span>
     {/each}
 </span>

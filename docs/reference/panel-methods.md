@@ -386,7 +386,7 @@ When a call can't go ahead, it throws the exception that Laravel would answer th
 
 To check for a change, pass the `version` that `read` gave you to `update`, `delete` or `run`. Without it, the call goes ahead whatever another user saved in between.
 
-`UserRecords` doesn't upload files, and doesn't run an action that asks for a password or one that downloads a file outside the queue.
+`UserRecords` doesn't upload files, and doesn't run an action that asks for a password, shows a value once or downloads a file outside the queue.
 :::
 
 ### Looking up what a panel has

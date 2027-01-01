@@ -263,6 +263,8 @@ func bindPanelWide[U, I any](target bind.ActionTarget, action any, define func(*
 	switch {
 	case definition.downloads:
 		return nil, fmt.Errorf("the panel's %s action %s runs on every resource: only a resource's own record action downloads", kind, bound.Schema.Name)
+	case definition.reveals:
+		return nil, fmt.Errorf("the panel's %s action %s runs on every resource: only a resource's or a page's own action reveals values", kind, bound.Schema.Name)
 	case definition.optimisticFunc != nil, bound.Optimistic != nil:
 		return nil, fmt.Errorf("the panel's %s action %s runs on every resource, whose rows it can't patch: remove its optimistic patch", kind, bound.Schema.Name)
 	case bound.Modal != nil:

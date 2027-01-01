@@ -1019,19 +1019,46 @@ export function runTable({ mount }: TableOptions): void {
                 { id: 1, title: 'Async Rust', starts_at: '2026-12-30T18:00:00Z', ends_at: '2026-12-30T21:00:00Z' },
                 { id: 2, title: 'WebAssembly', starts_at: '2026-12-30T22:00:00Z', ends_at: '2026-12-31T01:00:00Z' },
             ];
-            const calendar = async (view: 'month' | 'agenda' | undefined, width: number) => {
+            const calendar = async (
+                view: 'month' | 'agenda' | undefined,
+                width: number,
+                rows: ResourceRecord[] = meetups,
+            ) => {
                 vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
                 // The address has the view that the user chose, and none where the list opens on its default.
                 const url = `/admin/posts${view ? `?calendar=${view}` : ''}`;
                 const query = { layout: 'calendar', calendar: view ?? 'month', date: '2026-12-01' } as const;
                 const shown = { calendar: { start: 'starts_at', end: 'ends_at' }, toolbarActions: [remove] };
-                await show(shown, { rows: meetups, ...queried(query), page: { url } });
+                await show(shown, { rows, ...queried(query), page: { url } });
             };
 
             it("shows an event's hour where the month has the room", async () => {
                 await calendar('month', 1100);
                 await find({ text: '6:00pm' });
                 await scene.audit();
+            });
+
+            it('draws a record in the color that the calendar gives it, and marks it in the agenda', async () => {
+                const [workshop, talk] = meetups;
+                const colored: ResourceRecord[] = [{ ...workshop, $layoutColor: 'warning' }, talk];
+                const colorOf = (title: string) => {
+                    const event = screen.getAllByText(title)[0].closest('[data-event]')!;
+                    return ['warning', 'primary'].filter(
+                        (color) => event.matches(`.color-${color}`) || event.querySelector(`.color-${color}`),
+                    );
+                };
+                await calendar('month', 1100, colored);
+                await find({ text: 'Async Rust' });
+                expect([colorOf('Async Rust'), colorOf('WebAssembly')]).toEqual([['warning'], ['primary']]);
+                await scene.clear();
+                await calendar('agenda', 1100, colored);
+                await find({ text: 'Async Rust' });
+                expect([colorOf('Async Rust'), colorOf('WebAssembly')]).toEqual([['warning'], []]);
+                await scene.clear();
+                await calendar('month', 366, colored);
+                await get('link', 'Show December 30, 2026: Async Rust, WebAssembly');
+                const dots = [...document.querySelectorAll('[data-dot]')].slice(0, 2);
+                expect(dots.map((dot) => dot.matches('.color-warning'))).toEqual([true, false]);
             });
 
             it("names a narrow month's days by their events, and opens one in the agenda", async () => {
