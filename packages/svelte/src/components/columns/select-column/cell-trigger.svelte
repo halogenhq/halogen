@@ -4,7 +4,7 @@
     import CellButton from './cell-button.svelte';
     import Swatch from './swatch.svelte';
 
-    // The column names the button. Its current choice describes it, so a change of value doesn't rename the control.
+    // The column and its current choice name the button, as a filter's name its own, so speech input finds it by either.
     let {
         label,
         value,
@@ -21,13 +21,13 @@
     const id = $props.id();
 </script>
 
-<ComboboxTrigger {...props} aria-describedby={id} aria-invalid={invalid}>
+<ComboboxTrigger {...props} aria-labelledby={`${id}-column ${id}-value`} aria-invalid={invalid}>
     {#snippet render({ props, state, children })}
         <CellButton {...props}>{@render children?.(state)}</CellButton>
     {/snippet}
-    <span class="sr-only">{label}</span>
+    <span id={`${id}-column`} class="sr-only">{label}</span>
     <span class="flex min-w-0 items-center gap-1.5">
         <Swatch color={swatch} />
-        <span {id} aria-hidden="true" class="truncate">{value}</span>
+        <span id={`${id}-value`} class="truncate">{value}</span>
     </span>
 </ComboboxTrigger>

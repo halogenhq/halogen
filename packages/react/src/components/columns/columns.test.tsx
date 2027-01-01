@@ -53,7 +53,7 @@ describe('SelectColumnCell', () => {
             />
         );
         const { rerender } = render(cell('3', 'Rust'));
-        const trigger = (description: string) => screen.getByRole('button', { name: 'Value', description });
+        const trigger = (shown: string) => screen.getByRole('button', { name: `Value ${shown}` });
         expect(trigger('Rust').textContent).toContain('Rust');
         fireEvent.click(trigger('Rust'));
         fireEvent.click(await screen.findByRole('option', { name: 'Go' }));
