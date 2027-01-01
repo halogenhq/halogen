@@ -532,7 +532,7 @@ func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
 	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "mail" {
 		t.Fatalf("the reminders queued %d batches", len(batches))
 	}
-	sent.AssertQueuedTimes[mail.Message](0)
+	sent.AssertQueuedTimes[admin.ConfirmSubscription](0)
 
 	batch := halogentest.QueuedRun(t, queue, "subscribers")
 	for _, job := range batch.Jobs {
@@ -540,9 +540,9 @@ func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
-	sent.AssertQueuedTimes[mail.Message](pending)
-	sent.AssertQueued(func(message mail.Message, _ mail.QueuedEmail) bool {
-		return message.Subject == "Confirm your subscription to The Forge"
+	sent.AssertQueuedTimes[admin.ConfirmSubscription](pending)
+	sent.AssertQueued(func(_ admin.ConfirmSubscription, email mail.QueuedEmail) bool {
+		return email.Subject == "Confirm your subscription to The Forge"
 	})
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
 		return n.Title == fmt.Sprintf("%d pending readers were reminded", pending) && n.Status == schema.StatusSuccess

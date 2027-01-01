@@ -14,6 +14,7 @@ use app::models::{Tag, User};
 use halogen::Plugin;
 use halogen_backup::Backup;
 use halogen_barcodes::Barcodes;
+use halogen_email_texts::EmailTexts;
 use halogen_headline_notice::HeadlineNotice;
 use halogen_health::Health;
 use halogen_maps::Maps;
@@ -128,6 +129,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <MediaLibraryPlugin as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "media-library-panel/media-library.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
+                "id": "email-texts",
+                "name": "EmailTexts",
+                "version": <EmailTexts<User> as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "email-texts-panel/email-texts.js", "renderer": null }],
                 "configSection": "none",
             },
             {

@@ -246,8 +246,8 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
     assert!(html.contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#)));
     // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Headline
     // notice plugin's hand-written module, which has no manifest, imports its banner at the banner's own URL. The
-    // Barcodes, Maps and Media library plugins' modules have a manifest and names without a hash, so the map gives
-    // each its hash.
+    // Barcodes, Email texts, Maps and Media library plugins' modules have a manifest and names without a hash, so the
+    // map gives each its hash.
     let start = html.find(r#"<script type="importmap""#).expect("an import map");
     let map = &html[start + html[start..].find('>').expect("the map's tag") + 1..];
     let map: Value = serde_json::from_str(&map[..map.find("</script>").expect("the map's end")]).expect("the map");
@@ -259,14 +259,20 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .collect();
     assert!(
         mapped.iter().all(|url| {
-            ["barcodes-panel", "maps-panel", "media-library-panel"]
-                .iter()
-                .any(|module| url.starts_with(&format!("http://localhost/vendor/{module}/")))
+            [
+                "barcodes-panel",
+                "email-texts-panel",
+                "maps-panel",
+                "media-library-panel",
+            ]
+            .iter()
+            .any(|module| url.starts_with(&format!("http://localhost/vendor/{module}/")))
         }),
         "{mapped:?}"
     );
     let modules = [
         "barcodes-panel/barcodes-image",
+        "email-texts-panel/email-texts-preview",
         "maps-panel/maps-entry",
         "maps-panel/maps-picker",
         "maps-panel/place-map",

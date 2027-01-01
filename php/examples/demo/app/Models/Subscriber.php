@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\SubscriberStatus;
-use App\Notifications\ConfirmSubscription;
+use App\Mail\ConfirmSubscription;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Mail;
 
 final class Subscriber extends Model
 {
     use Notifiable;
+
+    // The column's default, which a reader of a sheet without languages has before the model is read again.
+    protected $attributes = ['locale' => 'en'];
 
     /** @return BelongsTo<Publication, $this> */
     public function publication(): BelongsTo
@@ -31,7 +35,7 @@ final class Subscriber extends Model
     /** Mails the link that confirms the reader's address. */
     public function sendConfirmation(): void
     {
-        $this->notify(new ConfirmSubscription);
+        Mail::to($this)->locale($this->locale)->queue(ConfirmSubscription::for($this));
     }
 
     protected function casts(): array

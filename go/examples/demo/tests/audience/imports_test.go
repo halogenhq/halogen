@@ -16,7 +16,6 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
@@ -81,7 +80,7 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 		t.Fatalf("the new reader isn't on the list: %v", err)
 	}
 	// Only the create form asks whether to send the confirmation email.
-	emails.AssertQueuedTimes[mail.Message](0)
+	emails.AssertQueuedTimes[admin.ConfirmSubscription](0)
 	if mai.PublicationID != forge.ID || mai.Source != "import" || mai.Status != models.SubscriberStatusPending || mai.Locale != "vi" {
 		t.Errorf("the new reader is %+v", mai)
 	}
@@ -113,7 +112,7 @@ func TestTheNewReadersOfASheetAreAskedToConfirmWhenTheOrganizerWantsIt(t *testin
 
 	halogentest.Import(moderator.From(list), list, "meetup.csv", []byte("Email,First name\r\nbob.vo@example.com,Bob\r\n"), nil).
 		AssertRedirect(list)
-	emails.AssertQueuedTimes[mail.Message](0)
+	emails.AssertQueuedTimes[admin.ConfirmSubscription](0)
 	// A column that the sheet leaves out takes its field's default.
 	if bob, err := model.Query[models.Subscriber]().WhereEq("email", "bob.vo@example.com").First(ctx); err != nil || bob.Locale != "en" || len(bob.Interests.V) != 0 {
 		t.Errorf("Bob is on the list as %+v: %v", bob, err)
@@ -122,7 +121,7 @@ func TestTheNewReadersOfASheetAreAskedToConfirmWhenTheOrganizerWantsIt(t *testin
 	sheet := "Email,First name\r\n" + known.Email + "," + known.FirstName + "\r\nchi.ngo@example.com,Chi\r\n"
 	halogentest.ImportWith(t, moderator.From(list), list, "meetup.csv", []byte(sheet), nil, admin.SubscriberImportOptions{SendConfirmation: true}).
 		AssertRedirect(list)
-	if sent := emails.Queued[mail.Message](); len(sent) != 1 || !sent[0].HasTo("chi.ngo@example.com") {
+	if sent := emails.Queued[admin.ConfirmSubscription](); len(sent) != 1 || !sent[0].HasTo("chi.ngo@example.com") {
 		t.Errorf("the import asks %+v to confirm, not Chi alone", sent)
 	}
 }
