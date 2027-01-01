@@ -9,7 +9,7 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use halogen::{AnyPanel, Panel, Plugin};
-use halogen_media_library::spatie_medialibrary::{Collection, Media, MediaLibrary, MediaRecord, ModelRef};
+use halogen_media_library::spatie_medialibrary::{Collection, Config, Media, MediaLibrary, MediaRecord, ModelRef};
 use halogen_media_library::{
     EditMedia, EditMediaInput, MediaCollection, MediaLibraryPlugin, MediaProperty, MediaResource, MediaTextsValue,
     MediaUpload,
@@ -19,7 +19,6 @@ use laravel::event;
 use laravel::http::client::Attachment;
 use laravel::model::model;
 use laravel::testing::TestResponse;
-use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
 
 pub mod support;
@@ -651,7 +650,7 @@ async fn two_properties_of_one_key_are_refused(_app: Application) {
     let twice = || [MediaProperty::credit(), MediaProperty::new("credit")];
     let plugin = MediaLibraryPlugin::default().properties(twice());
     let panel: &AnyPanel<User> = &panel(plugin.clone());
-    let error = <MediaLibraryPlugin as Plugin<User>>::boot(&plugin, panel, &())
+    let error = <MediaLibraryPlugin as Plugin<User>>::boot(&plugin, panel, &Config::default())
         .await
         .expect_err("two texts would have one place");
     assert!(
