@@ -142,7 +142,7 @@ final class BarcodesTest extends TestCase
         $this->actingAs(Member::named('Ada'));
 
         $this->products()->store(['name' => 'Ink', 'barcode' => '40063'])->assertInvalid(['barcode' => '13']);
-        $this->assertSame('Quét', $this->panel()->assertRenderHookProps('BarcodesScan', self::SCHEMAS.'/barcodes-scan.schema.json', 'products')['labels']['scan'] ?? null);
+        $this->assertSame('Quét mã', $this->panel()->assertRenderHookProps('BarcodesScan', self::SCHEMAS.'/barcodes-scan.schema.json', 'products')['labels']['scan'] ?? null);
     }
 
     private function products(): ResourceTester
