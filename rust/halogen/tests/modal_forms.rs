@@ -461,7 +461,7 @@ impl halogen::ResourceHooks for SheetResource {
         table.columns((TextColumn::new(Sheet::name),)).lazy_loaded()
     }
 
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+    fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
         actions.add_import().add_export()
     }
 
