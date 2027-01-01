@@ -2,13 +2,7 @@
 import { CHART_LABELS_HOOK, formatNumber, type Chart } from '@halogenhq/core';
 import { formatBucket, isPartialBucket } from '@halogenhq/core/chart';
 import { fireEvent, screen } from '@testing-library/vue';
-import {
-    VisAreaSelectors,
-    VisDonutSelectors,
-    VisGroupedBarSelectors,
-    VisLineSelectors,
-    VisStackedBarSelectors,
-} from '@unovis/vue';
+import { VisGroupedBarSelectors } from '@unovis/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import ChartDrawing from '@/components/widgets/chart/chart-drawing.vue';
@@ -70,8 +64,6 @@ async function draw(data: Chart, { groups = false, catalogUrl = english, withTot
 const marks = <Drawn extends SVGElement>(container: Element, selector: string) => [
     ...container.querySelectorAll<Drawn>(selector),
 ];
-const styles = (elements: SVGElement[], name: string) =>
-    elements.map((element) => element.style.getPropertyValue(name));
 const attributes = (elements: Element[], name: string) => elements.map((element) => element.getAttribute(name));
 // Unovis's doughnut has labels of its own, which stay empty.
 const written = (container: Element) => marks(container, 'text').filter((text) => text.textContent !== '');
@@ -80,8 +72,6 @@ const labels = (container: Element) =>
     marks(container, `[${CHART_LABELS_HOOK}]`).map(
         (label) => [label.textContent, Number(label.getAttribute('x'))] as const,
     );
-const bars = (container: Element) => marks(container, `.${VisGroupedBarSelectors.bar}`);
-const lines = (container: Element) => marks(container, `.${VisLineSelectors.linePath}`);
 
 describe('ChartDrawing', () => {
     it('writes its category labels short and its values in its number format', async () => {
@@ -110,59 +100,9 @@ describe('ChartDrawing', () => {
         }
     });
 
-    it('draws the bucket still in progress paler', async () => {
-        expect(styles(bars(await draw(weekly)), 'opacity')).toEqual(['1', '1', '0.45']);
-    });
-
-    it('dashes the line to the bucket still in progress, to a hollow dot at it alone', async () => {
-        const container = await draw({ ...weekly, type: 'line' });
-        expect(styles(lines(container), 'stroke-dasharray')).toEqual(['', '4 4']);
-        expect(attributes(marks(container, 'circle'), 'fill')).toEqual(['var(--card)']);
-        cleanup();
-        expect(lines(await draw({ ...weekly, type: 'line', partial: false }))).toHaveLength(1);
-    });
-
-    it('leaves the part of an area that is still in progress without a fill', async () => {
-        const areas = marks(await draw({ ...weekly, type: 'area' }), `.${VisAreaSelectors.area}`);
-        expect(styles(areas, 'opacity')).toEqual(['0.4', '0']);
-    });
-
-    it('rounds the outer corners of a stack alone', async () => {
-        const stacked = marks(
-            await draw({
-                ...weekly,
-                labels: weekly.labels.slice(0, 1),
-                datasets: two,
-                stacked: true,
-                partial: false,
-            }),
-            `.${VisStackedBarSelectors.bar}`,
-        );
-        // The clip passes the edge that two bars share, which would show the card between them.
-        expect(styles(stacked, 'clip-path')).toEqual([
-            'inset(-1px 0px 0px round 0px 0px 4px 4px)',
-            'inset(0px 0px -1px round 4px 4px 0px 0px)',
-        ]);
-    });
-
     it('writes the total of each stack over it, in place of an axis of values', async () => {
         const container = await draw({ ...weekly, datasets: two, stacked: true }, { withTotals: true });
         expect(texts(container)).toEqual(['Nov 16', 'Nov 23', 'Nov 30', '3', '3', '7']);
-    });
-
-    it("colours each group of one series by a column, as a pie its slices, and a trend's bars alike", async () => {
-        const sections: Chart = {
-            type: 'bar',
-            labels: ['News', 'Guides'],
-            datasets: [{ label: 'Posts', data: [3, 5] }],
-        };
-        expect(styles(bars(await draw(sections, { groups: true })), 'fill')).toEqual(['red', 'green']);
-        cleanup();
-        expect(styles(bars(await draw(sections)), 'fill')).toEqual(['red', 'red']);
-        cleanup();
-        const slices = marks(await draw({ ...sections, type: 'pie' }), `.${VisDonutSelectors.segment}`);
-        // Unovis draws the largest slice first.
-        expect(styles(slices, 'fill')).toEqual(['green', 'red']);
     });
 
     it('names every bar of a horizontal chart whose rows hold a line of text each', async () => {

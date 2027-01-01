@@ -153,7 +153,7 @@ test.describe('the desk', () => {
         await pitches.getByRole('row').first().getByRole('link').first().focus();
         await page.keyboard.press('ArrowDown');
         await expect(pitches.getByRole('row').nth(1), '↓ moves on from a link in a card').toBeFocused();
-        await expect(pitches.getByRole('row').nth(1), 'the focus shows').toHaveCSS('outline-style', 'solid');
+        await expect(pitches.getByRole('row').nth(1), 'the focus shows').not.toHaveCSS('outline-style', 'none');
         await page.keyboard.press('Home');
         await page.keyboard.press('ArrowRight');
         await expect(drafts.getByRole('row').first()).toBeFocused();

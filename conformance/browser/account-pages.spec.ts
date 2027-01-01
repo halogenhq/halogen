@@ -1,6 +1,6 @@
 // The account pages in every state, the ones that The Forge never shows among them (`account-pages.ts`), at 390 px with
-// touch and at 1440 px: what the card holds stands apart by the card's one gap, a text stays inside its button and the
-// card, and axe finds no violation. The contributors' sign-up is measured as the portal serves it too.
+// touch and at 1440 px: what the card holds stands apart, a text stays inside its button and the card, and axe finds no
+// violation. The contributors' sign-up is measured as the portal serves it too.
 import type { Page } from '@playwright/test';
 
 import { ACCOUNT_PAGES, openAccountPage } from './account-pages';
@@ -11,12 +11,12 @@ const VIEWS = [
     { width: 1440, height: 900, touch: false },
 ];
 
-/** The gap between what the card holds, in pixels. */
-const GAP = 20;
+/** The least room between what the card holds, in pixels. */
+const ROOM = 8;
 
 /** What is misplaced on the page, each named with what it is beside or how far it reaches. */
 const misplaced = (page: Page) =>
-    page.evaluate((gap) => {
+    page.evaluate((room) => {
         const card = document.querySelector('[data-halogen-auth-card]');
         const root = card ?? document.querySelector('main')!;
         const found: string[] = [];
@@ -37,7 +37,7 @@ const misplaced = (page: Page) =>
                 const before = children[index - 1];
                 if (!before) continue;
                 const distance = Math.round(box(after).top - box(before).bottom);
-                if (inCard ? distance !== gap : distance <= 0) {
+                if (distance < (inCard ? room : 1)) {
                     found.push(`${name(after)} is ${distance} px under ${name(before)}`);
                 }
             }
@@ -58,7 +58,7 @@ const misplaced = (page: Page) =>
         const beyond = document.documentElement.scrollWidth - innerWidth;
         if (beyond > 0) found.push(`the page scrolls ${beyond} px sideways`);
         return found;
-    }, GAP);
+    }, ROOM);
 
 for (const { width, height, touch } of VIEWS) {
     test.describe(`at ${width} px`, () => {

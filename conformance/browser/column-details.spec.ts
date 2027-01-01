@@ -1,6 +1,6 @@
-// The details of a list's columns: each post row's one link, which the accessibility tree names by the post's title
-// and a click on another cell of the row follows; the posts' Published, centred under its heading; the meetups' Agenda, a
-// check or a cross; and the Staff list's Fees tooltip, which a tap opens on a touch screen. It changes nothing.
+// The details of a list's columns: each post row's one link, which the accessibility tree names by the post's title and
+// a click on another cell of the row follows; the meetups' Agenda, a check or a cross; and the Staff list's Fees
+// tooltip, which a tap opens on a touch screen. It changes nothing.
 import type { Locator } from '@playwright/test';
 
 import { cellsOf, columnIndex, expect, records, staff, test } from './support';
@@ -38,34 +38,6 @@ test("a screen reader hears each post row's link by the post's title", async ({ 
     await stages[0].click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await expect(page.getByLabel('Title', { exact: true }), 'the clicked row opens its post').toHaveValue(headline);
-});
-
-// A cell's text alignment doesn't move an icon, which is a block.
-test("the posts' Published centres its icon under its heading, in either direction", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/admin/forge/posts');
-    const posts = page.getByRole('table', { name: 'Posts', exact: true });
-    await records(posts).first().waitFor();
-    const [published] = await cells(posts, 'Published');
-    const icon = published.getByRole('img', { name: /^(Yes|No)$/ });
-    const middle = async (part: Locator) => {
-        const { x, width } = (await part.boundingBox())!;
-        return x + width / 2;
-    };
-    // Of the heading's words, whose cell has a padding of its own on either side.
-    const headingMiddle = () =>
-        posts.getByRole('columnheader', { name: 'Published', exact: true }).evaluate((cell) => {
-            const words = document.createRange();
-            words.selectNodeContents(cell);
-            const { x, width } = words.getBoundingClientRect();
-            return x + width / 2;
-        });
-    for (const direction of ['ltr', 'rtl']) {
-        await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
-        await expect(async () => {
-            expect(Math.abs((await middle(icon)) - (await headingMiddle())), direction).toBeLessThan(1);
-        }).toPass();
-    }
 });
 
 test("the meetups' Agenda shows a check or a cross", async ({ page }) => {

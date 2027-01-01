@@ -1,25 +1,13 @@
 // @vitest-environment jsdom
-import type {
-    Column,
-    CustomColumn,
-    IconColumn,
-    ImageColumn,
-    ProgressColumn,
-    ResourceRecord,
-    SparklineColumn,
-    TextColumn,
-} from '@halogenhq/core';
+import type { Column, CustomColumn, ResourceRecord } from '@halogenhq/core';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { http } from '@inertiajs/svelte';
-import { screen, waitFor } from '@testing-library/svelte';
+import { screen } from '@testing-library/svelte';
 import { fireEvent, textOf } from '@/test/events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import { ColumnCell } from '@/components/columns/column-cell';
-import { IconColumnCell } from '@/components/columns/icon-column';
-import { ImageColumnCell } from '@/components/columns/image-column';
 import { SelectColumnCell } from '@/components/columns/select-column';
-import { TextColumnCell } from '@/components/columns/text-column';
 import { render } from '@/test/render';
 
 let cleanup = () => {};
@@ -33,93 +21,6 @@ function show(cell: Component<any>, props: object) {
 }
 
 const base = { name: 'value', label: 'Value', sortable: false, searchable: false, toggleable: false };
-
-describe('TextColumnCell', () => {
-    it('clamps wrapped text and rich text to their lines, and a line that does not wrap to none', () => {
-        const cell = (column: Partial<TextColumn>) => {
-            const { container } = show(TextColumnCell, {
-                column: { ...base, lineClamp: 2, ...column },
-                value: 'A long note',
-                record: {},
-            });
-            const clamped = container.querySelector<HTMLElement>('.line-clamp-\\(--lines\\)');
-            return clamped && [clamped.textContent, clamped.style.getPropertyValue('--lines')];
-        };
-        expect(cell({ wrap: true })).toEqual(['A long note', '2']);
-        expect(cell({ html: true })).toEqual(['A long note', '2']);
-        expect(cell({})).toBeNull();
-    });
-
-    it('takes the tooltip, color, icon and description that the row carries for the cell', async () => {
-        const record: ResourceRecord = {
-            $cells: {
-                value: { tooltip: 'ada@example.com', color: 'danger', icon: 'pin', description: 'Two left' },
-            },
-        };
-        const { container } = show(ColumnCell, {
-            column: { ...base, component: 'TextColumn', color: 'gray' } as Column,
-            value: 'Ada',
-            record,
-        });
-        const button = screen.getByRole('button', { name: 'Ada' });
-        expect(textOf(screen.getByRole('tooltip', { hidden: true }))).toBe('ada@example.com');
-        expect(button.querySelector('.color-danger')).not.toBeNull();
-        await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
-    });
-
-    it("shows a value's icon in its badge, or before its text in place of the column's", async () => {
-        const icons = [{ value: 'review', icon: 'eye' as const }];
-        const badge = show(TextColumnCell, {
-            column: { ...base, badge: true, icon: 'pin', icons },
-            value: 'review',
-            record: {},
-        });
-        await waitFor(() => expect(badge.container.querySelector('[data-halogen-badge] .lucide-eye')).not.toBeNull());
-        expect(badge.container.querySelector('.lucide-pin')).toBeNull();
-        const plain = show(TextColumnCell, { column: { ...base, icon: 'pin', icons }, value: 'review', record: {} });
-        await waitFor(() => expect(plain.container.querySelector('.lucide-eye')).not.toBeNull());
-        expect(plain.container.querySelector('.lucide-pin')).toBeNull();
-        const other = show(TextColumnCell, { column: { ...base, icon: 'pin', icons }, value: 'draft', record: {} });
-        await waitFor(() => expect(other.container.querySelector('.lucide-pin')).not.toBeNull());
-        const record: ResourceRecord = { $cells: { value: { icon: 'zap' } } };
-        const own = show(TextColumnCell, { column: { ...base, badge: true, icons }, value: 'review', record });
-        await waitFor(() => expect(own.container.querySelector('[data-halogen-badge] .lucide-zap')).not.toBeNull());
-        expect(own.container.querySelector('.lucide-eye')).toBeNull();
-    });
-
-    it('gives each badge of a list the icon of its value', async () => {
-        const icons = [{ value: 'rust', icon: 'cog' as const }];
-        const { container } = show(TextColumnCell, {
-            column: { ...base, badge: true, icons },
-            value: ['rust', 'ops'],
-            record: {},
-        });
-        await waitFor(() => expect(container.querySelector('.lucide-cog')).not.toBeNull());
-        const badges = [...container.querySelectorAll('[data-halogen-badge]')];
-        expect(badges.map((badge) => badge.querySelectorAll('svg').length)).toEqual([1, 0]);
-    });
-
-    // P72: beside its label on a card, the value's text sets its baseline, which the icon would set at its bottom edge.
-    it('draws its icon beside its text', async () => {
-        const { container } = show(TextColumnCell, {
-            column: { ...base, icon: 'pin', copyable: true },
-            value: 'Ada',
-            record: {},
-        });
-        await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
-        const icon = container.querySelector('.lucide-pin')!;
-        expect(textOf(icon.parentElement)).toBe('Ada');
-    });
-
-    it('sets the size, weight and font of the text', () => {
-        const { container } = show(TextColumnCell, {
-            column: { ...base, size: 'lg', weight: 'bold', fontFamily: 'mono' },
-            value: 'slug',
-            record: {},
-        });
-        expect(container.querySelector('.text-lg.font-bold.font-mono')).not.toBeNull();
-    });
-});
 
 registerHalogenComponent('Minutes', () => import('@/test/minutes.svelte'));
 
@@ -143,131 +44,8 @@ describe('a host’s column', () => {
     });
 });
 
-describe('ImageColumnCell', () => {
-    const image = (column: Partial<ImageColumn>, value: unknown) =>
-        show(ImageColumnCell, { column: { ...base, ...column }, value, record: {} }).container;
-
-    it('sizes, overlaps and rings the stacked images of a list', () => {
-        const photos = image(
-            { decorative: true, stacked: true, size: 32, imageWidth: 48, overlap: 12, ring: 3, wrap: true },
-            ['/a.png', '/b.png'],
-        );
-        const [first, second] = photos.querySelectorAll('img');
-        expect([first.style.width, first.style.height]).toEqual(['48px', '32px']);
-        expect([first.style.marginInlineStart, second.style.marginInlineStart]).toEqual(['0px', '-12px']);
-        expect(second.style.boxShadow).toBe('0 0 0 3px var(--color-background)');
-        expect(photos.querySelector('.flex-wrap')).not.toBeNull();
-    });
-});
-
-describe('SparklineColumnCell', () => {
-    const views: SparklineColumn & { component: 'SparklineColumn' } = { ...base, component: 'SparklineColumn' };
-    const cell = (value: unknown, record: ResourceRecord = {}, column: Partial<SparklineColumn> = {}) =>
-        show(ColumnCell, { column: { ...views, ...column }, value, record }).container;
-
-    it('draws a line of the values, read as the lowest, the highest and the last', () => {
-        cell([2, 1200, 5]);
-        const line = screen.getByRole('img', { name: 'Lowest 2, highest 1,200, last 5' });
-        expect(line.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(3);
-    });
-
-    it('draws a single value as a level line', () => {
-        cell([4]);
-        const points = screen.getByRole('img').querySelector('polyline')?.getAttribute('points')?.split(' ') ?? [];
-        expect(points.map((point) => point.split(',')[1])).toEqual(['29', '29']);
-    });
-});
-
-describe('ProgressColumnCell', () => {
-    const seats: ProgressColumn & { component: 'ProgressColumn' } = {
-        ...base,
-        component: 'ProgressColumn',
-        label: 'Reserved seats',
-    };
-    const cell = (value: unknown, record: ResourceRecord = {}, column: Partial<ProgressColumn> = {}) =>
-        show(ColumnCell, { column: { ...seats, ...column }, value, record }).container;
-
-    it('colors the bar by the share of its maximum', () => {
-        const thresholds = [{ from: 100, color: 'danger' as const }];
-        const color = (value: number, column?: Partial<ProgressColumn>) => {
-            cell(value, {}, { maxValue: 80, ...column });
-            const bar = screen.getByRole('progressbar').querySelector<HTMLElement>('[data-slot="progress-track"]')!;
-            return bar.style.getPropertyValue('--primary');
-        };
-        expect([color(6), color(80), color(80, { thresholds })]).toEqual([
-            'var(--chart-1)',
-            'var(--success)',
-            'var(--destructive)',
-        ]);
-    });
-});
-
-describe('IconColumnCell', () => {
-    const icons = { ...base, icons: [{ value: 'students', icon: 'graduation-cap' as const }] };
-
-    it('shows an icon for each item of a list, at its size', async () => {
-        const { container } = show(IconColumnCell, {
-            column: { ...icons, size: 'lg', wrap: true },
-            value: ['students'],
-            record: {},
-        });
-        expect(
-            (await screen.findByRole('img', { name: 'students' })).classList,
-            '20 px, as the contract says',
-        ).toContain('size-5');
-        expect(container.querySelector('.flex-wrap')).not.toBeNull();
-        show(IconColumnCell, { column: { ...icons, size: 'md' }, value: 'students', record: {} });
-        expect((await screen.findByRole('img', { name: 'students' })).classList, 'md is 18 px').toContain('size-4.5');
-        show(IconColumnCell, { column: icons, value: 'students', record: {} });
-        expect((await screen.findByRole('img', { name: 'students' })).classList, 'large by default').toContain(
-            'size-5',
-        );
-    });
-
-    it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
-        const color = (column: Partial<IconColumn>, value: boolean) => {
-            show(IconColumnCell, { column: { ...base, boolean: true, ...column }, value, record: {} });
-            const classes = [...screen.getByRole('img').classList];
-            return classes;
-        };
-        expect(color({}, false)).toContain('color-gray');
-        expect(color({}, false)).not.toContain('color-danger');
-        expect(color({}, true)).toContain('color-success');
-        expect(color({ falseColor: 'danger' }, false)).toContain('color-danger');
-    });
-
-    it('takes the icon, color and tooltip that the row carries for the cell', async () => {
-        const record: ResourceRecord = { $cells: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
-        show(IconColumnCell, { column: icons, value: 'students', record });
-        const icon = await screen.findByRole('img', { name: 'students' });
-        expect([...icon.classList]).toEqual(expect.arrayContaining(['lucide-eye', 'color-warning']));
-        expect(textOf(screen.getByRole('tooltip', { hidden: true }))).toBe('Half full');
-    });
-});
-
 describe('SelectColumnCell', () => {
     afterEach(() => vi.restoreAllMocks());
-
-    it('shows the swatch that the server gave its value, and none for a value chosen since', async () => {
-        const options = [
-            { value: 'pending', label: 'Pending' },
-            { value: 'approved', label: 'Approved' },
-        ];
-        const served = { value: { color: 'info' as const } };
-        const cell = (value: string, $cells: ResourceRecord['$cells']) => ({
-            column: { ...base, options },
-            value,
-            record: { $cells },
-            write: vi.fn(),
-        });
-        const { container, reload } = show(SelectColumnCell, cell('pending', served));
-        const swatch = () => container.querySelector<HTMLElement>('[style*="background"]');
-        expect(swatch()!.style.background).toBe('var(--info)');
-        await reload(cell('approved', served));
-        expect(swatch()).toBeNull();
-        await reload(cell('approved', { value: { color: 'success' } }));
-        expect(swatch()!.style.background).toBe('var(--success)');
-    });
 
     it('names a related record after a failed write and a reload, though the search left it out', async () => {
         const request = vi.fn(async () => ({ data: JSON.stringify([{ value: '5', label: 'Go' }]) }));

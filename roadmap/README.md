@@ -56,7 +56,7 @@ A release's round compares Rust, Go, PHP and the contract with the last release,
 
 0.11.0 is the port to Laravel Rust 1.0 and Laravel Go 1.0 ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.12). Laravel PHP stays at 13.
 
-Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. Seven of the Rust plugins wait for Spatie's crates.
+Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.com/community/laravel-rust-and-laravel-go-10-will-be-tagged-on-january-7th-20827). Seven of the Rust plugins wait for Spatie's crates.
 
 ### 6. Halogen 1.0
 
