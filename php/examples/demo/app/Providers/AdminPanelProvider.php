@@ -13,6 +13,7 @@ use App\Admin\Clusters\OperationsCluster;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\Dashboards\DashboardFilters;
 use App\Admin\Desk;
+use App\Admin\MeetupResource;
 use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
@@ -210,7 +211,7 @@ final class AdminPanelProvider extends PanelProvider
                 Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->scheduleMonitor(),
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
-                MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
+                MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
                 Maps::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
             ])
