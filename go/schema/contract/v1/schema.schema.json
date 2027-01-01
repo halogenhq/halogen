@@ -106,6 +106,10 @@
                     "description": "The values that each row the action runs on shows at once, by column name, until the server\nanswers: what the action writes, the same on every record, for a bulk action's selected rows\nand a record action's row alike. A record action whose state has its own `optimistic` shows\nthat instead. A refused run puts the rows back.",
                     "type": "object"
                 },
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the modal's selects start with by their defaults, which a field of\nthe modal's `fill` has no use for."
+                },
                 "outlined": {
                     "description": "Whether a button shows its color as an outline on the card, rather than filled.",
                     "type": "boolean"

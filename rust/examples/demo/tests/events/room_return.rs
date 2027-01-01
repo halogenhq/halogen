@@ -14,17 +14,22 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::{Timestamp, ToSpan, Unit};
 
 use crate::support::{forge, staff};
 
-/// A meetup at a venue that began `hours` ago.
+/// A meetup at a venue that began `hours` ago, on the quarter hour that venues book by.
 async fn held(hours: i64) -> laravel::Result<Meetup> {
     let venue = Venue::factory().create().await?;
+    let starts_at = laravel::now()
+        .minus(hours.hours())
+        .timestamp()
+        .round((Unit::Minute, 15))?;
     create!(Meetup::factory() {
         title: "Rust night",
         venue_id: venue.id,
-        starts_at: laravel::now().minus(hours.hours()).timestamp(),
+        starts_at: starts_at,
+        ends_at: starts_at + 2.hours(),
     })
     .await
 }

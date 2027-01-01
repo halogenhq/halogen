@@ -68,6 +68,9 @@ type Action struct {
 	// selected rows and a record action's row alike. A record action whose state has its own
 	// `optimistic` shows that instead. A refused run puts the rows back.
 	Optimistic map[string]jsontext.Value `json:"optimistic,omitzero"`
+	// OptionLabels is the labels of the choices that the modal's selects start with by their
+	// defaults, which a field of the modal's `fill` has no use for.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Outlined is whether a button shows its color as an outline on the card, rather than filled.
 	Outlined *bool `json:"outlined,omitzero"`
 	// PastLabel is what the activity log says of a run, as `Approved` for an action labelled

@@ -15,7 +15,6 @@ use halogen::store::ActivityLogStore;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{ActivityEvent, AssertableHalogenPage};
-use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -281,7 +280,7 @@ impl JsonSchema for Commission {
 fn with_commissions() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<CommissionResource>());
             providers.add(app::write::panel());
         })

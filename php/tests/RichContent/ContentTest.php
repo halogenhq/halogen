@@ -125,24 +125,33 @@ it('measures the text of content alone', function (string $html, ?array $documen
     }
 });
 
-it('keeps the caption of an image, and nothing hostile in it', function (array $case) {
-    $html = (new ContentHtml(new ContentRules))->sanitize($case['html']);
-    expect($html)->toBe($case['keptHtml'] ?? $case['html']);
-    if (isset($case['detachedHtml'])) {
-        expect(ContentHtml::attach($html, fn (): null => null))->toBe($case['detachedHtml']);
-    }
-    if (isset($case['document'])) {
-        $document = (new ContentDocument(new ContentRules))->sanitize($case['document']);
-        expect($document)->toEqual($case['keptDocument'] ?? $case['document']);
-        if (isset($case['detachedDocument'])) {
-            expect(ContentDocument::attach($document, fn (): null => null))->toEqual($case['detachedDocument']);
-        }
+it('keeps the caption of an image, and nothing hostile in it', function (string $html, string $kept, ?string $detached) {
+    $clean = (new ContentHtml(new ContentRules))->sanitize($html);
+    expect($clean)->toBe($kept);
+    if ($detached !== null) {
+        expect(ContentHtml::attach($clean, fn (): null => null))->toBe($detached);
     }
 })->with(function (): iterable {
-    /** @var array{cases: list<array{name: string, html: string, keptHtml?: string, detachedHtml?: string, document?: array<string, mixed>, keptDocument?: array<string, mixed>, detachedDocument?: array<string, mixed>}>} $vector */
+    /** @var array{cases: list<array{name: string, html: string, keptHtml?: string, detachedHtml?: string}>} $vector */
     $vector = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/conformance/vectors/rich-text-captions.json'), true, flags: JSON_THROW_ON_ERROR);
     foreach ($vector['cases'] as $case) {
-        yield $case['name'] => [$case];
+        yield $case['name'] => [$case['html'], $case['keptHtml'] ?? $case['html'], $case['detachedHtml'] ?? null];
+    }
+});
+
+it('keeps the caption of an image in a document, and nothing hostile in it', function (array $document, array $kept, ?array $detached) {
+    $clean = (new ContentDocument(new ContentRules))->sanitize($document);
+    expect($clean)->toEqual($kept);
+    if ($detached !== null) {
+        expect(ContentDocument::attach($clean, fn (): null => null))->toEqual($detached);
+    }
+})->with(function (): iterable {
+    /** @var array{cases: list<array{name: string, document?: array<string, mixed>, keptDocument?: array<string, mixed>, detachedDocument?: array<string, mixed>}>} $vector */
+    $vector = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/conformance/vectors/rich-text-captions.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($vector['cases'] as $case) {
+        if (isset($case['document'])) {
+            yield $case['name'] => [$case['document'], $case['keptDocument'] ?? $case['document'], $case['detachedDocument'] ?? null];
+        }
     }
 });
 

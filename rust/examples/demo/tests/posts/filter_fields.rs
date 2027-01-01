@@ -7,7 +7,6 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Indicator, QueryFilter, Table, TextColumn};
 use halogen::testing::prelude::*;
 use laravel::db::Builder;
-use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -56,7 +55,7 @@ impl halogen::ResourceHooks for PaymentResource {
 fn with_payments() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<PaymentResource>());
             providers.add(app::write::panel());
         })

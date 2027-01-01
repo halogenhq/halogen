@@ -266,6 +266,7 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
         "dashboard_layout",
         "activity_entry",
         "discussion_message",
+        "discussion_mute",
         "collaboration_draft",
         "access_token",
         "oauth_client",
@@ -281,7 +282,7 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect();
-    assert_eq!(migrations.len(), 10, "{migrations:?}");
+    assert_eq!(migrations.len(), 11, "{migrations:?}");
     // The Forge's suite migrates the same tables on every engine.
     for (suffix, migrated) in THE_FORGES_MIGRATIONS {
         let file = migrations

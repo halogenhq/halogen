@@ -14,7 +14,6 @@ use halogen::testing::Reply;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, Status};
 use laravel::auth::Access;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -168,7 +167,7 @@ impl Action for Unbook {
 fn with_leaflets() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<LeafletResource>()

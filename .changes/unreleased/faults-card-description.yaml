@@ -1,0 +1,3 @@
+kind: Fixed
+body: On a list's card, a description that doesn't fit beside its value goes under it, where it was cut.
+time: 2027-01-02T01:34:00+07:00

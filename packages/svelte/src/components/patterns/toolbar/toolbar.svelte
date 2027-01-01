@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts" generics="Item extends ToolbarItem">
-    import { fitActions, fittingCount, takenWidth } from '@halogenhq/core/fit';
+    import { fitActions, fittingCount, primaryWidth, takenWidth } from '@halogenhq/core/fit';
     import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
     import { untrack, type Snippet } from 'svelte';
     import { Button } from '@/components/patterns/button';
@@ -75,7 +75,7 @@
             const more = width('[data-toolbar-more]');
             const kept =
                 (hasControls ? width('[data-toolbar-controls]') + gap : 0) +
-                (hasPrimary ? width('[data-toolbar-primary]') + gap : 0);
+                (hasPrimary ? primaryWidth(element) + gap : 0);
             const fixed = kept + (alwaysMore ? more + gap : 0);
             fitting = fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more);
             if (cell) {

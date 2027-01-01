@@ -21,7 +21,6 @@ use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Notific
 use laravel::auth::{Access, policy};
 use laravel::db;
 use laravel::event;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
@@ -729,7 +728,7 @@ impl halogen::ResourceHooks for HandedOverPostResource {
 fn with_handed_over_posts() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<HandedOverPostResource>());
             providers.add(app::write::panel());
         })
@@ -992,7 +991,7 @@ impl BulkAction for PublishChecked {
 fn with_unhurried_posts() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<UnhurriedPostResource>());
             providers.add(app::write::panel());
         })

@@ -240,13 +240,11 @@ fn the_plugin_conforms_in_a_panel_with_tenants() {
     assert_plugin_conforms_in::<Webhooks, React, _, _>(panel);
 }
 
-#[test]
-#[should_panic(expected = "across_tenants()")]
-fn a_panel_with_tenants_says_that_every_tenant_may_see_the_received_calls() {
-    let panel = Panel::new(any_user::<Member>)
-        .tenant::<Publication>()
-        .plugin_with(webhooks());
-    assert_plugin_conforms_in::<Webhooks, React, _, _>(panel);
+#[laravel::test]
+async fn a_panel_with_tenants_says_that_every_tenant_may_see_the_received_calls() {
+    let app = configure(panel(webhooks()).tenant::<Publication>()).create();
+    let error = app.boot().await.unwrap_err().to_string();
+    assert!(error.contains("across_tenants()"), "{error}");
 }
 
 #[laravel::test(app = create)]
@@ -640,7 +638,9 @@ async fn a_delivery_that_isnt_queued_keeps_its_outcome(app: Application) -> lara
 async fn send_again_keeps_the_body_and_the_id(app: Application) -> laravel::Result<()> {
     let http = client::fake().with(
         "partner.example/*",
-        client::sequence().push(client::response().status(500)).push(200),
+        client::sequence()
+            .push(client::response().status(500))
+            .push(client::response().status(200).body("Thanks")),
     );
     endpoint(None, &["post.published"]).await?;
     published(None).dispatch().await?;

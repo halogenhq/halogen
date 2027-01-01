@@ -233,7 +233,19 @@ final readonly class KeptDocuments
      */
     private function versions(Document $document, Model $record, string $key): Builder
     {
-        return $this->ofTenant()
+        return $this->ofRecord($this->ofTenant(), $document, $record, $key);
+    }
+
+    /**
+     * @internal
+     *
+     * @param  Builder<KeptDocument>  $kept
+     * @param  Document<*>  $document
+     * @return Builder<KeptDocument>
+     */
+    public function ofRecord(Builder $kept, Document $document, Model $record, string $key): Builder
+    {
+        return $kept
             ->where('document', $document->id())
             ->where('record_type', $record->getMorphClass())
             ->where('record_key', self::keyOf($record))

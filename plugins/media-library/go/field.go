@@ -129,6 +129,7 @@ type MediaUploadLabels struct {
 	CropHeight  i18n.Label `json:"cropHeight"`
 	CropApply   i18n.Label `json:"cropApply"`
 	CropRemove  i18n.Label `json:"cropRemove"`
+	Close       i18n.Label `json:"close"`
 	CropCancel  i18n.Label `json:"cropCancel"`
 	CropLoading i18n.Label `json:"cropLoading"`
 	CropFailed  i18n.Label `json:"cropFailed"`
@@ -195,6 +196,7 @@ func mediaUploadLabels(single bool) MediaUploadLabels {
 		CropHeight:  i18n.LabelOf("Height"),
 		CropApply:   i18n.LabelOf("Apply"),
 		CropRemove:  i18n.LabelOf("Remove the crop"),
+		Close:       i18n.LabelOf("Close"),
 		CropCancel:  i18n.LabelOf("Cancel"),
 		CropLoading: i18n.LabelOf("Loading the image"),
 		CropFailed:  i18n.LabelOf("The image couldn't be read."),

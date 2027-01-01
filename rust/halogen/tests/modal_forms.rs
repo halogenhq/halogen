@@ -136,6 +136,7 @@ fn stamp<M: 'static>(definition: ActionDefinition<M, StampInput>) -> ActionDefin
         TextInput::new(StampInput::number).required(),
         Select::new(StampInput::service).options_with(StampInput::carrier, services),
         Select::new(StampInput::depot)
+            .default("hn")
             .search_results_with(depots)
             .option_label_with(depot),
     ))
@@ -359,6 +360,26 @@ async fn a_select_of_every_actions_modal_answers_its_options_as_its_run_is_autho
             .await
             .assert_not_found();
     }
+}
+
+#[laravel::test(app = create)]
+async fn an_actions_modal_names_the_choices_that_its_selects_start_with(app: Application) {
+    let labels = json!({ "depot": "Hanoi" });
+    app.get("/admin/parcels")
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .equals("resource.table.recordActions.0.optionLabels", &labels)
+        .equals(
+            "resource.table.recordActions.0.extraFooterActions.0.optionLabels",
+            &labels,
+        )
+        .equals("resource.table.toolbarActions.0.optionLabels", &labels);
+    app.get("/admin/desk")
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .equals("headerActions.0.optionLabels", &labels);
 }
 
 #[laravel::test(app = create)]

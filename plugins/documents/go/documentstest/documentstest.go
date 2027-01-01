@@ -5,6 +5,7 @@ package documentstest
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"go.laravel.com/model"
@@ -14,16 +15,24 @@ import (
 
 // AssertDocumentKept fails the test unless the plugin keeps record's document
 // under key, "" for a document without keys, and its file is on its disk. It
-// returns the newest version.
+// returns the newest version, of whichever tenant: a test is in none.
 func AssertDocumentKept[M, U any](t testing.TB, ctx context.Context, document documents.Document[M, U], record *M, key string) *documents.KeptDocument {
 	t.Helper()
-	newest, err := documents.Kept(ctx, document, record, key)
+	kept, err := model.Query[documents.KeptDocument]().
+		WhereEq("document", document.ID()).
+		WhereEq("record_type", model.MorphName[M]()).
+		WhereEq("record_key", fmt.Sprint(model.Keys([]M{*record})[0])).
+		WhereEq("document_key", key).
+		OrderByDesc("id").
+		Limit(1).
+		Get(ctx)
 	if err != nil {
 		t.Fatalf("the kept documents can't be read: %v", err)
 	}
-	if newest == nil {
+	if len(kept) == 0 {
 		t.Fatalf("the record has no kept %s", document.ID())
 	}
+	newest := &kept[0]
 	contents, err := newest.Contents(ctx)
 	if err != nil {
 		t.Fatalf("the kept file can't be read: %v", err)
