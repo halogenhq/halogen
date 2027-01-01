@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -140,10 +141,13 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	if sent, err = writes.atVersion(r, record, sent); err != nil {
 		return web.Fail(err)
 	}
-	if !offered {
-		var invalid validation.Errors
-		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
-		return web.Fail(&web.InputError{Fields: invalid})
+	checkCell := func(r *web.Request, record any) error {
+		if !offered {
+			var invalid validation.Errors
+			invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
+			return &web.InputError{Fields: invalid}
+		}
+		return pg.resource.checkSpan(r, record, sent.values)
 	}
 	// The record stays locked from the cell's check to its save, so that a
 	// save that came first and disabled the cell stops this one.
@@ -158,8 +162,14 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		if err := authorizeMove(r, current); err != nil {
 			return err
 		}
-		if err := pg.resource.checkSpan(r, current, sent.values); err != nil {
-			return err
+		if invalid := checkCell(r, current); invalid != nil {
+			if sent.version == "" {
+				return invalid
+			}
+			if _, same, err := writes.sameVersion(r, current, sent); err != nil || same {
+				return cmp.Or(err, invalid)
+			}
+			return &conflictError{}
 		}
 		return writes.update(r, current, sent)
 	}
