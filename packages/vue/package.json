@@ -54,7 +54,7 @@
         "@codemirror/language": "^6.13.1",
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.3",
-        "@event-calendar/core": "6.0.0-beta.5",
+        "@event-calendar/core": "^5.25.0",
         "@fullcalendar/vue3": "^7.2.0",
         "@halogenhq/core": "0.11.0-dev.0",
         "@lezer/highlight": "^1.2.5",

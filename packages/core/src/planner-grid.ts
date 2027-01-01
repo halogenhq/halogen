@@ -386,7 +386,6 @@ export function createPlannerGrid<Row extends CalendarRow>(
             drawing?.destroy();
             frame = frameOf(next);
             drawing = draw(target, { ...behaviour, ...next });
-            withoutRoles();
             measure();
         } else {
             const changes = Object.entries(next).filter(
@@ -394,7 +393,6 @@ export function createPlannerGrid<Row extends CalendarRow>(
             );
             if (changes.length === 0) return;
             drawing.setOptions(Object.fromEntries(changes));
-            withoutRoles();
         }
         stopRefocus();
         stopRefocus = focused === null ? () => {} : refocusEvent(target, (card) => card.dataset.event === focused);
@@ -482,6 +480,9 @@ export function createPlannerGrid<Row extends CalendarRow>(
         { signal },
     );
 
+    // The grid draws a change after the call that asks for it.
+    const redrawn = new MutationObserver(withoutRoles);
+    redrawn.observe(target, { childList: true, subtree: true });
     redraw();
     const observer = new ResizeObserver(measure);
     observer.observe(target);
@@ -500,6 +501,7 @@ export function createPlannerGrid<Row extends CalendarRow>(
             stopHolding();
             stopRefocus();
             observer.disconnect();
+            redrawn.disconnect();
             drawing?.destroy();
             drawing = undefined;
         },

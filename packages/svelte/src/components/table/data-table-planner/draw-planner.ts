@@ -1,12 +1,16 @@
 import type { DrawPlanner } from '@halogenhq/core/planner';
-import { createCalendar, destroyCalendar, Interaction, ResourceTimeline } from '@event-calendar/core';
-import '@event-calendar/core/index.css';
+import { Calendar, Interaction, ResourceTimeline } from '@event-calendar/core';
+import { mount, unmount } from 'svelte';
 import '@halogenhq/core/planner.css';
 
+// The package gives a Svelte application its component, with its stylesheet, in place of `createCalendar`.
 export const drawPlanner: DrawPlanner = (target, options) => {
-    const planner = createCalendar(target, [ResourceTimeline, Interaction], options);
+    const planner = mount(Calendar, {
+        target,
+        props: { plugins: [ResourceTimeline, Interaction], options },
+    }) as Calendar;
     return {
         setOptions: (changes) => void planner.setOptions(changes),
-        destroy: () => void destroyCalendar(planner),
+        destroy: () => void unmount(planner),
     };
 };

@@ -179,6 +179,17 @@ describe('the grid', () => {
     });
 });
 
+describe('the roles of the library', () => {
+    it('leave each row that it draws, also after the call that changed it', async () => {
+        const grid = createPlannerGrid(target, draw, optionsOf());
+        const row = document.createElement('div');
+        row.setAttribute('role', 'rowheader');
+        target.append(row);
+        await vi.waitFor(() => expect(row.hasAttribute('role')).toBe(false));
+        grid.destroy();
+    });
+});
+
 describe('a record', () => {
     it('is a link that says its row and its time, and how the keyboard moves it', () => {
         const grid = createPlannerGrid(target, draw, optionsOf());

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createPlannerGrid, type PlannerGrid, type PlannerGridOptions } from '@halogenhq/core/planner';
     import type { RowState } from '@halogenhq/core/table';
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { drawPlanner } from './draw-planner';
 
     // The grid draws in the browser alone, so the names of the rows hold its place until it has.
@@ -19,7 +19,8 @@
     });
     $effect(() => {
         const next = options;
-        grid?.setOptions(next);
+        // The grid's own state is Svelte's too, and no reason to run this again.
+        untrack(() => grid?.setOptions(next));
     });
 </script>
 
