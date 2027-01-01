@@ -4,6 +4,7 @@ import {
     cspNonce,
     directionOf,
     followDownloads,
+    followGateway,
     followPage,
     followSession,
     followVersion,
@@ -57,6 +58,7 @@ trackVisits();
 followPage();
 followSession({ show: toast, dismiss: dismissToast });
 followVersion(toast);
+followGateway();
 followDownloads();
 router.on('navigate', followLocale);
 router.on('success', followLocale);

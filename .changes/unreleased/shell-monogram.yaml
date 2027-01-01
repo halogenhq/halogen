@@ -1,0 +1,3 @@
+kind: Fixed
+body: The initials of a panel without a logo take the sidebar's own colors, so they stay readable on a sidebar of another color.
+time: 2027-01-01T18:49:00+07:00

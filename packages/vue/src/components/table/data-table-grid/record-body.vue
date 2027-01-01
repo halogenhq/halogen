@@ -89,10 +89,18 @@ const summaryPlace = (group: RecordGroup) => groupSummaryPlace(group, summarized
                         </template>
                     </DataTableGroupRow>
                     <template #fallback>
-                        <PlainGroupRow :columns="layout.columns.length" :title="groupProps(run.group).title" />
+                        <PlainGroupRow
+                            :columns="layout.columns.length"
+                            :title="groupProps(run.group).title"
+                            :collapsible="groupProps(run.group).collapsible"
+                        />
                     </template>
                     <template #failed>
-                        <PlainGroupRow :columns="layout.columns.length" :title="groupProps(run.group).title" />
+                        <PlainGroupRow
+                            :columns="layout.columns.length"
+                            :title="groupProps(run.group).title"
+                            :collapsible="groupProps(run.group).collapsible"
+                        />
                     </template>
                 </PartSuspense>
                 <template v-if="!isCollapsed(run.group)">

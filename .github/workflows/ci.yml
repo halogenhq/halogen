@@ -76,6 +76,8 @@ jobs:
             frontend:
               - *shared
               - 'conformance/browser/**'
+              # Core's tests check the contrast of its sample.
+              - 'docs/customization/themes.md'
               - '{.oxlintrc.json,knip.jsonc,.node-version}'
             rust-lint:
               - *workflow
