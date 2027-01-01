@@ -347,7 +347,7 @@ export function createPlannerGrid<Row extends CalendarRow>(
         card.append(element('span', `${line} font-medium`, String(title)));
         const time = options.planner.withoutTime ? '' : timeText;
         // The space keeps the two apart as words, as the name has them.
-        if (time) card.append(' ', element('span', `${line} text-muted-foreground tabular-nums`, time));
+        if (time) card.append(' ', element('span', `${line} tabular-nums`, time));
         if (!props) return card;
         card.dataset.event = String(id);
         // What the card shows opens its name, in the same order, for who says it to click the card.
