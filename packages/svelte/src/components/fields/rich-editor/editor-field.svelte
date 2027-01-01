@@ -13,12 +13,11 @@
         editorAdapter,
         editorExtensions,
         editorTriggers,
+        holdPlace,
         holds,
         floatingToolbars,
         imageSource,
-        insertUpload,
         placeBlock,
-        placeCursor,
         toContent,
         toolsOf,
         toValue,
@@ -218,7 +217,7 @@
 
     const attachments = useAttachments(
         () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),
-        (token, file) => editor && insertUpload(editor, token, file),
+        (dropped) => editor && holdPlace(editor, dropped),
     );
 
     const triggers = $derived(
@@ -243,11 +242,6 @@
         },
     );
 
-    function take(files: File[], dropped?: DragEvent) {
-        if (editor && dropped) placeCursor(editor, dropped);
-        void attachments.attach(files);
-    }
-
     function place(config: Record<string, unknown>) {
         if (editor && blockEdit) placeBlock(editor, { id: blockEdit.block.id, config }, blockEdit.pos);
     }
@@ -258,7 +252,7 @@
     types={component.fileAttachmentsAcceptedFileTypes}
     disabled={!ready || !target || !tools.includes('attachFiles')}
     controller={picker}
-    onFiles={take}
+    onFiles={attachments.attach}
     onRefuse={attachments.refuse}
 >
     <div bind:this={box} data-table-toolbar={floating.table && ''} class="relative">

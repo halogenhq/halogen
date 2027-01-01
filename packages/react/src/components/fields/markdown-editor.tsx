@@ -7,7 +7,7 @@ import {
     type UploadTarget,
 } from '@halogenhq/core';
 import { renderMarkdown } from '@halogenhq/core/markdown';
-import { markdownEdit, placeCursor, type Edit } from '@halogenhq/core/markdown-edit';
+import { holdPlace, markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
 import { matchesShortcut } from '@ui-sdk/core';
 import { createFileInputController } from '@ui-sdk/react/file-input';
@@ -112,16 +112,23 @@ export function MarkdownEditorField(props: Props) {
 
     const { attach, refuse, uploading, failure } = useAttachments(
         { target, field: path ?? name, maxSize: component.fileAttachmentsMaxSize, trackUpload },
-        (token, file) => {
-            previews.set(token, URL.createObjectURL(file));
+        (dropped) => {
             const element = textarea.current;
             if (!element) return;
-            // The user may have moved on to another field while the image uploaded.
-            const { activeElement: focused, body } = document;
-            if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused)) element.focus();
-            const at = element.selectionEnd;
-            const insert = `${at > 0 && element.value[at - 1] !== '\n' ? '\n' : ''}${markdownImage(file.name, token)}\n`;
-            edit(element, { from: at, to: at, insert, select: [at + insert.length, at + insert.length] });
+            const place = holdPlace(element, dropped);
+            return {
+                insert: (token, file) => {
+                    previews.set(token, URL.createObjectURL(file));
+                    if (!element.isConnected) return;
+                    // The user may have moved on to another field while the image uploaded.
+                    const { activeElement: focused, body } = document;
+                    if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused)) {
+                        element.focus();
+                    }
+                    edit(element, place.edit(markdownImage(file.name, token)));
+                },
+                release: place.release,
+            };
         },
     );
 
@@ -143,10 +150,7 @@ export function MarkdownEditorField(props: Props) {
                 types={component.fileAttachmentsAcceptedFileTypes}
                 disabled={locked || !target || !component.toolbarButtons.flat().includes('attachFiles')}
                 controller={picker}
-                onFiles={(files, dropped) => {
-                    if (textarea.current && dropped) placeCursor(textarea.current, dropped);
-                    void attach(files);
-                }}
+                onFiles={(files, dropped) => void attach(files, dropped)}
                 onRefuse={refuse}
             >
                 <InputGroup className="h-auto group-data-dragging/attachments:bg-muted">

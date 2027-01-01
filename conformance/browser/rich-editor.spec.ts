@@ -115,7 +115,7 @@ test('images attached together and what is typed after them all stay', async ({ 
     await expect(images, 'and replaces none').toHaveCount(3);
 });
 
-test('an image that the user pastes goes at the caret, and one that they drop goes where they drop it', async ({ page }) => {
+test('a pasted image goes at the caret, and a dropped one where the user lets it go', async ({ page }) => {
     const editor = page.getByRole('textbox', { name: 'Content' });
     const images = editor.locator('img[data-id]');
     await page.goto('/admin/forge/posts/create');
@@ -124,8 +124,19 @@ test('an image that the user pastes goes at the caret, and one that they drop go
     await page.keyboard.press('Enter');
     await page.keyboard.type('After');
 
+    // The user writes on at the end while the dropped image uploads.
+    let upload = () => {};
+    const held = new Promise<void>((resolve) => (upload = resolve));
+    await page.route('**/admin/forge/uploads*', async (route) => {
+        await held;
+        await route.continue();
+    });
     const line = (await editor.getByText('Before', { exact: true }).boundingBox())!;
     await giveImage(editor, 'map.png', { place: { x: line.x + line.width - 2, y: line.y + line.height / 2 } });
+    await editor.getByText('After', { exact: true }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('wards');
+    upload();
     await expect(images, 'the dropped image uploads and shows').toHaveCount(1);
     // What stands in the editor, in its order.
     const order = () =>
@@ -134,14 +145,13 @@ test('an image that the user pastes goes at the caret, and one that they drop go
                 .map((child) => (child.matches('img') || child.querySelector('img') ? 'image' : child.textContent))
                 .filter(Boolean),
         );
-    expect(await order(), 'between the lines that it was dropped between').toEqual(['Before', 'image', 'After']);
+    expect(await order(), 'between the lines that it was dropped between').toEqual(['Before', 'image', 'Afterwards']);
     await expect(page.locator('[class*="prosemirror-dropcursor"]'), 'and its line is gone').toHaveCount(0);
 
-    await editor.getByText('After', { exact: true }).click();
-    await page.keyboard.press('End');
+    await page.keyboard.type('!');
     await giveImage(editor, 'shot.png');
     await expect(images, 'the pasted image uploads and shows').toHaveCount(2);
-    expect(await order(), 'after the line with the caret').toEqual(['Before', 'image', 'After', 'image']);
+    expect(await order(), 'after the line with the caret').toEqual(['Before', 'image', 'Afterwards!', 'image']);
 
     // A spreadsheet copies its cells as text, as HTML and as a picture.
     await page.keyboard.type('Figures: ');

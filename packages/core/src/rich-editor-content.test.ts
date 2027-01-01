@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { holds, imageSource, insertUpload, placeBlock, placeCursor, toContent, toValue } from './rich-editor-content';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { holdPlace, holds, imageSource, placeBlock, toContent, toValue } from './rich-editor-content';
 import { CustomBlock, editorExtensions, type EditorSettings } from './rich-editor-extensions';
 
 const settings: EditorSettings = {
@@ -82,26 +82,42 @@ describe('holds', () => {
     });
 });
 
-describe('insertUpload', () => {
+describe('holdPlace', () => {
+    const file = new File([''], 'a.png');
+    const image = (token: string) => `<img alt="" data-id="${token}">`;
+    beforeEach(() => void vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:a' })));
+
     it("shows the image from the page's preview, and leaves the cursor after it", () => {
-        vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:a' }));
-        insertUpload(open('<p>One</p><p>Two</p>'), 'token', new File([''], 'a.png'));
+        holdPlace(open('<p>One</p><p>Two</p>')).insert('token', file);
         expect(toValue(editor, false, false)).toContain('<img alt="" data-id="token">');
         expect(imageSource('token', undefined)).toBe('blob:a');
         expect(imageSource('token', { token: '/stored.png' })).toBe('/stored.png');
         expect(editor.state.selection.empty).toBe(true);
     });
-});
 
-describe('placeCursor', () => {
     it('goes where the files were let go, and stays where the editor has no text there', () => {
         open('<p>One</p><p>Two</p>');
         const place = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: 7, inside: 5 });
-        placeCursor(editor, new MouseEvent('drop') as DragEvent);
+        holdPlace(editor, new MouseEvent('drop') as DragEvent);
         expect(editor.state.selection.from).toBe(7);
         place.mockReturnValue(null);
-        placeCursor(editor, new MouseEvent('drop') as DragEvent);
+        holdPlace(editor, new MouseEvent('drop') as DragEvent);
         expect(editor.state.selection.from).toBe(7);
+    });
+
+    it('keeps the place while the user writes on elsewhere, whose cursor stays', () => {
+        open('<p>One</p><p>Two</p>').commands.setTextSelection(4);
+        const first = holdPlace(editor);
+        const second = holdPlace(editor);
+        editor.commands.insertContentAt(1, 'Day ');
+        editor.chain().setTextSelection(13).insertContent(' th').run();
+        first.insert('a', file);
+        first.insert('b', file);
+        second.insert('c', file);
+        editor.commands.insertContent('ree');
+        expect(editor.getHTML()).toBe(`<p>Day One</p>${image('a')}${image('b')}${image('c')}<p>Two three</p>`);
+        first.release();
+        second.release();
     });
 });
 

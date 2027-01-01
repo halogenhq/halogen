@@ -13,12 +13,11 @@ import {
     editorAdapter,
     editorExtensions,
     editorTriggers,
+    holdPlace,
     holds,
     floatingToolbars,
     imageSource,
-    insertUpload,
     placeBlock,
-    placeCursor,
     toContent,
     toolsOf,
     toValue,
@@ -221,7 +220,7 @@ watch([editor, () => !locked.value && !waiting.value], ([current, editable]) => 
 
 const { attach, refuse, uploading, failure } = useAttachments(
     () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),
-    (token, file) => editor.value && insertUpload(editor.value, token, file),
+    (dropped) => editor.value && holdPlace(editor.value, dropped),
 );
 
 const triggers = computed(() =>
@@ -252,11 +251,6 @@ provideTools(
     },
 );
 
-function take(files: File[], dropped?: DragEvent) {
-    if (editor.value && dropped) placeCursor(editor.value, dropped);
-    void attach(files);
-}
-
 function place(config: Record<string, unknown>) {
     const { block, pos } = blockEdit.value ?? {};
     if (editor.value && block) placeBlock(editor.value, { id: block.id, config }, pos);
@@ -269,7 +263,7 @@ function place(config: Record<string, unknown>) {
         :types="component.fileAttachmentsAcceptedFileTypes"
         :disabled="!ready || !target || !tools.includes('attachFiles')"
         :controller="picker"
-        @files="take"
+        @files="attach"
         @refuse="refuse"
     >
         <div ref="box" :data-table-toolbar="floating.table && ''" class="relative">

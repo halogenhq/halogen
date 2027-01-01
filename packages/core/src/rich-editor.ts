@@ -5,11 +5,10 @@
 // with TipTap, which the panel's shell leaves out.
 export {
     documentKey,
+    holdPlace,
     holds,
     imageSource,
-    insertUpload,
     placeBlock,
-    placeCursor,
     toContent,
     toValue,
     type Collaborating,

@@ -7,7 +7,7 @@ const TAB = 'h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-b
 
 <script setup lang="ts">
 import { type MarkdownEditor, type MarkdownEditorTool, type UploadTarget } from '@halogenhq/core';
-import { markdownEdit, placeCursor, type Edit } from '@halogenhq/core/markdown-edit';
+import { holdPlace, markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
 import { markdownImage } from '@halogenhq/core/rich-content';
 import { matchesShortcut } from '@ui-sdk/core';
 import { createFileInputController } from '@ui-sdk/vue/file-input';
@@ -46,7 +46,7 @@ const textarea = () => elementOf(box.value) as HTMLTextAreaElement | null;
 const write = (next: string) => emit('change', component.nullable && next === '' ? null : next);
 const { attach, refuse, uploading, failure } = useAttachments(
     () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),
-    insertImage,
+    hold,
 );
 const size = computed(() => ({
     minHeight: component.minHeight ?? undefined,
@@ -74,16 +74,21 @@ function run(tool: MarkdownEditorTool) {
     edit(element, markdownEdit(element.value, element.selectionStart, element.selectionEnd, tool));
 }
 
-function insertImage(token: string, file: File) {
-    previews.set(token, URL.createObjectURL(file));
+function hold(dropped?: DragEvent) {
     const element = textarea();
     if (!element) return;
-    // The user may have moved on to another field while the image uploaded.
-    const { activeElement: focused, body } = document;
-    if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused)) element.focus();
-    const at = element.selectionEnd;
-    const insert = `${at > 0 && element.value[at - 1] !== '\n' ? '\n' : ''}${markdownImage(file.name, token)}\n`;
-    edit(element, { from: at, to: at, insert, select: [at + insert.length, at + insert.length] });
+    const place = holdPlace(element, dropped);
+    return {
+        insert(token: string, file: File) {
+            previews.set(token, URL.createObjectURL(file));
+            if (!element.isConnected) return;
+            // The user may have moved on to another field while the image uploaded.
+            const { activeElement: focused, body } = document;
+            if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused)) element.focus();
+            edit(element, place.edit(markdownImage(file.name, token)));
+        },
+        release: place.release,
+    };
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -96,12 +101,6 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault();
     run(pressed);
 }
-
-function take(files: File[], dropped?: DragEvent) {
-    const element = textarea();
-    if (element && dropped) placeCursor(element, dropped);
-    void attach(files);
-}
 </script>
 
 <template>
@@ -110,7 +109,7 @@ function take(files: File[], dropped?: DragEvent) {
         :types="component.fileAttachmentsAcceptedFileTypes"
         :disabled="locked || !target || !component.toolbarButtons.flat().includes('attachFiles')"
         :controller="picker"
-        @files="take"
+        @files="attach"
         @refuse="refuse"
     >
         <InputGroup class="h-auto group-data-dragging/attachments:bg-muted">

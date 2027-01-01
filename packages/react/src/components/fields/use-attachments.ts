@@ -14,11 +14,14 @@ export type Attachments = {
     trackUpload?: () => () => void;
 };
 
-// The files that an editor attaches: each uploads in turn to `{panel}/uploads`, then `insert` puts its token in the
-// text.
+// Where the files that come together go in the editor's text, until `release`.
+type Place = { insert: (token: string, file: File) => void; release: () => void };
+
+// The files that an editor attaches: each uploads in turn to `{panel}/uploads`, then its token goes in at the place that
+// `hold` kept for them as they came, or none while the editor isn't there.
 export function useAttachments(
     { target, field, maxSize, trackUpload }: Attachments,
-    insert: (token: string, file: File) => void,
+    hold: (dropped?: DragEvent) => Place | null | undefined,
 ) {
     const panel = usePanel();
     const t = useTranslator();
@@ -26,8 +29,9 @@ export function useAttachments(
     const [uploading, setUploading] = useState(0);
     const [failure, setFailure] = useState<string>();
 
-    const attach = async (files: File[]) => {
-        if (!target) return;
+    const attach = async (files: File[], dropped?: DragEvent) => {
+        const place = target && hold(dropped);
+        if (!place) return;
         for (const file of files) {
             if (maxSize != null && file.size > maxSize * 1024) {
                 setFailure(t('forms.fields.file_upload.too_large', { size: formatKilobytes(maxSize, locale) }));
@@ -36,7 +40,7 @@ export function useAttachments(
             const end = trackUpload?.();
             setUploading((count) => count + 1);
             try {
-                insert(await uploadFile({ panelPath: panel.path, target, field, file }), file);
+                place.insert(await uploadFile({ panelPath: panel.path, target, field, file }), file);
             } catch (error) {
                 setFailure(uploadError(error) ?? t('forms.fields.file_upload.failed'));
             } finally {
@@ -44,6 +48,7 @@ export function useAttachments(
                 end?.();
             }
         }
+        place.release();
     };
     // Says that the editor doesn't take `file`, or without one, drops what it said.
     const refuse = (file?: File) => setFailure(file && t('forms.fields.file_upload.wrong_type', { label: file.name }));
