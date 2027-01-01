@@ -134,6 +134,7 @@ Use `TextInput::new(Product::name)` for the name, or give the switch a column th
 | `social login and no login page` | Keep the login page, which has the buttons. |
 | `can't poll more often` | Set an interval of at least one millisecond. |
 | `Activity page lists` | Turn on the activity log before its page. |
+| `exports the Activity page` | Turn on the page with `activity_log_page` before its export. |
 | `retention prunes the panel's activity log` | Turn on the activity log before you choose how long to keep it. |
 | `global search can't wait` | Choose a delay between 0 and 5 seconds. |
 | `global search needs a key binding` | Give at least one shortcut, or turn off the search. |

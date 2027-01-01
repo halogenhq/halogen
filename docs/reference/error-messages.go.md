@@ -137,6 +137,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `social login and no login page` | Keep the login page, which has the buttons. |
 | `can't poll more often` | Set an interval of at least one millisecond. |
 | `ActivityLogPage needs ActivityLog` | Turn on the activity log before its page. |
+| `ActivityLogExport needs ActivityLogPage` | Turn on the Activity page before its export. |
 | `ActivityLogRetention needs ActivityLog` | Turn on the activity log before you choose how long to keep it. |
 | `GlobalSearchDebounce must be` | Choose a delay between 0 and 5 seconds. |
 | `global search needs a key binding` | Give at least one shortcut, or turn off the search. |
