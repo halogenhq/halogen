@@ -49,7 +49,9 @@ The abilities belong to your [policies and gates](../users/policies.md). The pag
 
 For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table, and your team edits each group on a page.
 
-If you need something that fields can't do, such as scanning parcels, you may [draw the page yourself](#custom-pages).
+To scan a barcode into a field, or to open a record by its code, use the [Barcodes plugin](https://halogenhq.dev/plugins/barcodes). It also prints labels.
+
+If you need something that fields can't do, such as shipping an order with one scan, you may [draw the page yourself](#custom-pages).
 
 ## Building the form [#schema-pages]
 
