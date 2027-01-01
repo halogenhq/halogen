@@ -8,8 +8,9 @@ import { translator } from './words.js';
 // The panel's utilities win over a plugin's, so a state that changes what one of them sets needs `!`.
 const BUTTON =
     'inline-flex not-pointer-coarse:h-8 pointer-coarse:h-11 items-center justify-center rounded-lg px-2.5 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
-const OUTLINE = `${BUTTON} border border-border bg-background hover:bg-muted! dark:border-input! dark:bg-input/30! dark:hover:bg-input/50!`;
-const PRIMARY = `${BUTTON} bg-primary text-primary-foreground hover:bg-primary/80!`;
+// A field with an error turns its text red, but not its buttons or the statement.
+const OUTLINE = `${BUTTON} text-foreground border border-border bg-background hover:bg-muted! dark:border-input! dark:bg-input/30! dark:hover:bg-input/50!`;
+const SECONDARY = `${BUTTON} bg-secondary text-secondary-foreground hover:bg-secondary/80!`;
 
 // The pictures that the page has uploaded, by their tokens, for an element that leaves the page and comes back.
 const pictures = new Map();
@@ -131,7 +132,7 @@ class SignatureField extends LitElement {
                     ?disabled=${disabled}
                     @input=${this.#typeName}
                 />
-                ${statement ? html`<p id=${statementId ?? nothing}>${statement}</p>` : nothing}
+                ${statement ? html`<p id=${statementId ?? nothing} class="text-foreground">${statement}</p>` : nothing}
                 ${isSaved ? this.#saved(signature) : isOpen ? this.#box() : this.#accepted(signature)}
                 <p class="text-muted-foreground empty:sr-only" role="status">${this._status}</p>
             </div>
@@ -194,7 +195,7 @@ class SignatureField extends LitElement {
                     <button type="button" class=${OUTLINE} data-action="name" @click=${this.#useName}>
                         ${t('useName')}
                     </button>
-                    <button type="button" class=${PRIMARY} data-action="accept" @click=${this.#accept}>
+                    <button type="button" class=${SECONDARY} data-action="accept" @click=${this.#accept}>
                         ${t('accept')}
                     </button>
                     ${
