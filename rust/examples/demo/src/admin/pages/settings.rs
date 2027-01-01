@@ -242,6 +242,47 @@ fn editors(user: &User) -> Access {
     }
 }
 
+/// Gives each address of a list pasted from a mail, as in `Ana Lim <ana@example.com>, minh@example.com`,
+/// a row of its own, in place of the blank ones. The last row keeps what there is no room for.
+async fn spread_addresses(state: &mut FormState<InviteStaffInput>, _user: &User) -> laravel::Result<()> {
+    let mut staff = state.items_mut(InviteStaffInput::staff);
+    let email = |row: &FormState<Invitee>| row.get(Invitee::email).unwrap_or_default();
+    let name = |row: &FormState<Invitee>| row.get(Invitee::name).unwrap_or_default();
+    let pasted = staff.iter().map(email).find(|email| email.contains([',', ';', '<']));
+    let Some(pasted) = pasted else {
+        return Ok(());
+    };
+    staff.retain(|row| !email(row).is_empty() || !name(row).is_empty());
+    let room = (INVITED_TOGETHER as usize).saturating_sub(staff.len());
+    let mut addresses = pasted
+        .splitn(room + 1, [',', ';'])
+        .map(str::trim)
+        .filter(|address| !address.is_empty());
+    let first = staff.iter_mut().find(|row| email(row) == pasted);
+    if let Some((row, address)) = first.zip(addresses.next()) {
+        fill_row(row, address);
+    }
+    for address in addresses {
+        if let Some(row) = staff.add() {
+            fill_row(row, address);
+        }
+    }
+    Ok(())
+}
+
+fn fill_row(row: &mut FormState<Invitee>, address: &str) {
+    let named = address.strip_suffix('>').and_then(|address| address.split_once('<'));
+    let Some((name, address)) = named.filter(|(name, _)| !name.contains([',', ';'])) else {
+        row.set(Invitee::email, address.to_owned());
+        return;
+    };
+    row.set(Invitee::email, address.to_owned());
+    let name = name.trim_matches([' ', '"']);
+    if !name.is_empty() && row.get(Invitee::name).unwrap_or_default().is_empty() {
+        row.set(Invitee::name, name.to_owned());
+    }
+}
+
 /// A new staff member that [`InviteStaff`] invites.
 #[derive(Clone, Debug, PartialEq, Input, Serialize, Deserialize)]
 pub struct Invitee {
@@ -263,6 +304,8 @@ pub struct InviteStaffInput {
 #[derive(Action)]
 pub struct InviteStaff;
 
+const INVITED_TOGETHER: u32 = 10;
+
 impl PageAction<SettingsPage> for InviteStaff {
     type Input = InviteStaffInput;
 
@@ -277,7 +320,11 @@ impl PageAction<SettingsPage> for InviteStaff {
                 .schema(|invitee: Form<Invitee>| {
                     invitee.columns(2).components((
                         TextInput::new(Invitee::name).required().max_length(255),
-                        TextInput::new(Invitee::email).email().required().max_length(255),
+                        // A pasted list of addresses is longer than one.
+                        TextInput::new(Invitee::email)
+                            .email()
+                            .required()
+                            .rule(Rule::max_length(255)),
                         Select::new(Invitee::role)
                             .enum_options()
                             .required()
@@ -286,8 +333,11 @@ impl PageAction<SettingsPage> for InviteStaff {
                 })
                 .item_label(Invitee::name)
                 .add_action_label("Add a colleague")
+                .helper_text("Paste several addresses into one field, and each gets a row of its own.")
                 .min_items(1)
-                .max_items(10)])
+                .max_items(INVITED_TOGETHER)
+                .live_on_blur()
+                .after_state_updated(spread_addresses)])
             .requires_password_confirmation()
     }
 

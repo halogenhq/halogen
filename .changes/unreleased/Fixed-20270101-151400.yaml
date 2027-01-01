@@ -1,0 +1,3 @@
+kind: Fixed
+body: An import reads the JSON of a key-value field from a cell where the field keeps its pairs in order.
+time: 2027-01-01T15:14:00.000000+07:00

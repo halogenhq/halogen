@@ -765,7 +765,9 @@ func (pg *schemaPage) showEntries(ctx context.Context, data any, access bind.Acc
 		return err
 	}
 	access.HideEntries(states)
-	bind.KeepFields(states.Values, shown, pg.inputs, access, operation)
+	if err := bind.KeepFields(states.Values, shown, pg.inputs, access, operation); err != nil {
+		return err
+	}
 	maps.Copy(record, states.Values)
 	maps.Copy(urls, states.URLs)
 

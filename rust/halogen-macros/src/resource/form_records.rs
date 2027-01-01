@@ -58,7 +58,10 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 }
                 _ => {
                     let access = ::halogen::macro_support::field_access(&resource.form, user).await?;
-                    let entries = resource.form.entry_states(operation, read.record(), &attributes, &access)?;
+                    let entries = resource
+                        .form
+                        .entry_states(operation, read.record(), &attributes, &access, can_view)
+                        .await?;
                     let mut record = resource.edit_form().page_record(read.record()).await?;
                     if let Value::Object(values) = &mut record {
                         fill_form(values, model, user).await?;
@@ -127,12 +130,16 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 .unwrap_or_default();
             let ::core::option::Option::Some(infolist) = resource.infolist.as_ref() else {
                 let access = resource.form.guest_access().await?;
-                let entries = resource.form.entry_states(
-                    ::halogen::form::Operation::View,
-                    read.record(),
-                    &attributes,
-                    &access,
-                )?;
+                let entries = resource
+                    .form
+                    .entry_states(
+                        ::halogen::form::Operation::View,
+                        read.record(),
+                        &attributes,
+                        &access,
+                        true,
+                    )
+                    .await?;
                 let mut record = resource.edit_form().page_record(read.record()).await?;
                 if let Value::Object(record) = &mut record {
                     record.extend(entries.values);

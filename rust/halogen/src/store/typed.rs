@@ -118,7 +118,10 @@ impl<R: StoreResource> StoreTyped<R> {
             }
             _ => {
                 let access = field_access(&resource.form, user).await?;
-                let entries = resource.form.entry_states(operation, record, &attributes, &access)?;
+                let entries = resource
+                    .form
+                    .entry_states(operation, record, &attributes, &access, can_view)
+                    .await?;
                 let mut shown = resource.edit_form().page_record(record).await?;
                 if let Value::Object(shown) = &mut shown {
                     fill_form::<R>(shown, row, user).await?;

@@ -41,6 +41,7 @@
         values,
         nested,
         fallback,
+        idPrefix = '',
         schema,
         suffixAction,
     }: {
@@ -55,13 +56,15 @@
         nested?: boolean;
         // The locale that a translatable entry's value came from, where the page's content locale has none.
         fallback?: string;
+        // Starts the ids of an entry in a list's item, such as `speakers.0.`.
+        idPrefix?: string;
         // Only an infolist renders a repeatable entry's children.
         schema?: EntrySchema;
         // Only a record's View page runs a suffix action.
         suffixAction?: Snippet<[EntryAction]>;
     } = $props();
 
-    const labelId = $derived(`${component.name}-label`);
+    const labelId = $derived(`${idPrefix}${component.name}-label`);
     const href = $derived(url && isSafeUrl(url) ? url : undefined);
     const newTab = $derived(!!component.openUrlInNewTab);
     const opensFiles = $derived(

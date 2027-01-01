@@ -75,7 +75,11 @@ func stepValidation(ctx context.Context, inputs []bind.Input, hooks []bind.StepH
 			}
 			values[column] = encoded
 		}
-		patch, err := hook.Run(ctx, operation, values)
+		held, err := reach.state(ctx, values)
+		if err != nil {
+			return err
+		}
+		patch, err := hook.Run(ctx, held)
 		if err != nil {
 			return err
 		}
