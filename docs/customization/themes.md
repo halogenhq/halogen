@@ -208,6 +208,8 @@ The sidebar has [tokens of its own](design-tokens.md#surfaces-and-text), so you 
     --success-text: #71d790;
     --warning-text: #fac463;
     --info-text: #70ccee;
+    --primary-text: var(--sidebar-accent-foreground);
+    --gray-text: var(--sidebar-foreground);
 }
 
 [data-halogen-sidebar] [data-halogen-brand-logo='light'] {
@@ -224,9 +226,11 @@ The sidebar has [tokens of its own](design-tokens.md#surfaces-and-text), so you 
 ```
 
 - The `prefers-contrast` rule draws a stronger line for the users who ask their system for more contrast.
-- The four colors under `data-halogen-sidebar` are those of dark mode. The sidebar uses them for the counts beside its links.
+- The colors under `data-halogen-sidebar` are for the counts beside the links, and for the [badge of the environment](../panels/appearance.md#mark-the-environment) on a phone. The first four are those of dark mode.
 - The two rules for `data-halogen-brand-logo` always show your logo for dark mode in the sidebar. They change nothing if the panel has one logo.
 - On a computer, the login page takes its background from `--sidebar`. The last rule keeps it light, so that the name of the panel stays readable.
+
+Use this example in the CSS file of your own panel. The [test for a theme that you share](#testing-the-theme) measures the colors under `:root` and `.dark` alone. It doesn't see those under `data-halogen-sidebar`, so it fails on this sidebar.
 
 If you choose other colors, [check their contrast](design-tokens.md#checking-the-contrast).
 
