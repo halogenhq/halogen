@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -628,4 +629,24 @@ func TestLangFillsInTheCommunitysTranslations(t *testing.T) {
 		AssertErrorOutputContains("messages added to `lang/es_MX.json`.").
 		AssertErrorOutputContains("Nobody who reads the language has reviewed them.")
 	assertHolds(t, read(t, base, "lang/es_MX.json"), `"Save": "Grabar"`, `"Cancel": "Cancelar"`, `"other": ":count registros"`)
+}
+
+// A plugin's texts, one of which Vietnamese writes as English does.
+type album struct{}
+
+func (album) Register(app *laravel.Registrar) error {
+	app.Translations(fstest.MapFS{"vi.json": {Data: []byte(`{"Video": "Video"}`)}})
+
+	return nil
+}
+
+func TestLangFillsInThePluginsOfTheApplication(t *testing.T) {
+	client, base := applicationOf(t, New[operator](), album{})
+
+	client.Command("halogen:lang es").AssertSuccessful()
+	written := read(t, base, "lang/es.json")
+	assertHolds(t, written, `"Video": "Vídeo"`)
+	if strings.Contains(written, `"No archives"`) {
+		t.Error("the file holds a text of a plugin that the application lacks")
+	}
 }

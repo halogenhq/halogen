@@ -204,7 +204,7 @@ final class Catalogs
         /** @var array<string, list<string>> $reviewers */
         $reviewers = app(JsonFiles::class)->read("{$directory}/reviewers.json");
         $english = self::decode(self::path('en'));
-        // A plugin has each of its texts in Vietnamese, so a text that isn't is one of a plugin that isn't there.
+        // A plugin's file in Vietnamese has each of its texts, so one that none has is of a plugin that isn't there.
         $translations = array_filter(array_intersect_key($community, $this->lines('vi')), is_string(...));
         foreach ($english as $key => $text) {
             // The community gives a plural's forms by the English of its `other`.

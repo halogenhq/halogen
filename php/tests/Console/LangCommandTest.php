@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\I18n\Catalogs;
 use Halogen\Tests\Console\ScratchTestCase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 
 uses(ScratchTestCase::class);
@@ -35,8 +36,18 @@ it("fills in the community's translations and keeps the application's own", func
         ->expectsOutputToContain('Nobody who reads the language has reviewed them.')
         ->assertSuccessful();
 
-    expect(File::json(lang_path('es_MX.json')))->toMatchArray(['Save' => 'Grabar', 'Cancel' => 'Cancelar', '1 record' => ':count registro', ':count records' => ':count registros']);
+    expect(File::json(lang_path('es_MX.json')))->toMatchArray(['Save' => 'Grabar', 'Cancel' => 'Cancelar', '1 record' => '1 registro', ':count records' => ':count registros']);
     ScratchTestCase::command('halogen:lang', ['locale' => 'es_MX'])->expectsOutputToContain('No messages to add')->assertSuccessful();
+});
+
+it('fills in the texts of the plugins that the application has', function () {
+    File::ensureDirectoryExists(base_path('album'));
+    File::put(base_path('album/vi.json'), '{"Video": "Video"}');
+    Lang::addJsonPath(base_path('album'));
+
+    ScratchTestCase::command('halogen:lang', ['locale' => 'es'])->assertSuccessful();
+
+    expect(File::json(lang_path('es.json')))->toMatchArray(['Video' => 'Vídeo'])->not->toHaveKey('No archives');
 });
 
 it('leaves a language that Halogen speaks and a file that it can\'t read', function () {

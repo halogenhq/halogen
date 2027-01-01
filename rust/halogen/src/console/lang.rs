@@ -37,7 +37,10 @@ pub(super) async fn lang(
         json => serde_json::from_slice(&json?).with_context(|| format!("failed to read `lang/{file}`"))?,
     };
     let before = translations.len();
-    let community = Community::read(&locale, Path::new(COMMUNITY))?;
+    let community = Community::read(&locale, Path::new(COMMUNITY)).unwrap_or_else(|error| {
+        console.warn(format!("The community's translations can't be read: {error}."));
+        Community::default()
+    });
     let filled = fill(&mut translations, community.translations);
     add(&mut translations, &i18n::plural_categories(&locale));
     let added = translations.len() - before;
@@ -68,16 +71,17 @@ struct Community {
 impl Community {
     /// The community's translations into `locale`, or into its language, of the texts that the application shows.
     fn read(locale: &str, directory: &Path) -> laravel::Result<Self> {
+        let path = directory.join("reviewers.json");
+        let json = std::fs::read(&path).with_context(|| format!("failed to read `{}`", path.display()))?;
+        let mut reviewers: BTreeMap<String, Vec<String>> = serde_json::from_slice(&json)?;
         let language = locale.split(['-', '_']).next().unwrap_or(locale);
         let Some(file) = file_for(locale, directory).or_else(|| file_for(language, directory)) else {
             return Ok(Self::default());
         };
         let mut translations: Map<String, Value> = serde_json::from_slice(&std::fs::read(directory.join(&file))?)?;
         let english = i18n::english_texts();
-        // A plugin has each of its texts in Vietnamese, so a text that isn't is one of a plugin that isn't there.
+        // A plugin's file in Vietnamese has each of its texts, so one that none has is of a plugin that isn't there.
         translations.retain(|text, _| english.contains_key(text) || i18n::is_translated("vi", text));
-        let mut reviewers: BTreeMap<String, Vec<String>> =
-            serde_json::from_slice(&std::fs::read(directory.join("reviewers.json"))?)?;
         let reviewers = reviewers.remove(file.trim_end_matches(".json")).unwrap_or_default();
         Ok(Self {
             translations,
@@ -174,6 +178,7 @@ mod tests {
         let written = String::from_utf8(to_json(translations).unwrap()).unwrap();
         assert!(written.find("\"Cancel\"") < written.find("\"Save\"") && written.ends_with("\n}\n"));
     }
+
     #[test]
     fn a_language_file_gains_the_communitys_translations() {
         let Value::Object(mut translations) = json!({
@@ -193,5 +198,9 @@ mod tests {
         assert_eq!(translations[":count records"]["other"], ":count registros");
         let unknown = Community::read("xx", Path::new(COMMUNITY)).unwrap();
         assert!(unknown.translations.is_empty(), "a language that the community lacks");
+        assert!(
+            Community::read("es", Path::new("nowhere")).is_err(),
+            "a source that isn't there"
+        );
     }
 }

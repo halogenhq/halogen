@@ -15,9 +15,10 @@ pub(super) fn translate(locale: &str, english: &str) -> Option<String> {
     (translated != english).then_some(translated)
 }
 
-/// Whether the `lang` files of the application or of a package translate the text into `locale`.
+/// Whether the `lang` files of the application or of a package translate the text into `locale`, if only as it is.
 pub(crate) fn is_translated(locale: &str, english: &str) -> bool {
-    translate(locale, english).is_some()
+    // One that nothing translates reads as its singular.
+    Context::current().is_some() && !in_locale(locale, || lang::choice!(1, "", english)).is_empty()
 }
 
 // With `:count` left for the caller to fill.

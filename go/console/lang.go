@@ -201,11 +201,12 @@ func readJSON(path string, into any) error {
 
 // Gives each text of the application that has no translation the community's, and returns how many it gave.
 func fill(ctx context.Context, lines, translations map[string]jsontext.Value, english map[string]bool) int {
-	// A plugin has each of its texts in Vietnamese, so a text that isn't is one of a plugin that isn't there.
+	// A plugin's file in Vietnamese has each of its texts, so one that none has is of a plugin that isn't there. One that
+	// nothing translates reads as its singular.
 	vietnamese := lang.WithLocale(ctx, i18n.Vietnamese)
 	filled := 0
 	for text, translation := range translations {
-		if _, ok := english[text]; !ok && localize.Translate(vietnamese, text) == text {
+		if _, ok := english[text]; !ok && localize.TranslateCount(vietnamese, 1, "", text) == "" {
 			continue
 		}
 		if line, ok := lines[text]; !ok || isEmpty(line) {
