@@ -11,8 +11,6 @@ package api
 import (
 	"reflect"
 
-	"go.laravel.com/rate"
-
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -33,24 +31,24 @@ type apiBinding = bind.APIBinding
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).API(api.New())
 func New() *API {
-	a := &API{settings: bind.API{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30)}}
+	a := &API{settings: bind.API{RateLimit: 120, WriteRateLimit: 30}}
 	a.apiBinding = a.bindAPI
 
 	return a
 }
 
-// RateLimit sets how many calls a user makes across their tokens, such as
-// rate.PerMinute(300). A call over it is a 429 with Retry-After.
-func (a *API) RateLimit(limit rate.Limit) *API {
-	a.settings.RateLimit = limit
+// RateLimit sets how many calls a user makes a minute across their tokens, 120
+// unless set. A call over it is a 429 with Retry-After.
+func (a *API) RateLimit(perMinute int) *API {
+	a.settings.RateLimit = perMinute
 
 	return a
 }
 
 // WriteRateLimit sets how many of those calls may write a record or run an
 // action, counted apart, 30 a minute unless set.
-func (a *API) WriteRateLimit(limit rate.Limit) *API {
-	a.settings.WriteRateLimit = limit
+func (a *API) WriteRateLimit(perMinute int) *API {
+	a.settings.WriteRateLimit = perMinute
 
 	return a
 }

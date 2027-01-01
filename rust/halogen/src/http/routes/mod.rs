@@ -14,6 +14,7 @@ use laravel::routing::Handler;
 use laravel::session::StartSession;
 
 use crate::ai::Mcp;
+use crate::ai::admission::PER_NETWORK;
 use crate::api::handlers::not_allowed;
 use crate::cluster::InCluster;
 use crate::collaboration;
@@ -36,7 +37,7 @@ use crate::http::middleware::{
     AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
     PageResponse, PreventRequestsDuringMaintenance, ReadSession, RedirectIfAuthenticated, ReportMaintenance,
     RequestContext, RequireRecentConfirmation, RequireTenantSubscription, SCHEME_COOKIE, SET_UP_PATH, SessionEnded,
-    SessionLoaded, ThrottleNetwork, WriteSession, compression,
+    SessionLoaded, WriteSession, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -452,8 +453,8 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
 
     if let Some(mcp) = &panel.ai.mcp {
-        mcp_routes::<U, I>(route, panel.url_prefix(), mcp_middleware(panel, mcp));
-        tenant_mcp_route(route, panel, mcp_middleware(panel, mcp));
+        mcp_routes::<U, I>(route, panel.url_prefix(), mcp_middleware(mcp));
+        tenant_mcp_route(route, panel, mcp_middleware(mcp));
     }
     if ai.has_oauth {
         oauth_routes::<U, I>(route, panel.url_prefix(), ai);
@@ -815,13 +816,9 @@ struct AiRoutes {
     has_registration: bool,
 }
 
-fn mcp_middleware<U: PanelUser, I: PanelId>(panel: &Panel<U, I>, mcp: &Mcp) -> MiddlewareGroup {
+fn mcp_middleware(mcp: &Mcp) -> MiddlewareGroup {
     MiddlewareGroup::new()
-        .with(ThrottleNetwork::new(
-            "halogen.mcp",
-            &panel.channel_path(),
-            mcp.rate_limit,
-        ))
+        .with(Throttle::per_minute(mcp.rate_limit.max(PER_NETWORK)).bucket("halogen.mcp"))
         .with(LimitBody::bytes(4 << 20))
         .with(ReportMaintenance)
 }

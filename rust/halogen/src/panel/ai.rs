@@ -369,6 +369,7 @@ fn mcp_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                     .to_owned(),
             );
         }
+        problems.extend(limit_problems("its MCP server", mcp.rate_limit, mcp.write_rate_limit));
         problems.extend(open_action_problems(panel, "its MCP server opens", &mcp.actions));
     }
     if ai.oauth.is_some() && ai.mcp.is_none() && ai.api.is_none() {
@@ -416,6 +417,7 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             ));
         }
     }
+    problems.extend(limit_problems("its API", api.rate_limit, api.write_rate_limit));
     problems.extend(open_action_problems(panel, "its API serves", &api.actions));
     if api.has_search && !panel.has_ui {
         problems.push(
@@ -425,6 +427,14 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         );
     }
     problems
+}
+
+// The framework has no limit of 0.
+fn limit_problems(server: &str, calls: u32, writes: u32) -> impl Iterator<Item = String> {
+    [("calls", calls), ("writes", writes)]
+        .into_iter()
+        .filter(|(_, limit)| *limit == 0)
+        .map(move |(counted, _)| format!("{server} takes 0 {counted} a minute from a user: let it take 1 or more"))
 }
 
 // Only a program runs the panel's own actions, so one that neither interface opens runs for nobody.

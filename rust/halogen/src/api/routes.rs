@@ -8,7 +8,8 @@ use laravel::prelude::*;
 use super::auth::{AuthenticateApi, METADATA_PATH, metadata};
 use super::handlers::{self, Place, RouteParams, panel_actions, runs, search};
 use super::openapi;
-use crate::http::middleware::{ReportMaintenance, ThrottleNetwork};
+use crate::ai::admission::PER_NETWORK;
+use crate::http::middleware::ReportMaintenance;
 use crate::panel::AnyPanel;
 use crate::records::file_places;
 use crate::{Panel, PanelId, PanelUser};
@@ -35,11 +36,7 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     let (has_search, has_actions) = (api.has_search, !api.actions.is_empty());
     let served = served(panel);
     let stack = MiddlewareGroup::new()
-        .with(ThrottleNetwork::new(
-            "halogen.api",
-            &panel.channel_path(),
-            api.rate_limit,
-        ))
+        .with(Throttle::per_minute(api.rate_limit.max(PER_NETWORK)).bucket("halogen.api"))
         .with(LimitBody::bytes(MAX_BODY))
         .with(ReportMaintenance)
         .with(AuthenticateApi(panel.clone()));

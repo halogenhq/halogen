@@ -19,8 +19,6 @@ pub(crate) mod openapi;
 pub(crate) mod problem;
 pub(crate) mod routes;
 
-use laravel::rate_limit::Limit;
-
 pub use self::access::ApiAccess;
 use crate::action::ActionName;
 use crate::ai::{DEFAULT_RATE_LIMIT, DEFAULT_WRITE_RATE_LIMIT};
@@ -30,11 +28,10 @@ use crate::ai::{DEFAULT_RATE_LIMIT, DEFAULT_WRITE_RATE_LIMIT};
 ///
 /// ```
 /// use halogen::api::Api;
-/// use laravel::rate_limit::Limit;
 ///
 /// let api = Api::new()
-///     .rate_limit(Limit::per_minute(300))
-///     .write_rate_limit(Limit::per_minute(20))
+///     .rate_limit(300)
+///     .write_rate_limit(20)
 ///     .search();
 /// # let _ = api;
 /// ```
@@ -43,8 +40,8 @@ use crate::ai::{DEFAULT_RATE_LIMIT, DEFAULT_WRITE_RATE_LIMIT};
 /// what the user may do, and reaches a resource only as far as its [`ApiAccess`] opens it.
 #[derive(Debug, Clone)]
 pub struct Api {
-    pub(crate) rate_limit: Limit,
-    pub(crate) write_rate_limit: Limit,
+    pub(crate) rate_limit: u32,
+    pub(crate) write_rate_limit: u32,
     pub(crate) has_search: bool,
     pub(crate) actions: Vec<&'static str>,
 }
@@ -67,19 +64,18 @@ impl Api {
         Self::default()
     }
 
-    /// The calls that one user makes across their tokens within `limit`, such as
-    /// `Limit::per_minute(300)`. A call over it is a `429` with `Retry-After`.
+    /// The calls that one user makes a minute across their tokens, 120 unless set. A call over it is
+    /// a `429` with `Retry-After`.
     #[must_use]
-    pub fn rate_limit(mut self, limit: Limit) -> Self {
-        self.rate_limit = limit;
+    pub fn rate_limit(mut self, per_minute: u32) -> Self {
+        self.rate_limit = per_minute;
         self
     }
 
-    /// The writes and actions among those calls, counted apart within `limit`, which is smaller
-    /// than [`rate_limit`](Self::rate_limit)'s.
+    /// The writes and actions among those calls, counted apart, 30 a minute unless set.
     #[must_use]
-    pub fn write_rate_limit(mut self, limit: Limit) -> Self {
-        self.write_rate_limit = limit;
+    pub fn write_rate_limit(mut self, per_minute: u32) -> Self {
+        self.write_rate_limit = per_minute;
         self
     }
 

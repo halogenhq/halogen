@@ -19,7 +19,6 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
 pub use self::provider::{
@@ -61,7 +60,7 @@ pub struct Assistant<U> {
     provider: Option<Source<U>>,
     pub(crate) instructions: Option<String>,
     pub(crate) actions: Vec<&'static str>,
-    pub(crate) rate_limit: Limit,
+    pub(crate) rate_limit: u32,
     pub(crate) daily_token_budget: Option<u64>,
     pub(crate) retention: ZonedDateTimeArithmetic,
     pub(crate) max_steps: u32,
@@ -182,7 +181,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             provider: None,
             instructions: None,
             actions: Vec::new(),
-            rate_limit: Limit::per_minute(10),
+            rate_limit: 10,
             daily_token_budget: Some(1_000_000),
             retention: 90.days().into(),
             max_steps: MAX_STEPS,
@@ -275,11 +274,11 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         self
     }
 
-    /// The messages that each user may send, across their conversations in the panel, 10 a minute
+    /// The messages that each user may send a minute, across their conversations in the panel, 10
     /// unless set. A message over it is a `429` that says when to send again.
     #[must_use]
-    pub fn rate_limit(mut self, limit: Limit) -> Self {
-        self.rate_limit = limit;
+    pub fn rate_limit(mut self, per_minute: u32) -> Self {
+        self.rate_limit = per_minute;
         self
     }
 
@@ -368,6 +367,9 @@ impl<U: Send + Sync + 'static> Assistant<U> {
                 "its assistant takes {} steps at most, and a run takes from 1 to {MOST_STEPS}",
                 self.max_steps
             ));
+        }
+        if self.rate_limit == 0 {
+            problems.push("its assistant takes 0 messages a minute from a user: let it take 1 or more".to_owned());
         }
         if self.daily_token_budget == Some(0) {
             problems.push("its assistant's daily token budget is 0, which no message fits: raise it".to_owned());
