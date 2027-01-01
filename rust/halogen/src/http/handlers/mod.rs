@@ -1,5 +1,6 @@
 pub(crate) mod access_tokens;
 pub(crate) mod account_deletions;
+pub(crate) mod action_files;
 pub(crate) mod action_runs;
 pub(crate) mod activity;
 pub(crate) mod activity_restores;

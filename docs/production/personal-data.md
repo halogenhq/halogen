@@ -37,6 +37,7 @@ Most of these features are off until you turn them on:
 | [Discussions](../panels/collaboration.md#discussions) | The messages, their authors and the people they mention, and the [assistant's answers](../panels/collaboration.md#assistant) with the names of the columns that it read. A message that somebody deletes is hidden, but its text stays. | Until the record is gone. The discussion of a page has no record, so it stays forever. |
 | [Shared drafts](../panels/collaboration.md) | Text that people write together and haven't saved. | 30 days after the last edit, or :rust[`collaboration_draft_retention`]:go[`CollaborationDraftRetention`]:php[`collaborationDraftRetention`]. |
 | [Exports](../resources/exporting.md) and [imports](../resources/importing.md) | Files with copies of your records. | A week, or :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]. |
+| [Files that actions make](../actions/results-and-undo.md#kept-files) | What the action writes in them. | The same time as an export. |
 | Unsaved uploads | Files that a user chose in a form and never saved. | A day. |
 | [Access tokens](../ai-and-api/access-tokens.md) | The token's name, its owner and when it was last used. The token itself is stored as a hash. | :rust[A day after it expires or is revoked.]:go[A day after it expires or is revoked.]:php[A day after it expires. A revoked one is deleted at once.] |
 | [Connected apps](../ai-and-api/oauth.md) | Which apps a user let in, and what for. | Until the user disconnects the app. |
@@ -264,7 +265,7 @@ WHERE resource = 'customers' AND record_key = '42';
 ```
 :::
 
-Notifications about the customer stay until you delete them. The next `halogen:prune` deletes the discussion of the record. A shared draft and the files of an export go when their period ends.
+Notifications about the customer stay until you delete them. The next `halogen:prune` deletes the discussion of the record. A shared draft and the files of an export or an action go when their period ends.
 
 If other records have to point to the customer, such as orders you must keep for the tax office, you may [replace the personal data](../resources/lifecycle-hooks.md#deleting-a-record) instead of deleting the row. The log then holds the values from before, so delete those entries as well.
 

@@ -200,10 +200,10 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, run actionRun, key
 	return outcomes, result, nil
 }
 
-// collectFile runs a download, which streams once a transaction would be over, on every record or on none: the toast of
-// the click named those that its file leaves out.
+// collectFile runs a download, whose file is written once a transaction would be over. The run of its link takes every
+// record or none: the toast of the click named those that its file leaves out.
 func (pg *resourcePages) collectFile(r *web.Request, trace trace, run actionRun, outcomes []schema.RecordOutcome, allowed []int, taken map[int]any) ([]schema.RecordOutcome, *bind.Result, error) {
-	if len(allowed) < len(outcomes) {
+	if len(allowed) == 0 || run.isLink && len(allowed) < len(outcomes) {
 		for _, i := range allowed {
 			outcomes[i].Outcome = schema.OutcomeNotAttempted
 		}
@@ -215,8 +215,8 @@ func (pg *resourcePages) collectFile(r *web.Request, trace trace, run actionRun,
 	}
 	result, err := pg.handleTogether(r, trace, run, outcomes, allowed, records)
 	if err != nil {
-		for i, outcome := range outcomes {
-			outcomes[i] = pg.outcomeOf(r, outcome.Key, outcome.Title, err)
+		for _, i := range allowed {
+			outcomes[i] = pg.outcomeOf(r, outcomes[i].Key, outcomes[i].Title, err)
 		}
 		return outcomes, nil, nil
 	}

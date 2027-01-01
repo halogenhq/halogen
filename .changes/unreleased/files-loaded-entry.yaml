@@ -1,0 +1,3 @@
+kind: Added
+body: "`FileEntry::loaded`, or `NewLoadedFileEntry` in Go, lists files that a function finds for the record, such as those of another table."
+time: 2027-01-01T21:32:00+07:00

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Depot;
 
+use Halogen\Action\Action;
 use Halogen\Action\CreateAction;
+use Halogen\Action\Item;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Export\Exporter;
@@ -19,6 +21,9 @@ use Halogen\Table\TextColumn;
 /** @extends RelationManager<DepotIssue, Order> */
 final class IssueOrders extends RelationManager
 {
+    /** @var list<Item|class-string<Action<Order, *>>> */
+    public static array $recordActions = [];
+
     public function relationship(Columns $issue): Relation
     {
         return $issue->orders;
@@ -34,7 +39,9 @@ final class IssueOrders extends RelationManager
 
     public function table(Columns $order): Table
     {
-        return Table::make([TextColumn::make($order->reference)->searchable()->sortable(), TextColumn::make($order->email)]);
+        $table = Table::make([TextColumn::make($order->reference)->searchable()->sortable(), TextColumn::make($order->email)]);
+
+        return self::$recordActions === [] ? $table : $table->recordActions(self::$recordActions);
     }
 
     public function export(Columns $order): Exporter

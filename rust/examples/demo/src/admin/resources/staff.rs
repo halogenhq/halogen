@@ -19,7 +19,8 @@ use laravel::time::tz;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{
-    ChangeRole, DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken, ResetMultiFactorAuthentication,
+    ChangeRole, DownloadAllFeeStatements, DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken,
+    ResetMultiFactorAuthentication,
 };
 use crate::admin::navigation::Desk;
 use crate::admin::pages::{AccessPage, ContactDetailsPage};
@@ -327,6 +328,10 @@ impl halogen::ResourceHooks for StaffResource {
                 })
                 .scope(|query: Builder<User>| query.has(User::recent_posts)),
         ]
+    }
+
+    fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
+        actions.add_resource_action::<DownloadAllFeeStatements>()
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
