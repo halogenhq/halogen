@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -85,6 +86,15 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
 	}
+}
+
+func TestAManagersRecordsMayHaveTheirResourceInACluster(t *testing.T) {
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
+
+	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(shelves(bookshelf), books().Cluster(halogen.NewCluster("Library"))))
 }
 
 func TestAPanelRefusesAManagerWithoutTheResourceOfItsRecords(t *testing.T) {
