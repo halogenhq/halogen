@@ -92,7 +92,16 @@ export {
 } from './table-pagination';
 export { countsBandChart } from './counts-band';
 export { RECORD_PROPS } from './record-props';
-export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, isNarrowed, listsTableOrder } from './table-query';
+export {
+    type ListParams,
+    LIST_PROPS,
+    ROW_PROPS,
+    LIST_SEARCH,
+    chosenQuery,
+    isNarrowed,
+    listsTableOrder,
+    showsDays,
+} from './table-query';
 export {
     blankListDescription,
     blankListIcon,

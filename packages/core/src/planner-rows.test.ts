@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { Filter, Planner, Resource } from './contract.gen';
-import { plannerLanes, plannerRows } from './planner-rows';
+import { countInLanes, plannerLanes, plannerRows } from './planner-rows';
 
 const planner: Planner = { start: 'starts_at', end: 'ends_at', row: 'room_id' };
 const row = {
@@ -48,6 +48,12 @@ describe("a planner's rows", () => {
         const filters = [{ component: 'SelectFilter', name: 'room_id', label: 'Room' }] as Filter[];
         const kept = plannerLanes(planner, [{ value: '3' }, { value: '4' }], filters, { room_id: '4' }, 'None');
         expect(kept.map(({ key }) => key)).toEqual(['4']);
+    });
+
+    it('count the records that stand in them', () => {
+        const records = [row.record, { ...row.record, room_id: null }, { ...row.record, room_id: 9 }] as never[];
+        expect(countInLanes(planner, lanes, records)).toBe(2);
+        expect(countInLanes(planner, lanes.slice(1), records)).toBe(1);
     });
 });
 

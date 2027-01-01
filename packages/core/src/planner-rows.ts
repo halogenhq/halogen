@@ -56,6 +56,12 @@ export function plannerLanes(
     return filteredLanes(lanes, { column: planner.row }, filters, values);
 }
 
+// How many of the records stand in the rows, which hold as many related ones as the planner takes.
+export function countInLanes(planner: Planner, lanes: PlannerLane[], records: ResourceRecord[]): number {
+    const keys = new Set(lanes.map(({ key }) => key));
+    return records.filter((record) => keys.has(laneOf(planner, record))).length;
+}
+
 // What the records of a planner show and take from the user.
 export function plannerRows<Row extends CalendarRow>({ planner, ...options }: PlannerRowsOptions<Row>) {
     const { resource, zone, edit } = options;

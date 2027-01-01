@@ -55,7 +55,7 @@
             min-inline-size: 0;
         }
 
-        @container planner (width < 40rem) {
+        @container calendar (width < 40rem) {
             inline-size: 7rem;
             padding-inline: 0.75rem;
         }
