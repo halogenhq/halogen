@@ -136,7 +136,7 @@ Spatie keeps each one as a custom property of the file, so your site reads the s
 | `key('alt_text')` | Keeps the text under this custom property |
 
 - **A required text holds for the files that a record already has.** Such a record can't be saved until each of them has the text. Before you require the alternative text, [find the images without one](#the-media-page) on the Media page and describe them. A decorative image needs none.
-- **A translatable text** is kept by its language, as `alt.en` and `alt.vi`. The languages are those of `Panel::contentLocale()`, and a required text needs the first one. In a panel without them, it's a single text.
+- **A translatable text** is kept by its language, as `alt.en` and `alt.vi`. The languages are those of `Panel::contentLocale()`, and a required text needs the first one. In a panel without them, it's a single text. One that you kept before it was translatable counts as the first language's, and the search of the Media page finds it after the next save.
 - **If your application already keeps a property in another form than a text,** such as a list, the field leaves it alone and shows it as not editable.
 - **A credit is often a person's name.** The activity log of the record keeps an earlier one until `halogen:prune` deletes the entry.
 

@@ -40,7 +40,7 @@ impl MediaPolicy {
         false
     }
 
-    /// The Media page renames a media through its action, and has no form.
+    /// The Media page edits a media through its action, and has no form.
     pub fn update<U: MediaUser, R>(_user: &U, _media: &R) -> bool {
         false
     }
@@ -50,7 +50,7 @@ impl MediaPolicy {
         Self::manage(user)
     }
 
-    /// Renames a media and regenerates its conversions.
+    /// Edits a media and regenerates its conversions.
     pub fn manage<U: MediaUser>(user: &U) -> Access {
         allow(user.can_manage_media(), "You can't change the media library.")
     }

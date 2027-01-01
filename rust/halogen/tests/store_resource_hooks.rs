@@ -371,7 +371,7 @@ impl Cluster for Support {
 
 /// Where an application files a plugin's tickets.
 #[derive(Default)]
-enum Place {
+pub enum Place {
     #[default]
     OnItsOwn,
     UnderReaders,
