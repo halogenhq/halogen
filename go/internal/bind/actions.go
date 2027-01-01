@@ -519,7 +519,7 @@ func BrowserProblems(inputs []Input, owner string) []error {
 		asks := input.StateUpdated != nil || input.Options != nil || input.OptionsPage != nil || input.Related != nil || input.Icons != nil
 		asksPolicy := input.VisibleFor != nil || input.EditableFor != nil || input.Tags != nil && input.Tags.NewFor != nil
 		if asks || asksPolicy || uploads {
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the field %s: its fields work in the browser alone, so none searches its options, uploads files, has an AfterStateUpdated or asks a policy", owner, path)))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the field %s: its fields work in the browser alone, so none searches its options, uploads files, has an AfterStateUpdated or asks a policy. Ask for it on the form itself", owner, path)))
 		}
 	}
 

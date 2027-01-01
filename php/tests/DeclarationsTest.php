@@ -910,7 +910,7 @@ it("lists what keeps the modal of a form's action from working in the browser al
 
     expect($problems)
         ->toContain('form(): [quote-fee] runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.')
-        ->toContain('form(): [quote-fee] runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation().');
+        ->toContain('form(): [quote-fee] runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.');
 });
 
 it('refuses an action of a page that a simple resource lacks', function () {

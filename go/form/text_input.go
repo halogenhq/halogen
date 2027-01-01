@@ -559,7 +559,7 @@ func currencyProblems(inputs []bind.Input, what string) []error {
 		if from == "" || strings.HasPrefix(from, bind.Outer) || slices.ContainsFunc(inputs, func(other bind.Input) bool { return other.Field.Column == from }) {
 			continue
 		}
-		problems = append(problems, fmt.Errorf("the %s field takes the currency of its amount from %s, which no field of %s writes", input.Field.Column, from, what))
+		problems = append(problems, fmt.Errorf("the %s field takes the currency of its amount from %s, which no field of %s writes: add a field of that column, or read one of the form around an item", input.Field.Column, from, what))
 	}
 
 	return problems

@@ -557,7 +557,7 @@ fn browser_problem(form: &FormSpec, owner: &str) -> Option<String> {
     if !names.is_empty() {
         return Some(format!(
             "{owner} can't have the fields {}: they work in the browser alone, so none searches its options, uploads \
-             files, has an `after_state_updated` or asks a policy",
+             files, has an `after_state_updated` or asks a policy. Ask for them on the form itself",
             names.join(", ")
         ));
     }

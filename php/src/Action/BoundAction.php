@@ -178,7 +178,7 @@ final readonly class BoundAction
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
             'runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
                 && $own !== null && ! $own->isOfForm(),
-            'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation().' => $this->kind === ActionKind::Form
+            'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.' => $this->kind === ActionKind::Form
                 && (array_any(iterator_to_array(FormTree::declared($this->fields)), self::asksServer(...))
                     || array_any($this->form?->layouts() ?? [], fn (Layout $layout): bool => $layout->shown->abilities !== [] || $layout instanceof Step && $layout->afterValidation !== null)),
             'patches each row by its record with optimisticUsing(), which a bulk action can\'t: call optimistic().' => $this->kind !== ActionKind::Record && $own?->optimisticOf !== null,
