@@ -13,6 +13,7 @@ import {
     SelectRowCheckbox,
     useRows,
 } from '@/components/table/data-table-cells';
+import { cn } from '@/lib/cn';
 import CardFact from './card-fact.vue';
 
 // The corner at the end of the facts' line, whose room the line keeps. A mouse finds the checkbox there and drags the
@@ -41,6 +42,8 @@ const { state, columns, linkColumn, isFixed } = defineProps<{
 }>();
 const rows = useRows();
 const record = computed(() => state.record);
+// Over the card's own surface.
+const tint = computed(() => rows.tint(state.record, 0, 'pinned'));
 const places = computed(() => cardPlaces(columns, linkColumn, rows.linkColumns, record.value));
 // As on the cards of a phone, a swatch leads the line under the title.
 const lead = computed(() =>
@@ -74,7 +77,12 @@ const hasActions = computed(() => Object.keys(state.actions).length > 0);
     <CardBox
         :state="state"
         is-cell
-        class="flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card-raised shadow-xs contrast-more:border-border"
+        :class="
+            cn(
+                'flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card-raised shadow-xs contrast-more:border-border',
+                tint,
+            )
+        "
     >
         <div class="flex min-w-0 items-start gap-2">
             <CardImage v-if="image" :column="image" :value="record[image.name]" />
@@ -138,7 +146,7 @@ const hasActions = computed(() => Object.keys(state.actions).length > 0);
         </div>
         <RowExpansionPanel />
         <div :class="CHECKBOX"><SelectRowCheckbox /></div>
-        <div :class="HANDLE">
+        <div :class="cn(HANDLE, tint)">
             <BoardHandle v-if="isMovable" :value="state.key" :label="label" :instructions="instructions" />
         </div>
     </CardBox>

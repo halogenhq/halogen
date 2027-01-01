@@ -75,6 +75,11 @@ async fn paginate(
     if let Some(model) = source.query().map(ModelSource::model) {
         link_related_cells(engine, model, table, &listed, &mut row_attributes).await?;
     }
+    for (row, record) in row_attributes.iter_mut().zip(listed.records.iter(engine.slug())) {
+        if let (Value::Object(row), Some(color)) = (row, table.layout_color(&query, &record)) {
+            row.insert(schema::LAYOUT_COLOR.into(), serde_json::to_value(color)?);
+        }
+    }
     let mut records = listed.page.fill(row_attributes)?;
     resolve_image_urls(
         table,

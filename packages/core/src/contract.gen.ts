@@ -7676,6 +7676,10 @@ export interface ResourceRecord {
         [k: string]: CellState;
     };
     /**
+     * The color that the table's `recordColor` gives the record, which tints its row and its card on a phone or a board.
+     */
+    $color?: Color;
+    /**
      * The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.
      */
     $currencies?: {
@@ -7687,6 +7691,10 @@ export interface ResourceRecord {
     $html?: {
         [k: string]: string;
     };
+    /**
+     * The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` lays out.
+     */
+    $layoutColor?: Color;
     /**
      * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
      */
@@ -13966,7 +13974,7 @@ export interface QueryConstraint {
  */
 export interface Calendar {
     /**
-     * The color of the records on the days, `primary` unless set.
+     * The color of the records on the days, `primary` unless set. A record with a `$layoutColor` has that one.
      */
     color?: Color;
     /**

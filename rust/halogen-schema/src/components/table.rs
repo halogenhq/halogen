@@ -4,8 +4,12 @@ use serde_json::Value;
 use super::{Alignment, ContainerSize, is_false};
 
 /// The key under which a list's row carries the [`Color`](crate::Color) that its table's
-/// `record_color` gives the record, which tints the row. No model column can be named so.
+/// `record_color` gives the record, which tints the row and the card. No model column can be named so.
 pub const RECORD_COLOR: &str = "$color";
+
+/// The key under which a row of a list laid out as a calendar carries the [`Color`](crate::Color) that
+/// the calendar gives the record. No model column can be named so.
+pub const LAYOUT_COLOR: &str = "$layoutColor";
 
 /// A part of a table's columns layout, which lays each record out as a card of its columns rather
 /// than as a row of cells: a column, or a layout of parts, as Filament's `Split`, `Stack` and `Panel`.

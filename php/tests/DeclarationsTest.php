@@ -951,7 +951,7 @@ it("lists what keeps the modal of a form's action from working in the browser al
     $browserAlone = 'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, as an editor with attachments does, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.';
 
     expect($problems)
-        ->toContain('form(): [quote-fee] runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.')
+        ->toContain('form(): [quote-fee] runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, revealed values, undo, footer, key bindings, count and row patch out of its definition.')
         ->toContain("form(): [quote-fee] {$browserAlone}", "form(): [invite-speakers] {$browserAlone}");
 });
 

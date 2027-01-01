@@ -1688,6 +1688,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		if err := r.addTranslatedTitle(req, row, items[i]); err != nil {
 			return recordList{}, err
 		}
+		if color := list.LayoutColor(query, items[i]); color != "" {
+			if row[schema.LayoutColor], err = json.Marshal(color); err != nil {
+				return recordList{}, err
+			}
+		}
 	}
 
 	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Parents: parents, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err

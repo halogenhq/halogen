@@ -51,6 +51,7 @@ describe("a calendar's records", () => {
                 interactive: true,
                 startEditable: true,
                 durationEditable: true,
+                extendedProps: {},
             },
         ]);
         const fixed = { startEditable: false, durationEditable: false };
@@ -70,6 +71,21 @@ describe("a calendar's records", () => {
     it('stand on the days that they take', () => {
         expect(setup().rowsOn([row], new Date('2026-12-30T00:00:00Z'))).toEqual([row]);
         expect(setup().rowsOn([row], new Date('2026-12-31T00:00:00Z'))).toEqual([]);
+    });
+
+    it('take the color that the calendar gives them, or its own', () => {
+        const colored = { ...row, record: { ...row.record, $layoutColor: 'danger' } };
+        const rows = setup({ color: 'info' });
+        expect(rows.dotColors([colored, row, row, row])).toEqual(['danger', 'info', 'info']);
+        expect(setup().dotColors([row])).toEqual(['primary']);
+
+        const look = calendarOptions('agenda', { timed: false, narrow: false, color: 'info' });
+        const [own, plain] = rows.events([colored, row], null).map((event) => ({ event }));
+        expect(look.blockEventClass(own)).toContain('color-danger');
+        expect(look.blockEventClass(own)).not.toContain('color-info');
+        expect(look.blockEventClass(plain)).toContain('color-info');
+        expect(look.listItemEventBeforeClass(own)).toContain('color-danger');
+        expect(look.listItemEventBeforeClass(plain)).toBeUndefined();
     });
 
     it('write where the user moves them, with the version and the row at once', () => {

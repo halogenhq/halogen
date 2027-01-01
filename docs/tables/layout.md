@@ -53,7 +53,9 @@ You may tint a row by the state of its record using :rust[`record_color_with`]:g
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/5]{meta='title="app/Admin/ProductResource.php"'}
 
-The function runs on the server for each row. To leave a row as it is, return :rust[`None`]:go[an empty string]:php[`null`].
+The function runs on the server for each row. To leave a row as it is, return :rust[`None`]:go[an empty string]:php[`null`]. On a phone and on a [board](board.md), the record's card takes the tint.
+
+Not everyone can tell two colors apart, so show a column that says the same, as the stock does here.
 
 ### Placing the row's actions
 

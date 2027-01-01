@@ -27,7 +27,8 @@ final readonly class ResourceRecord implements JsonSerializable
         public Map|Absent $locales = Absent::Property,
         public Map|Absent $maxValues = Absent::Property,
         public Map|Absent $peeks = Absent::Property,
-        public Color|Absent $color = Absent::Property,
+        public Color|CustomColor|Absent $color = Absent::Property,
+        public Color|CustomColor|Absent $layoutColor = Absent::Property,
         public string|Absent $version = Absent::Property,
     ) {}
 
@@ -42,6 +43,7 @@ final readonly class ResourceRecord implements JsonSerializable
             '$maxValues' => $this->maxValues,
             '$peeks' => $this->peeks,
             '$color' => $this->color,
+            '$layoutColor' => $this->layoutColor,
             '$version' => $this->version,
         ];
 

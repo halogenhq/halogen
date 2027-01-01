@@ -166,7 +166,9 @@ pub use select::{
 pub use select_column::SelectColumn;
 pub use slider::Slider;
 pub use sparkline::{SparklineColumn, SparklineEntry};
-pub use table::{ColumnGroup, ColumnLayout, EmptyStateComponent, RECORD_COLOR, RecordClick, VerticalAlignment};
+pub use table::{
+    ColumnGroup, ColumnLayout, EmptyStateComponent, LAYOUT_COLOR, RECORD_COLOR, RecordClick, VerticalAlignment,
+};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::{SplitKey, TagsInput};
 pub use text_column::{

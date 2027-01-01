@@ -68,6 +68,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | board | A layout with a column of cards for each value of an enum or each related record | kanban, pipeline |
 | tree | A table whose rows stand under their parents, records of the same list | hierarchy, nested set, outline |
 | calendar | A layout that places records on the days and hours they take | schedule, timeline |
+| layout color | The color that a calendar gives one record, in place of its own. A row's tint, which a board's card takes too, is the record color | event color, category color |
 | lens | Another list at `{resource}/lenses/{lens}` with its own table and query | view, report, segment |
 | summary | A column's result over a page, a group or the whole list, also shown under cards and in a table widget's footer | footer row, subtotal |
 | icon counts | The number of records for each value an icon column draws, beside the total count | icon badges, icon totals |
