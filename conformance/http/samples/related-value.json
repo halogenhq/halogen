@@ -29,21 +29,21 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "record": { "reorder_below": 25, "version": { "$capture": "created" }, "$etc": true }, "$etc": true }
+                "props": { "record": { "reorder_below": 25, "$version": { "$capture": "created" }, "$etc": true }, "$etc": true }
             }
         },
         {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/products/bamboo-cutting-board",
+                "headers": { "if-match": "{created}" },
                 "json": {
                     "name": "Bamboo Cutting Board",
                     "slug": "bamboo-cutting-board",
                     "sku": "KIT-2004",
                     "price": "35.00",
                     "category_id": 8,
-                    "reorder_below": 0,
-                    "version": "{created}"
+                    "reorder_below": 0
                 }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "reorder_below": "$any" } } }
@@ -52,6 +52,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/products/bamboo-cutting-board",
+                "headers": { "if-match": "{created}" },
                 "inertia": true,
                 "from": "/admin/products/bamboo-cutting-board/edit",
                 "json": {
@@ -60,8 +61,7 @@
                     "sku": "KIT-2004",
                     "price": "35.00",
                     "category_id": 8,
-                    "reorder_below": 40,
-                    "version": "{created}"
+                    "reorder_below": 40
                 }
             },
             "response": { "status": 303, "redirect": "/admin/products/bamboo-cutting-board/edit" }
@@ -70,6 +70,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/products/bamboo-cutting-board",
+                "headers": { "if-match": "{created}" },
                 "inertia": true,
                 "from": "/admin/products/bamboo-cutting-board/edit",
                 "json": {
@@ -78,8 +79,7 @@
                     "sku": "KIT-2004",
                     "price": "35.00",
                     "category_id": 8,
-                    "reorder_below": 30,
-                    "version": "{created}"
+                    "reorder_below": 30
                 }
             },
             "response": { "status": 303, "redirect": "/admin/products/bamboo-cutting-board/edit" }
@@ -99,7 +99,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
-                    "record": { "status": "archived", "reorder_below": null, "version": { "$capture": "archived" }, "$etc": true },
+                    "record": { "status": "archived", "reorder_below": null, "$version": { "$capture": "archived" }, "$etc": true },
                     "$etc": true
                 }
             }
@@ -108,6 +108,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/products/halo-smart-speaker",
+                "headers": { "if-match": "{archived}" },
                 "inertia": true,
                 "from": "/admin/products/halo-smart-speaker/edit",
                 "json": {
@@ -116,8 +117,7 @@
                     "sku": "AUD-2003",
                     "price": "119.00",
                     "category_id": 6,
-                    "reorder_below": 5,
-                    "version": "{archived}"
+                    "reorder_below": 5
                 }
             },
             "response": { "status": 303, "redirect": "/admin/products/halo-smart-speaker/edit" }

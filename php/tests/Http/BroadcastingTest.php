@@ -36,7 +36,7 @@ function grant(string $channel, string $data = ''): string
 /** @param array<string, mixed> $sent */
 function tune(string $method, string $path, array $sent = []): void
 {
-    from('http://localhost/radio/forge/parcels')->call($method, "/radio/forge/parcels{$path}", $sent, server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('radio'), 'HTTP_X_SOCKET_ID' => SOCKET])->assertSessionHasNoErrors()->assertRedirect();
+    from('http://localhost/radio/forge/parcels')->call($method, "/radio/forge/parcels{$path}", $sent, server: ['HTTP_IF_MATCH' => '*', 'HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('radio'), 'HTTP_X_SOCKET_ID' => SOCKET])->assertSessionHasNoErrors()->assertRedirect();
 }
 
 it('lets a page listen under the checks of what the channel is about', function () {

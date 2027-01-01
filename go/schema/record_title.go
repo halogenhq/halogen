@@ -12,6 +12,10 @@ const RecordTitle = "$title"
 // none and the translation driver fell back to another.
 const RecordLocales = "$locales"
 
+// RecordVersionKey is the key under which a record carries its [RecordVersion],
+// where its resource checks versions.
+const RecordVersionKey = "$version"
+
 // MaxValues is the key under which a record, a list's row or an infolist's
 // entry states carry what fills the bar of each progress column or entry whose
 // maximum is the record's own, by name.

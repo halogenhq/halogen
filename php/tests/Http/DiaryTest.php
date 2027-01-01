@@ -44,20 +44,20 @@ describe('a resource without the version check', function () {
         $repair = repair(['title' => 'Kettle', 'minutes' => 5]);
         $list = diary('repairs', 'ResourcesIndexProps');
 
-        expect(diary("repairs/{$repair->id}/edit", 'ResourcesEditProps')['record'])->not->toHaveKey('version')
+        expect(diary("repairs/{$repair->id}/edit", 'ResourcesEditProps')['record'])->not->toHaveKey('$version')
             ->and($list['recordVersions'] ?? null)->toBeNull()
             ->and(data_get($list, "recordActions.{$repair->id}.finish.version"))->toBeNull();
 
-        patch("/diary/repairs/{$repair->id}", ['title' => 'Radio', 'minutes' => 9, 'version' => 'older'])->assertSessionHasNoErrors()->assertInertiaFlashMissing('conflict');
-        patchJson("/diary/repairs/{$repair->id}/columns/title", ['value' => 'Clock', 'version' => 'older'])->assertInertiaFlashMissing('conflict');
+        patch("/diary/repairs/{$repair->id}", ['title' => 'Radio', 'minutes' => 9], ['If-Match' => etag($repair, 'older')])->assertSessionHasNoErrors()->assertInertiaFlashMissing('conflict');
+        patchJson("/diary/repairs/{$repair->id}/columns/title", ['value' => 'Clock'], ['If-Match' => etag($repair, 'older')])->assertInertiaFlashMissing('conflict');
         expect($repair->refresh()->only('title', 'minutes'))->toBe(['title' => 'Clock', 'minutes' => 9]);
     });
 
     it('runs an action that asks for a version on whatever the record holds', function () {
         [$repair, $other] = [repair(), repair()];
 
-        postJson("/diary/repairs/{$repair->id}/actions/finish?version=older")->assertRedirect();
-        postJson('/diary/repairs/bulk-actions/finish-selected', ['keys' => [(string) $other->id], 'versions' => [$other->id => 'older']])->assertRedirect();
+        postJson("/diary/repairs/{$repair->id}/actions/finish", [], ['If-Match' => etag($repair, 'older')])->assertRedirect();
+        postJson('/diary/repairs/bulk-actions/finish-selected', ['keys' => [(string) $other->id], 'versions' => [$other->id => etag($other, 'older')]])->assertRedirect();
         expect([$repair->refresh()->stage, $other->refresh()->stage])->toBe([Stage::Done, Stage::Done]);
     });
 
@@ -73,10 +73,10 @@ describe('a resource without the version check', function () {
     });
 });
 
-it("refuses a field named version beside the check, and a count that the check doesn't read", function () {
-    expect(faults([new CountedResource]))->toContain('CountedResource::form(): a save carries the version of its record in [version].')
+it("refuses a field that writes the count of the saves, and a count that the check doesn't read", function () {
+    expect(faults([new CountedResource]))->toContain('CountedResource::form(): a field writes [position], which counts the saves for the version check.')
         ->and(faults([new UncheckedResource]))->toContain("::version(): [position] counts the saves, which hasVersionCheck() doesn't check.")
-        ->and(str_contains(faults([new UncheckedResource]), 'a save carries the version'))->toBeFalse();
+        ->and(str_contains(faults([new UncheckedResource]), 'a field writes'))->toBeFalse();
 });
 
 it('shows the headings of the resource, on each page and for each record', function () {

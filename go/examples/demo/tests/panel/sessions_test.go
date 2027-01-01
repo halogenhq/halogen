@@ -54,7 +54,7 @@ func TestASaveRefusedInAnEndedSessionPassesOnceTheUserLogsInAgain(t *testing.T) 
 	client.Travel(3 * time.Hour)
 	save := func() *webtest.Response {
 		return author.WithHeader("X-Inertia", "true").From(edit).
-			PatchBody("/admin/forge/posts/5", "application/json", []byte(`{"title":"TypeScript 6 at work"}`))
+			WithHeader("If-Match", "*").PatchBody("/admin/forge/posts/5", "application/json", []byte(`{"title":"TypeScript 6 at work"}`))
 	}
 	save().AssertUnauthorized()
 	author.PostJSON("/admin/login", login).AssertRedirect("/admin")

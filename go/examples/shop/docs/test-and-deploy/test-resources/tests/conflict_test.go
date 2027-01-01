@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/database/factories"
 	"shop/models"
@@ -21,8 +22,8 @@ func TestAStaleSaveKeepsTheOtherAddress(t *testing.T) {
 	const list = "/admin/orders"
 	edit := browser.Get(list + "/" + order.Number + "/edit").AssertOK()
 	input := halogentest.ReadFormPage(t, edit).Submitted()
-	input["version"] = edit.Prop[any]("record.version")
-	orders := halogentest.ResourceAt(list).SubmittedFrom(t, edit)
+	orders := halogentest.ResourceAt(list).SubmittedFrom(t, edit).
+		AtVersion(edit.Prop[schema.RecordVersion]("record.$version"))
 	input["shipping_country"] = "Japan"
 	orders.Update(t, browser, order.Number, input).AssertRedirect(list + "/" + order.Number + "/edit")
 

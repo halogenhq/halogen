@@ -611,11 +611,11 @@ describe('items of related records', function () {
     it('refuses the save of a page that another change made stale', function () {
         $festival = festival();
         $slot = slot($festival);
-        $version = edited($festival)['version'] ?? null;
+        $version = edited($festival)['$version'] ?? null;
         expect($version)->toBeString();
         $slot->update(['title' => 'Moved']);
 
-        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'version' => $version, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]]);
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]], ['If-Match' => $version]);
         expect($slot->refresh()->title)->toBe('Moved');
     });
 

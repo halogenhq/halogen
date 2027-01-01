@@ -17,7 +17,7 @@
                             { "id": 23, "title": "Readings", "starts_at": "18:15:00", "minutes": 60 },
                             { "id": 24, "title": "Party", "starts_at": "19:15:00", "minutes": 120 }
                         ],
-                        "version": "$any",
+                        "$version": "$any",
                         "$etc": true
                     },
                     "$etc": true
@@ -28,6 +28,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
@@ -67,6 +68,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
@@ -107,6 +109,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "\"2020-01-01\"" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
@@ -115,8 +118,7 @@
                     "ends_at": "2027-03-04T14:00:00Z",
                     "capacity": 120,
                     "reserved_seats": 10,
-                    "agenda_items": [],
-                    "version": "stale"
+                    "agenda_items": []
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/meetups/7/edit" }

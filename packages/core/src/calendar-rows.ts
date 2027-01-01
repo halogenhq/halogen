@@ -97,7 +97,8 @@ export function calendarRows<Row extends CalendarRow>({
         return {
             method: 'patch' as const,
             url: cell.url,
-            data: () => ({ ...change.body, version: cell.version() ?? null }),
+            version: cell.version,
+            data: () => change.body,
             optimistic,
         };
     };

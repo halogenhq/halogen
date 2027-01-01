@@ -35,6 +35,7 @@ use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
+use Halogen\Http\RecordVersion;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
@@ -95,7 +96,7 @@ final readonly class ActionController
         $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
         $this->confirmation->checkAction($request, $bound, (string) RecordKey::of($found->getRouteKey()));
         if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction && ! $bound->definition instanceof ReplicateAction) {
-            return $this->manage($this->resource, $writer, $saved, $links, $bound, $found);
+            return $this->manage($request, $this->resource, $writer, $saved, $links, $bound, $found);
         }
         if ($bound->isBuiltin('edit') || $bound->isBuiltin('view')) {
             return redirect($this->resources->url($this->resource, $bound->name === 'edit' ? 'edit' : 'show', $found));
@@ -104,7 +105,7 @@ final readonly class ActionController
             return $this->delete($request, $writer, $saved, $bound, $found);
         }
         if ($bound->isBuiltin('restore')) {
-            $saved->told($this->resource, 'resources.notifications.restored', $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->restore($this->resource, $record)));
+            $saved->told($this->resource, 'resources.notifications.restored', $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->restore($this->resource, $record), self::seen($request, $this->resource, $bound, $found)));
 
             return $this->answer->back($this->resource);
         }
@@ -114,13 +115,12 @@ final readonly class ActionController
         if ($bound->definition instanceof ImpersonateAction && $found instanceof Authenticatable) {
             return Inertia::location($impersonation->link(Auth::user() ?? throw new AuthorizationException, $found));
         }
+        $version = self::seen($request, $this->resource, $bound, $found);
         $isDownload = $bound->own()->isDownload ?? false;
         if (! $isDownload) {
             $this->throttle->attempt($this->resource, $bound, $found);
         }
         $sent = $request->request->all();
-        $version = $request->query('version');
-        $version = is_string($version) && $version !== '' ? $version : null;
         if ($bound->own()?->isQueued) {
             $key = (string) RecordKey::of($found->getRouteKey());
             $this->queue->start($this->resource, $bound, [$key], $sent, $version === null ? [] : [$key => $version]);
@@ -239,18 +239,30 @@ final readonly class ActionController
     }
 
     /** A built-in action on a related record. Edit and View open modals, which ask for the record themselves. */
-    private function manage(ManagedResource $resource, RecordWriter $writer, SavedRecord $saved, RelationLinks $links, BoundAction $bound, Model $found): Response
+    private function manage(Request $request, ManagedResource $resource, RecordWriter $writer, SavedRecord $saved, RelationLinks $links, BoundAction $bound, Model $found): Response
     {
         if ($bound->isBuiltin('delete')) {
-            $deleted = $this->runner->onLocked($resource, $bound, $found, fn (Model $record): Model => $writer->delete($resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
+            $deleted = $this->runner->onLocked($resource, $bound, $found, fn (Model $record): Model => $writer->delete($resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null), self::seen($request, $resource, $bound, $found));
             $saved->deleted($resource, $found, $deleted);
 
             return $this->answer->back($resource);
         }
         abort_unless($bound->isBuiltin('detach') || $bound->isBuiltin('dissociate'), 404);
-        $this->runner->onLocked($resource, $bound, $found, fn (Model $record) => $links->unlink($resource, $bound, $record));
+        $this->runner->onLocked($resource, $bound, $found, fn (Model $record) => $links->unlink($resource, $bound, $record), self::seen($request, $resource, $bound, $found));
 
         return $this->told($bound->name === 'detach' ? 'relation_managers.detached' : 'relation_managers.dissociated');
+    }
+
+    /**
+     * The version that a run goes over. Null for any, which an action that requires no version may leave out.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private static function seen(Request $request, Resource $resource, BoundAction $bound, Model $found): ?string
+    {
+        $sent = trim((string) $request->headers->get('If-Match'));
+
+        return $sent === '' && ! $bound->isVersioned() ? null : RecordVersion::seen($resource, $found, $sent);
     }
 
     private function told(string $message): Response
@@ -263,10 +275,10 @@ final readonly class ActionController
     private function delete(Request $request, RecordWriter $writer, SavedRecord $saved, BoundAction $bound, Model $found): Response
     {
         if ($bound->isBuiltin('delete')) {
-            $deleted = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->delete($this->resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
+            $deleted = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->delete($this->resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null), self::seen($request, $this->resource, $bound, $found));
             $saved->deleted($this->resource, $found, $deleted);
         } else {
-            $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->forceDelete($this->resource, $record));
+            $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->forceDelete($this->resource, $record), self::seen($request, $this->resource, $bound, $found));
             $saved->told($this->resource, 'resources.notifications.force_deleted', $found);
         }
 

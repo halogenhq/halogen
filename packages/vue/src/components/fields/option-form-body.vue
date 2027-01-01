@@ -1,3 +1,10 @@
+<script lang="ts">
+import { lazyPart } from '@/lib/lazy';
+
+// Loaded with the first save that another overtook.
+const ConflictDialog = lazyPart(() => import('@/components/form/conflict-dialog.vue'));
+</script>
+
 <script setup lang="ts">
 import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
 import { onMounted, useTemplateRef, watch } from 'vue';
@@ -6,6 +13,7 @@ import FormRenderer from '@/components/form/form-renderer.vue';
 import { Button } from '@/components/patterns/button';
 import { DIALOG_BODY } from '@/components/patterns/responsive-dialog';
 import SubmitButton from '@/components/submit-button.vue';
+import PartSuspense from '@/components/suspense.vue';
 import { DialogFooter } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
@@ -43,6 +51,7 @@ const store = useFormStore(() => ({
     draft: starting,
 }));
 const processing = useFormSelector(store, (state) => state.processing);
+const conflicts = useFormSelector(store, (state) => state.conflicts);
 watch(processing, (busy) => emit('busy', busy));
 
 onMounted(() => {
@@ -97,5 +106,12 @@ function submit() {
                 {{ t(record ? 'resources.form.save' : 'resources.form.create') }}
             </SubmitButton>
         </DialogFooter>
+        <PartSuspense v-if="conflicts.length > 0">
+            <ConflictDialog
+                :conflicts="conflicts"
+                @resolve="store.resolveConflicts"
+                @dismiss="store.dismissConflicts"
+            />
+        </PartSuspense>
     </form>
 </template>

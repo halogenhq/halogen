@@ -492,6 +492,7 @@
     "errors.page_failed": "This page stopped working",
     "errors.component_threw": "Failed component",
     "errors.expired": "The page expired, so nothing was saved. Try again.",
+    "errors.version_missing": "This page is out of date, so nothing was changed. Reload it and try again.",
     "errors.request_id": "Request ID: :id",
     "errors.session_ended": "Your session has ended",
     "errors.updated": "The panel was updated",

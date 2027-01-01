@@ -117,7 +117,9 @@ An [automatic save](../forms/drafts-and-autosave.md) runs the same checks as a m
 
 Suppose Olivia and Sam both open the same order. Olivia adds a delivery note and saves first. Sam's form still shows the order as it was before.
 
-When Sam saves, Halogen doesn't overwrite Olivia's note. If they changed different fields, the form combines their changes. If they both changed the note, Sam chooses **Keep mine** or **Use theirs**. An automatic save can ask the same question.
+When Sam saves, Halogen doesn't overwrite Olivia's note. If they changed different fields, the form combines their changes. If they both changed the note, Sam chooses **Keep mine** or **Use theirs**. An automatic save can ask the same question, and so can the window that [edits the option of a select](../forms/relationship-select.md#editing-the-chosen-record).
+
+The **Delete** button of the page checks this too. If Olivia saved in the meantime, the order stays and Sam is asked to reload it.
 
 ### Counting saves
 
@@ -155,7 +157,7 @@ If you need to notice every save, add a counter that starts at zero:
 
 ::include[../../php/examples/shop/docs/app/Pages/Version/OrderResource.php#resources/lifecycle-hooks/stale-saves-2]{meta='title="app/Admin/OrderResource.php"'}
 
-Halogen adds one to the counter on each save. If other code changes the same record, it must do this too. Leave the counter out of the form, and don't name a field `version`, since Halogen uses that name for this check.
+Halogen adds one to the counter on each save. If other code changes the same record, it must do this too. Leave the counter out of the form. To show it to your team, add it to the infolist or the table.
 
 ### Checking a version in an action
 
@@ -167,7 +169,17 @@ An action can also depend on what the user saw. For example, someone who issues 
 
 ::include[../../php/examples/shop/docs/app/Pages/Version/RefundOrder.php#actions/results/optimistic-4]{meta='title="app/Admin/Actions/RefundOrder.php"'}
 
-If you call the action from your own client, send the version back exactly as you received it.
+### Saving from your own code
+
+Halogen's forms and tables send the version for you. If a form of your own saves to the panel, send `record.$version` in the `If-Match` header, exactly as you received it:
+
+```js
+const form = useForm({ notes: record.notes });
+
+form.patch(url, { headers: { 'If-Match': record.$version } });
+```
+
+A save without the header gets a `428` and writes nothing. To write over whatever is there, send `*`. [Routes](../shared/routes.md#versions) has the other requests that need a version, such as the run of an action.
 
 ### Allowing one save to overwrite another
 

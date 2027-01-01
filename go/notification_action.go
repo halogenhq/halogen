@@ -15,10 +15,10 @@ import (
 // record's own trigger runs it, without a modal, under A's Authorize and
 // rate limit:
 //
-//	approve, err := comments.RunURL[admin.Approve](ctx, comment)
+//	submit, err := posts.RunURL[admin.SubmitForReview](ctx, post)
 //
-// A is one of the resource's record actions, which collects no input, since
-// a notification has no modal. The resource needn't be the value that the
+// A is one of the resource's record actions, which collects no input and
+// requires no version, since a notification has neither. The resource needn't be the value that the
 // panel lists: one that a function builds afresh finds A as well.
 func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, record *M) (string, error) {
 	action, err := r.engine.placedRecordAction(reflect.TypeFor[A]())
@@ -27,6 +27,9 @@ func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, r
 	}
 	if len(action.Inputs) > 0 {
 		return "", fmt.Errorf("halogen: the %s action collects input, which a notification's run has no modal for: run an action without one", action.Schema.Name)
+	}
+	if requiresVersion(action) {
+		return "", fmt.Errorf("halogen: the %s action requires the version of the record, which a notification's run doesn't name: link to the record's page", action.Schema.Name)
 	}
 	location, err := r.IndexURL(ctx)
 	if err != nil {

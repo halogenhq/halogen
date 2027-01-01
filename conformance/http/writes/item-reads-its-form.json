@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "json": {
                     "title": "Year-end editors' social",
                     "kind": "talk",
@@ -23,6 +24,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/7",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {

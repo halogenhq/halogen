@@ -67,7 +67,7 @@ describe('createLiveRecord', () => {
         expect(written(), "Inertia's own reload is held back").toBe(false);
         expect(listener).toHaveBeenCalledOnce();
         expect(live.getSnapshot()).toEqual({ by: minh, deleted: false });
-        expect(asked().only).toEqual(['record']);
+        expect(asked().only).toEqual(['record', 'actionStates']);
 
         form = { ...form, values: { title: 'Typed' } };
         asked().onStart?.({} as never);
@@ -125,7 +125,7 @@ describe('createLiveRecord', () => {
         window.dispatchEvent(new PopStateEvent('popstate', { state: { page: {} } }));
         leave();
         leave = createLiveRecord(store).follow('posts', () => undefined);
-        expect(asked().only).toEqual(['record']);
+        expect(asked().only).toEqual(['record', 'actionStates']);
         asked().onStart?.({} as never);
         asked().onSuccess?.({ props: { record: { id: 7 } } } as never);
         expect(mergeRecord).toHaveBeenCalledExactlyOnceWith({ id: 7 }, {});

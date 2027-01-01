@@ -28,12 +28,9 @@ export async function previewRestore(
     };
 }
 
-// The body of a restore of `fields`, at the version that its preview read.
+// The body of a restore of `fields`.
 /** @internal */
-export function restoreWrite(fields: string[], preview: ActivityRestorePreview): ActivityRestoreWrite | undefined {
+export function restoreWrite(fields: string[]): ActivityRestoreWrite | undefined {
     const [first, ...rest] = fields;
-    if (first === undefined) return undefined;
-    return preview.version === undefined
-        ? { fields: [first, ...rest] }
-        : { fields: [first, ...rest], version: preview.version };
+    return first === undefined ? undefined : { fields: [first, ...rest] };
 }

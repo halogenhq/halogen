@@ -22,6 +22,7 @@ use crate::panel::AnyPanel;
 use crate::resource::{Update, Write, WriteKind, key_segment};
 use crate::schema::{BuiltinActionName, Status, ToolUndo, UndoneRun};
 use crate::table::option_text;
+use crate::version::ExpectedVersion;
 use crate::{Notification, NotificationAction, PanelUser, Resource};
 
 // For a toast that never told the server it closed.
@@ -400,7 +401,11 @@ pub(crate) async fn restore<U: PanelUser>(
         let mut values = record.previous.clone();
         // The form takes its own values back, not its columns'.
         format_states(resource.schema().form_fields(), &mut values)?;
-        let write = Write::new(WriteKind::Undo, values, Some(record.version.clone()));
+        let write = Write::new(
+            WriteKind::Undo,
+            values,
+            ExpectedVersion::of_program(Some(record.version.clone())),
+        );
         match writes.update(user, &record.key, write, related).await {
             Ok(Update::Saved(saved)) => {
                 undone.restored += 1;

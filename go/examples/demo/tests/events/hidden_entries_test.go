@@ -97,7 +97,7 @@ func TestALayoutsAbilityHidesItsEntriesOnEachWayOutOfARecord(t *testing.T) {
 			}
 			check(program+"'s record", string(encoded), read)
 		}
-		stale := reader.PatchJSON(record, map[string]any{"title": "Rust Hanoi at night", "version": "stale"}).AssertOK()
+		stale := reader.WithHeader("If-Match", `"stale"`).PatchJSON(record, map[string]any{"title": "Rust Hanoi at night"}).AssertOK()
 		if theirs := stale.AssertFlash("conflict.theirs.title", meetup.Title).Body; !sees && strings.Contains(theirs, "150000") {
 			t.Errorf("a conflict tells the %s the price", role)
 		}

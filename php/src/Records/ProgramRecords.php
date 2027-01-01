@@ -298,7 +298,7 @@ final readonly class ProgramRecords
     {
         [$at, $sent, $version] = $this->updating($at, $record, $sent, $matches);
         try {
-            return $this->writer->update($at->resource, $record, $version === null ? $sent : [...$sent, 'version' => $version]);
+            return $this->writer->update($at->resource, $record, $sent, fn (): ?string => $version === null ? null : (string) $version);
         } catch (StaleRecord) {
             throw new StaleVersion($at, $this->find($at, self::key($record)));
         }
@@ -541,7 +541,7 @@ final readonly class ProgramRecords
     {
         $fields = array_values(array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => $at->address !== null || ! $field instanceof FileUpload || $field->storage()->isPublic()));
         if ($at->access->withheld === []) {
-            $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, $at->isVersioned() ? ['version' => true] : []);
+            $values = $this->values->form($at->resource, $record, $fields)->attributes;
             if ($at->address !== null) {
                 return $this->programFiles->ofForm($at, $record, $fields, $values);
             }

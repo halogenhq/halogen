@@ -163,10 +163,9 @@ async fn an_edits_step_validates_without_saving_or_conflicting(app: Application)
     let editor = staff(Role::Editor).await?;
     let saved = create!(Issue::factory() { subject: "Before" }).recycle(&forge).await?;
     let update = |subject: &str| {
-        app.halogen().tenant(&forge).update::<IssueResource>(
-            saved.id,
-            FormData::new().set(Issue::subject, subject).version(json!("stale")),
-        )
+        app.halogen()
+            .tenant(&forge)
+            .update::<IssueResource>(saved.id, FormData::new().set(Issue::subject, subject).version("stale"))
     };
 
     assert_invalid(&step(update(""), &editor, "subject").await, &["subject"]);
@@ -896,7 +895,7 @@ fn with_contested_issues() -> Application {
 }
 
 #[laravel::test(app = with_contested_issues)]
-async fn a_save_without_a_version_checks_the_lock_again_once_it_holds_the_issue(
+async fn a_save_over_any_version_checks_the_lock_again_once_it_holds_the_issue(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;

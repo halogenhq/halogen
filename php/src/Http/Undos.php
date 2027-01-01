@@ -99,8 +99,8 @@ final readonly class Undos
     {
         $action = $this->actions->placedOnRecord($resource, $class)
             ?? throw new LogicException("{$class} can't undo a run of ".$resource::class.': place it on the rows, or in the header of a record\'s page.');
-        if ($action->own()?->isDownload || $action->fields !== []) {
-            throw new LogicException("{$class} can't undo a run from a toast: it asks for more, or answers with a file.");
+        if ($action->own()?->isDownload || $action->fields !== [] || $action->isVersioned()) {
+            throw new LogicException("{$class} can't undo a run from a toast: it asks for more, requires a version, or answers with a file.");
         }
 
         return $this->offered($resource, $toast, $action, $record) ?? $toast;

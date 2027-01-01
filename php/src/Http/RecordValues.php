@@ -148,11 +148,9 @@ final readonly class RecordValues
     {
         $values = $resource->mutateBeforeFill($record, $this->held($record, $fields));
 
-        $version = RecordVersion::of($resource, $record);
-
         $rendered = array_intersect_key($entries, array_flip($resource->resolveForm()->rendered($operation, $fields)));
 
-        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...$rendered, ...($version === null ? [] : ['version' => $version])], isForm: true);
+        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...$rendered], isForm: true, version: RecordVersion::shown($resource, $record));
     }
 
     /**
@@ -243,7 +241,7 @@ final readonly class RecordValues
      * @param  array<string, string>  $locales  Of the values that fell back to another language.
      * @param  array<string, int|float|string>  $maximums
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = [], bool $isForm = false): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = [], bool $isForm = false, ?string $version = null): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $name = (string) $resource->resolveRecordTitle()?->name();
@@ -267,6 +265,7 @@ final readonly class RecordValues
             maxValues: $maximums === [] ? Absent::Property : new Map($maximums),
             color: $color ?? Absent::Property,
             locales: $locales === [] ? Absent::Property : new Map($locales),
+            version: $version ?? Absent::Property,
         );
     }
 

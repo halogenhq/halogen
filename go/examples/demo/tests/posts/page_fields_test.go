@@ -154,7 +154,7 @@ func TestEachPageAsksAndShowsItsOwnOfTwoFieldsOnOneColumn(t *testing.T) {
 
 	// A save takes what its own page's select offers.
 	save := func(parent int64) *webtest.Response {
-		return editor.WithoutRedirects().PatchJSON("/desk/drawers/"+key(kiln.ID), map[string]any{"name": "Kiln", "slug": "kiln", "parent_id": parent})
+		return editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/desk/drawers/"+key(kiln.ID), map[string]any{"name": "Kiln", "slug": "kiln", "parent_id": parent})
 	}
 	save(edited.ID).AssertUnprocessable().AssertInvalid("parent_id")
 	save(anvil.ID).AssertRedirect("/desk/drawers/" + key(kiln.ID) + "/edit")
@@ -169,14 +169,15 @@ func TestAnInvalidPageSaveReadsItsVersionInItsTransaction(t *testing.T) {
 		return "2", broken
 	})
 	editor := tests.AsUser(client, tests.Hire(t, client.Context(), models.RoleEditor, "drawers@forge.test")).From(page)
-	invalid := func(version string) map[string]any { return map[string]any{"text": "", "version": version} }
+	shown := editor.Get(page).AssertOK().Prop[string]("record.$version")
+	invalid := map[string]any{"text": ""}
 
-	editor.PatchJSON(page, invalid("2")).AssertUnprocessable().AssertInvalid("text")
+	editor.WithHeader("If-Match", shown).PatchJSON(page, invalid).AssertUnprocessable().AssertInvalid("text")
 	if !isHeld {
 		t.Error("the save read its version outside its transaction")
 	}
-	editor.PatchJSON(page, invalid("1")).AssertFlash("conflict.version", "2").AssertFlash("conflict.theirs.text", "Strike while hot")
+	editor.WithHeader("If-Match", `"older"`).PatchJSON(page, invalid).AssertFlash("conflict.version", shown).AssertFlash("conflict.theirs.text", "Strike while hot")
 
 	broken = errors.New("the version's store is away")
-	editor.WithoutRedirects().PatchJSON(page, invalid("2")).AssertRedirect(page).AssertReported(broken)
+	editor.WithoutRedirects().WithHeader("If-Match", shown).PatchJSON(page, invalid).AssertRedirect(page).AssertReported(broken)
 }

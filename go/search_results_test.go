@@ -62,17 +62,17 @@ func TestASearchResultsSelectFindsLabelsAndChecksItsChoices(t *testing.T) {
 		AssertJSON([]map[string]any{{"value": "Europe/Berlin", "label": "Berlin"}})
 	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().AssertProp("optionLabels.note", "Ho Chi Minh City")
 
-	editor.From("/admin/clippings/hanoi.png/edit").PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Mars/Base"}).
+	editor.From("/admin/clippings/hanoi.png/edit").WithHeader("If-Match", "*").PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Mars/Base"}).
 		AssertInvalidMessage("note", "The selected note is invalid.")
 	if store.rows[0].Note != "Asia/Ho_Chi_Minh" {
 		t.Errorf("a choice that the select doesn't label wrote %q", store.rows[0].Note)
 	}
-	editor.From("/admin/clippings/hanoi.png/edit").PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Europe/Berlin"}).AssertOK()
+	editor.From("/admin/clippings/hanoi.png/edit").WithHeader("If-Match", "*").PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Europe/Berlin"}).AssertOK()
 	if store.rows[0].Note != "Europe/Berlin" {
 		t.Errorf("the save wrote %q", store.rows[0].Note)
 	}
 	// An edit keeps the record's own value, which the select no longer labels.
-	editor.From("/admin/clippings/hue.png/edit").PatchJSON("/admin/clippings/hue.png", map[string]any{"note": "Moon/Base"}).AssertOK().AssertPropMissing("errors.note")
+	editor.From("/admin/clippings/hue.png/edit").WithHeader("If-Match", "*").PatchJSON("/admin/clippings/hue.png", map[string]any{"note": "Moon/Base"}).AssertOK().AssertPropMissing("errors.note")
 }
 
 func TestAPageThatMountsNothingLabelsItsDefaults(t *testing.T) {
@@ -171,14 +171,14 @@ func TestASearchResultsSelectInAListOfAListChecksItsChoices(t *testing.T) {
 		}}}}
 	}
 
-	editor.From("/admin/tours/vietnam/edit").PatchJSON("/admin/tours/vietnam", days("Mars/Base")).
+	editor.From("/admin/tours/vietnam/edit").WithHeader("If-Match", "*").PatchJSON("/admin/tours/vietnam", days("Mars/Base")).
 		AssertInvalidMessage("days.0.stops.1.timezone", "The selected timezone is invalid.")
 	if zone := stop(); zone != "Moon/Base" {
 		t.Errorf("a choice that the select doesn't label wrote %q", zone)
 	}
 	// An edit keeps the stop's own value, which the select no longer labels.
-	editor.From("/admin/tours/vietnam/edit").PatchJSON("/admin/tours/vietnam", days("Moon/Base")).AssertOK()
-	editor.From("/admin/tours/vietnam/edit").PatchJSON("/admin/tours/vietnam", days("Europe/Berlin")).AssertOK()
+	editor.From("/admin/tours/vietnam/edit").WithHeader("If-Match", "*").PatchJSON("/admin/tours/vietnam", days("Moon/Base")).AssertOK()
+	editor.From("/admin/tours/vietnam/edit").WithHeader("If-Match", "*").PatchJSON("/admin/tours/vietnam", days("Europe/Berlin")).AssertOK()
 	if zone := stop(); zone != "Europe/Berlin" {
 		t.Errorf("the save wrote %q", zone)
 	}

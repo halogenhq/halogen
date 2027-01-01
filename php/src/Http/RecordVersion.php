@@ -8,7 +8,9 @@ use Halogen\Form\Field;
 use Halogen\Resource;
 use Halogen\Stores\StoredRecord;
 use Halogen\Stores\VersionsRecords;
+use Halogen\Support\RecordKey;
 use Illuminate\Database\Eloquent\Model;
+use Symfony\Component\HttpKernel\Exception\PreconditionRequiredHttpException;
 
 /**
  * What an edit page carries to tell whether another save changed the record since: the count of its saves, where the
@@ -30,7 +32,49 @@ final class RecordVersion
     }
 
     /**
-     * @param  string|null  $seen  The one that a request carries.
+     * As the browser gets it, or none for a resource whose last save wins.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public static function shown(Resource $resource, Model $record): ?string
+    {
+        return $resource->hasVersionCheck() ? self::tag($resource, $record) : null;
+    }
+
+    /** @param Resource<*> $resource */
+    public static function tag(Resource $resource, Model $record): string
+    {
+        return EntityTag::of(self::key($record), self::current($resource, $record));
+    }
+
+    /**
+     * The version that a write goes over, as its request names it. Null for any, and for a resource whose last save wins.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public static function seen(Resource $resource, Model $record, mixed $sent): ?string
+    {
+        return $resource->hasVersionCheck() ? self::named($sent, self::key($record)) : null;
+    }
+
+    /** @throws PreconditionRequiredHttpException Where the request names none. */
+    public static function named(mixed $sent, string $key): ?string
+    {
+        return $sent === null || $sent === '' ? throw self::missing() : EntityTag::version(is_string($sent) ? $sent : '', $key);
+    }
+
+    public static function missing(): PreconditionRequiredHttpException
+    {
+        return new PreconditionRequiredHttpException(Catalog::current()->message('errors.version_missing'));
+    }
+
+    public static function key(Model $record): string
+    {
+        return (string) RecordKey::of($record->getRouteKey());
+    }
+
+    /**
+     * @param  string|null  $seen  The one that the write goes over, or null for any.
      * @param  Resource<*>  $resource
      */
     public static function isStale(Resource $resource, Model $record, ?string $seen): bool

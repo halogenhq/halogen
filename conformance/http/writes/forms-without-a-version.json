@@ -1,0 +1,79 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Every form that edits a record needs the version that it was opened at: the modal of a list, a slot of a meetup's agenda, a post in its writer's tab, a page of a staff member's record and the venue that a select edits. Each refuses a save without one, and one over any version is written.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "json": { "name": "Rust language", "handle": "rust" }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/agenda-items/19",
+                "json": { "title": "Doors open" }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/relations/posts/5",
+                "json": { "title": "TypeScript 6 at work" }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/contact-details",
+                "json": { "email": "an.pham@example.com" }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/1",
+                "json": {
+                    "name": "Toong Hub",
+                    "capacity": 80,
+                    "address": "12 Lý Thái Tổ",
+                    "city": "Hanoi",
+                    "country_code": "VN"
+                }
+            },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "if-match": "*" },
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Rust language", "handle": "rust" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/tags" }
+        }
+    ]
+}

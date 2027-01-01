@@ -208,6 +208,7 @@ async fn an_edit_sets_only_the_changed_locales_and_keeps_one_that_the_panel_does
     .await?;
     let events = event::fake().only::<TranslationHasBeenSetEvent>();
     app.patch(format!("/admin/meetups/{}", meetup.id))
+        .header("if-match", "*")
         .json(json!({ "title": { "en": "Rust meetup", "vi": " " }, "city": "Hanoi" }))
         .acting_as(&ada())
         .await
@@ -225,6 +226,7 @@ async fn an_edit_sets_only_the_changed_locales_and_keeps_one_that_the_panel_does
 
     let unchanged = event::fake().only::<TranslationHasBeenSetEvent>();
     app.patch(format!("/admin/meetups/{}", meetup.id))
+        .header("if-match", "*")
         .json(json!({ "title": { "en": "Rust meetup" }, "city": "Hanoi" }))
         .acting_as(&ada())
         .await

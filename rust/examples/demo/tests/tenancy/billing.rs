@@ -226,6 +226,7 @@ async fn what_needs_the_subscription_is_no_option_without_it(app: Application) -
             assert_eq!(page.text().contains("Soldering"), status == 200, "{path}");
         }
         app.patch(format!("{articles}/{}/columns/title", post.id))
+            .header("if-match", "*")
             .json(json!({ "value": "Forging in the heat" }))
             .acting_as(&admin)
             .await

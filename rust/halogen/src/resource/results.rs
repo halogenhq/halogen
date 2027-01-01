@@ -11,6 +11,7 @@ use crate::events::FieldChange;
 use crate::form::FieldAccess;
 use crate::schema;
 use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup, RecordParents};
+use crate::version::etag;
 
 /// A page of the list, which [`ResourceReads::index`](super::ResourceReads::index) returns.
 #[derive(Debug, Clone, PartialEq)]
@@ -150,6 +151,30 @@ pub struct SavedRecord {
     pub notification: Option<Option<Notification>>,
 }
 
+/// The save that overtook a write, as the record stands after it.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Conflict {
+    /// The record's values of the fields that the edit page shows.
+    pub theirs: Map<String, Value>,
+    /// The record's version.
+    pub version: Value,
+}
+
+impl Conflict {
+    pub(crate) fn new(theirs: Map<String, Value>, version: Value) -> Self {
+        Self { theirs, version }
+    }
+
+    /// The conflict as the page of the record whose route key is `key` receives it.
+    pub(crate) fn flashed(self, key: &str) -> schema::Conflict {
+        schema::Conflict {
+            theirs: self.theirs,
+            version: etag(key, &self.version),
+        }
+    }
+}
+
 /// What [`ResourceWrites::update`](super::ResourceWrites::update) did.
 #[derive(Debug, Clone, PartialEq)]
 #[expect(
@@ -159,10 +184,9 @@ pub struct SavedRecord {
 pub enum Update {
     /// It saved the record.
     Saved(SavedRecord),
-    /// It wrote nothing, because another save changed the record since the version that the input
-    /// carries. The conflict holds the record's current values of the fields the edit page shows,
-    /// and its current version.
-    Conflict(schema::Conflict),
+    /// It wrote nothing, because another save changed the record since the version that the write
+    /// names.
+    Conflict(Conflict),
 }
 
 /// What [`ResourceWrites::preview`](super::ResourceWrites::preview) found that a write would do.
@@ -170,9 +194,9 @@ pub enum Update {
 pub enum Preview {
     /// The fields that it would change, as its event would carry them.
     Changes(Vec<FieldChange>),
-    /// Nothing, because another save changed the record since the version that the input carries, as
+    /// Nothing, because another save changed the record since the version that the write names, as
     /// [`Update::Conflict`] holds it.
-    Conflict(schema::Conflict),
+    Conflict(Conflict),
 }
 
 /// What [`ResourceWrites::reorder`](super::ResourceWrites::reorder) did.
@@ -184,6 +208,6 @@ pub enum Reordering {
     /// tree has no such place, as when a record was added, moved or deleted since the list loaded.
     Changed,
     /// It wrote nothing, because another save changed the record that moves since the version that the
-    /// input carries.
+    /// input names.
     Stale,
 }

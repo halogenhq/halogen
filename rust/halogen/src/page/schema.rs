@@ -144,8 +144,7 @@ pub trait Page: PanelPage {
     /// The page reads it before `mount`, so a save between the two is a conflict rather than lost. A
     /// save that carries a version reads it again in a database transaction, whatever the panel's
     /// [`database_transactions`](crate::Panel::database_transactions), so that `lock_for_update` keeps
-    /// another save waiting until this one ends. The form sends the version under the name
-    /// `version`, so the panel fails to boot when it has a field of that name.
+    /// another save waiting until this one ends.
     fn version(user: &Self::User) -> impl Future<Output = laravel::Result<Option<String>>> + Send {
         let _ = user;
         async { Ok(None) }
@@ -273,9 +272,6 @@ pub trait Page: PanelPage {
     }
 }
 
-// What a form's record carries its version under, as a resource's does.
-pub(crate) const VERSION: &str = "version";
-
 pub(crate) struct Registered<P: Page> {
     path: String,
     options: PageOptions<P::User>,
@@ -339,11 +335,6 @@ impl<P: Page> Registered<P> {
         }
         if let Err(error) = self.form.check(&[]) {
             problems.push(format!("{name}'s form: {error}"));
-        }
-        if P::HAS_VERSION && self.form.fields().any(|field| field.name() == VERSION) {
-            problems.push(format!(
-                "{name} has a `version`, which its form sends under the name of its field `version`: rename the field"
-            ));
         }
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));

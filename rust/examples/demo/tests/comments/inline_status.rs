@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::support::{draft, forge, pending_comment, staff};
 
 /// The comment's version as its row in the queue carries it, which the status's write sends.
-async fn row_version(app: &Application, moderator: &app::models::User, comment: &Comment) -> Value {
+async fn row_version(app: &Application, moderator: &app::models::User, comment: &Comment) -> String {
     let forge = forge().await.expect("The Forge");
     app.halogen()
         .tenant(&forge)
@@ -24,7 +24,8 @@ async fn row_version(app: &Application, moderator: &app::models::User, comment: 
         .await
         .assert_halogen()
         .prop(&format!("recordVersions.{}", comment.id))
-        .cloned()
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the row's version")
 }
 

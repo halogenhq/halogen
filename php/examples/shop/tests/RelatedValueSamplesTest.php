@@ -55,9 +55,9 @@ it('edits the tags of a product in a component', function () {
     getJson('/admin/products/fields/tag_slugs/options?search=SAL')->assertExactJson([['label' => 'On sale', 'value' => 'sale']]);
     getJson('/admin/products/fields/tag_slugs/options?values[]=new')->assertJsonPath('0.value', 'new');
 
-    patchJson($url, ['name' => $product->name, 'tag_slugs' => ['new', 'nowhere']])->assertUnprocessable()->assertJsonFragment(['tag_slugs.1' => ["This tag doesn't exist."]]);
-    patchJson($url, ['name' => $product->name, 'tag_slugs' => ['a', 'b', 'c', 'd', 'e', 'f']])->assertJsonFragment(['tag_slugs' => ['Choose up to 5 tags.']]);
-    patchJson($url, ['name' => $product->name, 'tag_slugs' => ['sale']])->assertRedirect();
+    patchJson($url, ['name' => $product->name, 'tag_slugs' => ['new', 'nowhere']], ['If-Match' => '*'])->assertUnprocessable()->assertJsonFragment(['tag_slugs.1' => ["This tag doesn't exist."]]);
+    patchJson($url, ['name' => $product->name, 'tag_slugs' => ['a', 'b', 'c', 'd', 'e', 'f']], ['If-Match' => '*'])->assertJsonFragment(['tag_slugs' => ['Choose up to 5 tags.']]);
+    patchJson($url, ['name' => $product->name, 'tag_slugs' => ['sale']], ['If-Match' => '*'])->assertRedirect();
     expect(slugs($product))->toBe(['sale'])
         ->and((new TagSlugs(limit: 5))->version(['sale', 'new']))->toBe(['new', 'sale'])
         ->and((new TagSlugs(limit: 0))->problems())->toBe(['the tag limit is 0, so nobody could add a tag']);
@@ -81,8 +81,8 @@ it('stores the certificates that the component uploads', function () {
     $product = tagged();
     $pdf = UploadedFile::fake()->createWithContent('safety.pdf', "%PDF-1.4\n%%EOF");
     $token = post('/admin/uploads?resource=products&field=certificates', ['file' => $pdf], ['Accept' => 'application/json'])->assertOk()->json('token');
-    patchJson("/admin/products/{$product->slug}", ['name' => $product->name, 'certificates' => ['nothing']])->assertJsonFragment(['certificates.0' => ['Upload this file again.']]);
-    patchJson("/admin/products/{$product->slug}", ['name' => $product->name, 'certificates' => [$token]])->assertRedirect();
+    patchJson("/admin/products/{$product->slug}", ['name' => $product->name, 'certificates' => ['nothing']], ['If-Match' => '*'])->assertJsonFragment(['certificates.0' => ['Upload this file again.']]);
+    patchJson("/admin/products/{$product->slug}", ['name' => $product->name, 'certificates' => [$token]], ['If-Match' => '*'])->assertRedirect();
     expect(Storage::disk('local')->allFiles("certificates/{$product->id}"))->toHaveCount(1)->and(Storage::disk('local')->allFiles())->toHaveCount(1);
 });
 
@@ -98,7 +98,7 @@ it('shows the reorder points to those who keep the catalog', function (string $r
 it('lets an admin alone add the sale tag', function () {
     $product = tagged(ChosenTags::class);
     getJson('/admin/products/fields/tag_slugs/options')->assertOk()->assertJsonMissingPath('disabledOptions')->assertJsonFragment(['label' => 'On sale', 'value' => 'sale']);
-    patchJson("/admin/products/{$product->slug}", ['name' => $product->name, 'slug' => $product->slug, 'tag_slugs' => ['sale']])->assertRedirect();
+    patchJson("/admin/products/{$product->slug}", ['name' => $product->name, 'slug' => $product->slug, 'tag_slugs' => ['sale']], ['If-Match' => '*'])->assertRedirect();
     expect(slugs($product))->toBe(['sale']);
     ServesPanel::signIn(Role::Staff);
     getJson('/admin/products/fields/tag_slugs/options')->assertOk()->assertJsonPath('disabledOptions', ['sale']);
@@ -109,6 +109,6 @@ it('creates the tag that the store lacks', function () {
     $url = "/admin/products/{$product->slug}";
     expect(get("{$url}/edit")->assertOk()->inertiaProps('record.tag_names'))->toBe(['New']);
     getJson('/admin/products/fields/tag_names/options?search=SAL')->assertExactJson([['label' => 'On sale', 'value' => 'On sale']]);
-    patchJson($url, ['name' => $product->name, 'tag_names' => ['New', 'On sale', 'Gift idea']])->assertRedirect();
+    patchJson($url, ['name' => $product->name, 'tag_names' => ['New', 'On sale', 'Gift idea']], ['If-Match' => '*'])->assertRedirect();
     expect(slugs($product))->toBe(['gift-idea', 'new', 'sale']);
 });

@@ -36,7 +36,7 @@ func TestRegistrationClosesAsLongBeforeAMeetupThatMoves(t *testing.T) {
 	}
 
 	tests.As(t, client, models.RoleModerator).WithoutRedirects().
-		PatchJSON("/admin/forge/meetups/"+itoa(meetup.ID)+"/columns/starts_at", map[string]string{"value": "2030-03-12T11:00:00Z", "end": "2030-03-12T13:00:00Z"}).
+		WithHeader("If-Match", "*").PatchJSON("/admin/forge/meetups/"+itoa(meetup.ID)+"/columns/starts_at", map[string]string{"value": "2030-03-12T11:00:00Z", "end": "2030-03-12T13:00:00Z"}).
 		AssertFound()
 	moved := client.Find[models.Meetup](meetup.ID)
 	days := 8 * 24 * time.Hour

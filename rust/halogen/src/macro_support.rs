@@ -120,6 +120,7 @@ pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::spec::TableSpec;
 pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_owning, tenant_problems};
 pub use crate::trace::Trace;
+pub use crate::version::ExpectedVersion;
 
 use std::pin::Pin;
 use std::sync::Arc;

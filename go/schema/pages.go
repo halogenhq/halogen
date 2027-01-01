@@ -184,7 +184,7 @@ type ActivityPage struct {
 // ActivityRestorePreview is what Restore would write on the record as it stands, which `GET
 // {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its
 // value now as `old` and the value it puts back as `new`, and the record's version, which the
-// restore sends back.
+// restore sends in `If-Match`.
 type ActivityRestorePreview struct {
 	// Changes is the fields that the restore changes, in the form's order: none when the record holds
 	// their old values already.
@@ -197,13 +197,11 @@ type ActivityRestorePreview struct {
 }
 
 // ActivityRestoreWrite is the JSON body of a restore, `POST {restoreUrl}`: the fields whose old
-// values it puts back, and the version that its preview read.
+// values it puts back. `If-Match` holds the version that its preview read.
 type ActivityRestoreWrite struct {
 	// Fields is the fields, as the entry's changes name them, such as `title` or a locale's
 	// `summary.vi`.
 	Fields []string `json:"fields"`
-	// Version is the version that the preview gave, which a save since refuses.
-	Version *RecordVersion `json:"version,omitzero"`
 }
 
 // ActivityRestoredFrom is the entry whose old values a restore put back.

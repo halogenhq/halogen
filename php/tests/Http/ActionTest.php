@@ -39,11 +39,11 @@ beforeEach(function () {
  * @param  array<string, mixed>  $input
  * @return TestResponse<Response>
  */
-function run(Post|string $on, string $action, array $input = [], string $query = ''): TestResponse
+function run(Post|string $on, string $action, array $input = [], string $version = '*'): TestResponse
 {
     $path = $on instanceof Post ? "/desk/stories/{$on->id}/actions" : '/desk/stories/actions';
 
-    return from('/desk/stories?search=rust')->json('POST', "{$path}/{$action}{$query}", $input, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('desk')]);
+    return from('/desk/stories?search=rust')->json('POST', "{$path}/{$action}", $input, ['Accept' => 'text/html', 'If-Match' => $version, 'X-Inertia' => 'true', 'X-Inertia-Version' => version('desk')]);
 }
 
 /** @return array<string, mixed> */
@@ -178,9 +178,9 @@ it('refuses a record that changed since, and limits the runs', function () {
     $version = data_get(stateOf($post), 'retitle.version');
     assert(is_string($version));
 
-    run($post, 'retitle', query: "?version={$version}")->assertRedirect('/desk/stories?search=rust');
+    run($post, 'retitle', version: $version)->assertRedirect('/desk/stories?search=rust');
     expect(toasted())->toBe(['status' => 'warning', 'title' => 'Done in part', 'body' => 'Done: Title. Not done: Feed (it is down).']);
-    run($post, 'retitle', query: "?version={$version}")->assertStatus(302);
+    run($post, 'retitle', version: $version)->assertStatus(302);
     expect(toasted())->toBe(['status' => 'danger', 'title' => 'The post has changed. Reload and try again.'])->and($post->refresh()->title)->toBe('Rust in production!');
 
     run($post, 'retitle')->assertStatus(302);

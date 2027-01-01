@@ -28,6 +28,6 @@ func TestTheProductFormMarksTheTagsThatItLinksAsCurated(t *testing.T) {
 
 	submitted := halogentest.ReadFormPage(t, client.ActingAs(&owner).Get("/admin/products/"+product.Slug+"/edit").AssertOK()).Submitted()
 	submitted["tags"] = []string{strconv.FormatInt(gift.ID, 10)}
-	client.ActingAs(&owner).PatchJSON("/admin/products/"+product.Slug, submitted).AssertRedirectContains("/admin/products")
+	client.ActingAs(&owner).WithHeader("If-Match", "*").PatchJSON("/admin/products/"+product.Slug, submitted).AssertRedirectContains("/admin/products")
 	client.AssertDatabaseHas("product_tag", db.Values{"product_id": product.ID, "tag_id": gift.ID, "curated": true})
 }

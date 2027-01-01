@@ -12,14 +12,15 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "recordVersions": { "5": 0, "$etc": true }, "$etc": true }
+                "props": { "recordVersions": { "5": { "$capture": "shown" }, "$etc": true }, "$etc": true }
             }
         },
         {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/comments_enabled",
-                "json": { "value": false, "version": 0 },
+                "headers": { "if-match": "{shown}" },
+                "json": { "value": false },
                 "inertia": true,
                 "from": "/admin/forge/posts"
             },
@@ -29,8 +30,9 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/comments_enabled",
+                "headers": { "if-match": "{shown}" },
                 "persona": "admin",
-                "json": { "value": true, "version": 0 },
+                "json": { "value": true },
                 "inertia": true,
                 "from": "/admin/forge/posts"
             },

@@ -53,6 +53,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/agenda-items/20",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/6/agenda-items/20/edit",
                 "json": {

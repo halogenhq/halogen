@@ -46,6 +46,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/6/edit",
                 "json": {

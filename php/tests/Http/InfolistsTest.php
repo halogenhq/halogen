@@ -48,7 +48,7 @@ it('sends the values of the entries that the user sees, and what names the recor
     $page = get("/desk/dossiers/{$post->id}")->assertOk();
     expect((array) $page->inertiaProps('record'))->toMatchArray(['id' => $post->id, 'title' => 'Nightly', 'status' => 'draft', 'fee' => '80.00', 'margin' => 40, 'author__name' => $post->author?->name])
         ->toHaveKey('settings', [['values' => ['url' => 'https://example.com'], 'urls' => ['url' => 'https://example.com']]])
-        ->and(array_keys((array) $page->inertiaProps('record')))->not->toContain('featured', 'comments', 'comments_count', 'version', 'published_at')
+        ->and(array_keys((array) $page->inertiaProps('record')))->not->toContain('featured', 'comments', 'comments_count', '$version', 'published_at')
         ->and($page->inertiaProps('entryUrls'))->toBe(['status' => "/blog/{$post->id}"])
         ->and((array) $page->inertiaProps())->not->toHaveKeys(['optionLabels', 'fileUrls', 'lazyEntries']);
 });

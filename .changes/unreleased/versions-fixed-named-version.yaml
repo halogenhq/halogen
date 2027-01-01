@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A form may have a field named `version`. The boot refused it, and where it didn't, as in an action's modal, the form could lose what the user typed."
+time: 2027-01-01T14:11:00+07:00

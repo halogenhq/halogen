@@ -1,4 +1,11 @@
-import { afterVisits, keepPageOnRefusal, resourceCacheTag, type Resource, type RecordWrite } from '@halogenhq/core';
+import {
+    afterVisits,
+    ifMatch,
+    keepPageOnRefusal,
+    resourceCacheTag,
+    type Resource,
+    type RecordWrite,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useCallback } from 'react';
 import { useTranslator } from '@/lib/i18n';
@@ -8,9 +15,10 @@ import { toast } from '@/lib/toast';
 export function useRecordWrite({ slug }: Resource): (write: RecordWrite) => void {
     const t = useTranslator();
     return useCallback(
-        ({ method, url, data, optimistic, onAnswer }) =>
+        ({ method, url, version, data, optimistic, onAnswer }) =>
             void afterVisits().then(() =>
                 router[method](url, data(), {
+                    headers: ifMatch(version?.()),
                     preserveScroll: true,
                     preserveState: true,
                     invalidateCacheTags: resourceCacheTag(slug),

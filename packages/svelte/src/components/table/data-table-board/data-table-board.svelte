@@ -117,7 +117,8 @@
         write({
             method: 'patch',
             url: edit.url,
-            data: () => ({ value: moved.to === '' ? null : moved.to, version: edit.version() ?? null }),
+            version: edit.version,
+            data: () => ({ value: moved.to === '' ? null : moved.to }),
             optimistic: (props) => {
                 const next = withMovedCard(props as unknown as PageProps, board, keyName, moved);
                 return { records: next.records, boardColumns: next.boardColumns };
