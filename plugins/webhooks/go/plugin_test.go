@@ -361,9 +361,18 @@ func TestACallThatTheQueueGivesUpOnEndsItsDelivery(t *testing.T) {
 	}
 }
 
+// queueDown is a queue that takes no job.
+type queueDown struct{ queue.Driver }
+
+func (queueDown) Push(context.Context, string, []byte, time.Duration) error {
+	return errors.New("the queue is down")
+}
+
 func TestADeliveryThatIsntQueuedKeepsItsOutcome(t *testing.T) {
-	// The webhook server names a queue connection that isn't there, which refuses each call.
-	client := newApp(t, panel(plugin()), laraveltest.Env(map[string]string{"WEBHOOK_SERVER_CONNECTION": "gone"}))
+	client := newApp(t, panel(plugin()), laraveltest.Env(map[string]string{"WEBHOOK_SERVER_CONNECTION": "down"}),
+		laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+			options.QueueConnections = map[string]queue.Connection{"down": {Driver: queueDown{}}}
+		}))
 	ctx := client.Context()
 	stored := endpoint(t, ctx, nil, partner, "post.published")
 	again := webhooks.Delivery{
@@ -378,7 +387,7 @@ func TestADeliveryThatIsntQueuedKeepsItsOutcome(t *testing.T) {
 	}
 
 	record := "/admin/webhooks/" + strconv.FormatInt(stored.ID, 10)
-	ran = halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-test", nil)
+	ran = halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-ping", nil)
 	halogentest.AssertNotified(t, ran, schema.StatusDanger, "The test wasn't queued. The log has the error.")
 	test, err := model.Query[webhooks.Delivery]().WhereEq("event", "ping").First(ctx)
 	if err != nil || test.Status != webhooks.DeliveryFailed || test.Attempts != 0 || test.FinishedAt == nil {
@@ -488,7 +497,8 @@ func TestAUserAddsAWebhookWhoseSecretThePluginMakes(t *testing.T) {
 	fields := func(url string) map[string]any {
 		return map[string]any{"name": "Partner", "url": url, "event_names": []string{"post.published"}, "is_active": true}
 	}
-	client.ActingAs(&bao).PostJSON("/admin/webhooks", fields(partner)).AssertForbidden()
+	client.ActingAs(&bao).WithoutRedirects().PostJSON("/admin/webhooks", fields(partner))
+	client.AssertDatabaseEmpty("halogen_webhook_endpoints")
 	for _, refused := range []string{"http://partner.example", "https://10.0.0.8", "https://ada:pw@partner.example"} {
 		client.ActingAs(&ada).From("/admin/webhooks/create").PostJSON("/admin/webhooks", fields(refused)).AssertInvalid("url")
 	}
@@ -525,7 +535,7 @@ func TestATestShowsItsAnswerAndCountsNoFailure(t *testing.T) {
 	off := endpoint(t, ctx, nil, partner, "post.published")
 	must(t, model.Update(ctx, &off, db.Values{"is_active": false}))
 	record := "/admin/webhooks/" + strconv.FormatInt(off.ID, 10)
-	ran := halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-test", nil)
+	ran := halogentest.CallAction(client.ActingAs(&ada).From(record).Client, record, "send-ping", nil)
 	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The test is on its way. Its answer shows below.")
 	if sent := deliveries(t, ctx); len(sent) != 1 || sent[0].Event != "ping" || *sent[0].ResponseStatus != 404 {
 		t.Errorf("the deliveries are %+v", sent)

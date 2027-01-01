@@ -1053,11 +1053,9 @@ async fn the_new_subscribers_cover_the_range_that_a_moderator_picks(app: Applica
             .await?;
     }
     let new_subscribers = async |range: &str| {
+        let list = app.halogen::<User>().tenant(&forge).index_url::<SubscriberResource>();
         let page = app
-            .halogen()
-            .tenant(&forge)
-            .index::<SubscriberResource>()
-            .query([("sign-ups[range]", range)])
+            .get(format!("{list}?sign-ups[range]={range}"))
             .acting_as_past_challenge(&moderator)
             .await
             .assert_ok()

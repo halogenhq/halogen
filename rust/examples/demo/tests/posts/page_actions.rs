@@ -97,7 +97,7 @@ async fn a_shared_preview_is_on_the_page_that_the_run_leads_to_and_kept_nowhere(
         .tenant(&forge)
         .call_action::<PostResource, SharePreview>(draft.id, ())
         .acting_as_past_challenge(&editor)
-        .from(format!("/admin/forge/posts/{}", draft.id))
+        .from(&format!("/admin/forge/posts/{}", draft.id))
         .follow_redirects()
         .await
         .assert_halogen()

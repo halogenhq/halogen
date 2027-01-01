@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -259,6 +260,12 @@ func (p *Plugin[U]) receivedCallsResource() *halogen.StoreResource[ReceivedCall,
 		// What a call carries is a customer's as often as not, so no model reads it.
 		AI(func(*ReceivedCall) *ai.Access { return ai.NewAccess() }).
 		Table(func(c *ReceivedCall) *table.Table {
+			// The source looks in the senders' places, so the list has a search where a sender names one.
+			var searched []any
+			if slices.ContainsFunc(p.settings.senders, func(s *Sender) bool { return len(s.searchableAt) > 0 }) {
+				searched = append(searched, &c.Sender)
+			}
+
 			return table.New(
 				table.NewTextColumn(&c.Sender).Label("Sender"),
 				table.NewTextColumn(&c.Event).Label("Event").Placeholder("Unnamed"),
@@ -269,6 +276,7 @@ func (p *Plugin[U]) receivedCallsResource() *halogen.StoreResource[ReceivedCall,
 					EnumColors(callStatuses...),
 				table.NewTextColumn(&c.CreatedAt).Label("Time").Since().DateTimeTooltip().Sortable(),
 			).
+				Searchable(searched...).
 				Filters(
 					table.NewSelectFilter(&c.Name).Label("Sender").OptionsFunc(func(ctx context.Context, _ *U) ([]schema.SelectOption, error) {
 						options := make([]schema.SelectOption, len(p.settings.senders))

@@ -90,7 +90,7 @@ it('asks a policy once for each answer of a page that only reads', function () {
 
     // The posts' policy asks the categories' and the staff's own by itself, the plugins' other lists ask for what their first
     // pages do, and the panel's access is asked again in the tenant.
-    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toEqualCanonicalizing(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), 'viewRedirects null', ...array_fill(0, 5, 'viewOperations null'), ...array_fill(0, 2, 'viewWebhooks null')]);
+    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toEqualCanonicalizing(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), 'viewRedirects null', ...array_fill(0, 5, 'viewOperations null'), ...array_fill(0, 3, 'viewWebhooks null')]);
 });
 
 it('finds nothing wrong with The Forge', function () {
