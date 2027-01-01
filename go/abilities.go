@@ -218,6 +218,9 @@ func (l *abilityList) inputs(inputs []bind.Input) {
 		if input.Tags != nil {
 			l.ability(input.Tags.NewFor)
 		}
+		if input.RelatedValue != nil {
+			l.add(input.RelatedValue.Abilities()...)
+		}
 		if input.Items != nil {
 			for _, kind := range input.Items.Kinds {
 				l.inputs(kind.Inputs)
