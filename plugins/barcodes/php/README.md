@@ -113,7 +113,7 @@ The top bar gets a Scan button. Press it, scan, and the record opens. Several re
 - It finds the records of the panel's resource of that model that the user may view.
 - A UPC-A and the EAN-13 that starts with its zero are one code.
 
-`Ctrl+K` goes on to search by name.
+`Ctrl+K` searches by name.
 
 ## Print labels
 
@@ -209,7 +209,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 ## Limits
 
-- The Scan button opens records. It doesn't count stock or change a record: write a [custom page](https://halogenhq.dev/docs/0.x/php/panels/custom-pages) for that.
+- The Scan button opens records. It doesn't count stock or change a record: write a [custom page](https://halogenhq.dev/php/docs/0.x/panels/custom-pages) for that.
 - A label holds one line of text and one code.
 - The browser prints, through the computer's own printer.
 
