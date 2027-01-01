@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordUpdated;
 use Halogen\Schema\CalendarView;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
 use Halogen\Table\Pagination;
@@ -119,6 +121,19 @@ describe('the calendar', function () {
         ['date=2031-03-08', ['Late', 'Open']],
     ]);
 
+    it('colors its records, and leaves the rows as they are', function () {
+        repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSort($repair->id)
+            ->calendar(Calendar::make($repair->due_at)->colorUsing(fn (Repair $repair): Color|CustomColor|null => match ($repair->title) {
+                'Late' => Color::Danger,
+                'Long' => new CustomColor('chlorine'),
+                default => null,
+            })));
+
+        $rows = (array) data_get(bench('layout=calendar&date=2031-03-15'), 'records.data');
+        expect(array_column($rows, '$layoutColor', 'title'))->toBe(['Late' => 'danger', 'Long' => 'custom:chlorine'])->and($rows)->toHaveCount(3)
+            ->and(array_column((array) data_get(bench(), 'records.data'), '$layoutColor'))->toBe([]);
+    });
+
     it('shows today in its default view where the query names no other', function () {
         travelTo('2031-03-04 18:00:00');
         expect(data_get(bench('layout=calendar&calendar=year&date=2031-02-30&page=3'), 'query'))->toMatchArray(['layout' => 'calendar', 'calendar' => 'week', 'date' => '2031-03-05', 'page' => null]);
@@ -150,6 +165,30 @@ it('offers no layout by a column that the user may not see', function () {
     patchJson("/workshop/repairs/{$repair->id}/columns/code", ['value' => 'K-9'])->assertNotFound();
 });
 
+it('keeps the records in place for a user who may not see when they end', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title), TextColumn::make($repair->ends_at)->visibleFor('seeCode')])
+        ->calendar(Calendar::make($repair->due_at)->end($repair->ends_at)));
+    $repair = repair(['due_at' => '2031-03-05 02:00:00', 'ends_at' => '2031-03-05 03:00:00']);
+    $move = fn () => patchJson("/workshop/repairs/{$repair->id}/columns/due_at", ['value' => '2031-03-05T02:30:00Z', 'end' => '2031-03-05T03:30:00Z']);
+
+    expect(data_get(bench(), 'resource.table.calendar'))->toEqual(['start' => 'due_at', 'withoutMoves' => true]);
+    $move()->assertNotFound();
+    switchTo(user('admin', 'admin@example.com'));
+    $move()->assertRedirect();
+});
+
+it('moves no record whose form hides its end', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->calendar(Calendar::make($repair->due_at)->end($repair->ends_at)));
+    $repair = repair(['title' => 'Open-ended', 'due_at' => '2031-03-05 02:00:00', 'ends_at' => '2031-03-05 03:00:00']);
+    $write = fn (string $column, array $sent) => patchJson("/workshop/repairs/{$repair->id}/columns/{$column}", $sent);
+
+    $write('due_at', ['value' => '2031-03-05T02:30:00Z', 'end' => '2031-03-05T03:30:00Z'])->assertForbidden();
+    $write('ends_at', ['value' => '2031-03-05T03:30:00Z'])->assertForbidden();
+    expect($repair->refresh()->due_at?->toIso8601ZuluString())->toBe('2031-03-05T02:00:00Z');
+    $write('due_at', ['value' => '2031-03-05T02:30:00Z'])->assertRedirect();
+    expect($repair->refresh()->due_at?->toIso8601ZuluString())->toBe('2031-03-05T02:30:00Z');
+});
+
 it('keeps a run on every match to the records of the layout', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->board(Board::enum($repair->stage)->only(Stage::Waiting)));
     repair(['stage' => Stage::Waiting]);
@@ -157,7 +196,9 @@ it('keeps a run on every match to the records of the layout', function () {
 
     postJson('/workshop/repairs/bulk-actions/delete?layout=board', ['all' => true])->assertRedirect();
     expect(Repair::query()->pluck('id')->all())->toBe([$done->id]);
-    postJson('/workshop/repairs/bulk-actions/delete?layout=calendar', ['all' => true]);
+    foreach (['layout=calendar', 'calendar=decade', 'date=2031-02-30'] as $unread) {
+        postJson("/workshop/repairs/bulk-actions/delete?{$unread}", ['all' => true]);
+    }
     expect(Repair::query()->count())->toBe(1);
 });
 

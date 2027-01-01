@@ -131,7 +131,7 @@ With the path `/`, the panel opens at `https://admin.shop.example.com`. The link
 
 If you run more than one server, keep the sessions and the cache in a store they all reach, such as `database` or `redis`. Set `SESSION_DOMAIN` only when several subdomains share one login.
 
-A session ends after `SESSION_LIFETIME` minutes without use. Opening a page, saving, and searching or filtering a list count as use. Work that only reads doesn't, such as the global search, the options of a select and a page that refreshes itself. When a session ends, the user logs in again, and chooses any unsaved files again. A user who checked "Remember me" at the login is logged back in without the form, so for them `SESSION_LIFETIME` sets no limit. To log out everyone who is idle, with a warning first, give the panel [a limit of its own](../users/login.md#idle-timeout).
+A session ends after `SESSION_LIFETIME` minutes without use. Opening a page, saving, and searching or filtering a list count as use. Work that only reads doesn't, such as the global search, the options of a select and a page that refreshes itself. When a session ends, the user logs in again, and chooses any unsaved files again. A user who checked "Remember me" at the login is logged back in without the form, so for them `SESSION_LIFETIME` sets no limit. To log out everyone who is idle, with a warning first, give the panel [a limit of its own](../users/login.md#idle-timeout). A panel may also [end every login](../users/login.md#login-lifetime) after a set time.
 
 ### Waiting for another request
 
@@ -234,7 +234,7 @@ An action that calls a service still works. Use [`WithoutDatabaseTransactions`](
 :::
 
 :::php
-An action on a record locks its row, which needs the right to update that table. Grant it for the tables whose records have an action of yours.
+An action on a record locks its row, which needs the right to update that table. Grant it for the tables whose records have an action of yours, or use [`withoutDatabaseTransactions`](../actions/index.md#call-a-service), which reads the record without locking it.
 :::
 
 Leave out what keeps its own rows in the database: the [activity log](../resources/activity-log.md), saved views, dashboard layouts, notifications, discussions and exports on the queue. Or grant the right to write their tables.

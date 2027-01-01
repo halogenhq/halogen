@@ -19,6 +19,8 @@ import (
 type Access struct {
 	hidden   map[string]bool
 	readOnly map[string]bool
+	// leftOut are the columns that only a write of the others locks, whose values the conditions still read.
+	leftOut map[string]bool
 	// A JSON list is written whole, so one with an item's field that the user may not see or change is read-only.
 	items map[string]Access
 	// confirmed are the columns hidden because they ask for a password that the panel doesn't take of the user.
@@ -401,36 +403,45 @@ func dropModals(component *schema.Component) {
 }
 
 func (a Access) itemsForm(column string, component *schema.Component) {
-	shown := func(encoded jsontext.Value, items Access) (jsontext.Value, bool) {
-		var children []schema.Component
-		if json.Unmarshal(encoded, &children) != nil {
-			return nil, false
-		}
-		kept, err := json.Marshal(items.Form(schema.Form{Components: children}).Components)
-		return kept, err == nil
-	}
-	if items, ok := a.items[column]; ok {
-		if kept, ok := shown(component.Props["children"], items); ok {
-			setProp(component, "children", kept)
-		}
-	}
-	var blocks []map[string]jsontext.Value
-	if len(a.items) == 0 || json.Unmarshal(component.Props["blocks"], &blocks) != nil {
+	if len(a.items) == 0 {
 		return
 	}
-	changed := false
+	changeItems(component, func(block string) func(schema.Form) schema.Form {
+		if items, ok := a.items[itemsKey(column, block)]; ok {
+			return items.Form
+		}
+		return nil
+	})
+}
+
+// changeItems changes the form of component's items, and of those of each of its blocks, with what of returns for the
+// block, "" for a repeater's or a layout's, or leaves it when that is nil.
+func changeItems(component *schema.Component, of func(block string) func(schema.Form) schema.Form) {
+	changed := func(encoded jsontext.Value, block string) (jsontext.Value, bool) {
+		change := of(block)
+		var children []schema.Component
+		if change == nil || json.Unmarshal(encoded, &children) != nil {
+			return nil, false
+		}
+		kept, err := json.Marshal(change(schema.Form{Components: children}).Components)
+		return kept, err == nil
+	}
+	if kept, ok := changed(component.Props["children"], ""); ok {
+		setProp(component, "children", kept)
+	}
+	var blocks []map[string]jsontext.Value
+	if json.Unmarshal(component.Props["blocks"], &blocks) != nil {
+		return
+	}
+	isChanged := false
 	for _, block := range blocks {
 		var name string
 		_ = json.Unmarshal(block["name"], &name)
-		items, ok := a.items[itemsKey(column, name)]
-		if !ok {
-			continue
-		}
-		if kept, ok := shown(block["children"], items); ok {
-			block["children"], changed = kept, true
+		if kept, ok := changed(block["children"], name); ok {
+			block["children"], isChanged = kept, true
 		}
 	}
-	if encoded, err := json.Marshal(blocks, json.Deterministic(true)); changed && err == nil {
+	if encoded, err := json.Marshal(blocks, json.Deterministic(true)); isChanged && err == nil {
 		setProp(component, "blocks", encoded)
 	}
 }
@@ -473,11 +484,12 @@ func shown(on bool) *bool {
 	return new(true)
 }
 
-// ResolveDefaults returns the defaults, by column, of the inputs that
-// compute theirs for the request on ctx.
+// ResolveDefaults returns the defaults of the inputs, and of their lists'
+// items' fields, that compute theirs for the request on ctx: by column, or by
+// path for an item's, such as speakers.topic or sections.story.post_id.
 func ResolveDefaults(ctx context.Context, inputs []Input) (map[string]jsontext.Value, error) {
 	var defaults map[string]jsontext.Value
-	for _, input := range inputs {
+	for path, input := range FieldsOf(inputs, "") {
 		if input.DefaultFunc == nil {
 			continue
 		}
@@ -493,7 +505,7 @@ func ResolveDefaults(ctx context.Context, inputs []Input) (map[string]jsontext.V
 		if defaults == nil {
 			defaults = map[string]jsontext.Value{}
 		}
-		defaults[input.Field.Column] = value
+		defaults[path] = value
 	}
 
 	return defaults, nil
@@ -523,8 +535,26 @@ func OptionValue(start jsontext.Value) (jsontext.Value, error) {
 	return start, nil
 }
 
-// Fill returns form with values, by column, as the defaults of its fields,
-// which the create page starts with.
+// ItemDefaults returns those of defaults, as [ResolveDefaults] returns them,
+// that the items of the list column start with, or its blocks of the type
+// block, by the column or the path that the item's form knows them by.
+func ItemDefaults(defaults map[string]jsontext.Value, column, block string) map[string]jsontext.Value {
+	var items map[string]jsontext.Value
+	for path, value := range defaults {
+		if inner, ok := strings.CutPrefix(path, itemsKey(column, block)+"."); ok {
+			if items == nil {
+				items = map[string]jsontext.Value{}
+			}
+			items[inner] = value
+		}
+	}
+
+	return items
+}
+
+// Fill returns form with values, by column or by path as [ResolveDefaults]
+// returns them, as the defaults of its fields, which the create page and an
+// item that the user adds start with.
 func Fill(form schema.Form, values map[string]jsontext.Value) schema.Form {
 	if len(values) == 0 {
 		return form
@@ -533,6 +563,13 @@ func Fill(form schema.Form, values map[string]jsontext.Value) schema.Form {
 		if value, ok := values[column]; ok {
 			setProp(component, "default", value)
 		}
+		changeItems(component, func(block string) func(schema.Form) schema.Form {
+			items := ItemDefaults(values, column, block)
+			if len(items) == 0 {
+				return nil
+			}
+			return func(form schema.Form) schema.Form { return Fill(form, items) }
+		})
 		return true
 	})
 

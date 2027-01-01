@@ -16,6 +16,7 @@ pub struct TestStream;
 
 impl FormAction<Meetup> for TestStream {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition.label("Test stream").rate_limit(Limit::per_minute(10))
@@ -28,7 +29,7 @@ impl FormAction<Meetup> for TestStream {
         })
     }
 
-    async fn handle(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<ActionResult> {
+    async fn handle(state: &mut FormState<Meetup>, _user: &User, _: ()) -> laravel::Result<ActionResult> {
         let Some(url) = state
             .get(Meetup::stream_url)
             .flatten()

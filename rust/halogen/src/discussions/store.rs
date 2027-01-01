@@ -108,6 +108,14 @@ pub trait DiscussionStore<U>: Send + Sync + 'static {
         }
     }
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it empties the messages that they wrote and the
+    /// answers that they asked for, and takes them out of the mentions of the others. It returns how many rows it
+    /// changed, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
     where
@@ -356,6 +364,8 @@ pub(crate) trait KeepDiscussions: Send + Sync {
     fn has_table(&self) -> BoxFuture<'static, bool>;
 
     fn has_answer_columns(&self) -> BoxFuture<'static, bool>;
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
 }
 
 pub(crate) trait UserDiscussions<U>: KeepDiscussions {
@@ -408,6 +418,10 @@ impl<S: DiscussionStore<U> + laravel::model::Model, U: Send + Sync + 'static> Ke
 
     fn has_table(&self) -> BoxFuture<'static, bool> {
         Box::pin(S::has_table())
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_answer_columns(&self) -> BoxFuture<'static, bool> {

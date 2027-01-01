@@ -18,6 +18,7 @@ use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Discussions\DiscussionAccess;
 use Halogen\Discussions\DiscussionProp;
+use Halogen\Discussions\Mutes;
 use Halogen\Events\PageSaved;
 use Halogen\Files\FileSaves;
 use Halogen\Files\RecordFiles;
@@ -60,6 +61,7 @@ use Halogen\Schema\AiAccessState;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\Dashboard as DashboardSchema;
 use Halogen\Schema\DevicesState;
+use Halogen\Schema\DiscussionMailState;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
@@ -108,7 +110,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(Request $request, RecordForm $form, PageForm $data, RecordEntries $entries, WidgetTables $tables, WidgetProps $widgets, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, FactorState $state, Container $container): Response
+    public function show(Request $request, RecordForm $form, PageForm $data, RecordEntries $entries, WidgetTables $tables, WidgetProps $widgets, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, Mutes $mutes, FactorState $state, Container $container): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -169,6 +171,7 @@ final readonly class PageController
             ...($isProfile && ! $panel->accounts->hasPasswordLogin ? ['withoutPasswordLogin' => true] : []),
             ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
             ...$this->devices($request, $isProfile ? $user : null, $container),
+            ...($isProfile && $user !== null && $panel->collaboration->switchesMail() ? ['discussionMail' => new DiscussionMailState(! $mutes->isMuted($user), url($this->resources->url($this->resource, 'discussion-mail')))] : []),
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
             ...$this->aiAccess($shown, $panel, $container),
             ...$widgets->ofPage($request, $page, $this->resource->parentResource(), $this->resource->parentRecord()),

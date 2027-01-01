@@ -303,7 +303,11 @@ func (f *field[Self]) requestProps(component *schema.Component) (func(ctx contex
 			maps.Copy(props, slots(ctx))
 		}
 		if actions != nil {
-			maps.Copy(props, actions(ctx))
+			worded, err := actions(ctx)
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(props, worded)
 		}
 		for prop, label := range texts {
 			props[prop] = label.Message(ctx)

@@ -67,6 +67,7 @@ impl<M, V, Tip> std::fmt::Debug for ToggleButtons<M, V, Tip> {
 
 impl<M, V: FormValue> ToggleButtons<M, V> {
     /// A group of toggle buttons that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

@@ -1,0 +1,3 @@
+kind: Added
+body: A custom field takes a file in an action's modal. The handler takes it with `Upload::take`, or `form.TakeUpload` in Go.
+time: 2027-01-01T21:10:58+07:00

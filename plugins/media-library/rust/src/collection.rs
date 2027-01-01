@@ -6,6 +6,8 @@ use laravel::model::Model;
 use spatie_medialibrary::{Collection, MediaLibrary};
 
 use crate::field::{MediaUploadLabels, MediaUploadProps};
+use crate::texts::Texts;
+use crate::{MediaLibraryPlugin, MediaProperty};
 
 /// One collection of a record's media, as Spatie's [`Collection`] defines it, which a [`MediaUpload`] field writes and an
 /// image column and entry show. Its MIME types and its `single_file` or `only_keep_latest` limit come from the definition, so
@@ -22,6 +24,7 @@ pub struct MediaCollection<M> {
     reorderable: bool,
     image_editor: bool,
     pub(crate) existing: bool,
+    pub(crate) properties: Vec<MediaProperty>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -37,6 +40,7 @@ impl<M> MediaCollection<M> {
             reorderable: false,
             image_editor: false,
             existing: false,
+            properties: Vec::new(),
             model: PhantomData,
         }
     }
@@ -87,6 +91,22 @@ impl<M> MediaCollection<M> {
         self
     }
 
+    /// The texts that the user gives each media, such as its alternative text and its credit.
+    pub fn properties(mut self, properties: impl IntoIterator<Item = MediaProperty>) -> Self {
+        self.properties = properties.into_iter().collect();
+        MediaProperty::declare(&self.properties);
+        self
+    }
+
+    /// The texts with the languages of the request's panel.
+    pub(crate) async fn texts(&self) -> laravel::Result<Texts> {
+        if self.properties.is_empty() {
+            return Ok(Texts::default());
+        }
+        let plugin = halogen::plugin::<MediaLibraryPlugin>().await?;
+        Ok(plugin.texts_of(&self.properties))
+    }
+
     pub(crate) fn name(&self) -> &str {
         &self.collection.name
     }
@@ -113,7 +133,7 @@ impl<M> MediaCollection<M> {
         types.is_empty() || types.iter().any(|kind| kind.starts_with("image/"))
     }
 
-    pub(crate) fn props(&self) -> MediaUploadProps {
+    pub(crate) fn props(&self, texts: &Texts) -> MediaUploadProps {
         let limit = self.limit();
         let image = self.takes_images();
         MediaUploadProps {
@@ -127,6 +147,8 @@ impl<M> MediaCollection<M> {
             editable: self.image_editor && image,
             // Whether the user may choose comes with each request.
             existing: false,
+            properties: texts.properties(),
+            languages: texts.languages(),
             labels: MediaUploadLabels::new(limit == Some(1)),
         }
     }
@@ -169,6 +191,7 @@ impl<M> Clone for MediaCollection<M> {
             reorderable: self.reorderable,
             image_editor: self.image_editor,
             existing: self.existing,
+            properties: self.properties.clone(),
             model: PhantomData,
         }
     }

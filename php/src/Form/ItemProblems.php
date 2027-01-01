@@ -168,12 +168,12 @@ final readonly class ItemProblems
             return;
         }
         if ($field->column instanceof RelatedColumn || $field->related !== null || $field instanceof MorphKey || $field instanceof ListField || $field->abilities !== [] || $field->editableAbility !== null) {
-            $this->check->problems[] = "{$at} needs a record of its own, and the row of a join table is none.";
+            $this->check->problems[] = "{$at} needs a record of its own, and the row of a join table is none. Remove it.";
 
             return;
         }
         $at .= " [{$field->name()}]";
-        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
+        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $this->check->fields->own($field)));
         if (! $field->isInput()) {
             $row = $relation->newPivot();
             $this->check->columns->column($at, $row, $field->name(), $field->accepts());
@@ -208,7 +208,7 @@ final readonly class ItemProblems
             return;
         }
         $this->check->fields->held($at, $field, $column);
-        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
+        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $this->check->fields->own($field)));
         $this->check->fields->others($at, $item->form->fields, $item->class, $field);
         $this->check->fields->parents($at, $item->form->fields, $field);
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
@@ -252,15 +252,15 @@ final readonly class ItemProblems
             $this->check->forms->outerFields($here, $form, []);
             foreach ($form->fields as $field) {
                 $of = "{$here}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]";
-                $isOwn = ! $field->column instanceof RelatedColumn && $field->column->model() === $block && ! $field instanceof ListField && ! $field instanceof HoldsFiles && ! $field->isWriteOnly() && ! $field->column->isInput
+                $isOwn = ! $field->column instanceof RelatedColumn && $field->column->model() === $block && ! $field instanceof ListField && ! $field instanceof HoldsFiles && ! ($field instanceof CustomField && $field->takesFiles()) && ! $field->isWriteOnly() && ! $field->column->isInput
                     && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null) && ! $field instanceof MorphKey && ! ($field instanceof Select && $field->parentsOfOptions() !== [])
                     && $field->abilities === [] && $field->editableAbility === null && ! ($field instanceof TagsInput && $field->newTagsAbility !== null) && $field->afterStateUpdated === null;
                 if (! $isOwn) {
-                    $this->check->problems[] = "{$of} asks the server as the user fills it in, and the form of a block has only its own values.";
+                    $this->check->problems[] = "{$of} asks the server as the user fills it in, and the form of a block has only its own values. Remove it.";
 
                     continue;
                 }
-                array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$of} {$problem}", [...$field->misuses(), ...$field->problems()]));
+                array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$of} {$problem}", $this->check->fields->own($field)));
                 $this->check->fields->others($of, $form->fields, $block, $field);
             }
         }

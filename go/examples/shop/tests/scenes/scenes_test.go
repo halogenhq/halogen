@@ -645,6 +645,7 @@ var scenes = map[string]func() resource{
 	"tables/calendar/end":                                       func() resource { return products().Form(saleForm).Table(calendar.SalesTable) },
 	"tables/calendar/title":                                     func() resource { return products().Form(saleForm).Table(calendar.SalesBySKUTable) },
 	"tables/calendar/color":                                     func() resource { return products().Form(saleForm).Table(calendar.GreenSalesTable) },
+	"tables/calendar/color-with":                                func() resource { return products().Form(saleForm).Table(calendar.SalesByKindTable) },
 	"tables/calendar/default-view":                              func() resource { return orders().Form(placedForm).Table(calendar.OrdersByWeekTable) },
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),
@@ -753,6 +754,7 @@ var scenes = map[string]func() resource{
 	"actions/modals/confirmation-4":                             orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
 	"actions/index/write-an-action-2":                           orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/field-basics/form-actions-4":                         product(formactions.SlugForm),
+	"forms/form-actions/input":                                  product(formactions.ComposedSKUForm),
 	"forms/field-basics/form-actions-5":                         func() resource { return formactions.Products() },
 	"tables/editable-cells/checkbox-column-1":                   func() resource { return checkboxcolumn.Products() },
 	"tables/icon-column/color-column-1":                         func() resource { return colorcolumn.CopyableColors() },
@@ -957,6 +959,7 @@ var inputScenes = map[string]func() resource{
 	"forms/text-input/25":                    inputForm(textinput.QuoteFields),
 	"forms/text-input/minor-units":           inputForm(textinput.RefundFields),
 	"forms/text-input/7":                     inputForm(textinput.RevealableFields),
+	"forms/text-input/merge-tags":            inputForm(textinput.NewsletterFields),
 }
 
 var pageScenes = map[string]pageScene{

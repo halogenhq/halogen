@@ -39,18 +39,28 @@ type Shell struct {
 	// and the items without a group.
 	Groups []Group
 	// Breakpoint is the width below which the sidebar opens over the page.
-	Breakpoint     string
-	Collapsed      bool
+	Breakpoint string
+	Collapsed  bool
+	// Collapses is set where the sidebar starts as its icons on a narrow
+	// window, since the user has chosen neither.
+	Collapses      bool
 	Width          string
 	CollapsedWidth string
 	WithNavigation bool
 	WithTopbar     bool
-	// Title is the page's, or "" where the renderer words it, and on a page
-	// that the renderer narrows to its form, where the title would move.
+	// Title is the page's, or "" where the renderer words it.
 	Title string
 	// ContentWidth is how wide the page is at most, by the name of the width,
 	// or "" for the renderer's own.
 	ContentWidth schema.Width
+	// IsWide is set where the page goes on to 96rem without a width of its
+	// own, as a dashboard and a list do.
+	IsWide bool
+	// FormWidth is the width of the form that narrows the page, or "".
+	FormWidth schema.Width
+	// HangsOnForm is set where the renderer alone knows whether the form
+	// narrows the page, which then moves its title on a wide screen.
+	HangsOnForm bool
 	// Login is the login page's form, which the shell draws as a plain form
 	// that logs in before the bundle runs, or nil on another page.
 	Login *Login
@@ -107,6 +117,10 @@ func Of(component string, props map[string]any, words func(key string) string) S
 	held := pageOf(props)
 	painted.Title = held.title(component)
 	painted.ContentWidth = cmp.Or(held.Resource.MaxContentWidth, panel.MaxContentWidth)
+	painted.IsWide = component == string(schema.PageComponentDashboard) || component == string(schema.PageComponentResourcesIndex)
+	if besideForm, ok := besideForms[schema.PageComponent(component)]; ok {
+		painted.readForm(component, props, besideForm, panel.MaxContentWidth)
+	}
 	if !ok {
 		return painted
 	}
@@ -120,6 +134,7 @@ func Of(component string, props map[string]any, words func(key string) string) S
 		painted.Breakpoint = string(panel.Sidebar.Breakpoint)
 	}
 	painted.Collapsed = optional.Value(panel.Sidebar.IsCollapsed)
+	painted.Collapses = panel.Sidebar.IsCollapsed == nil && cmp.Or(panel.Sidebar.Collapsible, schema.SidebarCollapsibleIcon) == schema.SidebarCollapsibleIcon
 	if panel.Sidebar.Width != nil {
 		painted.Width = *panel.Sidebar.Width
 	}
@@ -180,6 +195,91 @@ func (p page) title(component string) string {
 		return p.Title
 	case schema.PageComponentResourcesIndex:
 		return cmp.Or(optional.Value(p.Heading.Heading), optional.Value(p.Heading.Title), p.Resource.NavigationLabel)
+	case schema.PageComponentResourcesEdit, schema.PageComponentResourcesView:
+		return cmp.Or(optional.Value(p.Heading.Heading), optional.Value(p.Heading.Title))
+	}
+
+	return ""
+}
+
+// The pages that the renderer narrows to their form, unless one of these props holds something beside it.
+var besideForms = map[schema.PageComponent][]string{
+	schema.PageComponentResourcesEdit: {"relationManagers", "headerWidgets", "footerWidgets", "subNavigation"},
+	schema.PageComponentResourcesView: {"relationManagers", "headerWidgets", "footerWidgets", "subNavigation"},
+	schema.PageComponentPagesShow:     {"isProfile", "aiAccess", "table", "headerWidgets", "footerWidgets", "subNavigation"},
+}
+
+// shown is what a page that its form may narrow holds: a custom page, or the resource of a record.
+type shown struct {
+	Title                string       `json:"title"`
+	MaxContentWidth      schema.Width `json:"maxContentWidth"`
+	RecordTitleAttribute string       `json:"recordTitleAttribute"`
+	RecordRouteKeyName   string       `json:"recordRouteKeyName"`
+	Infolist             *struct{}    `json:"infolist"`
+	Form                 struct {
+		MaxWidth        schema.Width `json:"maxWidth"`
+		TableOfContents bool         `json:"tableOfContents"`
+	} `json:"form"`
+}
+
+// readForm sets the title of a page that its form may narrow, and its widths.
+func (s *Shell) readForm(component string, props map[string]any, beside []string, width schema.Width) {
+	name := "resource"
+	if component == string(schema.PageComponentPagesShow) {
+		name = "page"
+	}
+	var page shown
+	if encoded, err := json.Marshal(props[name]); err != nil || json.Unmarshal(encoded, &page) != nil {
+		return
+	}
+	s.ContentWidth = cmp.Or(page.MaxContentWidth, width)
+	s.Title = cmp.Or(s.Title, page.Title, page.recordTitle(props["record"]))
+	if page.Form.TableOfContents || slices.ContainsFunc(beside, func(name string) bool { return holds(props[name]) }) {
+		return
+	}
+	switch form := page.Form.MaxWidth; {
+	case form == "":
+		s.HangsOnForm = true
+	case page.Infolist != nil:
+		// The renderer leaves the width of an infolist that holds a list or an editor to the page.
+		s.Title = ""
+	case slices.Index(widths, form) < slices.Index(widths, cmp.Or(s.ContentWidth, schema.Width7XL)):
+		s.FormWidth = form
+	}
+}
+
+var widths = []schema.Width{
+	schema.WidthSM, schema.WidthMD, schema.WidthLG, schema.WidthXL, schema.Width2XL, schema.Width3XL,
+	schema.Width4XL, schema.Width5XL, schema.Width6XL, schema.Width7XL, schema.WidthFull,
+}
+
+// A prop as the browser reads it: a list with an item, or a value that isn't null, false or empty.
+func holds(prop any) bool {
+	encoded, err := json.Marshal(prop)
+
+	return err == nil && !slices.Contains([]string{"null", "false", "[]", `""`}, string(encoded))
+}
+
+func (s shown) recordTitle(record any) string {
+	var values map[string]jsontext.Value
+	if encoded, err := json.Marshal(record); err != nil || json.Unmarshal(encoded, &values) != nil {
+		return ""
+	}
+	value, ok := values["$title"]
+	if !ok || value.Kind() == 'n' {
+		if value, ok = values[s.RecordTitleAttribute]; !ok {
+			value = values[s.RecordRouteKeyName]
+		}
+	}
+	switch value.Kind() {
+	case '"':
+		var title string
+		if json.Unmarshal(value, &title) != nil {
+			return ""
+		}
+		return title
+	case '0':
+		return string(value)
 	}
 
 	return ""

@@ -137,6 +137,7 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	var boots []string
 	options := laravel.Options{Packages: []laravel.Package{
 		halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
+			ContentLocale("zh_TW", "Chinese").
 			Plugins(&library{limit: 3, installs: &installs, booted: &booted, boots: &boots}),
 		halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 			Plugins(&library{limit: 5, installs: &installs, boots: &boots}),
@@ -160,6 +161,9 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	}
 	if booted.ID != "admin" || booted.Renderer == nil || booted.Renderer.Bundle().ID != "fixture" || booted.Locale != "en" || !booted.HasPlugin("library") || booted.HasTenancy() {
 		t.Errorf("the plugin's boot read %+v", booted)
+	}
+	if content := booted.ContentLocales; len(content) != 1 || content[0].Code != "zh-TW" || content[0].Label.English() != "Chinese" {
+		t.Errorf("the plugin's boot read the content locales %+v", content)
 	}
 
 	migrations, err := laravel.Migrations(options)

@@ -2,15 +2,13 @@
 
 declare(strict_types=1);
 
-use Halogen\Redirects\Redirect;
+use Halogen\Redirects\AnswerOldLinks;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Configuration\Exceptions;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
+use Illuminate\Foundation\Configuration\Middleware;
 use Spatie\Health\Commands\RunHealthChecksCommand;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Spatie\WebhookClient\Models\WebhookCall;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', health: '/up')
@@ -23,12 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('backup:monitor')->daily()->at('09:00');
         // The monitor of the schedule keeps a month of its runs.
         $schedule->command('model:prune', ['--model' => MonitoredScheduledTaskLogItem::class])->daily()->at('02:00');
+        // The calls of the newsletter's provider, which name its readers, go after a month.
+        $schedule->command('model:prune', ['--model' => WebhookCall::class])->daily();
     })
-    ->withMiddleware()
-    ->withExceptions(function (Exceptions $exceptions): void {
-        // The website has no page there, so it may be an old link. The panels answer their own addresses.
-        $exceptions->render(fn (NotFoundHttpException $exception, Request $request): ?RedirectResponse => $request->isMethodCacheable() && ! $request->is('admin', 'admin/*', 'write', 'write/*')
-            ? Redirect::answer($request)
-            : null);
+    ->withMiddleware(function (Middleware $middleware): void {
+        // Where the website has no page, the address may be an old one.
+        $middleware->append(AnswerOldLinks::class);
     })
+    ->withExceptions()
     ->create();

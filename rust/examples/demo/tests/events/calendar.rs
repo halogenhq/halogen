@@ -3,7 +3,8 @@
 
 use app::models::{Meetup, MeetupPolicy, Role, User};
 use app::policies::AdminPolicy;
-use halogen::table::{Calendar, Table, TextColumn};
+use halogen::form::{DateTimePicker, Form, TextInput, Toggle, field};
+use halogen::table::{Calendar, Table, TextColumn, TextInputColumn};
 use halogen::testing::prelude::*;
 use halogen::widgets::{CalendarView, CalendarWidget, Context, Widget, Widgets};
 use halogen::{Dashboard, Panel, PanelId, PanelPage};
@@ -11,7 +12,7 @@ use halogen_react::React;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::staff;
 
@@ -81,6 +82,28 @@ impl halogen::ResourceHooks for AgendaMeetupResource {
     }
 }
 
+/// An online night keeps its title and ends when its stream does.
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "nights")]
+impl halogen::ResourceHooks for NightResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title)
+                .required()
+                .default("Online night")
+                .disabled_when(field(Meetup::online).is_true()),
+            Toggle::new(Meetup::online),
+            DateTimePicker::new(Meetup::starts_at).required(),
+            DateTimePicker::new(Meetup::ends_at).hidden_when(field(Meetup::online).is_true()),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table
+            .columns((TextInputColumn::new(Meetup::title),))
+            .calendar(Calendar::new(Meetup::starts_at).end(Meetup::ends_at))
+    }
+}
+
 #[derive(Widget)]
 struct MeetupAgenda;
 
@@ -124,7 +147,8 @@ fn with_agendas() -> Application {
                     .path("agendas")
                     .renderer::<React>()
                     .dashboard::<Agenda>()
-                    .resource::<AgendaMeetupResource>(),
+                    .resource::<AgendaMeetupResource>()
+                    .resource::<NightResource>(),
             );
         })
         .create()
@@ -146,5 +170,49 @@ async fn a_calendar_widget_reads_the_day_that_the_page_asks_for(app: Application
         .await
         .has_count("widget:meetup-agenda.records.data", 1)
         .equals("widget:meetup-agenda.records.data.0.title", "Rust Hanoi");
+    Ok(())
+}
+
+#[laravel::test(app = with_agendas)]
+async fn a_cell_or_a_move_refuses_a_field_that_the_form_leaves_out(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let at = |time: &str| format!("2027-03-{time}:00Z").parse::<Timestamp>();
+    let meetup = create!(Meetup::factory() {
+        title: "Rust Hanoi",
+        online: true,
+        starts_at: at("04T11:00")?,
+        ends_at: Some(at("04T13:00")?),
+    })
+    .await?;
+    let write = async |column: &str, sent: Value| {
+        app.patch(format!("/agendas/nights/{}/columns/{column}", meetup.id))
+            .header("if-match", "*")
+            .acting_as(&moderator)
+            .json(sent)
+            .await
+    };
+
+    write("title", json!({ "value": "Rust Saigon" }))
+        .await
+        .assert_forbidden();
+    write("ends_at", json!({ "value": "2027-03-04T14:00:00Z" }))
+        .await
+        .assert_forbidden();
+    write(
+        "starts_at",
+        json!({ "value": "2027-03-04T10:00:00Z", "end": "2027-03-04T12:00:00Z" }),
+    )
+    .await
+    .assert_forbidden();
+    let kept = Meetup::find_or_fail(meetup.id).await?;
+    assert_eq!(
+        (kept.title.as_str(), kept.starts_at, kept.ends_at),
+        ("Rust Hanoi", at("04T11:00")?, Some(at("04T13:00")?))
+    );
+
+    write("starts_at", json!({ "value": "2027-03-04T10:00:00Z" }))
+        .await
+        .assert_redirect();
+    assert_eq!(Meetup::find_or_fail(meetup.id).await?.starts_at, at("04T10:00")?);
     Ok(())
 }

@@ -140,22 +140,35 @@ A field's `pattern` comes from the setters that declare one, such as `alpha_dash
 
 Both `200` answers carry a weak `ETag` and `Vary: Accept-Encoding`, and a matching `If-None-Match` gets a `304`. The route needs no session, since the login page loads the module too. The document links it as its first `modulepreload`, with the request's nonce. A renderer waits for it before it draws the page.
 
-## End an idle login
+## End a login
 
-A panel with an `idleTimeout` logs a member out after that many seconds without an activity. The server alone keeps the time, in the session.
+A panel with an `idleTimeout` logs a member out after that many seconds without an activity. A panel may also limit how long a login lasts, whatever the member does, and `loginSecondsLeft` counts to its end. The server alone keeps both times, in the session.
 
 | Request | What it does |
 |---|---|
 | A visit, a search that the user starts on the page, a write, `POST {path}/idle` | Counts as an activity |
 | A poll, a deferred or prefetched prop, a request for JSON that only reads, `GET {path}/idle` | Doesn't |
 | `POST {path}/idle` | `204` |
-| `GET {path}/idle` | `IdleStatus`, the seconds that are left |
+| `GET {path}/idle` | `IdleStatus`, the seconds that are left until each limit |
 
 - Every panel of the application counts the activity, and each checks its own limit, before it answers any request.
-- The count starts with the login. A login that only a "Remember me" cookie made has none, so a panel with a limit refuses it. Its login page has no "Remember me".
-- Past the limit, a request that doesn't count gets a `401` with the `reason` `idle` and leaves the session as it is. Any other ends the login in this browser. A write gets the same `401`. A visit leads to the login page, which has the `idleTimeout` that ended the login and keeps no way back to the page.
-- The renderer sends `POST {path}/idle` at once, or a minute after the last one, so a login may end up to a minute after its limit.
+- Both counts start with the login. A login that only a "Remember me" cookie made has none, so a panel with a limit refuses it. Its login page has no "Remember me".
+- Past either limit, a request that doesn't count gets a `401` with the `reason` `idle` and leaves the session as it is. Any other ends the login in this browser. A write gets the same `401`. A visit leads to the login page, which has the `idleTimeout` that ended the login, or `hasExpired`, and keeps no way back to the page.
+- The renderer sends `POST {path}/idle` at once, or a minute after the last one, so a login may end up to a minute after the `idleTimeout`. Nothing moves the other limit.
 - An impersonation ends with the login of the user who started it.
+
+## Answer the tab that asked
+
+A write answers with a redirect, and the page that it leads to carries the answer: the `Flash` or the errors. The session holds it in between, and every tab of the browser shares that session. So a renderer names its tab in `X-Halogen-Tab` with each visit, and the browser sends the header again with the redirect.
+
+| Request | The answer to a write of tab `a` |
+|---|---|
+| A visit of tab `a` | On its page, once |
+| A visit or a write of another tab, or a page that loads whole and names no tab | Waits for tab `a` a minute at most, and ends with the session |
+| The page that loads whole after an `X-Inertia-Location`, as it can't name its tab | On that page |
+| A request that only reads the session | Stays as it is |
+
+Without the header, the next page that saves the session takes the answer. The name is any text that two tabs don't share, and a reload of the document keeps it.
 
 ## Encode a table query
 
@@ -312,7 +325,7 @@ The backend writes the address that a cell or an entry carries as its peek, and 
 
 `FileDetails` in `records.schema.json` says what a renderer may do with a stored file. The value of a `FileEntry` is a list of them. The value of an openable image is one, in place of its URL. An openable file field has them in `fileDetails`, by field and path.
 
-A column or an entry whose images come with names, such as a record's media, has a list of `NamedImage`s. A renderer reads the name as the image's text alternative, unless the images are `decorative`, and draws a file's icon for one without a `url`.
+A column or an entry whose images come with names, such as a record's media, has a list of `NamedImage`s. A renderer reads the name as the image's text alternative, unless the images are `decorative`, and draws a file's icon for one without a `url`. An entry that doesn't stack its images draws a `caption` under its image. A column draws none.
 
 - **A backend decides `viewer` from the file's first bytes.** Don't trust the name, the extension or the type that a disk reports, since the uploader chooses them. `conformance/vectors/file-types.json` holds the types that open and those that never do, such as HTML, SVG and XML.
 - **`url` answers with that type** and `X-Content-Type-Options: nosniff`, inline. A file without a `viewer` has no `url`.

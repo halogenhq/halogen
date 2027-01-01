@@ -67,6 +67,7 @@ impl<M> std::fmt::Debug for MarkdownEditor<M> {
 impl<M> MarkdownEditor<M> {
     /// A Markdown editor that writes `column`, labelled from the column's name unless `label` sets
     /// another, whose attachments are images of up to 12 MB on the `public` disk, at its root.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

@@ -526,7 +526,7 @@ func claimDownload(r *web.Request) (pendingDownload, error) {
 // download runs the action that pending waits to run.
 func (pg *resourcePages) download(r *web.Request, action *bind.Action, pending pendingDownload, on func(run actionRun) actionRun) (runAnswer, error) {
 	run, err := pg.prepare(r, on(actionRun{
-		action: action, values: pending.Input, version: pending.Version, versions: pending.Versions, session: upload.SessionOf(r), batch: str.ULID(), confirmed: true,
+		action: action, values: pending.Input, version: pending.Version, versions: pending.Versions, session: upload.SessionOf(r), batch: str.ULID(), confirmed: true, isLink: true,
 	}))
 	if err != nil {
 		return runAnswer{}, err
@@ -539,7 +539,7 @@ func (pg *resourcePages) download(r *web.Request, action *bind.Action, pending p
 func (p *panel) answerFile(r *web.Request, result *bind.Result) *web.Response {
 	switch {
 	case result != nil && result.Download != nil:
-		return result.Download
+		return web.StreamDownload(result.Download.Name, result.Download.Write)
 	case result == nil || result.Notification == nil && result.Partial == nil:
 		return web.Fail(errors.New("a download action answered without a file: return action.Download, or a toast that says why"))
 	}
@@ -848,13 +848,16 @@ func (p *panel) respondSending(r *web.Request, result *bind.Result, send func(ct
 		return web.Back()
 	}
 	if result.Download != nil {
-		return web.Fail(errors.New("the action answered with a download: set Downloads in its definition"))
+		return web.Fail(errUndeclaredDownload)
 	}
 	if result.DataErr != nil {
 		return web.Fail(fmt.Errorf("the action's data doesn't encode: %w", result.DataErr))
 	}
 	if result.Leads != bind.LeadsVisit && !safeurl.IsSafe(result.Redirect) {
 		return web.Fail(fmt.Errorf("an action can't lead to %q: only to a relative URL, or one whose scheme is http, https, mailto or tel", result.Redirect))
+	}
+	if err := flashRevealed(r, result); err != nil {
+		return web.Fail(err)
 	}
 	if toast := p.toastOf(r, result); toast != nil {
 		if err := toast.Send(r); err != nil {
@@ -1051,8 +1054,8 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	// A download counts as its link runs it.
-	if !action.Downloads {
+	// A run that waits for its link counts as the link runs it.
+	if !pg.waitsForLink(action) {
 		if err := pg.throttleRun(r, action, ""); err != nil {
 			return web.Fail(err)
 		}
@@ -1068,7 +1071,7 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if isQueued(action) {
 		return pg.queue(r, run, queuedBulk, keys)
 	}
-	if action.Downloads {
+	if pg.waitsForLink(action) {
 		return pg.linkToFile(r, run, keys)
 	}
 	ctx, tell := gather(pg.collectUndo(r, action))
@@ -1078,7 +1081,20 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if ran.result != nil && ran.result.Download != nil {
+		if err := pg.flashFile(r, ran.result, pg.resource.originAt(r, pg.panel)); err != nil {
+			return web.Fail(err)
+		}
+		// A file shows no toast, unless it lacks some of the records.
+		if slices.ContainsFunc(ran.outcomes, isLeft) {
+			ran.result = nil
+		}
+	}
 	if ran.result != nil {
+		// Revealed values show no toast either, unless they lack some of the records.
+		if ran.result.Revealed != nil && ran.result.Notification == nil && slices.ContainsFunc(ran.outcomes, isLeft) {
+			return pg.panel.respondSending(r, ran.result, func(context.Context) error { return pg.bulkToast(r, action, ran.outcomes) })
+		}
 		return pg.panel.respond(r, ran.result)
 	}
 	if err := pg.bulkToast(r, action, ran.outcomes); err != nil {
@@ -1490,6 +1506,8 @@ type formActionRun struct {
 	Action string         `json:"action"`
 	Key    string         `json:"key"`
 	State  map[string]any `json:"state"`
+	// What the action's modal collected.
+	Input map[string]any `json:"input"`
 }
 
 func (pg *resourcePages) formAction(r *web.Request) *web.Response {
@@ -1541,11 +1559,7 @@ func (pg *resourcePages) formAction(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
 		return web.Fail(err)
 	}
-	state, err := stateOf(run.State)
-	if err != nil {
-		return web.Fail(err)
-	}
-	result, err := pg.panel.runFormAction(r, action, reach, state)
+	result, err := pg.panel.runFormAction(r, action, reach, run)
 	if err == nil {
 		err = pg.formActionRan(r, name, record)
 	}
@@ -1576,21 +1590,33 @@ func (pg *resourcePages) formActionRan(r *web.Request, name string, record any) 
 	return dispatchWrite(pg.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(r)})
 }
 
-func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, run formActionRun) (schema.FormActionResult, error) {
 	if err := p.accounts.CheckAction(r, action.Schema.Action, nil, false); err != nil {
+		return schema.FormActionResult{}, err
+	}
+	sent, err := stateOf(run.Input)
+	if err != nil {
+		return schema.FormActionResult{}, err
+	}
+	input, err := modalInput(r, actionRun{action: action.Modal, values: sent})
+	if err != nil {
+		return schema.FormActionResult{}, err
+	}
+	state, err := stateOf(run.State)
+	if err != nil {
 		return schema.FormActionResult{}, err
 	}
 	held, err := reach.state(r, state)
 	if err != nil {
 		return schema.FormActionResult{}, err
 	}
-	patch, result, err := action.Handle(r, held)
+	patch, result, err := action.Handle(r, held, input)
 	if err != nil {
 		return schema.FormActionResult{}, err
 	}
 	answer := schema.FormActionResult{FormStatePatch: reach.patch(patch)}
-	if result != nil && (result.Download != nil || result.Leads != bind.LeadsVisit) {
-		return answer, errors.New("this action can only visit a page: a full page load, a new tab or a download needs a page's action")
+	if result != nil && (result.Download != nil || result.Revealed != nil || result.Leads != bind.LeadsVisit) {
+		return answer, errors.New("this action can only visit a page: a full page load, a new tab, a download or values to reveal need a page's action")
 	}
 	if result != nil && result.DataErr != nil {
 		return answer, fmt.Errorf("the action's data doesn't encode: %w", result.DataErr)

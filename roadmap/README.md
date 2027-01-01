@@ -56,7 +56,9 @@ A release's round compares Rust, Go, PHP and the contract with the last release,
 
 0.11.0 is the port to Laravel Rust 1.0 and Laravel Go 1.0 ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.12). Laravel PHP stays at 13.
 
-Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.com/community/laravel-rust-and-laravel-go-10-will-be-tagged-on-january-7th-20827). Seven of the Rust plugins wait for Spatie's crates.
+Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.com/community/laravel-rust-and-laravel-go-10-will-be-tagged-on-january-7th-20827). Eight of the Rust plugins wait for Spatie's crates.
+
+The first tasks of [P84](phases/p84-plan-of-2027-01.md) go in too. The port doesn't wait for them, and P84's next ones are 0.12.0.
 
 ### 6. Halogen 1.0
 
@@ -64,7 +66,8 @@ Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.
 
 - [P21](phases/p21-launch.md)'s audits, on Laravel 1.0.
 - `1.0.0-rc.1`, held for four weeks with no breaking change.
-- One application by somebody else in each language.
+- One application by somebody else in each language. On 2027-04-01 the maintainer reviews this: a language without one is then named as one that may still change, and 1.0 ships.
+- [P84](phases/p84-plan-of-2027-01.md)'s tasks. 1.0 promises every part of Halogen ([D60](decisions.md#d60-what-10-promises)).
 - The round's comparison with the last release, which refuses a breaking change from `1.0.0-rc.1` on.
 - Support terms that one maintainer can keep.
 - P18 T18.6: the wire contract frozen.
@@ -82,7 +85,7 @@ Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.
 
 ### Bugs and features
 
-[The Backlog](backlog.md) has both in order. Bugs come first. A feature is chosen for a workflow that people have, with evidence from a user, another panel's tracker or an everyday task.
+[P84](phases/p84-plan-of-2027-01.md) has those that are planned, and [the Backlog](backlog.md) the rest, in order. Bugs come first. A feature is chosen for a workflow that people have, with evidence from a user, another panel's tracker or an everyday task.
 
 ## Releases
 

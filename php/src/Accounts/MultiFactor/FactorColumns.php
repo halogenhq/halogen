@@ -25,7 +25,7 @@ final class FactorColumns
 
     public const string EMAIL = 'has_email_authentication';
 
-    public const string PASSKEYS = 'passkeys';
+    public const string PASSKEYS = 'halogen_passkeys';
 
     private const array ALL = [self::SECRET, self::STEP, self::RECOVERY, self::EMAIL, self::PASSKEYS];
 

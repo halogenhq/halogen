@@ -1,0 +1,135 @@
+{
+    "description": "How many characters the content of a rich editor has, which the editor's length limits count. They are the Unicode code points of its text. A mention and a merge tag count as the editor shows them. The caption of an image counts as any text. The markup, an image and its alternative text, a custom block and the end of a line count none. `html` and `document` hold the same content where a case has both.",
+    "cases": [
+        {
+            "name": "the text of every paragraph, without the line ends between them",
+            "html": "<p>Hello</p><p>world</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "Hello" }] },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "world" }] }
+                ]
+            },
+            "length": 10
+        },
+        {
+            "name": "marks, links, headings and lists",
+            "html": "<h2>A <strong>bold</strong> plan</h2><ul><li><p><a href=\"https://example.com/a-long-address\">One</a></p></li></ul>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "heading",
+                        "attrs": { "level": 2 },
+                        "content": [
+                            { "type": "text", "text": "A " },
+                            { "type": "text", "marks": [{ "type": "bold" }], "text": "bold" },
+                            { "type": "text", "text": " plan" }
+                        ]
+                    },
+                    {
+                        "type": "bulletList",
+                        "content": [
+                            {
+                                "type": "listItem",
+                                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "One" }] }]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "length": 14
+        },
+        {
+            "name": "characters that HTML escapes",
+            "html": "<p>Fish &amp; chips&nbsp;&lt;3 &gt; \"rice\"</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "paragraph",
+                        "content": [{ "type": "text", "text": "Fish & chips <3 > \"rice\"" }]
+                    }
+                ]
+            },
+            "length": 24
+        },
+        {
+            "name": "an escape that the text itself holds",
+            "html": "<p>&amp;lt;</p>",
+            "length": 4
+        },
+        {
+            "name": "characters of several bytes, and an emoji",
+            "html": "<p>Tiếng Việt 🦀</p>",
+            "length": 12
+        },
+        {
+            "name": "a line break and an image",
+            "html": "<p>a<br>b</p><img src=\"/photo.png\" alt=\"Two > one\"><hr>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "paragraph",
+                        "content": [
+                            { "type": "text", "text": "a" },
+                            { "type": "hardBreak" },
+                            { "type": "text", "text": "b" }
+                        ]
+                    },
+                    { "type": "image", "attrs": { "src": "/photo.png", "alt": "Two > one" } },
+                    { "type": "horizontalRule" }
+                ]
+            },
+            "length": 2
+        },
+        {
+            "name": "the caption of an image",
+            "html": "<figure><img src=\"/photo.png\" alt=\"Rows of chairs\"><figcaption>Photo: <strong>Ann</strong></figcaption></figure><p>End</p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "figure",
+                        "content": [
+                            { "type": "image", "attrs": { "src": "/photo.png", "alt": "Rows of chairs" } },
+                            {
+                                "type": "figcaption",
+                                "content": [
+                                    { "type": "text", "text": "Photo: " },
+                                    { "type": "text", "marks": [{ "type": "bold" }], "text": "Ann" }
+                                ]
+                            }
+                        ]
+                    },
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "End" }] }
+                ]
+            },
+            "length": 13
+        },
+        {
+            "name": "a mention and a merge tag",
+            "html": "<p>Hi <span data-type=\"mergeTag\" data-id=\"first_name\">{{ first_name }}</span>, ask <span data-type=\"mention\" data-id=\"1\" data-label=\"Ann\" data-mention-suggestion-char=\"@\">@Ann</span></p>",
+            "document": {
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "paragraph",
+                        "content": [
+                            { "type": "text", "text": "Hi " },
+                            { "type": "mergeTag", "attrs": { "id": "first_name" } },
+                            { "type": "text", "text": ", ask " },
+                            {
+                                "type": "mention",
+                                "attrs": { "id": "1", "label": "Ann", "mentionSuggestionChar": "@" }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "length": 29
+        }
+    ]
+}

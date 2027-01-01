@@ -40,7 +40,7 @@ function panelOfPatrons(string $model): PanelDefinition
     $panels = app(Panels::class);
     $panels->add(Panel::make('site')->renderer(PlainRenderer::class)->accessFor('open')->definition());
     $panel = Panel::make('patrons')->guard('patrons')->renderer(PlainRenderer::class)->accessFor('open')
-        ->savedViews()->dashboardLayouts()->databaseNotifications()->discussions()->assistant(Assistant::make())->screens()->definition();
+        ->savedViews()->dashboardLayouts()->databaseNotifications()->discussions()->discussionMutes()->assistant(Assistant::make())->screens()->definition();
     $panels->add($panel);
 
     return $panel;
@@ -51,7 +51,7 @@ function migrateAgain(): void
     foreach (['halogen_conversation_messages', ...array_column(UserTable::cases(), 'value')] as $table) {
         Schema::dropIfExists($table);
     }
-    foreach (['saved_views', 'dashboard_layouts', 'conversations', 'discussion_messages'] as $name) {
+    foreach (['saved_views', 'dashboard_layouts', 'conversations', 'discussion_messages', 'discussion_mutes'] as $name) {
         foreach (File::glob(dirname(__DIR__)."/database/migrations/*_{$name}_table*.php") as $path) {
             $migration = require $path;
             assert($migration instanceof Migration && method_exists($migration, 'up'));

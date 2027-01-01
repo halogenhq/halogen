@@ -4,8 +4,7 @@ use laravel::time::ToSpan;
 use crate::http::handlers::posts;
 use crate::models::Post;
 
-/// Opens the post as the website will show it, through a signed link that works for a day, which the
-/// writer may send to whoever they interviewed to check their quotes.
+/// Opens the post as the website will show it, through a signed link that works for a day.
 pub fn preview_post() -> UrlAction<Post> {
     UrlAction::new("Preview")
         .label("Preview")

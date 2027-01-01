@@ -163,6 +163,106 @@ pub mod assets {
     //#endregion resources/file-library/assets
 }
 
+pub mod upload_pictures {
+    use super::models::Asset;
+    use super::policies::AssetPolicy;
+
+    //#region resources/file-library/upload-pictures
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    use halogen::action::ResourceAction;
+    use halogen::form::{FileUpload, Hidden};
+    use halogen::{Action, ActionDefinition, ActionResult, Input};
+    use laravel::auth::Access;
+    use laravel::db::Json;
+    use laravel::model::create;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::User;
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct UploadPicturesInput {
+        pub pictures: Json<Vec<String>>,
+        /// The name that each file had on the user's computer, by its path.
+        #[serde(default)]
+        pub names: Json<BTreeMap<String, String>>,
+    }
+
+    /// Adds a record to the library for each picture.
+    #[derive(Action)]
+    pub struct UploadPictures;
+
+    impl ResourceAction<AssetResource> for UploadPictures {
+        type Input = UploadPicturesInput;
+
+        fn definition(
+            definition: ActionDefinition<(), UploadPicturesInput>,
+        ) -> ActionDefinition<(), UploadPicturesInput> {
+            definition.schema((
+                FileUpload::new(UploadPicturesInput::pictures)
+                    .image()
+                    .disk("public")
+                    .directory("library")
+                    .required()
+                    .max_files(20)
+                    .store_file_names_in(UploadPicturesInput::names),
+                Hidden::new(UploadPicturesInput::names),
+            ))
+        }
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            Ok(AssetPolicy::create(user).into())
+        }
+
+        async fn handle(
+            _user: &User,
+            input: UploadPicturesInput,
+        ) -> laravel::Result<ActionResult> {
+            let count = input.pictures.0.len();
+            for file in input.pictures.0 {
+                let name = input.names.0.get(&file).unwrap_or(&file);
+                let title = Path::new(name).file_stem().unwrap_or_default();
+                let title = title.to_string_lossy().into_owned();
+                create!(Asset { title, file }).await?;
+            }
+            Ok(ActionResult::success(format!("Added {count} pictures.")))
+        }
+    }
+    //#endregion resources/file-library/upload-pictures
+
+    use halogen::action::Actions;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    #[halogen::resource(
+        model = Asset,
+        policy = AssetPolicy,
+        record_title_attribute = Asset::title
+    )]
+    impl halogen::ResourceHooks for AssetResource {
+        fn form(form: Form<Asset>) -> Form<Asset> {
+            form.components((
+                TextInput::new(Asset::title).required(),
+                FileUpload::new(Asset::file).disk("public").required(),
+            ))
+        }
+
+        fn table(table: Table<Asset>) -> Table<Asset> {
+            table.columns([TextColumn::new(Asset::title)])
+        }
+
+        //#region resources/file-library/upload-pictures-header
+        fn index_header_actions(
+            actions: Actions<AssetResource>,
+            _configuration: &(),
+        ) -> Actions<AssetResource> {
+            actions.add_resource_action::<UploadPictures>()
+        }
+        //#endregion resources/file-library/upload-pictures-header
+    }
+}
+
 pub mod folders {
     use super::models::Folder;
     use super::policies::FolderPolicy;

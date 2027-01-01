@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::props::OptionLabels;
 use crate::{
     ActionItem, Alignment, CardRole, Color, ColumnGroup, ColumnLayout, Component, ContainerSize, EmptyStateComponent,
     Filter, FiltersFormComponent, FiltersLayout, FormLocales, Icon, Infolist, RecordClick, Responsive,
@@ -80,8 +81,8 @@ pub struct Table {
     /// The page size of a request that asks for none, or for one that isn't offered.
     #[serde(default)]
     pub default_pagination_page_option: u64,
-    /// The most records that a bulk action runs on. The list offers to select every matching
-    /// record only when they are no more.
+    /// The most records that a bulk action runs on during the request. The list offers to select every
+    /// matching record only when one of its bulk actions runs on that many.
     #[serde(default)]
     pub max_selectable_records: u64,
     /// Whether the list leaves out the offer to select every matching record.
@@ -247,6 +248,9 @@ pub struct Importer {
     /// sends their values as `options`, a JSON object as text, since its body holds the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Vec<Component>>,
+    /// The labels of the choices that the options' selects start with by their defaults.
+    #[serde(default, skip_serializing_if = "OptionLabels::is_empty")]
+    pub option_labels: OptionLabels,
 }
 
 /// An export of a list's records, whose dialog chooses its columns and its kind of file.
@@ -266,6 +270,9 @@ pub struct Exporter {
     /// whose values the request sends as `options`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Vec<Component>>,
+    /// The labels of the choices that the options' selects start with by their defaults.
+    #[serde(default, skip_serializing_if = "OptionLabels::is_empty")]
+    pub option_labels: OptionLabels,
 }
 
 /// A column that an export may write, which the dialog offers as a checkbox.

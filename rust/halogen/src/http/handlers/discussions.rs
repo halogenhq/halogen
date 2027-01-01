@@ -10,7 +10,9 @@ use serde_json::Value;
 use crate::accounts::impersonation;
 use crate::assistant::conversation::Assisted;
 use crate::discussions::context::{self, Context, DiscussionKey};
-use crate::discussions::{DiscussionReason, NewMessage, StoredMessage, answers, markdown, mentions, notifications};
+use crate::discussions::{
+    DiscussionReason, NewMessage, StoredMessage, answers, markdown, mentions, mutes, notifications,
+};
 use crate::form::Wording;
 use crate::page::Page;
 use crate::panel::AnyPanel;
@@ -150,12 +152,32 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     delete(&panel, &user, &context, &id).await
 }
 
+pub(crate) async fn mute<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
+) -> laravel::Result<Response> {
+    let context = record(&panel, &user, &slug, &key).await?;
+    set_muted(&panel, &user, &context, &id, true).await
+}
+
+pub(crate) async fn unmute<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
+) -> laravel::Result<Response> {
+    let context = record(&panel, &user, &slug, &key).await?;
+    set_muted(&panel, &user, &context, &id, false).await
+}
+
 pub(crate) fn page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
     route.get(&format!("{path}/discussion"), page_index::<P, I>);
     route.post(&format!("{path}/discussion"), page_store::<P, I>);
     route.get(&format!("{path}/discussion/mentions"), page_mentions::<P, I>);
     route.patch(&format!("{path}/discussion/{{message}}"), page_update::<P, I>);
     route.delete(&format!("{path}/discussion/{{message}}"), page_destroy::<P, I>);
+    route.post(&format!("{path}/discussion/{{message}}/mute"), page_mute::<P, I>);
+    route.delete(&format!("{path}/discussion/{{message}}/mute"), page_unmute::<P, I>);
 }
 
 pub(crate) async fn page_index<P: Page, I: PanelId>(
@@ -204,6 +226,24 @@ pub(crate) async fn page_destroy<P: Page, I: PanelId>(
     delete(&panel, &user, &context, &id).await
 }
 
+pub(crate) async fn page_mute<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
+    Authenticated(user): Authenticated<P::User>,
+    Params(Segments(id)): Params<Segments<String>>,
+) -> laravel::Result<Response> {
+    let context = page::<P>(&panel, &user).await?;
+    set_muted(&panel, &user, &context, &id, true).await
+}
+
+pub(crate) async fn page_unmute<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
+    Authenticated(user): Authenticated<P::User>,
+    Params(Segments(id)): Params<Segments<String>>,
+) -> laravel::Result<Response> {
+    let context = page::<P>(&panel, &user).await?;
+    set_muted(&panel, &user, &context, &id, false).await
+}
+
 async fn record<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, key: &str) -> laravel::Result<Context> {
     let resource = &panel.resource_at(user, slug).await?;
     context::record(panel, user, resource, DiscussionKey::Route(key))
@@ -244,10 +284,23 @@ async fn thread<U: PanelUser>(
     });
     let unread = store.unread(reference, user, query.seen.as_deref()).await?;
     let reader = mentions::key_of(user)?;
+    let mutes = mutes::store(panel);
+    let muted = match mutes {
+        Some(mutes) => {
+            let threads: Vec<String> = page
+                .iter()
+                .filter(|stored| stored.parent.is_none())
+                .map(|stored| stored.id.clone())
+                .collect();
+            mutes.muted(user, place.key(), &threads).await?
+        }
+        None => Vec::new(),
+    };
     let mut messages = Vec::with_capacity(page.len());
     for stored in page.into_iter().rev() {
         if stored.is_seen_by(&reader)? {
-            messages.push(message(panel, &reader, context, stored)?);
+            let is_muted = (mutes.is_some() && stored.parent.is_none()).then(|| muted.contains(&stored.id));
+            messages.push(message(panel, &reader, context, stored, is_muted)?);
         }
     }
     let assistant = match (assisted, &context.reads) {
@@ -331,6 +384,7 @@ async fn post<U: PanelUser>(
             let key = mentions::key_of(&participant)?;
             if key != author
                 && !notified.contains(&key)
+                && !mutes::is_muted(panel, &participant, Some(thread)).await?
                 && crate::discussions::notifications::may_read(panel, &participant, context).await?
             {
                 replied.push(participant);
@@ -342,7 +396,7 @@ async fn post<U: PanelUser>(
     if let Some(answer) = answer {
         answers::dispatch(panel, context, &author, answer).await?;
     }
-    let posted = posted(panel, context, &id, &author, &input.mentions, &notified).await?;
+    let posted = posted(panel, user, context, &id, &input.mentions, &notified).await?;
     Ok((StatusCode::CREATED, [(header::CACHE_CONTROL, "no-store")], Json(posted)).into_response())
 }
 
@@ -374,7 +428,7 @@ async fn ask_again<U: PanelUser>(
     let answer = answers::ask_again(panel, user, context, id, asker.clone()).await?;
     crate::discussions::announce(panel, context.channel.as_deref(), &answer).await;
     answers::dispatch(panel, context, &asker, answer.clone()).await?;
-    let posted = posted(panel, context, &answer, &asker, &[], &[]).await?;
+    let posted = posted(panel, user, context, &answer, &[], &[]).await?;
     Ok((StatusCode::CREATED, [(header::CACHE_CONTROL, "no-store")], Json(posted)).into_response())
 }
 
@@ -408,7 +462,7 @@ async fn edit<U: PanelUser>(
     let name = mentions::shown(panel, user)?.name;
     notifications::notify(panel, name, context, added, DiscussionReason::Mention, &input.body).await?;
     crate::discussions::announce(panel, context.channel.as_deref(), id).await;
-    let posted = posted(panel, context, id, &author, &input.mentions, &notified).await?;
+    let posted = posted(panel, user, context, id, &input.mentions, &notified).await?;
     json(posted)
 }
 
@@ -461,9 +515,9 @@ async fn writable<U: PanelUser>(
 
 async fn posted<U: PanelUser>(
     panel: &AnyPanel<U>,
+    user: &U,
     context: &Context,
     id: &str,
-    author: &Value,
     mentioned: &[Value],
     notified: &[Value],
 ) -> laravel::Result<schema::DiscussionPosted> {
@@ -472,10 +526,39 @@ async fn posted<U: PanelUser>(
         .find(context.as_ref(panel.rows_place().key()), id)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
+    let author = mentions::key_of(user)?;
+    let is_muted = match stored.parent {
+        None if mutes::store(panel).is_some() => Some(mutes::is_muted(panel, user, Some(id)).await?),
+        _ => None,
+    };
     Ok(schema::DiscussionPosted {
-        message: message(panel, author, context, stored)?,
-        unnotified: mentions::unnotified(mentioned, notified, author),
+        message: message(panel, &author, context, stored, is_muted)?,
+        unnotified: mentions::unnotified(mentioned, notified, &author),
     })
+}
+
+// A reply to a deleted message still notifies, so its thread can be muted too.
+async fn set_muted<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    context: &Context,
+    id: &str,
+    is_muted: bool,
+) -> laravel::Result<Response> {
+    let mutes = mutes::store(panel).ok_or_else(|| laravel::abort(404))?;
+    let place = panel.rows_place();
+    discussions(panel)?
+        .store
+        .find(context.as_ref(place.key()), id)
+        .await?
+        .filter(|stored| stored.parent.is_none())
+        .ok_or_else(|| laravel::abort(404))?;
+    if is_muted {
+        mutes.mute(user, place.key(), Some(id)).await?;
+    } else {
+        mutes.unmute(user, place.key(), Some(id)).await?;
+    }
+    Ok((StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-store")]).into_response())
 }
 
 fn message<U: PanelUser>(
@@ -483,6 +566,7 @@ fn message<U: PanelUser>(
     reader: &Value,
     context: &Context,
     stored: StoredMessage<U>,
+    is_muted: Option<bool>,
 ) -> laravel::Result<schema::DiscussionMessage> {
     let is_own = stored.is_by(reader)?;
     let deleted = stored.deleted_at.is_some();
@@ -499,6 +583,7 @@ fn message<U: PanelUser>(
         id: stored.id,
         parent_id: stored.parent,
         author,
+        is_muted,
         is_own,
         body_html: if deleted || stored.answer.is_some() {
             String::new()

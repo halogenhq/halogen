@@ -19,13 +19,13 @@ use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, Res
 use crate::form::input::{check_current_passwords, check_relationships, stop_precognition_after_step};
 use crate::form::options::{form_option_labels, grant_select_modals, related_models, related_resources, selects};
 use crate::form::{
-    FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads,
-    html_entry_problem, save_buttons_problem, store_files,
+    FieldAccess, FieldStates, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, adds_choices,
+    html_entry_problem, save_buttons_problem, store_files, takes_uploads,
 };
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
 use crate::panel::{self, AnyPanel};
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, starting_values};
 use crate::schema::{self, props::OptionLabels};
 use crate::{PanelUser, PolicyAbility};
 
@@ -200,15 +200,40 @@ pub(crate) fn assert_no_option_forms(name: &str, form: Option<&FormSpec>) {
     }
 }
 
-/// What one user may see and do in the modal of an action: its fields, the entries of a record action's
-/// content, and the modals of its footer actions, in their order.
+/// What one user may see and do in the modal of an action: its fields, the labels of the choices that they start with,
+/// the entries of a record action's content, and the modals of its footer actions, in their order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub(super) struct ModalAccess {
+pub struct ModalAccess {
     pub(super) form: FieldAccess,
+    #[serde(skip_serializing_if = "OptionLabels::is_empty")]
+    pub(super) option_labels: OptionLabels,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) content: Option<InfolistAccess>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) footers: Vec<Self>,
+}
+
+impl ModalAccess {
+    pub(crate) async fn of<U: Send + Sync + 'static>(form: Option<&FormSpec>, user: &U) -> laravel::Result<Self> {
+        let access = modal_access(form, user).await?;
+        let start = form
+            .map(|form| starting_values(form.fields(), Operation::Create, &access))
+            .unwrap_or_default();
+        Ok(Self {
+            option_labels: option_labels(form, user, &start).await?,
+            form: access,
+            ..Self::default()
+        })
+    }
+
+    /// The components of `form`, the modal's, and the labels of the choices that they start with.
+    pub(crate) fn shown(&self, form: Option<&FormSpec>) -> (Option<Vec<schema::Component>>, OptionLabels) {
+        (modal_with(form, &self.form), self.option_labels.clone())
+    }
+
+    pub(super) fn apply(&self, schema: &mut schema::Action, form: Option<&FormSpec>) {
+        (schema.schema, schema.option_labels) = self.shown(form);
+    }
 }
 
 /// What one user may do in the modals of the actions that a place shows, in their order, as
@@ -225,7 +250,7 @@ impl ActionsAccess {
     }
 }
 
-pub(crate) async fn modal_access<U: Send + Sync + 'static>(
+pub(super) async fn modal_access<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
 ) -> laravel::Result<FieldAccess> {
@@ -239,7 +264,7 @@ pub(crate) async fn modal_access<U: Send + Sync + 'static>(
     }
 }
 
-pub(crate) fn modal_with(form: Option<&FormSpec>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+pub(super) fn modal_with(form: Option<&FormSpec>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
     form.map(|form| form.to_schema_for(access).components)
 }
 
@@ -259,6 +284,16 @@ pub(super) async fn input_json_schema<U: Send + Sync + 'static>(
     match form {
         Some(form) => Ok(form.json_schema(Operation::Create, &form.access(user).await?)),
         None => Ok(own()),
+    }
+}
+
+pub(super) async fn requires_file<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
+    user: &U,
+) -> laravel::Result<bool> {
+    match form.filter(|form| takes_uploads(form)) {
+        Some(form) => Ok(form.requires_file(&form.field_access(user).await?)),
+        None => Ok(false),
     }
 }
 
@@ -386,7 +421,7 @@ pub(super) async fn option_labels<U: Send + Sync + 'static>(
     user: &U,
     values: &Map<String, Value>,
 ) -> laravel::Result<OptionLabels> {
-    let Some(form) = form else {
+    let Some(form) = form.filter(|form| !values.is_empty() || adds_choices(form.fields())) else {
         return Ok(OptionLabels::default());
     };
     let panel = relating_panel::<U>(form).await?;
@@ -399,7 +434,7 @@ async fn store_modal_files(
     values: &mut Map<String, Value>,
     uploads: Option<&UploadTarget>,
 ) -> laravel::Result<StoredFiles> {
-    let Some(form) = form.filter(|form| has_uploads(form)) else {
+    let Some(form) = form.filter(|form| takes_uploads(form)) else {
         return Ok(StoredFiles::default());
     };
     let target = uploads.ok_or_else(|| {
@@ -421,7 +456,7 @@ pub(super) async fn validated_with_files<U: Send + Sync + 'static>(
 
 #[track_caller]
 pub(crate) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str) {
-    if form.is_some_and(has_uploads) {
+    if form.is_some_and(takes_uploads) {
         panic!("the action `{name}` can't upload files: {place} take no uploads, only a resource's and a page's do");
     }
 }

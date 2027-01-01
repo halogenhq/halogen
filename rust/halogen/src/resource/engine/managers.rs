@@ -14,7 +14,7 @@ use crate::action::run::RunInput;
 use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
 use crate::form::save_buttons_problem;
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields};
+use crate::form::{FormInput, FormSpec, Operation, item_form_fields, takes_uploads};
 use crate::model_type::ModelType;
 use crate::panel::AbilityList;
 use crate::relation_manager::HeaderActions;
@@ -53,10 +53,9 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
     fn has_visibility(&self) -> bool;
 
-    /// The names of the [queued](crate::ActionDefinition::queued) actions of the manager's rows and
-    /// toolbar, whose runs tell their user how they went in a database notification, which the
-    /// panel's boot asks for.
-    fn queued_actions(&self) -> Vec<String>;
+    /// The actions of the manager's rows and toolbar. The panel's boot asks for the database
+    /// notifications of those that run on the queue and for the files disk of those that make a file.
+    fn declared_actions(&self) -> Vec<crate::schema::Action>;
 
     /// The form that creates and edits the manager's records, whose selects' option forms the panel's
     /// boot checks. None by default.
@@ -372,7 +371,7 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
             ));
         }
     }
-    if has_uploads(form) {
+    if takes_uploads(form) {
         problems.push(format!(
             "{manager}'s `join_row_form` has a file field, which a relation manager's modal doesn't upload"
         ));
@@ -390,21 +389,9 @@ fn copy_problem<U: Send + Sync + 'static>(manager: &str, record_actions: &Action
     })
 }
 
-/// What keeps `manager`'s rows and toolbar from offering a file, whose link is a route of the related resource's own.
-fn download_problems<'a>(manager: &str, names: impl Iterator<Item = &'a str>) -> Vec<String> {
-    names
-        .map(|name| {
-            format!(
-                "{manager}'s action `{name}` downloads a file, which a relation manager's can't: show it on the related \
-                 resource's own pages"
-            )
-        })
-        .collect()
-}
-
 /// What keeps `manager`'s actions from linking and unlinking records: `#[halogen::relation_manager]`
 /// compiles the writes of `compiled`, the actions that the manager's own functions name, and an
-/// action that another function adds to their lists shows without its write. A manager copies no record and downloads no file either.
+/// action that another function adds to their lists shows without its write. A manager copies no record either.
 pub fn link_problems<M: ModelResource>(
     manager: &str,
     header_actions: &HeaderActions<M>,
@@ -437,10 +424,6 @@ pub fn link_problems<M: ModelResource>(
         )
     })
     .chain(copy_problem(manager, record_actions))
-    .chain(download_problems(
-        manager,
-        record_actions.download_names().chain(toolbar_actions.download_names()),
-    ))
     .collect()
 }
 

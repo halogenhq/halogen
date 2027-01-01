@@ -1,11 +1,11 @@
 //! The actions in the posts' page headers and table toolbar: Publish, Change author and Open original
-//! on the edit and View pages, Add comment on the View page, and on the list "Sync partner feed" and
+//! on the edit and View pages, Share preview and Add comment on the View page, and on the list "Sync partner feed" and
 //! the import in the header, with the export beside the bulk actions.
 
 use crate::support::{forge, staff};
-use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, SyncPartnerFeed};
+use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, SharePreview, SyncPartnerFeed};
 use app::admin::resources::PostResource;
-use app::models::{Post, Role, Stage};
+use app::models::{ActivityEntry, DatabaseNotification, Post, Role, Stage};
 use halogen::action::{ActionName, DeleteAction};
 use halogen::testing::prelude::*;
 use laravel::http::client;
@@ -79,6 +79,39 @@ async fn the_view_header_offers_the_post_actions_and_add_comment(app: Applicatio
         .assert_header_action_visible::<ChangeAuthor>()
         .equals("actionStates.open-original.url", "https://blog.example.org/ownership")
         .equals("actionStates.add-comment.url", add_comment);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_shared_preview_is_on_the_page_that_the_run_leads_to_and_kept_nowhere(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let draft = create!(Post::factory() { user: &editor, stage: Stage::Draft })
+        .recycle(&forge)
+        .await?;
+    let kept = DatabaseNotification::query().count().await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<PostResource, SharePreview>(draft.id, ())
+        .acting_as_past_challenge(&editor)
+        .from(&format!("/admin/forge/posts/{}", draft.id))
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/View")
+        .flash("revealedValues.title", "Preview link")
+        .flash("revealedValues.values.0.label", "Link");
+
+    let entries = ActivityEntry::query()
+        .filter(ActivityEntry::event.eq("share-preview"))
+        .get()
+        .await?;
+    assert_eq!(entries.len(), 1);
+    assert!(entries[0].changes.is_empty(), "the log tells of the run alone");
+    assert_eq!(DatabaseNotification::query().count().await?, kept);
     Ok(())
 }
 

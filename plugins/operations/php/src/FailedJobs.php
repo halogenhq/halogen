@@ -85,6 +85,12 @@ final class FailedJobs extends RecordStore implements ChecksExistence, DeletesRe
         return $this->failer instanceof CountableFailedJobProvider ? $this->failer->count() : count($this->failer->all());
     }
 
+    /** Whether a job goes by the UUID that its events have. The older provider numbers them. */
+    public function isKeyedByUuid(): bool
+    {
+        return ! $this->failer instanceof DatabaseFailedJobProvider;
+    }
+
     private function job(object $found): FailedJob
     {
         $job = (array) $found;

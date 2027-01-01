@@ -18,7 +18,6 @@ use halogen::testing::prelude::*;
 use halogen::{Action, Notification, Status};
 use laravel::broadcast;
 use laravel::db::Json;
-use laravel::foundation::Providers;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};
 use laravel::model::{MorphType, create};
@@ -398,7 +397,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     let empty = create!(Issue::factory() { number: 1 }).recycle(&forge).await?;
     let ready = create!(Issue::factory() {
         number: 2,
-        subject: "Rust 1.92 lands",
+        subject: "{{ first_name }}, Rust 1.92 lands",
         intro: greeting("first_name", "First name"),
         sections: Json(vec![heading("This week"), story("Rust 1.92")]),
     })
@@ -436,11 +435,11 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .await
         .assert_halogen()
         .assert_notified(Status::Success, &format!("Test sent to {}", editor.email));
-    // The note greets the editor, as it will greet each reader.
+    // The subject and the note greet the editor, as they will greet each reader.
     let first_name = editor.name.split_whitespace().next().expect("a name");
     mail.assert_sent_where::<Message>(|sent| {
         sent.has_to(&editor.email)
-            && sent.subject() == "[Test] Rust 1.92 lands"
+            && sent.subject() == format!("[Test] {first_name}, Rust 1.92 lands")
             && sent.html().is_some_and(|html| {
                 html.contains(&format!("<p>Hi {first_name}, the release is here.</p>"))
                     && html.contains("<h2>This week</h2>")
@@ -887,7 +886,7 @@ impl halogen::ResourceHooks for ContestedIssueResource {
 fn with_contested_issues() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<ContestedIssueResource>());
             providers.add(app::write::panel());
         })

@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Enums\Stage;
 use App\Enums\Visibility;
+use App\Events\PostPublished;
+use App\Events\PostWithdrawn;
 use Halogen\Redirects\HasLink;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +29,42 @@ final class Post extends Model implements HasLink
                 $post->submitted_at = now();
             }
         });
+        // The syndication partners hear as a post comes out and as it's taken back, whether by the form, an action or a colleague's page.
+        self::created(function (Post $post): void {
+            if (self::isOut($post->published, $post->visibility)) {
+                PostPublished::dispatch($post);
+            }
+        });
+        self::updated(function (Post $post): void {
+            $wasOut = self::isOut((bool) $post->getOriginal('published'), $post->getOriginal('visibility'));
+            $isOut = self::isOut($post->published, $post->visibility);
+            match (true) {
+                $isOut && ! $wasOut => PostPublished::dispatch($post),
+                $wasOut && ! $isOut => PostWithdrawn::dispatch($post),
+                default => null,
+            };
+        });
+    }
+
+    /** Partners hear of what every reader may see. A post made without a visibility has the column's default, public. */
+    private static function isOut(?bool $published, ?Visibility $visibility): bool
+    {
+        return $published === true && ($visibility ?? Visibility::Public) === Visibility::Public;
+    }
+
+    /**
+     * The post as the partners hear of it.
+     *
+     * @return array<string, mixed>
+     */
+    public function summary(): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'url' => route('posts.show', ['publication' => $this->publication()->sole(), 'slug' => $this->slug]),
+            'published_at' => $this->published_at?->toIso8601ZuluString(),
+        ];
     }
 
     /** Whether the website shows the post to anyone: from its publication time through its last day. */
@@ -39,21 +77,14 @@ final class Post extends Model implements HasLink
     }
 
     /** The website serves a post under the slug of its title. */
-    public function linkEnding(string $slug): string
+    public function linkColumn(): string
     {
-        return Publication::query()->whereKey($this->publication_id)->sole(['slug'])->slug."/{$slug}";
+        return 'slug';
     }
 
-    public static function linkEndings(): array
+    public function link(string $value): string
     {
-        $links = [];
-        foreach (Publication::query()->get(['id', 'slug']) as $publication) {
-            foreach (self::query()->whereBelongsTo($publication)->get(['slug']) as $post) {
-                $links[] = "{$publication->slug}/{$post->slug}";
-            }
-        }
-
-        return $links;
+        return '/read/'.Publication::query()->whereKey($this->publication_id)->sole(['slug'])->slug."/{$value}";
     }
 
     /** @return BelongsTo<Publication, $this> */

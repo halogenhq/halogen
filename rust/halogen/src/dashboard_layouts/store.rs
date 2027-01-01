@@ -37,6 +37,13 @@ pub trait DashboardLayoutStore<U>: Send + Sync + 'static {
     /// Drops the user's layout of the dashboard.
     fn delete(user: &U, panel: &str, dashboard: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their layouts. It returns how many
+    /// rows it deleted, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
     where
@@ -105,6 +112,8 @@ pub(crate) trait UserDashboardLayouts<U>: Send + Sync {
 
     fn delete<'a>(&self, user: &'a U, panel: &'a str, dashboard: &'a str) -> BoxFuture<'a, ()>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
@@ -127,6 +136,10 @@ impl<S: DashboardLayoutStore<U> + laravel::model::Model, U: Sync + 'static> User
 
     fn delete<'a>(&self, user: &'a U, panel: &'a str, dashboard: &'a str) -> BoxFuture<'a, ()> {
         Box::pin(S::delete(user, panel, dashboard))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {

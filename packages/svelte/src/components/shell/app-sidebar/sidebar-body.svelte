@@ -35,7 +35,7 @@
                         {:else if panel.brandLogo && !shell.collapsed}
                             <BrandLogo {panel} class="max-w-full object-contain object-left rtl:object-right" />
                         {:else}
-                            <BrandMonogram {panel} />
+                            <BrandMonogram {panel} class="bg-sidebar-accent-foreground text-sidebar-accent" />
                             <span class="truncate font-semibold">{panel.brandName}</span>
                         {/if}
                     </PanelLink>

@@ -87,7 +87,7 @@ final class NavigationProblems
             } elseif ($cluster !== null) {
                 $this->problems[] = "navigationItems(): {$target} shows in the cluster {$cluster}. Name the cluster's item.";
             } elseif (! isset($this->members[$target]) && ! in_array($target, $this->clusters(), true)) {
-                $this->problems[] = "navigationItems(): the panel has no {$target}.";
+                $this->problems[] = "navigationItems(): the panel has no {$target}. Add it to the panel, or remove the item.";
             }
         }
     }
@@ -119,11 +119,11 @@ final class NavigationProblems
     {
         $member = $this->members[$parent] ?? null;
         $problem = match (true) {
-            $class === $parent => 'is under itself.',
-            $member === null => "is under {$parent}'s, which the panel hasn't.",
-            $member->cluster() !== null => "is under {$parent}'s, which shows in the cluster {$member->cluster()}.",
-            $this->groupOf($parent) !== $group => "is under {$parent}'s, which is in another group.",
-            ($this->own[$parent]->parent ?? $member->navigationParentItem()) !== null => "is under {$parent}'s, which is under another itself.",
+            $class === $parent => 'is under itself. Choose another parent, or none.',
+            $member === null => "is under {$parent}'s, which the panel hasn't. Add it to the panel, or choose another parent.",
+            $member->cluster() !== null => "is under {$parent}'s, which shows in the cluster {$member->cluster()}. Choose a parent of the sidebar.",
+            $this->groupOf($parent) !== $group => "is under {$parent}'s, which is in another group. Give both one group.",
+            ($this->own[$parent]->parent ?? $member->navigationParentItem()) !== null => "is under {$parent}'s, which is under another itself. Choose a parent at the top level.",
             default => null,
         };
         if ($problem !== null) {
@@ -169,7 +169,7 @@ final class NavigationProblems
             return null;
         }
 
-        return "{$at} asks for the ability [{$ability}], which no gate".($model === null ? '' : " and no policy of {$model}").' has.';
+        return "{$at} asks for the ability [{$ability}], which ".($model === null ? 'no gate has. Define it with `Gate::define()`.' : "no policy of {$model} and no gate has. Add it to the policy.");
     }
 
     private function groupOf(string $class): ?string

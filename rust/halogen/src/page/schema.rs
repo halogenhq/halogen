@@ -334,7 +334,7 @@ impl<P: Page> Registered<P> {
             problems.extend(table.problems(&format!("{name}'s table")));
         }
         if let Err(error) = self.form.check(&[]) {
-            problems.push(format!("{name}'s form: {error}"));
+            problems.push(self.form.problem(&format!("{name}'s form"), &error));
         }
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
@@ -556,8 +556,8 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         &self.actions
     }
 
-    fn queued_actions(&self) -> Vec<String> {
-        crate::action::queued::queued_actions(&[self.actions.to_schema()])
+    fn declared_actions(&self) -> Vec<crate::schema::Action> {
+        crate::action::queued::declared_actions(&[self.actions.to_schema()])
     }
 
     fn run_header_action<'a>(

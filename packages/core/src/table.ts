@@ -101,7 +101,7 @@ export {
     isBlankList,
     withoutTools,
 } from './blank-list';
-export { focusList, passChipFocus, takeBackFocus } from './list-focus';
+export { focusCellBeside, focusList, passChipFocus, takeBackFocus } from './list-focus';
 export {
     type RecordNesting,
     type RecordTree,
@@ -117,7 +117,7 @@ export { searchPlaceholder, searchDebounce } from './table-search';
 export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { createAllSummaries } from './all-summaries';
 export { bulkActionUrl, bulkSelection } from './bulk-actions';
-export { bulkExport, bulkRun, offeredBulkActions, selectionWords } from './bulk-run';
+export { bulkActionState, bulkExport, bulkRun, offeredBulkActions, selectionWords } from './bulk-run';
 export { type CellLayout, CELL, HEAD_SURFACE, PINNED_CELL, SELECT_CELL, cellStyles } from './cell-styles';
 export {
     type HeldSelection,

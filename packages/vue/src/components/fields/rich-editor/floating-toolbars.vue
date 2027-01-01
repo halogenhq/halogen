@@ -9,6 +9,7 @@ import { SharedTips } from '@/components/patterns/tip';
 import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import AltTextTool from './alt-text-tool.vue';
+import CaptionTool from './caption-tool.vue';
 import ToolbarTool from './toolbar-tool.vue';
 
 // The innermost one shows where two nodes nest, such as a paragraph in a table. They render into `container`, outside
@@ -40,7 +41,10 @@ const nodes = computed(() => Object.keys(toolbars));
                 class="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md"
             >
                 <ToolbarTool v-for="tool in toolbars[node]" :key="tool" :tool="tool" />
-                <AltTextTool v-if="node === 'image'" />
+                <template v-if="node === 'image'">
+                    <AltTextTool />
+                    <CaptionTool />
+                </template>
             </Toolbar>
         </SharedTips>
     </BubbleMenu>

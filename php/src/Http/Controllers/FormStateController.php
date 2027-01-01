@@ -11,6 +11,7 @@ use Halogen\Action\FormAction;
 use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ActionRan;
+use Halogen\Http\ActionForm;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionThrottle;
 use Halogen\Http\LiveForm;
@@ -62,7 +63,7 @@ final readonly class FormStateController
         return $this->live->answer($request, $this->resource, $this->form->fields($this->resource, $record), $this->operation($record));
     }
 
-    public function run(Request $request, ActionSchema $schema, ResourceActions $actions, ActionThrottle $throttle, PanelDefinition $panel, ActivityRecorder $log, #[RouteParameter('action')] string $action): JsonResponse
+    public function run(Request $request, ActionSchema $schema, ActionForm $modal, ResourceActions $actions, ActionThrottle $throttle, PanelDefinition $panel, ActivityRecorder $log, #[RouteParameter('action')] string $action): JsonResponse
     {
         $record = $this->saved($request);
         $operation = $this->operation($record);
@@ -74,8 +75,9 @@ final readonly class FormStateController
         $this->confirmation->checkAction($request, $bound);
         $throttle->attempt($this->resource, $bound, $record);
 
+        $input = $modal->input($this->resource, $bound, $request->array('input'));
         $state = $this->live->state($request, $this->resource, $seen, $operation);
-        $result = $handler->handle($state, new Columns($handler->model()));
+        $result = $handler->handle($state, new Columns($handler->model()), $input);
         $redirect = self::redirect($bound, $result);
         $record === null ? $log->ran($this->resource, $bound->name) : $log->write($this->resource, $bound->name, $record, $record);
         Dispatch::event($record === null
@@ -117,7 +119,7 @@ final readonly class FormStateController
 
     private static function redirect(BoundAction $action, ?ActionResult $result): ?string
     {
-        if ($result?->download !== null || $result?->isExternal || $result?->opensInNewTab) {
+        if ($result?->download !== null || $result?->revealed !== null || $result?->isExternal || $result?->opensInNewTab) {
             throw new LogicException("[{$action->name}] runs in a form, whose page can only visit another: answer with redirect().");
         }
         $url = $result?->redirect;

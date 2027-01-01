@@ -7,6 +7,7 @@ use laravel::container::Registrar;
 use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
 use laravel::queue::BatchId;
 use serde::Serialize;
+use serde_json::Value;
 
 use super::NotifiableKey;
 use crate::action::QueuedRun;
@@ -70,6 +71,13 @@ pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
 
     /// Deletes all the user's notifications.
     fn clear(user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their notifications. It returns how
+    /// many rows it deleted, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
 
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
@@ -153,6 +161,8 @@ pub(crate) trait UserNotifications<U>: Send + Sync {
 
     fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 
     fn queue_run<'a>(&self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId>;
@@ -193,6 +203,10 @@ impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static>
 
     fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()> {
         Box::pin(S::clear(user))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {

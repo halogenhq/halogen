@@ -71,6 +71,8 @@ fn node(node: &Value, colors: &[TextColor], html: &mut String) {
         Some("lead") => Some(("div".into(), vec![("class".to_owned(), "lead".to_owned())])),
         Some("details") => Some(("details".into(), Vec::new())),
         Some("detailsSummary") => Some(("summary".into(), Vec::new())),
+        Some("figure") => Some(("figure".into(), Vec::new())),
+        Some("figcaption") => Some(("figcaption".into(), Vec::new())),
         Some("detailsContent") => Some(("div".into(), vec![data_type("detailsContent")])),
         Some("table") => {
             html.push_str("<table><tbody>");

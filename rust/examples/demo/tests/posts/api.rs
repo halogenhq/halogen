@@ -12,7 +12,6 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -173,7 +172,7 @@ impl JsonSchema for Byline {
 fn with_bylines() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<BylineResource>());
             providers.add(app::write::panel());
         })

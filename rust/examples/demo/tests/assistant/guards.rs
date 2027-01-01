@@ -1,12 +1,11 @@
 use app::models::{Comment, CommentStatus, Issue, Post, Role, User, Venue};
 use halogen::ai::Tool;
 use halogen::assistant::Assistant;
-use halogen::events::{AuthorizationDenied, Origin};
+use halogen::events::{AiToolCalled, AiToolOutcome, AuthorizationDenied, Origin};
 use halogen::schema::MessageStatus;
 use halogen::testing::prelude::*;
 use halogen::testing::{Reply, assert_security_event};
 use laravel::event;
-use laravel::foundation::Providers;
 use laravel::http::{Method, client};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -369,6 +368,13 @@ async fn a_refused_call_is_logged_with_the_assistant_as_its_origin(app: Applicat
                 conversation: conversation.clone(),
             }
     });
+    assert_security_event::<AiToolCalled>(&events, |called| {
+        called.origin
+            == Origin::Assistant {
+                conversation: conversation.clone(),
+            }
+            && (called.tool.as_str(), called.outcome) == ("delete-record", AiToolOutcome::Refused)
+    });
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
     Ok(())
 }
@@ -468,7 +474,7 @@ fn without_a_provider() -> Application {
     app::testing::configure()
         .with_env("AI_PROVIDER", "")
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().assistant(Assistant::new()));
             providers.add(app::write::panel());
         })

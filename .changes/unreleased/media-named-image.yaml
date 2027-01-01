@@ -1,0 +1,3 @@
+kind: Changed
+body: In Go, `NamedImage` of an image that a plugin's column or entry shows receives the context, and may answer in the reader's language.
+time: 2027-01-01T22:03:00+07:00

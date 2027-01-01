@@ -6,6 +6,7 @@ namespace Halogen\Tests;
 
 use Halogen\HalogenServiceProvider;
 use Halogen\Tests\Fixtures\Depot\DepotPanelProvider;
+use Halogen\Tests\Fixtures\Depot\IssueOrders;
 use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
@@ -20,6 +21,7 @@ abstract class DepotTestCase extends PanelTestCase
         parent::setUp();
         Storage::fake('local');
         [OrderResource::$maxRows, OrderResource::$maxBytes, OrderResource::$fails, OrderResource::$hidesPacker, OrderResource::$formats, OrderResource::$table] = [50_000, 1_000_000, null, false, null, null];
+        IssueOrders::$recordActions = [];
     }
 
     protected function defineEnvironment($app): void

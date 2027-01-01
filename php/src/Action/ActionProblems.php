@@ -12,6 +12,7 @@ use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Form\OptionSettings;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\Http\ActionDownloads;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\PanelActionsPage;
@@ -95,13 +96,13 @@ final readonly class ActionProblems
         $save = ['mod+s' => 'saves the form'];
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['indexHeaderActions()'] ?? []);
         foreach (isset($bound['table() recordActions']) ? array_diff($resource->resolveTable()->emptyStateActions, $handlers) : [] as $class) {
-            $this->check->problems[] = DeclarationCheck::at($resource)."::table() emptyStateActions(): {$class} isn't among the list's header actions.";
+            $this->check->problems[] = DeclarationCheck::at($resource)."::table() emptyStateActions(): {$class} isn't among the list's header actions. Add it to indexHeaderActions() too.";
         }
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['table() recordActions'] ?? []);
         foreach (isset($bound['table() recordActions']) ? $resource->resolveTable()->columns : [] as $column) {
             $class = $column instanceof TextColumn ? $column->clickAction() : null;
             if ($class !== null && ! in_array($class, $handlers, true)) {
-                $this->check->problems[] = DeclarationCheck::at($resource)."::table(): [{$column->name()}] runs {$class}, which isn't among recordActions().";
+                $this->check->problems[] = DeclarationCheck::at($resource)."::table(): [{$column->name()}] runs {$class}, which isn't among recordActions(). Add it there too.";
             }
         }
         $this->keys(DeclarationCheck::at($resource).": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);
@@ -126,14 +127,13 @@ final readonly class ActionProblems
         $this->check->colors($at, $action->definition);
         if ($action->definition instanceof BuiltinAction) {
             $this->builtin($resource, $at, $action->definition);
-        } elseif ($resource instanceof ManagedResource && $action->own()?->isDownload) {
-            $this->check->problems[] = "{$at} downloads a file, which an action of a relation manager can't. Place it on the related resource's own pages.";
         }
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
         $own = $action->own();
         if ($own?->isDownload && $resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
             $this->check->problems[] = "{$at} downloads a file, which an action of a menu can't.";
         }
+        $this->check->keepsActionFiles = $this->check->keepsActionFiles || $own?->isDownload && ! ActionDownloads::isLink($resource, $action);
         if ($own !== null && $own->isQueued) {
             $this->check->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
             if ($resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
@@ -151,7 +151,7 @@ final readonly class ActionProblems
                     default => "{$at} runs on a {$handler->model()}, but the resource's model is {$resource->model()}.",
                 };
             }
-            $problem = $handler instanceof FormAction ? null : HandleMethod::problem($handler, $action->own()?->input);
+            $problem = HandleMethod::problem($handler, $action->own()?->input);
             if ($problem !== null) {
                 $this->check->problems[] = "{$at} {$problem}";
             }
@@ -175,7 +175,9 @@ final readonly class ActionProblems
             if (array_any(OptionSettings::of($field), fn (OptionSettings $settings): bool => $settings->opensTable) && ! $resource instanceof PageResource) {
                 $this->check->problems[] = "{$at}: [{$field->name()}] opens a table of its options, which only a field of a resource's form or of a relation manager's does. Drop tableSelect().";
             }
+            $this->check->isOfAction = true;
             $this->check->fields->input($resource, "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]", $action->own()->input ?? NoInput::class, $action->fields, $field);
+            $this->check->isOfAction = false;
         }
         foreach ($action->footers as $footer) {
             $this->action($resource, "{$at}: [{$footer->name}]", $footer, $footer->kind === ActionKind::Record);

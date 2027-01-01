@@ -1,0 +1,81 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor pastes the running order of a meetup into the modal of a form action, whose input goes beside the form's state. Each line gives the agenda a slot at the end, for the save to write. A line without a time adds nothing, and neither do more lines than the agenda has room for. Both answer their error by the modal's field, as a blank input does. A moderator, who doesn't set the programme, is refused.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-actions/paste-agenda",
+                "json": {
+                    "action": "update",
+                    "key": "7",
+                    "state": {
+                        "title": "Year-end editors' social",
+                        "agenda_items": [{ "id": 22, "title": "Welcome", "starts_at": "18:00:00", "minutes": 15 }]
+                    },
+                    "input": { "lines": "18:30 Readings by the staff\n\n  20:15  Awards\n" }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "items": { "agenda_items": [0, null, null] },
+                    "state": {
+                        "agenda_items.1.title": "Readings by the staff",
+                        "agenda_items.1.starts_at": "18:30:00",
+                        "agenda_items.2.title": "Awards",
+                        "agenda_items.2.starts_at": "20:15:00"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-actions/paste-agenda",
+                "json": {
+                    "action": "create",
+                    "state": { "agenda_items": [] },
+                    "input": { "lines": "18:30 Doors open\nThen the awards" }
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "lines": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-actions/paste-agenda",
+                "json": {
+                    "action": "create",
+                    "state": { "agenda_items": [] },
+                    "input": {
+                        "lines": "9:00 1\n9:05 2\n9:10 3\n9:15 4\n9:20 5\n9:25 6\n9:30 7\n9:35 8\n9:40 9\n9:45 10\n9:50 11\n9:55 12\n10:00 13"
+                    }
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "lines": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-actions/paste-agenda",
+                "json": { "action": "create", "state": { "agenda_items": [] }, "input": { "lines": "" } }
+            },
+            "response": { "status": 422, "json": { "errors": { "lines": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-actions/paste-agenda",
+                "persona": "moderator",
+                "json": {
+                    "action": "create",
+                    "state": { "agenda_items": [] },
+                    "input": { "lines": "18:30 Doors open" }
+                }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

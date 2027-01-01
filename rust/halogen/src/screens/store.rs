@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::time::Timestamp;
+use serde_json::Value;
 
 use crate::resource::BoxFuture;
 use crate::schema::Screen;
@@ -48,6 +49,13 @@ pub trait ScreenStore<U>: Send + Sync + 'static {
 
     /// Deletes one of the user's screens of the place.
     fn delete(user: &U, place: &str, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their screens. It returns how many
+    /// rows it deleted, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
 
     /// Whether the database has the screens' table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
@@ -165,6 +173,8 @@ pub struct ScreenChanges {
 pub(crate) trait AnyScreens<U>: Send + Sync {
     fn has_table(&self) -> BoxFuture<'static, bool>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn screens<'a>(&'a self, user: &'a U, place: &'a str) -> BoxFuture<'a, Vec<StoredScreen<U>>>;
 
     fn pinned<'a>(&'a self, user: &'a U, place: &'a str) -> BoxFuture<'a, Vec<PinnedScreen>>;
@@ -181,6 +191,10 @@ pub(crate) trait AnyScreens<U>: Send + Sync {
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 
 impl<S: ScreenStore<U> + laravel::model::Model, U: Send + Sync + 'static> AnyScreens<U> for Store<S, U> {
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
+    }
+
     fn has_table(&self) -> BoxFuture<'static, bool> {
         Box::pin(S::has_table())
     }

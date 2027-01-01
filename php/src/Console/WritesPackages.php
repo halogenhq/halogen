@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
-use Halogen\HalogenServiceProvider;
-use Halogen\Testing\InteractsWithPanels;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
-use Inertia\ServiceProvider as InertiaServiceProvider;
 
 /**
- * Writes the repository of a plugin, a theme or an icon set under `packages/`, with its PHP package in `php/`.
+ * Writes the repository of a plugin under `packages/`, with its PHP package in `php/`.
  *
  * @internal
  */
@@ -59,12 +54,8 @@ trait WritesPackages
         return new DrawnPanel($panel->id, $panel->renderer, $panel->rendererClass);
     }
 
-    /**
-     * @param  'icon set'|'plugin'|'theme'  $kind
-     * @param  string  $adds  How a panel adds the package, such as `plugins([Redirects::make()])`.
-     * @return array<string, string>
-     */
-    private function packageValues(PackageName $name, string $kind, string $title, string $adds, DrawnPanel $panel, string $repository): array
+    /** @return array<string, string> */
+    private function packageValues(PackageName $name, DrawnPanel $panel, string $repository): array
     {
         $halogen = HalogenRequirement::installed();
 
@@ -76,10 +67,7 @@ trait WritesPackages
             'class' => $name->class,
             'id' => $name->id,
             'kebab' => $name->kebab,
-            'kind' => $kind,
-            'keyword' => $kind === 'icon set' ? 'icons' : $kind,
-            'title' => $title,
-            'adds' => $adds,
+            'title' => Str::headline($name->class),
             'repository' => $repository,
             'language' => 'php',
             'renderer_id' => $panel->renderer->id,
@@ -101,14 +89,11 @@ trait WritesPackages
             'repository_url' => $repository,
             // `composer audit` warns applications, which Packagist's bullet says.
             'advisory_check' => '',
-            'extra' => '',
-            'renderers' => '',
-            'mode' => $kind === 'plugin' ? '' : "\n      mode: ".Str::kebab($kind),
         ];
     }
 
     /**
-     * The files that each kind of package has, by their stubs.
+     * The files that every plugin's repository has, by their stubs.
      *
      * @return array<string, string>
      */
@@ -123,27 +108,20 @@ trait WritesPackages
             'CONTRIBUTING.md' => 'plugin/contributing.md',
             'SECURITY.md' => 'plugin/security.md',
             'LICENSE' => 'plugin/license',
+            'stylelint.config.mjs' => 'plugin/stylelint.config.mjs',
             '.github/dependabot.yml' => 'plugin/dependabot.yml',
             '.github/workflows/compatibility.yml' => 'plugin/compatibility.yml',
             '.github/workflows/php.yml' => 'package/ci.yml',
             '.github/workflows/release.yml' => 'plugin/release.yml',
+            '.github/workflows/ui.yml' => 'plugin/ui.yml',
             '.github/workflows/zizmor.yml' => 'plugin/zizmor.yml',
             'php/README.md' => 'package/readme.md',
             'php/phpstan.neon.dist' => 'package/phpstan.neon.dist',
             'php/phpunit.xml.dist' => 'package/phpunit.xml.dist',
             'php/tests/AdminPanelProvider.php' => 'package/panel-provider',
             'php/tests/TestCase.php' => 'package/test-case',
+            'ui/.gitignore' => 'plugin/gitignore',
         ];
-    }
-
-    /**
-     * The files of a frontend in `ui/`, by their stubs.
-     *
-     * @return array<string, string>
-     */
-    private function uiFiles(): array
-    {
-        return ['stylelint.config.mjs' => 'plugin/stylelint.config.mjs', 'ui/.gitignore' => 'plugin/gitignore'];
     }
 
     /**
@@ -165,22 +143,6 @@ trait WritesPackages
     }
 
     /**
-     * @param  list<string>  $own  The package's service providers.
-     * @return array<string, string>
-     */
-    private function testCaseValues(array $own): array
-    {
-        $aliases = [InertiaServiceProvider::class => 'InertiaServiceProvider'];
-        $imports = [InertiaServiceProvider::class.' as InertiaServiceProvider', HalogenServiceProvider::class, ...$own, InteractsWithPanels::class, RefreshDatabase::class, ServiceProvider::class, 'Orchestra\Testbench\TestCase as Testbench'];
-        $providers = [...array_map(fn (string $class): string => $aliases[$class] ?? class_basename($class), [InertiaServiceProvider::class, HalogenServiceProvider::class, ...$own]), 'AdminPanelProvider'];
-
-        return [
-            'imports' => implode("\n", array_map(fn (string $import): string => "use {$import};", $imports)),
-            'providers' => implode("\n", array_map(fn (string $provider): string => "            {$provider}::class,", $providers)),
-        ];
-    }
-
-    /**
      * @param  array<string, string>  $files  The stub of each path.
      * @param  array<string, string>  $values
      * @param  array<string, string>  $migrations  What the path's file says of them.
@@ -194,7 +156,7 @@ trait WritesPackages
         $this->components->info("Repository created at [packages/{$name->repository}].");
         $this->components->bulletList([
             "Use it in the application while you develop it with [composer config repositories.{$name->kebab} path packages/{$name->repository}] and [composer require {$name->package}:@dev].",
-            "Add it to the panel with [->{$values['adds']}].",
+            "Add it to the panel with [->plugins([{$name->class}::make()])].",
             "Publish it from [{$values['repository']}], where its workflows run, and submit that to Packagist once. A tag [vX.Y.Z] there releases every language's package.",
         ]);
     }

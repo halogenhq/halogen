@@ -48,7 +48,7 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 	for _, filter := range r.resolved.list.Schema.Filters {
 		if filter.Component == "TrashedFilter" {
 			if !r.hasSoftDeletes() {
-				problems = append(problems, errors.New("TrashedFilter needs SoftDeletes on its resource"))
+				problems = append(problems, errors.New("TrashedFilter needs SoftDeletes on its resource: add SoftDeletes, or remove the filter"))
 			}
 			r.trash.filter = filter.Name
 		}
@@ -63,7 +63,7 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 				}
 			case bind.BuiltinRestore, bind.BuiltinForceDelete:
 				if !r.hasSoftDeletes() {
-					problems = append(problems, errors.New(a.Schema.Name+" needs SoftDeletes on its resource"))
+					problems = append(problems, errors.New(a.Schema.Name+" needs SoftDeletes on its resource: add SoftDeletes, or remove the action"))
 				}
 			}
 		}

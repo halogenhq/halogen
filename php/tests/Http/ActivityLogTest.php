@@ -6,6 +6,7 @@ use Halogen\Action\ActionChange;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityProblems;
+use Halogen\Events\AccountDeleted;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
 use Halogen\Imports\CsvRows;
@@ -269,6 +270,13 @@ it('keeps no title that the model hides', function () {
     app(ActivityLog::class)->record('reviewed', StaffResource::class, $ada->makeHidden('name'), panel: 'ledger');
 
     expect(array_map(fn (ActivityLogEntry $entry): ?string => $entry->record_title, logged()))->toBe([$ada->name, null]);
+});
+
+it('names nobody in the entry of an account that is gone', function () {
+    Event::dispatch(new AccountDeleted('ledger', 7, '203.0.113.7'));
+
+    expect(logged()[0]->event)->toBe('account_deleted')->and(logged()[0]->user_id)->toBeNull()
+        ->and(array_column(logged()[0]->changes, 'new', 'field'))->toBe(['account' => '7', 'ip' => '203.0.113.7']);
 });
 
 it('lists the logins once the filter asks for them', function () {

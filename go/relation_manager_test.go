@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -85,6 +86,15 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
 	}
+}
+
+func TestAManagersRecordsMayHaveTheirResourceInACluster(t *testing.T) {
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
+
+	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(shelves(bookshelf), books().Cluster(halogen.NewCluster("Library"))))
 }
 
 func TestAPanelRefusesAManagerWithoutTheResourceOfItsRecords(t *testing.T) {
@@ -180,39 +190,6 @@ func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
 	}
 }
 
-// Only the resource's own rows run a download.
-type receipt struct{}
-
-func (receipt) Definition(d *action.Definition[book, struct{}]) *action.Definition[book, struct{}] {
-	return d.Downloads()
-}
-
-func (receipt) Authorize(context.Context, *user, *book) error { return nil }
-
-func (receipt) Handle(context.Context, *book, *user, struct{}) (*action.Result, error) {
-	return nil, nil
-}
-
-type receipts struct{ receipt }
-
-func (receipts) Handle(context.Context, []*book, *user, struct{}) (*action.Result, error) {
-	return nil, nil
-}
-
-func TestAPanelRefusesADownloadInAManager(t *testing.T) {
-	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
-		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
-		RecordActions(action.NewRecordAction(receipt{})).
-		ToolbarActions(action.NewBulkCollectionAction(receipts{}))
-
-	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
-	for _, name := range []string{"receipt", "receipts"} {
-		if want := "its " + name + " action downloads a file, which a relation manager's can't: run it from the related resource's own pages"; !strings.Contains(message, want) {
-			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
-		}
-	}
-}
-
 func TestAPanelRefusesAReorderableManager(t *testing.T) {
 	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table {
@@ -252,7 +229,7 @@ func (retitle) Definition(d *action.Definition[book, struct{}]) *action.Definiti
 
 func (retitle) Authorize(context.Context, *user, *book) error { return nil }
 
-func (retitle) Handle(context.Context, *form.State, *book, *user) (*action.Result, error) {
+func (retitle) Handle(context.Context, *form.State, *book, *user, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 
@@ -264,7 +241,7 @@ func (guess) Definition(d *action.Definition[photo, struct{}]) *action.Definitio
 
 func (guess) Authorize(context.Context, *user, *photo) error { return nil }
 
-func (guess) Handle(context.Context, *form.State, *photo, *user) (*action.Result, error) {
+func (guess) Handle(context.Context, *form.State, *photo, *user, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 
@@ -399,7 +376,7 @@ func TestAResourceRefusesAManagersModelLabelOnItsOwnTable(t *testing.T) {
 	}
 }
 
-// A room reaches its aisles' tomes through them, holds stickers and signs
+// A room reaches its aisles' tomes through them, holds stickers and pennants
 // by their type and key, and shares labels with other records through a
 // polymorphic join table.
 type room struct {
@@ -408,7 +385,7 @@ type room struct {
 	Aisles   []aisle   `json:"aisles,omitzero" model:"has_many"`
 	Tomes    []tome    `json:"tomes,omitzero" model:"has_many_through,through=aisles.tomes"`
 	Stickers []sticker `json:"stickers,omitzero" model:"morph_many,name=stuck"`
-	Signs    []sign    `json:"signs,omitzero" model:"morph_many,name=hung"`
+	Pennants []pennant `json:"pennants,omitzero" model:"morph_many,name=hung"`
 	Labels   []label   `json:"labels,omitzero" model:"morph_to_many,name=labelable"`
 }
 
@@ -432,8 +409,8 @@ type sticker struct {
 	Motto     string `json:"motto"`
 }
 
-// A sign comes down from where it hangs.
-type sign struct {
+// A pennant comes down from where it hangs.
+type pennant struct {
 	ID       int64   `json:"id"`
 	HungType *string `json:"hung_type"`
 	HungID   *int64  `json:"hung_id"`
@@ -466,7 +443,7 @@ func roomsKinds(roomManagers []halogen.RelationManagerItem, labelManagers ...hal
 		rooms(roomManagers...),
 		listed(func(t *tome) *string { return &t.Title }),
 		listed(func(s *sticker) *string { return &s.Motto }),
-		listed(func(s *sign) *string { return &s.Text }),
+		listed(func(p *pennant) *string { return &p.Text }),
 		listed(func(l *label) *string { return &l.Name }).RelationManagers(labelManagers...),
 	}
 }
@@ -474,10 +451,10 @@ func roomsKinds(roomManagers []halogen.RelationManagerItem, labelManagers ...hal
 func TestAPanelTakesAManagerOverEachKindOfRelation(t *testing.T) {
 	tomes := panels.NewRelationManager(func(r *room) *[]tome { return &r.Tomes }).
 		Table(func(t *tome) *table.Table { return table.New(table.NewTextColumn(&t.Title)) })
-	signs := panels.NewRelationManager(func(r *room) *[]sign { return &r.Signs }).
-		RecordTitleAttribute(func(s *sign) *string { return &s.Text }).
-		Form(func(s *sign) *form.Form { return form.New(form.NewTextInput(&s.Text).Required()) }).
-		Table(func(s *sign) *table.Table { return table.New(table.NewTextColumn(&s.Text)) }).
+	pennants := panels.NewRelationManager(func(r *room) *[]pennant { return &r.Pennants }).
+		RecordTitleAttribute(func(p *pennant) *string { return &p.Text }).
+		Form(func(p *pennant) *form.Form { return form.New(form.NewTextInput(&p.Text).Required()) }).
+		Table(func(p *pennant) *table.Table { return table.New(table.NewTextColumn(&p.Text)) }).
 		HeaderActions(action.NewCreateAction(), action.NewAssociateAction()).
 		RecordActions(action.NewEditAction(), action.NewDissociateAction()).
 		ToolbarActions(action.NewDissociateBulkAction())
@@ -495,7 +472,7 @@ func TestAPanelTakesAManagerOverEachKindOfRelation(t *testing.T) {
 		HeaderActions(action.NewAttachAction()).
 		RecordActions(action.NewDetachAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone).Resources(roomsKinds([]halogen.RelationManagerItem{tomes, signs, labels}, labelled)...))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(roomsKinds([]halogen.RelationManagerItem{tomes, pennants, labels}, labelled)...))
 	for _, resource := range []string{"rooms resource", "labels resource"} {
 		if strings.Contains(message, resource) {
 			t.Errorf("the %s fails:\n%s", resource, message)

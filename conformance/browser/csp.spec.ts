@@ -2,14 +2,25 @@
 // elements carry, no `'unsafe-eval'`, no `'unsafe-inline'` but on `style` attributes, and reports to the panel. The panel
 // runs with no violation through every kind of page: the login and password reset, the dashboard's charts, the lists
 // with their widgets, a post's View page and rich editor, a comment's Markdown preview, the meetups' calendar and
-// the venue's map, the Redirects plugin's list and page, its banner, a custom element of the plugin's module, the
+// the venue's map, the Redirects plugin's two lists, the Headline notice plugin's banner, a custom element of its module, the
 // Issue wizard, Settings, a 404 and a viewer's 403 inside the layout, the bell's drawer, an action's modal, the import
 // dialog, the collapsed sidebar's menus, a toast and dark mode.
 // A script that the page didn't nonce is refused and reported, and the script that a seeded article keeps never reaches
 // its View page. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { cards, expect, navigation, openDashboard, records, runRowAction, signIn, test, toast } from './support';
+import {
+    cards,
+    expect,
+    navigation,
+    openDashboard,
+    records,
+    runRowAction,
+    SANDBOXED_FRAME,
+    signIn,
+    test,
+    toast,
+} from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -96,11 +107,14 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         '/admin/forge/meetups',
         '/admin/forge/meetups?layout=calendar',
         '/admin/forge/website/redirects',
-        '/admin/forge/website/check-link',
+        '/admin/forge/website/missing-pages',
     ]) {
         await visit(page, path);
     }
-    // The Redirects plugin's banner on a post's edit page, which its module defines as a custom element and loads like
+    errors.allow(SANDBOXED_FRAME);
+    await visit(page, '/admin/forge/confirm-subscription/en/edit');
+    await expect(page.frameLocator('email-texts-preview iframe').locator('script')).toHaveCount(0);
+    // The Headline notice plugin's banner on a post's edit page, which its module defines as a custom element and loads like
     // any asset module.
     await visit(page, '/admin/forge/posts/1/edit');
     await expect(page.getByText('Renamed posts keep their old /read/ links.')).toBeVisible();

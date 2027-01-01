@@ -6,7 +6,6 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn, TextInputColumn};
 use halogen::testing::assert_resource_smoke;
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -78,7 +77,7 @@ impl halogen::ResourceHooks for AddressResource {
 fn with_fewer_pages() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<ProgrammeResource>()

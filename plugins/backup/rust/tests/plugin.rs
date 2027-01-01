@@ -89,6 +89,20 @@ fn create_for_runs() -> Application {
     )
 }
 
+// laravel-backup builds a manager for each run, and a test that holds a run up shares its own.
+fn create_for_runs_of_a_second() -> Application {
+    builder(
+        Panel::new(any_user::<Staffer>)
+            .renderer::<React>()
+            .database_notifications::<DatabaseNotification>()
+            .plugin_with(Backup::default().timeout(1.second())),
+    )
+    .with_services(|services| {
+        services.singleton(async |_| Ok(Mutex::new(BackupManager::from_framework()?)));
+    })
+    .create()
+}
+
 fn application<U: BackupUser>(panel: Panel<U>) -> Application {
     builder(panel).create()
 }
@@ -598,6 +612,32 @@ async fn a_backup_that_finds_another_running_makes_none(app: Application) -> lar
         .assert_succeeded();
     notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
         notification.title == "No backup was made: another one was running." && notification.status == Status::Warning
+    });
+    Ok(())
+}
+
+#[laravel::test(app = create_for_runs_of_a_second)]
+async fn a_backup_stops_at_the_plugins_timeout(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    app.halogen::<Staffer>()
+        .call_resource_action::<StaffBackups, BackUpNow>(())
+        .acting_as(&ada)
+        .await;
+    let (jobs, finished) = queue.queued_run::<StaffBackups, DatabaseNotification, Staffer>();
+    let manager = laravel::resolve::<Mutex<BackupManager>>().await?;
+    let held = manager.lock().await;
+    for job in jobs {
+        app.job(job).await.assert_failed();
+    }
+    drop(held);
+    app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
+    notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
+        notification.title == "Back up now didn't finish"
     });
     Ok(())
 }

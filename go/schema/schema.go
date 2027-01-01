@@ -68,13 +68,17 @@ type Action struct {
 	// selected rows and a record action's row alike. A record action whose state has its own
 	// `optimistic` shows that instead. A refused run puts the rows back.
 	Optimistic map[string]jsontext.Value `json:"optimistic,omitzero"`
+	// OptionLabels is the labels of the choices that the modal's selects start with by their
+	// defaults, which a field of the modal's `fill` has no use for.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Outlined is whether a button shows its color as an outline on the card, rather than filled.
 	Outlined *bool `json:"outlined,omitzero"`
 	// PastLabel is what the activity log says of a run, as `Approved` for an action labelled
 	// `Approve`. It stays on the server.
 	PastLabel *string `json:"-"`
 	// Queued is whether the action runs on the queue rather than during the request: its run answers
-	// at once, and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+	// at once, and the shared `queuedRuns` prop reports its progress until a notification sums it up. A
+	// queued bulk action runs on up to 100,000 records, whatever the table's `maxSelectableRecords` is.
 	Queued *bool `json:"queued,omitzero"`
 	// RequiresConfirmation is whether the action asks the user to confirm before it runs.
 	RequiresConfirmation bool `json:"requiresConfirmation"`
@@ -88,7 +92,8 @@ type Action struct {
 	// `recordVersions`.
 	RequiresVersion *bool `json:"requiresVersion,omitzero"`
 	// RunURL is the endpoint that a notification's action posts to, which runs a record action there
-	// under its authorization and rate limit, instead of opening a URL.
+	// under its authorization and rate limit, or fetches the file that a queued run made, instead of
+	// opening a URL.
 	RunURL *string `json:"runUrl,omitzero"`
 	// Schema is the components of the modal that collects the action's input before it runs.
 	Schema []Component `json:"schema,omitzero"`
@@ -666,6 +671,9 @@ type Exporter struct {
 	// user picks another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's
 	// own.
 	Formats []ExportFormat `json:"formats"`
+	// OptionLabels is the labels of the choices that the options' selects start with by their
+	// defaults.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Options is the components of the options that the dialog asks for under the columns and the
 	// kinds of file, whose values the request sends as `options`.
 	Options []Component `json:"options,omitzero"`
@@ -992,8 +1000,8 @@ type SaveButton struct {
 
 // FormAction is an action that a form shows beside a field or among its components. Without a
 // `transform`, it runs on the server at `{form}/form-actions/{name}` with the form's state as the
-// browser holds it, and answers with what it changed. With one, the browser runs the transform
-// alone, without a request.
+// browser holds it and what its modal collected as `input`, and answers with what it changed. With
+// one, the browser runs the transform alone, without a request.
 type FormAction struct {
 	Action
 
@@ -1104,6 +1112,9 @@ type Importer struct {
 	HeaderOffset *int64 `json:"headerOffset,omitzero"`
 	// MaxRows is the most rows that a file may hold.
 	MaxRows int64 `json:"maxRows"`
+	// OptionLabels is the labels of the choices that the options' selects start with by their
+	// defaults.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Options is the components of the options that the dialog asks for under the file's columns.
 	// The request sends their values as `options`, a JSON object as text, since its body holds the
 	// file.
@@ -1286,7 +1297,8 @@ type OptionForm struct {
 
 // OptionLabels is the labels of the records that a record's relationship fields have chosen, by
 // field, or for a select in a list's items, by its path, as `sections.story.post_id`, which the
-// edit and View pages preload.
+// edit and View pages preload. Those at such a path also name what an item that the user adds to
+// the list starts with.
 type OptionLabels map[string]OptionLabel
 
 // Page is a page of the panel besides the resources', such as its settings: a form of fields,
@@ -1551,6 +1563,9 @@ type SelectOption struct {
 	// at the tree's root, and among the option labels of a list's items, the type of a polymorphic
 	// relationship's record, since records of two types may share a key.
 	Parent *string `json:"parent,omitzero"`
+	// Props is what the option carries for a component of the host's own, such as a file's dimensions.
+	// It marshals to JSON, for any user who finds the option to read. No renderer draws it.
+	Props any `json:"props,omitzero"`
 	// Value is the value that the field submits.
 	Value string `json:"value"`
 }
@@ -1750,8 +1765,8 @@ type Table struct {
 	// Locales is the content locales of a table with translatable columns, which a switcher above
 	// it offers. The query's `locale` names the one that the columns show.
 	Locales *FormLocales `json:"locales,omitzero"`
-	// MaxSelectableRecords is the most records that a bulk action runs on. The list offers to select
-	// every matching record only when they are no more.
+	// MaxSelectableRecords is the most records that a bulk action runs on during the request. The list
+	// offers to select every matching record only when one of its bulk actions runs on that many.
 	MaxSelectableRecords int64 `json:"maxSelectableRecords"`
 	// PaginationPageOptions is the page sizes that the per-page selector offers, the only ones a
 	// request may ask for.
@@ -2000,6 +2015,10 @@ type TextInput struct {
 	MaxLength *int64 `json:"maxLength,omitzero"`
 	// MaxValue is the largest number a number input takes.
 	MaxValue *float64 `json:"maxValue,omitzero"`
+	// MergeTags is the merge tags that a menu beside the input inserts at the caret. The value holds a
+	// tag as the text `{{ name }}`, which the application fills, and a value with a tag that isn't
+	// listed is invalid.
+	MergeTags []MergeTag `json:"mergeTags,omitzero"`
 	// MinLength is the fewest characters the value may have.
 	MinLength *int64 `json:"minLength,omitzero"`
 	// MinValue is the smallest number a number input takes.

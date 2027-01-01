@@ -639,6 +639,21 @@ final class Panel
     }
 
     /**
+     * Logs out a user whose login has lasted for so long, whatever they do. The panel warns them a minute before, and doesn't
+     * offer "Remember me".
+     */
+    public function loginLifetime(int $seconds): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        if ($seconds < 120) {
+            throw new InvalidArgumentException('loginLifetime() takes at least 120 seconds, since the panel warns the user a minute before.');
+        }
+        $this->accounts['lifetimeSeconds'] = $seconds;
+
+        return $this;
+    }
+
+    /**
      * Leaves the devices that a user is logged in on out of the profile, such as for an account that several people share: each
      * would see the others' addresses, and could log them out.
      */
@@ -1021,7 +1036,19 @@ final class Panel
         return $this;
     }
 
-    /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
+    /**
+     * Adds a part to `halogen:prune`. The closure deletes what is old and returns how many it deleted, and `$name` says what they are, as in `webhook deliveries`.
+     *
+     * @param  Closure(): int  $prune
+     */
+    public function onPrune(string $name, Closure $prune): self
+    {
+        $this->extensions->prune[] = [$name, $prune];
+
+        return $this;
+    }
+
+    /** The disk of the panel's own files: the uploads that wait for a save, the exports, the rows that an import couldn't write and the files that actions make. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
         $this->plugins->hostSets(__FUNCTION__);
@@ -1428,6 +1455,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Lets each user mute a thread they wrote in, with a button on its first message, and turn the emails of
+     * `discussionMail()` off on their profile. A mention tells a user in a muted thread too, and the bell shows what the
+     * emails leave out.
+     */
+    public function discussionMutes(): self
+    {
+        $this->collaboration->keepsMutes = true;
+
+        return $this;
+    }
+
     /** Leaves the records out of the command palette, which then finds the panel's pages alone. */
     public function withoutGlobalSearch(): self
     {
@@ -1545,6 +1584,17 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Allows the addresses that serve the files of a disk to the panel's images, audio and video: its public URL's and, for a
+     * private bucket, the one that signs its temporary URLs. A local disk needs no call, since the application serves its files.
+     */
+    public function contentSecurityPolicyDisk(string $disk): self
+    {
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allowDisk($disk);
+
+        return $this;
+    }
+
     /** Writes to the application's log what the browsers refuse, without the page's query. */
     public function contentSecurityPolicyReportToPanel(): self
     {
@@ -1635,7 +1685,7 @@ final class Panel
         }
 
         if ($this->rendersOnServer && $this->hasUi && $this->renderer?->bundle()->serverModule === null) {
-            throw new LogicException("The [{$this->id}] panel's renderer has no module that ssr() renders its pages with.");
+            throw new LogicException("The [{$this->id}] panel's renderer has no module that ssr() renders its pages with. Remove ssr(), or choose a renderer that draws on the server.");
         }
 
         return new PanelDefinition(

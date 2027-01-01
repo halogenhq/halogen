@@ -652,6 +652,36 @@ func TestWritesOfOneRequestSeeNothingOfEachOther(t *testing.T) {
 	}
 }
 
+func TestACellRefusesAFieldThatTheFormLeavesOutOfTheRecord(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["published_at"].Conditions.VisibleWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+		inputs["note"].Conditions.DisabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+	})
+	for _, test := range []struct {
+		body      string
+		published bool
+		written   []string
+	}{
+		{`{"title":"Go 1.27"}`, true, []string{"title"}},
+		{`{"note":"Keep it short"}`, false, []string{"note"}},
+		{`{"note":"Keep it short"}`, true, nil},
+		{`{"published_at":"2026-12-01T09:00:00Z"}`, true, []string{"published_at"}},
+		{`{"published_at":"2026-12-01T09:00:00Z"}`, false, nil},
+		// A move writes two fields or none.
+		{`{"title":"Go 1.27","published_at":"2026-12-01T09:00:00Z"}`, false, nil},
+	} {
+		cell := formWrite(test.body)
+		cell.kind = writeCell
+		written, err := resource.validate(requestContext(), schema.OperationEdit, &story{ID: 5, Title: "Go", Published: test.published}, cell)
+		if refused := web.StatusOf(err) == http.StatusForbidden; refused != (test.written == nil) || !refused && err != nil {
+			t.Errorf("a cell that sends %s to a story published (%v) answers %v", test.body, test.published, err)
+		}
+		if got := columns(written); !slices.Equal(got, test.written) {
+			t.Errorf("a cell that sends %s to a story published (%v) writes %v, not %v", test.body, test.published, got, test.written)
+		}
+	}
+}
+
 func TestASavedRecordGoesToThePageItsPanelNamesThatTheUserMayOpen(t *testing.T) {
 	for _, test := range []struct {
 		page             RedirectPage

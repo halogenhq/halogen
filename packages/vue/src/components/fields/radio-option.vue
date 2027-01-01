@@ -27,6 +27,7 @@ defineProps<{
         :unavailable="disabled || unavailable"
         :class="cn(card.inline && 'has-[>[data-slot=field]]:w-auto')"
     >
+        <!-- The card has the ring. -->
         <RadioGroupItem
             :id="id"
             :value="option.value"
@@ -34,6 +35,7 @@ defineProps<{
             :aria-invalid="invalid"
             :aria-labelledby="titleId(id)"
             :aria-describedby="description ? descriptionId(id) : undefined"
+            class="focus-visible:ring-0"
         />
     </ChoiceCard>
     <!-- The field's data-disabled dims the option's label with its radio. -->

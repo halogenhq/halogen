@@ -114,7 +114,7 @@ func (r *resource) nestedProblems(probe *bind.Probe) []error {
 		return []error{fmt.Errorf("a nested resource needs ParentNavigationBadgeFunc instead of NavigationBadgeFunc")}
 	}
 	if r.isSimple() {
-		return []error{fmt.Errorf("a nested resource cannot be simple")}
+		return []error{fmt.Errorf("a nested resource cannot be simple: remove one of the two")}
 	}
 	relation, err := r.nested.relationship(probe)
 	if err != nil {

@@ -114,12 +114,12 @@ pub trait Dashboard: PanelPage {
         async { Ok(Access::allow()) }
     }
 
-    /// The columns that the widgets lay out in: unless set, two, which sit side by side once each
-    /// keeps 14rem in the dashboard's width (see [`Columns`]). A dashboard that wants other steps
-    /// returns them as a [`Responsive`](crate::schema::Responsive), as in
+    /// The columns that the widgets lay out in. Unless set, the widgets of each row fill it: one to a
+    /// row, two from 42rem and up to three from 64rem. `3.into()` sets as many of three as keep 14rem
+    /// each (see [`Columns`]), and a [`Responsive`](crate::schema::Responsive) sets its own steps, as in
     /// `Responsive::new(1).from(ContainerSize::Xl3, 3).into()`.
     fn columns() -> Columns {
-        2.into()
+        schema::Responsive::default().into()
     }
 
     /// The form of the filters, built on `form`. None by default.
@@ -228,11 +228,15 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             }
         }
         if let Err(error) = self.filters.check(&[]) {
-            problems.push(format!("{name}'s filters: {error}"));
+            problems.push(self.filters.problem(&format!("{name}'s filters"), &error));
         }
         for field in self.filters.fields() {
             if let Some(need) = unserved_choice(field) {
-                problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
+                problems.push(
+                    field
+                        .site()
+                        .of(format!("{name}'s filters can't have `{}`: {need}", field.name())),
+                );
             }
         }
         problems.extend(live_fields_problem(&self.filters, &format!("{name}'s filters")));
@@ -525,8 +529,8 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         &self.actions
     }
 
-    fn queued_actions(&self) -> Vec<String> {
-        crate::action::queued::queued_actions(&[self.actions.to_schema()])
+    fn declared_actions(&self) -> Vec<crate::schema::Action> {
+        crate::action::queued::declared_actions(&[self.actions.to_schema()])
     }
 
     fn run_header_action<'a>(

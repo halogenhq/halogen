@@ -6,7 +6,9 @@ namespace App\Admin;
 
 use App\Admin\Actions\AddSpeakers;
 use App\Admin\Actions\AddSpeakersToSelected;
+use App\Admin\Actions\HandBackRoom;
 use App\Admin\Actions\Lineup;
+use App\Admin\Actions\PasteAgenda;
 use App\Admin\Actions\TestStream;
 use App\Admin\Actions\UploadSlides;
 use App\Admin\Filters\Near;
@@ -26,6 +28,8 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Attributes\Navigation;
+use Halogen\Barcodes\Barcode;
+use Halogen\Barcodes\BarcodeFormat;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
@@ -61,6 +65,7 @@ use Halogen\HasNavigationBadge;
 use Halogen\I18n\Timezone;
 use Halogen\Maps\Coordinates;
 use Halogen\MediaLibrary\MediaCollection;
+use Halogen\MediaLibrary\MediaProperty;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\ResourceRelationManager;
@@ -215,7 +220,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->visibleWhen(field($meetup->online)->isTrue()->and(field($meetup->stream_url)->filled()))
                             ->columnSpanFull(),
                     ]),
-                    Section::make(__('Programme'))->schema([
+                    // A running order that arrives by mail needn't be typed again.
+                    Section::make(__('Programme'))->headerActions([PasteAgenda::class])->schema([
                         $this->speakers($meetup),
                         $this->agenda($meetup),
                     ]),
@@ -233,6 +239,12 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         Hidden::make($meetup->slide_names),
                         self::photos()->maxFiles(12)->reorderable()->imageEditor()->existingMedia()->input($meetup->input('photos'))->label(__('Photos'))->columnSpanFull(),
                     ]),
+                    // The caretaker signs on the meetup's page. Here an editor clears a signature given by mistake.
+                    Section::make(__('Room return'))
+                        ->description(__("The venue's caretaker signs once the evening is over"))
+                        ->hiddenOn(Operation::Create)
+                        ->visibleWhen(field($meetup->online)->isTrue()->not())
+                        ->schema([RoomReturn::signature()->field($meetup->input('room_return'))]),
                 ]),
                 Group::make()->withoutGrow()->schema([
                     Section::make(__('Seats and price'))->columns(['default' => 2])->schema([
@@ -309,11 +321,20 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->peekUsing(Venue::class, fn (Columns $venue): array => [$venue->address, $venue->city, $venue->capacity, $venue->phone]),
             IconEntry::boolean($meetup->online)->labels([true => __('Streamed'), false => __('In the room only')]),
             TextEntry::make($meetup->capacity)->numeric(0)->placeholder(__('Unlimited')),
+            // The desk prints this page for the room's door, where a guest's phone opens the stream.
+            Barcode::computed(fn (Meetup $meetup): ?string => $meetup->stream_url)
+                ->format(BarcodeFormat::QrCode)
+                ->label(__('Watch the stream'))
+                ->withoutText()
+                ->entry('stream_code')
+                ->visibleUsing(fn (Meetup $meetup): bool => $meetup->online && $meetup->stream_url !== null),
             ProgressEntry::make($meetup->reserved_seats)->max($meetup->capacity)->thresholds([50 => Color::Warning, 100 => Color::Danger]),
             self::topics()->entry('topic_names')->label(__('Topics'))->placeholder(__('No topics')),
             TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),
             TextEntry::make($meetup->keywords)->separator(',')->badge()->color(Color::Gray)->placeholder(__('No keywords')),
             self::photos()->entry('photos')->label(__('Photos'))->square()->wrap()->columnSpanFull(),
+            // Who took the room back, should the venue ask later what state it was in.
+            RoomReturn::signature()->entry()->visibleUsing(fn (Meetup $meetup): bool => $meetup->hasUsedItsRoom())->columnSpanFull(),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
             FileEntry::make($meetup->slides)->disk('public')->fileNames($meetup->slide_names)->placeholder(__('No slides'))->columnSpanFull(),
             // The guest speakers in the order that they take the stage.
@@ -332,7 +353,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     EntryColumn::make(__('Keynote'))->hiddenHeaderLabel()->alignment(Alignment::Center)->width('4rem'),
                 ])
                 ->columnSpanFull(),
-        ])->columns(2);
+        ]);
     }
 
     public function table(Columns $meetup): Table
@@ -406,7 +427,13 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     ]),
             ])
             // Organisers spread the nights over the month, and drag one to the day that the venue has free.
-            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine')))
+            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine'))
+                // A workshop and a social, as their titles say, stand out from the talks.
+                ->colorUsing(fn (Meetup $meetup): ?Color => match ($meetup->kind) {
+                    MeetupKind::Talk => null,
+                    MeetupKind::Workshop => Color::Warning,
+                    MeetupKind::Social => Color::Success,
+                }))
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])
@@ -440,6 +467,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         $venues = Venue::query()->whereNotNull('latitude')->whereNotNull('longitude')->get()->filter(fn (Venue $venue): bool => abs((float) $venue->latitude - $near->latitude) <= $north
             && abs((float) $venue->longitude - $near->longitude) <= $east);
         $query->whereIn('venue_id', $venues->modelKeys());
+    }
+
+    public function viewHeaderActions(Columns $meetup): array
+    {
+        return [HandBackRoom::class];
     }
 
     public function recordSubNavigation(): array
@@ -584,7 +616,18 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     private static function photos(): MediaCollection
     {
-        return MediaCollection::make('photos')->preview('thumb');
+        return MediaCollection::make('photos')->preview('thumb')->properties(self::photoTexts());
+    }
+
+    /**
+     * What the event page says with each photo. A photo often comes up on the night, so neither holds its save, and the
+     * editors describe the rest on the Photos page.
+     *
+     * @return list<MediaProperty>
+     */
+    public static function photoTexts(): array
+    {
+        return [MediaProperty::alternativeText(), MediaProperty::credit()];
     }
 
     /** @return array<string, string> The levels' labels, by value. */

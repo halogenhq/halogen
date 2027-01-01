@@ -22,6 +22,8 @@
         isInView,
         isUnfinished,
         mergeMessages,
+        muteOf,
+        muteThread,
         newestSeen,
         postMessage,
         reloadMessages,
@@ -39,6 +41,7 @@
     import EmptyState from '@/components/patterns/empty-state.svelte';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
+    import { toast } from '@/lib/toast';
     import { usePolling } from '@/lib/use-polling.svelte';
     import { useRememberedDraft } from '@/lib/use-remembered-draft.svelte';
     import { useSnapshot } from '@/lib/use-snapshot.svelte';
@@ -246,6 +249,22 @@
         announce(t('discussions.deleted'));
     }
 
+    async function mute(message: Message) {
+        status = '';
+        const isMuted = !message.isMuted;
+        try {
+            await muteThread(discussion.url, message.id, isMuted);
+            remember([{ ...message, isMuted }], false);
+            void toast({
+                status: 'success',
+                title: t(isMuted ? 'discussions.muted' : 'discussions.unmuted'),
+                body: isMuted ? t('discussions.muted.body') : undefined,
+            });
+        } catch (failure) {
+            status = errorMessage(failure) ?? t('network.write_failed');
+        }
+    }
+
     const asking = $derived.by(() => {
         const offer = panel.current.assistant && record.current;
         return (
@@ -264,7 +283,7 @@
     const refusedUnder = (parentId: string | null) => (refusal?.parentId === parentId ? refusal.reason : undefined);
 </script>
 
-{#snippet item(message: Message, isReply: boolean)}
+{#snippet item(message: Message, isReply: boolean, isMuted?: boolean)}
     <MessageView
         {message}
         hasActions
@@ -272,6 +291,8 @@
         onReply={() => (replyTo = message.id)}
         onEdit={() => (editing = { id: message.id, body: message.body ?? '' })}
         onDelete={() => void remove(message)}
+        {isMuted}
+        onMute={() => void mute(message)}
         onAskAgain={assistant && (() => void tryAgain(message))}
         editor={editing?.id === message.id ? editor : undefined}
     />
@@ -311,7 +332,7 @@
         <ol class="flex flex-col gap-5">
             {#each drawn as { message, replies } (message.id)}
                 <li>
-                    {@render item(message, Boolean(message.parentId))}
+                    {@render item(message, Boolean(message.parentId), muteOf({ message, replies }))}
                     {#if replies.length > 0 || replyTo === message.id}
                         <ol
                             class="mt-5 ms-11 flex flex-col gap-5"

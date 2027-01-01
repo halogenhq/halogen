@@ -10,7 +10,10 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
+
+	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -142,6 +145,8 @@ type RichEditor struct {
 	withoutSticky   bool
 	minHeight       string
 	maxHeight       string
+	minLength       *int
+	maxLength       *int
 	resizableImages bool
 	collaborative   bool
 	linkProtocols   []string
@@ -234,13 +239,7 @@ func (e *RichEditor) requestOwnProps() func(ctx context.Context) (map[string]any
 			props["customBlocks"] = named
 		}
 		if len(tagKeys) > 0 {
-			labels, worded := tagKeys.In(ctx), slices.Clone(tags)
-			for i, tag := range worded {
-				if label, ok := labels[tag.Name]; ok {
-					worded[i].Label = label
-				}
-			}
-			props["mergeTags"] = worded
+			props["mergeTags"] = wordedMergeTags(ctx, tags, tagKeys)
 		}
 		if len(keys) == 0 {
 			return props, nil
@@ -340,6 +339,23 @@ func (e *RichEditor) MaxHeight(height string) *RichEditor {
 	return e
 }
 
+// MaxLength allows at most length characters of text. The markup, the images
+// and the line ends don't count. The editor takes a longer text and the save
+// refuses it, so show the count with BelowContent(form.NewCharacterCountSlot()).
+func (e *RichEditor) MaxLength(length int) *RichEditor {
+	e.maxLength = new(length)
+
+	return e
+}
+
+// MinLength requires at least length characters of text, when the editor
+// isn't empty.
+func (e *RichEditor) MinLength(length int) *RichEditor {
+	e.minLength = new(length)
+
+	return e
+}
+
 // ResizableImages lets the user resize an image by its handles, which
 // stores its width and height.
 func (e *RichEditor) ResizableImages() *RichEditor {
@@ -429,12 +445,38 @@ func (e *RichEditor) Mentions[R, V any](title func(record *R) *V, searchable fun
 // label. The content stores a tag by its name and keeps only these; a
 // renderer replaces each with its value.
 func (e *RichEditor) MergeTags(tags ...SelectOption) *RichEditor {
-	e.mergeTags, e.mergeTagKeys = make([]schema.MergeTag, len(tags)), nil
-	for i, tag := range tags {
-		e.mergeTags[i] = schema.MergeTag{Name: tag.Value, Label: e.mergeTagKeys.Add(tag.Value, tag.Label)}
-	}
+	e.mergeTags, e.mergeTagKeys = mergeTagsOf(tags)
 
 	return e
+}
+
+func mergeTagsOf(options []SelectOption) ([]schema.MergeTag, messages.Labels) {
+	var tags []schema.MergeTag
+	var keys messages.Labels
+	for _, option := range options {
+		tags = append(tags, schema.MergeTag{Name: option.Value, Label: keys.Add(option.Value, option.Label)})
+	}
+
+	return tags, keys
+}
+
+func unnamedMergeTag(column string, tags []schema.MergeTag) error {
+	if !slices.ContainsFunc(tags, func(tag schema.MergeTag) bool { return tag.Name == "" }) {
+		return nil
+	}
+
+	return fmt.Errorf("the %s field has a merge tag without a name", column)
+}
+
+func wordedMergeTags(ctx context.Context, tags []schema.MergeTag, keys messages.Labels) []schema.MergeTag {
+	labels, worded := keys.In(ctx), slices.Clone(tags)
+	for i, tag := range worded {
+		if label, ok := labels[tag.Name]; ok {
+			worded[i].Label = label
+		}
+	}
+
+	return worded
 }
 
 // FileAttachmentsAcceptedFileTypes takes only images of these MIME types,
@@ -564,12 +606,17 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	}
 	for _, block := range e.blocks {
 		if slices.ContainsFunc(editor.CustomBlocks, func(b schema.RichEditorBlock) bool { return b.ID == block.BlockID() }) {
-			problems = append(problems, fmt.Errorf("the %s editor declares the custom block %s twice", column.Column, block.BlockID()))
+			problems = append(problems, fmt.Errorf("the %s editor declares the custom block %s twice: keep one", column.Column, block.BlockID()))
 		}
 		label := block.BlockLabel().Message(context.Background())
 		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: label, Icon: block.BlockIcon()})
 	}
 	input := resolved.input
+	if e.minLength != nil || e.maxLength != nil {
+		editor.MinLength, editor.MaxLength = wireLength(e.minLength), wireLength(e.maxLength)
+		input.Rules = append([]validation.Rule{textLength{min: e.minLength, max: e.maxLength, rules: rules}}, input.Rules...)
+		input.Describes = describedLength(e.minLength, e.maxLength)
+	}
 	input.Upload = new(e.upload)
 	input.Content = &bind.Content{Format: richtext.FormatHTML, Rules: rules, Mentions: e.mentions, Collaborative: e.collaborative}
 	switch inner, isJSON := bind.JSONValue(valueType(column.Type)); {
@@ -595,12 +642,73 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	default:
 		problems = append(problems, fmt.Errorf("the %s editor writes HTML or a JSON document, which its column, of type %s, can't hold: use a string or a db.JSON[map[string]any]", column.Column, column.Type))
 	}
+	problems = append(problems, unnamedMergeTag(column.Column, e.mergeTags))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{RichEditor: editor})
 
 	return component, []bind.Input{input}, err
+}
+
+// textLength limits the characters of a content's text, as a save keeps it. An editor that holds no text is blank,
+// which only Required refuses.
+type textLength struct {
+	min, max *int
+	rules    *richtext.Rules
+}
+
+func (l textLength) Validate(ctx context.Context, field validation.Field) error {
+	length, ok := l.of(reflect.ValueOf(field.Value))
+	switch {
+	case !ok:
+		return nil
+	case l.min != nil && length < *l.min:
+		return &validation.Failure{Rule: string(RuleKindMinLength), Message: messages.Message(ctx, "validation.min.string"), Replace: map[string]string{"min": strconv.Itoa(*l.min)}}
+	case l.max != nil && length > *l.max:
+		return &validation.Failure{Rule: string(RuleKindMaxLength), Message: messages.Message(ctx, "validation.max.string"), Replace: map[string]string{"max": strconv.Itoa(*l.max)}}
+	}
+
+	return nil
+}
+
+func (l textLength) of(value reflect.Value) (length int, ok bool) {
+	for value.Kind() == reflect.Pointer {
+		value = value.Elem()
+	}
+	switch value.Kind() {
+	case reflect.String:
+		content := richtext.SanitizeHTML(value.String(), l.rules)
+		return richtext.HTMLLength(content), !richtext.IsBlankHTML(content)
+	case reflect.Map:
+		document, _ := value.Interface().(map[string]any)
+		document = richtext.SanitizeDocument(document, l.rules)
+		return richtext.DocumentLength(document), !richtext.IsBlankDocument(document)
+	}
+
+	return 0, false
+}
+
+func wireLength(length *int) *int64 {
+	if length == nil {
+		return nil
+	}
+
+	return new(int64(*length))
+}
+
+func describedLength(least, most *int) string {
+	limits := ""
+	switch {
+	case least == nil:
+		limits = fmt.Sprintf("At most %d", *most)
+	case most == nil:
+		limits = fmt.Sprintf("At least %d", *least)
+	default:
+		limits = fmt.Sprintf("Between %d and %d", *least, *most)
+	}
+
+	return limits + " characters of text, without the markup."
 }
 
 // cleaned is a stored content as a save that didn't change it would write it, which leaves the stored one as it is.

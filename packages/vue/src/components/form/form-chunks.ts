@@ -1,17 +1,17 @@
 import { startControls, type Component, type FormPart, type Operation } from '@halogenhq/core';
 
 // The controls that weigh less than a request, which are the text input, the textarea, the checkbox, its list, the radio
-// and the toggle, render with the form, as do the light layouts and the content. Every other control, the tabs and the
-// wizard load on first use, each from a chunk of its own, as do the entries and the View page's values, so that a form
-// loads only what its schema draws. `preload` starts every chunk that a form draws as it mounts, nested ones included,
-// so that a field inside a lazy layout doesn't wait for the layout's chunk first.
+// and the toggle, render with the form, as do the toggle buttons, whose rows a placeholder can't foretell, the light
+// layouts and the content. Every other control, the tabs and the wizard load on first use, each from a chunk of its
+// own, as do the entries and the View page's values, so that a form loads only what its schema draws. `preload` starts
+// every chunk that a form draws as it mounts, nested ones included, so that a field inside a lazy layout doesn't wait
+// for the layout's chunk first.
 export const chunks = {
     Select: () => import('@/components/fields/select/select-field.vue'),
     TreeSelect: () => import('@/components/fields/tree-select.vue'),
     DateTimePicker: () => import('@/components/fields/date-time-picker/date-time-picker.vue'),
     DateRangePicker: () => import('@/components/fields/date-range-picker.vue'),
     TimePicker: () => import('@/components/fields/time-picker.vue'),
-    ToggleButtons: () => import('@/components/fields/toggle-buttons.vue'),
     TagsInput: () => import('@/components/fields/tags-input.vue'),
     KeyValue: () => import('@/components/fields/key-value.vue'),
     ColorPicker: () => import('@/components/fields/color-picker.vue'),

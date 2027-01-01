@@ -10,14 +10,13 @@ use halogen::table::{
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
 use laravel::lang;
-use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::admin::actions::{EmailSelectedSubscribers, RemindPendingReaders, UnsubscribeSelected};
 use crate::admin::navigation::Desk;
-use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
-use crate::http::handlers::subscriptions;
+use crate::admin::widgets::{AudienceGrowth, SignUps, SubscribersByStatus};
+use crate::mail::ask_to_confirm;
 use crate::models::{EDITIONS, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
 /// The languages the newsletter is written in, in English, which `lang` translates.
@@ -50,18 +49,6 @@ pub struct SubscriberImportOptions {
     /// Whether each new reader gets the email that confirms their address.
     #[serde(default)]
     pub send_confirmation: bool,
-}
-
-/// The email with the link that confirms a pending reader's address, as the website sends it.
-pub fn confirmation_email(subscriber: &Subscriber) -> laravel::Result<Message> {
-    let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
-    Ok(Message::new()
-        .subject("Confirm your subscription to The Forge")
-        .text(format!(
-            "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}\n\n\
-             If you didn't sign up for it, ignore this email and you won't get the newsletter.",
-            subscriber.first_name
-        )))
 }
 
 /// The newsletter's readers, whom the community team looks up for support. Its writes skip the
@@ -138,9 +125,7 @@ impl halogen::ResourceHooks for SubscriberResource {
         if subscriber.status != SubscriberStatus::Pending || !input.send_confirmation {
             return Ok(());
         }
-        mail::to(&subscriber.email)
-            .queue(confirmation_email(subscriber)?)
-            .await?;
+        ask_to_confirm(subscriber.publication_id, std::slice::from_ref(subscriber)).await?;
         Notification::new("Confirmation email sent")
             .markdown_body(&lang::get!(
                 "The link in it confirms **:email**.",
@@ -360,6 +345,7 @@ impl halogen::ResourceHooks for SubscriberResource {
         widgets
             .add_with::<AudienceGrowth>(|widget| widget.on(WidgetPage::Index))
             .add_with::<SubscribersByStatus>(|widget| widget.on(WidgetPage::Index))
+            .add_with::<SignUps>(|widget| widget.on(WidgetPage::Index))
     }
 }
 

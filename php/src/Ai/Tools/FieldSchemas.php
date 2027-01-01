@@ -8,7 +8,7 @@ use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
+use Halogen\Form\RichEditor;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormRules;
@@ -84,7 +84,7 @@ final readonly class FieldSchemas
      */
     public function action(Resource $resource, BoundAction $action): array
     {
-        $fields = array_values(array_filter($this->actionForm->fields($resource, $action), fn (Field $field): bool => ! $field instanceof FileUpload && ! RecordForm::isCurrentPassword($field)));
+        $fields = array_values(array_filter($this->actionForm->fields($resource, $action), fn (Field $field): bool => ! ProgramRecords::isOfPages($field)));
         $components = $this->actions->one($resource, $action)->schema;
 
         return $this->object($fields, ShownComponents::in($components, self::names($fields)), true, Operation::Create);
@@ -183,7 +183,8 @@ final readonly class FieldSchemas
                 : [...$title, ...$about, 'oneOf' => $field->mayWriteNull() ? [...$choices, ['type' => 'null']] : $choices];
         }
         $limits = [];
-        foreach (self::BOUNDS as $prop => $keyword) {
+        // A rich editor's lengths count its text, which the markup makes longer.
+        foreach ($field instanceof RichEditor ? [] : self::BOUNDS as $prop => $keyword) {
             if (is_int($props[$prop] ?? null) || is_float($props[$prop] ?? null)) {
                 $limits[$keyword] = $props[$prop];
             }

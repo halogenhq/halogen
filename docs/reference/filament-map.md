@@ -44,8 +44,8 @@ These examples show how a few common lines look:
 | `make:filament-importer`, `make:filament-exporter` | `make:halogen-importer`, `make:halogen-exporter` |
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` for the last two |
 | `make:filament-theme` | `make:halogen-theme` |
-| The plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module --repository https://github.com/acme/halogen-stock-alerts`]:php[`make:halogen-plugin StockAlerts --package`] |
-| A package of icons | :rust[`make:halogen-icon-set Phosphor`]:go[`make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons`]:php[`make:halogen-icon-set Phosphor`] |
+| The plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module --repository https://github.com/acme/halogen-stock-alerts`]:php[`make:halogen-plugin StockAlerts --package --repository https://github.com/acme/halogen-stock-alerts`] |
+| A package of icons | [An icon set](../panels/appearance.md#icon-sets), in a package that you write |
 | Publishing the stubs | :rust[`halogen:stubs`]:go[`halogen:stubs`]:php[`vendor:publish --tag=halogen-stubs`] |
 | `filament:check-translations` | :rust[Nothing to run. Halogen checks your translations when the application starts.]:go[Nothing to run. Halogen checks your translations when the application starts.]:php[`halogen:doctor`, which lists the labels that a language leaves in English] |
 | `filament:optimize`, `filament:optimize-clear` | :rust[Nothing to run. The panel is part of your binary.]:go[Nothing to run. The panel is part of your binary.]:php[`halogen:cache`, `halogen:clear`. Laravel's `optimize` and `optimize:clear` run them too.] |
@@ -427,7 +427,7 @@ These features of Halogen have no row above. Each has a page or a section of its
 | To | Use |
 |---|---|
 | Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[PHPStan and the test of your panel], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
-| Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.rust.md) |
+| Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.md) |
 | Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
 | Choose what draws the panel | :rust[`renderer::<React>()`, `renderer::<Vue>()`, `renderer::<Svelte>()`]:go[`Renderer(react.New())`, `Renderer(vue.New())`, `Renderer(svelte.New())`]:php[`renderer(React::class)`, `renderer(Vue::class)`, `renderer(Svelte::class)`] |
 | Share a component without a framework | [Custom elements](../customization/custom-elements.md) |

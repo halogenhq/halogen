@@ -22,6 +22,8 @@ import {
     isInView,
     isUnfinished,
     mergeMessages,
+    muteOf,
+    muteThread,
     newestSeen,
     postMessage,
     reloadMessages,
@@ -42,6 +44,7 @@ import { usePolling } from '@/hooks/use-polling';
 import { useRememberedDraft } from '@/hooks/use-remembered-draft';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
+import { toast } from '@/lib/toast';
 
 const NEWS = {
     running: 'discussions.assistant.running',
@@ -234,7 +237,23 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         announce(t('discussions.deleted'));
     }
 
-    function item(message: Message, isReply: boolean) {
+    async function mute(message: Message) {
+        setStatus('');
+        const isMuted = !message.isMuted;
+        try {
+            await muteThread(url, message.id, isMuted);
+            remember([{ ...message, isMuted }], false);
+            void toast({
+                status: 'success',
+                title: t(isMuted ? 'discussions.muted' : 'discussions.unmuted'),
+                body: isMuted ? t('discussions.muted.body') : undefined,
+            });
+        } catch (failure) {
+            setStatus(errorMessage(failure) ?? t('network.write_failed'));
+        }
+    }
+
+    function item(message: Message, isReply: boolean, isMuted?: boolean) {
         const editor =
             editing?.id === message.id ? (
                 <DiscussionComposer
@@ -259,6 +278,8 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                 onReply={!isReply && discussion.canPost ? () => setReplyTo(message.id) : undefined}
                 onEdit={() => setEditing({ id: message.id, body: message.body ?? '' })}
                 onDelete={() => void remove(message)}
+                isMuted={isMuted}
+                onMute={() => void mute(message)}
                 onAskAgain={assistant && (() => void tryAgain(message))}
             />
         );
@@ -296,7 +317,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                     <ol className="flex flex-col gap-5">
                         {threads(messages).map(({ message, replies }) => (
                             <li key={message.id}>
-                                {item(message, Boolean(message.parentId))}
+                                {item(message, Boolean(message.parentId), muteOf({ message, replies }))}
                                 {(replies.length > 0 || replyTo === message.id) && (
                                     <ol
                                         className="mt-5 ms-11 flex flex-col gap-5"

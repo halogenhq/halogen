@@ -130,6 +130,8 @@ type panel struct {
 	fixed   inertia.Props
 	// csp with the broadcast server that the browser connects to.
 	served *contentSecurityPolicy
+	// served's sources with the addresses of its disks.
+	allowed func() map[string][]string
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
@@ -387,6 +389,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if p.broadcasting.connection != nil {
 		p.served.add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
 	}
+	p.allowed = p.served.withDisks(app.Config().Filesystems)
 	if p.fixed, err = p.fixedPanel(); err != nil {
 		return err
 	}
@@ -541,7 +544,7 @@ func (p *panel) layoutProblems() []error {
 		conflict bool
 		problem  string
 	}{
-		{top && topbarless, "it has TopNavigation and WithoutTopbar, but the top navigation shows in the topbar"},
+		{top && topbarless, "it has TopNavigation and WithoutTopbar, but the top navigation shows in the topbar: drop one of them"},
 		{top && sidebarless, "it has TopNavigation and WithoutNavigation: drop one of them"},
 		{sidebarless && topbarless, "it has WithoutNavigation and WithoutTopbar, which leave its user menu no place: keep one of the sidebar and the topbar"},
 	}

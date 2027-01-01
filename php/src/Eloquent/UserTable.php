@@ -19,6 +19,7 @@ enum UserTable: string
     case Conversations = 'halogen_conversations';
     case ConversationTokens = 'halogen_conversation_tokens';
     case Screens = 'halogen_screens';
+    case DiscussionMutes = 'halogen_discussion_mutes';
     case Discussions = 'halogen_discussion_messages';
 
     /** Whom the table's migration points `user_id` at: the users of the first panel that keeps rows there. */
@@ -66,13 +67,29 @@ enum UserTable: string
         return $problems;
     }
 
-    private function isKeptBy(PanelDefinition $panel): bool
+    /** @internal */
+    public function holds(): string
+    {
+        return match ($this) {
+            self::SavedViews => 'saved views',
+            self::DashboardLayouts => 'dashboard layouts',
+            self::Conversations => 'conversations with the assistant',
+            self::ConversationTokens => 'token counts of the assistant',
+            self::Screens => 'saved screens',
+            self::DiscussionMutes => 'muted discussions',
+            self::Discussions => 'discussion messages',
+        };
+    }
+
+    /** @internal */
+    public function isKeptBy(PanelDefinition $panel): bool
     {
         return match ($this) {
             self::SavedViews => $panel->savesViews,
             self::DashboardLayouts => $panel->keepsDashboardLayouts,
             self::Conversations, self::ConversationTokens => $panel->assistant !== null,
             self::Screens => $panel->keepsScreens,
+            self::DiscussionMutes => $panel->collaboration->keepsMutes,
             self::Discussions => $panel->collaboration->discussions !== null,
         };
     }

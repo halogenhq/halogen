@@ -50,6 +50,9 @@ const ratio = ref<AspectRatio | undefined>(
     ratios.value[0] ?? component.imageAspectRatio ?? (component.circleCropper ? SQUARE : undefined),
 );
 const crop = shallowRef<ImageCrop>();
+const place = computed(
+    () => crop.value && { width: crop.value.width, height: crop.value.height, x: crop.value.x, y: crop.value.y },
+);
 const frame = computed(() => !!component.circleCropper);
 
 onMounted(() => (src.value = URL.createObjectURL(file)));
@@ -109,6 +112,8 @@ onBeforeUnmount(() => src.value && URL.revokeObjectURL(src.value));
                     <ImageCropperImage alt="" class="select-none" />
                     <ImageCropperSelection
                         :aria-label="t('forms.fields.file_upload.editor.selection')"
+                        :aria-roledescription="t('forms.fields.file_upload.editor.selection_role')"
+                        :aria-valuetext="place && t('forms.fields.file_upload.editor.selection_value', place)"
                         class="shadow-[0_0_0_9999px_rgb(0_0_0/0.5)] outline-2 outline-background focus-visible:outline-ring data-[shape=circle]:rounded-full"
                     />
                     <template v-if="!frame">
@@ -117,7 +122,9 @@ onBeforeUnmount(() => src.value && URL.revokeObjectURL(src.value));
                             :key="position"
                             :position="position"
                             :aria-label="t(label)"
-                            class="size-4 -translate-1/2 rounded-full border-2 border-background bg-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-6"
+                            :aria-roledescription="t('forms.fields.file_upload.editor.handle_role')"
+                            :aria-valuetext="place && t('forms.fields.file_upload.editor.handle_value', place)"
+                            class="size-4 -translate-1/2 rounded-full border-2 border-background bg-primary outline-none focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:size-6"
                         />
                     </template>
                 </ImageCropperViewport>

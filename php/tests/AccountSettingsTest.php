@@ -50,7 +50,7 @@ it('names what the users, the routes and the policies lack', function () {
         "passwordReset(): No broker of `auth.passwords` resets the passwords of the [web] guard's users.",
         'passwordReset() and emailVerification() mail the user, and Halogen\Tests\Fixtures\Lounge\Guest doesn\'t use Illuminate\Notifications\Notifiable.',
         'emailVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, so it would let everyone in.',
-        'withoutLogin(): the application has no route named [login], where a guest would log in.',
+        'withoutLogin(): the application has no route named [login], where a guest would log in. Name your login route so, or keep the panel\'s login page.',
         'accountDeletionFor(): no gate and no policy of Halogen\Tests\Fixtures\Lounge\Guest has the ability [vanish].',
     ]);
 });
@@ -114,6 +114,7 @@ it('refuses settings that need another', function (Closure $panel) {
     [fn (): Panel => lounge()->profile(ProfilePage::class)->onAccountDeletion(fn (Patron $patron) => null)],
     [fn (): Panel => lounge()->passwordConfirmation(0)],
     [fn (): Panel => lounge()->idleTimeout(119)],
+    [fn (): Panel => lounge()->loginLifetime(119)],
     [fn (): Panel => lounge()->socialLogin([SocialProvider::make('github')])->withoutLogin()],
 ])->throws(LogicException::class);
 

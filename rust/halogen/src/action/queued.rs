@@ -15,11 +15,13 @@ use serde_json::{Map, Value};
 use tokio::time::Instant;
 
 use super::definition::ActionSpec;
+use super::files::{KeptFile, RanAt};
 use super::followed::{self, FollowedRun, State, progressed};
 use super::run::RunInput;
 use super::{BulkOutcome, BulkRecord, RecordOutcome};
 use crate::broadcast::gathered;
-use crate::form::has_uploads;
+use crate::events::{QueuedActionEnd, QueuedActionEnded, QueuedActionStarted, dispatch_reported};
+use crate::form::takes_uploads;
 use crate::hash::cache_key;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
@@ -183,6 +185,9 @@ pub struct QueuedRun {
     names_viewed: bool,
     #[serde(default)]
     options: RunOptions,
+    // How many records the whole run has, in a job that holds the keys of its chunk.
+    #[serde(default)]
+    records: usize,
 }
 
 impl QueuedRun {
@@ -307,6 +312,7 @@ impl QueuedRun {
             withholds_titles: false,
             names_viewed: false,
             options: RunOptions::default(),
+            records: 0,
         }
     }
 
@@ -404,6 +410,7 @@ impl QueuedRun {
             withholds_titles: self.withholds_titles,
             names_viewed: self.names_viewed,
             options: self.options.clone(),
+            records: self.keys.len(),
         }
     }
 
@@ -414,6 +421,64 @@ impl QueuedRun {
             .min(self.keys.len());
         let end = start.saturating_add(self.chunk).min(self.keys.len());
         &self.keys[start..end]
+    }
+
+    fn started(&self, panel: &str) -> QueuedActionStarted {
+        let place = crate::export::place(&self.resource, self.manager.as_ref());
+        let (resource, page) = match self.kind {
+            QueuedKind::Page => (None, Some(place)),
+            _ => (Some(place), None),
+        };
+        QueuedActionStarted {
+            run: self.id.clone(),
+            panel: panel.to_owned(),
+            tenant: self.workplace.tenant_id(),
+            resource,
+            page,
+            action: self.action.clone(),
+            label: self.label.clone(),
+            actor: crate::export::owner_id(&self.owner),
+            origin: self.workplace.origin().clone(),
+            records: self.records.max(self.keys.len()) as u64,
+        }
+    }
+
+    fn ended(&self, panel: &str, succeeded: u64, end: QueuedActionEnd) -> QueuedActionEnded {
+        let QueuedActionStarted {
+            run,
+            panel,
+            tenant,
+            resource,
+            page,
+            action,
+            label,
+            actor,
+            origin,
+            records,
+        } = self.started(panel);
+        QueuedActionEnded {
+            run,
+            panel,
+            tenant,
+            resource,
+            page,
+            action,
+            label,
+            actor,
+            origin,
+            records,
+            succeeded,
+            end,
+        }
+    }
+
+    fn ran_at(&self) -> RanAt {
+        match (&self.kind, &self.manager) {
+            (QueuedKind::Page, _) => RanAt::page(&self.resource),
+            (_, Some(manager)) => RanAt::manager(&self.resource, manager.clone()),
+            (QueuedKind::Record { .. }, None) => RanAt::record(&self.resource, &self.keys[0]),
+            (_, None) => RanAt::resource(&self.resource),
+        }
     }
 
     fn outcome_key(&self, chunk: u64) -> String {
@@ -429,16 +494,13 @@ fn ended_key(run: &str) -> String {
     format!("halogen.queued-run.{run}.outcome")
 }
 
-/// The names of the [queued](super::ActionDefinition::queued) actions of `places`, each a list's
-/// actions as the schema has them, whose runs tell their user how they went in a database
-/// notification.
-pub fn queued_actions(places: &[Vec<schema::ActionItem>]) -> Vec<String> {
+/// The actions of `places`, each a list's as the schema has them, for the boot to check.
+pub fn declared_actions(places: &[Vec<schema::ActionItem>]) -> Vec<schema::Action> {
     places
         .iter()
         .flatten()
         .flat_map(schema::ActionItem::actions)
-        .filter(|action| action.queued)
-        .map(|action| action.name.clone())
+        .cloned()
         .collect()
 }
 
@@ -452,13 +514,12 @@ pub(super) fn assert_queueable(name: &str, definition: &ActionSpec) {
         return;
     }
     assert!(
-        !definition.downloads && !definition.undoable && !definition.is_optimistic(),
-        "the action `{name}` runs on the queue, after the request: it can't download a file, show its \
-         outcome at once or offer an undo",
+        !definition.undoable && !definition.is_optimistic(),
+        "the action `{name}` runs on the queue, after the request: it can't show its outcome at once or offer an undo",
     );
     // A job has no session, which the uploads of a modal belong to.
     assert!(
-        !definition.form.as_ref().is_some_and(has_uploads),
+        !definition.form.as_ref().is_some_and(takes_uploads),
         "the action `{name}` runs on the queue, whose jobs have no session for the files that its modal uploads: \
          drop its `queued()` or its file fields",
     );
@@ -508,6 +569,8 @@ impl TimeBudget {
 struct Outcomes {
     records: Vec<schema::RecordOutcome>,
     toast: Option<schema::Notification>,
+    #[serde(default)]
+    file: Option<KeptFile>,
     // The record that a worker which died was running.
     #[serde(default)]
     running: Option<String>,
@@ -542,6 +605,7 @@ impl Ended {
             Outcomes {
                 records: state.records.clone(),
                 toast: None,
+                file: None,
                 running: state.running.clone(),
             }
         };
@@ -635,15 +699,23 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
 }
 
 async fn outcomes_of<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun) -> laravel::Result<Outcomes> {
-    if run.kind == QueuedKind::Page {
-        let (_, toast) = ran_once(panel, run_on_page(panel, user, run).await)?;
+    let resource = match run.kind {
+        QueuedKind::Page => None,
+        _ => Some(reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?),
+    };
+    if cache::add(&format!("halogen.queued-run.{}.running", run.id), true, LIFETIME).await? {
+        dispatch_reported(run.started(&panel.path)).await;
+    }
+    let Some(resource) = resource else {
+        let ran = run_on_page(panel, user, run).await;
+        let (_, toast, file) = ran_once(panel, user, run, ran).await?;
         return Ok(Outcomes {
             records: Vec::new(),
             toast: toast.map(Into::into),
+            file,
             running: None,
         });
-    }
-    let resource = reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?;
+    };
     let resource: &dyn Resource<U> = &*resource;
     run_on_resource(panel, user, resource, run, &run.kind).await
 }
@@ -684,6 +756,7 @@ impl Outcomes {
         Self {
             records,
             toast,
+            file: None,
             running: None,
         }
     }
@@ -703,13 +776,18 @@ async fn run_on_resource<U: PanelUser>(
             let versions = run.versions.clone();
             let input = RunInput::new(run.input.clone()).naming_viewed(run.names_viewed);
             let mut outcome = gathered(actions.run_bulk_action(user, &run.action, keys, versions, input)).await?;
+            let records = outcome.to_schema();
+            let (toast, file) = match outcome.result.take() {
+                Some(mut result) => {
+                    let file = result.keep(panel, user, (run.ran_at(), &run.action)).await?;
+                    (result.toast(panel).map(Into::into), file)
+                }
+                None => (None, None),
+            };
             Outcomes {
-                records: outcome.to_schema(),
-                toast: outcome
-                    .result
-                    .take()
-                    .and_then(|result| result.toast(panel))
-                    .map(Into::into),
+                records,
+                toast,
+                file,
                 running: None,
             }
         }
@@ -720,7 +798,7 @@ async fn run_on_resource<U: PanelUser>(
             let ran = actions
                 .run_action(user, &key, &run.action, input, version, &related)
                 .await;
-            let (outcome, toast) = ran_once(panel, ran)?;
+            let (outcome, toast, file) = ran_once(panel, user, run, ran).await?;
             Outcomes {
                 records: vec![schema::RecordOutcome {
                     key,
@@ -729,6 +807,7 @@ async fn run_on_resource<U: PanelUser>(
                     reason: outcome.reason().map(str::to_owned),
                 }],
                 toast: toast.map(Into::into),
+                file,
                 running: None,
             }
         }
@@ -736,10 +815,11 @@ async fn run_on_resource<U: PanelUser>(
             let ran = actions
                 .run_record_less_action(user, &run.action, RunInput::new(run.input.clone()))
                 .await;
-            let (_, toast) = ran_once(panel, ran)?;
+            let (_, toast, file) = ran_once(panel, user, run, ran).await?;
             Outcomes {
                 records: Vec::new(),
                 toast: toast.map(Into::into),
+                file,
                 running: None,
             }
         }
@@ -760,17 +840,23 @@ async fn run_on_page<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRu
 }
 
 // A refusal is the run's outcome, as its toast during the request would say.
-fn ran_once<U: PanelUser>(
+async fn ran_once<U: PanelUser>(
     panel: &AnyPanel<U>,
+    user: &U,
+    run: &QueuedRun,
     ran: laravel::Result<ActionResult>,
-) -> laravel::Result<(RecordOutcome, Option<Notification>)> {
+) -> laravel::Result<(RecordOutcome, Option<Notification>, Option<KeptFile>)> {
     match ran {
-        Ok(result) => Ok((RecordOutcome::Succeeded, result.toast(panel))),
+        Ok(mut result) => {
+            let file = result.keep(panel, user, (run.ran_at(), &run.action)).await?;
+            Ok((RecordOutcome::Succeeded, result.toast(panel), file))
+        }
         Err(error) if error.status().is_client_error() => {
             let message = laravel::errors::public_message(&error);
             Ok((
                 RecordOutcome::Failed(Some(message.clone())),
                 Some(Notification::new(message).status(Status::Danger)),
+                None,
             ))
         }
         Err(error) => Err(error),
@@ -782,7 +868,8 @@ fn ran_once<U: PanelUser>(
 /// that a collection action's `handle` returned, and otherwise a bulk action's count of what it did
 /// with the selected records, grouped by reason, as the toast of a run during the request words it.
 /// The records of a job that didn't run, because the user cancelled the run or the job failed, weren't
-/// attempted. It lets the next run of an action without overlapping start.
+/// attempted. The notification of a run that made a file offers it. It lets the next run of an action
+/// without overlapping start.
 ///
 /// # Errors
 ///
@@ -801,7 +888,7 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
     run.workplace.enter();
     let panel = crate::panel::current::<U>().await?;
     let mut outcome = BulkOutcome::new(&run.keys);
-    let (mut toast, mut missing) = (None, false);
+    let (mut toast, mut file, mut missing) = (None, None, false);
     let not_run = if is_cancelled {
         panel.trans("actions.queued.cancelled", &[])
     } else {
@@ -835,6 +922,7 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
             outcome.set(&record.key, record.title, record_outcome(record.outcome, record.reason));
         }
         toast = toast.or(outcomes.toast);
+        file = file.or(outcomes.file);
     }
     let mut ended = outcome.to_schema();
     if run.withholds_titles {
@@ -842,6 +930,10 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
             record.title = None;
         }
     }
+    let succeeded = ended
+        .iter()
+        .filter(|record| record.outcome == schema::Outcome::Succeeded)
+        .count() as u64;
     cache::put(&ended_key(&run.id), ended, LIFETIME).await?;
     let notification = match (&run.kind, toast) {
         (_, Some(toast)) => notification_of(toast),
@@ -860,12 +952,25 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
             outcome.summary(&panel, &run.action, &run.label)
         }
     };
+    // A panel without a UI has no page to open the file on.
+    let notification = match file.filter(|_| panel.has_ui) {
+        Some(file) => notification.action(file.action(&panel)?),
+        None => notification,
+    };
     let followed = FollowedRun {
         progress: (run.chunks() > 1).then_some(progress),
         is_cancelled,
         ..run.followed()
     };
+    let end = if is_cancelled {
+        QueuedActionEnd::Cancelled
+    } else if notification.is_danger() {
+        QueuedActionEnd::Failed
+    } else {
+        QueuedActionEnd::Finished
+    };
     followed::end_run(user, followed, notification).await?;
+    dispatch_reported(run.ended(&panel.path, succeeded, end)).await;
     for chunk in 0..run.chunks() {
         if let Err(error) = cache::forget(&run.outcome_key(chunk)).await {
             laravel::report(error);
@@ -957,7 +1062,26 @@ mod tests {
             withholds_titles: false,
             names_viewed: false,
             options: RunOptions::default(),
+            records: 0,
         }
+    }
+
+    #[test]
+    fn the_events_of_a_run_name_its_place_and_all_of_its_records() {
+        let managed = QueuedRun { chunk: 100, ..run(150) }.managed("7".into(), "readers".into());
+        let started = managed.chunk(1).started("/admin");
+        assert_eq!(started.resource.as_deref(), Some("subscribers/7/relations/readers"));
+        assert_eq!((started.page, started.records), (None, 150));
+
+        let page = QueuedRun {
+            kind: QueuedKind::Page,
+            ..run(0)
+        }
+        .started("/admin");
+        assert_eq!(
+            (page.resource, page.page.as_deref(), page.records),
+            (None, Some("subscribers"), 0)
+        );
     }
 
     #[test]
@@ -981,6 +1105,7 @@ mod tests {
             keys: versioned.keys()[200..].to_vec(),
             versions: [("240".to_owned(), read("b"))].into(),
             chunk: usize::MAX,
+            records: 250,
             ..versioned.clone()
         };
         assert_eq!(

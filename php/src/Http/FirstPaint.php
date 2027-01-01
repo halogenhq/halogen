@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use BackedEnum;
+use Halogen\Schema\Width;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -19,16 +20,23 @@ final readonly class FirstPaint
 {
     private const string KEPT = 'halogen.login';
 
-    /**
-     * The props that hold the title of each page, the first one set winning. The renderer words the title of the
-     * others, or narrows them to their form, where the title would move.
-     */
+    /** The props that hold the title of each page, the first one set winning. The renderer words the title of the others. */
     private const array TITLES = [
         'Halogen/Dashboard' => ['dashboard.title'],
         'Halogen/Screens/Show' => ['view.title'],
         'Halogen/Activity/Index' => ['resource.navigationLabel'],
         'Halogen/Resources/Related' => ['title'],
         'Halogen/Resources/Index' => ['heading.heading', 'heading.title', 'resource.navigationLabel'],
+        'Halogen/Resources/Edit' => ['heading.heading', 'heading.title'],
+        'Halogen/Resources/View' => ['heading.heading', 'heading.title'],
+        'Halogen/Pages/Show' => ['page.title'],
+    ];
+
+    /** The pages that the renderer narrows to their form, unless one of these props holds something beside it. */
+    private const array BESIDE_FORM = [
+        'Halogen/Resources/Edit' => ['relationManagers', 'headerWidgets', 'footerWidgets', 'subNavigation'],
+        'Halogen/Resources/View' => ['relationManagers', 'headerWidgets', 'footerWidgets', 'subNavigation'],
+        'Halogen/Pages/Show' => ['isProfile', 'aiAccess', 'table', 'headerWidgets', 'footerWidgets', 'subNavigation'],
     ];
 
     /** `app` for a panel's page, `auth` for a login page, and null for the error page, which paints nothing. */
@@ -38,6 +46,12 @@ final readonly class FirstPaint
 
     /** How wide the page is at most, by the name of the width. */
     public string $width;
+
+    /** The width of the form that narrows the page, by its name, or empty. */
+    public string $formWidth;
+
+    /** Whether the renderer alone knows if the form narrows the page, which then moves its title on a wide screen. */
+    public bool $hangsOnForm;
 
     /** @var array<mixed> */
     private array $panel;
@@ -51,8 +65,43 @@ final readonly class FirstPaint
             default => 'app',
         };
         $this->panel = self::decoded($props['panel'] ?? null);
-        $this->title = $this->first(self::TITLES[$component] ?? []);
-        $this->width = $this->first(['resource.maxContentWidth']) ?: $this->text('maxContentWidth');
+        $this->width = $this->first([$component === 'Halogen/Pages/Show' ? 'page.maxContentWidth' : 'resource.maxContentWidth']) ?: $this->text('maxContentWidth');
+        $title = $this->first(self::TITLES[$component] ?? []);
+        if (! isset(self::BESIDE_FORM[$component])) {
+            [$this->title, $this->formWidth, $this->hangsOnForm] = [$title, '', false];
+
+            return;
+        }
+        $page = self::decoded(array_intersect_key($props, array_flip(['page', 'record', 'resource', ...self::BESIDE_FORM[$component]])));
+        $shown = self::held($page[$component === 'Halogen/Pages/Show' ? 'page' : 'resource'] ?? null);
+        $form = self::held($shown['form'] ?? null);
+        $isAlone = ($form['tableOfContents'] ?? null) !== true && ! array_any(self::BESIDE_FORM[$component], fn (string $prop): bool => (bool) ($page[$prop] ?? false));
+        $width = Width::tryFrom(is_string($form['maxWidth'] ?? null) ? $form['maxWidth'] : '');
+        // The renderer leaves the width of an infolist that holds a list or an editor to the page.
+        $isUnknown = $isAlone && $width !== null && isset($shown['infolist']);
+        $this->title = $isUnknown ? '' : ($title ?: self::recordTitle($shown, self::held($page['record'] ?? null)));
+        $this->formWidth = $isAlone && ! $isUnknown && $width !== null && self::isNarrower($width, Width::tryFrom($this->width) ?? Width::SevenXl) ? $width->value : '';
+        $this->hangsOnForm = $isAlone && $width === null;
+    }
+
+    private static function isNarrower(Width $form, Width $page): bool
+    {
+        $widths = Width::cases();
+
+        return array_search($form, $widths, true) < array_search($page, $widths, true);
+    }
+
+    /**
+     * @param  array<mixed>  $resource
+     * @param  array<mixed>  $record
+     */
+    private static function recordTitle(array $resource, array $record): string
+    {
+        $attribute = $resource['recordTitleAttribute'] ?? null;
+        $key = $resource['recordRouteKeyName'] ?? null;
+        $title = $record['$title'] ?? (is_string($attribute) && array_key_exists($attribute, $record) ? $record[$attribute] : (is_string($key) ? $record[$key] ?? null : null));
+
+        return is_string($title) || is_int($title) || is_float($title) ? (string) $title : '';
     }
 
     /** @return array<mixed> What a login sends, where a plain form has text for a ticked box. */
@@ -92,6 +141,18 @@ final readonly class FirstPaint
     public function tenant(): string
     {
         return data_get($this->panel, 'tenant.menu') === null ? '' : $this->text('tenant.name');
+    }
+
+    /** Whether the sidebar starts as its icons on a narrow window, since the user has chosen neither. */
+    public function collapses(): bool
+    {
+        return data_get($this->panel, 'sidebar.isCollapsed') === null && ($this->text('sidebar.collapsible') ?: 'icon') === 'icon';
+    }
+
+    /** Whether the page goes on to 96rem without a width of its own, as a dashboard and a list do. */
+    public function isWide(): bool
+    {
+        return in_array($this->component, ['Halogen/Dashboard', 'Halogen/Resources/Index'], true);
     }
 
     public function breakpoint(): string
@@ -163,7 +224,11 @@ final readonly class FirstPaint
             'error' => is_string($error) ? $error : '',
             'password' => $of('password', 'default', ''),
             'isRemembered' => isset($kept['remember']),
-            'idle' => is_int($this->props['idleTimeout'] ?? null) ? $this->catalog->choice('auth.login.idle', intdiv($this->props['idleTimeout'], 60)) : '',
+            'idle' => match (true) {
+                isset($this->props['hasExpired']) => $this->catalog->message('auth.login.expired'),
+                is_int($this->props['idleTimeout'] ?? null) => $this->catalog->choice('auth.login.idle', intdiv($this->props['idleTimeout'], 60)),
+                default => '',
+            },
             'labels' => [
                 'login' => $of($field, 'label', $isEmail ? $this->catalog->message('auth.login.fields.email') : Str::ucfirst(str_replace('_', ' ', $field))),
                 'password' => $of('password', 'label', $this->catalog->message('auth.login.fields.password')),

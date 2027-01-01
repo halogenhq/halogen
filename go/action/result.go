@@ -8,8 +8,6 @@ import (
 	"io"
 	"reflect"
 
-	"go.laravel.com/web"
-
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -17,13 +15,14 @@ import (
 
 // Result is what an action's run leads to: its toast, and the page it goes
 // to, back to the page it ran from unless Redirect sets one, or the file it
-// downloads.
+// downloads, or the values it reveals.
 type Result struct {
 	notification *schema.Notification
 	notifier     Notification
 	redirect     string
 	leads        bind.Leads
-	download     *web.Response
+	download     *bind.File
+	revealed     *RevealedValues
 	partial      *bind.Partial
 	data         jsontext.Value
 	dataErr      error
@@ -69,11 +68,11 @@ func None() *Result {
 // Download returns a run's result that answers with the file name, which
 // write writes as the browser saves it, such as a statement streamed from
 // the records it reads, while the page stays. Only an action whose Definition
-// sets Downloads answers with one: the panel fails the run of any other
-// with a 500. A download shows no toast. An action that finds nothing to
+// sets Downloads or Openable answers with one: the panel fails the run of any
+// other with a 500. A download shows no toast. An action that finds nothing to
 // put in its file returns a toast in its place.
 func Download(name string, write func(w io.Writer) error) *Result {
-	return &Result{download: web.StreamDownload(name, write)}
+	return &Result{download: &bind.File{Name: name, Write: write}}
 }
 
 // Partial returns the result of a run that did part of its work: the
@@ -188,7 +187,7 @@ func (r *Result) bound(ctx context.Context) *bind.Result {
 	if r.notifier != nil {
 		notification = new(r.notifier.Toast(ctx))
 	}
-	return &bind.Result{Notification: notification, Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
+	return &bind.Result{Notification: notification, Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Revealed: r.revealed.bound(ctx), Partial: r.partial, Data: r.data, DataErr: r.dataErr}
 }
 
 // Skip skips one record of a bulk action's run for reason, which the toast

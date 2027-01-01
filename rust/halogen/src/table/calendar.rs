@@ -7,7 +7,7 @@ use super::filters::date_filter::{End, Moments};
 use super::{Constraint, Table, TableSpec};
 use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
-use crate::resource::TableQuery;
+use crate::resource::{ErasedRecord, RecordFn, TableQuery};
 use crate::schema;
 use crate::schema::Color;
 use crate::schema::props::{CalendarView, ListLayout};
@@ -30,6 +30,7 @@ use crate::schema::props::{CalendarView, ListLayout};
 /// selects opens the create page with the start and the end filled in.
 pub struct Calendar<M, V> {
     spec: CalendarSpec,
+    color: Option<RecordFn<Option<Color>>>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -64,6 +65,7 @@ impl<M, V: DateTime> Calendar<M, V> {
                 without_moves: false,
                 moments: Moments::of::<V>(),
             },
+            color: None,
             model: PhantomData,
         }
     }
@@ -103,6 +105,17 @@ impl<M, V: DateTime> Calendar<M, V> {
         self
     }
 
+    /// Draws each record in the color that `color` gives it, or in the calendar's own for `None`, as in
+    /// `color_with(|meetup: &Meetup| meetup.kind.color())`. The list runs it on the server, for each
+    /// record, and its rows keep their look. Nobody reads a color alone, so the title says what it does.
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.color = Some(RecordFn::new(color));
+        self
+    }
+
     /// Opens the calendar on `view`, in place of the month.
     pub fn default_view(mut self, view: CalendarView) -> Self {
         self.spec.view = Some(view);
@@ -121,6 +134,7 @@ impl<M: 'static> Table<M> {
     /// View button.
     pub fn calendar<V>(mut self, calendar: Calendar<M, V>) -> Self {
         self.spec.calendar = Some(calendar.spec);
+        self.spec.calendar_color = calendar.color;
         self
     }
 }
@@ -218,9 +232,12 @@ impl TableSpec {
     pub(crate) fn shown_calendar(&self) -> Option<CalendarSpec> {
         let calendar = self.calendar.filter(|calendar| !self.is_withheld(calendar.start))?;
         let is_shown = |name: &&'static str| !self.is_withheld(name);
+        let end = calendar.end.filter(is_shown);
         Some(CalendarSpec {
-            end: calendar.end.filter(is_shown),
+            end,
             title: calendar.title.filter(is_shown),
+            // Without the end that it doesn't show, a move would leave it where it was.
+            without_moves: calendar.without_moves || end != calendar.end,
             ..calendar
         })
     }
@@ -229,6 +246,12 @@ impl TableSpec {
     pub(crate) fn calendar_of(&self, query: &TableQuery) -> Option<CalendarSpec> {
         self.shown_calendar()
             .filter(|_| query.layout == Some(ListLayout::Calendar))
+    }
+
+    /// The color that the layout which `query` asks for gives `record`, in place of the layout's own.
+    pub(crate) fn layout_color(&self, query: &TableQuery, record: &ErasedRecord<'_>) -> Option<Color> {
+        self.calendar_of(query)?;
+        self.calendar_color.as_ref()?.call(record)
     }
 
     pub(super) fn calendar_schema(&self) -> Option<schema::Calendar> {
@@ -253,7 +276,7 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::Post;
-    use crate::table::TextColumn;
+    use crate::table::{LazyStates, TextColumn};
 
     fn table<V>(calendar: Calendar<Post, V>) -> TableSpec {
         Table::<Post>::new()
@@ -291,6 +314,17 @@ mod tests {
     }
 
     #[test]
+    fn a_calendar_that_hides_its_end_keeps_the_records_in_place() {
+        let mut table = table(Calendar::new(Post::PUBLISHED_AT).end(Post::CREATED_AT));
+        table.withheld.push("created_at");
+        assert_eq!(
+            serde_json::to_value(table.calendar_schema()).unwrap(),
+            json!({ "start": "published_at", "withoutMoves": true })
+        );
+        assert_eq!(table.shown_calendar().unwrap().written().count(), 0);
+    }
+
+    #[test]
     fn a_view_shows_the_days_around_its_date() {
         let day = date(2026, 12, 24);
         assert_eq!(
@@ -324,6 +358,20 @@ mod tests {
             ]))
         );
         assert!(table.calendar_of(&TableQuery::default()).is_none());
+    }
+
+    #[test]
+    fn a_calendar_colors_a_record_and_the_rows_keep_their_look() {
+        let table = table(
+            Calendar::new(Post::CREATED_AT)
+                .color(Color::Info)
+                .color_with(|_: &Post| Some(Color::Danger)),
+        );
+        let record = ErasedRecord::new("posts", &Post);
+        let on_calendar = TableQuery::parse("layout=calendar&date=2026-12-24");
+        assert_eq!(table.layout_color(&on_calendar, &record), Some(Color::Danger));
+        assert_eq!(table.layout_color(&TableQuery::default(), &record), None);
+        assert!(table.computed_states(&record, LazyStates::Inline).is_empty());
     }
 
     #[test]

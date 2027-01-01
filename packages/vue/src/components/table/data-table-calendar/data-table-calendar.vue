@@ -283,8 +283,7 @@ const options = computed((): CalendarOptions => ({
                         v-if="marksDays"
                         :number="day.dayNumberText"
                         :is-today="day.isToday"
-                        :count="rowsOn(day.date).length"
-                        :color="color"
+                        :colors="shows.dotColors(rowsOn(day.date))"
                     />
                     <DayNumber v-else :is-today="day.isToday">{{ day.dayNumberText }}</DayNumber>
                 </template>

@@ -4,6 +4,8 @@ import {
     cspNonce,
     directionOf,
     followDownloads,
+    followElementVisits,
+    followGateway,
     followPage,
     followSession,
     followVersion,
@@ -61,7 +63,9 @@ trackVisits();
 followPage();
 followSession({ show: toast, dismiss: dismissToast });
 followVersion(toast);
+followGateway();
 followDownloads();
+followElementVisits();
 router.on('navigate', followLocale);
 router.on('success', followLocale);
 // Every toast that the request sent, in its order, such as a save's and its hook's.

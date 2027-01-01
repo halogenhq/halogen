@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Discussions;
 
+use Closure;
 use Halogen\PanelDefinition;
 use Halogen\Schema\DiscussionAnswerRead;
 use Halogen\Schema\DiscussionAnswerStatus;
@@ -13,6 +14,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 
@@ -157,6 +159,29 @@ final readonly class Messages
         }
 
         return $forgotten;
+    }
+
+    /**
+     * Empties what the user wrote and the answers that they asked for, and takes them out of the mentions of the others.
+     *
+     * @param  Closure(): Builder  $messages
+     */
+    public function forgetUser(Closure $messages, int|string $user): int
+    {
+        $changed = $messages()->where('user_id', $user)->update(['user_id' => null, 'body' => '', 'mentions' => '[]', 'deleted_at' => Date::now()]);
+        // A message keeps a key as the browser sent it, a number or its text.
+        $number = filter_var($user, FILTER_VALIDATE_INT);
+        foreach ($number === false ? [$user] : [$number, (string) $user] as $key) {
+            $messages()->whereJsonContains('mentions', $key)->select('id', 'mentions')->chunkById(self::CHUNK, function (Collection $mentioning) use ($user, &$changed): void {
+                foreach ($mentioning as $message) {
+                    $mentions = is_string($message->mentions) ? json_decode($message->mentions, true) : null;
+                    $others = array_values(array_filter(is_array($mentions) ? $mentions : [], fn (mixed $key): bool => is_scalar($key) && (string) $key !== (string) $user));
+                    $changed += $this->table()->where('id', $message->id)->update(['mentions' => json_encode($others, JSON_THROW_ON_ERROR)]);
+                }
+            });
+        }
+
+        return $changed;
     }
 
     /** @param array<string, mixed> $values */

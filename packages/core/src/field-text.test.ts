@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import vector from '../../../conformance/vectors/minor-amounts.json';
+import richTexts from '../../../conformance/vectors/rich-text-lengths.json';
 import type { Component, FieldBase } from './contract.gen';
 import {
     characterCount,
@@ -38,13 +39,22 @@ describe('showsRequiredMark', () => {
 });
 
 describe('characterCount', () => {
+    const input = { component: 'TextInput' };
+
     it('counts code points, as the server does', () => {
-        expect(characterCount('Rust')).toBe(4);
-        expect(characterCount('Tiếng Việt')).toBe(10);
-        expect(characterCount('🦀🦀')).toBe(2);
-        expect(characterCount(null)).toBe(0);
-        expect(characterCount(42)).toBe(0);
-        expect(characterCount(undefined)).toBe(0);
+        expect(characterCount(input, 'Rust')).toBe(4);
+        expect(characterCount(input, 'Tiếng Việt')).toBe(10);
+        expect(characterCount(input, '🦀🦀')).toBe(2);
+        expect(characterCount(input, null)).toBe(0);
+        expect(characterCount(input, 42)).toBe(0);
+        expect(characterCount(input, undefined)).toBe(0);
+    });
+
+    it.each(richTexts.cases)('counts the text of a rich editor: $name', ({ html, document, length }) => {
+        const editor = { component: 'RichEditor' };
+        expect(characterCount(editor, html)).toBe(length);
+        if (document) expect(characterCount(editor, document)).toBe(length);
+        expect(characterCount(editor, null)).toBe(0);
     });
 });
 

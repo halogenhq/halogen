@@ -51,6 +51,23 @@ pub mod log_out_when_idle {
     }
 }
 
+pub mod limit_login_lifetime {
+    use halogen::Panel;
+    use halogen_react::React;
+    use laravel::time::ToSpan;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region users-and-access/login/login-lifetime
+            .login_lifetime(8.hours())
+        //#endregion users-and-access/login/login-lifetime
+    }
+}
+
 pub mod lay_out_login_form {
     //#region users-and-access/login/customize-auth-pages-1
     use halogen::Status;

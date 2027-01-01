@@ -144,6 +144,11 @@ func (s *Screens) Change(ctx context.Context, user, place, id string, changes Sc
 	return changed > 0, err
 }
 
+// ForgetUser deletes user's screens in every place, and returns how many.
+func (s *Screens) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return db.Table(s.table).WhereEq("user_id", user).Delete(ctx)
+}
+
 // Delete removes user's screen id in place, and reports whether they had it.
 func (s *Screens) Delete(ctx context.Context, user, place, id string) (bool, error) {
 	deleted, err := db.Table(s.table).WhereEq("panel", place).WhereEq("user_id", user).WhereEq("id", id).Delete(ctx)

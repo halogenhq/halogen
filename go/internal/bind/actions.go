@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"io"
 	"iter"
 	"maps"
 	"reflect"
@@ -15,7 +16,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/callsite"
@@ -239,6 +239,9 @@ type Action struct {
 	// answer first: an action's own Authorize, such as Publish::authorize,
 	// or a URL action's VisibleFor, nil for a built-in.
 	Check *users.Named
+	// AbilityOwner names the action's own Authorize in place of its type, ""
+	// for the type's name.
+	AbilityOwner string
 	// Ability is the ability of the resource's policy that an action that
 	// the panel adds to every resource needs, which the panel checks before
 	// its Authorize, "" for a resource's own action.
@@ -274,8 +277,14 @@ type Action struct {
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *RateLimit
 	// Downloads is an action whose run answers with a file, which a
-	// one-time link runs once the request has checked the input.
+	// one-time link runs once the request has checked the input, unless the
+	// panel keeps the file.
 	Downloads bool
+	// Openable is an action whose file opens over the page.
+	Openable bool
+	// Reveals is an action whose run answers with values that the page shows
+	// once.
+	Reveals bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
 	// DeniedMessage is what a tooltip or a toast of a denial shows for a
@@ -356,6 +365,15 @@ const (
 	DeniedNotification
 )
 
+// File is the file that a run answers with, which Write writes as it is sent
+// or kept.
+type File struct {
+	Name  string
+	Write func(w io.Writer) error
+	// IsOpenable is whether the file opens over the page.
+	IsOpenable bool
+}
+
 // Result is what a run leads to: its toast, which the panel sends on the
 // request, and where it goes, as Leads says.
 type Result struct {
@@ -369,9 +387,23 @@ type Result struct {
 	Data    jsontext.Value
 	DataErr error
 	// Download is the file that a download action's run answers with.
-	Download *web.Response
+	Download *File
+	// Revealed is the values that the page shows once.
+	Revealed *Revealed
 	// Partial is the steps of a run that did part of its work.
 	Partial *Partial
+}
+
+// Revealed is the values that a run shows once, in the locale of its request.
+type Revealed struct {
+	Title, Description string
+	Values             []RevealedValue
+}
+
+// RevealedValue is a value of Revealed.
+type RevealedValue struct {
+	Label i18n.Label
+	Value string
 }
 
 // Leads is how a run goes to its Redirect.
@@ -434,12 +466,12 @@ type FormAction struct {
 	Authorize func(ctx context.Context, record any) error
 	// Check is Authorize as the panel lists it.
 	Check *users.Named
-	// Handle runs the action on the form's state and returns what it changed
-	// of it and its result.
-	Handle func(ctx context.Context, state FormState) (schema.FormStatePatch, *Result, error)
-	// Modal, when set, returns what the action's modal shows of record for
-	// the user on ctx, which the modal reads as it opens.
-	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// Handle runs the action on the form's state with the input that its
+	// modal collected, and returns what it changed of it and its result.
+	Handle func(ctx context.Context, state FormState, input any) (schema.FormStatePatch, *Result, error)
+	// Modal is the action as its definition binds it, whose Inputs validate
+	// what the modal collects and whose Adjustments word it.
+	Modal *Action
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *RateLimit
 	// Denied is how the page shows the action to a user whom its Authorize
@@ -490,7 +522,24 @@ func StateProblems(form Form, owner string) []error {
 	}
 	for path, input := range FieldsOf(form.Inputs, "") {
 		if input.StateUpdated != nil {
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, path)))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state, so remove it", owner, path)))
+		}
+	}
+
+	return problems
+}
+
+// BrowserProblems says which fields among inputs, those of owner and of its
+// lists' items, ask the server or a policy for something while the user
+// fills them in, which a form action's modal has no routes for.
+func BrowserProblems(inputs []Input, owner string) []error {
+	var problems []error
+	for path, input := range FieldsOf(inputs, "") {
+		_, uploads := input.UploadRules()
+		asks := input.StateUpdated != nil || input.Options != nil || input.OptionsPage != nil || input.Related != nil || input.Icons != nil
+		asksPolicy := input.VisibleFor != nil || input.EditableFor != nil || input.Tags != nil && input.Tags.NewFor != nil
+		if asks || asksPolicy || uploads {
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the field %s: its fields work in the browser alone, so none searches its options, uploads files, as an editor with attachments does, has an AfterStateUpdated or asks a policy. Ask for it on the form itself", owner, path)))
 		}
 	}
 
@@ -631,10 +680,13 @@ func (a *Action) Authorizes[U any](takesRecord bool, authorize func(ctx context.
 }
 
 // AsksGrants has the action's Authorize ask the panel's grants about the
-// user that user gives first, under the name of its type's method, such as
-// Publish::authorize, which the panel lists.
+// user that user gives first, under the name of its AbilityOwner's or its
+// type's method, such as Publish::authorize, which the panel lists.
 func (a *Action) AsksGrants(takesRecord bool, user func(ctx context.Context) auth.Authenticatable) {
 	own, name := a.Authorize, AuthorizeName(a.Type)
+	if a.AbilityOwner != "" {
+		name, _ = names.Ability(a.AbilityOwner, "authorize")
+	}
 	a.Authorize = func(ctx context.Context, record any) error {
 		return users.Granted(ctx, user(ctx), name, takesRecord, func() error { return own(ctx, record) })
 	}

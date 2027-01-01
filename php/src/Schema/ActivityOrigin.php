@@ -11,5 +11,6 @@ final readonly class ActivityOrigin extends WireObject
         public ActivityOriginKind $kind,
         public string|Absent $client = Absent::Property,
         public string|Absent $conversation = Absent::Property,
+        public string|Absent $impersonator = Absent::Property,
     ) {}
 }

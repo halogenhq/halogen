@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Redirects plugin files its links under the desk of the cluster that holds its pages, whose own navigation lists the pages. The editors find Google's Search Console there, which opens in a new tab, and a board member, who keeps no links, doesn't.",
+    "description": "The Headline notice plugin files its link in the group that the panel gives it. The editors find Google's Search Console under Administration, which opens in a new tab, and a board member, who changes no redirect, doesn't.",
     "persona": "editor",
     "steps": [
         {

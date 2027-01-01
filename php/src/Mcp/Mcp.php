@@ -34,11 +34,22 @@ final class Mcp
     /** @internal */
     public private(set) bool $showsScreens = true;
 
+    /** @internal */
+    public private(set) ?string $instructions = null;
+
     private function __construct() {}
 
     public static function make(): self
     {
         return new self;
+    }
+
+    /** What a client's model reads about the application as it connects, after Halogen's own sentences. It widens nothing that a call may do. */
+    public function instructions(string $instructions): self
+    {
+        $this->instructions = $instructions;
+
+        return $this;
     }
 
     /** How many tools a user's clients call in a minute, all of them together. */

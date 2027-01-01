@@ -6,7 +6,9 @@
             "infolist": {
                 "columns": {
                     "default": 1,
-                    "md": 2
+                    "md": 2,
+                    "2xl": 3,
+                    "4xl": 4
                 },
                 "components": [
                     {
@@ -50,7 +52,9 @@
             "infolist": {
                 "columns": {
                     "default": 1,
-                    "md": 2
+                    "md": 2,
+                    "2xl": 3,
+                    "4xl": 4
                 },
                 "components": [
                     {
@@ -67,7 +71,8 @@
                 "photos": [
                     {
                         "name": "The main hall",
-                        "url": "/storage/hall.jpg"
+                        "url": "/storage/hall.jpg",
+                        "caption": "Photo by Ada Lovelace"
                     },
                     {
                         "name": "floor-plan.pdf"
@@ -78,6 +83,9 @@
                 {
                     "role": "img",
                     "name": "The main hall"
+                },
+                {
+                    "text": "Photo by Ada Lovelace"
                 },
                 {
                     "text": "floor-plan.pdf"

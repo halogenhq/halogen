@@ -29,7 +29,7 @@ use crate::form::{html_entry_problem, save_buttons_problem};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::panel::AbilityList;
-use crate::resource::{BoxFuture, RecordOptions};
+use crate::resource::{BoxFuture, RecordOptions, starting_values};
 use crate::schema::{self, Alignment, FormTransform};
 use crate::table::option_text;
 
@@ -155,6 +155,7 @@ impl<M, I> std::fmt::Debug for Repeater<M, I> {
 impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
     /// Repeats the item form of [`schema`](Self::schema) for each item of `column`, a `Json<Vec<I>>`
     /// column. It starts without any item.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
@@ -165,6 +166,7 @@ impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
 }
 
 impl<M, I: 'static> Repeater<M, I> {
+    #[track_caller]
     pub(super) fn list(name: &'static str, nullable: bool) -> Self {
         Self::with_field(Field::new(name, nullable))
     }
@@ -297,6 +299,7 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn min_items(mut self, count: u32) -> Self {
         self.spec.min_items = Some(count);
         self.spec.check_counts();
+        self.spec.settle_items();
         self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MinItems,
             Rule::min_items(count as usize),
@@ -317,6 +320,7 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn default_items(mut self, count: u32) -> Self {
         self.spec.default_items = Some(count);
         self.spec.check_counts();
+        self.spec.settle_items();
         self
     }
 
@@ -331,6 +335,7 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn max_items(mut self, count: u32) -> Self {
         self.spec.max_items = Some(count);
         self.spec.check_counts();
+        self.spec.settle_items();
         self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MaxItems,
             Rule::max_items(count as usize),
@@ -1483,6 +1488,52 @@ pub(crate) fn shown_item_fields<'a>(
     found
 }
 
+/// Whether an item that the user adds to a list starts with a choice that has a label, or an icon that has a drawing.
+pub(crate) fn adds_choices<'a>(fields: impl IntoIterator<Item = &'a Field>) -> bool {
+    item_form_fields(fields)
+        .iter()
+        .any(|(_, field)| field.has_option_labels() && field.has_default())
+}
+
+/// `values` with one more item of each kind in each list, as the user of `access` adds it on `operation`'s page, so
+/// that the page labels the choices that it starts with.
+pub(crate) fn with_new_items<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    operation: Operation,
+    access: &FieldAccess,
+    mut values: Map<String, Value>,
+) -> Map<String, Value> {
+    for field in fields {
+        let Some(items) = field.items() else {
+            continue;
+        };
+        if field.is_hidden_on(operation) || access.is_hidden(field.name()) {
+            continue;
+        }
+        for kind in items.kinds() {
+            let fields: Vec<&Field> = kind.form.fields().collect();
+            let access = access.items(&item_key(field.name(), kind.block));
+            let held = values.remove(field.name());
+            let start = match &held {
+                // A layout's one record that is there already starts nothing but its own lists' items.
+                Some(Value::Object(record)) if items.is_one() => record.clone(),
+                _ => starting_values(fields.iter().copied(), operation, access),
+            };
+            let item = items.item_of(kind.block, with_new_items(fields, operation, access, start));
+            let value = match held {
+                _ if items.is_one() => item,
+                Some(Value::Array(mut list)) => {
+                    list.push(item);
+                    Value::Array(list)
+                }
+                _ => Value::Array(vec![item]),
+            };
+            values.insert(field.name().to_owned(), value);
+        }
+    }
+    values
+}
+
 /// Those that a write of `operation`'s page fills: one for each column, as [`fields_of_page`] chooses it.
 pub(crate) fn item_fields_of_page<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
@@ -1785,6 +1836,34 @@ mod tests {
             |_| -> Rule { unreachable!("no field is unique") },
         ));
         assert_eq!(errors(result)[0].0, "members.0.email");
+    }
+
+    #[test]
+    fn a_new_item_of_each_list_starts_at_its_fields_defaults() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).default("Untitled"),
+            Repeater::has_many(Post::comments).schema(|comment| {
+                comment.components((
+                    TextInput::new(Comment::VOTES),
+                    Repeater::has_many(Comment::replies).schema(|reply| {
+                        reply.components((
+                            TextInput::new(Post::TITLE).default("Re:"),
+                            TextInput::new(Post::BODY).default("Thanks").hidden_on(Operation::Edit),
+                        ))
+                    }),
+                ))
+            }),
+        ));
+        let record = input(json!({ "title": "Hello", "comments": [{ "votes": 1, "replies": [] }] }));
+        let access = FieldAccess::default();
+        let started = with_new_items(form.spec.fields(), Operation::Edit, &access, record);
+        assert_eq!(
+            Value::Object(started),
+            json!({
+                "title": "Hello",
+                "comments": [{ "votes": 1, "replies": [] }, { "replies": [{ "title": "Re:" }] }],
+            })
+        );
     }
 
     #[test]

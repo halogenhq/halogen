@@ -28,6 +28,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 - **Another renderer.** Set `FORGE_RENDERER` to `vue` or `svelte` in `.env`.
 - **Queued work.** `php artisan queue:work --queue=default,mail,search,backups,media` runs the queued actions, imports, exports, broadcasts, mail, search index, backups and photo thumbnails. A list shows the photo itself until its thumbnail is ready.
 - **Scheduled work.** `php artisan schedule:work` runs the health checks each minute, the cleanup each hour and the backup each night, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `php artisan schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
+- **Fee statements.** An admin opens a writer's from the Staff list. Chromium prints them, or the browser that `LARAVEL_PDF_CHROME_BINARY` names.
 - **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/docs/13.x/broadcasting#reverb), then run `php artisan reverb:start`. Without Reverb the lists poll.
 - **The assistant.** It answers from a script. To ask a model, set `AI_PROVIDER` to a provider of [Laravel's AI SDK](https://laravel.com/docs/13.x/ai-sdk#configuration), such as `anthropic`, with its key.
 - **Server rendering.** Run `php artisan halogen:ssr`, set `INERTIA_SSR_ENABLED=true`, then run `php artisan inertia:start-ssr`.
@@ -47,13 +48,13 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `app/Write` | The writers' portal and its sign-up |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
 | `app/Stores` | Media, a record store over the articles' images |
-| `app/Events` | What the mailing and the website tell the panel's lists |
+| `app/Events` | What the mailing and the website tell the panel's lists, and what the syndication partners hear |
 | `routes/web.php`, `app/Http`, `resources/views` | The website: its home page, a post with its readers' comments, a draft's preview, the house style, the login and the link that confirms a reader's address |
-| `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a package that Composer installs from its path |
+| `plugins/headline-notice` | [The Headline notice plugin](plugins/headline-notice/README.md), a package that Composer installs from its path |
 | `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
 | `lang/vi.json`, `public` | Links into `examples/forge`: the Vietnamese words, the logos, the icons and the frontend's build |
 | `database/migrations`, `database/settings`, `database/seeders` | The tables, the settings' first values, and a seeder for each desk. The seed's files are in `examples/forge/media` |
-| `config` | The settings of the services above, of Spatie's backup, permission and media library packages, and the posts whose links the Redirects plugin keeps |
+| `config` | The settings of the services above, and of Spatie's backup, permission and media library packages |
 | `tests` | The application's tests |
 | `bench` | The [benchmark](#running-the-benchmark), with the servers' configuration |
 
@@ -69,7 +70,7 @@ Each test starts from the seed, on SQLite in memory. `--parallel` starts a proce
 
 - `ConformanceTest` answers the [shared HTTP cases](../../../conformance/http). A case listed in `known-missing.json` that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package.
 - With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one Octane worker, so whatever a request leaves behind reaches the next. The night runs it.
-- `HostTest`, `RolesTest`, `TopicsTest` and `MeetupPhotosTest` cover what The Forge takes from [the official plugins](../../../plugins), which Composer installs from their paths.
+- `HostTest`, `RolesTest`, `WebhooksTest`, `FeatureFlagsTest`, `TopicsTest`, `MeetupPhotosTest` and `RoomReturnTest` cover what The Forge takes from [the official plugins](../../../plugins), which Composer installs from their paths.
 - `UploadsTest` covers the magazine's files. Every test shares the seed's files, on fake disks.
 - `ActionsTest` and `DeskActionsTest` run the desks' actions, with the services that they call faked.
 - `OperabilityTest` runs `halogen:doctor` on the magazine and asks its readiness route.

@@ -1,0 +1,116 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Bao, a contributor, asks in the review thread of his post 6 and mutes it, which shows to him and not to Linh, an admin. Minh, an editor, replies. A reply has no mute of its own. He takes the mute back, and then turns the discussions' emails off on his profile.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "json": { "body": "Can I cut the intro?" }
+            },
+            "response": {
+                "status": 201,
+                "json": {
+                    "message": { "id": { "$capture": "thread" }, "isMuted": false, "$etc": true },
+                    "unnotified": []
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion/{thread}/mute",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "editor",
+                "json": { "body": "Keep it.", "parentId": "{thread}" }
+            },
+            "response": {
+                "status": 201,
+                "json": {
+                    "message": { "id": { "$capture": "reply" }, "isMuted": "$absent", "$etc": true },
+                    "unnotified": []
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/6/discussion/{reply}/mute",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": { "$contains": [{ "isOwn": true, "isMuted": true, "$etc": true }] },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/6/discussion",
+                "persona": "admin",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "messages": [
+                        { "$etc": true },
+                        { "$etc": true },
+                        { "$etc": true },
+                        { "parentId": "$absent", "isMuted": false, "$etc": true },
+                        { "parentId": "$any", "isMuted": "$absent", "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/posts/6/discussion/{thread}/mute",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/admin/forge/profile/discussion-mail",
+                "inertia": true,
+                "from": "/admin/forge/profile",
+                "json": { "enabled": false }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/profile" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/profile" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "discussionMail": { "enabled": false, "url": "$any" },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

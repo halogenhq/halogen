@@ -507,7 +507,7 @@ php artisan halogen:doctor
 
 It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
 
-- :rust[**The application doesn't start.**]:go[**The application doesn't start.**]:php[**The panel shows an error.**] :rust[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]:go[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]:php[While `APP_DEBUG` is on, Halogen checks the panel on each request and lists every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]
+- :rust[**The application doesn't start.**]:go[**The application doesn't start.**]:php[**The panel shows an error.**] :rust[Halogen checks the panel at boot and prints every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.]:go[Halogen checks the panel at boot and prints every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.]:php[While `APP_DEBUG` is on, Halogen checks the panel on each request and lists every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.]
 - **You can't sign in.** Check that `APP_ENV` is `local`:rust[, that the user's email is verified] and that the panel's rule admits the user.
 - **A record answers `404`.** Check the key in the address. If your panel has [tenants](../users/tenancy.md), check that the record belongs to the current one.
 - **Search fails on PostgreSQL.** Install the `unaccent` extension, as [Databases](../reference/databases.md) shows.
@@ -574,7 +574,7 @@ Write a migration that drops the tables of the features you turned on:
 | Saved views | `saved_views` |
 | Dashboard layouts | `dashboard_layouts` |
 | Imports | :rust[`imported_rows`]:go[`imported_rows`]:php[`halogen_import_rows`] |
-| Discussions | `halogen_discussion_messages` |
+| Discussions | `halogen_discussion_mutes`, `halogen_discussion_messages` |
 | Shared drafts | `halogen_collaboration_drafts` |
 | Assistant | `halogen_screens`, `halogen_conversation_tokens`, `halogen_conversation_messages`, `halogen_conversations` |
 | Access tokens | `halogen_access_tokens` |

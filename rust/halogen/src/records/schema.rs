@@ -87,8 +87,13 @@ pub struct ExposedAction {
     pub requires_version: bool,
     /// Whether it runs on the queue.
     pub is_queued: bool,
-    /// Whether it answers with a file, which only the panel's pages download, so that only they run it.
+    /// Whether it answers with a file, which only the panel's pages take, so that only they run it. One on
+    /// the queue leaves its file in the user's notifications instead.
     pub is_download: bool,
+    /// Whether it answers with values that only the panel's pages show, and once, so that only they run it.
+    pub reveals: bool,
+    /// Whether its input requires a file, which only the panel's pages upload, so that only they run it.
+    pub requires_file: bool,
     /// The JSON Schema of its input, or none for an action that opens a URL.
     pub input: Option<Value>,
     /// The fields of its modal, in their order, whose labels name the values of its input.
@@ -128,8 +133,21 @@ impl ExposedAction {
             requires_version: definition.requires_version,
             is_queued: definition.queued,
             is_download: false,
+            reveals: false,
+            requires_file: false,
             input,
         }
+    }
+
+    // A program would put the values in an answer that it may keep, or lose them.
+    pub(crate) fn refuse_to_reveal(&self) -> laravel::Result<()> {
+        if self.reveals {
+            return Err(laravel::abort_with(
+                406,
+                "This action answers with values that only the panel's pages show: run it there.",
+            ));
+        }
+        Ok(())
     }
 
     /// Whether a user confirms the run first: a destructive action's, and one that the panel asks the
@@ -317,7 +335,9 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
+                reveals: action.reveals(),
+                requires_file: action.requires_file(user).await?,
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Record,
@@ -337,7 +357,9 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Some(action) = record_less {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction {
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
+                reveals: action.reveals(),
+                requires_file: action.requires_file(user).await?,
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Resource,
@@ -352,7 +374,8 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = Some(action.input_json_schema(user).await?.to_value());
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
+                reveals: action.reveals(),
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Records,

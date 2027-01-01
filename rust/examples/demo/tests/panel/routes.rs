@@ -224,29 +224,30 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .prop("panel.assetModules")
         .cloned()
         .unwrap_or_default();
-    let [extensions, redirects] =
+    let [extensions, notice] =
         [&modules[0], &modules[1]].map(|module| module["url"].as_str().unwrap_or_default().to_owned());
     // The demo's own module, from `public`, at its content hash.
     assert!(
         extensions.starts_with("/build/halogen-extensions/extensions.js?id="),
         "{extensions}"
     );
-    // The Redirects plugin's, which it embeds and the panel serves as its vendor assets, immutable at its hash.
+    // The Headline notice plugin's, which it embeds and the panel serves as its vendor assets, immutable at its hash.
     assert!(
-        redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id="),
-        "{redirects}"
+        notice.starts_with("http://localhost/vendor/headline-notice/headline-notice.js?id="),
+        "{notice}"
     );
-    app.get(redirects.as_str())
+    app.get(notice.as_str())
         .await
         .assert_ok()
         .assert_header_contains("content-type", "javascript")
         .assert_header_contains("cache-control", "immutable");
-    app.get("/vendor/redirects/redirects-notice.js").await.assert_ok();
+    app.get("/vendor/headline-notice/banner.js").await.assert_ok();
     let html = page.text();
     assert!(html.contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#)));
-    // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Redirects
-    // plugin's hand-written module, which has no manifest, imports its notice at the notice's own URL. The Maps
-    // and the Media library plugins' modules have a manifest and names without a hash, so the map gives each its hash.
+    // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Headline
+    // notice plugin's hand-written module, which has no manifest, imports its banner at the banner's own URL. The
+    // Barcodes, Email texts, Maps, Media library and Signature plugins' modules have a manifest and names without a
+    // hash, so the map gives each its hash.
     let start = html.find(r#"<script type="importmap""#).expect("an import map");
     let map = &html[start + html[start..].find('>').expect("the map's tag") + 1..];
     let map: Value = serde_json::from_str(&map[..map.find("</script>").expect("the map's end")]).expect("the map");
@@ -257,12 +258,31 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .filter(|specifier| specifier.starts_with('/') || specifier.starts_with("http"))
         .collect();
     let modules = [
+        "barcodes-panel/barcodes-camera",
+        "barcodes-panel/barcodes-image",
+        "barcodes-panel/barcodes-input",
+        "barcodes-panel/barcodes-labels",
+        "barcodes-panel/barcodes-scan",
+        "barcodes-panel/camera",
+        "barcodes-panel/draw",
+        "barcodes-panel/icons",
+        "barcodes-panel/reader",
+        "barcodes-panel/words",
+        "email-texts-panel/email-texts-preview",
         "maps-panel/maps-entry",
         "maps-panel/maps-picker",
         "maps-panel/place-map",
         "media-library-panel/crop-editor",
+        "media-library-panel/details-editor",
         "media-library-panel/existing-files",
+        "media-library-panel/media-texts",
         "media-library-panel/media-upload",
+        "media-library-panel/parts",
+        "media-library-panel/repeat",
+        "media-library-panel/words",
+        "signature-panel/paper",
+        "signature-panel/signature-entry",
+        "signature-panel/signature-field",
     ]
     .map(|name| format!("http://localhost/vendor/{name}.js"));
     assert_eq!(mapped, modules.iter().map(String::as_str).collect());

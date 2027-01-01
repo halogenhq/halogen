@@ -1383,7 +1383,7 @@ export interface HalogenContractV1Errors {
     [k: string]: unknown;
 }
 /**
- * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead. A `401` past the panel's `idleTimeout` has the `reason` `idle`, and the renderer leaves the page for the login even over a form that isn't saved.
+ * The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash. A `401` tells that nobody is logged in, as once the session has ended: every request for JSON gets it, and so does an Inertia visit that writes or that the page sends by itself, such as a poll, so that the renderer can keep the page. A visit that the user starts leads to the login page instead. A `401` past the panel's `idleTimeout`, or past the end of the login that `loginSecondsLeft` counts to, has the `reason` `idle`, and the renderer leaves the page for the login even over a form that isn't saved.
  *
  * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
  * via the `definition` "ErrorResponse".
@@ -1473,7 +1473,7 @@ export interface ValidationErrors {
     [k: string]: string;
 }
 /**
- * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option, recovery codes and an undone call of the assistant.
+ * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option, recovery codes, revealed values and an undone call of the assistant.
  */
 export interface HalogenContractV1Flash {
     [k: string]: unknown;
@@ -1509,6 +1509,11 @@ export interface Flash {
      */
     conflict?: Conflict;
     /**
+     * The file that an action's run made, which the page opens over itself when it names a
+     * `viewer` and downloads otherwise.
+     */
+    file?: FileDetails;
+    /**
      * The drawings of the icons that the toasts name.
      */
     iconNodes?: IconNodes;
@@ -1527,6 +1532,10 @@ export interface Flash {
      */
     recoveryCodes?: string[];
     /**
+     * The values that an action's run reveals, which the page shows this once in a dialog.
+     */
+    revealedValues?: RevealedValues;
+    /**
      * The toasts to show, in the order the request sent them, such as a save's "Created" and the
      * toast of the resource's `after_create` hook beside it.
      */
@@ -1535,6 +1544,42 @@ export interface Flash {
      * The assistant's call whose run the request undid, which the open conversation marks.
      */
     undone?: UndoneCall;
+}
+/**
+ * The values that an action's run shows once, such as a key that it just made. Nothing keeps them:
+ * no notification, log or answer to a program has them, and neither does the next page.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "RevealedValues".
+ */
+export interface RevealedValues {
+    /**
+     * The sentence under the title, in place of the one that asks the user to copy the values now.
+     */
+    description?: string;
+    /**
+     * The dialog's title.
+     */
+    title: string;
+    /**
+     * The values, in order.
+     *
+     * @minItems 1
+     */
+    values: [RevealedValue, ...RevealedValue[]];
+}
+/**
+ * A value that an action's run reveals, beside a button that copies it.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "RevealedValue".
+ */
+export interface RevealedValue {
+    /**
+     * What the value is, such as "API key".
+     */
+    label: string;
+    value: string;
 }
 /**
  * A call of the assistant whose run the user undid.
@@ -3897,7 +3942,7 @@ export type ActivityKind = 'created' | 'updated' | 'deleted' | 'action' | 'bulkA
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOriginKind".
  */
-export type ActivityOriginKind = 'mcp' | 'api' | 'assistant';
+export type ActivityOriginKind = 'mcp' | 'api' | 'assistant' | 'impersonation';
 /**
  * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
  * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
@@ -3940,6 +3985,10 @@ export type AuthLoginProps = SharedProps & {
      * sets others. Absent with `url` on a panel without a password login, which shows its other buttons alone.
      */
     form?: Form;
+    /**
+     * Whether the user's login reached the panel's limit on how long one lasts. Only until the next login.
+     */
+    hasExpired?: boolean;
     /**
      * The panel's limit in seconds, which logged the user out because they weren't active for as long. Only
      * until the next login.
@@ -4414,6 +4463,10 @@ export type PagesShowProps = SharedProps & {
      * The page's discussion, when it has one.
      */
     discussion?: Discussion | null;
+    /**
+     * The profile's switch of the discussions' emails, in a panel that sends them and keeps what a user muted.
+     */
+    discussionMail?: DiscussionMailState | null;
     /**
      * The signed URLs that download the files of the mounted data's `downloadable` fields, under their original names where the field keeps them.
      */
@@ -5341,8 +5394,8 @@ export interface ActivityEntry {
      */
     label: string;
     /**
-     * Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
-     * actor.
+     * Where the entry comes from, when it isn't the actor on the panel's own pages: a client, or a
+     * user, that acted as them.
      */
     origin?: ActivityOrigin;
     /**
@@ -5367,7 +5420,7 @@ export interface ActivityEntry {
     restoredFrom?: ActivityRestoredFrom;
 }
 /**
- * Where an entry of the activity log comes from, when it isn't the panel's own pages.
+ * Where an entry of the activity log comes from, when it isn't the actor on the panel's own pages.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityOrigin".
@@ -5382,7 +5435,11 @@ export interface ActivityOrigin {
      */
     conversation?: string;
     /**
-     * What the client is.
+     * The name of the user who acted as the actor, when the account still exists, for an impersonation.
+     */
+    impersonator?: string;
+    /**
+     * What acted as the actor.
      */
     kind: ActivityOriginKind;
 }
@@ -6096,6 +6153,31 @@ export interface DiscussionAssistant {
     reads: string[];
 }
 /**
+ * The profile's switch of the discussions' emails, which the bell still tells of.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionMailState".
+ */
+export interface DiscussionMailState {
+    /**
+     * Whether the panel emails the user what its discussions tell them.
+     */
+    enabled: boolean;
+    /**
+     * Where a `PUT` of `DiscussionMailWrite` turns the emails on or off.
+     */
+    url: string;
+}
+/**
+ * The JSON body that `PUT {profile}/discussion-mail` takes.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionMailWrite".
+ */
+export interface DiscussionMailWrite {
+    enabled: boolean;
+}
+/**
  * A message of a discussion, as a reader sees it.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6143,6 +6225,10 @@ export interface DiscussionMessage {
      * The message's ID, a ULID.
      */
     id: string;
+    /**
+     * Whether the reader muted the thread that the message starts, with `POST {context}/discussion/{message}/mute`, which a `DELETE` takes back. Absent on a reply, and where the panel keeps no mutes.
+     */
+    isMuted?: boolean;
     /**
      * Whether the reader wrote it, or asked for the answer.
      */
@@ -6512,17 +6598,22 @@ export interface OauthServer {
     url: string;
 }
 /**
- * How long the user stays logged in without doing anything, from `GET {path}/idle` on a panel with an
- * `idleTimeout`. Asking isn't an activity.
+ * How long the user stays logged in, from `GET {path}/idle` on a panel with an `idleTimeout` or a
+ * `loginSecondsLeft`. Asking isn't an activity.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "IdleStatus".
  */
 export interface IdleStatus {
     /**
-     * The whole seconds until the limit.
+     * The whole seconds until the login ends, whatever the user does. Absent on a panel without such a limit.
      */
-    secondsLeft: number;
+    loginSecondsLeft?: number;
+    /**
+     * The whole seconds until the login ends if the user does nothing. Absent on a panel without an
+     * `idleTimeout`.
+     */
+    secondsLeft?: number;
 }
 /**
  * Whether the user confirmed it's them within the panel's timeout, from
@@ -7443,6 +7534,10 @@ export interface FileUrls {
  */
 export interface NamedImage {
     /**
+     * The text under the image in an `ImageEntry`, such as who took it. A column and a stack draw none.
+     */
+    caption?: string;
+    /**
      * The image's text alternative.
      */
     name: string;
@@ -7581,6 +7676,10 @@ export interface ResourceRecord {
         [k: string]: CellState;
     };
     /**
+     * The color that the table's `recordColor` gives the record, which tints its row and its card on a phone or a board.
+     */
+    $color?: Color;
+    /**
      * The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.
      */
     $currencies?: {
@@ -7592,6 +7691,10 @@ export interface ResourceRecord {
     $html?: {
         [k: string]: string;
     };
+    /**
+     * The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` lays out.
+     */
+    $layoutColor?: Color;
     /**
      * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
      */
@@ -8521,6 +8624,11 @@ export type TextInput = FieldBase & {
      * The largest number a number input takes.
      */
     maxValue?: number;
+    /**
+     * The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the text
+     * `{{ name }}`, which the application fills, and a value with a tag that isn't listed is invalid.
+     */
+    mergeTags?: MergeTag[];
     /**
      * The fewest characters the value may have.
      */
@@ -10043,6 +10151,13 @@ export type RepeatableEntry = EntryBase & {
  * does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
  * image node) until the save stores the file under a path.
  *
+ * An image with a caption is a `<figure><img><figcaption>` (a `figure` node that holds an `image`
+ * and a `figcaption` node of inline content). Neither element has an attribute, and an image without
+ * a caption is stored alone. The caption is text of the content: the length limits count it, a search
+ * of the column finds it, and it has a line of its own in the content's plain text. The image's `alt`
+ * is none of that. The server cleans each element by itself, as
+ * `conformance/vectors/rich-text-captions.json` has it, and a figure goes with its image.
+ *
  * A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">` (a
  * `customBlock` node with `id` and `config`), whose form and preview the server gives under the
  * field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
@@ -10099,6 +10214,11 @@ export type RichEditor = FieldBase & {
      */
     maxHeight?: string;
     /**
+     * The most characters that the content's text may have. A caption counts. The markup,
+     * the images and the line ends don't, as `conformance/vectors/rich-text-lengths.json` has it.
+     */
+    maxLength?: number;
+    /**
      * Whether the user mentions records by typing `@`, which the server searches at
      * `{resource}/fields/{name}/mentions?search=..`.
      */
@@ -10111,6 +10231,10 @@ export type RichEditor = FieldBase & {
      * The editor's least height, a CSS length, `10rem` unless set.
      */
     minHeight?: string;
+    /**
+     * The fewest characters that the content's text may have.
+     */
+    minLength?: number;
     /**
      * Whether the column takes `null`, which the renderer sends for an empty editor.
      */
@@ -11435,8 +11559,9 @@ export type FontWeight =
     'thin' | 'extralight' | 'light' | 'normal' | 'medium' | 'semibold' | 'bold' | 'extrabold' | 'black';
 /**
  * An action that a form shows beside a field or among its components. Without a `transform`, it runs
- * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
- * answers with what it changed. With one, the browser runs the transform alone, without a request.
+ * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it and what
+ * its modal collected as `input`, and answers with what it changed. With one, the browser runs the
+ * transform alone, without a request.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "FormAction".
@@ -12054,12 +12179,18 @@ export interface Action {
         [k: string]: unknown;
     };
     /**
+     * The labels of the choices that the modal's selects start with by their defaults, which a field of
+     * the modal's `fill` has no use for.
+     */
+    optionLabels?: OptionLabels;
+    /**
      * Whether a button shows its color as an outline on the card, rather than filled.
      */
     outlined?: boolean;
     /**
      * Whether the action runs on the queue rather than during the request: its run answers at once,
-     * and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+     * and the shared `queuedRuns` prop reports its progress until a notification sums it up. A queued bulk action runs on up to
+     * 100,000 records, whatever the table's `maxSelectableRecords` is.
      */
     queued?: boolean;
     /**
@@ -12090,7 +12221,8 @@ export interface Action {
     resourceAction?: boolean;
     /**
      * The endpoint that a notification's action posts to, which runs a record action there under its
-     * authorization and rate limit, instead of opening a URL.
+     * authorization and rate limit, or fetches the file that a queued run made, instead of opening a
+     * URL.
      */
     runUrl?: string;
     /**
@@ -12558,6 +12690,23 @@ export interface LiveField {
     onBlur?: boolean;
 }
 /**
+ * A merge tag of a rich editor or a text input, which the value holds by its name and the application replaces
+ * with the tag's own value.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "MergeTag".
+ */
+export interface MergeTag {
+    /**
+     * What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.
+     */
+    label: string;
+    /**
+     * The name that the value holds.
+     */
+    name: string;
+}
+/**
  * Options of a `Select` or a `CheckboxList` shown under a heading.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -12602,6 +12751,10 @@ export interface SelectOption {
      * records of two types may share a key.
      */
     parent?: string;
+    /**
+     * What the option carries for a component of the host's own, such as a file's dimensions. No renderer draws it.
+     */
+    props?: unknown;
     /**
      * The value that the field submits.
      */
@@ -13158,22 +13311,6 @@ export interface RichEditorBlock {
     label: string;
 }
 /**
- * A merge tag, which the content stores by its name and the application replaces as it renders it.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "MergeTag".
- */
-export interface MergeTag {
-    /**
-     * What the editor shows for it, written `{{ label }}`.
-     */
-    label: string;
-    /**
-     * The name that the content stores.
-     */
-    name: string;
-}
-/**
  * A color of the text color tool, stored as the text's `data-color`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -13387,6 +13524,17 @@ export interface ContentLocale {
     label: string;
 }
 /**
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload. Those at such a path also name what an item that the user adds to the list starts with.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabels".
+ */
+export interface OptionLabels {
+    [k: string]: OptionLabel;
+}
+/**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
  * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
  * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
@@ -13529,17 +13677,6 @@ export interface EntryStates {
     values: {
         [k: string]: unknown;
     };
-}
-/**
- * The labels of the records that a record's relationship fields have chosen, by field, or for a
- * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
- * preload.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "OptionLabels".
- */
-export interface OptionLabels {
-    [k: string]: OptionLabel;
 }
 /**
  * A layout that groups a table's records into the columns of a board, by the value of a column. A move of a card writes the column through `PATCH {panel}/{resource}/{key}/columns/{column}`, as a select column's cell does, and the page's `boardColumns` counts the records of each column.
@@ -13849,7 +13986,7 @@ export interface QueryConstraint {
  */
 export interface Calendar {
     /**
-     * The color of the records on the days, `primary` unless set.
+     * The color of the records on the days, `primary` unless set. A record with a `$layoutColor` has that one.
      */
     color?: Color;
     /**
@@ -14296,7 +14433,7 @@ export interface CustomFilter {
  */
 export interface Dashboard {
     /**
-     * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
+     * The columns that the widgets lay out in, each spanning one unless it sets its `columnSpan`. An empty object leaves them to the renderer, which fills every row.
      */
     columns: ResponsiveCount;
     /**
@@ -14527,6 +14664,10 @@ export interface Exporter {
      * another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.
      */
     formats: ExportFormat[];
+    /**
+     * The labels of the choices that the options' selects start with by their defaults.
+     */
+    optionLabels?: OptionLabels;
     /**
      * The components of the options that the dialog asks for under the columns and the kinds of file,
      * whose values the request sends as `options`.
@@ -14857,6 +14998,10 @@ export interface Importer {
      * The most rows that a file may hold.
      */
     maxRows: number;
+    /**
+     * The labels of the choices that the options' selects start with by their defaults.
+     */
+    optionLabels?: OptionLabels;
     /**
      * The components of the options that the dialog asks for under the file's columns. The request
      * sends their values as `options`, a JSON object as text, since its body holds the file.
@@ -15342,8 +15487,8 @@ export interface Table {
      */
     locales?: FormLocales;
     /**
-     * The most records that a bulk action runs on. The list offers to select every matching
-     * record only when they are no more.
+     * The most records that a bulk action runs on during the request. The list offers to select every
+     * matching record only when one of its bulk actions runs on that many.
      */
     maxSelectableRecords: number;
     /**
@@ -17089,6 +17234,11 @@ export interface Panel {
      */
     loginField: string;
     /**
+     * The seconds until the panel ends the member's login, whatever they do. The renderer warns them a minute
+     * before. Absent on a panel without such a limit.
+     */
+    loginSecondsLeft?: number;
+    /**
      * Where a guest logs in, which the error page links to. Only a guest receives it.
      */
     loginUrl?: string;
@@ -17250,7 +17400,7 @@ export interface Sidebar {
      */
     collapsible?: SidebarCollapsible;
     /**
-     * Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+     * Whether the user keeps it collapsed or open, as the `sidebar_state` cookie holds it across their visits. Without it the user has chosen neither: a sidebar that collapses to its icons starts as them below `xl`, and any other starts open.
      */
     isCollapsed?: boolean;
     /**

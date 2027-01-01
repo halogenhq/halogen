@@ -5,12 +5,14 @@ declare(strict_types=1);
 use Halogen\RichContent\ContentDocument;
 use Halogen\RichContent\ContentHtml;
 use Halogen\RichContent\ContentRules;
+use Halogen\RichContent\MergeTags;
 use Halogen\RichContent\RichContentExtension;
 use Halogen\RichContent\RichContentRenderer;
 use Halogen\RichContent\TextColor;
 use Halogen\Tests\RichContent\MeetupCard;
 use Halogen\Tests\TestCase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 
 uses(TestCase::class);
 
@@ -109,6 +111,58 @@ it('tells content that shows nothing', function (string $content, bool $isBlank)
     ['<div data-type="customBlock" data-id="poll" data-config="{}"></div>', true],
 ]);
 
+it('measures the text of content alone', function (string $html, ?array $document, int $length) {
+    $rules = new ContentRules(hasMentions: true, mergeTags: ['first_name']);
+    expect(ContentHtml::length((new ContentHtml($rules))->sanitize($html)))->toBe($length);
+    if ($document !== null) {
+        expect(ContentDocument::length((new ContentDocument($rules))->sanitize($document)))->toBe($length);
+    }
+})->with(function (): iterable {
+    /** @var array{cases: list<array{name: string, html: string, document?: array<string, mixed>, length: int}>} $vector */
+    $vector = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/conformance/vectors/rich-text-lengths.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($vector['cases'] as $case) {
+        yield $case['name'] => [$case['html'], $case['document'] ?? null, $case['length']];
+    }
+});
+
+it('keeps the caption of an image, and nothing hostile in it', function (string $html, string $kept, ?string $detached) {
+    $clean = (new ContentHtml(new ContentRules))->sanitize($html);
+    expect($clean)->toBe($kept);
+    if ($detached !== null) {
+        expect(ContentHtml::attach($clean, fn (): null => null))->toBe($detached);
+    }
+})->with(function (): iterable {
+    /** @var array{cases: list<array{name: string, html: string, keptHtml?: string, detachedHtml?: string}>} $vector */
+    $vector = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/conformance/vectors/rich-text-captions.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($vector['cases'] as $case) {
+        yield $case['name'] => [$case['html'], $case['keptHtml'] ?? $case['html'], $case['detachedHtml'] ?? null];
+    }
+});
+
+it('keeps the caption of an image in a document, and nothing hostile in it', function (array $document, array $kept, ?array $detached) {
+    $clean = (new ContentDocument(new ContentRules))->sanitize($document);
+    expect($clean)->toEqual($kept);
+    if ($detached !== null) {
+        expect(ContentDocument::attach($clean, fn (): null => null))->toEqual($detached);
+    }
+})->with(function (): iterable {
+    /** @var array{cases: list<array{name: string, document?: array<string, mixed>, keptDocument?: array<string, mixed>, detachedDocument?: array<string, mixed>}>} $vector */
+    $vector = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/conformance/vectors/rich-text-captions.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($vector['cases'] as $case) {
+        if (isset($case['document'])) {
+            yield $case['name'] => [$case['document'], $case['keptDocument'] ?? $case['document'], $case['detachedDocument'] ?? null];
+        }
+    }
+});
+
+it('keeps the attributes of a figure that an extension declares', function () {
+    $rules = new ContentRules(extensions: [RichContentExtension::make('wide')->element('figure', 'data-width')->node('figure', 'width')]);
+    $html = '<figure data-width="full"><img src="/a.png"></figure>';
+    $document = ['type' => 'doc', 'content' => [['type' => 'figure', 'attrs' => ['width' => 'full']]]];
+    expect((new ContentHtml($rules))->sanitize($html))->toBe($html)
+        ->and((new ContentDocument($rules))->sanitize($document))->toBe($document);
+});
+
 it('takes deep content without a limit of its length', function () {
     $content = str_repeat('<blockquote>', 5000).'<p>'.str_repeat('word ', 10000).'</p>';
     expect(strlen((new ContentHtml(new ContentRules))->sanitize($content)))->toBeGreaterThan(100_000);
@@ -165,7 +219,25 @@ it('renders the content for a page', function () {
             ['type' => 'heading', 'attrs' => ['level' => 3], 'content' => [['type' => 'text', 'text' => 'A & b', 'marks' => [['type' => 'bold'], ['type' => 'textColor', 'attrs' => ['data-color' => 'red']]]]]],
             ['type' => 'orderedList', 'attrs' => ['start' => 3], 'content' => [['type' => 'listItem', 'content' => [['type' => 'mergeTag', 'attrs' => ['id' => 'first_name']]]]]],
             ['type' => 'customBlock', 'attrs' => ['id' => 'meetup-card', 'config' => ['meetup_id' => 7]]],
-        ]])->toHtml())->toBe('<h3><strong><span data-color="red" style="color:light-dark(#dc2626, #f87171)">A &amp; b</span></strong></h3><ol start="3"><li>&lt;b&gt;Ann&lt;/b&gt;</li></ol><article>Meetup 7</article>');
+            ['type' => 'figure', 'content' => [['type' => 'image', 'attrs' => ['src' => '/a.png', 'alt' => 'Chairs']], ['type' => 'figcaption', 'content' => [['type' => 'text', 'text' => 'The room']]]]],
+        ]])->toHtml())->toBe('<h3><strong><span data-color="red" style="color:light-dark(#dc2626, #f87171)">A &amp; b</span></strong></h3><ol start="3"><li>&lt;b&gt;Ann&lt;/b&gt;</li></ol><article>Meetup 7</article><figure><img src="/a.png" alt="Chairs"><figcaption>The room</figcaption></figure>');
+});
+
+it('puts the trusted HTML of a merge tag in as it is', function () {
+    $renderer = RichContentRenderer::make()->mergeTagsUsing(fn (string $name): string|HtmlString|null => match ($name) {
+        'items' => new HtmlString('<strong data-sum="2">2 &times; Hat</strong>'),
+        'first_name' => '<b>Ann</b>',
+        default => null,
+    });
+    $tag = fn (string $name): string => "<span data-type=\"mergeTag\" data-id=\"{$name}\">x</span>";
+    expect($renderer->toHtml("<p>{$tag('items')}, {$tag('first_name')}, {$tag('other')}</p>")->toHtml())
+        ->toBe('<p><strong data-sum="2">2 &times; Hat</strong>, &lt;b&gt;Ann&lt;/b&gt;, {{ other }}</p>');
+});
+
+it('fills the merge tags of a text with long runs of spaces', function () {
+    $spaces = str_repeat(' ', 2_000_000);
+    expect(MergeTags::fill("Hi {{ first_name }} {{{$spaces}}}", fn (): string => 'Ann'))->toBe("Hi Ann {{{$spaces}}}")
+        ->and(MergeTags::firstUnknown("{{ a{$spaces}b {{ old }}", []))->toBe('old');
 });
 
 it('gives an attached image without a URL the one of its file', function () {

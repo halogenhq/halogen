@@ -85,7 +85,7 @@ func writeSchemaOf(inputs []bind.Input, props map[string]map[string]jsontext.Val
 			continue
 		}
 		required := creates && slices.Contains(input.RequiredOn, operation)
-		if kept.Holds(column) || input.Upload != nil || !creates && access.IsLocked(column) {
+		if kept.Holds(column) || input.Upload != nil || handsFiles(input) || !creates && access.IsLocked(column) {
 			if required {
 				requires = append(requires, column)
 			}
@@ -178,7 +178,9 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.
 		described["default"] = raw
 	}
 	for prop, keyword := range map[string]string{"maxLength": "maxLength", "minLength": "minLength", "maxValue": "maximum", "minValue": "minimum", "maxItems": "maxItems", "minItems": "minItems"} {
-		if value, ok := number(prop); ok {
+		// A rich editor's lengths count its text, which the markup makes longer.
+		isOfText := input.Content != nil && (prop == "maxLength" || prop == "minLength")
+		if value, ok := number(prop); ok && !isOfText {
 			described[keyword] = value
 		}
 	}
@@ -253,7 +255,7 @@ func itemSchema(list bind.Input, props map[string]map[string]jsontext.Value, acc
 		within := access.Items(list.Field.Column, kind.Block)
 		for _, input := range kind.Inputs {
 			column := input.Field.Column
-			if input.Upload == nil && !input.CurrentPassword && !within.IsHidden(column) {
+			if input.Upload == nil && !handsFiles(input) && !input.CurrentPassword && !within.IsHidden(column) {
 				properties[column] = fieldSchema(input, props[column], within)
 			}
 		}

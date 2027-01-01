@@ -82,7 +82,7 @@ final class Stickers extends RelatedValue implements ImportsValue, SearchesOptio
     public function search(string $search): array
     {
         return array_filter(
-            ['star' => Option::make('star', 'Star')->description('Of gold.')->image('/star.svg'), 'moon' => 'Moon', '7' => 'Seven'],
+            ['star' => Option::make('star', 'Star')->description('Of gold.')->image('/star.svg')->props(['points' => 5]), 'moon' => 'Moon', '7' => 'Seven'],
             fn (string|Option $option): bool => Str::contains(is_string($option) ? $option : $option->label, $search, true),
         );
     }

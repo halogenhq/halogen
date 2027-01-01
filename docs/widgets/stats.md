@@ -97,6 +97,8 @@ If a figure should always follow the rules of one place, :rust[set it using the 
 
 :rust[Both methods]:go[Both methods]:php[The method] also :rust[accept]:go[accept]:php[accepts] a number written as text, such as `"1250.50"`. :rust[A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If you pass something else, the widget fails when it loads.]:go[A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If you pass something else, the widget fails when it loads.]:php[A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If the currency doesn't exist, the widget fails when it loads.]
 
+If your column stores amounts in cents, or in the smallest unit of another currency, add :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`]. A sum of `1999` is then $19.99 in dollars and ¥1,999 in yen. The [goal](#targets) is read the same way, so write it in cents too.
+
 ### Dates
 
 You may show a date or a time. Halogen writes it in the language and time zone of the user:
@@ -195,6 +197,20 @@ You may show how a figure has changed using the :rust[`compare_previous`]:go[`Co
 :rust[Set the comparison before you count. ]:go[Set the comparison before you count. ]Halogen adds the dates to your query, so don't limit it to a period yourself. The query runs twice, once for each period.
 
 If the days before gave zero or no value, there is nothing to compare with, and the change doesn't appear. The shortest period is one day.:go[ A negative number makes the widget fail when it loads.]
+
+### Comparing the days you name [#given-days]
+
+To cover two dates instead of a number of days, use the :rust[`compare_between`]:go[`CompareBetween`]:php[`compareBetween`] method. It takes the date column, the first day and the last day. In this example, the stat counts the customers of a sale that ran for 11 days, and compares them with the 11 days before it:
+
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/given-days]{meta='title="src/admin/widgets/shop_overview.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/given-days]{meta='title="admin/widgets/stats.go"'}
+
+::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/given-days]{meta='title="app/Admin/Widgets/ShopOverview.php"'}
+
+Both days count in full, from midnight to midnight in the [user's time zone](../panels/languages.md#time-zones). If the last day is today or later, both figures stop at the current time of day, so a morning is compared with a morning. A [trend](charts.md#trends) between the same dates covers the same days.
+
+The dates may come from the [filters of a dashboard](dashboards.md#period). A stat with two dates can't offer ranges, because the dates already say what it covers.
 
 ### Letting the user choose the days [#ranges]
 
@@ -337,6 +353,7 @@ These methods read a figure from your records.
 | Query | `Stat::of` | `NewStatAggregate` | Second argument of `Stat::count` | Starts from the records of a query. |
 | Label | `label` | `Label` | First argument of `Stat::count` | Replaces the label of the model or column. |
 | Comparison | `compare_previous` | `ComparePrevious` | `comparePrevious` | Compares with the same number of days before. |
+| Days you name | `compare_between` | `CompareBetween` | `compareBetween` | Covers the days between two dates, and compares with as many days before. |
 | Ranges | `ranges` | `Ranges` | `ranges` | Lets the user choose the period. |
 | Range choices | `StatRange::days`, `MonthToDate`, `QuarterToDate`, `YearToDate` | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeQuarterToDate`, `StatRangeYearToDate` | `StatRange::days`, `monthToDate`, `quarterToDate`, `yearToDate` | Name a period. |
 | Count | `count` | `Count` | `Stat::count` | Counts the records. |
@@ -350,6 +367,7 @@ These methods change what a card shows.
 |---|---|---|---|---|
 | Value | `Stat::new` | `NewStat` | `Stat::make` | Shows a value you already have. |
 | Money | `money` | `Money` | `money` | Shows an amount in a currency. |
+| Minor units | `minor_units` | `MinorUnits` | `minorUnits` | Reads an amount and its goal in cents. |
 | Locale | `locale` | `Locale` | `money`, `numeric` | Formats the number for one place. |
 | Moments | `Formatted::date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `Formatted::date`, `dateTime`, `time`, `since` | Show a date, a time or how long ago. |
 | Size and duration | `Formatted::bytes`, `duration` | `Bytes`, `Duration` | `Formatted::bytes`, `duration` | Show a size or a length of time. |

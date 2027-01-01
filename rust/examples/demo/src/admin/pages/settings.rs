@@ -15,9 +15,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::admin::navigation::WebsiteCluster;
-use crate::models::{Post, Publication, Role, User};
+use crate::invitations;
+use crate::models::{Role, User};
 use crate::policies::AdminPolicy;
-use crate::{invitations, jobs};
 
 /// The publication's settings, a group of the Settings plugin, which its Settings page edits and the
 /// website reads.
@@ -93,8 +93,7 @@ impl halogen::Page for SettingsPage {
                 .button()
                 .outlined()
                 .add::<InviteStaff>()
-                .add::<PurgeCache>()
-                .add::<RebuildSearchIndex>(),
+                .add::<PurgeCache>(),
         )
     }
 
@@ -135,48 +134,6 @@ impl PageAction<SettingsPage> for PurgeCache {
     }
 }
 
-/// Puts every post of the title into the website's search index again, as each save does for its own post, such as
-/// after the search engine's settings change. A title's archive takes longer than a request, so it runs on the
-/// search queue's own worker, one rebuild at a time, for up to half an hour.
-#[derive(Action)]
-pub struct RebuildSearchIndex;
-
-impl PageAction<SettingsPage> for RebuildSearchIndex {
-    type Input = ();
-
-    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label("Rebuild the search index")
-            .past_label("Rebuilt the search index")
-            .icon(Icon::ScanSearch)
-            .requires_confirmation()
-            .modal_description("Runs in the background")
-            .queue("search")
-            .timeout(30.minutes())
-            .without_overlapping()
-            .authorization_tooltip()
-    }
-
-    async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(editors(user))
-    }
-
-    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        let posts = Post::query()
-            .filter(Post::publication_id.eq(halogen::tenancy::key::<Publication>()?))
-            .pluck(Post::id)
-            .await?;
-        for post in &posts {
-            jobs::reindex(*post).await?;
-        }
-        Ok(ActionResult::success(lang::choice!(
-            posts.len(),
-            "The search index holds the title's one post",
-            "The search index holds the title's :count posts"
-        )))
-    }
-}
-
 /// Sends the editor an email from the contact address as the form holds it, before they save it, to
 /// check that the publication's mail goes out from there, five times an hour at most, so that a mail
 /// provider never takes the publication for a spammer.
@@ -185,6 +142,7 @@ pub struct SendTestEmail;
 
 impl FormAction<Settings> for SendTestEmail {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
@@ -206,7 +164,7 @@ impl FormAction<Settings> for SendTestEmail {
         Ok(editors(user))
     }
 
-    async fn handle(state: &mut FormState<Settings>, user: &User) -> laravel::Result<ActionResult> {
+    async fn handle(state: &mut FormState<Settings>, user: &User, _: ()) -> laravel::Result<ActionResult> {
         let from = state.get(Settings::contact_email).unwrap_or_default();
         Rules::new()
             .field(

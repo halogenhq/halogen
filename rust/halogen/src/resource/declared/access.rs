@@ -185,6 +185,10 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         Some(self.parts.policy.as_ref()?.ability(method))
     }
 
+    fn declares_view(&self) -> bool {
+        self.parts.policy.as_ref().is_some_and(|policy| policy.declares_view)
+    }
+
     fn policy_type(&self) -> Option<std::any::TypeId> {
         Some(self.parts.policy.as_ref()?.policy)
     }

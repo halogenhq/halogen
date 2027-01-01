@@ -32,7 +32,7 @@ func (NormalizeSKU) Authorize(_ context.Context, user *models.User, _ *models.Pr
 	return auth.Deny("Only an admin changes the catalog.")
 }
 
-func (NormalizeSKU) Handle(_ context.Context, state *form.State, p *models.Product, _ *models.User) (*action.Result, error) {
+func (NormalizeSKU) Handle(_ context.Context, state *form.State, p *models.Product, _ *models.User, _ struct{}) (*action.Result, error) {
 	if sku, ok := state.Get(&p.SKU); ok {
 		state.Set(&p.SKU, strings.ToUpper(sku))
 	}

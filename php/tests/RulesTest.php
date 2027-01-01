@@ -11,6 +11,7 @@ use Halogen\Form\DateTimePicker;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\RelativeDate;
+use Halogen\Form\RichEditor;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
@@ -101,6 +102,7 @@ it('checks a text', function (Closure $rule, string $valid, string $invalid, str
     [fn (TextInput $field) => $field->ipv6(), '::1', '1.2.3.4', 'The title field must be a valid IPv6 address.'],
     [fn (TextInput $field) => $field->macAddress(), '00:1A:2B:3C:4D:5E', '00:1A', 'The title field must be a valid MAC address.'],
     [fn (TextInput $field) => $field->json(), '{"a": 1}', '{a}', 'The title field must be a valid JSON string.'],
+    [fn (TextInput $field) => $field->mergeTags(['first_name' => 'First name']), 'Hi {{first_name}}', '{{ first_name }}, {{old}}', 'The title field doesn\'t take the merge tag {{ old }}.'],
     [fn (TextInput $field) => $field->hexColor(), '#fa0', '#fa', 'The title field must be a valid hexadecimal color.'],
     [fn (TextInput $field) => $field->endsWith('.md', 'a,b'), 'xa,b', 'x.txt', 'The title field must end with one of the following: .md, a,b.'],
     [fn (TextInput $field) => $field->doesntStartWith('/'), 'a/', '/a', 'The title field must not start with one of the following: /.'],
@@ -256,6 +258,20 @@ it('names the field for a member of its value', function (array $place) use ($bo
     'null' => [['lat' => null, 'lng' => 105.8532]],
 ]);
 
+it('limits the text of a rich editor, and not its markup', function () use ($booking) {
+    $text = RichEditor::make($booking->title)->minLength(3)->maxLength(5);
+    expect(errorsOf([$text], ['title' => '<p><strong>Hello</strong></p>']))->toBe([])
+        ->and(errorsOf([$text], ['title' => '<p></p>']))->toBe([])
+        ->and(errorsOf([$text], ['title' => '<p>Hi</p>']))->toBe(['title' => ['The title field must be at least 3 characters.']])
+        ->and(errorsOf([$text->validationMessage(RuleKind::Max, 'Keep it under :max.')], ['title' => '<p>Hello!</p>']))->toBe(['title' => ['Keep it under 5.']])
+        ->and($text->valueDescription())->toBe('Between 3 and 5 characters of text, without the markup.');
+
+    $document = RichEditor::make($booking->tags)->maxLength(5);
+    $of = fn (string $text): array => ['tags' => ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]]]]];
+    expect(errorsOf([$document], $of('Hello')))->toBe([])
+        ->and(errorsOf([$document], $of('Hello!')))->toBe(['tags' => ['The tags field must not be greater than 5 characters.']]);
+});
+
 it('gives the browser every pattern, and Laravel each with its own message', function () use ($booking) {
     $schema = TextInput::make($booking->title)->alphaNum()->regex('^[a-z]')->toSchema();
 
@@ -286,14 +302,14 @@ it('reports the rules that a field can\'t have', function () use ($booking) {
         'TextInput [title] has the pattern [/^a$/], which PHP can\'t read. Write it without delimiters.',
         'TextInput [title] has the pattern [(], which PHP can\'t read. Write it without delimiters.',
         'TextInput [title] compares numbers with lte(), and isn\'t one: make it `numeric()`.',
-        'TextInput [title] has a rule that reads [reserved], and the form has no field of it.',
+        'TextInput [title] has a rule that reads [reserved], and the form has no field of it. Add the field.',
         'TextInput [capacity] is a number, which alpha() and startsWith() can\'t read.',
-        'TextInput [capacity] has a rule that reads [reserved], and the form has no field of it.',
+        'TextInput [capacity] has a rule that reads [reserved], and the form has no field of it. Add the field.',
         'TextInput [code] counts its characters after its label: do it under the input, with `belowContent()`.',
         'TextInput [code] waits to send its state, and has no `afterStateUpdated()` that reads it.',
-        'TextInput [code] asks for the ability [publish], which Halogen\\Tests\\Fixtures\\Policies\\BookingPolicy lacks.',
+        'TextInput [code] asks for the ability [publish], which Halogen\\Tests\\Fixtures\\Policies\\BookingPolicy lacks. Add the method.',
         'TextInput [status] takes the current password without masking it: call `password()` too.',
-        'TextInput [pin] has a rule that reads [pin_confirmation], and the form has no field of it.',
+        'TextInput [pin] has a rule that reads [pin_confirmation], and the form has no field of it. Add the field.',
         'TextInput [seat] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'Textarea [remarks] has the pattern [[], which PHP can\'t read. Write it without delimiters.',
     ]);

@@ -266,6 +266,7 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
         "dashboard_layout",
         "activity_entry",
         "discussion_message",
+        "discussion_mute",
         "collaboration_draft",
         "access_token",
         "oauth_client",
@@ -281,7 +282,7 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect();
-    assert_eq!(migrations.len(), 10, "{migrations:?}");
+    assert_eq!(migrations.len(), 11, "{migrations:?}");
     // The Forge's suite migrates the same tables on every engine.
     for (suffix, migrated) in THE_FORGES_MIGRATIONS {
         let file = migrations
@@ -318,7 +319,7 @@ async fn an_installed_application_adds_what_the_doctor_and_the_skill_ask_for() {
 }
 
 /// The migrations of The Forge that `halogen:install` writes as they are, by the end of their files' names.
-const THE_FORGES_MIGRATIONS: [(&str, &str); 8] = [
+const THE_FORGES_MIGRATIONS: [(&str, &str); 9] = [
     (
         "_create_notifications_table.rs",
         include_str!("../../examples/demo/database/migrations/0001_01_01_000016_create_notifications_table.rs"),
@@ -342,6 +343,12 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 8] = [
         ),
     ),
     (
+        "_create_halogen_discussion_mutes_table.rs",
+        include_str!(
+            "../../examples/demo/database/migrations/2027_01_01_090000_create_halogen_discussion_mutes_table.rs"
+        ),
+    ),
+    (
         "_create_halogen_collaboration_drafts_table.rs",
         include_str!(
             "../../examples/demo/database/migrations/2026_12_08_154823_create_halogen_collaboration_drafts_table.rs"
@@ -359,7 +366,7 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 8] = [
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take, and
 /// with each option that writes other templates.
-const GENERATORS: [&str; 40] = [
+const GENERATORS: [&str; 38] = [
     "make:halogen-resource --model User --view --simple -F",
     "make:halogen-resource --model User -F",
     "make:halogen-exporter --model User -F",
@@ -381,15 +388,15 @@ const GENERATORS: [&str; 40] = [
     "make:halogen-widget UsersOverview --model User -F",
     "make:halogen-widget Totals --model User --model User -F",
     "make:halogen-widget UsersChart --chart --model User -F",
-    "make:halogen-widget RecentUsers --table --resource UserResource -F",
+    "make:halogen-widget RecentUsers --table --model User -F",
     "make:halogen-component MapPicker -F",
     "make:halogen-component Rating --element -F",
     "make:halogen-component Location --column --element -F",
     "make:halogen-component Byline --entry --element -F",
     "make:halogen-component Readers --widget --element -F",
     "make:halogen-component Announcement --hook --element -F",
-    "make:halogen-action Verify --resource UserResource --input -F",
-    "make:halogen-action VerifySelected --resource UserResource --bulk -F",
+    "make:halogen-action Verify --model User --input -F",
+    "make:halogen-action VerifySelected --model User --bulk -F",
     "make:halogen-action Reindex --page Reports -F",
     "make:halogen-action ShareCalendar --page Calendar -F",
     "make:halogen-plugin Redirects -F",
@@ -397,8 +404,6 @@ const GENERATORS: [&str; 40] = [
     "make:halogen-plugin LinkChecker --crate -F",
     "make:halogen-plugin Banners --crate --element --migration -F",
     "make:halogen-theme -F",
-    "make:halogen-theme Dusk --crate -F",
-    "make:halogen-icon-set Phosphor -F",
     "make:halogen-panel Read -F",
 ];
 
@@ -450,7 +455,6 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         "make:halogen-action Reindex --page Reports -F --model User",
         "make:halogen-plugin Redirects -F --model User",
         "make:halogen-theme -F --model User",
-        "make:halogen-icon-set Phosphor -F --model User",
     ] {
         app.command(generator)
             .await

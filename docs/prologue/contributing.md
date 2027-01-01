@@ -32,7 +32,7 @@ A good way to learn an area is to follow one value. Start at the builder that a 
 | `rust/halogen-<renderer>`, and `<renderer>` in `go` and `php` | The built renderers, as each language ships them |
 | `examples` | The files that the two demos share in every language, such as the components and the logos |
 | `plugins` | The official plugins, such as Tags, each with a folder for every language |
-| `examples/demo` in `rust`, `go` and `php` | The Forge, the demo of a magazine, with its Redirects plugin |
+| `examples/demo` in `rust`, `go` and `php` | The Forge, the demo of a magazine, with a plugin and a theme of its own |
 | `examples/shop` in `rust`, `go` and `php` | Shop, the store that the samples of this documentation come from |
 
 ## Making a change [#develop]
@@ -124,7 +124,7 @@ go test ./form/...
 go mod tidy -diff
 ```
 
-Shop, The Forge and the Redirects plugin are modules of their own, so run the commands in their folders. The path of `govulncheck` is then `../../tools/go.mod` for Shop and The Forge, and `../../../../tools/go.mod` for the plugin. The linter takes minutes on Shop, so CI runs it there at night. Don't commit a `go.work` file.
+Shop, The Forge and each official plugin are modules of their own, so run the commands in their folders. The path of `govulncheck` is then `../../tools/go.mod` for Shop and The Forge, and `../../../go/tools/go.mod` for a plugin. The linter takes minutes on Shop, so CI runs it there at night. Don't commit a `go.work` file.
 
 The tests of the applications write to a database, so give them one that you use for nothing else.
 

@@ -12,6 +12,7 @@ import { linkedOnNone } from '@halogenhq/core/action-items';
 import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
 import { offerContext, sharedPlace } from '@halogenhq/core/assistant-context';
 import {
+    bulkActionState,
     bulkActionUrl,
     bulkExport,
     bulkRun,
@@ -61,8 +62,6 @@ type Props = {
     // Moves the focus once an action's success clears the selection, since the bar that it ran from is gone.
     onDeselected: () => void;
 };
-
-const NO_STATE: RecordActionState = {};
 
 // The toolbar's own actions, which stay in its row, and the bulk actions, which the selection bar shows. A row deselected
 // once every matching record is selected goes in the run's `except`. A bulk action that requires versions
@@ -152,11 +151,6 @@ export function DataTableBulkBar({
     });
     const isRunning = (action: Action) =>
         action.resourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
-    const rowsOnly: RecordActionState = {
-        disabled: true,
-        tooltip: t('table.selection.rows_only'),
-    };
-    const selectedState = (action: Action) => (allMatching && action.requiresVersion ? rowsOnly : NO_STATE);
 
     // A toolbar's action is a button of the row's height, and a bulk action small text in the table's header, whose
     // confirmation is what fills the danger color.
@@ -216,15 +210,23 @@ export function DataTableBulkBar({
             },
         ];
     });
-    const words = selectionWords(selection, shown, { resource, records, offersPage, t, locale: panel.locale });
+    const offered = offeredBulkActions(resource, allowed);
+    const words = selectionWords(selection, shown, {
+        resource,
+        records,
+        actions: offered,
+        offersPage,
+        t,
+        locale: panel.locale,
+    });
     const selectionBar = count > 0 && (
         <SelectionBar
             className="flex-1"
             label={t('table.selection.bar', { label: resource.pluralModelLabel })}
             count={words.count}
             selectAll={words.selectAll}
-            actions={offeredBulkActions(resource, allowed).map((action) =>
-                actionItem(action, selectedState(action), true),
+            actions={offered.map((action) =>
+                actionItem(action, bulkActionState(action, shown, { resource, total, t }), true),
             )}
             onClear={onClear}
         />

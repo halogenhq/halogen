@@ -5,6 +5,7 @@ pub mod events;
 pub mod http;
 pub mod invitations;
 pub mod jobs;
+pub mod mail;
 pub mod models;
 pub mod policies;
 mod renderer;
@@ -15,4 +16,4 @@ pub mod stores;
 pub mod testing;
 pub mod write;
 
-pub use app::{configure, create};
+pub use app::{configure, create, providers};

@@ -16,6 +16,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\BoardColumnRecords;
 use Halogen\Schema\Color;
 use Halogen\Schema\ColumnSummary;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\FilterForm;
 use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\IconElement;
@@ -163,7 +164,7 @@ final class RecordList
 
             $color = $this->table->declared->recordColor === null ? null : ($this->table->declared->recordColor)($record);
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color ? $color : null, $this->table->carried(), $loaded[$at] ?? []);
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color || $color instanceof CustomColor ? $color : null, $this->table->carried(), $loaded[$at] ?? [], $this->asked->layout === ListLayout::Calendar ? $this->table->calendar?->colorOf($record) : null);
         }, $this->models(), array_keys($this->models()));
     }
 

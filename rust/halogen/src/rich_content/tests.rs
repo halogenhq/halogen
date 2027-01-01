@@ -64,6 +64,59 @@ async fn blocks_and_merge_tags_render_as_the_application_writes_them() {
     );
 }
 
+#[test]
+fn a_merge_tag_takes_html_of_the_applications_own_and_renders_at_once() {
+    let content = concat!(
+        r#"<p>Hi <span data-type="mergeTag" data-id="first_name">{{ First name }}</span></p>"#,
+        r#"<p><span data-type="mergeTag" data-id="items">{{ Items }}</span></p>"#,
+    );
+    let html = render(content)
+        .merge_tags_with(|name: String| -> MergeTagValue {
+            match name.as_str() {
+                "items" => Html::raw("<strong>2 &times; Hat</strong>").into(),
+                _ => "<b>Ann</b>".into(),
+            }
+        })
+        .to_html_sync()
+        .unwrap();
+    assert_eq!(
+        html.as_str(),
+        "<p>Hi &lt;b&gt;Ann&lt;/b&gt;</p><p><strong>2 &times; Hat</strong></p>"
+    );
+}
+
+#[test]
+fn what_waits_for_its_html_does_not_render_at_once() {
+    #[derive(Debug, Serialize, Deserialize)]
+    struct Waiting {}
+
+    impl Input for Waiting {}
+
+    impl CustomBlock for Waiting {
+        const ID: &'static str = "waiting";
+
+        fn label() -> Label {
+            "Waiting".into()
+        }
+
+        async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
+            Ok(form)
+        }
+
+        async fn render(&self) -> laravel::Result<Html> {
+            std::future::pending().await
+        }
+    }
+
+    let content = r#"<div data-type="customBlock" data-id="waiting" data-config="{}"></div>"#;
+    let error = render(content).custom_block::<Waiting>().to_html_sync().unwrap_err();
+    assert!(error.to_string().contains("to_html().await"), "{error}");
+    let quote =
+        r#"<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;}"></div>"#;
+    let html = render(quote).custom_block::<Quote>().to_html_sync().unwrap();
+    assert_eq!(html.as_str(), "<aside>Ada</aside>");
+}
+
 #[laravel::test]
 async fn a_json_document_renders_as_its_html() {
     let document = json!({ "type": "doc", "content": [
@@ -77,6 +130,10 @@ async fn a_json_document_renders_as_its_html() {
         ] },
         { "type": "customBlock", "attrs": { "id": "quote", "config": { "source": "Ada", "year": 1843 } } },
         { "type": "bulletList", "content": [{ "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "one" }] }] }] },
+        { "type": "figure", "content": [
+            { "type": "image", "attrs": { "src": "/a.png", "alt": "Chairs" } },
+            { "type": "figcaption", "content": [{ "type": "text", "text": "The room" }] },
+        ] },
     ] });
     let html = render(&document).custom_block::<Quote>().to_html().await.unwrap();
     assert_eq!(
@@ -87,6 +144,7 @@ async fn a_json_document_renders_as_its_html() {
             r#"<span data-type="mention" data-id="7" data-label="Ann" data-mention-suggestion-char="@">@Ann</span></p>"#,
             r#"<aside>Ada</aside>"#,
             r#"<ul><li><p>one</p></li></ul>"#,
+            r#"<figure><img src="/a.png" alt="Chairs"><figcaption>The room</figcaption></figure>"#,
         )
     );
 }

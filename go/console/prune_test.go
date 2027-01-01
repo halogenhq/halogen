@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/collaboration"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 )
 
 // A drafts store whose prune fails, as a table that a migration is changing would.
@@ -58,4 +59,30 @@ func TestPruneReportsAStoreThatFailsAndPrunesTheRest(t *testing.T) {
 	// The admin panel's failure leaves the archive's prune to run.
 	client.Disk("local").AssertMissing("halogen-tmp/7/photo.jpg")
 	client.Disk("public").AssertMissing("halogen-tmp/7/photo.jpg")
+}
+
+// A plugin that keeps the deliveries of a webhook.
+type deliveriesPlugin struct{ err error }
+
+func (deliveriesPlugin) ID() string  { return "deliveries" }
+func (deliveriesPlugin) Schema() int { return schema.VersionNumber }
+func (p deliveriesPlugin) Register(panel *halogen.Panel[operator]) {
+	panel.OnPrune("webhook deliveries", func(context.Context) (int64, error) { return 3, p.err })
+}
+
+func TestPruneRunsThePartOfAPluginAndTheRestWhenOneFails(t *testing.T) {
+	allow := func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }
+	admin := halogen.NewPanel[operator]("admin", allow).Renderer(halogentest.NewFixtureRenderer()).
+		Plugins(deliveriesPlugin{err: errors.New("the table is locked")})
+	archive := halogen.NewPanel[operator]("archive", allow).Renderer(halogentest.NewFixtureRenderer()).
+		Plugins(deliveriesPlugin{})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), admin, archive}},
+		laraveltest.FakeDisk("local"))
+
+	client.Command("halogen:prune").AssertExitCode(1).
+		AssertErrorOutputContains("The admin panel: the webhook deliveries couldn't be deleted: the table is locked").
+		AssertErrorOutputContains("Deleted 3 webhook deliveries of the archive panel.")
+	if _, err := admin.Prune(client.Context()); err == nil {
+		t.Error("the panel's own prune leaves out the plugin's part")
+	}
 }

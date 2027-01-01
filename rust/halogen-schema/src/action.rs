@@ -59,6 +59,10 @@ pub struct Action {
     pub requires_password_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
     pub schema: Option<Vec<Component>>,
+    /// The labels of the choices that the modal's selects start with by their defaults, which a field of
+    /// the modal's `fill` has no use for.
+    #[serde(default, skip_serializing_if = "OptionLabels::is_empty")]
+    pub option_labels: OptionLabels,
     /// The page the action opens instead of running on the server.
     pub url: Option<String>,
     /// Whether the action's URL opens in a new tab.
@@ -71,7 +75,8 @@ pub struct Action {
     #[serde(default, skip_serializing_if = "is_false")]
     pub mark_as_unread: bool,
     /// The endpoint that a notification's action posts to, which runs a record action there under its
-    /// authorization and rate limit, instead of opening a URL.
+    /// authorization and rate limit, or fetches the file that a queued run made, instead of opening a
+    /// URL.
     pub run_url: Option<String>,
     /// Whether a notification's action closes the toast once the user picks it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -124,9 +129,17 @@ pub struct Action {
     /// records when the action runs on a row, as "Copy category to selected" reads them.
     pub selected_records_field: Option<String>,
     /// Whether the action runs on the queue rather than during the request: its run answers at once,
-    /// and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+    /// and the shared `queuedRuns` prop reports its progress until a notification sums it up. A
+    /// queued bulk action runs on up to 100,000 records, whatever the table's
+    /// `maxSelectableRecords` is.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
+    /// Whether a run answers with a file. It stays on the server.
+    #[serde(skip)]
+    pub downloads: bool,
+    /// Whether that file opens over the page. It stays on the server.
+    #[serde(skip)]
+    pub openable: bool,
     /// The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
     /// takes them: `mod+s`, or `p mod+shift+p`.
     #[serde(

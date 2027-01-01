@@ -73,12 +73,13 @@ pub use assistant::*;
 pub use color::Color;
 pub use components::*;
 pub use discussion::{
-    Discussion, DiscussionAnswer, DiscussionAnswerRead, DiscussionAnswerStatus, DiscussionAssistant, DiscussionMessage,
-    DiscussionMessageWrite, DiscussionPosted, DiscussionThread, DiscussionUser,
+    Discussion, DiscussionAnswer, DiscussionAnswerRead, DiscussionAnswerStatus, DiscussionAssistant,
+    DiscussionMailState, DiscussionMailWrite, DiscussionMessage, DiscussionMessageWrite, DiscussionPosted,
+    DiscussionThread, DiscussionUser,
 };
 pub use expr::{Expr, Operand, in_locale};
 pub use filter::*;
-pub use flash::{Conflict, Flash, UndoneCall};
+pub use flash::{Conflict, Flash, RevealedValue, RevealedValues, UndoneCall};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use global_search::*;
 pub use icon::{Icon, IconAlias, IconElement, IconNodes, LUCIDE_VERSION};

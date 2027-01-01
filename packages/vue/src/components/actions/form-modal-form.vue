@@ -15,7 +15,7 @@ import {
     type FormValues,
 } from '@halogenhq/core';
 import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
-import { runBody, filledValues } from '@halogenhq/core/action-run';
+import { runBody, filledValues, startingLabels } from '@halogenhq/core/action-run';
 import { uploadTarget } from '@halogenhq/core/upload';
 import {
     computed,
@@ -80,17 +80,21 @@ const record = computed(() => {
     const fill = loaded.modal?.fill;
     return fill ? filledValues(components.value, fill) : undefined;
 });
+const optionLabels = computed(() => startingLabels(action, loaded.modal));
 const store = useFormStore(() => ({
     components: components.value,
     operation: 'create',
     record: record.value,
-    endpoint: {
-        method: 'post',
-        url,
-        ...((options.selection || options.input) && {
-            wrap: (input: FormValues) => runBody(options.selection, { ...input, ...options.input }),
-        }),
-    },
+    // A form action's fields work in the browser alone.
+    endpoint: options.form
+        ? undefined
+        : {
+              method: 'post',
+              url,
+              ...((options.selection || options.input) && {
+                  wrap: (input: FormValues) => runBody(options.selection, { ...input, ...options.input }),
+              }),
+          },
     live: { url: `${url}/form-state` },
     runs: action,
     signal: loaded.signal,
@@ -99,7 +103,8 @@ provideHostForm(store);
 const processing = useFormSelector(store, (form) => form.processing);
 const busy = useFormSelector(store, (form) => form.processing || form.validating);
 const isDirty = useFormSelector(store, (form) => form.isDirty);
-useUnsavedChanges(isDirty);
+// The page that a form action leads to is no reason to keep what it has just run with.
+useUnsavedChanges(() => isDirty.value && !(options.form && processing.value));
 const target = computed(() => uploads && uploadTarget(uploads, name, options.key));
 
 const submitRef = shallowRef<Element | ComponentPublicInstance | null>(null);
@@ -115,6 +120,9 @@ const succeeded = () => {
 };
 
 function send() {
+    if (options.form) {
+        return options.form.runAction(action, { form: store, signal: loaded.signal, onDone: succeeded });
+    }
     if (loaded.loading) return;
     if (options.optimistic)
         return optimistically({ action, url, slug, options, loaded }, () => emit('update:open', false), t);
@@ -244,7 +252,7 @@ const primaryLabel = computed(() => (wizard.value ? t('forms.wizard.next') : und
                 :store="store"
                 :resource-url="resourceUrl"
                 :options-url="url"
-                :option-labels="loaded.modal?.optionLabels"
+                :option-labels="optionLabels"
                 :columns="{}"
                 :files="target && { target }"
             />

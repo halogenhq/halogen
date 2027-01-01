@@ -139,8 +139,10 @@ jobs:
         env:
           FEATURE: ${{ matrix.feature }}
           PLUGINS: >-
-            -p halogen-backup -p halogen-feature-flags -p halogen-health -p halogen-maps -p halogen-media-library
-            -p halogen-operations -p halogen-permissions -p halogen-settings -p halogen-tags -p halogen-translatable
+            -p halogen-backup -p halogen-barcodes -p halogen-documents -p halogen-email-texts -p halogen-feature-flags
+            -p halogen-health -p halogen-maps -p halogen-media-library -p halogen-operations -p halogen-permissions
+            -p halogen-settings -p halogen-signature -p halogen-tags -p halogen-translatable
+            -p halogen-webhooks
           DATABASE_URL: ${{ matrix.engine == 'SQLite' && 'sqlite:///tmp/halogen.sqlite?mode=rwc' || matrix.url }}
 
       - if: matrix.language == 'go'
@@ -151,7 +153,6 @@ jobs:
           status=0
           (cd shop && go test ./tests/smoke) || status=1
           (cd demo && go test -timeout 30m ./...) || status=1
-          (cd demo/plugins/redirects && go test ./...) || status=1
           for module in ../../plugins/*/go; do (cd "$module" && go test ./...) || status=1; done
           exit "$status"
         working-directory: go/examples
@@ -306,7 +307,7 @@ jobs:
       # tests open no database.
       - if: matrix.language == 'go'
         run: |
-          modules=(../plugins/*/go examples/shop examples/demo/plugins/redirects examples/demo)
+          modules=(../plugins/*/go examples/shop examples/demo)
           for module in . "${modules[@]}"; do
             (cd "$module" && go get "go.laravel.com@$VERSION" && go mod tidy)
           done
@@ -563,7 +564,7 @@ jobs:
     permissions:
       contents: read
     env:
-      CRATES: --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects --exclude halogen-shop*
+      CRATES: --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-headline-notice --exclude halogen-shop*
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -590,7 +591,7 @@ jobs:
         uses: ./.github/actions/setup-go
       - if: ${{ !cancelled() }}
         run: |
-          for module in go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects plugins/*/go; do
+          for module in go go/examples/shop go/examples/demo plugins/*/go; do
             (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1
           done
       - if: ${{ !cancelled() }}

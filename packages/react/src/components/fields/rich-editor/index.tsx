@@ -1,21 +1,14 @@
-import {
-    sameJson,
-    cspNonce,
-    type FieldProps,
-    type RichEditor,
-    type UploadTarget,
-    formatKilobytes,
-} from '@halogenhq/core';
+import { sameJson, cspNonce, type FieldProps, type RichEditor, type UploadTarget } from '@halogenhq/core';
 import { editorUrl } from '@halogenhq/core/rich-content';
 import {
     documentKey,
     editorAdapter,
     editorExtensions,
     editorTriggers,
+    holdPlace,
     holds,
     floatingToolbars,
     imageSource,
-    insertUpload,
     loadEditorExtensions,
     placeBlock,
     toContent,
@@ -25,18 +18,19 @@ import {
     type CollaborationTarget,
     type EditorSettings,
 } from '@halogenhq/core/rich-editor';
-import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { AnyExtension } from '@tiptap/core';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import { createFileInputController, FileInput } from '@ui-sdk/react/file-input';
+import { createFileInputController } from '@ui-sdk/react/file-input';
 import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
 import { use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AttachmentStatus } from '@/components/fields/attachment-status';
+import { AttachmentZone } from '@/components/fields/attachment-zone';
+import { useAttachments } from '@/components/fields/use-attachments';
 import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
 import { useLiveFields } from '@/components/presence-avatars';
 import { InputGroup } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
-import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
@@ -61,9 +55,6 @@ type Props = FieldProps<RichEditor> & {
     resourceUrl?: string;
     recordKey?: string;
 };
-
-// File Input holds no file of its own: each goes to the upload as it is chosen.
-const NO_FILES: File[] = [];
 
 const NO_EXTENSIONS: AnyExtension[] = [];
 
@@ -98,15 +89,12 @@ function EditorField({
     const panel = usePanel();
     const auth = useAuth();
     const t = useTranslator();
-    const locale = useFormattingLocale();
     const live = useLiveFields();
     const locked = disabled || !!readOnly;
     // The value the editor wrote last, which a value from elsewhere, such as a reset, differs from.
     const written = useRef(value);
     // The editor whose shared document the form has read.
     const taken = useRef<Editor>(null);
-    const [uploading, setUploading] = useState(0);
-    const [failure, setFailure] = useState<string>();
     const [picker] = useState(createFileInputController);
     const box = useRef<HTMLDivElement>(null);
     const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null);
@@ -139,6 +127,7 @@ function EditorField({
     // would differ.
     const settings = JSON.stringify({
         placeholder: placeholder ?? '',
+        captionPlaceholder: t('forms.fields.editor.caption_placeholder'),
         linkProtocols: component.linkProtocols ?? [],
         colors: component.textColors ?? [],
         resizableImages: !!component.resizableImages,
@@ -248,28 +237,10 @@ function EditorField({
     // edit and leave a form that the user never touched unsaved.
     useEffect(() => editor?.setEditable(!locked && !waiting, false), [editor, locked, waiting]);
 
-    const attach = async (files: File[]) => {
-        if (!editor || !target) return;
-        setFailure(undefined);
-        for (const file of files) {
-            const maxSize = component.fileAttachmentsMaxSize;
-            if (maxSize != null && file.size > maxSize * 1024) {
-                setFailure(t('forms.fields.file_upload.too_large', { size: formatKilobytes(maxSize, locale) }));
-                continue;
-            }
-            const end = trackUpload?.();
-            setUploading((count) => count + 1);
-            try {
-                const token = await uploadFile({ panelPath: panel.path, target, field: path ?? name, file });
-                insertUpload(editor, token, file);
-            } catch (failure) {
-                setFailure(uploadError(failure) ?? t('forms.fields.file_upload.failed'));
-            } finally {
-                setUploading((count) => count - 1);
-                end?.();
-            }
-        }
-    };
+    const { attach, refuse, uploading, failure } = useAttachments(
+        { target, field: path ?? name, maxSize: component.fileAttachmentsMaxSize, trackUpload },
+        (dropped) => editor && holdPlace(editor, dropped),
+    );
 
     const triggers = useMemo(
         () =>
@@ -290,48 +261,60 @@ function EditorField({
 
     return (
         <>
-            <div ref={box} data-table-toolbar={floating.table && ''} className="relative">
-                <InputGroup
-                    aria-disabled={disabled || undefined}
-                    className={cn('h-auto flex-col items-stretch', disabled && 'opacity-50')}
-                >
-                    {editor && !locked && !waiting ? (
-                        <ToolsProvider
-                            editor={editor}
-                            tools={tools}
-                            colors={component.textColors ?? []}
-                            onAttach={() => picker.open()}
-                            blocks={component.customBlocks ?? []}
-                            onInsertBlock={(block) => setBlockEdit({ block })}
-                            mergeTags={component.mergeTags ?? []}
-                        >
-                            <RichEditorToolbar
-                                groups={toolbarButtons}
-                                label={t('forms.fields.editor.toolbar', { label })}
-                                sticky={!component.withoutStickyToolbar}
-                            />
-                            <EditorContent editor={editor} />
-                            <FloatingToolbars editor={editor} toolbars={floating} container={box} />
-                        </ToolsProvider>
-                    ) : (
-                        <EditorContent editor={editor} />
-                    )}
-                </InputGroup>
-                {adapter && !locked && (
-                    <TriggerMenu
-                        editor={adapter}
-                        triggers={triggers}
-                        onOpenChange={(open) => {
-                            menuOpen.current = open;
-                        }}
+            <AttachmentZone
+                id={id}
+                types={component.fileAttachmentsAcceptedFileTypes}
+                disabled={locked || waiting || !target || !tools.includes('attachFiles')}
+                controller={picker}
+                onFiles={(files, dropped) => void attach(files, dropped)}
+                onRefuse={refuse}
+            >
+                <div ref={box} data-table-toolbar={floating.table && ''} className="relative">
+                    <InputGroup
+                        aria-disabled={disabled || undefined}
+                        className={cn(
+                            'h-auto flex-col items-stretch group-data-dragging/attachments:bg-muted',
+                            disabled && 'opacity-50',
+                        )}
                     >
-                        <MentionList
-                            label={t('forms.fields.editor.suggestions')}
-                            empty={t('forms.fields.editor.no_suggestions')}
-                        />
-                    </TriggerMenu>
-                )}
-            </div>
+                        {editor && !locked && !waiting ? (
+                            <ToolsProvider
+                                editor={editor}
+                                tools={tools}
+                                colors={component.textColors ?? []}
+                                onAttach={() => picker.open()}
+                                blocks={component.customBlocks ?? []}
+                                onInsertBlock={(block) => setBlockEdit({ block })}
+                                mergeTags={component.mergeTags ?? []}
+                            >
+                                <RichEditorToolbar
+                                    groups={toolbarButtons}
+                                    label={t('forms.fields.editor.toolbar', { label })}
+                                    sticky={!component.withoutStickyToolbar}
+                                />
+                                <EditorContent editor={editor} />
+                                <FloatingToolbars editor={editor} toolbars={floating} container={box} />
+                            </ToolsProvider>
+                        ) : (
+                            <EditorContent editor={editor} />
+                        )}
+                    </InputGroup>
+                    {adapter && !locked && (
+                        <TriggerMenu
+                            editor={adapter}
+                            triggers={triggers}
+                            onOpenChange={(open) => {
+                                menuOpen.current = open;
+                            }}
+                        >
+                            <MentionList
+                                label={t('forms.fields.editor.suggestions')}
+                                empty={t('forms.fields.editor.no_suggestions')}
+                            />
+                        </TriggerMenu>
+                    )}
+                </div>
+            </AttachmentZone>
             {editor && blockEdit && resourceUrl && (
                 <Suspense>
                     <BlockDialog
@@ -345,32 +328,7 @@ function EditorField({
                     />
                 </Suspense>
             )}
-            <FileInput
-                controller={picker}
-                value={NO_FILES}
-                multiple
-                accept={component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'}
-                onValueChange={(_, details) => void attach(details.added)}
-                onReject={(rejected) =>
-                    setFailure(
-                        rejected.length > 0
-                            ? t('forms.fields.file_upload.wrong_type', { label: rejected[0].file.name })
-                            : undefined,
-                    )
-                }
-                announcement={() => null}
-                className="hidden"
-            />
-            {uploading > 0 && (
-                <p role="status" className="text-sm text-muted-foreground">
-                    {t('forms.fields.editor.uploading')}
-                </p>
-            )}
-            {failure && (
-                <p role="alert" className="text-sm text-destructive">
-                    {failure}
-                </p>
-            )}
+            <AttachmentStatus uploading={uploading} failure={failure} />
         </>
     );
 }

@@ -114,7 +114,7 @@
             "expect": [
                 {
                     "role": "button",
-                    "name": "Author"
+                    "name": "Author Ada Lovelace"
                 },
                 {
                     "text": "Ada Lovelace"

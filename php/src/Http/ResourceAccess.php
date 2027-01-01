@@ -110,7 +110,17 @@ final readonly class ResourceAccess
      */
     private function deciding(Resource $resource, string $ability): string
     {
-        return $ability === 'view' && ! $this->hasMethod($resource->model(), 'view') ? 'update' : $ability;
+        return $ability === 'view' && ! $this->declaresView($resource) ? 'update' : $ability;
+    }
+
+    /**
+     * Whether the policy itself says who views a record.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function declaresView(Resource $resource): bool
+    {
+        return $this->hasMethod($resource->model(), 'view');
     }
 
     /** Whether nobody has logged in. */
@@ -257,7 +267,7 @@ final readonly class ResourceAccess
     /**
      * @param  Resource<*>  $resource
      * @param  list<Field>  $fields  Those that the user sees.
-     * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions
+     * @param  (Closure(list<Item|class-string<FormAction<*, *>>>): list<Schema|SectionAction>)|null  $actions
      */
     public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null, bool $isLocked = false, ?string $lockReason = null): ShownForm
     {

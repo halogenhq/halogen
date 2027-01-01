@@ -582,6 +582,31 @@ pub mod declare_page_handlers {
     //#endregion panels/pages/custom-pages-1
 }
 
+pub mod own_html {
+    //#region panels/pages/own-html
+    use laravel::auth::{Authenticate, Authenticated};
+    use laravel::prelude::*;
+    use laravel::view::Html;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn routes(route: &mut Router) {
+        route.middleware(Authenticate).group(|route| {
+            route.get("/packing-board", packing_board);
+        });
+    }
+
+    /// Shows the board to everyone who may open the panel.
+    async fn packing_board(
+        Authenticated(user): Authenticated<User>,
+    ) -> laravel::Result<Html> {
+        user.authorize(AdminPolicy::view_panel, ()).await?;
+        Ok(Html::raw(include_str!("../resources/packing-board.html")))
+    }
+    //#endregion panels/pages/own-html
+}
+
 pub mod validate_query_parameters {
     use std::future::Future;
 

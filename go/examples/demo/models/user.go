@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/feature"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 
@@ -194,15 +195,15 @@ func (u User) AuthRememberToken() string {
 	return *u.RememberToken
 }
 
-// CanKeepLinks reports whether the staff member keeps the website's links,
-// the Redirects plugin's redirects: the editors and admins.
-func (u User) CanKeepLinks() bool {
+// CanManageRedirects reports whether the staff member manages the website's
+// redirects on the Redirects plugin's pages: the editors and admins.
+func (u User) CanManageRedirects() bool {
 	return u.Role.CanEdit()
 }
 
-// CanReadLinks reports whether the staff member reads the redirects: those
-// who keep them, and the board's viewers.
-func (u User) CanReadLinks() bool {
+// CanViewRedirects reports whether the staff member sees the redirects: those
+// who manage them, and the board's viewers.
+func (u User) CanViewRedirects() bool {
 	return u.Role.CanEdit() || u.Role == RoleViewer
 }
 
@@ -223,6 +224,25 @@ func (u User) CanViewMedia() bool {
 // photos there: the editors.
 func (u User) CanManageMedia() bool {
 	return u.Role.CanEdit()
+}
+
+// CanViewEmailTexts reports whether the staff member reads the words of the
+// readers' emails on the Email texts plugin's page: the community team, who
+// keep the subscribers.
+func (u User) CanViewEmailTexts() bool {
+	return u.Role.CanModerate()
+}
+
+// CanManageEmailTexts reports whether the staff member changes those words:
+// the community team.
+func (u User) CanManageEmailTexts() bool {
+	return u.Role.CanModerate()
+}
+
+// TestEmailAddress is where the plugin offers to send a test: the staff
+// member's own address.
+func (u User) TestEmailAddress() string {
+	return u.Email
 }
 
 // CanViewHealth reports whether the staff member sees the Health plugin's
@@ -253,10 +273,54 @@ func (u User) CanDownloadBackups() bool {
 	return u.IsAdmin()
 }
 
+// CanViewDocuments reports whether the staff member sees the Documents plugin's
+// page, which lists the writers' fee statements: the admins, who see what the
+// magazine pays.
+func (u User) CanViewDocuments() bool {
+	return u.IsAdmin()
+}
+
+// CanManageDocuments reports whether the staff member emails a kept statement
+// again and deletes one.
+func (u User) CanManageDocuments() bool {
+	return u.IsAdmin()
+}
+
 // CanViewOperations reports whether the staff member sees the Operations
 // plugin's queued work: the editors, who send the issues, and the admins.
 func (u User) CanViewOperations() bool {
 	return u.Role.CanEdit()
+}
+
+// CanViewWebhooks reports whether the staff member sees the Webhooks plugin's
+// partners and deliveries, and the newsletter provider's calls: the editors,
+// who deal with the partners, and the admins.
+func (u User) CanViewWebhooks() bool {
+	return u.Role.CanEdit()
+}
+
+// CanManageWebhooks reports whether the staff member adds a partner, sends to
+// it again and processes a call again.
+func (u User) CanManageWebhooks() bool {
+	return u.Role.CanEdit()
+}
+
+// FeatureScope returns the key that Laravel stores the staff member's feature
+// flags under.
+func (u *User) FeatureScope() string {
+	return feature.KeyOf("User", u.ID)
+}
+
+// CanViewFeatureFlags reports whether the staff member sees the Feature flags
+// plugin's page, which says who has what: the editors and the admins.
+func (u User) CanViewFeatureFlags() bool {
+	return u.Role.CanEdit()
+}
+
+// CanManageFeatureFlags reports whether the staff member opens a feature to a
+// colleague: the admins.
+func (u User) CanManageFeatureFlags() bool {
+	return u.IsAdmin()
 }
 
 // CanManageOperations reports whether the staff member retries or forgets

@@ -5,17 +5,17 @@
 //! beside it the resources that the command palette offers Create for on every page (T42.10); the saved
 //! screens, in the assistant's group after the desks for every member whom it admits (T56.8); and the Website
 //! cluster's sub-navigation and path, which lead each role to the members it may open: the
-//! publication's settings, and the Redirects plugin's resource and Check a link page, which the panel
+//! publication's settings, and the Redirects plugin's redirects and missing pages, which the panel
 //! files there with the plugin's configuration (T65.25).
 
 use std::io;
 
 use app::admin::pages::SettingsPage;
-use app::models::{Role, User};
+use app::models::{Post, Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::{Badge, NavigationItem};
-use laravel::foundation::Providers;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -49,7 +49,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let dashboard = app.get("/admin/forge").acting_as_past_challenge(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
-    // The Website cluster groups Redirects and Check a link under one sidebar item, and the Operations cluster the
+    // The Website cluster groups Redirects and Missing pages under one sidebar item, and the Operations cluster the
     // queue's pages. The saved screens follow the desks, in the assistant's group.
     assert_eq!(
         sidebar(&page),
@@ -65,12 +65,13 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
                 ]
             ],
             ["Events", ["Meetups", "Venues", "Topics", "Photos"]],
-            ["Audience", ["Overview", "Subscribers", "Issues"]],
+            ["Audience", ["Overview", "Subscribers", "Issues", "Confirmation email"]],
             [
                 "Administration",
                 [
                     "Staff",
                     "Backups",
+                    "Documents",
                     "Website",
                     "Health",
                     "Operations",
@@ -115,16 +116,17 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .equals("panel.navigation.0.items.2.activePattern", "/admin/forge/posts/create")
         .missing("panel.navigation.0.items.2.openUrlInNewTab")
         .equals("panel.navigation.3.items.1.url", "/admin/forge/backups")
-        .equals("panel.navigation.3.items.2.url", "/admin/forge/website")
-        .equals("panel.navigation.3.items.2.icon", "globe")
-        .equals("panel.navigation.3.items.3.url", "/admin/forge/health")
-        .equals("panel.navigation.3.items.4.url", "/admin/forge/operations")
-        .equals("panel.navigation.3.items.4.icon", "server-cog")
-        .equals("panel.navigation.3.items.5.url", "https://analytics.google.com/")
-        .equals("panel.navigation.3.items.5.icon", "chart-line")
-        .equals("panel.navigation.3.items.5.openUrlInNewTab", true)
-        .equals("panel.navigation.3.items.6.url", "/admin/forge/activity")
-        .equals("panel.navigation.3.items.6.icon", "activity");
+        .equals("panel.navigation.3.items.2.url", "/admin/forge/generated-documents")
+        .equals("panel.navigation.3.items.3.url", "/admin/forge/website")
+        .equals("panel.navigation.3.items.3.icon", "globe")
+        .equals("panel.navigation.3.items.4.url", "/admin/forge/health")
+        .equals("panel.navigation.3.items.5.url", "/admin/forge/operations")
+        .equals("panel.navigation.3.items.5.icon", "server-cog")
+        .equals("panel.navigation.3.items.6.url", "https://analytics.google.com/")
+        .equals("panel.navigation.3.items.6.icon", "chart-line")
+        .equals("panel.navigation.3.items.6.openUrlInNewTab", true)
+        .equals("panel.navigation.3.items.7.url", "/admin/forge/activity")
+        .equals("panel.navigation.3.items.7.icon", "activity");
     Ok(())
 }
 
@@ -160,7 +162,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
             json!([
                 ["Newsroom", [["Posts", ["Categories"]], "Archived posts", "Comments"]],
                 ["Events", ["Meetups", "Venues", "Photos"]],
-                ["Audience", ["Overview", "Subscribers", "Issues"]],
+                ["Audience", ["Overview", "Subscribers", "Issues", "Confirmation email"]],
                 ["Assistant", ["Screens"]],
             ]),
         ),
@@ -224,20 +226,18 @@ async fn a_members_sidebar_follows_their_role_and_not_their_other_attributes(app
 #[laravel::test]
 async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    // The browser writes the cookie in plain text, which the panel reads as it is.
-    app.get("/admin/forge")
-        .acting_as_past_challenge(&masthead.editor)
-        .cookie("sidebar_state", "false")
-        .await
-        .assert_halogen()
-        .equals("panel.sidebar", json!({ "isCollapsed": true }));
-    for open in [Some("true"), None] {
+    for (cookie, sidebar) in [
+        (Some("false"), json!({ "isCollapsed": true })),
+        (Some("true"), json!({ "isCollapsed": false })),
+        (None, json!({})),
+    ] {
         let request = app.get("/admin/forge").acting_as_past_challenge(&masthead.editor);
-        let request = match open {
+        // The browser writes the cookie in plain text, which the panel reads as it is.
+        let request = match cookie {
             Some(open) => request.cookie("sidebar_state", open),
             None => request,
         };
-        request.await.assert_halogen().equals("panel.sidebar", json!({}));
+        request.await.assert_halogen().equals("panel.sidebar", sidebar);
     }
     Ok(())
 }
@@ -258,15 +258,29 @@ async fn the_first_paint_draws_the_posts_icon_and_shows_categories_under_them(ap
 }
 
 #[laravel::test]
-async fn the_first_paint_titles_the_posts_list(app: Application) -> laravel::Result<()> {
+async fn the_first_paint_titles_the_posts_and_a_post(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    let html = app
-        .get("/admin/forge/posts")
-        .acting_as_past_challenge(&masthead.editor)
-        .await
-        .assert_ok()
-        .text();
-    assert!(html.contains(r#"<div class="title"><bdi>Posts</bdi></div>"#), "{html}");
+    let post = create!(Post::factory() { user: &masthead.author, title: "Arenas & lifetimes" })
+        .recycle(&forge().await?)
+        .await?;
+    let view = format!("/admin/forge/posts/{}", post.id);
+    let edit = format!("{view}/edit");
+    for (path, title) in [
+        ("/admin/forge/posts", "Posts"),
+        (view.as_str(), "Arenas &amp; lifetimes"),
+        (edit.as_str(), "Arenas &amp; lifetimes"),
+    ] {
+        let html = app
+            .get(path)
+            .acting_as_past_challenge(&masthead.editor)
+            .await
+            .assert_ok()
+            .text();
+        assert!(
+            html.contains(&format!(r#"<div class="title"><bdi>{title}</bdi></div>"#)),
+            "{path}: {html}"
+        );
+    }
     Ok(())
 }
 
@@ -277,14 +291,14 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
     let settings =
         json!({ "label": "Settings", "icon": "settings", "url": format!("{WEBSITE}/settings"), "isActive": true });
 
-    // Editors keep the website's links, and writers have no need of them.
+    // Editors manage the redirects, and writers have no need of them.
     for (user, items) in [
         (
             &masthead.editor,
             json!([
                 settings,
                 { "label": "Redirects", "icon": "arrow-right-left", "url": format!("{WEBSITE}/redirects") },
-                { "label": "Check a link", "icon": "search", "url": format!("{WEBSITE}/check-link") },
+                { "label": "Missing pages", "icon": "search-x", "url": format!("{WEBSITE}/missing-pages") },
             ]),
         ),
         (&masthead.author, json!([settings])),
@@ -321,7 +335,7 @@ async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Appl
 fn with_a_count_that_is_down() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .navigation_item(

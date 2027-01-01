@@ -80,11 +80,11 @@ final readonly class ActionRunner
             throw new LogicException("[{$action->name}] runs on no record.");
         }
         $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $input instanceof ModalInput
-            ? $input->handle(StoredRecord::connection($resource, $record), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
+            ? $input->handle($action->leavesTransactions() ? null : StoredRecord::connection($resource, $record), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
             : $handler->handle($record, $input), $action->name, null, $undo,
             fn (array $changes, array $reported): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes, $reported));
 
-        return $this->onLocked($resource, $action, $found, $run, $version);
+        return $action->answered($this->onLocked($resource, $action, $found, $run, $version));
     }
 
     /**
@@ -97,10 +97,9 @@ final readonly class ActionRunner
      */
     public function onLocked(Resource $resource, BoundAction $action, Model $found, Closure $run, ?string $version = null): mixed
     {
-        // A file streams once the transaction would be over.
-        $isDownload = $action->own()->isDownload ?? false;
-        $go = function () use ($resource, $action, $found, $run, $version, $isDownload): mixed {
-            $record = $isDownload ? $resource->reachedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
+        $isUnlocked = $action->leavesTransactions();
+        $go = function () use ($resource, $action, $found, $run, $version, $isUnlocked): mixed {
+            $record = $isUnlocked ? $resource->reachedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
             if (RecordVersion::isStale($resource, $record, $version)) {
                 throw new ConflictHttpException(Catalog::current()->message('actions.changed_since_opened', ['label' => $resource->modelLabel()]));
             }
@@ -109,7 +108,7 @@ final readonly class ActionRunner
             return $run($record);
         };
 
-        return $isDownload ? $go() : StoredRecord::connection($resource, $found)->transaction($go);
+        return $isUnlocked ? $go() : StoredRecord::connection($resource, $found)->transaction($go);
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -123,7 +122,7 @@ final readonly class ActionRunner
         $this->log->ran($resource, $action->name);
         Dispatch::event(PageResource::ran($this->panel->id, $resource, $action->name));
 
-        return $result;
+        return $action->answered($result);
     }
 
     /**
@@ -132,14 +131,15 @@ final readonly class ActionRunner
      * @param  array<string>  $versions  Those of the records as the list showed them, by key.
      * @param  UndoLog|null  $undo  Takes what each record held before.
      * @param  BulkOutcome|null  $outcome  Takes what the run did with each record, for a caller that tells it beside the action's own answer.
+     * @param  bool  $isLink  Whether a one-time link asks for the file, which has every record of the toast that the click showed, or isn't made.
      */
-    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?UndoLog $undo = null, ?QueuedChunk $chunk = null, ?BulkOutcome $outcome = null): BulkOutcome|ActionResult
+    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?UndoLog $undo = null, ?QueuedChunk $chunk = null, ?BulkOutcome $outcome = null, bool $isLink = false): BulkOutcome|ActionResult
     {
         $outcome ??= $chunk->outcome ?? BulkOutcome::of($action);
-        $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo);
+        $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo, $isLink);
         $connection = StoredRecord::connection($resource);
 
-        return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
+        return $action->answered($this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk)));
     }
 
     /**
@@ -224,8 +224,11 @@ final readonly class ActionRunner
     {
         $title = $unlinked = null;
         try {
-            $connection->transaction(function () use ($run, $key, &$title, &$unlinked): void {
-                $this->writer->hold($run->resource);
+            $isUnlocked = $run->action->leavesTransactions();
+            $go = function () use ($run, $key, $isUnlocked, &$title, &$unlinked): void {
+                if (! $isUnlocked) {
+                    $this->writer->hold($run->resource);
+                }
                 $record = $this->selected($run, $key, $title);
                 $write = match ($run->action->definition::class) {
                     DeleteBulkAction::class => $this->writer->delete(...),
@@ -252,7 +255,8 @@ final readonly class ActionRunner
                     throw new LogicException("[{$run->action->name}] is no bulk action.");
                 }
                 $this->watched($run->resource, $record, fn () => $handler->handle($record, $run->input), $run->action->name, $run->batch, $run->undo, fn (array $changes, array $reported): object => $this->ran($run, $record, $changes, $reported));
-            });
+            };
+            $isUnlocked ? $go() : $connection->transaction($go);
             $outcome->succeed($key, $title);
             if ($unlinked !== null) {
                 $detached[] = $unlinked;
@@ -299,11 +303,11 @@ final readonly class ActionRunner
         $records = $titles = [];
         try {
             $go = function () use ($handler, $run, $keys, $outcome, &$records, &$titles): ?ActionResult {
-                if (! $run->isDownload()) {
+                if (! $run->action->leavesTransactions()) {
                     $this->writer->hold($run->resource);
                 }
                 [$records, $titles] = $this->records($run, $keys, $outcome);
-                if ($run->isDownload() && $outcome->leftAny()) {
+                if ($run->isLink && $outcome->leftAny()) {
                     // The toast of the click named the records of the file, so it has all of them or none.
                     foreach (array_keys($records) as $key) {
                         $outcome->succeed((string) $key, $titles[$key]);
@@ -329,7 +333,7 @@ final readonly class ActionRunner
 
                 return $result;
             };
-            $result = $run->isDownload() ? $go() : $connection->transaction($go);
+            $result = $run->action->leavesTransactions() ? $go() : $connection->transaction($go);
         } catch (Throwable $failure) {
             $run->undo?->clear();
             foreach (array_keys($records) as $key) {
@@ -348,7 +352,7 @@ final readonly class ActionRunner
     }
 
     /**
-     * The row that a selection's key names, once the user may run the action on it: locked, unless the run only makes a file.
+     * The row that a selection's key names, once the user may run the action on it: locked, unless the run is in no transaction.
      *
      * @param-out string|null $title
      *
@@ -357,7 +361,7 @@ final readonly class ActionRunner
     private function selected(BulkRun $run, string $key, ?string &$title): Model
     {
         $found = RecordQuery::ofRoute($run->resource, $key);
-        $record = ($run->isDownload() ? $found : $found->lockForUpdate())->first();
+        $record = ($run->action->leavesTransactions() ? $found : $found->lockForUpdate())->first();
         // A collation may find one record by two spellings of its key, and the run takes it once.
         if ($record === null || (string) RecordKey::of($record->getRouteKey()) !== $key) {
             throw new Skip;

@@ -1,3 +1,4 @@
+import type { MediaTextsProps } from '../resources/js/halogen/media-texts.schema';
 import type { MediaUploadProps, MediaUploadValue } from '../resources/js/halogen/media-upload.schema';
 
 // The element's words as the servers send them.
@@ -20,6 +21,7 @@ export const labels: MediaUploadProps['labels'] = {
     cropHeight: 'Height',
     cropApply: 'Apply',
     cropRemove: 'Remove the crop',
+    close: 'Close',
     cropCancel: 'Cancel',
     cropLoading: 'Loading the image',
     cropFailed: "The image couldn't be read.",
@@ -41,6 +43,20 @@ export const labels: MediaUploadProps['labels'] = {
     existingAdd: 'Add',
     existingCancel: 'Cancel',
     existingAdded: ':name added.',
+    decorative: 'Decorative image',
+    decorativeHelp: 'A screen reader skips it.',
+    notEditable: "The application keeps this text in another form, so it can't be edited here.",
+    details: 'Edit details of :name',
+    detailsPlace: ':name, file :position of :count',
+    detailsPrevious: 'Previous',
+    detailsNext: 'Next',
+    detailsDone: 'Done',
+    detailsCancel: 'Cancel',
+    detailsName: 'Name',
+    detailsForAll: 'Use for all :count files',
+    detailsUsedForAll: ':property used for all :count files.',
+    noAlternativeText: 'No alternative text',
+    textMissing: ':property is missing',
 };
 
 export const stage = {
@@ -96,8 +112,37 @@ export function uploadField(props: Partial<MediaUploadProps> = {}) {
             reorderable: true,
             editable: true,
             existing: false,
+            properties: [],
+            languages: [],
             labels,
             ...props,
         },
+    };
+}
+
+const text = { helperText: null, multiline: false, maxLength: 255, required: false, translatable: false };
+
+export const properties: MediaUploadProps['properties'] = [
+    { ...text, key: 'alt', label: 'Alternative text', required: true, decorative: true },
+    { ...text, key: 'caption', label: 'Caption', multiline: true, maxLength: 1000, decorative: false },
+    { ...text, key: 'credit', label: 'Credit', helperText: 'Who took it.', decorative: false },
+];
+
+export const languages: MediaUploadProps['languages'] = [
+    { code: 'en', label: 'English' },
+    { code: 'vi', label: 'Vietnamese' },
+];
+
+export function textsField(props: Partial<MediaTextsProps> = {}) {
+    const { decorative, decorativeHelp, notEditable } = labels;
+    return {
+        component: {
+            component: 'MediaTexts',
+            custom: 'field' as const,
+            name: 'texts',
+            label: 'Texts',
+            required: false,
+        },
+        props: { properties, languages: [], labels: { decorative, decorativeHelp, notEditable }, ...props },
     };
 }

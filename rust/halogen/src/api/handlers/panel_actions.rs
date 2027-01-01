@@ -38,6 +38,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                 .into());
         }
     };
+    open.exposed(&panel, &caller.user, &action).await?.refuse_to_reveal()?;
     let ran = open
         .run_or_queue(&panel, &caller.user, &action, input)
         .await

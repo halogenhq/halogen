@@ -2,7 +2,7 @@
 //! `AnyPanel::records`: the same scope, policy, form and hooks, with a refusal of its own for each
 //! reason.
 
-use app::models::{Post, Role, User};
+use app::models::{ActivityEntry, Post, Role, User};
 use halogen::json::{Map, Value};
 use halogen::records::{ListQuery, RecordSelection, ResourceError, RunResult, RunTarget, UserRecords};
 use halogen::testing::prelude::*;
@@ -165,5 +165,32 @@ async fn an_action_is_checked_without_running_and_then_runs(app: Application) ->
     .await?;
     assert!(Post::find(ready.id).await?.is_some());
     assert!(Post::find(dropped.id).await?.is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_action_that_reveals_a_value_runs_on_the_pages_alone(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Quotes to check").await?;
+    reached(&app, &editor, async |posts| {
+        let target = || RunTarget::Record {
+            key: post.id.to_string(),
+            version: None,
+        };
+        let refused = [
+            posts.check_run("share-preview", &target(), Map::new()).await.map(drop),
+            posts.run("share-preview", target(), Map::new()).await.map(drop),
+        ];
+        for refused in refused {
+            assert!(
+                matches!(&refused, Err(ResourceError::Failed(error)) if error.status().as_u16() == 406),
+                "{refused:?}"
+            );
+        }
+        Ok(())
+    })
+    .await?;
+    let ran = ActivityEntry::query().filter(ActivityEntry::event.eq("share-preview"));
+    assert_eq!(ran.count().await?, 0, "a refused run makes no value");
     Ok(())
 }

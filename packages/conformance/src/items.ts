@@ -90,6 +90,33 @@ export function runItems({ mount }: ItemsOptions): void {
                 await form.audit();
             });
 
+            it('names the choices that an added item starts with, and one added to a list of its own', async () => {
+                const select = { component: 'Select', required: false, searchResults: true };
+                const stops = {
+                    component: 'Repeater',
+                    name: 'stops',
+                    label: 'Stops',
+                    default: [],
+                    columns: {},
+                    children: [{ ...select, name: 'zone', label: 'Zone', default: 'hue' }],
+                };
+                const children = [
+                    { ...text, name: 'name', label: 'Name', default: 'Day one' },
+                    { ...select, name: 'city', label: 'City', default: 'han' },
+                    stops,
+                ];
+                const optionLabels = {
+                    'title.city': [{ value: 'han', label: 'Hanoi' }],
+                    'title.stops.zone': [{ value: 'hue', label: 'Hue' }],
+                };
+                await form.field({ ...repeater, children }, [], { props: { page: { optionLabels } } });
+                await push('Add to Members');
+                expect(await chosenIn('Day one', 'City')).toBe('Hanoi');
+                await push('Add to Stops');
+                expect((await get<HTMLInputElement>('combobox', 'Zone')).value).toBe('Hue');
+                await form.audit();
+            });
+
             it('writes each item through its own fields, whose conditions are the item’s', async () => {
                 await show();
                 expect((await item('Ada')).getByLabelText('Email')).toBeTruthy();
@@ -227,6 +254,43 @@ export function runItems({ mount }: ItemsOptions): void {
                 await click(toggle);
                 expect((await get<HTMLInputElement>('textbox', 'Name')).value).toBe('Ada');
                 expect(await form.written()).toEqual([ada]);
+            });
+
+            it('folds every item at once, and opens them again', async () => {
+                await show([ada, grace, added], { maxItems: 4 });
+                const open = () =>
+                    ['Ada', 'Grace', 'New member'].map(
+                        (name) => screen.getByRole('button', { name }).getAttribute('aria-expanded') === 'true',
+                    );
+                await push('Collapse all');
+                await waitFor(() => expect(open()).toEqual([false, false, false]));
+                await push('Grace');
+                await push('Collapse all');
+                await waitFor(() => expect(open()).toEqual([false, false, false]));
+                await push('Expand all');
+                await waitFor(() => expect(open()).toEqual([true, true, true]));
+                await push('Collapse all');
+                await push('Duplicate Ada');
+                // An item that the user adds starts open.
+                await waitFor(() =>
+                    expect(
+                        screen
+                            .getAllByRole('button', { name: 'Ada' })
+                            .map((toggle) => toggle.getAttribute('aria-expanded')),
+                    ).toEqual(['false', 'true']),
+                );
+                expect(await form.written()).toEqual([ada, ada, grace, added]);
+                await form.audit();
+            });
+
+            it('offers to fold all only where two items or more fold', async () => {
+                await show([ada]);
+                await get('button', 'Ada');
+                expect(button('Collapse all')).toBeNull();
+                await form.clear();
+                await show([ada, grace], { collapsible: false });
+                await get('group', 'Ada');
+                expect(button('Collapse all')).toBeNull();
             });
 
             it('names an item by its position while its label field is empty', async () => {
@@ -432,6 +496,18 @@ export function runItems({ mount }: ItemsOptions): void {
                 expect(button('Add to Content')).toBeNull();
                 await push('Delete Spacer 1');
                 expect(await form.written()).toEqual([intro, intro]);
+            });
+
+            it('folds every block at once, and opens them again', async () => {
+                await show([intro, gap], { collapsible: true });
+                const open = () =>
+                    ['Heading 1', 'Spacer 2'].map((name) =>
+                        screen.getByRole('button', { name }).getAttribute('aria-expanded'),
+                    );
+                await push('Collapse all');
+                await waitFor(() => expect(open()).toEqual(['false', 'false']));
+                await push('Expand all');
+                await waitFor(() => expect(open()).toEqual(['true', 'true']));
             });
 
             it('adds a block between two, and deletes one once the user confirms', async () => {

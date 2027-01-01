@@ -33,7 +33,7 @@ It also adds the component to your panel.
 laravel make:halogen-component StockStepper
 ```
 
-It prints the `AssetModules` line, which you [add to your panel](#registering-the-component).
+It also [adds the component to your panel](#registering-the-component).
 :::
 
 :::php
@@ -41,7 +41,7 @@ It prints the `AssetModules` line, which you [add to your panel](#registering-th
 php artisan make:halogen-component StockStepper
 ```
 
-It prints the `assetModules` line, which you [add to your panel](#registering-the-component).
+It also [adds the component to your panel](#registering-the-component).
 :::
 
 For a table column, add `--column`. For an infolist entry, add `--entry`. For a filter or a layout, you write the server half yourself.
@@ -511,6 +511,12 @@ To refuse a value, :rust[implement `check`]:go[implement `form.RelatedChecker`]:
 
 Halogen always calls this method before it saves the record. If the field uses [live validation](../forms/validation.md), Halogen also calls it when the user changes the value and leaves the field. The error appears under the field. For an error about one item of a list, add its position to the name of the field.
 
+### Asking your policy
+
+Some changes may be for a few users only, such as removing a customer's signature. :rust[Keep the ability in your type as a `RelatedAbility`, which you make with `RelatedAbility::new(ability!(OrderPolicy::clear_signature))`. In `check`, call its `allows` method with the record, and refuse the value if it returns `false`.]:go[Keep the ability in your type as a `form.RelatedAbility`, which you make by passing one from `ability.NewRecord` to `form.NewRelatedAbility`. In `Check`, call its `Allows` method with the record, and refuse the value if it returns `false`.]:php[In `check`, ask `CurrentPanel::allows('clearSignature', $record)`, and refuse the value if it returns `false`.]
+
+Then return the ability from :rust[`abilities`]:go[`Abilities`, the method of `form.RelatedAuthorizer`]:php[`abilities`, with the class of its model]. The panel lists it with the others of the resource, and a [role](../users/authorization.md#answering-before-the-policies) can decide it.
+
 ### Noticing changes by someone else
 
 Halogen warns users when someone else changed the value while they were editing it. By default, it compares the whole value as JSON. If two different values may mean the same, return what to compare from :rust[`version`]:go[`Version`, the method of `form.RelatedVersioner`]:php[`version`]. Here, the order of the tags doesn't matter:
@@ -534,16 +540,18 @@ If there are too many options to send at once, let the component search for them
 In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the options of the values that are already saved, for up to 50 values at a time.
 
 :::rust
-Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To know who searches, call `read.user::<User>()`.
+Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To send anything else your component draws, such as the size of a file, use `props`, which takes a value that turns into JSON. To know who searches, call `read.user::<User>()`.
 :::
 
 :::go
-Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field.
+Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field. To send anything else your component draws, such as the size of a file, put a value that turns into JSON in `Props`.
 :::
 
 :::php
-An option is a label by its value. To add a line of text or an image, return `Option::make($value, $label)` with its `description` or `image` method. To leave out what the user may not see, ask `CurrentPanel::allows('view', $tag)`, which checks your policy as the panel does.
+An option is a label by its value. To add a line of text or an image, return `Option::make($value, $label)` with its `description` or `image` method. To send anything else your component draws, such as the size of a file, pass an array to `props`. To leave out what the user may not see, ask `CurrentPanel::allows('view', $tag)`, which checks your policy as the panel does.
 :::
+
+Everyone who finds an option may read its props, so leave out what they shouldn't see.
 
 ### Uploading files
 
@@ -573,6 +581,22 @@ Call :rust[`upload`]:go[`Upload`]:php[`upload`] in both methods:
 :rust[`name` returns]:go[`Name` returns]:php[`name` is] the file's name on the user's device. :rust[`read` returns the contents as a stream, so a large file doesn't fill the memory.]:go[`Open` returns the contents as a stream, so a large file doesn't fill the memory. Close the stream when you are done.]:php[`file()` returns the file itself, which `putFile` stores without reading it into memory.]
 
 If the save fails after you stored the file, the database goes back to how it was, but your file is still on the disk. Delete it in :rust[`on_rollback`]:go[`OnRollback`]:php[`onRollback`], which runs in that case. :rust[It never runs for a save without a transaction.]:go[It never runs for a save without a transaction.]
+
+### Uploading files in an action
+
+A component in the [modal of an action](../actions/modals.md) may upload files too. The value is a field of the action's input, and it holds the token. This action asks the customer to sign for an order, in a component that draws the signature box:
+
+::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/action-upload]{meta='title="src/admin/actions/sign_for_delivery.rs"'}
+
+::include[../../go/examples/shop/docs/extending/custom-components/admin/sign_for_delivery.go#extending/custom-components/action-upload]{meta='title="admin/sign_for_delivery.go"'}
+
+::include[../../php/examples/shop/docs/app/RelatedValues/SignInput.php#extending/custom-components/action-upload]{meta='title="app/Admin/Actions/SignInput.php"'}
+
+::include[../../php/examples/shop/docs/app/RelatedValues/SignForDelivery.php#extending/custom-components/action-upload]{meta='title="app/Admin/Actions/SignForDelivery.php"'}
+
+:rust[`Upload::take`]:go[`form.TakeUpload`]:php[`Upload::take`] returns the file, and shows an error under the field if the token isn't valid. Store the file somewhere else, because Halogen deletes the uploaded copy once the action has run. If the action fails, the copy stays, and the user can run it again.
+
+An action can take files wherever it can have a [file upload](../actions/modals.md#uploading-files).
 
 ### Copying and importing the value
 
@@ -654,6 +678,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Entry | `TextEntry::related`, `ImageEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedImageEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `ImageEntry::loaded`, `CustomEntry::loaded` | Show the value on the View page. |
 | Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
 | Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
+| Ability | `RelatedAbility`, `abilities` | `form.NewRelatedAbility`, `RelatedAuthorizer` | `CurrentPanel::allows`, `abilities` | Ask the policy about the record. |
 | Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |
 | Search | `SEARCHES`, `search`, `labels`, `RelatedOption` | `RelatedSearcher` | `SearchesOptions`, `Option` | Send options to the component, or tags to a tags input. |
 | Uploads | `uploads`, with `FileRules` | `Uploads`, with `form.NewFileRules` | `uploads`, with `FileRules::make` | Accept files. |
@@ -661,6 +686,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Change | `Change::new` | `form.Change` | `Change` | Report the old and new value to the activity log. |
 | File rules | `accepted_file_types`, `max_size`, `min_size`, `image` | `AcceptedFileTypes`, `MaxSize`, `MinSize`, `Image` | `acceptedFileTypes`, `maxSize`, `minSize`, `image` | Limit the type and size of the files. |
 | Uploaded file | `Check::upload`, `Save::upload`, with `name` and `read` | `Check.Upload`, `Save.Upload`, with `Name` and `Open` | `Check::upload`, `Save::upload`, with `name` and `file` | Look at a file, or take it. |
+| File of an action | `Upload::take` | `form.TakeUpload` | `Upload::take` | Take a file in the handler of an action. |
 | Undo | `Save::on_rollback` | `Save.OnRollback` | `Save::onRollback` | Clean up when a save fails. |
 | Copy | `replicate` | `RelatedReplicator` | `replicate` | Copy the value with its record. |
 | Import | `IMPORTS`, `import` | `RelatedImporter` | `ImportsValue` | Read the value from a file's cell. |

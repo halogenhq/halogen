@@ -1,7 +1,3 @@
-<script module lang="ts">
-    const NO_STATE = {};
-</script>
-
 <script lang="ts">
     import {
         builtinName,
@@ -18,6 +14,7 @@
     import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
     import { offerContext, sharedPlace } from '@halogenhq/core/assistant-context';
     import {
+        bulkActionState,
         bulkActionUrl,
         bulkExport,
         bulkRun,
@@ -160,13 +157,18 @@
     });
     const isRunning = (action: Action) =>
         action.resourceAction ? resourceActions.isRunning(action) : runner.running === urlOf(action);
-    const selectedState = (action: Action): RecordActionState =>
-        shown.current.allMatching && action.requiresVersion
-            ? { disabled: true, tooltip: t('table.selection.rows_only') }
-            : NO_STATE;
+    const selectedState = (action: Action) => bulkActionState(action, shown.current, { resource, total, t });
 
+    const offered = $derived(offeredBulkActions(resource, allowed));
     const words = $derived(
-        selectionWords(selection, shown.current, { resource, records, offersPage, t, locale: panel.current.locale }),
+        selectionWords(selection, shown.current, {
+            resource,
+            records,
+            actions: offered,
+            offersPage,
+            t,
+            locale: panel.current.locale,
+        }),
     );
 
     type Item =
@@ -185,7 +187,7 @@
         }),
     );
     const runningIn = (group: ActionGroup) => actionsOf(group.group).find(isRunning)?.name;
-    const bulkActions = $derived(offeredBulkActions(resource, allowed).map((action) => ({ key: action.name, action })));
+    const bulkActions = $derived(offered.map((action) => ({ key: action.name, action })));
     // A toolbar's action is a button of the row's height, and a bulk action small text in the table's header, whose
     // confirmation is what fills the danger color.
     const sized = (action: Action, size: 'sm' | 'md') => ({ ...action, size: action.size ?? size });

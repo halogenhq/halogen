@@ -77,6 +77,11 @@ final class DeclarationCheck
 
     public bool $hasUploads = false;
 
+    public bool $keepsActionFiles = false;
+
+    /** Whether the fields that the check reads are those of an action's modal, whose run takes their files. */
+    public bool $isOfAction = false;
+
     /** @var \Halogen\Resource<Model>|null What the request serves, while it is checked. */
     public ?Resource $served = null;
 

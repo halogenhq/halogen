@@ -462,6 +462,7 @@ async fn panel_action<U: PanelUser>(
         )
         .into());
     }
+    action.refuse_to_reveal()?;
     if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
         let checking = RunInput::checking(arguments.input.clone());
         precognition::check(open.run(panel, user, &name, checking)).await?;
@@ -785,6 +786,8 @@ mod tests {
             requires_version,
             is_queued: false,
             is_download: false,
+            reveals: false,
+            requires_file: false,
             input: Some(json!({})),
             fields: Vec::new(),
         }

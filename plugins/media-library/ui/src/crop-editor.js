@@ -94,6 +94,8 @@ class CropEditor extends LitElement {
         // The side that the user types.
         /** @type {string | undefined} */
         this._typed = undefined;
+        // The dialog stops what bubbles.
+        this.addEventListener('keydown', this.#undoDrag, { capture: true });
     }
 
     createRenderRoot() {
@@ -110,6 +112,7 @@ class CropEditor extends LitElement {
             id: dialogId,
             title: t('crop', { name: this.name }),
             description: t('cropHelp'),
+            close: t('close'),
             size: 'sm:max-w-2xl!',
             focused: true,
             onEnter: () => this.#apply(),
@@ -160,8 +163,7 @@ class CropEditor extends LitElement {
         });
     }
 
-    // The shade ends at the image's edge, which the corners reach over. The place is set as a property, since the panel's
-    // content security policy refuses a `style` attribute.
+    // The shade ends at the image's edge, which the corners reach over.
     /** @param {Crop} crop */
     #selection({ x, y, width, height }, size) {
         const place = [
@@ -174,12 +176,12 @@ class CropEditor extends LitElement {
             <div
                 class="pointer-events-none absolute inset-0 overflow-hidden rounded-md"
             >
-                <div class="absolute crop-scrim" .style=${place}></div>
+                <div class="absolute crop-scrim" style=${place}></div>
             </div>
             <div
                 class="absolute cursor-move outline-2 outline-background"
                 data-corner=""
-                .style=${place}
+                style=${place}
             >
                 ${Object.entries(CORNERS).map(
                     ([corner, at]) =>
@@ -271,6 +273,15 @@ class CropEditor extends LitElement {
 
     #release() {
         this.#drag = undefined;
+    }
+
+    // Escape takes back a drag, and closes the dialog only without one.
+    /** @param {KeyboardEvent} event */
+    #undoDrag(event) {
+        if (event.key !== 'Escape' || !this.#drag) return;
+        event.preventDefault();
+        this._crop = this.#drag.crop;
+        this.#release();
     }
 }
 

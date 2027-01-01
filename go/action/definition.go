@@ -35,6 +35,7 @@ type Definition[M, I any] struct {
 	modal[*Definition[M, I]]
 
 	name                 string
+	abilityOwner         string
 	past                 string
 	pastKey              *i18n.Label
 	requiresConfirmation bool
@@ -50,6 +51,8 @@ type Definition[M, I any] struct {
 	rateLimited          func(wait time.Duration) Notification
 	requiresVersion      bool
 	downloads            bool
+	openable             bool
+	reveals              bool
 	keyBindings          []KeyBinding
 	modalHeading         func(ctx context.Context, record *M) string
 	modalDescription     func(ctx context.Context, record *M) string
@@ -87,6 +90,16 @@ func newDefinition[M, I any]() *Definition[M, I] {
 // kebab-case word such as "publish-now".
 func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
 	d.name = name
+
+	return d
+}
+
+// AbilityOwner names the action's own Authorize for the panel's grants,
+// ExportOrders::authorize for "ExportOrders", in place of its type's name. An
+// action of a generic type needs one where each instance decides for itself,
+// since every instance has the type's name.
+func (d *Definition[M, I]) AbilityOwner(owner string) *Definition[M, I] {
+	d.abilityOwner = owner
 
 	return d
 }
@@ -205,8 +218,38 @@ func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait ti
 // a one-time link for the user, where the action runs and streams its file
 // while the page stays. A record action, a resource's, a page's and a
 // [NewBulkCollectionAction] download.
+//
+// The panel keeps the file instead, and the action runs once, when it is
+// Openable, runs in a relation manager or is Queued, whose user's notification
+// then offers the file. The file stays on the panel's FilesDisk for its
+// ExportsRetention.
 func (d *Definition[M, I]) Downloads() *Definition[M, I] {
 	d.downloads = true
+
+	return d
+}
+
+// Openable lets the action's Handle answer with a file, as Downloads does,
+// which opens over the page: an image, a PDF, audio or video, which the server
+// tells by the file's first bytes. Any other file downloads. The panel keeps
+// the file, so that the user may read it and then download it.
+func (d *Definition[M, I]) Openable() *Definition[M, I] {
+	d.downloads, d.openable = true, true
+
+	return d
+}
+
+// Reveals lets the action's Handle answer with values that the page shows
+// once, through Reveal, such as the key that it just made. A record action, a
+// resource's, a page's, the user menu's and a [NewBulkCollectionAction] reveal
+// values.
+//
+// Only the panel's pages run it: the HTTP API, the MCP server and the assistant
+// answer that it runs there, before it does anything. The panel refuses to boot
+// when the action is also Queued, whose page is gone by the time it ends, or
+// Downloads.
+func (d *Definition[M, I]) Reveals() *Definition[M, I] {
+	d.reveals = true
 
 	return d
 }
@@ -266,19 +309,21 @@ func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I
 	return d
 }
 
-// A form action runs on the form's state as the page shows it, with its trigger and a confirmation at most.
+// A form action runs on the form's state, and its modal works in the browser alone.
 func (d *Definition[M, I]) formActionProblem() string {
 	switch {
 	case d.undoable:
 		return "cannot be undone because it runs on form state"
-	case d.schema != nil || d.fill != nil || d.requiresVersion:
-		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
+	case d.fill != nil || d.requiresVersion || d.slideOver:
+		return "runs on the form's state: its modal is a dialog that starts from its fields' defaults, so remove its FillFunc, RequiresVersion and SlideOver"
 	case len(d.keyBindings) > 0:
 		return "has no key bindings: only a page's and a table's actions have"
 	case d.withoutTransactions:
 		return "runs in no transaction already: remove its WithoutDatabaseTransactions"
 	case d.downloads:
 		return "downloads no file: it runs on the form's state, so make it an action of the page"
+	case d.reveals:
+		return "reveals no value: it runs on the form's state, so make it an action of the page"
 	case d.optimistic != nil || d.optimisticFunc != nil:
 		return "patches no row: it runs on the form's state, which its Handle changes, so drop its Optimistic"
 	case d.style.isSet() || d.countBadge != nil:
@@ -362,11 +407,22 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Denied:              d.denied,
 		Destructive:         d.destructive,
 		Downloads:           d.downloads,
+		Openable:            d.openable,
+		Reveals:             d.reveals,
 		Atomic:              d.atomic,
 		WithoutTransactions: d.withoutTransactions,
 		Undoable:            d.undoable,
+		AbilityOwner:        d.abilityOwner,
 	}
 	var problems []error
+	if d.reveals && (d.queued || d.downloads) {
+		problems = append(problems, fmt.Errorf("the %s action Reveals values, which only the page that ran it shows: remove its Reveals, or its Queued, Downloads and Openable", name))
+	}
+	if d.abilityOwner != "" {
+		if _, err := names.Ability(d.abilityOwner, "authorize"); err != nil {
+			problems = append(problems, fmt.Errorf("the %s action's AbilityOwner %q names nothing: %w: give it an ASCII letter, then ASCII letters, digits and underscores", name, d.abilityOwner, err))
+		}
+	}
 	if d.atomic && d.withoutTransactions {
 		problems = append(problems, fmt.Errorf("the %s action is Atomic, so it runs in a transaction: remove its WithoutDatabaseTransactions", name))
 	}
@@ -384,6 +440,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if d.schema != nil {
 		probe, in := bind.NewProbe[I]()
 		probe.AllowStepHooks()
+		probe.AllowUploads()
 		bound, err := bind.Declared(func() (bind.Form, error) { return form.New(d.schema(in)...).BindForm(probe) })
 		if err != nil {
 			problems = append(problems, callsite.Within("the "+name+" action's modal", err))

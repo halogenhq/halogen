@@ -207,6 +207,15 @@ export async function labelled<E extends HTMLElement = HTMLInputElement>(label: 
     return screen.findByLabelText<E>(label, undefined, { timeout: 5000 });
 }
 
+// Lays out every input group wider than what it holds, and returns the width that a popup anchored to one reads.
+export function layOutInputGroups(): string {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const width = this.dataset.slot === 'input-group' ? 320 : 24;
+        return { x: 0, y: 0, top: 0, left: 0, right: width, bottom: 24, width, height: 24 } as DOMRect;
+    });
+    return '320px';
+}
+
 // What an element says, without the spaces that a component's markup leaves between its parts.
 export function said(element: Element | null | undefined): string | undefined {
     return element?.textContent?.replaceAll(/\s+/g, ' ').trim();
@@ -237,7 +246,7 @@ type Held = {
     url: string;
     body: Record<string, unknown> & { state: Record<string, unknown> };
     answer: (data: unknown) => Promise<void>;
-    fail: (status: number, message: string) => Promise<void>;
+    fail: (status: number, message: string, errors?: Record<string, string[]>) => Promise<void>;
 };
 
 // Registers the hooks that stand a server behind Inertia's HTTP client, which every renderer's adapter shares: it keeps
@@ -277,8 +286,8 @@ export function server() {
                             resolve(data);
                             await settle();
                         },
-                        async fail(status, message) {
-                            const data = JSON.stringify({ message });
+                        async fail(status, message, errors) {
+                            const data = JSON.stringify({ message, errors });
                             reject(new HttpResponseError(message, { status, data, headers: {} }));
                             await settle();
                         },
@@ -339,6 +348,8 @@ export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | 
                 },
                 // jsdom lays nothing out, so axe can't measure contrast; the E2E audits measure it.
                 rules: { 'color-contrast': { enabled: false } },
+                // axe takes no frame of jsdom for one of its window.
+                iframes: false,
             });
             const found = violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`);
             expect(found, found.join('\n')).toEqual([]);

@@ -2,6 +2,8 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use serde_json::Value;
+
 use crate::resource::BoxFuture;
 use crate::schema::props::{SavedView, TableState};
 
@@ -57,6 +59,13 @@ pub trait SavedViewStore<U>: Send + Sync + 'static {
 
     /// Deletes one of the user's views of the list.
     fn delete(user: &U, panel: &str, resource: &str, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their views. It returns how many rows
+    /// it deleted, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
 
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
@@ -133,6 +142,8 @@ pub(crate) trait UserSavedViews<U>: Send + Sync {
 
     fn delete<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str, id: &'a str) -> BoxFuture<'a, ()>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
@@ -168,6 +179,10 @@ impl<S: SavedViewStore<U> + laravel::model::Model, U: Sync + 'static> UserSavedV
 
     fn delete<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str, id: &'a str) -> BoxFuture<'a, ()> {
         Box::pin(S::delete(user, panel, resource, id))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {

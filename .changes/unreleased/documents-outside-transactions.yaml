@@ -1,0 +1,3 @@
+kind: Added
+body: An action in PHP runs outside a transaction with `withoutDatabaseTransactions`, for one that calls another service.
+time: 2027-01-01T22:10:00.000000+07:00

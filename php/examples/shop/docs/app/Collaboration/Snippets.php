@@ -67,4 +67,17 @@ final class Snippets
             ->discussionMail(DiscussionReason::Mention);
         // #endregion panels/collaboration/discussions-6
     }
+
+    public static function mutes(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region panels/collaboration/mutes-2
+            ->databaseNotifications()
+            ->discussions()
+            ->discussionMail(DiscussionReason::Mention, DiscussionReason::Reply)
+            ->discussionMutes();
+        // #endregion panels/collaboration/mutes-2
+    }
 }

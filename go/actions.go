@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -170,7 +171,7 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	for _, click := range r.resolved.list.ClickActions {
 		action, ok := findActionOf(r.resolved.actions.bound[placeRecord], click.Type)
 		if !ok {
-			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions", click.Column, names.Kebab(bind.TypeName(click.Type))))
+			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions: add it there too", click.Column, names.Kebab(bind.TypeName(click.Type))))
 			continue
 		}
 		r.resolved.declared.Table.Columns = clicking(r.resolved.declared.Table.Columns, click.Column, action.Schema.Name)
@@ -334,7 +335,7 @@ func replicaProblem(action *bind.Action, form bind.Form) string {
 }
 
 func uploadProblem(action *bind.Action) string {
-	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
+	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, upload.TakesFiles) {
 		return "whose modal uploads files: a bulk action takes no uploads, only a record or header action does"
 	}
 
@@ -349,7 +350,7 @@ func (r *resource) managedProblems() error {
 			if action.Builtin == bind.BuiltinReplicate {
 				problems = append(problems, action.Site.At(errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages")))
 			}
-			if slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
+			if slices.ContainsFunc(action.Inputs, upload.TakesFiles) {
 				problems = append(problems, action.Site.At(fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name)))
 			}
 		}
@@ -461,11 +462,14 @@ func (r *resource) boundFormActions() []bind.FormAction {
 type actionAnswer struct {
 	Label *string `json:"label,omitzero"`
 	// By their schema's key.
-	Texts   map[string]string    `json:"texts,omitempty"`
-	Modal   *bind.Adjusted       `json:"modal,omitzero"`
-	Access  *bind.Access         `json:"access,omitzero"`
-	Content *bind.InfolistAccess `json:"content,omitzero"`
-	Footers []actionAnswer       `json:"footers,omitempty"`
+	Texts  map[string]string   `json:"texts,omitempty"`
+	Modal  *bind.Adjusted      `json:"modal,omitzero"`
+	Access *bind.Access        `json:"access,omitzero"`
+	Labels schema.OptionLabels `json:"labels,omitempty"`
+	// What the modal's fields that compute their default start with.
+	Defaults map[string]jsontext.Value `json:"defaults,omitempty"`
+	Content  *bind.InfolistAccess      `json:"content,omitzero"`
+	Footers  []actionAnswer            `json:"footers,omitempty"`
 	// A group's actions.
 	Items []actionAnswer `json:"items,omitempty"`
 }
@@ -565,6 +569,9 @@ func answerAction(ctx context.Context, action *bind.Action) (actionAnswer, error
 			return answer, err
 		}
 		answer.Access = &access
+		if answer.Defaults, answer.Labels, err = modalStart(ctx, action.Inputs, access); err != nil {
+			return answer, err
+		}
 	}
 	if action.Content != nil {
 		content, err := bind.ResolveInfolistAccess(ctx, action.Content)
@@ -647,8 +654,9 @@ func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 		shown.Schema = modal.Components
 	}
 	if a.Access != nil {
-		shown.Schema = a.Access.Form(schema.Form{Components: shown.Schema}).Components
+		shown.Schema = bind.Fill(a.Access.Form(schema.Form{Components: shown.Schema}), a.Defaults).Components
 	}
+	shown.OptionLabels = a.Labels
 	if a.Content != nil {
 		content, err := a.Content.Infolist(action.Content.Schema)
 		if err != nil {

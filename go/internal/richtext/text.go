@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	endsLine   = []string{"p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr", "blockquote", "pre", "summary", "div"}
+	endsLine   = []string{"p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr", "blockquote", "pre", "summary", "figcaption", "div"}
 	emptyLines = regexp.MustCompile(`\n{3,}`)
 )
 

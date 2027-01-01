@@ -50,6 +50,33 @@ export function runEditors({ mount }: EditorsOptions): void {
         beforeEach(() => void vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:shot'));
         afterEach(() => vi.mocked(URL.createObjectURL).mockRestore());
 
+        // jsdom has neither event, which File Input takes a drop and a paste as.
+        beforeEach(() => {
+            vi.stubGlobal('DragEvent', class extends Event {});
+            vi.stubGlobal('ClipboardEvent', class extends Event {});
+        });
+        afterEach(() => void vi.unstubAllGlobals());
+
+        // What a drag or the clipboard carries: files, and the text beside them by its type.
+        const carrying = (files: File[], text: Record<string, string> = {}) => ({
+            files,
+            items: files.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file })),
+            types: ['Files', ...Object.keys(text)],
+            getData: (type: string) => text[type] ?? '',
+        });
+        // Whether the editor kept the event from the browser, which would open a dropped file in place of the page.
+        const drop = async (box: HTMLElement, ...files: File[]) => {
+            const isKept = !fireEvent.drop(box, { dataTransfer: carrying(files) });
+            await settle();
+            return isKept;
+        };
+        const paste = async (box: HTMLElement, file: File, text?: Record<string, string>) => {
+            fireEvent.paste(box, { clipboardData: carrying([file], text) });
+            await settle();
+        };
+        // A spreadsheet copies its cells as text, as HTML and as a picture.
+        const cells = { 'text/plain': 'Q1\t12', 'text/html': '<table><tr><td>Q1</td><td>12</td></tr></table>' };
+
         const query = ({ url }: HttpRequestConfig) =>
             Object.fromEntries(new URL(url, location.href).searchParams.entries());
 
@@ -141,6 +168,42 @@ export function runEditors({ mount }: EditorsOptions): void {
                 }
             });
 
+            it('attaches an image that the user pastes or drops, and leaves a paste of text to the browser', async () => {
+                const release = uploads();
+                await form.field(notes, 'Look');
+                const box = (await editor()) as HTMLTextAreaElement;
+                box.setSelectionRange(4, 4);
+                await paste(box, image('cells.png'), cells);
+                expect(form.requests).toEqual([]);
+                await paste(box, image('shot.png'));
+                await release();
+                await waitFor(() => expect(box.value).toBe('Look\n![shot.png](tok1)\n'));
+                expect(await drop(box, image('map.png'))).toBe(true);
+                await release();
+                await waitFor(() => expect(box.value).toBe('Look\n![shot.png](tok1)\n![map.png](tok2)\n'));
+                await drop(box, new File(['x'], 'notes.pdf', { type: 'application/pdf' }));
+                await find({ text: "Can't use notes.pdf. Choose another type of file." });
+                expect(form.requests).toHaveLength(2);
+            });
+
+            it('keeps the place of an image while the user writes on below it', async () => {
+                const release = uploads();
+                await form.field(notes, 'Look\nHere');
+                const box = (await editor()) as HTMLTextAreaElement;
+                box.setSelectionRange(5, 5);
+                await paste(box, image('shot.png'));
+                fireEvent.input(box, { target: { value: 'Look\nHere it is' } });
+                await release();
+                await waitFor(() => expect(box.value).toBe('Look\n![shot.png](tok1)\nHere it is'));
+                expect(box.selectionEnd).toBe(box.value.length);
+            });
+
+            it('keeps a dropped file from the browser, and attaches nothing, without its button', async () => {
+                await form.field({ ...notes, toolbarButtons: [['bold']] }, 'Look');
+                expect(await drop(await editor(), image('shot.png'))).toBe(true);
+                expect(form.requests).toEqual([]);
+            });
+
             it('previews the Markdown without the scripts in it', async () => {
                 await form.field(notes, '# Plan\n\n<img src=x onerror="alert(1)"> **bold**');
                 await click(await get('tab', 'Preview'));
@@ -207,6 +270,17 @@ export function runEditors({ mount }: EditorsOptions): void {
                 expect(await form.written()).toBeNull();
             });
 
+            it('counts the characters of the text, and not its markup', async () => {
+                await form.field(
+                    { ...body, maxLength: 10, belowContent: [{ type: 'characterCount' }] },
+                    '<p>Salt <strong>&amp;</strong> ice</p>',
+                );
+                await editor();
+                await find({ text: '10 / 10' });
+                await form.set({ title: '<p>Salt</p><p>and ice 🧊</p>' });
+                await find({ text: '13 / 10' });
+            });
+
             it('takes nothing and has no toolbar when read-only or disabled', async () => {
                 const look = async (field: object) => {
                     await form.field({ ...body, ...field }, '<p>Hello</p>');
@@ -248,6 +322,28 @@ export function runEditors({ mount }: EditorsOptions): void {
                 expect(await form.written()).toMatch(/^(<img[^>]*>){3}<hr>/);
             });
 
+            it('attaches an image that the user pastes or drops, and refuses the other file dropped with it', async () => {
+                const release = uploads();
+                await form.field(body);
+                const box = await editor();
+                await focus(box);
+                await paste(box, image('shot.png'));
+                await release();
+                await waitFor(async () => expect(await form.written()).toContain('data-id="tok1"'));
+                const pdf = new File(['x'], 'notes.pdf', { type: 'application/pdf' });
+                expect(await drop(box, image('map.png'), pdf)).toBe(true);
+                await find({ text: "Can't use notes.pdf. Choose another type of file." });
+                await release();
+                await waitFor(async () => expect(await form.written()).toContain('data-id="tok2"'));
+                expect(form.requests).toHaveLength(2);
+            });
+
+            it('keeps a dropped file from the browser, and attaches nothing, without its button', async () => {
+                await form.field({ ...body, toolbarButtons: [['bold']] }, '<p>Hello</p>');
+                expect(await drop(await editor(), image('shot.png'))).toBe(true);
+                expect(form.requests).toEqual([]);
+            });
+
             it('asks for the alternative text of the image that the user selects', async () => {
                 await form.field(body, '<p>One</p><img src="/a.png" alt="a.png">');
                 const box = await editor();
@@ -260,6 +356,23 @@ export function runEditors({ mount }: EditorsOptions): void {
                 await type(text, 'A map of the venue');
                 await click(popover.getByRole('button', { name: 'Apply' }));
                 expect(await form.written()).toContain('<img src="/a.png" alt="A map of the venue">');
+            });
+
+            it('writes a caption below the image that the user selects, which stays one image to select', async () => {
+                await form.field(body, '<p>One</p><img src="/a.png" alt="A map">');
+                const box = await editor();
+                await focus(box);
+                await select(box.querySelector('img')!, true);
+                await push('Caption');
+                await typeAtEnd(box, 'The venue', 'figcaption');
+                const figure = '<figure><img src="/a.png" alt="A map"><figcaption>The venue</figcaption></figure>';
+                await waitFor(async () => expect(await form.written()).toContain(figure));
+                await select(box.querySelector('img')!, true);
+                await push('Alternative text');
+                const popover = within(await get('dialog', 'Alternative text'));
+                expect(popover.getByRole<HTMLInputElement>('textbox', { name: 'Alternative text' }).value).toBe(
+                    'A map',
+                );
             });
 
             const article = {

@@ -17,6 +17,7 @@ final class Waive extends FormAction
         return 'pay';
     }
 
+    /** @param Columns<Talk> $columns */
     public function handle(FormState $state, Columns $columns): ActionResult
     {
         $state->set($columns->fee, 1);

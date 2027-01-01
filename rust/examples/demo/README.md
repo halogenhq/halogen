@@ -28,6 +28,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 - **Another renderer.** Set `FORGE_RENDERER` to `vue` or `svelte`.
 - **Queued work.** `cargo run -- queue:work --queue=default,mail,search,backups,media` runs the exports, imports, actions, mail, search index, backups and photo thumbnails.
 - **Scheduled work.** `cargo run -- schedule:work` runs the health checks, the cleanup and the nightly backup, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `cargo run -- schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
+- **Fee statements.** An admin opens a writer's from the Staff list. Chromium prints them, or the browser that `LARAVEL_PDF_CHROME_BINARY` names.
 - **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting#configuration), then run `cargo run -- reverb:start`. Without Reverb the lists poll.
 - **The assistant.** It answers from a script. To ask a model, set `AI_PROVIDER` and the provider's variables.
 
@@ -48,12 +49,12 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `src/admin/blocks.rs` | The card that a post shows of a meetup |
 | `src/admin/assistant.rs` | The assistant, its script and its provider |
 | `src/admin/auth`, `profile.rs`, `navigation.rs` | The login page, the profile, and the sidebar's desks and clusters |
-| `src/admin/redirects.rs`, `health.rs`, `backup.rs`, `operations.rs`, `permissions.rs`, `topics.rs`, `photos.rs` | The magazine's side of each plugin |
+| `src/admin/redirects.rs`, `health.rs`, `backup.rs`, `operations.rs`, `permissions.rs`, `webhooks.rs`, `feature_flags.rs`, `topics.rs`, `photos.rs`, `room_return.rs` | The magazine's side of each plugin |
 | `src/write` | The writers' portal and its sign-up |
 | `src/stores` | Media, a record store over the articles' images |
 | `src/routes`, `src/http`, `resources/views` | The website's own pages, its login page, the preview of a post and the mails |
 | `src/jobs.rs`, `src/events.rs`, `src/invitations.rs`, `src/console` | The reindex of a saved post, the event of a reader's comment, a colleague's invitation, and the schedule |
-| `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a crate with its own tests |
+| `plugins/headline-notice` | [The Headline notice plugin](plugins/headline-notice/README.md), a crate of the magazine's own |
 | `themes/forge` | [The house style](themes/forge/README.md) of both panels, a theme crate with its test |
 | `database` | The migrations, and a seeder for each desk |
 | `lang/vi.json`, `public` | Links into `examples/forge`: the Vietnamese words, the logos, the icons and the frontend's build |
@@ -74,7 +75,7 @@ DATABASE_URL='sqlite:///tmp/halogen_demo.sqlite?mode=rwc' cargo test -p halogen-
 ```
 
 - `--test posts` runs one area, and `--test conformance` the [shared HTTP cases](../../../conformance/http).
-- `-p halogen-redirects` tests the plugin, and `-p halogen-forge-theme` the theme.
+- `-p halogen-forge-theme` tests the theme.
 - Every page, flash and JSON answer is checked against the contract.
 - The posts' full-text search tests skip MySQL and MariaDB, whose index sees only committed rows (U49).
 - Before you inspect the batch of a queued export, run `app.job(queue.queued_export_plan::<R, _>())` from the queue fake.

@@ -21,6 +21,9 @@ pub(crate) struct FormActionRun {
     key: Option<String>,
     #[serde(default)]
     state: Map<String, Value>,
+    // What the action's modal collected.
+    #[serde(default)]
+    input: Map<String, Value>,
 }
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
@@ -39,7 +42,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         None => slug.clone(),
     };
     let result = FormActionRunner::new(resource.schema().form_actions(), &fields, &access, operation)
-        .run(&user, owner.as_ref(), &action, &scope, run.state)
+        .run(&user, owner.as_ref(), &action, &scope, run.state, run.input)
         .await?;
     // What it sets reaches the record with the save, so its run's event has no changes.
     resource
@@ -88,6 +91,8 @@ pub(crate) mod pages {
     pub(crate) struct PageFormActionRun {
         #[serde(default)]
         state: Map<String, Value>,
+        #[serde(default)]
+        input: Map<String, Value>,
     }
 
     pub(crate) async fn store<P: Page, I: PanelId>(
@@ -104,7 +109,7 @@ pub(crate) mod pages {
         let access = page.form().access(&user).await?;
         let fields: Vec<_> = page.form().fields().collect();
         let result = FormActionRunner::new(page.form().actions().collect(), &fields, &access, operation)
-            .run(&user, None, &action, &format!("page:{}", P::SLUG), run.state)
+            .run(&user, None, &action, &format!("page:{}", P::SLUG), run.state, run.input)
             .await?;
         ran_on_page(&user, page.slug(), &action).await?;
         Ok(Json(result))

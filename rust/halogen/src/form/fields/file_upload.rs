@@ -15,7 +15,7 @@ use laravel::validation::{self, InputValue, InvalidInput, Message, Rule, RuleErr
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::repeater::{RelatedKey, item_fields, located};
+use super::repeater::{RelatedKey, item_fields, item_form_fields, located};
 use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
@@ -555,6 +555,7 @@ impl<M, V> std::fmt::Debug for FileUpload<M, V> {
 impl<M, V> FileUpload<M, V> {
     /// A field for one file, or for a list column, as many files as the user picks. It stores them
     /// on the default disk, which is private, at its root.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -1771,6 +1772,13 @@ fn record_file(upload: &Upload, field: &str, path: String, name: String) -> Reco
 
 pub(crate) fn has_uploads(form: &FormSpec) -> bool {
     form.fields().any(uploads)
+}
+
+/// Whether a field of `form` takes files, one that stores them or a custom field that hands them to its code.
+pub(crate) fn takes_uploads(form: &FormSpec) -> bool {
+    form.fields()
+        .chain(item_form_fields(form.fields()).into_iter().map(|(_, field)| field))
+        .any(|field| field.upload().is_some() || field.related_uploads().is_some())
 }
 
 pub(crate) fn uploads(field: &Field) -> bool {

@@ -640,6 +640,18 @@ func (w *written) writes(column string) bool {
 	return slices.ContainsFunc(w.inputs, func(input bind.Input) bool { return input.Field.Column == column })
 }
 
+// takes reports whether the form let each of values through.
+func (w *written) takes(values map[string]jsontext.Value) bool {
+	for column := range values {
+		if !w.writes(column) && !slices.Contains(w.filled, column) &&
+			!slices.ContainsFunc(w.related, func(sent taken) bool { return sent.input.Field.Column == column }) {
+			return false
+		}
+	}
+
+	return true
+}
+
 // places reports whether the form or a hook gives the record a position. A blank one is none.
 func (w *written) places(order *bind.Reorder) bool {
 	position := w.scratch.Elem().FieldByIndex(order.Index)
@@ -721,7 +733,16 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
 		return written{}, err
 	}
-	return r.take(form, checked)
+	result, err := r.take(form, checked)
+	if err != nil {
+		return written{}, err
+	}
+	// A list shows no form, so a cell or a move tells when an expression hides or disables a field that it writes.
+	if w.kind == writeCell && !result.takes(w.values) {
+		return written{}, web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+
+	return result, nil
 }
 
 // validationForm returns the form that checks w on operation, over record on an edit.
@@ -769,7 +790,7 @@ func (r *resource) validationForm(ctx context.Context, operation schema.Operatio
 			access = access.LockAll(form.Inputs)
 		}
 		if isPart {
-			access = access.LockAll(slices.DeleteFunc(slices.Clone(form.Inputs), func(field bind.Input) bool {
+			access = access.LeaveOut(slices.DeleteFunc(slices.Clone(form.Inputs), func(field bind.Input) bool {
 				_, isSent := sent[field.Field.Column]
 				return isSent
 			}))

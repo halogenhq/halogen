@@ -7,22 +7,28 @@ use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
-use halogen::{AbilitySubject, Cluster, Panel, Plugin, Status, any_user};
+use halogen::{
+    AbilitySubject, Action, ActionDefinition, ActionResult, Cluster, Notification, Panel, Plugin, Status, any_user,
+};
 use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
-    BatchResource, Batches, CancelBatch, CancelRun, CheckUser, FailedJobResource, FailedJobs, Operations,
-    OperationsUser, QueueSizesWidget, RetryJob, RetryJobs, RetryRun, WorkflowRunResource, WorkflowRuns,
+    BatchResource, Batches, CancelBatch, CancelRun, CheckUser, FailedJobResource, FailedJobs, FinishedJob,
+    FinishedJobResource, Operations, OperationsUser, QueueSizesWidget, RetryJob, RetryJobs, RetryRun, RunKind,
+    RunOutcome, Task, TaskResource, Tasks, WorkflowRunResource, WorkflowRuns,
 };
 use halogen_react::React;
 use laravel::Application;
-use laravel::auth::Authenticatable;
-use laravel::db::{self, values};
+use laravel::auth::{Access, Authenticatable};
+use laravel::db::{self, Json, values};
 use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::hash::PasswordHash;
 use laravel::lang;
-use laravel::queue::{Queueable, job};
+use laravel::model::{create, model};
+use laravel::notification;
+use laravel::queue::{self, Queueable, job};
+use laravel::str::Ulid;
 use laravel::testing::prelude::*;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::workflow::{Run, RunId, workflow};
 use serde::Serialize;
 use serde_json::json;
@@ -67,6 +73,76 @@ impl SendReminder {
     }
 }
 
+/// A count that the finished jobs leave out.
+#[derive(Debug, Clone, Queueable)]
+struct CountView;
+
+#[job(name = "tests.count-view")]
+impl CountView {
+    async fn handle(self) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+/// A job that fails on its only try.
+#[derive(Debug, Clone, Queueable)]
+struct Decline;
+
+#[job(name = "tests.decline", tries = 1)]
+impl Decline {
+    async fn handle(self) -> laravel::Result<()> {
+        Err(laravel::Error::msg("The card was declined."))
+    }
+}
+
+/// A task that does its work in its run.
+#[derive(Action)]
+struct RebuildIndex;
+
+impl Action for RebuildIndex {
+    type Model = Task;
+    type User = Staffer;
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Task, ()>) -> ActionDefinition<Task, ()> {
+        definition
+            .label("Rebuild the index")
+            .requires_confirmation()
+            .modal_description("Every product is indexed again.")
+            .queue("search")
+    }
+
+    async fn authorize(user: &Staffer, _task: &Task) -> laravel::Result<Access> {
+        Ok((user.name == "Ada").into())
+    }
+
+    async fn handle(_task: &mut Task, _user: &Staffer, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("The index is rebuilt."))
+    }
+}
+
+/// A task that puts its work on a queue and ends.
+#[derive(Action)]
+struct SendReminders;
+
+impl Action for SendReminders {
+    type Model = Task;
+    type User = Staffer;
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Task, ()>) -> ActionDefinition<Task, ()> {
+        definition.label("Send the reminders").queued()
+    }
+
+    async fn authorize(_user: &Staffer, _task: &Task) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_task: &mut Task, _user: &Staffer, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("The reminders are queued."))
+    }
+}
+
 fn monitor() -> ScheduleMonitor {
     ScheduleMonitor::new([MonitoredTask::new("newsletter", "0 7 * * *").expect("a task")]).expect("a monitor")
 }
@@ -89,11 +165,48 @@ fn create_on_the_database_queue() -> Application {
     configure(panel()).with_env("QUEUE_CONNECTION", "database").create()
 }
 
+/// The application whose panel keeps what its worker finished.
+fn create_with_finished_jobs() -> Application {
+    let operations = Operations::default()
+        .finished_jobs()
+        .finished_jobs_retention(2.days())
+        .without_finished_jobs(["tests.count-view"]);
+    configure(
+        Panel::new(any_user::<Member>)
+            .renderer::<React>()
+            .plugin_with(operations),
+    )
+    .with_env("QUEUE_CONNECTION", "database")
+    .create()
+}
+
+/// The application whose staff, kept in a table, starts tasks.
+fn create_with_tasks() -> Application {
+    configure(
+        Panel::new(any_user::<Staffer>)
+            .renderer::<React>()
+            .database_notifications::<DatabaseNotification>()
+            .plugin::<Operations>(),
+    )
+    .create()
+}
+
+/// The application whose staff is kept in a table, with the finished jobs.
+fn create_with_staff() -> Application {
+    configure(
+        Panel::new(any_user::<Staffer>)
+            .renderer::<React>()
+            .database_notifications::<DatabaseNotification>()
+            .plugin_with(Operations::default().finished_jobs()),
+    )
+    .create()
+}
+
 fn application(panel: Panel<Member>) -> Application {
     configure(panel).create()
 }
 
-fn configure(panel: Panel<Member>) -> ApplicationBuilder {
+fn configure<U: OperationsUser>(panel: Panel<U>) -> ApplicationBuilder {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
         .with_migrations(migrations())
         // Nothing answers here, whatever Redis the machine runs.
@@ -144,6 +257,59 @@ impl OperationsUser for Member {
     fn can_manage_operations(&self) -> bool {
         self.id == 1
     }
+}
+
+/// A member of the staff kept in a table, who starts the tasks, which the queue reads again by key.
+#[model(table = "members")]
+struct Staffer {
+    id: i64,
+    name: String,
+}
+
+impl Authenticatable for Staffer {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl OperationsUser for Staffer {
+    fn can_view_operations(&self) -> bool {
+        true
+    }
+
+    fn can_manage_operations(&self) -> bool {
+        false
+    }
+
+    fn tasks(tasks: Tasks<Self>) -> Tasks<Self> {
+        tasks.add::<RebuildIndex>().add_queuing::<SendReminders>()
+    }
+
+    async fn find_for_operations(id: i64) -> laravel::Result<Option<Self>> {
+        Self::find(id).await
+    }
+}
+
+/// The staff's notifications, which tell who started a task how it went.
+#[model(table = "notifications")]
+#[derive(halogen::DatabaseNotificationStore)]
+#[database_notification(user = Staffer)]
+struct DatabaseNotification {
+    id: Ulid,
+    user_id: i64,
+    data: Json<halogen::schema::Notification>,
+    read_at: Option<Timestamp>,
+    created_at: Timestamp,
 }
 
 /// Who manages the queued work.
@@ -197,6 +363,7 @@ fn the_plugin_conforms() {
     );
     assert_plugin_conforms::<Member, React>(Operations::default().cluster::<Support>());
     assert_plugin_conforms::<CheckUser, React>(Operations::default());
+    assert_plugin_conforms::<Staffer, React>(Operations::default().finished_jobs());
 }
 
 /// The abilities that a roles plugin grants, with the Go module's names and answers. Go lists its retry of a batch
@@ -236,6 +403,10 @@ async fn the_panel_lists_the_plugins_abilities_under_the_names_of_both_languages
             "failed-jobs · RetryJob::authorize: depends on the record",
             "failed-jobs · RetryJobs::authorize: depends on the record",
             "queues · OperationsPolicy::view_any: allowed",
+            "schedule · OperationsPolicy::create: denied",
+            "schedule · OperationsPolicy::delete: depends on the record",
+            "schedule · OperationsPolicy::update: depends on the record",
+            "schedule · OperationsPolicy::view: depends on the record",
             "schedule · OperationsPolicy::view_any: allowed",
             "workflow-runs · CancelRun::authorize: depends on the record",
             "workflow-runs · OperationsPolicy::create: denied",
@@ -659,8 +830,8 @@ async fn the_schedule_says_which_task_is_not_synced(app: Application) -> laravel
             .await
             .assert_ok()
             .assert_halogen()
-            .equals("table.records.data.0.name", "newsletter")
-            .equals("table.records.data.0.health", json!(expected));
+            .equals("records.data.0.name", "newsletter")
+            .equals("records.data.0.health", json!(expected));
     };
     health("not_synced").await;
     app.get("/admin/schedule")
@@ -695,10 +866,303 @@ async fn a_task_that_is_not_synced_leaves_the_health_of_the_others(app: Applicat
         .await
         .assert_ok()
         .assert_halogen()
-        .equals("table.records.data.0.name", "digest")
-        .equals("table.records.data.0.health", "not_synced")
-        .equals("table.records.data.1.name", "newsletter")
-        .equals("table.records.data.1.health", "healthy");
+        .equals("records.data.0.name", "digest")
+        .equals("records.data.0.health", "not_synced")
+        .equals("records.data.1.name", "newsletter")
+        .equals("records.data.1.health", "healthy");
+    Ok(())
+}
+
+/// The health and the newest runs of a scheduled task on its own page, where the monitor's log has them.
+#[laravel::test(app = create)]
+async fn a_scheduled_task_lists_its_newest_runs(app: Application) -> laravel::Result<()> {
+    monitor().sync(false).await?;
+    let now = laravel::now().timestamp().as_millisecond();
+    for (kind, minutes_ago, runtime, message) in [
+        ("starting", 62, None, None),
+        ("finished", 61, Some(60_000_i64), None),
+        ("starting", 2, None, None),
+        ("failed", 1, Some(1_500), Some("The mail server refused the message.")),
+    ] {
+        db::table("monitored_scheduled_task_log_items")
+            .insert(values! {
+                task_name: "newsletter",
+                kind: kind,
+                created_at: now - minutes_ago * 60_000,
+                runtime_ms: runtime,
+                failure_message: message,
+                ping_pending: false,
+            })
+            .await?;
+    }
+    app.get("/admin/schedule/newsletter")
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.runs.0.values.outcome", "failed")
+        .equals("record.runs.0.values.took", "1.5 s")
+        .equals("record.runs.0.values.error", "The mail server refused the message.")
+        .equals("record.runs.1.values.outcome", "succeeded")
+        .equals("record.runs.1.values.took", "1 min 0 s")
+        .missing("record.runs.2");
+    app.get("/admin/schedule/newsletter")
+        .acting_as(&eve())
+        .await
+        .assert_forbidden();
+    app.get("/admin/schedule/unknown")
+        .acting_as(&bao())
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+/// The worker's jobs get a row each, but one that the application leaves out, and the row names no payload or error.
+#[laravel::test(app = create_with_finished_jobs)]
+async fn the_finished_jobs_are_what_the_worker_ended(app: Application) -> laravel::Result<()> {
+    SendReminder.dispatch().await?;
+    CountView.dispatch().await?;
+    Decline.dispatch().await?;
+    app.command("queue:work --stop-when-empty").await.assert_successful();
+
+    let kept = FinishedJob::query().order_by(FinishedJob::id.asc()).get().await?;
+    let kept: Vec<_> = kept
+        .iter()
+        .map(|job| (job.name.as_str(), job.kind, job.outcome))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("tests.send-reminder", RunKind::Job, RunOutcome::Succeeded),
+            ("tests.decline", RunKind::Job, RunOutcome::Failed),
+        ]
+    );
+    app.halogen::<Member>()
+        .index::<FinishedJobResource<Member>>()
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("records.data.0.label", "tests.decline")
+        .equals("records.data.0.attempts", 1)
+        .equals("records.data.1.label", "tests.send-reminder");
+    app.halogen::<Member>()
+        .index::<FinishedJobResource<Member>>()
+        .acting_as(&eve())
+        .await
+        .assert_forbidden();
+
+    // Queued again and failed again, the job keeps one row, the newest.
+    SendReminder.dispatch().await?;
+    app.command("queue:retry all").await.assert_successful();
+    app.command("queue:work --stop-when-empty").await.assert_successful();
+    let declined = FinishedJob::query()
+        .filter(FinishedJob::name.eq("tests.decline"))
+        .count()
+        .await?;
+    assert_eq!(declined, 1);
+
+    for (run, days_ago) in [("01JGZ0000000000000000000AA", 300), ("01JGZ0000000000000000000BB", 400)] {
+        keep_run(run, RunKind::Task, "1", (laravel::now() - days_ago.days()).timestamp()).await?;
+    }
+    app.travel(3.days());
+    app.command("halogen:prune")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Deleted 4 finished jobs of the panel at `/admin`.");
+    let left = FinishedJob::query()
+        .first()
+        .await?
+        .expect("the task's run of this year");
+    assert_eq!(left.run_id, "01JGZ0000000000000000000AA");
+    assert_eq!(FinishedJob::query().count().await?, 1);
+    Ok(())
+}
+
+async fn keep_run(run: &str, kind: RunKind, user: &str, finished_at: Timestamp) -> laravel::Result<()> {
+    db::table("halogen_operations_runs")
+        .insert(values! {
+            run_id: run,
+            kind: kind,
+            name: "rebuild-index",
+            label: "Rebuild the index",
+            outcome: RunOutcome::Succeeded,
+            finished_at: finished_at,
+            panel: "/admin",
+            user_id: user,
+        })
+        .await?;
+    Ok(())
+}
+
+#[laravel::test(app = create_with_staff)]
+async fn the_finished_jobs_are_found_by_who_started_them(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    keep_run(
+        "01JGZ0000000000000000000AA",
+        RunKind::Action,
+        "1",
+        laravel::now().timestamp(),
+    )
+    .await?;
+    keep_run(
+        "01JGZ0000000000000000000BB",
+        RunKind::Task,
+        "9",
+        laravel::now().timestamp(),
+    )
+    .await?;
+    app.halogen::<Staffer>()
+        .filter_named("user_id", "1")
+        .index::<FinishedJobResource<Staffer>>()
+        .acting_as(&ada)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("filters.2.options", json!({ "1": "Ada", "9": "9" }))
+        .equals("records.data.0.kind", "action")
+        .missing("records.data.1");
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "is shorter than a second")]
+fn a_retention_that_keeps_nothing_is_refused() {
+    let _ = Operations::default().finished_jobs_retention(0.seconds());
+}
+
+#[laravel::test(app = create_on_the_database_queue)]
+async fn no_finished_job_is_kept_until_the_application_asks(app: Application) -> laravel::Result<()> {
+    SendReminder.dispatch().await?;
+    app.command("queue:work --stop-when-empty").await.assert_successful();
+    assert_eq!(FinishedJob::query().count().await?, 0);
+    app.get("/admin/finished-jobs")
+        .acting_as(&ada())
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+/// A task is a queued action on a record of a store, and its run is a row whether or not the finished jobs are kept.
+#[laravel::test(app = create_with_tasks)]
+async fn a_task_runs_on_its_queue_and_keeps_its_runs(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    let bao = create!(Staffer { id: 2, name: "Bao" }).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    let list = async || {
+        app.halogen::<Staffer>()
+            .index::<TaskResource<Staffer>>()
+            .acting_as(&ada)
+            .await
+            .assert_ok()
+            .assert_halogen()
+    };
+    list()
+        .await
+        .equals("records.data.0.label", "Rebuild the index")
+        .equals("records.data.0.description", "Every product is indexed again.")
+        .equals("records.data.0.outcome", json!(null))
+        .equals("records.data.1.label", "Send the reminders");
+
+    app.halogen::<Staffer>()
+        .call_action::<TaskResource<Staffer>, RebuildIndex>("rebuild-index", ())
+        .acting_as(&bao)
+        .await
+        .assert_forbidden();
+    app.halogen::<Staffer>()
+        .call_action::<TaskResource<Staffer>, RebuildIndex>("send-reminders", ())
+        .acting_as(&ada)
+        .await
+        .assert_forbidden();
+    assert!(queue.batches().is_empty(), "no refused press queues a run");
+
+    app.halogen::<Staffer>()
+        .call_action::<TaskResource<Staffer>, RebuildIndex>("rebuild-index", ())
+        .acting_as(&ada)
+        .await
+        .assert_redirect();
+    assert_eq!(queue.batches()[0].queue(), Some("search"));
+    let (jobs, finished) = queue.queued_run::<TaskResource<Staffer>, DatabaseNotification, Staffer>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    list().await.equals("records.data.0.outcome", "running");
+    app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
+    notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
+        notification.title == "The index is rebuilt." && notification.status == Status::Success
+    });
+    list()
+        .await
+        .equals("records.data.0.outcome", "succeeded")
+        .equals("records.data.0.started_by", "Ada")
+        .equals("records.data.1.outcome", json!(null));
+    app.halogen::<Staffer>()
+        .show::<TaskResource<Staffer>>("rebuild-index")
+        .acting_as(&ada)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.runs.0.values.outcome", "succeeded")
+        .missing("record.runs.1");
+    Ok(())
+}
+
+/// The run of a task that puts its work on a queue says that the work is queued, and no more.
+#[laravel::test(app = create_with_tasks)]
+async fn a_task_that_queues_its_work_reads_queued(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    let queue = queue::fake();
+    let _notifications = notification::fake();
+    app.halogen::<Staffer>()
+        .call_action::<TaskResource<Staffer>, SendReminders>("send-reminders", ())
+        .acting_as(&ada)
+        .await
+        .assert_redirect();
+    let (jobs, finished) = queue.queued_run::<TaskResource<Staffer>, DatabaseNotification, Staffer>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
+    let run = FinishedJob::query().first().await?.expect("the run");
+    assert_eq!((run.kind, run.outcome), (RunKind::Task, RunOutcome::Queued));
+    assert_eq!(run.user_id.as_deref(), Some("1"));
+    Ok(())
+}
+
+/// A worker that died leaves its run without an end, which shows as failed after a day, and the prune ends it.
+#[laravel::test(app = create_with_tasks)]
+async fn a_run_that_never_ends_is_a_failed_one_after_a_day(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    db::table("halogen_operations_runs")
+        .insert(values! {
+            run_id: "01JGZ0000000000000000000AA",
+            kind: RunKind::Task,
+            name: "rebuild-index",
+            label: "Rebuild the index",
+            outcome: RunOutcome::Running,
+            started_at: laravel::now().timestamp(),
+            panel: "/admin",
+            user_id: "1",
+        })
+        .await?;
+    app.travel(25.hours());
+    app.halogen::<Staffer>()
+        .index::<TaskResource<Staffer>>()
+        .acting_as(&ada)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.outcome", "failed");
+    app.command("halogen:prune").await.assert_successful();
+    let run = FinishedJob::query().first().await?.expect("the run");
+    assert_eq!(run.outcome, RunOutcome::Failed);
+    assert!(run.finished_at.is_some());
     Ok(())
 }
 
@@ -750,6 +1214,7 @@ async fn the_plugin_brings_its_vietnamese(app: Application) -> laravel::Result<(
     app.scope(async || {
         lang::set_locale("vi");
         assert_eq!(lang::get!("Operations"), "Vận hành");
+        assert_eq!(lang::get!("Finished jobs"), "Tác vụ đã xong");
         Ok(())
     })
     .await

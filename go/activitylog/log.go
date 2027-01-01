@@ -159,6 +159,12 @@ func (l *Log[U]) Prune(ctx context.Context, panel string, before time.Time) (int
 	return db.Table(l.table).WhereEq("panel", panel).WhereLt("created_at", before).Delete(ctx)
 }
 
+// ForgetUser clears user from the entries of what they did, which stay, and
+// returns how many.
+func (l *Log[U]) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return db.Table(l.table).WhereEq("user_id", user).Update(ctx, db.Values{"user_id": nil})
+}
+
 // HasTable reports whether the application migrated the log's table.
 func (l *Log[U]) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, l.table)
@@ -173,8 +179,10 @@ func (l *Log[U]) HasRecordTitle(ctx context.Context) (bool, error) {
 func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.StoredActivity[U], error) {
 	var keys, batches []string
 	for _, entry := range rows {
-		if entry.UserID != nil && !slices.Contains(keys, *entry.UserID) {
-			keys = append(keys, *entry.UserID)
+		for _, key := range []string{optional.Value(entry.UserID), impersonatorOf(entry)} {
+			if key != "" && !slices.Contains(keys, key) {
+				keys = append(keys, key)
+			}
 		}
 		if entry.Batch != nil && !slices.Contains(batches, *entry.Batch) {
 			batches = append(batches, *entry.Batch)
@@ -205,8 +213,16 @@ func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.Stor
 			activity.Origin = entry.Origin.V
 		}
 
-		return halogen.StoredActivity[U]{Activity: activity, ID: entry.ID, User: users[activity.Actor], BatchSize: sizes[activity.Batch], CreatedAt: entry.CreatedAt, Titled: entry.RecordTitle != nil}
+		return halogen.StoredActivity[U]{Activity: activity, ID: entry.ID, User: users[activity.Actor], Impersonator: users[impersonatorOf(entry)], BatchSize: sizes[activity.Batch], CreatedAt: entry.CreatedAt, Titled: entry.RecordTitle != nil}
 	}, nil
+}
+
+func impersonatorOf(entry row) string {
+	if entry.Origin == nil {
+		return ""
+	}
+
+	return entry.Origin.V.Impersonator
 }
 
 func (l *Log[U]) storedAll(ctx context.Context, rows []row) ([]halogen.StoredActivity[U], error) {

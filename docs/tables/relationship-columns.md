@@ -198,6 +198,26 @@ A table with [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable)
 
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
 
+### Adding a condition to a total [#with-a-condition]
+
+Sometimes only some of the related records count, such as the orders that still wait to leave the warehouse. Give your model a relationship that finds only those:
+
+::include[../../rust/examples/shop/src/models/customer.rs#tables/relationship-columns/open-orders]{meta='title="src/models/customer.rs"'}
+
+::include[../../go/examples/shop/models/order.go#tables/relationship-columns/open-orders]{meta='title="models/order.go"'}
+
+::include[../../go/examples/shop/models/customer.go#tables/relationship-columns/open-orders]{meta='title="models/customer.go"'}
+
+::include[../../php/examples/shop/app/Models/Customer.php#tables/relationship-columns/open-orders]{meta='title="app/Models/Customer.php"'}
+
+Then use it in the column like any other relationship. Your team may sort by it too:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/open-orders-column]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/open-orders-column]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/open-orders-column]{meta='title="app/Admin/CustomerResource.php"'}
+
 ## Showing a value from the link
 
 A product may have many tags, and a tag may belong to many products. The row that links the two can hold details of its own, such as whether your team chose the tag. You may show them in a [relation manager](../resources/managing-relationships.md) :rust[using `TextColumn::join_row`]:go[using `table.NewJoinRowTextColumn`]:php[by passing `TextColumn::make` a column of the model that the relationship is `using`]:

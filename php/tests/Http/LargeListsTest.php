@@ -451,6 +451,26 @@ it('puts what a full-text search finds best first, until the user sorts', functi
         ->and(titlesFound('search=the+radio'))->toHaveCount(2);
 });
 
+it('finds a word of the full text by its start, and a phrase by whole words', function () {
+    MigratedTables::$paths = [];
+    Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->searchMode(SearchMode::FullText)->defaultSort($repair->id));
+    foreach (['Headphones, crackling', 'A head lamp', 'The forehead strap', "A clock's hand"] as $title) {
+        repair(['title' => $title]);
+    }
+
+    expect(titlesFound('search=headph'))->toBe(['Headphones, crackling'])
+        ->and(titlesFound('search=head'))->toEqualCanonicalizing(['Headphones, crackling', 'A head lamp'])
+        ->and(titlesFound('search=head+lam'))->toBe(['A head lamp'])
+        ->and(titlesFound('search='.rawurlencode('"head lam"')))->toBe([])
+        ->and(titlesFound('search='.rawurlencode('"head lamp"')))->toBe(['A head lamp']);
+    // PostgreSQL's query is a syntax of its own, which the search can't break.
+    if (DB::getDriverName() === 'pgsql') {
+        expect(titlesFound('search='.rawurlencode("clock's")))->toBe(["A clock's hand"])
+            ->and(titlesFound('search='.rawurlencode("' | !\\ :* &")))->toBe([]);
+    }
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'A full-text search looks in the text there.');
+
 it('asks a search engine for keys, and keeps to what the user reaches', function () {
     $asked = [];
     repairs(function (Columns $repair) use (&$asked): Table {

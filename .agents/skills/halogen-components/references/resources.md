@@ -19,7 +19,7 @@ An attribute or a derive goes on a trait's `impl`, so the compiler refuses a mis
 | An action | `#[derive(Action)]` for its name, beside `impl Action`, `BulkAction` or `BulkCollectionAction`, whose `type Model` and `type User` say which resources can add it, or `ResourceAction<R>`, `FormAction<M>`, `PageAction<P>` or `PanelAction<U>` |
 | An action's or a page's input | `#[derive(halogen::Input)]`, and `#[derive(halogen::Blocks)]` for a builder's blocks |
 | A table's rows from elsewhere | `#[derive(halogen::Row)]` for a `TableSource` |
-| A model's optional store | A derive on the host's model: `SavedViewStore`, `DashboardLayoutStore`, `ActivityLogStore`, `DatabaseNotificationStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore` or `OauthStore` |
+| A model's optional store | A derive on the host's model: `SavedViewStore`, `DashboardLayoutStore`, `ActivityLogStore`, `DatabaseNotificationStore`, `DiscussionStore`, `DiscussionMuteStore`, `CollaborationDraftStore`, `AccessTokenStore` or `OauthStore`. One that holds a user's ID implements `forget_user`, in Go `halogen.UserForgetter`, and in PHP its table joins `Accounts\PersonalData` |
 
 The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`, `.custom_page::<P>()`, `.dashboard::<D>()`, `.widget::<W>()`. A cluster joins with its first member.
 
@@ -33,7 +33,7 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 - **`simple`** creates and edits in a modal of the list, without pages of their own.
 - **`parent` with `parent_relationship`** nests the resource one level under a parent's records. It has no sidebar item, and it excludes `simple`, `cluster` and `configuration`. With `soft_deletes`, the trash is the nested list's: a manager over the resource leaves out its trash filter.
 - **`soft_deletes`** takes an `Option<Timestamp>` column, and asks the policy for `restore` and `force_delete`.
-- **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query`, `configured_table`, `index_header_actions` and the headings then take the configuration last, and another registration than the default may leave out the import and the export.
+- **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query`, `configured_table`, `index_header_actions` and the headings then take the configuration last, and another registration than the default may leave out the import and the export. Of these hooks, a store's resource has `configured_table`.
 - **`version`** names the column that counts a record's saves, which no field of the form may write, and `without_version_check` turns the check off. The pages carry the version as `record.$version`, and a write names it in `If-Match`.
 - **`input`** is a struct for what the form sends beside its model's columns.
 - **`database_transactions = false`** takes the resource's writes out of the panel's transaction.

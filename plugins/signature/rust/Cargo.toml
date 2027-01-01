@@ -1,0 +1,40 @@
+[package]
+name = "halogen-signature"
+version.workspace = true
+description = "A signature in a Halogen panel, drawn or typed: in a form, in an action, on a record's page, in a list and in a filter."
+readme = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
+repository = "https://github.com/halogenhq/halogen-signature"
+homepage = "https://halogenhq.dev/plugins/signature"
+keywords = ["halogen", "halogen-plugin", "signature"]
+categories = ["web-programming"]
+# What the crate publishes: its sources, the elements' bundle in `dist`, its translations in `lang`, and `resources` with
+# the elements' props schemas. `cargo package --list` shows them.
+include = ["/src", "/dist", "/lang", "/resources", "/README.md", "/LICENSE"]
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.11.0-dev.0", default-features = false }
+laravel-rust = { version = "0.7.0", default-features = false }
+schemars = { workspace = true, features = ["derive"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+halogen-react = { path = "../../../rust/halogen-react", version = "0.11.0-dev.0" }
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+
+# The crate whose library takes another name than the package's, by which cargo-machete finds it used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

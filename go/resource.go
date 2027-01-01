@@ -1124,7 +1124,8 @@ func (r *resource) bootProblems() []error {
 		}
 		r.resolved.columnRules[field.Column] = append(r.resolved.columnRules[field.Column], extra.rules)
 	}
-	if !names.IsKebab(r.labels.Slug) {
+	// A relation manager's is its related resource's, whose cluster's path it holds already.
+	if !r.managed && !names.IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, names.Kebab(r.labels.Slug)))
 	}
 	if r.in != nil {
@@ -1362,9 +1363,9 @@ func filterFormProblems(filter bind.Filter, user reflect.Type) []error {
 	for _, input := range filter.Inputs {
 		switch {
 		case input.Unique:
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the unique rule of %s, which needs a table", owner, input.Field.Column)))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the unique rule of %s, which needs a table: remove the rule", owner, input.Field.Column)))
 		case input.StateUpdated != nil:
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, input.Field.Column)))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state, so remove it", owner, input.Field.Column)))
 		case upload.TakesUploads(input):
 			problems = append(problems, input.Site.At(fmt.Errorf("%s can't upload files, as %s does", owner, input.Field.Column)))
 		}
@@ -1688,6 +1689,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		if err := r.addTranslatedTitle(req, row, items[i]); err != nil {
 			return recordList{}, err
 		}
+		if color := list.LayoutColor(query, items[i]); color != "" {
+			if row[schema.LayoutColor], err = json.Marshal(color); err != nil {
+				return recordList{}, err
+			}
+		}
 	}
 
 	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Parents: parents, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
@@ -1754,7 +1760,7 @@ func (r *resource) filterForms(ctx context.Context, list *bind.Table, query sche
 			return nil, err
 		}
 		access.Hide(values)
-		labels, err := formLabels(ctx, filter.Inputs, schema.OperationCreate, values)
+		labels, err := formLabels(ctx, filter.Inputs, schema.OperationCreate, access, values)
 		if err != nil {
 			return nil, err
 		}

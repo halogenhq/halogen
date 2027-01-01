@@ -96,7 +96,7 @@ final class Corpus
     }
 
     /**
-     * @param  list<Item|class-string<FormAction<*>>>  $items
+     * @param  list<Item|class-string<FormAction<*, *>>>  $items
      * @return list<FormActionSchema|SectionAction>
      */
     private static function actions(array $items): array

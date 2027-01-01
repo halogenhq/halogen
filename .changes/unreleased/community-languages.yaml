@@ -1,0 +1,5 @@
+kind: Feature
+body: "`halogen:lang` fills in the words of the panel and of your official plugins in Spanish, Brazilian Portuguese, French, German and Japanese. It writes them to your application's own file in `lang` and keeps the translations that are there. Nobody who reads these languages has reviewed them, and you may [correct a word](https://halogenhq.dev/rust/docs/0.x/panels/languages#correct-a-word) with a pull request."
+time: 2027-01-01T19:40:00+07:00
+custom:
+    Title: Languages from the community

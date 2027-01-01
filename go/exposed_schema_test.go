@@ -41,6 +41,49 @@ func TestASecretIsDescribedAsTextThatNoReadReturns(t *testing.T) {
 	}
 }
 
+func TestAProgramNeitherReadsNorRunsWhatAsksForAFile(t *testing.T) {
+	type handover struct {
+		Signature string   `json:"signature"`
+		Note      string   `json:"note"`
+		Photos    []string `json:"photos"`
+	}
+	action := func(build func(in *handover) []form.Component) *bind.Action {
+		probe, in := bind.NewProbe[handover]()
+		probe.AllowUploads()
+		bound, err := form.New(build(in)...).BindForm(probe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &bind.Action{Inputs: bound.Inputs}
+	}
+	signature := func(in *handover) *form.CustomField {
+		return form.NewCustomField(&in.Signature, "SignaturePad").Uploads(form.NewFileRules().Image())
+	}
+
+	signed := action(func(in *handover) []form.Component {
+		return []form.Component{signature(in).Required(), form.NewTextInput(&in.Note)}
+	})
+	write, _ := writeSchemaOf(signed.Inputs, nil, bind.Access{}, nil, schema.OperationCreate)
+	if _, ok := write.properties["note"]; !ok || len(write.properties) != 1 || len(write.required) != 0 {
+		t.Errorf("the action takes %v and requires %v", write.properties, write.required)
+	}
+	for name, test := range map[string]struct {
+		action *bind.Action
+		runs   bool
+	}{
+		"a required custom field": {signed, false},
+		"a required file": {action(func(in *handover) []form.Component {
+			return []form.Component{form.NewFileUpload(&in.Photos).Required()}
+		}), false},
+		"values to reveal":         {&bind.Action{Reveals: true}, false},
+		"an optional custom field": {action(func(in *handover) []form.Component { return []form.Component{signature(in)} }), true},
+	} {
+		if err := refuseProgramRun(t.Context(), test.action); (err == nil) != test.runs {
+			t.Errorf("%s: the run answers %v", name, err)
+		}
+	}
+}
+
 type webhook struct {
 	URL        string      `json:"url"`
 	SigningKey form.Secret `json:"signing_key"`

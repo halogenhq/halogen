@@ -9,16 +9,18 @@ use serde_json::{Map, Value};
 
 use super::builtin::{ReplacedWrite, Replica, ReplicateAction, ViewAction, assert_not_builtin, assert_own_transaction};
 use super::definition::{ActionDefinition, ActionSpec, Authorization, Denied, FillFn, PerRecord, RateLimit, Words};
+use super::files::makes_file;
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
-use super::result::{ActionResult, PendingQueue, is_downloading};
+use super::result::{ActionResult, Answers, PendingQueue};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
-    ModalAccess, RunInput, Runner, Typed, blank_passwords, check_modal, input_json_schema, modal_access, modal_with,
-    option_labels, throttle, validated, validated_with_files, without_password,
+    ModalAccess, RunInput, Runner, Typed, blank_passwords, check_modal, input_json_schema, option_labels,
+    requires_file, throttle, validated, validated_with_files, without_password,
 };
+use super::uploads::Taking;
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{ActionOf, Footer};
 use crate::accounts::confirmation;
@@ -50,7 +52,7 @@ pub struct RecordAction<U> {
     record_modal: RecordModal,
     selected_records: Option<&'static str>,
     pub(super) kind: Kind<U>,
-    downloads: bool,
+    answers: Answers,
     replica: Option<Replica>,
     pub(super) requires_version: bool,
     undoable: bool,
@@ -67,7 +69,7 @@ impl<U> std::fmt::Debug for RecordAction<U> {
         formatter
             .debug_struct("RecordAction")
             .field("selected_records", &self.selected_records)
-            .field("downloads", &self.downloads)
+            .field("answers", &self.answers)
             .field("requires_version", &self.requires_version)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
@@ -214,6 +216,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             schema,
             source: Cow::Borrowed(declared.source),
             words,
+            answers: definition.answers(),
             visible: definition.visible,
             disabled: definition.disabled,
             authorization: definition.authorization,
@@ -228,7 +231,6 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 footers,
                 page: definition.url,
             })),
-            downloads: definition.downloads,
             replica,
             requires_version: definition.requires_version,
             undoable: definition.undoable,
@@ -268,7 +270,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             record_modal: RecordModal::default(),
             selected_records: None,
             kind: Kind::Url(url, action.ability),
-            downloads: false,
+            answers: Answers::default(),
             replica: None,
             requires_version: false,
             undoable: false,
@@ -315,9 +317,8 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 return Ok(ModalAccess::default());
             };
             let mut access = ModalAccess {
-                form: modal_access(run.form.as_ref(), user).await?,
                 content: self.record_modal.content_access(user).await?,
-                footers: Vec::new(),
+                ..ModalAccess::of(run.form.as_ref(), user).await?
             };
             for footer in &run.footers {
                 access.footers.push(footer.action.access(user).await?);
@@ -334,7 +335,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
         if let Kind::Run(run) = &self.kind {
-            schema.schema = modal_with(run.form.as_ref(), &access.form);
+            access.apply(&mut schema, run.form.as_ref());
             if let Some(content) = &access.content {
                 schema.modal_content = self.record_modal.content_schema_for(content);
             }
@@ -548,10 +549,10 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     /// as they are, so the caller narrows them to its scope first. Call
     /// [`authorize`](Self::authorize) first.
     ///
-    /// A download action's run, outside its download's link, stops once the input is valid, with
-    /// the [pending download](ActionResult::is_pending_download) that the link runs with. So does a
-    /// queued action's outside its job, with the [pending run](ActionResult::is_pending_queue) that
-    /// the job runs with.
+    /// The run of a download that the panel doesn't keep, outside its link, stops once the input is valid,
+    /// with the [pending download](ActionResult::is_pending_download) that the link runs with. So does
+    /// a queued action's outside its job, with the [pending run](ActionResult::is_pending_queue) that the
+    /// job runs with.
     ///
     /// The run stores the files that the modal's file fields uploaded for `uploads`, and returns them
     /// with the result, for the caller to [`settle`](StoredFiles::settle) as a save does. A run that fails
@@ -579,27 +580,29 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             let keys = input.remove(field).unwrap_or_else(|| Value::Array(Vec::new()));
             (field, keys)
         });
-        let downloads = self.downloads && !is_downloading();
-        if downloads || (self.queued && !super::queued::is_running()) {
+        let is_queueing = self.queued && !super::queued::is_running();
+        if is_queueing || self.waits_for_link() {
             runner.check(validated(form, user, RunInput::sent(input.clone(), check)).await?)?;
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
-            let pending = if downloads {
-                ActionResult::pending_download(blank_passwords(form, input))
-            } else {
+            let input = blank_passwords(form, input);
+            let pending = if is_queueing {
                 ActionResult::pending_queue(PendingQueue {
-                    input: blank_passwords(form, input),
+                    input,
                     label: self.label_text(),
                     options: self.run.clone(),
                 })
+            } else {
+                ActionResult::pending_download(input)
             };
             return Ok((pending, StoredFiles::default()));
         }
         if self.undoable {
             super::undo::collect();
         }
-        let (mut values, files) = validated_with_files(form, user, RunInput::sent(input, check), uploads).await?;
+        let (mut values, mut files) = validated_with_files(form, user, RunInput::sent(input, check), uploads).await?;
+        let taking = Taking::of(form, uploads, &values);
         if let Some((field, keys)) = selected {
             values.insert(field.to_owned(), keys);
         }
@@ -610,7 +613,8 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 return Err(error);
             }
         };
-        match run.await {
+        let ran = taking.during(&mut files, run).await;
+        match ran.and_then(|result| result.declared(self.answers)) {
             Ok(result) => Ok((result, files)),
             failed => {
                 files.settle(&failed).await;
@@ -639,22 +643,24 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         self.undoable
     }
 
-    /// Whether the action answers with a file, which only a page's link downloads (see
-    /// [`ActionDefinition::downloads`]).
+    /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
     pub fn is_download(&self) -> bool {
-        self.downloads
+        self.answers.downloads
     }
 
-    // Its own name and its footer actions', of those that answer with a file.
-    pub(super) fn download_names(&self) -> impl Iterator<Item = &str> {
-        let footers = match &self.kind {
-            Kind::Run(run) => run.footers.as_slice(),
-            Kind::Url(..) => &[],
-        };
-        std::iter::once(self)
-            .chain(footers.iter().map(|footer| &footer.action))
-            .filter(|action| action.downloads)
-            .map(RecordAction::name)
+    /// Whether the action answers with values that the page shows once (see
+    /// [`ActionDefinition::reveals`]).
+    pub(crate) fn reveals(&self) -> bool {
+        self.answers.reveals
+    }
+
+    /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
+    pub(crate) fn is_queued(&self) -> bool {
+        self.queued
+    }
+
+    fn waits_for_link(&self) -> bool {
+        self.answers.downloads && !self.queued && !makes_file(self.answers.openable)
     }
 
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
@@ -672,6 +678,14 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 Ok(Some(input.await?))
             }
             Kind::Url(..) => Ok(None),
+        }
+    }
+
+    /// Whether its modal requires a file, which only the panel's pages upload.
+    pub(crate) async fn requires_file(&self, user: &U) -> laravel::Result<bool> {
+        match &self.kind {
+            Kind::Run(run) => requires_file(run.form.as_ref(), user).await,
+            Kind::Url(..) => Ok(false),
         }
     }
 
@@ -789,8 +803,8 @@ impl<U: PanelUser> RecordAction<U> {
 
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
-    /// A download action counts the run of its download's link, which runs it, rather than the request
-    /// that checks it, and a queued action the request that queues it, rather than its job. A run that
+    /// An action that waits for its download's link counts the link's run rather than the request that
+    /// checks it, and a queued action the request that queues it, rather than its job. A run that
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
     pub(crate) async fn throttle(
@@ -801,7 +815,7 @@ impl<U: PanelUser> RecordAction<U> {
         check: Option<&Precognition>,
     ) -> laravel::Result<()> {
         confirmation::require::<U>(&self.schema, Some((slug, key)), check).await?;
-        if (self.downloads && !is_downloading()) || (self.queued && super::queued::is_running()) {
+        if self.waits_for_link() || (self.queued && super::queued::is_running()) {
             return Ok(());
         }
         throttle(

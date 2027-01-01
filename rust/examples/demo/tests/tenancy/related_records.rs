@@ -9,7 +9,6 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Count, Group, QueryBuilder, RelationshipConstraint, Table, TextColumn};
 use halogen::testing::prelude::*;
 use laravel::db::Builder;
-use laravel::foundation::Providers;
 use laravel::model::{BelongsTo, create, model};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -121,7 +120,7 @@ impl halogen::ResourceHooks for ColumnistResource {
 fn with_letters() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(
                 app::admin::panel()
                     .resource::<LetterResource>()

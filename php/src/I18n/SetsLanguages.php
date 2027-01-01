@@ -91,7 +91,7 @@ trait SetsLanguages
     /** @param class-string<TranslationDriver> $driver Reads and writes the values of the `translatable()` fields. */
     public function translationDriver(string $driver): self
     {
-        $this->plugins->hostSets(__FUNCTION__);
+        $this->plugins->sets(__FUNCTION__);
         $this->languages->driver = $driver;
 
         return $this;

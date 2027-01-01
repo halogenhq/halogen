@@ -87,8 +87,8 @@ type ActivityEntry struct {
 	Kind ActivityKind `json:"kind"`
 	// Label is what happened, in the panel's words: "Created", or an action's label.
 	Label string `json:"label"`
-	// Origin is where the entry comes from, when it isn't the panel's own pages: a client that acted
-	// as the actor.
+	// Origin is where the entry comes from, when it isn't the actor on the panel's own pages: a
+	// client, or a user, that acted as them.
 	Origin *ActivityOrigin `json:"origin,omitzero"`
 	// RecordKey is the record's key, when the entry has a record.
 	RecordKey *string `json:"recordKey,omitzero"`
@@ -147,15 +147,18 @@ const (
 	ActivityKindSecurity ActivityKind = "security"
 )
 
-// ActivityOrigin is where an entry of the activity log comes from, when it isn't the panel's own
-// pages.
+// ActivityOrigin is where an entry of the activity log comes from, when it isn't the actor on the
+// panel's own pages.
 type ActivityOrigin struct {
 	// Client is the client's name, such as `Claude`, for an MCP or an API client.
 	Client *string `json:"client,omitzero"`
 	// Conversation is the ID of the conversation in which the user approved the write, for the
 	// assistant.
 	Conversation *string `json:"conversation,omitzero"`
-	// Kind is what the client is.
+	// Impersonator is the name of the user who acted as the actor, when the account still exists, for
+	// an impersonation.
+	Impersonator *string `json:"impersonator,omitzero"`
+	// Kind is what acted as the actor.
 	Kind ActivityOriginKind `json:"kind"`
 }
 
@@ -170,6 +173,8 @@ const (
 	ActivityOriginKindAPI ActivityOriginKind = "api"
 	// The panel's assistant.
 	ActivityOriginKindAssistant ActivityOriginKind = "assistant"
+	// Another user, on the panel's own pages.
+	ActivityOriginKindImpersonation ActivityOriginKind = "impersonation"
 )
 
 // ActivityPage is a page of a record's timeline, newest first: an infinite scroll prop, whose
@@ -330,6 +335,9 @@ type AuthLoginProps struct {
 	// the page sets others. Absent with URL on a panel without a password login, which shows its other
 	// buttons alone.
 	Form *Form `json:"form,omitzero"`
+	// HasExpired is whether the user's login reached the panel's limit on how long one lasts. Only
+	// until the next login.
+	HasExpired *bool `json:"hasExpired,omitzero"`
 	// IdleTimeout is the panel's limit in seconds, which logged the user out because they weren't
 	// active for as long. Only until the next login.
 	IdleTimeout *int64 `json:"idleTimeout,omitzero"`
@@ -559,6 +567,20 @@ type DiscussionAssistant struct {
 	Reads []string `json:"reads"`
 }
 
+// DiscussionMailState is the profile's switch of the discussions' emails, which the bell still tells
+// of.
+type DiscussionMailState struct {
+	// Enabled is whether the panel emails the user what its discussions tell them.
+	Enabled bool `json:"enabled"`
+	// URL is where a `PUT` of DiscussionMailWrite turns the emails on or off.
+	URL string `json:"url"`
+}
+
+// DiscussionMailWrite is the JSON body that `PUT {profile}/discussion-mail` takes.
+type DiscussionMailWrite struct {
+	Enabled bool `json:"enabled"`
+}
+
 // DiscussionMessage is a message of a discussion, as a reader sees it.
 type DiscussionMessage struct {
 	// Answer is on an answer of the assistant's alone.
@@ -585,6 +607,10 @@ type DiscussionMessage struct {
 	EditedAt *string `json:"editedAt,omitzero"`
 	// ID is the message's ID, a ULID.
 	ID string `json:"id"`
+	// IsMuted is whether the reader muted the thread that the message starts, with
+	// `POST {context}/discussion/{message}/mute`, which a `DELETE` takes back. Absent on a reply, and
+	// where the panel keeps no mutes.
+	IsMuted *bool `json:"isMuted,omitzero"`
 	// IsOwn is whether the reader wrote it, or asked for the answer.
 	IsOwn *bool `json:"isOwn,omitzero"`
 	// ParentID is the message that this one replies to, which is never a reply itself.
@@ -681,11 +707,15 @@ type HiddenResource struct {
 	PolicyMethod *string `json:"policyMethod,omitzero"`
 }
 
-// IdleStatus is how long the user stays logged in without doing anything, from `GET {path}/idle` on
-// a panel with an `idleTimeout`. Asking isn't an activity.
+// IdleStatus is how long the user stays logged in, from `GET {path}/idle` on a panel with an
+// `idleTimeout` or a `loginSecondsLeft`. Asking isn't an activity.
 type IdleStatus struct {
-	// SecondsLeft is the whole seconds until the limit.
-	SecondsLeft int64 `json:"secondsLeft"`
+	// LoginSecondsLeft is the whole seconds until the login ends, whatever the user does. Absent on a
+	// panel without such a limit.
+	LoginSecondsLeft *int64 `json:"loginSecondsLeft,omitzero"`
+	// SecondsLeft is the whole seconds until the login ends if the user does nothing. Absent on a
+	// panel without an `idleTimeout`.
+	SecondsLeft *int64 `json:"secondsLeft,omitzero"`
 }
 
 // HomeGuide is the first steps in an empty panel, in the words of the backend's language.
@@ -904,6 +934,9 @@ type PagesShowProps struct {
 	Devices Nullable[DevicesState] `json:"devices,omitzero"`
 	// Discussion is the page's discussion, when it has one.
 	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// DiscussionMail is the profile's switch of the discussions' emails, in a panel that sends them and
+	// keeps what a user muted.
+	DiscussionMail Nullable[DiscussionMailState] `json:"discussionMail,omitzero"`
 	// DownloadURLs is the signed URLs that download the files of the mounted data's `downloadable` fields,
 	// under their original names where the field keeps them.
 	DownloadURLs FileURLs `json:"downloadUrls"`

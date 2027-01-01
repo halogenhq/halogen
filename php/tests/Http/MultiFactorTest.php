@@ -5,11 +5,13 @@ declare(strict_types=1);
 use Halogen\Accounts\EmailAuthenticationCode;
 use Halogen\Accounts\MultiFactor\AppFactor;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Accounts\MultiFactorAuthenticatable;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Events\SecondFactorChanged;
 use Halogen\Events\SecondFactorFailed;
 use Halogen\Testing\FakeAuthenticator;
 use Halogen\Testing\FakeMultiFactorAuthenticationProvider;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Vault\Keeper;
 use Halogen\Tests\Fixtures\Vault\ProfilePage;
 use Halogen\Tests\Fixtures\Vault\Riddle;
@@ -19,6 +21,7 @@ use Halogen\Transfers\PanelSession;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Arr;
@@ -31,6 +34,9 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 use PHPUnit\Framework\ExpectationFailedException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -373,7 +379,7 @@ describe('a confirmation', function () {
         DB::table('users')->update(['password' => '']);
         actingAs($ada->refresh());
         getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423);
-        Session::put('halogen.logged_in', ['user' => "web:{$ada->id}", 'at' => now()->getTimestamp()]);
+        Session::put('halogen.logged_in.web', ['user' => "web:{$ada->id}", 'at' => now()->getTimestamp()]);
         getJson('/vault/multi-factor-authentication/app/create')->assertOk();
         travel(4)->hours();
         getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423);
@@ -517,7 +523,17 @@ describe('passkeys', function () {
         expect(getJson('/vault/multi-factor-authentication/passkeys/create')->json('publicKey.excludeCredentials.0.id'))->not->toBeNull();
         deleteJson('/vault/multi-factor-authentication/passkeys/abc')->assertNotFound();
         deleteJson("/vault/multi-factor-authentication/passkeys/{$id}")->assertRedirect();
-        expect($ada->refresh()->passkeys)->toBeNull();
+        expect($ada->refresh()->halogen_passkeys)->toBeNull();
+    });
+
+    it('leave the relation of Laravel\'s own passkeys its name', function () {
+        $ada = new class extends User implements PasskeyUser
+        {
+            use MultiFactorAuthenticatable, PasskeyAuthenticatable;
+        };
+        $ada->setRelation('passkeys', $keys = new Collection([new Passkey(['name' => 'Phone'])]));
+
+        expect($ada->passkeys)->toBe($keys)->and($ada->getHidden())->not->toContain('passkeys');
     });
 
     it('register once, for one user', function () {
@@ -536,7 +552,7 @@ describe('passkeys', function () {
         $options = (string) getJson('/vault/multi-factor-authentication/passkeys/create')->getContent();
         $credential = $change($laptop, $options);
         postJson('/vault/multi-factor-authentication/passkeys', ['name' => 'Laptop', 'credential' => $credential])->assertJsonValidationErrors(['credential' => 'Couldn\'t check this passkey. Try again.']);
-        expect($ada->refresh()->passkeys)->toBeNull();
+        expect($ada->refresh()->halogen_passkeys)->toBeNull();
     })->with('answers to another ceremony');
 
     it('pass the challenge once', function () {
@@ -590,7 +606,7 @@ describe('passkeys', function () {
         $session = Session::getId();
         post('/vault/login/passkey', ['credential' => $credential])->assertRedirect('/vault/profile');
         assertAuthenticatedAs($ada);
-        expect(Session::getId())->not->toBe($session)->and($ada->refresh()->passkeys)->not->toBeNull();
+        expect(Session::getId())->not->toBe($session)->and($ada->refresh()->halogen_passkeys)->not->toBeNull();
         get('/vault/profile')->assertOk();
         expect(data_get(wire(propsOf(get('/vault/profile'), 'PagesShowProps')), 'multiFactorAuthentication.passkeys.0'))->toHaveKey('lastUsedAt');
 
@@ -691,6 +707,18 @@ it('logs who came in and who left, with the address that they came from', functi
         ['logged_in', (string) $keeper->id, [['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]],
         ['logged_out', (string) $keeper->id, []],
     ]);
+});
+
+it('logs the first wrong answer to the second step of a login', function () {
+    $ada = keeper();
+    foreach (range(1, 2) as $_) {
+        passesPassword();
+        post('/vault/multi-factor-authentication/challenge', ['provider' => 'app', 'code' => wrongCode($ada)])->assertSessionHasErrors('code');
+        post('/vault/multi-factor-authentication/challenge', ['recovery_code' => 'another-code'])->assertSessionHasErrors('recovery_code');
+    }
+
+    $entry = ['second_factor_failed', (string) $ada->id, [['field' => 'factor', 'old' => null, 'new' => 'app'], ['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]];
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toEqual([$entry, $entry]);
 });
 
 it('logs what a user changes of their own way in, and none of its secrets', function () {

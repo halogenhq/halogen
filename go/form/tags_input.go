@@ -91,9 +91,7 @@ func NewRelatedTagsInput[M any](field *[]string, value RelatedValue[M, []string]
 	t.column = func(probe *bind.Probe) (bind.Field, error) { return probe.ResolveRelated(field) }
 	t.related = relatedOf[M, []string]{value}
 	t.search, _ = value.(RelatedSearcher)
-	if checked, ok := value.(interface{ Problems() []string }); ok {
-		t.relatedProblems = checked.Problems
-	}
+	t.relatedProblems = relatedOf[M, []string]{value}.problems
 
 	return t
 }

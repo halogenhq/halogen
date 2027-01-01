@@ -8,3 +8,18 @@ it('prints every column of a list whole, outside the layers so that no utility c
     expect(cell.get('width')).toBe('auto !important');
     expect(css, 'at the top of the stylesheet').toMatch(/^@media print \{$/m);
 });
+
+it("prints the part of an element that prints alone at the sheet's own start", async () => {
+    const css = await stylesheet();
+    const around = declarations(css, ':is(html, body, body *):has(.halogen-prints-alone)', '@media print');
+    expect(Object.fromEntries(around)).toMatchObject({
+        display: 'block',
+        position: 'static',
+        inset: '0 0 auto',
+        translate: 'none !important',
+        transform: 'none',
+    });
+    const others = ':not(:has(.halogen-prints-alone), .halogen-prints-alone, .halogen-prints-alone *)';
+    const rest = declarations(css, `body:has(.halogen-prints-alone) ${others}`, '@media print');
+    expect(rest.get('display')).toBe('none !important');
+});

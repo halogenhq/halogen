@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { runPluginElements } from '@halogenhq/conformance/plugin';
-import { hall, labels, logo, photos, uploadField } from './fixtures';
+import { hall, labels, languages, logo, photos, properties, stage, textsField, uploadField } from './fixtures';
 
 /*
  * The Media library plugin's custom elements against the element contract, hosted as every renderer hosts them, with no
@@ -51,6 +51,77 @@ runPluginElements({
             expect: [
                 { role: 'button', name: labels.existing },
                 { role: 'textbox', name: 'Name of Venue hall' },
+            ],
+        },
+        {
+            name: 'the field whose media have texts',
+            kind: 'field',
+            component: 'MediaUpload',
+            label: 'Photos',
+            props: {
+                ...uploadField({ properties }),
+                value: [{ ...stage, properties: { alt: null, caption: null, credit: 'Lan Phan' }, decorative: false }],
+                upload: () => Promise.resolve('token'),
+            },
+            expect: [
+                { role: 'button', name: 'Edit details of stage.jpg' },
+                { text: 'Lan Phan' },
+                { text: labels.noAlternativeText },
+            ],
+        },
+        {
+            name: 'the texts of one media',
+            kind: 'field',
+            component: 'MediaTexts',
+            label: 'Texts',
+            helperText: 'For the site.',
+            props: {
+                ...textsField(),
+                value: {
+                    mimeType: 'image/jpeg',
+                    properties: { alt: 'A full hall', caption: null, credit: 'Lan Phan' },
+                    decorative: false,
+                },
+            },
+            expect: [
+                { role: 'textbox', name: 'Texts Alternative text' },
+                { role: 'checkbox', name: labels.decorative },
+                { role: 'textbox', name: 'Caption' },
+                { role: 'textbox', name: 'Credit' },
+            ],
+            input: {
+                value: 'The stage',
+                detail: {
+                    mimeType: 'image/jpeg',
+                    properties: { alt: 'The stage', caption: null, credit: 'Lan Phan' },
+                    decorative: false,
+                },
+            },
+        },
+        {
+            name: 'the texts in two languages, with an error',
+            kind: 'field',
+            component: 'MediaTexts',
+            label: 'Texts',
+            props: {
+                ...textsField({
+                    properties: properties.map((property) => ({
+                        ...property,
+                        translatable: property.key === 'alt',
+                    })),
+                    languages,
+                }),
+                value: {
+                    mimeType: 'image/jpeg',
+                    properties: { alt: { en: 'A full hall', vi: null }, caption: null },
+                    decorative: false,
+                },
+                error: 'Alternative text (English) of stage.jpg is required.',
+            },
+            expect: [
+                { role: 'textbox', name: 'Texts Alternative text (English)' },
+                { role: 'textbox', name: 'Alternative text (Vietnamese)' },
+                { text: labels.notEditable },
             ],
         },
         {

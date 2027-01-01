@@ -23,7 +23,8 @@ pub struct Dashboard {
     /// The dashboard's URL, the panel's own for its home dashboard, under which its filters' options
     /// load (`{url}/fields/{field}/options`) and its header actions run (`{url}/actions/{name}`).
     pub url: String,
-    /// The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
+    /// The columns that the widgets lay out in, each spanning one unless it sets its `columnSpan`. An
+    /// empty object leaves them to the renderer, which fills every row.
     pub columns: Responsive<u8>,
     /// The form of the dashboard's filters, when it has any.
     pub filters: Option<Form>,

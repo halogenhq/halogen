@@ -120,25 +120,64 @@ pub(super) fn attach(
 pub(super) fn detach(format: ContentFormat, rules: &Rules, value: &mut Value) {
     match (format, value) {
         (ContentFormat::Html, Value::String(html)) => {
-            let clean = html_builder(rules).clean(html).to_string();
-            *html = pieces(&clean)
-                .filter_map(|piece| match piece {
-                    Piece::Tag(tag) if is_tag(tag, "img") && tag.contains(" data-id=\"") => None,
-                    Piece::Tag(text) | Piece::Text(text) => Some(text),
-                })
-                .collect();
+            *html = detach_html(&html_builder(rules).clean(html).to_string());
         }
         (ContentFormat::Html | ContentFormat::Markdown, _) => {}
         (ContentFormat::Json, value) => detach_nodes(value, 0),
     }
 }
 
+// An image takes the figure around it along, with its caption.
+fn detach_html(html: &str) -> String {
+    let mut kept = Vec::new();
+    // Where each open figure starts in `kept`.
+    let mut figures = Vec::new();
+    // How deep the reader is in a dropped figure.
+    let mut dropped = 0_usize;
+    for piece in pieces(html) {
+        let (Piece::Tag(text) | Piece::Text(text)) = piece;
+        let (opens, closes) = (is_tag(text, "figure"), text == "</figure>");
+        if dropped > 0 {
+            if opens {
+                dropped += 1;
+            } else if closes {
+                dropped -= 1;
+            }
+            continue;
+        }
+        if is_tag(text, "img") && text.contains(" data-id=\"") {
+            if let Some(start) = figures.pop() {
+                kept.truncate(start);
+                dropped = 1;
+            }
+            continue;
+        }
+        if opens {
+            figures.push(kept.len());
+        } else if closes {
+            figures.pop();
+        }
+        kept.push(text);
+    }
+    kept.concat()
+}
+
 fn detach_nodes(node: &mut Value, depth: usize) {
+    fn is_attached(node: &Value) -> bool {
+        node["type"] == "image" && node["attrs"]["id"].is_string()
+    }
     if depth > MAX_DEPTH {
         return;
     }
     if let Some(Value::Array(content)) = node.get_mut("content") {
-        content.retain(|child| child["type"] != "image" || !child["attrs"]["id"].is_string());
+        content.retain(|child| {
+            let holds_one = || {
+                child["content"]
+                    .as_array()
+                    .is_some_and(|held| held.iter().any(is_attached))
+            };
+            !is_attached(child) && !(child["type"] == "figure" && holds_one())
+        });
         for child in content {
             detach_nodes(child, depth + 1);
         }
@@ -159,7 +198,7 @@ pub(crate) fn sanitize_html_with(html: &str, rules: &Rules) -> String {
 /// The words of `html` as a page shows it, with a line for each block and without the addresses of its links and
 /// images.
 pub(crate) fn text_of(html: &str) -> String {
-    const BLOCKS: [&str; 13] = [
+    const BLOCKS: [&str; 14] = [
         "p",
         "h1",
         "h2",
@@ -172,6 +211,7 @@ pub(crate) fn text_of(html: &str) -> String {
         "blockquote",
         "pre",
         "summary",
+        "figcaption",
         "div",
     ];
     let mut text = String::new();
@@ -190,6 +230,31 @@ pub(crate) fn text_of(html: &str) -> String {
         text = text.replace("\n\n\n", "\n\n");
     }
     text.trim().to_owned()
+}
+
+// Of sanitized content, as `conformance/vectors/rich-text-lengths.json` counts it.
+pub(super) fn text_length(content: &Value) -> usize {
+    match content {
+        Value::String(html) => pieces(html)
+            .map(|piece| match piece {
+                Piece::Text(text) => unescape(text).chars().count(),
+                Piece::Tag(_) => 0,
+            })
+            .sum(),
+        document => node_length(document),
+    }
+}
+
+// A mention and a merge tag count as the editor shows them, `@Ann` and `{{ first_name }}`.
+fn node_length(node: &Value) -> usize {
+    let length = |value: &Value| value.as_str().unwrap_or_default().chars().count();
+    let attrs = &node["attrs"];
+    match node["type"].as_str() {
+        Some("text") => length(&node["text"]),
+        Some("mention") => 1 + length(attrs.get("label").unwrap_or(&attrs["id"])),
+        Some("mergeTag") => 6 + length(&attrs["id"]),
+        _ => node["content"].as_array().into_iter().flatten().map(node_length).sum(),
+    }
 }
 
 fn html_builder(rules: &Rules) -> Builder<'_> {
@@ -576,11 +641,11 @@ fn sanitize_node(node: &Value, depth: usize, rules: &Rules) -> Option<Value> {
             let id = attr("id")?.as_str().filter(|id| rules.is_merge_tag(id))?;
             attrs.insert("id".to_owned(), Value::String(id.to_owned()));
         }
-        kind if BLOCKS.contains(&kind) => {}
-        kind => {
-            let allowed = Rules::extension_attributes(&rules.nodes, kind)?;
-            attrs = extension_attrs(node.get("attrs"), allowed);
-        }
+        kind => match Rules::extension_attributes(&rules.nodes, kind) {
+            Some(allowed) => attrs = extension_attrs(node.get("attrs"), allowed),
+            None if BLOCKS.contains(&kind) => {}
+            None => return None,
+        },
     }
     let mut node_clean = Map::from_iter([("type".to_owned(), Value::String(kind.to_owned()))]);
     if !attrs.is_empty() {

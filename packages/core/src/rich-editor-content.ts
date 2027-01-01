@@ -1,8 +1,17 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { createDocument, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
+import {
+    createDocument,
+    getHTMLFromFragment,
+    type AnyExtension,
+    type Editor,
+    type EditorEvents,
+    type JSONContent,
+} from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Selection } from '@tiptap/pm/state';
 import type { Broadcasting } from './contract.gen';
 import { isObject } from './json';
+import { belowCaption, withoutBlankCaptions } from './rich-editor-captions';
 
 // By token. They outlive the editor, as a tab that hides it unmounts it.
 const previews = new Map<string, string>();
@@ -41,12 +50,14 @@ function withSources(node: JSONContent, source: (id: string) => string | undefin
 export function toValue(editor: Editor, json: boolean, nullable: boolean): FormDataConvertible {
     const { doc } = editor.state;
     if (editor.isEmpty && doc.childCount === 1 && doc.firstChild?.isTextblock) return json || nullable ? null : '';
-    return json ? (editor.getJSON() as FormDataConvertible) : editor.getHTML();
+    const content = withoutBlankCaptions(doc);
+    return json ? (content.toJSON() as FormDataConvertible) : getHTMLFromFragment(content.content, editor.schema);
 }
 
 // Compared as documents, since the editor writes a value's HTML its own way, such as a link's attributes in its order.
 export function holds({ schema, state }: Editor, value: FormDataConvertible): boolean {
-    return withoutLastLine(state.doc).eq(withoutLastLine(createDocument(toContent(value), schema)));
+    const held = withoutLastLine(withoutBlankCaptions(state.doc));
+    return held.eq(withoutLastLine(createDocument(toContent(value), schema)));
 }
 
 // TipTap ends a document whose last block is a list or an image with an empty paragraph.
@@ -61,19 +72,70 @@ function isDocument(value: unknown): value is JSONContent {
     return isObject(value) && 'type' in value;
 }
 
-// The image of the upload `token`, which shows from this page's preview, which no other browser of a shared document
-// could open. It is decorative until the user writes its alternative text: a file's name describes nothing.
-export function insertUpload(editor: Editor, token: string, file: File): void {
-    previews.set(token, URL.createObjectURL(file));
-    const image = { type: 'image', attrs: { alt: '', id: token } };
-    editor.chain().focus().insertContentAt(editor.state.selection.to, image).run();
-    leaveImage(editor);
+// Where the images that a user adds together go, one after the other: at the cursor, or where `dropped` let them go. It
+// keeps its place in the text while they upload and the user writes on elsewhere, until `release`.
+export function holdPlace(editor: Editor, dropped?: DragEvent) {
+    if (dropped) placeCursor(editor, dropped);
+    let place = editor.utils.createMappablePosition(placeOf(editor.state.selection));
+    const follow = ({ transaction, appendedTransactions }: EditorEvents['transaction']) => {
+        for (const each of [transaction, ...appendedTransactions]) {
+            place = editor.utils.getUpdatedPosition(place, each).position;
+        }
+    };
+    editor.on('transaction', follow);
+
+    return {
+        // The image of the upload `token`, which shows from this page's preview, which no other browser of a shared
+        // document could open. It is decorative until the user writes its alternative text: a file's name describes
+        // nothing.
+        insert(token: string, file: File) {
+            previews.set(token, URL.createObjectURL(file));
+            const at = place.position;
+            const { selection } = editor.state;
+            const isCursorThere = placeOf(selection) === at;
+            let end = at;
+            editor
+                .chain()
+                .focus()
+                .insertContentAt(at, { type: 'image', attrs: { alt: '', id: token } })
+                .command(({ tr }) => {
+                    end = tr.selection.to;
+                    if (!isCursorThere) tr.setSelection(selection.map(tr.doc, tr.mapping));
+                    return true;
+                })
+                .run();
+            if (isCursorThere) leaveImage(editor);
+            place = editor.utils.createMappablePosition(end);
+        },
+        release: () => void editor.off('transaction', follow),
+    };
+}
+
+// At the end of a block's text, after the block: the images go between the blocks, and each one after the last.
+function placeOf(selection: Selection): number {
+    const below = belowCaption(selection);
+    if (below !== undefined) return below;
+    const { $to } = selection;
+    const { parent } = $to;
+    const isAtEnd = parent.isTextblock && parent.childCount > 0 && $to.parentOffset === parent.content.size;
+    return isAtEnd ? $to.after() : $to.pos;
 }
 
 // An inserted image stays selected, and what the user types or inserts next would replace it.
 function leaveImage(editor: Editor) {
     const { doc, selection } = editor.state;
     if (doc.resolve(selection.to).nodeAfter?.isTextblock) editor.commands.setTextSelection(selection.to + 1);
+}
+
+// Puts the cursor where `dropped` let its files go, as a browser does with text.
+function placeCursor(editor: Editor, dropped: DragEvent): void {
+    const { view } = editor;
+    // The drop zone keeps the `drop` from the editor, whose line at the pointer would stay.
+    view.dom.dispatchEvent(new Event('dragleave'));
+    const place = view.posAtCoords({ left: dropped.clientX, top: dropped.clientY });
+    // A file let go over the toolbar goes where the cursor is.
+    if (place) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(place.pos))));
+    view.focus();
 }
 
 // In place of the block at `pos`, or after the selection, so that a block that the user selected stays.
@@ -84,7 +146,8 @@ export function placeBlock(
 ): void {
     const chain = editor.chain().focus();
     if (pos === undefined) {
-        chain.insertContentAt(editor.state.selection.to, { type: 'customBlock', attrs }).run();
+        const { selection } = editor.state;
+        chain.insertContentAt(belowCaption(selection) ?? selection.to, { type: 'customBlock', attrs }).run();
         return;
     }
     chain

@@ -76,6 +76,12 @@ final readonly class AssetModules
         return array_merge([], ...array_map(self::stylesheetsOf(...), $this->shown($shown)));
     }
 
+    /** @return list<string> Those of every module, as files. */
+    public function stylesheetPaths(): array
+    {
+        return array_merge([], ...array_map(fn (AssetModule $module): array => array_map($module->path(...), $module->stylesheets), $this->modules));
+    }
+
     /** Whether a later page may bring a module of its own. */
     public function hasOnDemand(): bool
     {

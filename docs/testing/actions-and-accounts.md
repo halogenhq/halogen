@@ -121,6 +121,8 @@ An action beside a field changes the open form and saves nothing. This one fills
 
 To run it on the Edit form, :rust[add `record` with the key]:go[add `Record` with the key]:php[add `record` with the record]. :rust[For the form of a page, use `call_page_form_action`.]:php[For the form of a page, use `callPageFormAction`.]:go[You may also check its message with `AssertNotification`, and the page that opens next with `AssertRedirect`.]
 
+If the action [asks for input](../forms/form-actions.md#asking-for-input), :rust[give it with `input`, as `FormData` of the action's `Input`]:go[give it with `Input`, by field]:php[pass it as `input`].
+
 ### Checking the result
 
 Most actions end with a message. Use one of these checks:

@@ -24,6 +24,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch,
 import { AssistantOwner } from '@/components/assistant/assistant-button';
 import { EnvironmentLine } from '@/components/environment-indicator';
 import ErrorBoundary from '@/components/error-boundary.vue';
+import ActionFile from '@/components/files/action-file.vue';
+import RevealedValues from '@/components/actions/revealed-values.vue';
 import ImpersonationBanner from '@/components/impersonation-banner.vue';
 import NetworkStatus from '@/components/network-status.vue';
 import { QueuedRuns } from '@/components/queued-runs';
@@ -65,6 +67,7 @@ const {
     headerFilters,
     maxContentWidth,
     formWidth,
+    isWide,
 } = defineProps<{
     title: string;
     heading?: string;
@@ -75,6 +78,7 @@ const {
     headerFilters?: VNode;
     maxContentWidth?: Width | null;
     formWidth?: Width;
+    isWide?: boolean;
 }>();
 
 const page = usePage<{ subNavigation?: SubNavigationItem[] }>();
@@ -204,13 +208,15 @@ const widths = computed(() => {
                 <ImpersonationBanner />
                 <NetworkStatus />
                 <QueuedRuns />
+                <ActionFile />
+                <RevealedValues />
                 <SidePanelDock>
                     <div
                         :class="
                             cn(
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 hasActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                                pageWidth(width, formWidth),
+                                pageWidth(width, formWidth, isWide),
                                 slowVisit && 'relative',
                             )
                         "

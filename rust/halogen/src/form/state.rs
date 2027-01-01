@@ -898,7 +898,7 @@ pub(crate) fn live_fields_problem(form: &FormSpec, owner: &str) -> Option<String
     (!names.is_empty()).then(|| {
         format!(
             "{owner} can't run the `after_state_updated` of {}: only the forms of a resource, of a relation manager and \
-             of a schema page that submits, and an action's modal, send their state",
+             of a schema page that submits, and an action's modal, send their state, so remove it",
             names.join(", ")
         )
     })
@@ -914,7 +914,7 @@ pub(crate) fn after_validation_problem(form: &FormSpec, owner: &str) -> Option<S
     (!steps.is_empty()).then(|| {
         format!(
             "{owner} can't run the `after_validation` of the step {}: only the forms of a resource, a relation \
-             manager, a schema page with a submit and an action's modal run it",
+             manager, a schema page with a submit and an action's modal run it, so remove it",
             steps.join(", ")
         )
     })
@@ -1065,12 +1065,14 @@ mod tests {
         assert_eq!(
             live_fields_problem(&form().spec, "the record page `seo`'s form").unwrap(),
             "the record page `seo`'s form can't run the `after_state_updated` of `title`: only the forms of a \
-             resource, of a relation manager and of a schema page that submits, and an action's modal, send their state"
+             resource, of a relation manager and of a schema page that submits, and an action's modal, send their \
+             state, so remove it"
         );
         assert_eq!(
             live_fields_problem(&agenda().spec, "the record page `seo`'s form").unwrap(),
             "the record page `seo`'s form can't run the `after_state_updated` of `speakers.name`: only the forms of a \
-             resource, of a relation manager and of a schema page that submits, and an action's modal, send their state",
+             resource, of a relation manager and of a schema page that submits, and an action's modal, send their \
+             state, so remove it",
             "a live field of a list's items is named by its path"
         );
         assert!(
@@ -1366,17 +1368,17 @@ mod tests {
             TextInput::new(Post::TITLE).after_state_updated(tidy),
             TextInput::new(Post::BODY),
             Repeater::new(Speakers)
-                .max_items(3)
                 .schema(|item| {
                     item.components((
                         TextInput::new(Speaker::NAME).after_state_updated(fill_role),
                         TextInput::new(Speaker::ROLE).default("guest"),
                         TextInput::new(Speaker::BIO),
                         Repeater::new(Speaker::TALKS)
-                            .default_items(1)
-                            .schema(|talk| talk.components((TextInput::new(Talk::TITLE).default("Untitled"),))),
+                            .schema(|talk| talk.components((TextInput::new(Talk::TITLE).default("Untitled"),)))
+                            .default_items(1),
                     ))
                 })
+                .max_items(3)
                 .after_state_updated(tidy),
         ))
     }
@@ -1518,7 +1520,7 @@ mod tests {
             )
             .unwrap(),
             "the page `settings`'s form can't run the `after_validation` of the step `Write`: only the forms of a \
-             resource, a relation manager, a schema page with a submit and an action's modal run it"
+             resource, a relation manager, a schema page with a submit and an action's modal run it, so remove it"
         );
     }
 }

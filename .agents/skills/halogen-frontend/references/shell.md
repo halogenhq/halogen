@@ -38,5 +38,5 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 
 - **`toast()`** of `lib/toast.ts` mounts the toaster with the first message and resolves once it is shown. One with an `id` takes the place of the toast that shows under it, and `dismissToast(id)` closes that. `app.tsx` shows every toast that a visit flashed, in order.
 - A toast that offers Undo deletes the undo on the server when it closes unused (`forgetUndo`).
-- **Shortcuts** go through `useKeyBindings`, in UI SDK's syntax, so that the sheet and the palette list them. A row's binding runs for the focused row. The user can turn single keys off (WCAG 2.1.4).
+- **Shortcuts** go through `useKeyBindings`, in UI SDK's syntax, so that the sheet and the palette list them. A row's binding runs for the focused row. A header's action without a shortcut is in the palette alone (`useHeaderKeyBindings`). The user can turn single keys off (WCAG 2.1.4).
 - **What changes without the focus** is announced with `announce`, in the panel's locale. The assistant announces a finished answer and a waiting proposal once each, never each word. A `role="status"` that mounts with its text stays unheard, so announce that first text.

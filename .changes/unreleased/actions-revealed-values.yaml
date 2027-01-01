@@ -1,0 +1,3 @@
+kind: Added
+body: An action may answer with values that show once, such as an API key that it made, in a dialog with a button that copies each. Call `reveals` in its definition and return `ActionResult::reveal` with `RevealedValues` in Rust and PHP, `action.Reveal` in Go.
+time: 2027-01-01T22:40:00.000000+07:00

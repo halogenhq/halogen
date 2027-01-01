@@ -9,27 +9,22 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::admin::pages::{
-    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, RebuildSearchIndex, SendTestEmail,
-    Settings, SettingsPage,
+    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, Settings, SettingsPage,
 };
-use app::admin::resources::PostResource;
-use app::models::{DatabaseNotification, Post, Role, User};
-use halogen::testing::ActivityEvent;
+use app::models::{Role, User};
 use halogen::testing::prelude::*;
-use halogen::{Notification, Panel, PolicyAbility, Status};
+use halogen::{Panel, PolicyAbility, Status};
 use halogen_settings::Group;
 use laravel::auth::ResetPasswordEmail;
 use laravel::cache;
 use laravel::db::Json;
-use laravel::foundation::Providers;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
-use laravel::{notification, queue};
 use serde_json::{Value, json};
 
-use crate::support::{anvil, draft, error_names, forge, names, staff};
+use crate::support::{error_names, forge, names, staff};
 
 async fn publication() -> laravel::Result<()> {
     Settings {
@@ -251,64 +246,6 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
     Ok(())
 }
 
-/// Rebuilding the search index runs from the page's header on the search queue, as one job on no record that puts
-/// every post of the title back, and none of its sister title's, then tells the editor how many it holds. The page
-/// follows the run while it goes, and a second rebuild meanwhile is refused.
-#[laravel::test]
-async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    publication().await?;
-    let editor = staff(Role::Editor).await?;
-    let posts = [draft(&editor, "One").await?, draft(&editor, "Two").await?];
-    let elsewhere = create!(Post::factory() { title: "Elsewhere" })
-        .recycle(&anvil().await?)
-        .await?;
-    let queue = queue::fake();
-    let notifications = notification::fake();
-    let rebuild = || {
-        app.halogen()
-            .tenant(&forge)
-            .call_page_action::<SettingsPage, RebuildSearchIndex>(())
-            .acting_as_past_challenge(&editor)
-            .follow_redirects()
-    };
-
-    rebuild()
-        .await
-        .assert_halogen()
-        .assert_not_notified()
-        .equals("queuedRuns.0.label", "Rebuild the search index")
-        .equals("queuedRuns.0.records", 0);
-    rebuild()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Warning, "Rebuild the search index is running already");
-    assert_eq!(queue.batches().len(), 1, "the refused rebuild queues nothing");
-    assert_eq!(queue.batches()[0].queue(), Some("search"));
-
-    let (jobs, finished) = queue.queued_page_run::<SettingsPage, DatabaseNotification>();
-    for job in jobs {
-        app.job(job).await.assert_succeeded();
-    }
-    app.callback(finished).finally().await?;
-    app.job(queue.queued_run_finish::<DatabaseNotification>())
-        .await
-        .assert_succeeded();
-    let panel = app.halogen().tenant(&forge);
-    for post in &posts {
-        panel
-            .assert_activity_logged::<PostResource>(&post.id, |entry| {
-                entry.event == ActivityEvent::Action("reindexed".into())
-            })
-            .await;
-    }
-    panel.assert_activity_not_logged::<PostResource>(&elsewhere.id).await;
-    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
-        notification.title == "The search index holds the title's 2 posts" && notification.status == Status::Success
-    });
-    Ok(())
-}
-
 #[laravel::test]
 async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -356,15 +293,14 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
 }
 
 #[laravel::test]
-async fn a_mail_and_a_job_read_in_the_language_of_the_editor_who_sends_them(app: Application) -> laravel::Result<()> {
+async fn a_mail_reads_in_the_language_of_the_editor_who_sends_it(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     publication().await?;
     let minh = create!(User::factory().has(User::publications, &forge).editor() { locale: "vi" }).await?;
-    draft(&minh, "One").await?;
-    let (mail, queue, notifications) = (mail::fake(), queue::fake(), notification::fake());
-    let panel = app.halogen().tenant(&forge);
+    let mail = mail::fake();
 
-    panel
+    app.halogen()
+        .tenant(&forge)
         .call_page_form_action::<SettingsPage, SendTestEmail>(
             FormData::new()
                 .set(Settings::site_name, "The Forge")
@@ -374,22 +310,6 @@ async fn a_mail_and_a_job_read_in_the_language_of_the_editor_who_sends_them(app:
         .await
         .assert_ok();
     mail.assert_sent_where::<Message>(|sent| sent.subject() == "Email thử từ The Forge");
-
-    panel
-        .call_page_action::<SettingsPage, RebuildSearchIndex>(())
-        .acting_as_past_challenge(&minh)
-        .await;
-    let (jobs, finished) = queue.queued_page_run::<SettingsPage, DatabaseNotification>();
-    for job in jobs {
-        app.job(job).await.assert_succeeded();
-    }
-    app.callback(finished).finally().await?;
-    app.job(queue.queued_run_finish::<DatabaseNotification>())
-        .await
-        .assert_succeeded();
-    notifications.assert_database_notification_sent::<Notification>(&minh, |notification| {
-        notification.title == "Chỉ mục tìm kiếm có 1 bài viết của ấn phẩm"
-    });
     Ok(())
 }
 
@@ -582,7 +502,7 @@ async fn grants(user: &User, ability: PolicyAbility) -> laravel::Result<Option<b
 fn granting() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().authorize_with(grants));
             providers.add(app::write::panel());
         })

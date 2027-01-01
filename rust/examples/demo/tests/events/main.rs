@@ -3,6 +3,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod action_files;
 mod actions;
 mod activity_names;
 mod agenda;
@@ -25,6 +26,7 @@ mod reactivity;
 mod related_files;
 mod relation_pages;
 mod replicate;
+mod room_return;
 mod selects;
 mod slides;
 mod speakers;

@@ -12,6 +12,7 @@ use halogen::form::{
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, SelectFilter, Sort, SortDirection, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon, Lens, SubNavigation, ability};
+use halogen_documents::{EmailDocument, OpenDocument, OpenDocuments, RemakeDocument};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
 use laravel::model::Relation;
@@ -19,8 +20,10 @@ use laravel::time::tz;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{
-    ChangeRole, DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken, ResetMultiFactorAuthentication,
+    ChangeRole, DownloadAllFeeStatements, DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken,
+    ResetMultiFactorAuthentication,
 };
+use crate::admin::documents::FeeStatement;
 use crate::admin::navigation::Desk;
 use crate::admin::pages::{AccessPage, ContactDetailsPage};
 use crate::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
@@ -272,6 +275,7 @@ impl halogen::ResourceHooks for StaffResource {
                 TextColumn::avg(User::posts, Post::reading_time)
                     .label("Average reading time")
                     .wrap_header()
+                    .width("9rem")
                     .numeric(1)
                     .suffix(" min")
                     .sortable()
@@ -329,12 +333,19 @@ impl halogen::ResourceHooks for StaffResource {
         ]
     }
 
+    fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
+        actions.add_resource_action::<DownloadAllFeeStatements>()
+    }
+
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.group(
             ActionGroup::new()
                 .add::<ViewAction>()
                 .add::<EditAction>()
                 .add::<ChangeRole>()
+                .add::<OpenDocument<FeeStatement>>()
+                .add::<EmailDocument<FeeStatement>>()
+                .add::<RemakeDocument<FeeStatement>>()
                 .add::<DownloadFeeStatement>()
                 .add::<ResetMultiFactorAuthentication>()
                 .add::<halogen::action::ImpersonateAction>()
@@ -345,6 +356,7 @@ impl halogen::ResourceHooks for StaffResource {
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.group(
             BulkActionGroup::new()
+                .add_collection::<OpenDocuments<FeeStatement>>()
                 .add_collection::<DownloadFeeStatements>()
                 .add::<DeleteBulkAction>(),
         )

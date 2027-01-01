@@ -18,6 +18,7 @@ use halogen::table::{
     ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
 use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation, ability};
+use halogen_barcodes::{Barcode, BarcodeFormat};
 use halogen_maps::Coordinates;
 use halogen_media_library::{MediaCollection, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
@@ -27,12 +28,13 @@ use laravel::time::{Dates, RoundMode, Timestamp, ToSpan, Unit, ZonedDateTimeRoun
 use laravel::validation::Rule;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, HandBackRoom, PasteAgenda, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
 use crate::admin::photos::meetup_photos;
 use crate::admin::relation_managers::MeetupIssuesRelationManager;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
+use crate::admin::room_return::room_return;
 use crate::admin::topics::topics;
 use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
@@ -227,70 +229,74 @@ impl halogen::ResourceHooks for MeetupResource {
                             .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled()))
                             .column_span_full(),
                     )),
-                    Section::new("Programme").schema((
-                        // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
-                        // share a GitHub account, and the event page shows each one's headshot. The organisers
-                        // drag the speakers into the order they take the stage, which their numbers show, and copy a
-                        // keynote speaker's email to write to them about the night.
-                        Repeater::new(Meetup::speakers)
-                            .schema(|speaker: Form<Speaker>| {
-                                speaker.columns(2).components((
-                                    TextInput::new(Speaker::name).required().max_length(100),
-                                    TextInput::new(Speaker::topic).required().max_length(255),
-                                    TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
-                                    TextInput::new(Speaker::github)
-                                        .label("GitHub")
-                                        .validation_attribute("GitHub account")
-                                        .alpha_dash()
-                                        .max_length(39)
-                                        .prefix("github.com/")
-                                        .distinct(),
-                                    // A social evening has guests and no keynote.
-                                    Toggle::new(Speaker::keynote).hidden_when(outer_field(Meetup::kind).eq("social")),
-                                    TextInput::new(Speaker::email)
-                                        .email()
-                                        .required_if_accepted(Speaker::keynote),
-                                    FileUpload::new(Speaker::headshot)
-                                        .avatar()
-                                        .disk("public")
-                                        .directory("speakers")
-                                        .visibility(FileVisibility::Public)
-                                        .max_size(1024),
-                                ))
-                            })
-                            .item_label(Speaker::name)
-                            .item_numbers()
-                            .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)
-                                .label("Copy email")
-                                .icon(Icon::Mail)])
-                            .add_action_label("Add speaker")
-                            .max_items(8)
-                            .cloneable()
-                            .collapsible(),
-                        // The agenda's slots are records of their own, which the meetup's save writes in order. A
-                        // slot is three short values, so the agenda reads as a running order: one tight row each.
-                        Repeater::has_many(Meetup::agenda_items)
-                            .schema(|slot: Form<AgendaItem>| {
-                                slot.components((
-                                    TextInput::new(AgendaItem::title).required().max_length(255),
-                                    TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
-                                    TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
-                                ))
-                            })
-                            .table([
-                                form::TableColumn::new("Title").mark_as_required(),
-                                form::TableColumn::new("Starts at").mark_as_required().width("10rem"),
-                                form::TableColumn::new("Minutes").width("8rem"),
-                            ])
-                            .compact()
-                            .label("Agenda")
-                            .item_label(AgendaItem::title)
-                            .add_action_label("Add slot")
-                            .order_column(AgendaItem::position)
-                            .after_state_updated(settle_agenda)
-                            .max_items(12)
-                            .cloneable(),
-                    )),
+                    Section::new("Programme")
+                        // A running order that arrives by mail needn't be typed again.
+                        .header_actions(FormActions::new().add::<PasteAgenda>())
+                        .schema((
+                            // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
+                            // share a GitHub account, and the event page shows each one's headshot. The organisers
+                            // drag the speakers into the order they take the stage, which their numbers show, and copy a
+                            // keynote speaker's email to write to them about the night.
+                            Repeater::new(Meetup::speakers)
+                                .schema(|speaker: Form<Speaker>| {
+                                    speaker.columns(2).components((
+                                        TextInput::new(Speaker::name).required().max_length(100),
+                                        TextInput::new(Speaker::topic).required().max_length(255),
+                                        TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                                        TextInput::new(Speaker::github)
+                                            .label("GitHub")
+                                            .validation_attribute("GitHub account")
+                                            .alpha_dash()
+                                            .max_length(39)
+                                            .prefix("github.com/")
+                                            .distinct(),
+                                        // A social evening has guests and no keynote.
+                                        Toggle::new(Speaker::keynote)
+                                            .hidden_when(outer_field(Meetup::kind).eq("social")),
+                                        TextInput::new(Speaker::email)
+                                            .email()
+                                            .required_if_accepted(Speaker::keynote),
+                                        FileUpload::new(Speaker::headshot)
+                                            .avatar()
+                                            .disk("public")
+                                            .directory("speakers")
+                                            .visibility(FileVisibility::Public)
+                                            .max_size(1024),
+                                    ))
+                                })
+                                .item_label(Speaker::name)
+                                .item_numbers()
+                                .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)
+                                    .label("Copy email")
+                                    .icon(Icon::Mail)])
+                                .add_action_label("Add speaker")
+                                .max_items(8)
+                                .cloneable()
+                                .collapsible(),
+                            // The agenda's slots are records of their own, which the meetup's save writes in order. A
+                            // slot is three short values, so the agenda reads as a running order: one tight row each.
+                            Repeater::has_many(Meetup::agenda_items)
+                                .schema(|slot: Form<AgendaItem>| {
+                                    slot.components((
+                                        TextInput::new(AgendaItem::title).required().max_length(255),
+                                        TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
+                                        TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+                                    ))
+                                })
+                                .table([
+                                    form::TableColumn::new("Title").mark_as_required(),
+                                    form::TableColumn::new("Starts at").mark_as_required().width("10rem"),
+                                    form::TableColumn::new("Minutes").width("8rem"),
+                                ])
+                                .compact()
+                                .label("Agenda")
+                                .item_label(AgendaItem::title)
+                                .add_action_label("Add slot")
+                                .order_column(AgendaItem::position)
+                                .after_state_updated(settle_agenda)
+                                .max_items(12)
+                                .cloneable(),
+                        )),
                     Section::new("Files").columns(2).schema((
                         // The event page offers each deck under the name its speaker gave it.
                         FileUpload::new(Meetup::slides)
@@ -305,6 +311,12 @@ impl halogen::ResourceHooks for MeetupResource {
                         // The night's photos, which the event page shows after the meetup, in the organiser's order.
                         MediaUpload::related("photos", meetup_photos()).label("Photos"),
                     )),
+                    // The caretaker signs on the meetup's page. Here an editor clears a signature given by mistake.
+                    Section::new("Room return")
+                        .description("The venue's caretaker signs once the evening is over")
+                        .hidden_on(Operation::Create)
+                        .visible_when(field(Meetup::online).is_true().not())
+                        .schema([room_return().field()]),
                 )),
                 Group::new().without_grow().schema((
                     Section::new("Seats and price").columns(Responsive::new(2)).schema((
@@ -381,7 +393,7 @@ impl halogen::ResourceHooks for MeetupResource {
     /// The meetup as its organisers read it: what it is and for whom, when on Hanoi time and where,
     /// and its guest speakers in the order they take the stage, as the rows of a running order.
     fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
-        infolist.columns(2).components((
+        infolist.components((
             TextEntry::new(Meetup::title)
                 .hidden_label()
                 .size(TextSize::Large)
@@ -414,6 +426,13 @@ impl halogen::ResourceHooks for MeetupResource {
                 .boolean()
                 .labels([(true, "Streamed"), (false, "In the room only")]),
             TextEntry::new(Meetup::capacity).numeric(0).placeholder("Unlimited"),
+            // The desk prints this page for the room's door, where a guest's phone opens the stream.
+            Barcode::computed(|meetup: &Meetup| meetup.stream_url.clone().unwrap_or_default())
+                .format(BarcodeFormat::QrCode)
+                .label("Watch the stream")
+                .without_text()
+                .entry("stream_code")
+                .visible_with(|meetup: &Meetup| meetup.online && meetup.stream_url.is_some()),
             ProgressEntry::new(Meetup::reserved_seats)
                 .max(Meetup::capacity)
                 .thresholds([(50, Color::Warning), (100, Color::Danger)]),
@@ -427,6 +446,11 @@ impl halogen::ResourceHooks for MeetupResource {
             ImageEntry::related::<MediaCollection<Meetup>>("photos")
                 .square()
                 .wrap()
+                .column_span_full(),
+            // Who took the room back, should the venue ask later what state it was in.
+            room_return()
+                .entry()
+                .visible_with(Meetup::has_used_its_room)
                 .column_span_full(),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
             FileEntry::new(Meetup::slides)
@@ -596,12 +620,18 @@ impl halogen::ResourceHooks for MeetupResource {
             // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
             // meetup of a talk on its agenda.
             .searchable(((Meetup::venue, Venue::city), (Meetup::agenda_items, AgendaItem::title)))
-            // Organisers spread the nights over the month, and drag one to the day that the venue has free.
+            // Organisers spread the nights over the month, and drag one to the day that the venue has free. A workshop and
+            // a social, as their titles say, stand out from the talks.
             .calendar(
                 Calendar::new(Meetup::starts_at)
                     .end(Meetup::ends_at)
                     .title(Meetup::title)
-                    .color(Color::custom("chlorine")),
+                    .color(Color::custom("chlorine"))
+                    .color_with(|meetup: &Meetup| match meetup.kind {
+                        MeetupKind::Talk => None,
+                        MeetupKind::Workshop => Some(Color::Warning),
+                        MeetupKind::Social => Some(Color::Success),
+                    }),
             )
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).order_with(
@@ -638,6 +668,10 @@ impl halogen::ResourceHooks for MeetupResource {
                 })
                 .add::<DeleteAction>(),
         )
+    }
+
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<HandBackRoom>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {

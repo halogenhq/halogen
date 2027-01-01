@@ -29,6 +29,8 @@ import { AppSidebarHeader, PageBreadcrumbs } from '@/components/shell/app-sideba
 import { CommandPalette } from '@/components/shell/command-palette';
 import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
+import { ActionFile } from '@/components/files/action-file';
+import { RevealedValues } from '@/components/actions/revealed-values';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { QueuedRuns } from '@/components/queued-runs';
@@ -89,6 +91,7 @@ function Shell({
     headerFilters,
     maxContentWidth,
     formWidth,
+    isWide,
     children,
 }: Props) {
     const page = usePage();
@@ -233,12 +236,14 @@ function Shell({
                     <ImpersonationBanner />
                     <NetworkStatus />
                     <QueuedRuns />
+                    <ActionFile />
+                    <RevealedValues />
                     <SidePanelDock>
                         <PageContent
                             className={cn(
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 pageActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                                pageWidth(width, formWidth),
+                                pageWidth(width, formWidth, isWide),
                                 slowVisit && 'relative',
                             )}
                             aria-busy={slowVisit || undefined}

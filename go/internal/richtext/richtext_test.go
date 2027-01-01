@@ -1,9 +1,12 @@
 package richtext
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -105,6 +108,109 @@ func TestHTMLKeepsTheNodesTheRulesDeclare(t *testing.T) {
 	plain := `<p><span data-type="mention" data-id="1" data-label="Ann">@Ann</span><span data-type="mergeTag" data-id="first_name">x</span></p><div data-type="customBlock" data-id="meetup-card" data-config="{}"></div>`
 	if got, want := SanitizeHTML(plain, &Rules{}), `<p><span>@Ann</span><span>x</span></p>`; got != want {
 		t.Errorf("undeclared nodes\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestAnImageKeepsItsCaptionAndNothingHostileInIt(t *testing.T) {
+	file, err := os.ReadFile("../../../conformance/vectors/rich-text-captions.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vector struct {
+		Cases []struct {
+			Name             string         `json:"name"`
+			HTML             string         `json:"html"`
+			KeptHTML         *string        `json:"keptHtml"`
+			DetachedHTML     *string        `json:"detachedHtml"`
+			Document         map[string]any `json:"document"`
+			KeptDocument     map[string]any `json:"keptDocument"`
+			DetachedDocument map[string]any `json:"detachedDocument"`
+			Text             *string        `json:"text"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vector); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range vector.Cases {
+		t.Run(test.Name, func(t *testing.T) {
+			kept := SanitizeHTML(test.HTML, nil)
+			if want := cmp.Or(test.KeptHTML, &test.HTML); kept != *want {
+				t.Errorf("HTML\n got %s\nwant %s", kept, *want)
+			}
+			if test.DetachedHTML != nil {
+				if got := Detach(FormatHTML, kept, ""); got != *test.DetachedHTML {
+					t.Errorf("HTML without its files\n got %s\nwant %s", got, *test.DetachedHTML)
+				}
+			}
+			if test.Text != nil {
+				if got := Text(test.HTML); got != *test.Text {
+					t.Errorf("text\n got %q\nwant %q", got, *test.Text)
+				}
+			}
+			if test.Document == nil {
+				return
+			}
+			want := test.KeptDocument
+			if want == nil {
+				want = test.Document
+			}
+			document := SanitizeDocument(test.Document, defaultRules)
+			if !reflect.DeepEqual(document, want) {
+				t.Errorf("document\n got %v\nwant %v", document, want)
+			}
+			if test.DetachedDocument != nil {
+				if got := Detach(FormatDocument, document, ""); !reflect.DeepEqual(got, any(test.DetachedDocument)) {
+					t.Errorf("document without its files\n got %v\nwant %v", got, test.DetachedDocument)
+				}
+			}
+		})
+	}
+}
+
+func TestAnExtensionThatDeclaresAFigureKeepsItsAttributes(t *testing.T) {
+	rules := &Rules{Extensions: []Extension{{
+		Elements: map[string][]string{"figure": {"data-width"}},
+		Nodes:    map[string][]string{"figure": {"width"}},
+	}}}
+	content := `<figure data-width="full"><img src="/a.png"></figure>`
+	if got := SanitizeHTML(content, rules); got != content {
+		t.Errorf("HTML: %s", got)
+	}
+	document := map[string]any{"type": "doc", "content": []any{
+		map[string]any{"type": "figure", "attrs": map[string]any{"width": "full"}},
+	}}
+	if got := SanitizeDocument(document, rules); !reflect.DeepEqual(got, document) {
+		t.Errorf("document: %v", got)
+	}
+}
+
+func TestTheLengthOfContentIsThatOfItsText(t *testing.T) {
+	file, err := os.ReadFile("../../../conformance/vectors/rich-text-lengths.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vector struct {
+		Cases []struct {
+			Name     string         `json:"name"`
+			HTML     string         `json:"html"`
+			Document map[string]any `json:"document"`
+			Length   int            `json:"length"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vector); err != nil {
+		t.Fatal(err)
+	}
+	rules := &Rules{Mentions: true, MergeTags: []string{"first_name"}}
+	for _, test := range vector.Cases {
+		if got := HTMLLength(SanitizeHTML(test.HTML, rules)); got != test.Length {
+			t.Errorf("%s has %d characters in HTML, not %d", test.Name, got, test.Length)
+		}
+		if test.Document == nil {
+			continue
+		}
+		if got := DocumentLength(SanitizeDocument(test.Document, rules)); got != test.Length {
+			t.Errorf("%s has %d characters in JSON, not %d", test.Name, got, test.Length)
+		}
 	}
 }
 

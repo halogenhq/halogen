@@ -40,7 +40,7 @@ pub(crate) use fields::file_upload::{
     FileStorage, KeptUpload, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget,
     ViewableFiles, WaitingUpload, delete_paths, delete_record_files, delete_uploads, detach_files, disk, download_urls,
     file_details, file_urls, has_uploads, holds_private_files, is_older_than, keep_upload, kept_upload, opens_files,
-    pending_upload_bytes, record_files, store_files, upload_rules, uploads,
+    pending_upload_bytes, record_files, store_files, takes_uploads, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::icon_picker::IconPicker;
@@ -57,7 +57,8 @@ pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
 pub(crate) use fields::repeater::{
-    Items, RelatedKey, format_items, item_fields, item_fields_of_page, item_form_fields, located, shown_item_fields,
+    Items, RelatedKey, adds_choices, format_items, item_fields, item_fields_of_page, item_form_fields, located,
+    shown_item_fields, with_new_items,
 };
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
 pub(crate) use fields::repeater_relationship::{
@@ -98,7 +99,9 @@ pub use layouts::tabs::{Tab, Tabs};
 pub(crate) use layouts::wizard::StepSpec;
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
-pub use related::{Change, Check, Offer, Read, RelatedOption, RelatedOptions, RelatedValue, Save, Upload};
+pub use related::{
+    Change, Check, Offer, Read, RelatedAbility, RelatedOption, RelatedOptions, RelatedValue, Save, Upload,
+};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub(crate) use rules::{Wording, key_of, with_attribute, word};
@@ -284,6 +287,9 @@ pub struct FieldAccess {
     hidden: Unseen,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     read_only: Vec<&'static str>,
+    // Those that only a write of the other fields locks, whose values the expressions still read.
+    #[serde(skip)]
+    left_out: Vec<&'static str>,
     // Those hidden because they ask for a password that the panel doesn't take of the user.
     #[serde(skip)]
     confirmed: Vec<&'static str>,
@@ -568,6 +574,26 @@ impl FieldAccess {
         for field in &other.read_only {
             self.lock(field);
         }
+    }
+
+    /// Locks the fields that a write of `part` alone leaves out.
+    pub(crate) fn leave_out_others(&mut self, form: &FormSpec, part: &[String]) {
+        let left_out: Vec<_> = form
+            .fields()
+            .map(Field::name)
+            .filter(|name| !part.iter().any(|sent| sent == name) && !self.is_locked(name))
+            .collect();
+        self.left_out.extend(left_out);
+        self.lock_others(form, part);
+    }
+
+    pub(crate) fn left_out(&self) -> &[&'static str] {
+        &self.left_out
+    }
+
+    /// Whether the other fields' expressions read `field` as `null`.
+    pub(crate) fn is_unread(&self, field: &str) -> bool {
+        self.is_locked(field) && !self.left_out.contains(&field)
     }
 
     pub(crate) fn lock_others(&mut self, form: &FormSpec, fields: &[String]) {

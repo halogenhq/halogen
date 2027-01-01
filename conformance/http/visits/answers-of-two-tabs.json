@@ -1,0 +1,78 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor makes a link to a draft in one tab and publishes the draft in another, before either page has come. Each tab's page shows its own answer, once, and a third tab's page between them shows neither.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "actionStates": { "publish": { "version": { "$capture": "read" } }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/share-preview",
+                "headers": { "X-Halogen-Tab": "one", "X-Halogen-Save-Session": "true" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/publish",
+                "headers": { "if-match": "{read}", "X-Halogen-Tab": "two", "X-Halogen-Save-Session": "true" },
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true }, "flash": {} }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "headers": { "X-Halogen-Tab": "one", "X-Halogen-Save-Session": "true" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "$etc": true },
+                "flash": { "revealedValues": { "values": [{ "label": "Liên kết", "value": "$any" }], "$etc": true } }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/edit",
+                "headers": { "X-Halogen-Tab": "two", "X-Halogen-Save-Session": "true" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "success", "title": "Đã xuất bản", "$etc": true }] }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "headers": { "X-Halogen-Tab": "one" },
+                "inertia": true
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true }, "flash": {} }
+        }
+    ]
+}

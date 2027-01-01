@@ -52,6 +52,7 @@ export function runShell({ mount }: ShellOptions): void {
     describe('the panel', { timeout: 20_000 }, () => {
         const scene = panelPage(mount);
         const { show, visits } = scene;
+        beforeEach(() => void vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440));
         const onPhone = () => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         const navigation = async () => within(await get('navigation', 'Navigation'));
         const banner = async () => within(await get('banner'));
@@ -178,6 +179,20 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(visits).toHaveLength(1);
             });
 
+            it("leads home from its logo, to another site where the panel's home is one", async () => {
+                const logo = async () =>
+                    within(await get('complementary', 'Sidebar')).getByRole('link', { name: 'The Forge' });
+                await show();
+                await click(await logo());
+                expect(visits.map(({ path }) => path)).toEqual(['/admin']);
+                await show({ homeUrl: 'https://example.com/forge' });
+                const outside = await logo();
+                expect(outside.getAttribute('href')).toBe('https://example.com/forge');
+                outside.addEventListener('click', (event) => event.preventDefault());
+                await click(outside);
+                expect(visits).toHaveLength(1);
+            });
+
             it('opens over the page below its breakpoint, from its toggle and its shortcut', async () => {
                 const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(900);
                 await show();
@@ -232,9 +247,21 @@ export function runShell({ mount }: ShellOptions): void {
                 await waitFor(() => expect(isOpen()).toBe(false));
             });
 
+            it('starts as its icons on a narrow desktop window, until the user opens it', async () => {
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1100);
+                await show();
+                const button = await toggle();
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                await click(button);
+                expect(button.getAttribute('aria-expanded')).toBe('true');
+                await show({ sidebar: { isCollapsed: false } });
+                expect((await toggle()).getAttribute('aria-expanded'), 'as they left it').toBe('true');
+            });
+
             it('makes room for the assistant beside a narrow page, and comes back as the user left it', async () => {
                 const assistant = { conversationsUrl: '/admin/assistant/conversations' };
-                await show({ assistant }, { user: member });
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1100);
+                await show({ assistant, sidebar: { isCollapsed: false } }, { user: member });
                 const isOpen = async () => (await toggle()).getAttribute('aria-expanded');
                 const open = async () => click(await get('button', 'Open the assistant'));
                 const close = async () => click(await get('button', 'Close'));
@@ -777,6 +804,51 @@ export function runShell({ mount }: ShellOptions): void {
             });
         });
 
+        it("opens the file that an action's run answers with over the page, and closes it", async () => {
+            await show();
+            const file = {
+                name: 'fees-2026.pdf',
+                type: 'application/pdf',
+                viewer: 'pdf',
+                url: '/admin/uploads/pdf?file=a',
+                downloadUrl: '/storage/fees-2026.pdf?signature=a',
+            };
+            document.dispatchEvent(new CustomEvent('inertia:flash', { detail: { flash: { file } } }));
+            const dialog = await get('dialog', 'fees-2026.pdf');
+            expect((await within(dialog).findByTitle('fees-2026.pdf')).getAttribute('src')).toBe(file.url);
+            const download = within(dialog).getByRole<HTMLAnchorElement>('link', { name: 'Download' });
+            expect(download.getAttribute('href')).toBe(file.downloadUrl);
+            await press(dialog, 'Escape');
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        });
+
+        it("shows the values that an action's run reveals, which stay until the user is done with them", async () => {
+            const writeText = vi.fn(async () => {});
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+            const values = [
+                { label: 'URL', value: 'https://example.com/hooks/1' },
+                { label: 'Signing secret', value: 'whsec_1' },
+            ];
+            const reveal = (more: object = {}) =>
+                show({}, { props: { flash: { revealedValues: { title: 'Webhook added', values, ...more } } } });
+            await reveal();
+            const dialog = await get('dialog', 'Webhook added');
+            within(dialog).getByText("Copy this now: it won't be shown again");
+            expect(within(dialog).getByLabelText<HTMLInputElement>('URL').value).toBe(values[0].value);
+            const secret = within(dialog).getByLabelText<HTMLInputElement>('Signing secret');
+            expect([secret.value, secret.readOnly]).toEqual(['whsec_1', true]);
+            await scene.audit();
+            await click(within(dialog).getByRole('button', { name: 'Copy Signing secret' }));
+            await find({ text: 'Copied to the clipboard' });
+            expect(writeText).toHaveBeenCalledWith('whsec_1');
+            await press(dialog, 'Escape');
+            expect(screen.queryByRole('dialog', { name: 'Webhook added' })).not.toBeNull();
+            await click(within(dialog).getByRole('button', { name: 'Done' }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+            await reveal({ description: 'Your server needs both' });
+            within(await get('dialog', 'Webhook added')).getByText('Your server needs both');
+        });
+
         it('marks its parts for a theme, with the state of each', async () => {
             const state = (part: Element | null | undefined) => part?.getAttribute('data-halogen-state');
             await show({ density: 'compact' }, { page: 'view', url: '/admin/categories/1' });
@@ -790,6 +862,14 @@ export function runShell({ mount }: ShellOptions): void {
             expect([state(item('Categories')), state(item('Articles'))]).toEqual(['active', 'inactive']);
             await click(await toggle());
             expect(state(sidebar)).toBe('collapsed');
+            await show({ brandLogo: '/logo.svg', darkModeBrandLogo: '/logo-dark.svg' });
+            const logos = [...(await get('complementary', 'Sidebar')).querySelectorAll('[data-halogen-brand-logo]')];
+            expect(
+                logos.map((logo) => [logo.getAttribute('data-halogen-brand-logo'), logo.getAttribute('src')]),
+            ).toEqual([
+                ['light', '/logo.svg'],
+                ['dark', '/logo-dark.svg'],
+            ]);
         });
 
         describe('has a sheet of its shortcuts, which', () => {
@@ -810,9 +890,13 @@ export function runShell({ mount }: ShellOptions): void {
                     {},
                     {
                         resource: { table } as object,
-                        headerActions: [action('sync', 'Sync', 'mod+s'), action('archive', 'Archive', 'mod+e')],
+                        headerActions: [
+                            action('sync', 'Sync', 'mod+s'),
+                            action('archive', 'Archive', 'mod+e'),
+                            { ...action('review', 'Review', ''), keyBindings: undefined },
+                        ],
                         props: {
-                            actionStates: { sync: {}, archive: { disabled: true } },
+                            actionStates: { sync: {}, archive: { disabled: true }, review: {} },
                         },
                     },
                 );
@@ -825,6 +909,7 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(page).toMatch(/Sync.*Control\+S/);
                 expect(page).toMatch(/Approve.*On the row that has the focus/);
                 expect(page).not.toContain('Archive');
+                expect(page, 'the palette runs it without a shortcut').not.toContain('Review');
             });
 
             it('leaves out what is disabled, though another action runs by the same name and keys', async () => {
@@ -841,6 +926,28 @@ export function runShell({ mount }: ShellOptions): void {
                 const page = said((await open()).getByRole('region', { name: 'This page' }));
                 expect(page?.match(/Approve/g), 'no row has the focus').toHaveLength(1);
                 expect(page).not.toContain('On the row that has the focus');
+            });
+
+            it('lists Enter only where a row opens its record', async () => {
+                const rowsOf = async (table: object) => {
+                    await show({}, { resource: { table: { ...posts.table, ...table } } as object });
+                    await find({ text: 'Rust in production' });
+                    return said((await open()).getByRole('region', { name: 'Rows of the table' }));
+                };
+                expect(await rowsOf({})).toContain("Open the row's record");
+                expect(await rowsOf({ recordClick: 'select' })).not.toContain("Open the row's record");
+            });
+
+            it("lists the keys of a cell's input only beside a column that the user types in", async () => {
+                const rowsOf = async (columns: object[]) => {
+                    await show({}, { resource: { table: { ...posts.table, columns } } as object });
+                    await get('link', 'Rust in production');
+                    return said((await open()).getByRole('region', { name: 'Rows of the table' }));
+                };
+                const cell = /Save a cell and go to the one below or above.*Enter.*Shift\+Enter/;
+                const [title] = posts.table.columns;
+                expect(await rowsOf([title])).not.toMatch(cell);
+                expect(await rowsOf([title, { ...title, component: 'TextInputColumn', name: 'status' }])).toMatch(cell);
             });
 
             it("lists a board's keys in place of a table's", async () => {

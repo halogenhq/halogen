@@ -46,6 +46,8 @@ export const BoardCard = memo(
     function BoardCard({ state, factsId, columns, linkColumn, menu, handle }: Props) {
         const rows = use(RowsContext)!;
         const { record } = state;
+        // Over the card's own surface.
+        const tint = rows.tint(record, 0, 'pinned');
         const { title, badge, description, meta, under } = cardPlaces(columns, linkColumn, rows.linkColumns, record);
         // As on the cards of a phone, a swatch leads the line under the title.
         const lead = under || description ? meta.find((column) => hasSwatch(column, record)) : undefined;
@@ -67,7 +69,10 @@ export const BoardCard = memo(
             <CardBox
                 state={state}
                 isCell
-                className="flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card-raised shadow-xs contrast-more:border-border"
+                className={cn(
+                    'flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card-raised shadow-xs contrast-more:border-border',
+                    tint,
+                )}
             >
                 <div className="flex min-w-0 items-start gap-2">
                     {image && <CardImage column={image} value={record[image.name]} />}
@@ -133,7 +138,7 @@ export const BoardCard = memo(
                 <div className={CHECKBOX}>
                     <SelectRowCheckbox />
                 </div>
-                <div className={cn(HANDLE, 'empty:hidden')}>{handle(state)}</div>
+                <div className={cn(HANDLE, tint, 'empty:hidden')}>{handle(state)}</div>
             </CardBox>
         );
     },

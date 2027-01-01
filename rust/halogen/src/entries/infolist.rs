@@ -481,7 +481,7 @@ impl<M: 'static> Infolist<M> {
     pub fn new() -> Self {
         Self {
             spec: InfolistSpec {
-                columns: schema::Columns::from(2).into_responsive(),
+                columns: schema::Columns::from(4).into_responsive(),
                 relations: Vec::new(),
                 components: Vec::new(),
             },
@@ -539,15 +539,18 @@ impl InfolistSpec {
     /// What keeps its entries, as their setters left them, from showing, which the boot of the
     /// resource that holds the infolist reports.
     pub(crate) fn problems(&self) -> Vec<String> {
-        let mut problems: Vec<String> = self.all_entries().flat_map(|shown| shown.entry.problems()).collect();
+        let mut problems: Vec<String> = self
+            .all_entries()
+            .flat_map(|shown| shown.entry.placed_problems())
+            .collect();
         let mut trends = BTreeSet::new();
         for shown in self.all_entries().filter(|shown| shown.entry.trend().is_some()) {
             let name = shown.entry.base().name();
             if !trends.insert(name) {
-                problems.push(format!(
+                problems.push(shown.entry.base().site().of(format!(
                     "the infolist has two sparklines of `{name}`: keep one, or give the other a name and its numbers \
                      with `SparklineEntry::loaded`"
-                ));
+                )));
             }
         }
         let mut names = BTreeSet::new();
@@ -562,7 +565,9 @@ impl InfolistSpec {
                 .filter(|shown| shown.entry.opens_files() && shared.contains(shown.entry.base().name()))
                 .map(|shown| {
                     let name = shown.entry.base().name();
-                    format!("the infolist has two entries of `{name}`, one of which opens its files: keep one")
+                    shown.entry.base().site().of(format!(
+                        "the infolist has two entries of `{name}`, one of which opens its files: keep one"
+                    ))
                 }),
         );
         if self.all_layouts().any(|layout| layout.has_form_actions) {
@@ -582,7 +587,9 @@ impl InfolistSpec {
             .filter(|shown| shown.entry.opens_files())
             .map(|shown| {
                 let name = shown.entry.base().name();
-                format!("{place} opens the files of its `{name}` entry: open them on the View page")
+                shown.entry.base().site().of(format!(
+                    "{place} opens the files of its `{name}` entry: open them on the View page"
+                ))
             });
         let conditions = self.all_layouts().any(|layout| layout.asks_record).then(|| {
             format!(
@@ -603,10 +610,10 @@ impl InfolistSpec {
         let entries = self.all_entries().filter_map(|shown| {
             let base = shown.entry.base();
             let action = base.shown_suffix().and_then(unknown)?;
-            Some(unknown_action(
+            Some(base.site().of(unknown_action(
                 &format!("the `{}` entry's suffix action", base.name()),
                 action,
-            ))
+            )))
         });
         let layouts = self
             .all_layouts()

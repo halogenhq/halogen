@@ -66,7 +66,7 @@ describe('SelectColumnCell', () => {
             optionsUrl: '/admin/posts/columns/value/options',
         });
         const { reload } = show(SelectColumnCell, cell('3', 'Rust'));
-        const trigger = (description: string) => screen.getByRole('button', { name: 'Value', description });
+        const trigger = (shown: string) => screen.getByRole('button', { name: `Value ${shown}` });
         expect(trigger('Rust').textContent).toContain('Rust');
         await fireEvent.click(trigger('Rust'));
         await fireEvent.click(await screen.findByRole('option', { name: 'Go' }));

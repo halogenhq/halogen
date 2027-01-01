@@ -3,10 +3,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::pagination::Paginator;
+use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::columns::image_column::resolve_image_urls;
+use super::filters::date_filter;
 use super::{FilterValue, LazyStates, SortDirection, Table, TableSpec};
 use crate::entries::PrivateFiles;
 use crate::model_column::ModelColumn;
@@ -136,6 +138,17 @@ impl Default for SourceQuery {
 }
 
 impl SourceQuery {
+    /// The first and the last moment that the [`DateFilter`](super::DateFilter) named `filter` asks for, for a source
+    /// of rows with a timestamp: `let (from, until) = query.period("taken_at");`. The days are those of the panel's
+    /// [time zone](crate::Panel::timezone), a range such as the last seven days is counted from today, and an open end
+    /// is `None`, as both are while the filter asks for nothing.
+    pub fn period(&self, filter: &str) -> (Option<Timestamp>, Option<Timestamp>) {
+        self.filters
+            .get(filter)
+            .and_then(FilterValue::as_str)
+            .map_or((None, None), date_filter::period)
+    }
+
     /// The query that `table`, whose rows `key` tells apart, reads from the list's `query`: the levels
     /// of its sort by the columns that the table sorts by, else the table's default sort, followed by
     /// the key, which a table over pages sorts by even with neither; its search when it searches; the
@@ -359,7 +372,10 @@ impl TableSpec {
             .into_iter()
             .filter(|(has, _)| *has)
             .map(|(_, what)| {
-                format!("{owner}'s table has {what}: its {lister} lists the records itself, from the list's query")
+                format!(
+                    "{owner}'s table has {what}: its {lister} lists the records itself, from the list's query, so \
+                     remove it"
+                )
             })
             .collect()
     }
@@ -397,32 +413,49 @@ impl SourceOffer {
             .sortable_columns()
             .into_iter()
             .filter(|column| !self.sortable.contains(column))
-            .map(|column| format!("{owner} sorts by `{column}`, which its source `{source}` doesn't sort by"))
+            .map(|column| {
+                format!(
+                    "{owner} sorts by `{column}`, which its source `{source}` doesn't sort by: sort by it there and \
+                     name it in `SORTABLE`, or drop `sortable()`"
+                )
+            })
             .collect();
         if !self.sortable.contains(key) {
             if table.is_paginated() {
                 problems.push(format!(
                     "{owner} pages its rows, but its source `{source}` doesn't sort by the row's key `{key}`, \
-                     which keeps each row on one page"
+                     which keeps each row on one page: sort by it there and name it in `SORTABLE`"
                 ));
             } else if !self.sortable.is_empty() {
                 problems.push(format!(
-                    "{owner}'s source `{source}` sorts, but not by the row's key `{key}`, with which every sort ends"
+                    "{owner}'s source `{source}` sorts, but not by the row's key `{key}`, with which every sort ends: \
+                     sort by it last and name it in `SORTABLE`"
                 ));
             }
         }
         if !self.searchable && !table.searchable_columns().is_empty() {
-            problems.push(format!("{owner} searches, which its source `{source}` doesn't"));
+            problems.push(format!(
+                "{owner} searches, which its source `{source}` doesn't: search there and set `SEARCHABLE`, \
+                 or drop `searchable()`"
+            ));
         }
         problems.extend(
             table
                 .shown_filters()
                 .map(|filter| filter.filter().name())
                 .filter(|name| !self.filterable.contains(name))
-                .map(|name| format!("{owner} has the filter `{name}`, which its source `{source}` doesn't apply")),
+                .map(|name| {
+                    format!(
+                        "{owner} has the filter `{name}`, which its source `{source}` doesn't apply: apply it \
+                         there and name it in `FILTERABLE`, or remove it"
+                    )
+                }),
         );
         problems.extend(table.custom_summaries().map(|name| {
-            format!("{owner} has the custom summary `{name}`, whose aggregate its source `{source}` has no query for")
+            format!(
+                "{owner} has the custom summary `{name}`, whose aggregate its source `{source}` has no query for: \
+                 remove it"
+            )
         }));
         problems
     }
@@ -724,16 +757,23 @@ mod tests {
                 "cursor pagination, which reads a model's query after a cursor",
             ]
             .map(|what| format!(
-                "The Search Console page's table has {what}: its source lists the records itself, from the list's query"
+                "The Search Console page's table has {what}: its source lists the records itself, from the list's query, so \
+                 remove it"
             ))
         );
 
         let problems = source_problems::<(), WithoutKey>("The Search Console page", &table());
         assert_eq!(problems.len(), 1, "{problems:?}");
-        assert!(problems[0].ends_with("doesn't sort by the row's key `url`, which keeps each row on one page"));
+        assert!(problems[0].ends_with(
+            "doesn't sort by the row's key `url`, which keeps each row on one page: \
+             sort by it there and name it in `SORTABLE`"
+        ));
         let problems = source_problems::<(), WithoutKey>("The Search Console page", &table().without_pagination());
         assert_eq!(problems.len(), 1, "{problems:?}");
-        assert!(problems[0].ends_with("sorts, but not by the row's key `url`, with which every sort ends"));
+        assert!(problems[0].ends_with(
+            "sorts, but not by the row's key `url`, with which every sort ends: \
+             sort by it last and name it in `SORTABLE`"
+        ));
         assert!(source_problems::<(), Report>("The Search Console page", &table()).is_empty());
     }
 }

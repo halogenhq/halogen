@@ -99,7 +99,7 @@ final readonly class FieldProblems
 
         if ($column !== null && ! $column instanceof Computed) {
             if ($column->model() !== $resource->model()) {
-                $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+                $this->check->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
 
                 return;
             }
@@ -121,6 +121,14 @@ final readonly class FieldProblems
                 $this->check->abilities->itemAbility($at, $resource, $ability);
             }
         }
+    }
+
+    /** @return list<string> What is wrong with the field alone. */
+    public function own(Field $field): array
+    {
+        $hasNoTaker = $field instanceof CustomField && $field->takesFiles() && $field->related === null && ! $this->check->isOfAction;
+
+        return [...$field->misuses(), ...$field->problems(), ...($hasNoTaker ? ['uploads files, which only `CustomField::related()` has a class to take, or an action.'] : [])];
     }
 
     /**
@@ -167,7 +175,7 @@ final readonly class FieldProblems
         }
         $this->upload($at, $resource, $item);
         if ($item instanceof Field && count($this->check->problems) === $before) {
-            array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
+            array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $this->own($item)));
             $this->others($at, $form, $resource->model(), $item);
             // The server alone writes the names of a file field's uploads.
             if (! $isRelated && ! array_any($form, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
@@ -190,7 +198,7 @@ final readonly class FieldProblems
             }
         }
         if (($item instanceof Filter || $item instanceof Column && ($item->isSearchable || $item->isSortable)) && in_array($name, $holder->getHidden(), true)) {
-            $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+            $this->check->problems[] = "{$at} would tell what ".$holder::class.' hides. Name another column, or take it off `$hidden`.';
         }
 
         return true;
@@ -240,7 +248,7 @@ final readonly class FieldProblems
             }
             $isOfPage = $resource instanceof PageResource;
             // A page keeps the path of an upload in its data, and its item or its text has none that it could serve.
-            $isTaken = ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && $field instanceof FileUpload);
+            $isTaken = ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && ! $field instanceof RichEditor);
             $this->check->hasUploads = $this->check->hasUploads || $isTaken;
             if ($isTaken || $field instanceof RichEditor && ! $field->offers(RichEditorTool::AttachFiles)) {
                 continue;
@@ -248,7 +256,7 @@ final readonly class FieldProblems
             $of = $field === $item ? $at : "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]";
             $this->check->problems[] = match (true) {
                 $resource instanceof AccountResource => "{$of} uploads a file, which only a user who logged in can.",
-                $field instanceof FileUpload && $isOfPage => "{$of} uploads a file, which an item of a page's form doesn't take. Put the field beside the list.",
+                ! $field instanceof RichEditor && $isOfPage => "{$of} uploads a file, which an item of a page's form doesn't take. Put the field beside the list.",
                 default => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
             };
         }
@@ -275,7 +283,7 @@ final readonly class FieldProblems
         if ($column instanceof RelatedColumn) {
             // A page has no model of its own.
             if ($column->model() !== $resource->model() && ! $resource instanceof PageResource) {
-                $this->check->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}.";
+                $this->check->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
             } else {
                 $this->check->columns->related($at, $column, $field);
             }
@@ -287,7 +295,7 @@ final readonly class FieldProblems
             $this->held($at, $field, $column);
         }
         $this->upload($at, $resource, $field);
-        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
+        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $this->own($field)));
         $this->others($at, $fields, $input, $field);
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
             $this->check->abilities->ability($at, AbilityProblems::gated($resource), $ability, takesRecord: false);
@@ -346,7 +354,7 @@ final readonly class FieldProblems
         $others = $field->reads === [] ? [] : array_filter($form, DeclarationCheck::isNamed(...));
         foreach ($field->reads as $column) {
             if ($column->model() !== $model || ! array_any($others, fn (Field $other): bool => $other->name() === $column->name())) {
-                $this->check->problems[] = "{$at} has a rule that reads [{$column->name()}], and the form has no field of it.";
+                $this->check->problems[] = "{$at} has a rule that reads [{$column->name()}], and the form has no field of it. Add the field.";
             }
         }
         foreach ($field->lookups as $lookup) {

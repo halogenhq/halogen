@@ -216,7 +216,8 @@ pub fn related_problems(
                 let is_checked = field.has_unique_in() || fact.has_unique_rule(field.name());
                 if field.is_unique() && !is_checked {
                     problems.push(format!(
-                        "{owner} can't check that `{name}.{}` is unique: `Rule::unique` can't look up its column's type",
+                        "{owner} can't check that `{name}.{}` is unique: `Rule::unique` can't look up its column's type, \
+                         so check it with a rule of your own",
                         field.name()
                     ));
                 }

@@ -1,0 +1,3 @@
+kind: Changed
+body: In PHP, the policy of a tag model needs a `create` method, which says who adds a tag on the Tags pages. The panel names a policy without it.
+time: 2027-01-01T21:05:00+07:00

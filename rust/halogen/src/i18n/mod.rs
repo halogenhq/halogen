@@ -49,7 +49,7 @@ mod format;
 mod label;
 mod timezone;
 
-pub(crate) use files::written;
+pub(crate) use files::{is_translated, written};
 pub use format::formatting_locale;
 pub(crate) use format::{currency_of, is_currency, set_formatting_locale, tag_of};
 pub use label::Label;
@@ -113,16 +113,16 @@ pub(crate) fn is_shipped(locale: &str) -> bool {
 pub(crate) fn english_texts() -> BTreeMap<String, bool> {
     let translator = Translator::default();
     let english = translator.english();
-    english
-        .iter()
-        .filter_map(|(key, text)| {
-            let base = key.rsplit_once('.').map_or("", |(base, _)| base);
-            match plural_of(english, base).filter(|_| is_form_of(key, |known| known == base)) {
-                Some(_) => key.ends_with(".other").then(|| (text.clone(), true)),
-                None => Some((text.clone(), false)),
-            }
-        })
-        .collect()
+    let mut texts = BTreeMap::new();
+    for (key, text) in english {
+        let base = key.rsplit_once('.').map_or("", |(base, _)| base);
+        let is_form = is_form_of(key, |known| known == base) && plural_of(english, base).is_some();
+        if !is_form || key.ends_with(".other") {
+            // A text may be one message with a count and another without.
+            *texts.entry(text.clone()).or_default() |= is_form;
+        }
+    }
+    texts
 }
 
 // The form of `key` for `count` among `forms`, a locale's messages, as the renderer picks it: the key's own message,
@@ -209,7 +209,7 @@ impl Translator {
                 .collect();
             if !unknown.is_empty() {
                 return Err(format!(
-                    "the `{tag}` translations name messages that Halogen doesn't have: {}",
+                    "the `{tag}` translations name messages that Halogen doesn't have, so correct or remove them: {}",
                     unknown.join(", "),
                 ));
             }
@@ -263,6 +263,45 @@ impl Translator {
                 )
             })
             .collect()
+    }
+
+    /// The translations of Halogen's messages that lost a placeholder of the English, whose value the user then
+    /// doesn't see.
+    pub(crate) fn misfilled(&self) -> Vec<String> {
+        let english = self.english();
+        let mut found = BTreeSet::new();
+        for locale in self.locales().into_iter().filter(|locale| *locale != FALLBACK) {
+            for (key, message) in self.messages(locale) {
+                let form = key.rsplit_once('.').filter(|_| is_form_of(&key, |_| true));
+                let Some(text) = english
+                    .get(&key)
+                    .or_else(|| english.get(&format!("{}.other", form?.0)))
+                    .filter(|text| **text != message)
+                else {
+                    continue;
+                };
+                // A validation message may begin with its `:Attribute`, as Laravel's do.
+                let named = placeholders(&if key.starts_with("validation.") {
+                    message.to_lowercase()
+                } else {
+                    message.clone()
+                });
+                // "One reply" says its count.
+                let spells_count = form.is_some_and(|(_, category)| ["zero", "one", "two"].contains(&category));
+                let lost: Vec<String> = placeholders(text)
+                    .into_iter()
+                    .filter(|name| !named.contains(name) && !(spells_count && name == "count"))
+                    .map(|name| format!("`:{name}`"))
+                    .collect();
+                if !lost.is_empty() {
+                    found.insert(format!(
+                        "The `{locale}` translation of \"{text}\" lacks {}: \"{message}\".",
+                        lost.join(", "),
+                    ));
+                }
+            }
+        }
+        found.into_iter().collect()
     }
 
     pub(crate) fn offer_problem(&self, locale: &str) -> Option<String> {
@@ -421,6 +460,19 @@ fn is_open(key: &str) -> bool {
 
 fn is_known(fallback: &BTreeMap<String, String>, key: &str) -> bool {
     fallback.contains_key(key) || is_form_of(key, |base| fallback.contains_key(&format!("{base}.other")))
+}
+
+fn placeholders(message: &str) -> BTreeSet<String> {
+    message
+        .split(':')
+        .skip(1)
+        .map(|rest| {
+            rest.chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect()
+        })
+        .filter(|name: &String| !name.is_empty())
+        .collect()
 }
 
 // In one pass, so that a value can't bring in another placeholder.
@@ -805,6 +857,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_translation_that_lost_a_placeholder_is_named() {
+        let mut translator = Translator::default();
+        assert!(translator.misfilled().is_empty(), "the messages that Halogen ships");
+        translator
+            .add(
+                "es",
+                r#"{
+                    "layout.back": "Volver a :titulo",
+                    "layout.environment": "Entorno: :name",
+                    "controls.results.one": "Un resultado",
+                    "controls.results.many": "Muchos resultados",
+                    "validation.unique": ":Attribute ya existe.",
+                    "validation.attributes.name": "nombre"
+                }"#,
+            )
+            .unwrap();
+        assert_eq!(
+            translator.misfilled(),
+            [
+                "The `es` translation of \":count results\" lacks `:count`: \"Muchos resultados\".",
+                "The `es` translation of \"Back to :title\" lacks `:title`: \"Volver a :titulo\".",
+            ]
+        );
+    }
+
+    #[test]
     fn the_user_menu_offers_the_panels_own_locale() {
         let mut translator = Translator::default();
         translator.offer(vec!["vi".into(), "en".into()]);
@@ -842,7 +920,7 @@ pub(crate) mod tests {
     fn rejects_a_misspelt_key() {
         assert_eq!(
             Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo" }"#),
-            Err("the `vi` translations name messages that Halogen doesn't have: `resources.creatd`".to_owned())
+            Err("the `vi` translations name messages that Halogen doesn't have, so correct or remove them: `resources.creatd`".to_owned())
         );
     }
 

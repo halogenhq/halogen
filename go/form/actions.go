@@ -25,51 +25,74 @@ type Action interface {
 // Its own name keeps the binder's type out of the documentation.
 type formActionBinder = bind.FormActionBinder[*State]
 
-// actionWords word, by name, the texts of the form actions in
-// each request's language.
-type actionWords map[string]func(ctx context.Context, action *schema.Action)
+// actionWords word, by name, the texts of the form actions and of their
+// modals in each request's language.
+type actionWords map[string]func(ctx context.Context, action *schema.Action) error
 
 func (w actionWords) add(action bind.FormAction) actionWords {
-	if action.Words == nil {
+	var modal []bind.Adjustment
+	if action.Modal != nil {
+		modal = action.Modal.Adjustments
+	}
+	if action.Words == nil && len(modal) == 0 {
 		return w
 	}
 	if w == nil {
 		w = actionWords{}
 	}
-	w[action.Schema.Name] = action.Words
+	w[action.Schema.Name] = func(ctx context.Context, shown *schema.Action) error {
+		if action.Words != nil {
+			action.Words(ctx, shown)
+		}
+		if len(modal) == 0 {
+			return nil
+		}
+		worded, err := bind.Adjust(ctx, modal, schema.Form{Components: shown.Schema})
+		shown.Schema = worded.Components
+
+		return err
+	}
 
 	return w
 }
 
 // in returns actions as the request on ctx reads them.
-func (w actionWords) in(ctx context.Context, actions []schema.FormAction) []schema.FormAction {
+func (w actionWords) in(ctx context.Context, actions []schema.FormAction) ([]schema.FormAction, error) {
 	worded := make([]schema.FormAction, len(actions))
 	for i, action := range actions {
-		worded[i] = w.word(ctx, action)
+		var err error
+		if worded[i], err = w.word(ctx, action); err != nil {
+			return nil, err
+		}
 	}
 
-	return worded
+	return worded, nil
 }
 
 // word returns action as the request on ctx reads it.
-func (w actionWords) word(ctx context.Context, action schema.FormAction) schema.FormAction {
-	if word, ok := w[action.Name]; ok {
-		word(ctx, &action.Action)
+func (w actionWords) word(ctx context.Context, action schema.FormAction) (schema.FormAction, error) {
+	word, ok := w[action.Name]
+	if !ok {
+		return action, nil
 	}
+	err := word(ctx, &action.Action)
 
-	return action
+	return action, err
 }
 
 // mark words the actions that component holds in props, by prop, in each
 // request's locale.
-func (w actionWords) mark(component *schema.Component, outer visibility, props map[string]func(ctx context.Context) any) {
+func (w actionWords) mark(component *schema.Component, outer visibility, props map[string]func(ctx context.Context) (any, error)) {
 	if len(w) == 0 || outer.adjusting == nil {
 		return
 	}
 	outer.adjusting.mark(component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
 		worded := make(map[string]any, len(props))
 		for prop, actions := range props {
-			worded[prop] = actions(ctx)
+			var err error
+			if worded[prop], err = actions(ctx); err != nil {
+				return nil, err
+			}
 		}
 		return worded, nil
 	}})
@@ -128,8 +151,8 @@ func (a *Actions) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		"visibleWhen": shown.visibleWhen,
 		"hiddenWhen":  shown.hiddenWhen,
 	})
-	words.mark(&component, outer, map[string]func(ctx context.Context) any{
-		"actions": func(ctx context.Context) any { return words.in(ctx, actions) },
+	words.mark(&component, outer, map[string]func(ctx context.Context) (any, error){
+		"actions": func(ctx context.Context) (any, error) { return words.in(ctx, actions) },
 	})
 
 	return component, nil, errors.Join(err, actionsErr, componentErr)
@@ -180,7 +203,7 @@ func (a *fieldActions) apply(probe *bind.Probe, column string, base *schema.Fiel
 
 // props returns the field's actions as each request reads them, from those
 // of component, or nil when none has words.
-func (a *fieldActions) props(component *schema.Component) (func(ctx context.Context) map[string]any, error) {
+func (a *fieldActions) props(component *schema.Component) (func(ctx context.Context) (map[string]any, error), error) {
 	if len(a.words) == 0 {
 		return nil, nil
 	}
@@ -197,12 +220,15 @@ func (a *fieldActions) props(component *schema.Component) (func(ctx context.Cont
 	}
 	words := a.words
 
-	return func(ctx context.Context) map[string]any {
+	return func(ctx context.Context) (map[string]any, error) {
 		worded := make(map[string]any, len(lists))
 		for prop, actions := range lists {
-			worded[prop] = words.in(ctx, actions)
+			var err error
+			if worded[prop], err = words.in(ctx, actions); err != nil {
+				return nil, err
+			}
 		}
-		return worded
+		return worded, nil
 	}, nil
 }
 

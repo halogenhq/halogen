@@ -1,8 +1,8 @@
 use halogen::schema::props::TableState;
 use halogen::store::{NewScreen, ScreenStore};
-use halogen_redirects::{Redirect, RedirectStatus, RedirectsConfig};
+use halogen_redirects::{MissingPage, Redirect};
 use laravel::db::seeder;
-use laravel::model::{IntoRow, create, joined, row, update};
+use laravel::model::{IntoRow, Model, create, joined, row, update};
 use laravel::storage;
 use laravel::str::{Str, Ulid};
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
@@ -292,8 +292,9 @@ const SPAM: [&str; 5] = [
 
 /// The newsroom of The Forge: the sections, their editors' beats, the tags, 60 posts across the writers
 /// (30 of them published, some with licensed covers), a post's review thread, 150 comments in the
-/// moderation queue and the old links that the Redirects plugin keeps; then The Anvil's own sections,
-/// tags, posts and comments, after The Forge's, whose keys stay those of a seed with one title.
+/// moderation queue, the old addresses that the Redirects plugin keeps and the pages that readers missed;
+/// then The Anvil's own sections, tags, posts and comments, after The Forge's, whose keys stay those of a seed with
+/// one title.
 #[seeder]
 pub async fn newsroom() -> laravel::Result<()> {
     super::publications().await?;
@@ -358,12 +359,11 @@ pub async fn newsroom() -> laravel::Result<()> {
     Comment::insert((0..150).map(|index| comment(index, &published))).await?;
 
     // Three published posts were retitled once they ran, and the writers' guide became the style guide.
-    let config = laravel::config();
-    let post_path = &config.section::<RedirectsConfig>().post_path;
     for post in published.iter().take(3) {
-        let to = format!("{post_path}{}/{}", forge.slug, post.slug);
+        let to = format!("/read/{}/{}", forge.slug, post.slug);
         create!(Redirect {
-            post_id: post.id,
+            owner_type: Some(Post::META.morph.to_owned()),
+            owner_id: Some(post.id.to_string()),
             from_path: format!("{to}-first-look"),
             to_path: to,
         })
@@ -372,9 +372,26 @@ pub async fn newsroom() -> laravel::Result<()> {
     create!(Redirect {
         from_path: "/writers-guide",
         to_path: "/style-guide",
-        status: RedirectStatus::PermanentRedirect,
     })
     .await?;
+
+    // Readers asked for these, and the website has neither: the home page links to the first, and an old newsletter to
+    // the second.
+    let now = laravel::now();
+    for (path, hits, linked_from, has_own_link, days) in [
+        ("/read/forge/the-borrow-checker-in-practice", 42, "/", true, 2_i64),
+        ("/events/2025", 17, "https://news.example.com/issues/12", false, 5),
+    ] {
+        create!(MissingPage {
+            path,
+            hits,
+            linked_from: Some(linked_from.to_owned()),
+            has_own_link,
+            first_seen_at: now.minus(days.days()).timestamp(),
+            last_seen_at: now.timestamp(),
+        })
+        .await?;
+    }
 
     // The moderator opens The Forge's comments on their spam sweep, the newest first and ungrouped, and
     // the editor shares The Forge's tutorials of the week, by stage, with the newsroom. Each title keeps
@@ -668,6 +685,13 @@ async fn post(
     } else {
         ""
     };
+    // "A field guide to open-source funding" shows what a sponsor pays for, with the photographer's credit.
+    let photo = if index == 23 {
+        "<figure><img src=\"/storage/venues/saigon-1.jpg\" alt=\"Lit office towers at dusk\">\
+         <figcaption>Ho Chi Minh City, where sponsors pay for the hall of our meetups. Photo: Bao Le</figcaption></figure>"
+    } else {
+        ""
+    };
 
     // A performance post measures before it claims, and a field guide answers its readers' questions.
     let benchmarks = if tags.contains(&"Performance") {
@@ -711,7 +735,7 @@ async fn post(
         subcategory_id: subsection.and_then(id_of),
         seo_title: published.then(|| title.clone()),
         content: format!(
-            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{benchmarks}{faq}{ask}{embed}",
+            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{photo}{benchmarks}{faq}{ask}{embed}",
         ),
         excerpt: teaser,
         cover,

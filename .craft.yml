@@ -29,8 +29,9 @@ preReleaseCommand: >-
   "devDependencies.@halogenhq/vue=$CRAFT_NEW_VERSION"
   "devDependencies.@halogenhq/svelte=$CRAFT_NEW_VERSION" --workspace halogen-forge
   && npm pkg set "devDependencies.@halogenhq/core=$CRAFT_NEW_VERSION"
-  "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace halogen-redirects
-  --workspace halogen-maps --workspace halogen-media-library
+  "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace halogen-headline-notice
+  --workspace halogen-barcodes --workspace halogen-email-texts --workspace halogen-maps
+  --workspace halogen-media-library --workspace halogen-signature
   && npm install --package-lock-only --ignore-scripts
   && cargo set-version --manifest-path rust/Cargo.toml --workspace --exclude halogen-demo --exclude halogen-shop
   "$CRAFT_NEW_VERSION"

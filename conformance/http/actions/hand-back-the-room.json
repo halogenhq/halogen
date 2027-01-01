@@ -1,0 +1,167 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "At the end of a meetup, its organiser passes the tablet to the venue's caretaker, who signs that the room was returned in good order, in the words that the organiser's language has for it. Only the View page of a meetup that took place in a room offers it, and once alone: an online meetup, one still to come and one whose room is back have no such action. A viewer hands no room back, and a signature that nobody accepted is refused. The organiser can't clear the signature in the meetup's form, and an editor can, which brings the action back.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/2" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "headerActions": [
+                        {
+                            "name": "hand-back-room",
+                            "label": "Trả phòng",
+                            "icon": "signature",
+                            "schema": [{ "name": "room_return", "required": true, "$etc": true }],
+                            "$etc": true
+                        }
+                    ],
+                    "actionStates": { "hand-back-room": "$any", "$etc": true },
+                    "record": { "room_return": null, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "meetups", "record": "2", "action": "hand-back-room", "field": "room_return" },
+                "headers": { "Accept": "application/json" },
+                "files": { "file": { "name": "signature.png", "width": 16, "height": 16 } }
+            },
+            "response": { "status": 200, "json": { "token": { "$capture": "picture" } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/2/actions/hand-back-room",
+                "json": { "room_return": { "signer": "Thanh Le" } }
+            },
+            "response": { "status": 422, "json": { "errors": { "room_return": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/2/actions/hand-back-room",
+                "inertia": true,
+                "from": "/admin/forge/meetups/2",
+                "json": { "room_return": { "signer": "Thanh Le", "method": "drawn", "upload": "{picture}" } }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/2" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/2", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "headerActions": [],
+                    "record": {
+                        "room_return": {
+                            "id": "$any",
+                            "signer": "Thanh Le",
+                            "method": "drawn",
+                            "statement": "Phòng được trả lại nguyên vẹn.",
+                            "signedAt": "$any",
+                            "url": "$any",
+                            "clearable": false
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "flash": { "toasts": [{ "status": "success", "title": "Đã trả phòng", "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/2/actions/hand-back-room",
+                "json": { "room_return": { "signer": "Thanh Le", "method": "drawn", "upload": "{picture}" } }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/3/actions/hand-back-room",
+                "persona": "viewer",
+                "json": { "room_return": { "signer": "Thanh Le", "method": "drawn", "upload": "{picture}" } }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/5" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "headerActions": [], "record": { "online": true, "room_return": "$absent", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "headerActions": [], "record": { "room_return": "$absent", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/2",
+                "headers": { "if-match": "*" },
+                "json": {
+                    "title": "Hands-on PostgreSQL tuning",
+                    "starts_at": "2026-10-01T11:00:00Z",
+                    "ends_at": "2026-10-01T14:00:00Z",
+                    "capacity": 24,
+                    "reserved_seats": 0,
+                    "paid": true,
+                    "price": 150000,
+                    "room_return": null
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "room_return": ["Bạn không được xóa chữ ký này."] }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/2",
+                "persona": "editor",
+                "headers": { "if-match": "*" },
+                "inertia": true,
+                "from": "/admin/forge/meetups/2/edit",
+                "json": {
+                    "title": "Hands-on PostgreSQL tuning",
+                    "starts_at": "2026-10-01T11:00:00Z",
+                    "ends_at": "2026-10-01T14:00:00Z",
+                    "capacity": 24,
+                    "reserved_seats": 0,
+                    "paid": true,
+                    "price": 150000,
+                    "room_return": null
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/2/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/2" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "actionStates": { "hand-back-room": "$any", "$etc": true },
+                    "record": { "room_return": null, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

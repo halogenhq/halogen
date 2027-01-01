@@ -58,8 +58,8 @@ type ActivityLogStore[U auth.Authenticatable] interface {
 type Activity struct {
 	// Actor is the key of the user who did it, or "" without one.
 	Actor string
-	// Origin is where it comes from, the zero Origin for the panel's own
-	// pages.
+	// Origin is where it comes from, the zero Origin for the actor on the
+	// panel's own pages.
 	Origin Origin
 	// Panel is the panel's path, such as /admin.
 	Panel string
@@ -97,6 +97,9 @@ type StoredActivity[U any] struct {
 	ID string
 	// User is the user whose key Actor is, nil once their account is gone.
 	User *U
+	// Impersonator is the user whose key the Origin's Impersonator is, nil
+	// outside an impersonation and once their account is gone.
+	Impersonator *U
 	// BatchSize is how many entries the bulk run of the entry wrote, or 0
 	// outside one.
 	BatchSize int64
@@ -169,18 +172,23 @@ type activities interface {
 	list(ctx context.Context, query ActivityQuery) ([]storedActivity, error)
 	find(ctx context.Context, panel string, ids []string) ([]storedActivity, error)
 	actors(ctx context.Context, panel string) ([]auth.Authenticatable, error)
+	// given is the store as the application gave it.
+	given() any
 }
 
 type storedActivity struct {
 	Activity
-	id        string
-	user      auth.Authenticatable
-	batchSize int64
-	createdAt time.Time
-	titled    bool
+	id           string
+	user         auth.Authenticatable
+	impersonator auth.Authenticatable
+	batchSize    int64
+	createdAt    time.Time
+	titled       bool
 }
 
 type activitiesOf[U auth.Authenticatable] struct{ ActivityLogStore[U] }
+
+func (a activitiesOf[U]) given() any { return a.ActivityLogStore }
 
 func (a activitiesOf[U]) timeline(ctx context.Context, record ActivityRecord, page pagination.Page) (*pagination.CursorPaginator[storedActivity], error) {
 	entries, err := a.Timeline(ctx, record, page)
@@ -219,7 +227,7 @@ func (a activitiesOf[U]) actors(ctx context.Context, panel string) ([]auth.Authe
 }
 
 func heldActivity[U any](entry StoredActivity[U]) storedActivity {
-	return storedActivity{Activity: entry.Activity, id: entry.ID, user: users.Held(entry.User), batchSize: entry.BatchSize, createdAt: entry.CreatedAt, titled: entry.Titled}
+	return storedActivity{Activity: entry.Activity, id: entry.ID, user: users.Held(entry.User), impersonator: users.Held(entry.Impersonator), batchSize: entry.BatchSize, createdAt: entry.CreatedAt, titled: entry.Titled}
 }
 
 type panelActivity struct {
@@ -249,7 +257,7 @@ func (p *Panel[U]) ActivityLog(log ActivityLogStore[U]) *Panel[U] {
 func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogPage")
 	if p.engine.activity.log == nil || ability == nil {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
+		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability: add ActivityLog, and name who may open the page"))
 	}
 	p.engine.activity.page = users.NamedOf(ability)
 	return p
@@ -261,7 +269,7 @@ func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[
 func (p *Panel[U]) ActivityLogExport[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogExport")
 	if p.engine.activity.page == nil || ability == nil {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogExport needs ActivityLogPage and an export ability"))
+		p.engine.checks.problem(fmt.Errorf("ActivityLogExport needs ActivityLogPage and an export ability: add ActivityLogPage, and name who may export"))
 	}
 	p.engine.activity.export = users.NamedOf(ability)
 	return p
@@ -271,7 +279,7 @@ func (p *Panel[U]) ActivityLogExport[A ~func() auth.Ability[U]](ability A) *Pane
 func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
 	p.engine.checks.sets("ActivityLogRetention")
 	if p.engine.activity.log == nil || age <= 0 {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration"))
+		p.engine.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration: add ActivityLog, and keep its entries for some time"))
 	}
 	p.engine.activity.retention = age
 	return p

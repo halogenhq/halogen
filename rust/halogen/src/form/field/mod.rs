@@ -35,6 +35,7 @@ use crate::model_type::ModelType;
 use crate::resource::engine::related_values::RelatedValue;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
+use crate::site::Site;
 
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
 
@@ -67,6 +68,7 @@ impl fmt::Debug for PivotData {
 #[derive(Debug, Clone)]
 pub struct Field {
     name: &'static str,
+    site: Site,
     label: Option<Label>,
     hidden_on: Vec<Operation>,
     visible_on: Vec<Operation>,
@@ -161,9 +163,11 @@ struct FieldActions {
 }
 
 impl Field {
+    #[track_caller]
     pub(crate) fn new(name: &'static str, nullable: bool) -> Self {
         Self {
             name,
+            site: Site::here(),
             label: None,
             hidden_on: Vec::new(),
             visible_on: Vec::new(),
@@ -243,6 +247,7 @@ impl Field {
         }
     }
 
+    #[track_caller]
     pub(crate) fn of<M, C: ModelColumn<M>>(column: &C, nullable: bool) -> Self {
         let mut field = Self::new(column.name(), nullable);
         field.value_type = Some(type_name::<C::Value>());
@@ -251,6 +256,10 @@ impl Field {
             field.hide_on(Operation::View);
         }
         field
+    }
+
+    pub(crate) fn site(&self) -> Site {
+        self.site
     }
 
     /// The column's name, which is also the input's key.
@@ -549,10 +558,12 @@ impl Field {
         }))
     }
 
-    /// Whether the field uploads files, which a client that writes without the panel's pages can't
-    /// send: a [`FileUpload`](crate::form::FileUpload), but not an editor, whose content it can.
+    /// Whether the field's value is a file, which a client that writes without the panel's pages can't
+    /// send: a [`FileUpload`](crate::form::FileUpload), or a custom field that hands its uploads to an
+    /// action, but not an editor, whose content it can.
     pub(crate) fn is_file_upload(&self) -> bool {
         self.upload.as_ref().is_some_and(|upload| upload.content().is_none())
+            || (self.related_uploads.is_some() && self.related.is_none())
     }
 
     /// The related value that the field keeps in rows of its own, which `CustomField::related` gives it.
@@ -1691,13 +1702,7 @@ impl FieldAbility {
                         return function.check(None, ()).await;
                     };
                     let Some(user) = user.downcast_ref::<U>() else {
-                        return Err(laravel::abort_with(
-                            500,
-                            format!(
-                                "a field's policy method checks a `{}`, not the panel's user",
-                                type_name::<U>()
-                            ),
-                        ));
+                        return Err(another_user::<U>());
                     };
                     crate::panel::checked(name, Some(user), function.check(Some(user), ())).await
                 })
@@ -1718,6 +1723,16 @@ impl FieldAbility {
     pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
         Ok((self.check)(user).await?.allowed())
     }
+}
+
+pub(crate) fn another_user<U>() -> laravel::Error {
+    laravel::abort_with(
+        500,
+        format!(
+            "a field's policy method checks a `{}`, not the panel's user",
+            type_name::<U>()
+        ),
+    )
 }
 
 // Equal to itself alone, so that a page tells apart the layouts that it hides.

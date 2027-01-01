@@ -1,0 +1,108 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A save that the server refuses in one tab tells its errors there, and not to the save of another tab that went through beside it. An answer that its tab doesn't fetch within a minute is gone. A tab that loads its page in full, for the assets of another version, still gets its answer.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "if-match": "*", "X-Halogen-Tab": "one" },
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "handle": "ferris" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "if-match": "*", "X-Halogen-Tab": "two" },
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Rust language", "handle": "rust" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "headers": { "X-Halogen-Tab": "two" }, "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "success", "title": "Tag saved", "$etc": true }] },
+                "errors": {}
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "headers": { "X-Halogen-Tab": "one" }, "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": {},
+                "errors": { "name": "The name field is required." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "if-match": "*", "X-Halogen-Tab": "one" },
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Rust", "handle": "rust" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "headers": { "X-Halogen-Tab": "one" },
+                "inertia": true,
+                "version": "out-of-date"
+            },
+            "response": { "status": 409, "headers": { "x-inertia-location": "http://localhost/admin/forge/tags" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "success", "title": "Tag saved", "$etc": true }] }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "if-match": "*", "X-Halogen-Tab": "one" },
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Rust language", "handle": "rust" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "headers": { "X-Halogen-Tab": "two" }, "inertia": true },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true }, "flash": {} }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "headers": { "X-Halogen-Tab": "one" },
+                "inertia": true,
+                "travel": 61
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true }, "flash": {} }
+        }
+    ]
+}

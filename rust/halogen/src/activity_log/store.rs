@@ -37,6 +37,14 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
     /// The users who have an entry in `panel`'s log, whom the Activity page filters by.
     fn actors(panel: &str) -> impl Future<Output = laravel::Result<Vec<U>>> + Send;
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it clears their ID from the
+    /// entries of what they did, which stay. It returns how many rows it cleared, or
+    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
     where
@@ -76,7 +84,7 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
 pub struct NewActivity {
     /// The actor's key, as JSON: `null` without one.
     pub user: Value,
-    /// Where the write comes from: the panel's pages, or a client that acts as the actor.
+    /// Where the write comes from: the panel's pages, or a client or another user that acts as the actor.
     pub origin: Origin,
     /// The panel's path, such as `/admin`.
     pub panel: String,
@@ -243,6 +251,8 @@ pub struct StoredActivity<U> {
     pub actor: Option<U>,
     /// Where it comes from.
     pub origin: Origin,
+    /// The user who acted as the actor in an impersonation, when they still exist.
+    pub impersonator: Option<U>,
     /// The resource or the page that it happened on, by slug, as [`NewActivity`] names it.
     pub resource: Option<String>,
     /// The record's primary key, as text.
@@ -272,6 +282,7 @@ impl<U> StoredActivity<U> {
             id: id.into(),
             actor: None,
             origin: Origin::Panel,
+            impersonator: None,
             resource: None,
             record_key: None,
             record_title: None,
@@ -323,6 +334,8 @@ pub(crate) trait UserActivity<U>: PruneActivity {
 
     fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 
     fn has_record_title(&self) -> BoxFuture<'static, bool>;
@@ -360,6 +373,10 @@ impl<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static> UserActi
 
     fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>> {
         Box::pin(S::actors(panel))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {

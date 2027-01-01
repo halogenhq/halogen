@@ -49,7 +49,6 @@
             "Acme\\TagManager\\": "docs/tag-manager/src/",
             "App\\Admin\\": "docs/admin/",
             "App\\Events\\": "docs/events/",
-            "App\\Jobs\\": "docs/jobs/",
             "App\\Listeners\\": "docs/listeners/",
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",

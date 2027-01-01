@@ -16,6 +16,7 @@ export type {
 export {
     HALOGEN_CHANGE,
     HALOGEN_LAYOUT,
+    HALOGEN_VISIT,
     type HalogenFieldElement,
     type HalogenColumnElement,
     type HalogenEntryElement,
@@ -25,6 +26,7 @@ export {
     type HalogenHookElement,
     type HalogenPageElement,
     type HalogenLayoutDetail,
+    type HalogenVisitDetail,
 } from './elements';
 export type { BreadcrumbItem, LayoutProps } from './types';
 export { VERSION, LUCIDE_VERSION } from './version';
@@ -75,7 +77,7 @@ export {
 
 // What only a renderer runs. Each has `@internal` where it is declared, which its type in `dist` keeps.
 export { builtinName, hasOwnIcon } from './builtin-actions';
-export { layoutSlot, bindElement } from './elements';
+export { layoutSlot, bindElement, followElementVisits } from './elements';
 export type { FieldProps, WithOnceProps } from './types';
 export { loadCatalog, registerCatalog } from './catalog';
 export { localeOf } from './i18n';
@@ -143,6 +145,7 @@ export {
     titleId,
     hintId,
     errorId,
+    typeMergeTag,
 } from './field-text';
 export { richTextLines } from './rich-text-lines';
 export { localeMarks, requiredLocales } from './form-locales';
@@ -218,8 +221,9 @@ export { QUEUED_RUNS, RUNS_INTERVAL, cancelRun, isGoing, queuedRuns, runState, r
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION } from './undo';
 export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
-export { followDownloads } from './action-downloads';
+export { followDownloads, followFiles } from './action-downloads';
 export { followSession } from './session-ended';
+export { followGateway } from './gateway';
 export { MAX_WIDTHS, PHONE_SHEET, fieldWidth, modalWidth, pageWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
 export {
@@ -230,7 +234,7 @@ export {
     subscribeToPanelUpdate,
 } from './panel-update';
 export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
-export { managerProp, showsTable, widgetProp } from './page-props';
+export { managerProp, showsTable, widgetNames, widgetProp } from './page-props';
 export {
     type Appearance,
     getAppearance,

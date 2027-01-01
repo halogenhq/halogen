@@ -7,7 +7,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceParts, ResourceSchema};
-use crate::action::run::{modal_access, modal_with};
+use crate::action::ModalAccess;
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
@@ -28,6 +28,7 @@ use crate::resource::{
     ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
+use crate::site::{Site, place};
 use crate::table::board::BoardSpec;
 use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
@@ -71,17 +72,25 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         &self,
         ability: ResourceAbility,
         user: Option<&U>,
-    ) -> laravel::Result<Option<FieldAccess>> {
+    ) -> laravel::Result<Option<ModalAccess>> {
         let (action, declared) = match ability {
             ResourceAbility::Import => (BuiltinActionName::Import, self.parts.import.is_some()),
             _ => (BuiltinActionName::Export, self.parts.export.is_some()),
         };
         match user {
             Some(user) if declared && self.places(action) && self.can(user, ability).await? => {
-                modal_access(self.parts.options_form(action), user).await.map(Some)
+                ModalAccess::of(self.parts.options_form(action), user).await.map(Some)
             }
             _ => Ok(None),
         }
+    }
+}
+
+impl<U> ResourceParts<U> {
+    /// The parts, each of whose problems has the line in front of it that a host would change.
+    pub fn placed(mut self) -> Self {
+        place(&mut self.problems, self.site);
+        self
     }
 }
 
@@ -168,6 +177,10 @@ impl<U: PanelUser> ResourceParts<U> {
 impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     fn problems(&self) -> &[String] {
         &self.parts.problems
+    }
+
+    fn site(&self) -> Site {
+        self.parts.site
     }
 
     fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
@@ -415,20 +428,28 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         let seen = self.table().for_access(&answer.access);
         let mut table = self.parts.table_schema(&seen);
         table.reorderable &= answer.reorderable;
-        let options = |action, access| modal_with(self.parts.options_form(action), access);
+        let shown = |action, access: &ModalAccess| access.shown(self.parts.options_form(action));
         table.exporter = table
             .exporter
             .zip(answer.export_options.as_ref())
-            .map(|(exporter, access)| schema::Exporter {
-                options: options(BuiltinActionName::Export, access),
-                ..exporter
+            .map(|(exporter, access)| {
+                let (options, option_labels) = shown(BuiltinActionName::Export, access);
+                schema::Exporter {
+                    options,
+                    option_labels,
+                    ..exporter
+                }
             });
         table.importer = table
             .importer
             .zip(answer.import_options.as_ref())
-            .map(|(importer, access)| schema::Importer {
-                options: options(BuiltinActionName::Import, access),
-                ..importer
+            .map(|(importer, access)| {
+                let (options, option_labels) = shown(BuiltinActionName::Import, access);
+                schema::Importer {
+                    options,
+                    option_labels,
+                    ..importer
+                }
             });
         for filter in &self.parts.facts.relation_filters {
             seen.fill_relationship_options(&mut table, filter, Vec::new());

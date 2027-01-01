@@ -13,6 +13,7 @@ use super::children::field_of;
 use super::model::ModelFacts;
 use super::writer::Writer;
 use super::writes::{EditForm, record_object};
+use crate::PolicyAbility;
 use crate::action::Replica;
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
@@ -20,6 +21,7 @@ use crate::form::item_passwords::leave_item_passwords_out;
 use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
 use crate::form::{FieldAccess, FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
+use crate::panel::Decider;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::CheckboxListOptions;
 
@@ -118,6 +120,11 @@ pub(crate) trait RelatedValue: Send + Sync {
         Box::pin(async { Ok(None) })
     }
 
+    /// The abilities over the record that the value asks and that have a name, with what decides each. None by default.
+    fn abilities(&self) -> Vec<(PolicyAbility, Decider)> {
+        Vec::new()
+    }
+
     /// What the value can't work with, which the boot reports. None by default.
     fn problems(&self) -> Vec<String> {
         Vec::new()
@@ -175,9 +182,9 @@ pub(crate) struct RelatedWrite<'a> {
     pub(crate) files: &'a RelatedFiles,
 }
 
-/// The files of a save's related values: where the upload route kept the uploads of the resource's form, the uploads
-/// that the values took, which go once the save commits, and the work that undoes what they wrote outside the database,
-/// once it rolls back. The save's [`StoredFiles`] end them.
+/// The files of a save's related values: where the upload route kept the uploads of the resource's form, or of an
+/// action's modal, the uploads that the values took, which go once the save commits, and the work that undoes what they
+/// wrote outside the database, once it rolls back. The save's [`StoredFiles`] end them.
 pub(crate) struct RelatedFiles {
     target: UploadTarget,
     left: Mutex<Left>,
@@ -193,8 +200,13 @@ struct Left {
 impl RelatedFiles {
     /// The files of a save of the resource whose slug is `slug`.
     pub(crate) fn of(slug: &str) -> Self {
+        Self::new(UploadTarget::Resource(slug.to_owned()))
+    }
+
+    /// The files of a write whose form uploads for `target`.
+    pub(crate) fn new(target: UploadTarget) -> Self {
         Self {
-            target: UploadTarget::Resource(slug.to_owned()),
+            target,
             left: Mutex::default(),
         }
     }
@@ -237,11 +249,8 @@ impl RelatedFiles {
     }
 
     /// Hands what the values left to `files`, which end it as the save ended.
-    pub(crate) fn settle_with(self, files: &mut StoredFiles) {
-        let left = self
-            .left
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+    pub(crate) fn settle_with(&self, files: &mut StoredFiles) {
+        let left = std::mem::take(&mut *self.left.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
         files.add_related(left.uploads, left.rollbacks, left.transaction);
     }
 }

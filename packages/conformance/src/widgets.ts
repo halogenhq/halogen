@@ -44,6 +44,11 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'patch' } } }));
             await settle();
         };
+        // jsdom loads no other document, which the browser does for a plain link.
+        const leave = async (link: HTMLElement) => {
+            link.addEventListener('click', (event) => event.preventDefault());
+            await click(link);
+        };
         afterEach(() => localStorage.clear());
 
         const show = async (widget: object, data: object) => {
@@ -141,6 +146,17 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 await find({ text: '+12% vs the same period last year' });
                 expect(screen.getAllByText(/ vs the /)).toHaveLength(3);
                 expect(screen.queryByRole('link', { name: 'Pending' })).toBeNull();
+            });
+
+            it('visits a page of the panel in place, and leaves for any other address', async () => {
+                await stats(
+                    { label: 'Published', value: 112, url: '/admin/posts?tab=published' },
+                    { label: 'Readers', value: 29, url: '/analytics' },
+                );
+                await click(await get('link', 'Published'));
+                expect(visits.map(({ path }) => path)).toEqual(['/admin/posts']);
+                await leave(await get('link', 'Readers'));
+                expect(visits).toHaveLength(1);
             });
 
             it("draws its line in its comparison's colour, unless it names one", async () => {
@@ -306,6 +322,10 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 await find({ text: 'No posts yet' });
                 expect((await get('link', 'Write a post')).getAttribute('href')).toMatch(/\/admin\/posts\/create$/);
                 expect(screen.queryByRole('application')).toBeNull();
+                const guide = { label: 'Read the guide', url: 'https://example.com/guide' };
+                await draw({ labels: [], datasets: [], emptyState: { heading: 'No posts yet', action: guide } });
+                await leave(await get('link', 'Read the guide'));
+                expect(visits).toEqual([]);
             });
 
             it('reloads itself alone with the filter that the user picks', async () => {
@@ -355,10 +375,11 @@ export function runWidgets({ mount }: WidgetsOptions): void {
         });
 
         describe('over a list', () => {
-            const over = async (headings: string[], table: object = {}) => {
+            const over = async (headings: string[], table: object = {}, more: object[] = [], loaded: object = {}) => {
                 await scene.clear();
                 const data = Object.fromEntries(headings.map((heading) => [`widget:${heading}`, weekly]));
-                const page = { headerWidgets: headings.map((heading) => chart(heading)), ...data };
+                const headerWidgets = [...headings.map((heading) => chart(heading)), ...more];
+                const page = { headerWidgets, ...data, ...loaded };
                 await scene.show({
                     resourcePage: 'index',
                     resource: { ...posts, table: { ...posts.table, ...table } },
@@ -378,6 +399,17 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 await get('application', 'Readers');
                 await click(await get('button', 'Hide Published per week and Readers'));
                 expect(screen.queryByRole('application')).toBeNull();
+            });
+
+            it('names the figures that it folds without a heading, once they load', async () => {
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                const figures = { name: 'sign-ups', component: 'StatsOverviewWidget' };
+                await over(['Readers'], {}, [figures]);
+                await get('button', 'Show the summary');
+                await over(['Readers'], {}, [figures], {
+                    'widget:sign-ups': { stats: [{ label: 'New subscribers', value: 3 }] },
+                });
+                await get('button', 'Show Readers and New subscribers');
             });
 
             it('stands beside the counts of its tabs once the window has room, or the user shows it', async () => {

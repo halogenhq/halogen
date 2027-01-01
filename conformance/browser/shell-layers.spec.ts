@@ -2,13 +2,13 @@
 // under the top bar, a table's header, the form's section links or the action bar (WCAG 2.4.11), and the rich editor's
 // toolbar sticks under the section links; the page, its bars and its sheets stay clear of a phone's notch and home
 // indicator; the user menu leaves the top bar's actions where they were, in WebKit too;
-// the loading shell's sidebar is the app's, and the Redirects plugin's notice paints with the post's edit page rather
-// than pushing it down; an error page leads a logged-in user home by its name; and a table's header stays above the rows
+// the loading shell's sidebar is the app's, and the Headline notice plugin's banner paints with the post's edit page
+// rather than pushing it down; an error page leads a logged-in user home by its name; and a table's header stays above the rows
 // that scroll under it, its pinned cells above the cells that scroll beside them, every cell of it opaque. It changes no
 // data.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, openDashboard, redirectsNotice, signIn, test } from './support';
+import { expect, headlineNotice, openDashboard, signIn, test } from './support';
 
 /**
  * How much of the focused element's box the elements over it hide, as the share of its middle and the middles of its
@@ -127,8 +127,10 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
     // The Tags input, a toolbar of its chips, comes first in the form.
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
     await toolbar.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
     await page.mouse.wheel(0, 600);
-    // The wheel's scroll goes on after the call.
+    // The wheel's scroll starts and goes on after the call.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
     await expect(async () => {
         const [nav, bar] = [await links.boundingBox(), await toolbar.boundingBox()];
         expect(bar!.y, "the editor's toolbar sticks under the section links").toBeGreaterThanOrEqual(
@@ -285,12 +287,12 @@ test("a render hook's element paints with its page", async ({ page }) => {
         const seen = { alone: false };
         (window as unknown as { e2eHeading: typeof seen }).e2eHeading = seen;
         new MutationObserver(() => {
-            if (document.querySelector('[data-halogen-page-header] h1') && !document.querySelector('redirects-notice'))
+            if (document.querySelector('[data-halogen-page-header] h1') && !document.querySelector('headline-notice'))
                 seen.alone = true;
         }).observe(document, { childList: true, subtree: true });
     });
     await page.goto('/admin/forge/posts/1/edit');
-    await expect(redirectsNotice(page)).toBeVisible();
+    await expect(headlineNotice(page)).toBeVisible();
     expect(
         await page.evaluate(() => (window as unknown as { e2eHeading: { alone: boolean } }).e2eHeading.alone),
         'the heading never shows before the notice under it',

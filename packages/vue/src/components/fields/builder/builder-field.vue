@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { errorId, initialValues, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
-import { listAbilities, blockType, itemsOf } from '@halogenhq/core/list-fields';
+import { foldsTogether, listAbilities, blockType, itemsOf, type Fold } from '@halogenhq/core/list-fields';
 import { PlusIcon } from '@lucide/vue';
 import { computed, mergeProps, shallowRef, useId, useTemplateRef } from 'vue';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import ItemButton from '@/components/fields/item-button.vue';
 import {
     AddButton,
+    FoldButtons,
     ItemList,
     ListItem,
     useItemKeys,
@@ -31,6 +32,7 @@ const { store } = context;
 const t = useTranslator();
 const instructions = useId();
 const root = useTemplateRef('root');
+const fold = shallowRef<Fold>();
 
 const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(blockType));
 const count = computed(() => types.value.length);
@@ -81,6 +83,7 @@ function canClone(index: number) {
             :aria-labelledby="`${id}-legend`"
             class="grid grid-cols-1 gap-3 outline-none"
         >
+            <FoldButtons v-if="foldsTogether(component, count)" @fold="(next) => (fold = next)" />
             <SharedTips v-if="count > 0">
                 <ItemList
                     v-slot="{ index, itemKey, sortable }"
@@ -100,6 +103,7 @@ function canClone(index: number) {
                             :item-key="itemKey"
                             :instructions="sortable ? instructions : undefined"
                             :collapsed="!!component.collapsed && initial.has(itemKey)"
+                            :fold="fold"
                             :editing="editing.has(itemKey)"
                             :editable="!disabled"
                             :can="{ ...can, clone: canClone(index) }"

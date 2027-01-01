@@ -59,6 +59,8 @@ php artisan queue:restart
 
 :rust[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:go[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:php[A queued export is put together in the worker's temporary directory, which `sys_temp_dir` in your `php.ini` names. Make sure it has room.]
 
+To see your queues and failed jobs in the panel, and to retry a job there, use the [Operations plugin](https://halogenhq.dev/plugins/operations).
+
 A job checks access again when it runs. If somebody loses their access after they start a [queued action](../actions/queued-actions.md), the job skips the records they may not change any more.
 
 ## Preparing for imports
@@ -190,7 +192,7 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Deletes | After |
 |---|---|
 | Uploads that no saved form uses | A day. |
-| Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
+| Export and import files, and the files of actions | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `collaboration_draft_retention`. |
 | Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `retention`. |
 | Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `activity_log_retention`. |
@@ -203,7 +205,7 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Deletes | After |
 |---|---|
 | Uploads that no saved form uses | A day. |
-| Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
+| Export and import files, and the files of actions | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `CollaborationDraftRetention`. |
 | Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `Retention`. |
 | Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `ActivityLogRetention`. |
@@ -216,7 +218,7 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Deletes | After |
 |---|---|
 | Uploads that no saved form uses | A day. |
-| Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
+| Export and import files, and the files of actions | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `collaborationDraftRetention`. |
 | Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `retention`. |
 | Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `activityLogRetention`. |
@@ -224,6 +226,8 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Codes and tokens of apps that [log in with OAuth](../ai-and-api/oauth.md) | A day after they expire or are revoked. |
 | Discussions | When their record doesn't exist any more. |
 :::
+
+A [plugin may add its own rows](../plugins/build-a-plugin.md#deleting-old-rows), which your application may do too. For a table of yours, call :rust[`on_prune`]:go[`OnPrune`]:php[`onPrune`] on the panel.
 
 Everything else stays until you delete it. [Personal Data](personal-data.md) lists what your panel holds about people and how to remove it.
 
@@ -249,7 +253,7 @@ A few other settings of the field matter in production:
 
 ## Keeping private files private [#files]
 
-The panel keeps its own files on one private disk. These are uploads that wait for a save, finished exports and the rows an import couldn't write.
+The panel keeps its own files on one private disk. These are uploads that wait for a save, finished exports, the rows an import couldn't write and the [files that actions make](../actions/results-and-undo.md#kept-files).
 
 By default, this is your default disk, which `FILESYSTEM_DISK` names. You may choose another using the :rust[`files_disk`]:go[`FilesDisk`]:php[`filesDisk`] method:
 
@@ -279,21 +283,29 @@ A bucket also needs a package, which you add with `composer require league/flysy
 
 :rust[The panel won't start if the disk is public.]:go[The panel won't start if the disk is public.]:php[If the disk is public, `php artisan optimize` fails, and the panel refuses to write its files there.] Halogen can't read a bucket's own policy, so check in S3 that the bucket is private.
 
+:::rust
+If your panel keeps the files of actions, a local disk also needs a `mount`, which Laravel's own `local` disk has. The panel won't start without one, because nothing could open the links.
+:::
+
+:::go
+If your panel keeps the files of actions, a local disk also needs a `Mount`, which Laravel's own `local` disk has. The panel won't start without one, because nothing could open the links.
+:::
+
 ::::rust
 :::warning
-You may skip this check using `allow_public_files_disk`. Anyone who has a file's address can then download your exports and your team's uploads.
+You may skip this check using `allow_public_files_disk`. Anyone who has a file's address can then download your exports, your team's uploads and the files of your actions.
 :::
 ::::
 
 ::::go
 :::warning
-You may skip this check using `AllowPublicFilesDisk`. Anyone who has a file's address can then download your exports and your team's uploads.
+You may skip this check using `AllowPublicFilesDisk`. Anyone who has a file's address can then download your exports, your team's uploads and the files of your actions.
 :::
 ::::
 
 ::::php
 :::warning
-You may skip this check using `allowPublicFilesDisk`. Anyone who has a file's address can then download your exports and your team's uploads.
+You may skip this check using `allowPublicFilesDisk`. Anyone who has a file's address can then download your exports, your team's uploads and the files of your actions.
 :::
 ::::
 
@@ -325,7 +337,7 @@ Your proxy may have a limit of its own, such as `client_max_body_size` in nginx.
 
 ## Keeping exports longer
 
-Halogen keeps the files of an [export](../resources/exporting.md) or an import for a week. After that, nobody can download the export or [try a failed import again](#restarting-a-stopped-import). You may change this time using :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]:
+Halogen keeps the files of an [export](../resources/exporting.md), an import or an [action](../actions/results-and-undo.md#kept-files) for a week. After that, nobody can download the file or [try a failed import again](#restarting-a-stopped-import). You may change this time using :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/workers.rs#test-and-deploy/workers/files-6]{meta='title="src/admin/mod.rs"'}
 
@@ -344,7 +356,7 @@ These methods go on the panel:
 | Private disk | `files_disk` | `FilesDisk` | `filesDisk` | Choose where the panel keeps its own files. |
 | Public disk | `allow_public_files_disk` | `AllowPublicFilesDisk` | `allowPublicFilesDisk` | Skip the check that this disk is private. |
 | Waiting uploads | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | `maxPendingUploadBytes` | Limit what each user has waiting to be saved. |
-| Export files | `exports_retention` | `ExportsRetention` | `exportsRetention` | Set how long export and import files are kept. |
+| Export files | `exports_retention` | `ExportsRetention` | `exportsRetention` | Set how long the files of exports, imports and actions are kept. |
 | Drafts | `collaboration_draft_retention` | `CollaborationDraftRetention` | `collaborationDraftRetention` | Set how long an unsaved draft is kept. |
 | Activity log | `activity_log_retention` | `ActivityLogRetention` | `activityLogRetention` | Set how long the log keeps its entries. |
 | Clean up | | `Prune` | | Delete the panel's old files and records from code. |

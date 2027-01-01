@@ -59,6 +59,8 @@ Suppose your team chooses a customer while taking an order. You may give them a 
 - :rust[`authorize` decides who may run the action. It receives the record on the edit page and `None` on the create page.]:go[`Authorize` decides who may run the action. It receives the record on the edit page and `nil` on the create page.]:php[`ability` is optional. By default, anyone who may save the form may run the action. To ask the policy too, return the name of one of its abilities, as the [next example](#asking-for-confirmation) does.]
 - :rust[`handle`]:go[`Handle`]:php[`handle`] does the work. Read a field using :rust[`get`]:go[`Get`]:php[`get`] and change one using :rust[`set`]:go[`Set`]:php[`set`].
 
+:rust[The `Input` of an action that asks for nothing is `()`.]:go[The last type of an action that asks for nothing is `struct{}`.]
+
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-1]{meta='title="src/admin/actions/use_customer_country.rs"'}
 
 ::include[../../go/examples/shop/admin/use_customer_country.go#forms/field-basics/form-actions-1]{meta='title="admin/use_customer_country.go"'}
@@ -89,6 +91,27 @@ To put the button in the label's row instead, use :rust[`hint_action`]:go[`HintA
 
 Place each action once in a form. Halogen finds an action by its name, so the panel doesn't start if two of them have the same one.
 
+## Asking for input
+
+Some actions need an answer first. For example, your team may write a product code as a department and a number, which the shop puts together. Give the action fields using :rust[`schema`]:go[`Schema`]:php[`schema`], as you would for a [record action](../actions/modals.md#collecting-input). A click opens them in a modal:
+
+::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/form-actions/input]{meta='title="src/admin/actions/compose_sku.rs" preview="A Compose the SKU dialog over the form, with a Department and a Number input and a Fill in the SKU button."'}
+
+::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/compose_sku.go#forms/form-actions/input]{meta='title="admin/compose_sku.go"'}
+
+::include[../../php/examples/shop/docs/app/Forms/ComposeSku.php#forms/form-actions/input]{meta='title="app/Admin/Actions/ComposeSku.php"'}
+
+::include[../../php/examples/shop/docs/app/Forms/ComposeSkuInput.php#forms/form-actions/input]{meta='title="app/Admin/Actions/ComposeSkuInput.php"'}
+
+:rust[The struct is the action's `Input`, and `handle` receives it as the last argument.]:go[The struct is the action's last type, and `Handle` receives it as the last argument.]:php[The class is the second type in the action's `@extends` line, and `handle` receives it as the last argument.] The server checks the values against the rules of the fields first. If one is wrong, its message shows in the modal. To refuse a value from :rust[`handle`]:go[`Handle`]:php[`handle`], :rust[return an `InvalidInput`]:go[return a `web.InputError`]:php[throw a `ValidationException`] with a message for its field. Once the action has run, the modal closes and the form shows what changed.
+
+The fields work in the browser alone. You may use layouts, [conditions](conditional-fields.md) and [validation rules](validation.md), and a select with options that you list. The panel doesn't start if a field needs more:
+
+- A select that finds its options in the database or in another field, and an icon picker.
+- A file upload, a rich editor, and a Markdown editor whose toolbar attaches files.
+- A field with :rust[`after_state_updated`]:go[`AfterStateUpdated`]:php[`afterStateUpdated`], or a wizard step with :rust[`after_validation`]:go[`AfterValidation`]:php[`afterValidation`].
+- A field or a layout that a policy shows, using :rust[`visible_for` or `editable_for`]:go[`VisibleFor` or `EditableFor`]:php[`visibleFor` or `editableFor`].
+
 ## Asking for confirmation
 
 You may ask your team to confirm an action using :rust[`requires_confirmation`]:go[`RequiresConfirmation`]:php[`requiresConfirmation`]. To explain what will happen, use :rust[`modal_heading`]:go[`ModalHeading`]:php[`modalHeading`] and :rust[`modal_description`]:go[`ModalDescription`]:php[`modalDescription`].
@@ -113,7 +136,7 @@ To make sure of who is at the keyboard, use :rust[`requires_password_confirmatio
 
 ::include[../../php/examples/shop/docs/app/Forms/Password/NormalizeSku.php#forms/form-actions/password]{meta='title="app/Admin/Actions/NormalizeSku.php"'}
 
-A form action can't open a form of its own, have a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
+A form action can't open in a slide-over, have a second action in its modal's footer or a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
 
 ## Explaining why an action is unavailable
 
@@ -189,6 +212,7 @@ For the other methods of a button, see [actions](../actions/index.md).
 | Availability | `visible_with`, `disabled_with` | | | Show or disable the button with a function. |
 | Denial | `authorization_tooltip`, `authorization_notification` | `AuthorizationTooltip`, `AuthorizationNotification` | `authorizationTooltip`, `authorizationNotification` | Explain a denial in a tooltip or notification. |
 | Denial message | `authorization_message` | `AuthorizationMessage` | `authorizationMessage` | Explain a denial that has no message. |
+| Input | `schema`, `Input` | `Schema` | `schema`, `Input` | Ask for values in a modal. |
 | Confirmation | `requires_confirmation`, `modal_heading`, `modal_description` | `RequiresConfirmation`, `ModalHeading`, `ModalDescription` | `requiresConfirmation`, `modalHeading`, `modalDescription` | Ask before making a change. |
 | Identity | `requires_password_confirmation` | `RequiresPasswordConfirmation` | `requiresPasswordConfirmation` | Ask who is running the action. |
 | Frequency | `rate_limit` | `RateLimit` | `rateLimit` | Limit repeated runs. |

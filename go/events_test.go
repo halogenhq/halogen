@@ -22,6 +22,8 @@ func TestASecurityEventIsLoggedAtItsKindsLevel(t *testing.T) {
 	AuthorizationDenied{Panel: "/admin", Actor: "7", Method: "PATCH", Path: "/admin/posts/42"}.log(context.Background())
 	script := Origin{Kind: schema.ActivityOriginKindAPI, Client: "Digest", Token: "01k7xrwx0e4cmfrgz8f5t0xfjn"}
 	AuthorizationDenied{Panel: "/admin", Actor: "7", Origin: script, Method: "PATCH", Path: "/admin/api/posts/42"}.log(context.Background())
+	acting := Origin{Kind: schema.ActivityOriginKindImpersonation, Impersonator: "1"}
+	AuthorizationDenied{Panel: "/admin", Actor: "7", Origin: acting, Method: "GET", Path: "/admin/activity"}.log(context.Background())
 
 	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
 	for i, want := range []string{
@@ -30,6 +32,7 @@ func TestASecurityEventIsLoggedAtItsKindsLevel(t *testing.T) {
 		`level=WARN msg="Panel authorization denied" panel=/admin actor=7 origin=panel method=PATCH path=/admin/posts/42`,
 		// The log names the client, never its token.
 		`level=WARN msg="Panel authorization denied" panel=/admin actor=7 origin=api client=Digest method=PATCH path=/admin/api/posts/42`,
+		`level=WARN msg="Panel authorization denied" panel=/admin actor=7 origin=impersonation impersonator=1 method=GET path=/admin/activity`,
 	} {
 		if i >= len(lines) || !strings.HasSuffix(lines[i], want) {
 			t.Errorf("log line %d isn't %q:\n%s", i, want, logs.String())

@@ -955,6 +955,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms::field_basics::prefix_client_action::form(Form::new())),
         ),
         (
+            "forms/form-actions/input",
+            form_scene(forms::field_basics::form_actions::input::form(Form::new())),
+        ),
+        (
             "forms/field-basics/form-actions-4",
             form_scene(forms::field_basics::form_actions::clientactionset::form(
                 Form::new(),
@@ -1211,6 +1215,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/text-input/21",
             form_scene(forms_fields::text_input::copyable::form(Form::new())),
+        ),
+        (
+            "forms/text-input/merge-tags",
+            form_scene(forms_fields::text_input::merge_tags::form(Form::new())),
         ),
         (
             "forms/text-input/22",

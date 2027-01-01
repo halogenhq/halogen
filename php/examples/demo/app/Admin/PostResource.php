@@ -10,6 +10,7 @@ use App\Admin\Actions\Feature;
 use App\Admin\Actions\Publish;
 use App\Admin\Actions\PublishNow;
 use App\Admin\Actions\PublishSelected;
+use App\Admin\Actions\SharePreview;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
 use App\Admin\Blocks\MeetupCard;
@@ -410,7 +411,7 @@ class PostResource extends Resource
                         IconEntry::boolean($post->published)->size(IconSize::Sm),
                         TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),
                         TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
-                        TextEntry::make($post->fee)->money('VND')->locale('vi-VN')->placeholder(__('No fee'))->visibleFor('viewFee'),
+                        TextEntry::make($post->fee)->money('VND')->placeholder(__('No fee'))->visibleFor('viewFee'),
                     ]),
                     Section::make(__('Details'))->columns(['default' => 2])->schema([
                         TextEntry::relationship($post->user->name)->label(__('Author'))->avatar()->suffixAction(ChangeAuthor::class)->columnSpanFull(),
@@ -642,6 +643,7 @@ class PostResource extends Resource
             ChangeAuthor::class,
             $this->openOriginal(),
             $this->preview(),
+            SharePreview::class,
             // As when a reader sends their comment by email and a moderator files it.
             UrlAction::make('Add comment')
                 ->label(__('Add comment'))
@@ -659,7 +661,7 @@ class PostResource extends Resource
             ->openUrlInNewTab();
     }
 
-    /** Whoever was interviewed checks their quotes with it, for a day. */
+    /** The link works for a day. */
     private function preview(): UrlAction
     {
         return UrlAction::make('Preview')->label(__('Preview'))

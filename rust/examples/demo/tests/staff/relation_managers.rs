@@ -18,7 +18,6 @@ use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, FieldPath, TestRelationManager};
 use laravel::event;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -987,7 +986,7 @@ impl halogen::ResourceHooks for ReviewerResource {
 fn with_locked_reviews() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<ReviewerResource>());
             providers.add(app::write::panel());
         })

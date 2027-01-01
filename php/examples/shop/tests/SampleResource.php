@@ -10,6 +10,7 @@ use App\Models\Product;
 use BackedEnum;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\FileEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\SparklineEntry;
 use Halogen\Form\DateTimePicker;
@@ -48,8 +49,8 @@ final class SampleResource extends Resource
         // A note between the fields has no column, so it stands in an order's form.
         $model = match (true) {
             $first === null => Order::class,
-            // Its closure takes the collection that a list's column gives it.
-            $first instanceof SparklineEntry && $column instanceof Computed => Product::class,
+            // Its closure takes the collection that a list's column gives it, or any record.
+            ($first instanceof SparklineEntry || $first instanceof FileEntry) && $column instanceof Computed => Product::class,
             $column instanceof Computed => self::modelOf($column),
             default => $column?->model(),
         };

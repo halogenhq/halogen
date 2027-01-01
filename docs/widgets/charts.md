@@ -238,7 +238,9 @@ These groups are sorted by name, and there is no limit to their number, so narro
 
 ## Opening the records behind a value [#links]
 
-A figure often raises the next question: which records are these? You may answer it with a link to the list of the records, which the user finds in **Show the data**. For a trend, use the :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] method. It gives you the days of each step, ready for a [date filter](../tables/filters.md) of the list:
+A figure often raises the next question: which records are these? You may answer it with a link to the list of the records. The user opens it with a click on the bar or the slice. On a touch screen, the first tap shows the value and the second one opens the list. Every kind of chart also has the links in **Show the data**, where the keyboard reaches them. For a line or a point, that is the only place.
+
+For a trend, use the :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] method. It gives you the days of each step, ready for a [date filter](../tables/filters.md) of the list:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/trend-links]
 
@@ -308,7 +310,8 @@ The format has these settings, and you may leave any of them out:
 
 - :rust[`currency`]:go[`Currency`]:php[`currency`] shows amounts in a currency, such as `USD`.
 - :rust[`decimal_places`]:go[`DecimalPlaces`]:php[`decimalPlaces`] sets the number of decimals.
-- :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`] divides each value first, for example by 100 if you store cents.
+- :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`] divides each value first, for example by 1000 to count in thousands.
+- :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`] reads amounts that you store in cents, or in the smallest unit of their currency. It replaces the divisor.
 - :rust[`compact`]:go[`Compact`]:php[`compact`] shortens large numbers, such as "10K".
 - :rust[`locale`]:go[`Locale`]:php[`locale`] writes the numbers by the rules of one place, such as `de-DE`.
 

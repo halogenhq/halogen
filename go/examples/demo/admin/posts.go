@@ -360,6 +360,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			action.NewRecordAction(ChangeAuthor{posts: posts}),
 			openOriginal(),
 			previewPost(),
+			action.NewRecordAction(SharePreview{}),
 			addComment(comments),
 		).
 		RecordSubNavigation(postPages()).
@@ -809,7 +810,7 @@ func (PublishNow) Authorize(ctx context.Context, user *models.User, _ *models.Po
 }
 
 // Handle sets the form's Published and its date.
-func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post, _ *models.User) (*action.Result, error) {
+func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post, _ *models.User, _ struct{}) (*action.Result, error) {
 	state.Set(&p.Published, true)
 	state.Set(&p.PublishedAt, new(date.Now(ctx).UTC()))
 
@@ -890,8 +891,7 @@ func openOriginal() *action.URLAction[models.Post] {
 		OpenURLInNewTab()
 }
 
-// The link works for a day, and the writer may send it to whoever they
-// interviewed to check their quotes.
+// The link works for a day.
 func previewPost() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Preview").
 		Label("Preview").

@@ -199,6 +199,36 @@ describe('items in a column', function () {
         patchJson("/festival/festivals/{$festival->id}", $speaks('steel'))->assertRedirect();
     });
 
+    it('labels the choices that an item which the user adds starts with', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                $topics = fn (Select $topic): Select => $topic->searchResultsUsing(fn (string $search): array => ['steel' => 'Steel', 'iron' => 'Iron'])
+                    ->optionLabelsUsing(fn (array $topics): array => array_intersect_key(['steel' => 'Steel', 'iron' => 'Iron'], array_flip($topics)));
+
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [
+                        TextInput::make($speaker->name)->required(),
+                        $topics(Select::make($speaker->topic))->defaultUsing(fn (): string => 'steel'),
+                        $topics(Select::make($speaker->email))->default('iron')->hiddenOn(Operation::Edit),
+                    ]),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [$topics(Select::make($cue->name))->default('iron')]),
+                    ]),
+                ]);
+            }
+        });
+        $festival = festival(['speakers' => [['name' => 'Ada', 'topic' => 'iron']]]);
+        [$iron, $steel] = [['label' => 'Iron', 'value' => 'iron'], ['label' => 'Steel', 'value' => 'steel']];
+
+        expect((array) json_decode((string) json_encode(data_get(propsOf(get('/festival/festivals/create'), 'ResourcesCreateProps'), 'optionLabels')), associative: true))
+            ->toEqual(['speakers.topic' => [$steel], 'speakers.email' => [$iron], 'slots.cues.name' => [$iron]])
+            ->and(edited($festival, 'optionLabels'))->toEqual(['speakers.topic' => [$iron, $steel], 'slots.cues.name' => [$iron]]);
+    });
+
     it('reads the form around an item in its options and its conditions', function () {
         app()->instance(FestivalResource::class, new class extends FestivalResource
         {

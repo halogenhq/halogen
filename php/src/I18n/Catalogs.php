@@ -11,6 +11,7 @@ use Halogen\Support\JsonFiles;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Translation\Loader;
+use Illuminate\Support\Str;
 use LogicException;
 
 /**
@@ -129,7 +130,7 @@ final class Catalogs
         foreach (array_keys($panel->languages->translations) as $locale) {
             $unknown = array_filter(array_keys($this->own($panel, $locale)), fn (string $key): bool => ! isset($known[$key]) && preg_match(self::OPEN, $key) !== 1 && ! self::isForm($key, $known));
             if ($unknown !== []) {
-                $problems[] = "The [{$panel->id}] panel's translations in [{$locale}] name messages that Halogen doesn't have: ".implode(', ', $unknown).'.';
+                $problems[] = "The [{$panel->id}] panel's translations in [{$locale}] name messages that Halogen doesn't have: ".implode(', ', $unknown).'. Correct or remove them.';
             }
         }
         if ($panel->languages->locale !== null && ! self::isLocale($panel->languages->locale)) {
@@ -137,7 +138,7 @@ final class Catalogs
         }
         $own = self::tag($panel->languages->locale ?? config()->string('app.locale'));
         if ($panel->languages->offered !== [] && ! in_array($own, $panel->languages->offered, true)) {
-            $problems[] = "The [{$panel->id}] panel's locales() leave out its own language [{$own}].";
+            $problems[] = "The [{$panel->id}] panel's locales() leave out its own language [{$own}]. Add it there too.";
         }
 
         return $problems;
@@ -155,6 +156,41 @@ final class Catalogs
 
             return "The panel's locale [{$tag}] has no messages: add them to `lang/{$file}.json` with `halogen:lang {$file}`, or with `translations('{$tag}', ...)`.";
         }, $unspoken));
+    }
+
+    /** @return list<string> Each translation of Halogen's messages that lost a placeholder of the English, whose value the user then doesn't see. */
+    public function misfilled(PanelDefinition $panel): array
+    {
+        $catalogs = $this->all($panel);
+        $english = $catalogs['en']->messages;
+        $found = [];
+        foreach ($catalogs as $catalog) {
+            foreach ($catalog->locale === 'en' ? [] : $catalog->messages as $key => $message) {
+                $text = $english[$key] ?? $english[Str::beforeLast($key, '.').'.other'] ?? null;
+                if ($text === null || $text === $message) {
+                    continue;
+                }
+                // A validation message may begin with its `:Attribute`, as Laravel's do.
+                $named = self::placeholders(str_starts_with($key, 'validation.') ? Str::lower($message) : $message);
+                // "One reply" says its count.
+                $spelled = self::isForm($key, $english) && preg_match('/\.(zero|one|two)$/D', $key) === 1 ? [':count'] : [];
+                $lost = array_diff(self::placeholders($text), $named, $spelled);
+                if ($lost !== []) {
+                    $found[] = "The [{$catalog->locale}] translation of \"{$text}\" lacks `".implode('`, `', $lost)."`: \"{$message}\".";
+                }
+            }
+        }
+        sort($found);
+
+        return array_values(array_unique($found));
+    }
+
+    /** @return list<string> */
+    private static function placeholders(string $message): array
+    {
+        preg_match_all('/:\w+/', $message, $found);
+
+        return array_values(array_unique($found[0]));
     }
 
     /** @return list<string> The languages that the panel itself names. */
@@ -184,6 +220,47 @@ final class Catalogs
     public function english(): array
     {
         return array_values(array_unique(self::decode(self::path('en'))));
+    }
+
+    /**
+     * The community's translations into a language, or into the one without its region, of the texts that the application
+     * shows, and who has reviewed them.
+     *
+     * @return array{array<string, string>, list<string>}
+     */
+    public function community(string $locale): array
+    {
+        $directory = dirname(self::path('en')).'/community';
+        $path = self::file($directory, $locale) ?? self::file($directory, self::language($locale));
+        if ($path === null) {
+            return [[], []];
+        }
+        /** @var array<string, string|array<string, string>> $community */
+        $community = app(JsonFiles::class)->read($path);
+        /** @var array<string, list<string>> $reviewers */
+        $reviewers = app(JsonFiles::class)->read("{$directory}/reviewers.json");
+        $english = self::decode(self::path('en'));
+        // A plugin's file in Vietnamese has each of its texts, so one that none has is of a plugin that isn't there.
+        $translations = array_filter(array_intersect_key($community, $this->lines('vi')), is_string(...));
+        foreach ($english as $key => $text) {
+            // The community gives a plural's forms by the English of its `other`.
+            $isOne = str_ends_with($key, '.one');
+            $translation = $community[$isOne ? $english[substr($key, 0, -3).'other'] : $text] ?? null;
+            if (is_array($translation)) {
+                $translation = $translation[$isOne ? 'one' : 'other'] ?? $translation['other'];
+            }
+            if ($translation !== null) {
+                $translations[$text] = $translation;
+            }
+        }
+
+        return [$translations, $reviewers[basename($path, '.json')] ?? []];
+    }
+
+    /** The language's file in a directory, as the directory spells it, such as `pt_BR.json` for `pt-br`. */
+    public static function file(string $directory, string $locale): ?string
+    {
+        return array_find(glob("{$directory}/*.json") ?: [], fn (string $file): bool => strcasecmp(self::tag(basename($file, '.json')), self::tag($locale)) === 0);
     }
 
     public static function tag(string $locale): string

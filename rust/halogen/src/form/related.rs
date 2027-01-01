@@ -3,6 +3,7 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
+use laravel::auth::{Ability, Access};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -10,10 +11,14 @@ use serde_json::Value;
 
 use super::Field;
 use super::fields::select::{LabelsFn, SearchFn, SearchOptions};
+use crate::form::field::another_user;
 use crate::form::{FileRules, KeptUpload};
+use crate::macro_support::hooked;
+use crate::panel::Decider;
 use crate::resource::BoxFuture;
 use crate::resource::engine::related_values::RelatedFiles;
 use crate::schema::{CheckboxListOptions, OptionGroup, SelectOption};
+use crate::{IntoAbility, PolicyAbility};
 
 /// A field's value that rows outside the record's own hold, such as a media collection's files or a
 /// type of tags, which a plugin keeps in tables of its own. A field takes it with
@@ -63,6 +68,11 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
     /// save a few seconds later would be taken for one that another save overtook.
     fn version(&self, value: &Self::Value) -> Value {
         serde_json::to_value(value).unwrap_or_default()
+    }
+
+    /// The abilities over the record that the value asks, which the panel lists among its resource's. None by default.
+    fn abilities(&self) -> Vec<&RelatedAbility<M>> {
+        Vec::new()
     }
 
     /// What the value can't work with, which the panel's boot reports with the resource and the field, such
@@ -135,6 +145,95 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
     fn import(&self, cell: &str, check: &Check<'_>) -> impl Future<Output = laravel::Result<Self::Value>> + Send {
         let _ = (cell, check);
         async { Err(laravel::Error::msg("the field takes no import")) }
+    }
+}
+
+type RecordCheckFn<M> = dyn for<'r> Fn(&'r M) -> BoxFuture<'r, bool> + Send + Sync;
+
+/// An ability over a record that a [`RelatedValue`] asks, such as who may clear a signature, which a plugin's setter
+/// takes as a field's `visible_for` takes one without a record:
+///
+/// ```ignore
+/// pub fn clearable_for<U, Mk>(mut self, ability: impl for<'r> IntoAbility<U, &'r M, Mk>) -> Self
+/// where
+///     U: PanelUser,
+/// {
+///     self.clearable_for = Some(RelatedAbility::new(ability));
+///     self
+/// }
+/// ```
+///
+/// Return it from the value's [`abilities`](RelatedValue::abilities). One that [`ability!`](crate::ability) names is
+/// then among the panel's, and its [`authorize_with`](crate::Panel::authorize_with) hooks answer it. A function passed
+/// as it is runs as written, under no name.
+pub struct RelatedAbility<M> {
+    check: Arc<RecordCheckFn<M>>,
+    named: Option<(PolicyAbility, Decider)>,
+}
+
+impl<M: Sync + 'static> RelatedAbility<M> {
+    /// The ability that `ability`, a policy's method that takes a record, decides for the panel's users, `U`s.
+    pub fn new<U, A, Mk>(ability: A) -> Self
+    where
+        U: Send + Sync + 'static,
+        A: for<'r> IntoAbility<U, &'r M, Mk>,
+    {
+        let (_, named) = <A as IntoAbility<U, &'static M, Mk>>::into_named(ability);
+        let named = named.map(|(ability, function)| {
+            (
+                PolicyAbility::of_record(ability.owner(), ability.method()),
+                Decider::Function(function),
+            )
+        });
+        let name = named.map(|(ability, _)| ability);
+        Self {
+            check: Arc::new(move |record| {
+                Box::pin(async move {
+                    let Some(held) = crate::panel_user::request_user().await else {
+                        return Ok(false);
+                    };
+                    let user = held.downcast_ref::<U>().ok_or_else(another_user::<U>)?;
+                    let (function, _) = <A as IntoAbility<U, &M, Mk>>::into_named(ability);
+                    let check: BoxFuture<'_, Access> = Box::pin(function.check(Some(user), record));
+                    Ok(hooked(name, Some(user), check).await?.allowed())
+                })
+            }),
+            named,
+        }
+    }
+
+    /// Whether the request's user has the ability over `record`, as the panel checks its own: the hooks answer first,
+    /// then the policy. Nobody has it outside a request of the panel.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the policy's method or a hook fails.
+    pub async fn allows(&self, record: &M) -> laravel::Result<bool> {
+        (self.check)(record).await
+    }
+}
+
+impl<M> RelatedAbility<M> {
+    pub(crate) fn named(&self) -> Option<(PolicyAbility, Decider)> {
+        self.named
+    }
+}
+
+impl<M> Clone for RelatedAbility<M> {
+    fn clone(&self) -> Self {
+        Self {
+            check: Arc::clone(&self.check),
+            named: self.named,
+        }
+    }
+}
+
+impl<M> fmt::Debug for RelatedAbility<M> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RelatedAbility")
+            .field("named", &self.named)
+            .finish_non_exhaustive()
     }
 }
 
@@ -260,8 +359,8 @@ impl RelatedOptions {
     }
 }
 
-/// An option of a [`RelatedValue`]: the value that the field holds and its label, with an optional description and
-/// image, shown but not to be checked when it is [`disabled`](Self::disabled).
+/// An option of a [`RelatedValue`]: the value that the field holds and its label, with an optional description, image
+/// and props, shown but not to be checked when it is [`disabled`](Self::disabled).
 #[derive(Debug, Clone)]
 pub struct RelatedOption {
     option: SelectOption,
@@ -287,6 +386,17 @@ impl RelatedOption {
     pub fn image(mut self, url: impl Into<String>) -> Self {
         self.option.image = Some(url.into());
         self
+    }
+
+    /// Gives a component of your own `props` beside the label, such as a file's dimensions, for any user who finds the
+    /// option to read.
+    ///
+    /// # Errors
+    ///
+    /// Fails for props that don't serialize to JSON.
+    pub fn props(mut self, props: impl Serialize) -> laravel::Result<Self> {
+        self.option.props = Some(serde_json::to_value(props)?);
+        Ok(self)
     }
 
     /// Shows the option but keeps the user from changing it: a save that checks it is refused unless the record
@@ -408,12 +518,35 @@ impl Save<'_> {
     }
 }
 
-/// A file that the user uploaded for a [`RelatedValue`]'s field through the panel's upload route, which the value
-/// names by the token that the route answered.
+/// A file that the user uploaded through the panel's upload route for a [`RelatedValue`]'s field, or for a custom field
+/// of an action's modal, which the field's value names by the token that the route answered.
 #[derive(Debug, Clone)]
-pub struct Upload(KeptUpload);
+pub struct Upload(pub(crate) KeptUpload);
 
 impl Upload {
+    /// Takes the file that `token` names, which the user uploaded in the modal of the running action through a custom
+    /// field with [`uploads`](crate::custom::HostField::uploads). The field's value holds the token:
+    ///
+    /// ```ignore
+    /// async fn handle(order: &mut Order, _user: &User, input: SignInput) -> laravel::Result<ActionResult> {
+    ///     let signature = Upload::take(&input.signature).await?;
+    ///     let path = format!("signatures/{}.png", order.id);
+    ///     storage::disk("local")?.write_stream(&path, signature.read().await?.stream).await?;
+    ///     Ok(ActionResult::success("Delivery signed."))
+    /// }
+    /// ```
+    ///
+    /// Store the file elsewhere: the panel deletes its upload once the run succeeds, and keeps it when the run fails,
+    /// for the user to run the action again. A [`RelatedValue`] takes its files with [`Save::upload`].
+    ///
+    /// # Errors
+    ///
+    /// When `token` names no file that waits for a field of this modal, which is that field's error, when the upload's
+    /// disk can't be read, and outside a run whose modal has such a field.
+    pub async fn take(token: &str) -> laravel::Result<Self> {
+        crate::action::uploads::take(token).await
+    }
+
     /// The file's name on the user's device.
     pub fn name(&self) -> &str {
         &self.0.name

@@ -14,8 +14,10 @@ import (
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
 
+	barcodes "github.com/halogenhq/halogen-barcodes/go"
 	maps "github.com/halogenhq/halogen-maps/go"
 	settings "github.com/halogenhq/halogen-settings/go"
+	signature "github.com/halogenhq/halogen-signature/go"
 	translatable "github.com/halogenhq/halogen-translatable/go"
 
 	"halogenhq.dev/halogen"
@@ -29,15 +31,18 @@ import (
 
 	"demo/admin/widgets"
 	"demo/models"
+	headlinenotice "demo/plugins/headline-notice"
 	"demo/policies"
 	"demo/renderers"
 	"demo/resources"
 	"demo/themes/forge"
-	"redirects"
 )
 
 // panels declares what this package's panel shows its users.
 var panels = halogen.For[models.User]()
+
+// workflowInWords is what the assistant and the staff's AI clients read of how the newsroom works.
+const workflowInWords = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it."
 
 type (
 	// Resource is a resource of the records M in this package's panel.
@@ -73,6 +78,7 @@ func Panel() *halogen.Panel[models.User] {
 	subscribers.HeaderWidgets(
 		halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
 		halogenwidgets.New(widgets.SubscribersByStatus{Subscribers: subscribers, Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
+		halogenwidgets.New(widgets.SignUps{}).On(halogenwidgets.PageIndex),
 	)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose
@@ -185,6 +191,7 @@ func Panel() *halogen.Panel[models.User] {
 		// desk; a reply stays in the bell.
 		Discussions(Discussions).
 		DiscussionMail(halogen.DiscussionReasonMention).
+		DiscussionMutes(DiscussionMutes).
 		// A draft that nobody touched for a month goes with halogen:prune.
 		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).
@@ -195,7 +202,7 @@ func Panel() *halogen.Panel[models.User] {
 		// a client from their account. An admin's agent purges the page cache
 		// from Settings, once the admin confirms it.
 		OAuth(OAuth).
-		MCP(mcp.New().Action[PurgeCache]()).
+		MCP(mcp.New().Instructions(workflowInWords).Action[PurgeCache]()).
 		// The newsroom's scripts, the weekly digest and the moderators'
 		// hourly sweep, call /admin/{publication}/api with a staff member's
 		// personal access token. A client that a member connects with OAuth
@@ -213,7 +220,7 @@ func Panel() *halogen.Panel[models.User] {
 				return NewLive(provider, script.For(user)), nil
 			}
 			return script.For(user), nil
-		}).Instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.").
+		}).Instructions(workflowInWords).
 			SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogExport(policies.ExportActivity).ActivityLogRetention(365*24*time.Hour).
@@ -233,32 +240,48 @@ func Panel() *halogen.Panel[models.User] {
 			Components("NextMeetup")).
 		Theme(renderer.Theme).
 		ThemePreset(forge.Theme()).
-		// The plugin keeps the old links of the posts, which it lists with
-		// its Check a link page in the Website cluster, beside the
-		// publication's settings, and its link to Search Console under the
+		// A post whose headline changes keeps its old address, in the Website
+		// cluster beside the publication's settings, with the addresses that
+		// readers missed. The writer of a headline reads that a better one
+		// breaks no link, and the editors open Search Console from the
 		// cluster's desk. The publication's settings, which the Settings page
 		// edits and the website reads, are in the Settings plugin's table.
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
-		// and the queued work is the Operations cluster's. The meetups'
+		// and the queued work is the Operations cluster's, with the webhooks
+		// of the syndication partners, the newsletter provider's calls and the
+		// flags that the editor-in-chief opens to the writers. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
 		// of the Events desk, and so are the photos that the community team
-		// adds to the meetups. The venues are on OpenStreetMap, where the
-		// organisers pin them. The editor-in-chief narrows what each persona
-		// may do on the Roles page, beside the staff.
+		// adds to the meetups. The community team words the email that
+		// confirms a reader's address for each title at the Audience desk. The
+		// venues are on OpenStreetMap, where the organisers pin them. The
+		// editor-in-chief narrows what each persona may do on the Roles page,
+		// beside the staff. The writers' fee statements that the admins opened
+		// or sent are on the Documents page.
 		Plugins(
-			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
+			websiteRedirects(),
+			headlinenotice.New(posts).NavigationGroup(deskAdministration),
 			websiteHealth(),
 			nightlyBackups(),
 			queuedWork(),
+			partnerWebhooks(),
+			rollouts(),
 			topicsPlugin(),
 			photosPlugin(),
+			emailsPlugin(),
 			maps.New[models.User](),
+			// The QR code on a meetup's page.
+			barcodes.New[models.User](),
+			// The venue's caretaker signs on the organiser's tablet that the room
+			// is back in good order, and the picture stays on the private disk.
+			signature.NewPlugin[models.User]().Disk("local").Owner[models.Meetup](),
 			settings.New[models.User](),
 			// The issues' preheaders go through Spatie's laravel-translatable-go,
 			// as the rest of the newsroom's code reads them.
 			translatable.New[models.User](),
 			staffRoles(),
+			statements(),
 		).
 		// The editor-in-chief's assistant and AI clients say who may do what.
 		// Every other plugin's records stay closed to AI.
@@ -278,6 +301,7 @@ func Panel() *halogen.Panel[models.User] {
 		panel.WithoutDevices()
 	} else {
 		panel.IdleTimeout(30 * time.Minute).
+			LoginLifetime(12 * time.Hour).
 			MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 				App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
 				RequiredFor(policies.RequiresMultiFactorAuthentication)).

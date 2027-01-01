@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin asks for the fee statements of the whole staff in one file, which the queue makes. The panel returns to the list, which follows the run, and an editor, who sees no fees, is refused.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST", "path": "/admin/forge/staff/actions/download-all-fee-statements",
+                "inertia": true, "from": "/admin/forge/staff",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff", "inertia": true },
+            "response": {
+                "status": 200, "component": "Halogen/Resources/Index",
+                "props": {
+                    "queuedRuns": [{ "label": "Download all fee statements", "records": 0, "isCancelled": false, "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST", "path": "/admin/forge/staff/actions/download-all-fee-statements",
+                "persona": "editor", "inertia": true, "from": "/admin/forge/staff",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

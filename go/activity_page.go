@@ -380,7 +380,7 @@ func (p *panel) activityListing(ctx context.Context, recordKey string) (*activit
 	bound, err := table.New(
 		table.NewTextColumn(&row.Label).Label(tr("column.event")).CardTitle(),
 		table.NewTextColumn(&row.Record).Label(tr("column.record")).Description(&row.RecordKind).Searchable().CardDescription(),
-		table.NewTextColumn(&row.Actor).Label(tr("column.actor")).CardMeta(),
+		table.NewTextColumn(&row.Actor).Label(tr("column.actor")).Wrap().CardMeta(),
 		table.NewTextColumn(&row.CreatedAt).Label(tr("column.time")).Since().CardMeta(),
 	).Filters(filters...).SearchPlaceholder(tr("search")).EmptyStateHeading(tr("empty")).Paginated(25, 50, 100).BindTable(probe, "")
 
@@ -644,6 +644,10 @@ func (p *panel) actorName(ctx context.Context, entry schema.ActivityEntry) strin
 		return p.trans(ctx, "activity.via_api", map[string]string{"name": name})
 	case origin.Kind == schema.ActivityOriginKindAssistant:
 		return p.trans(ctx, "activity.via_assistant", map[string]string{"name": name})
+	case origin.Kind == schema.ActivityOriginKindImpersonation && origin.Impersonator != nil:
+		return p.trans(ctx, "activity.by", map[string]string{"name": name, "impersonator": *origin.Impersonator})
+	case origin.Kind == schema.ActivityOriginKindImpersonation:
+		return p.trans(ctx, "activity.by_someone_else", map[string]string{"name": name})
 	case origin.Client == nil:
 		return name
 	default:

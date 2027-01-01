@@ -303,11 +303,29 @@ export function visibleGroups(widths: number[], room: number, menu: number): num
     return fits;
 }
 
-// That the selection is in, or that it selects, such as an image.
+// The same, and where not even the first group fits, how many of its tools do, whose widths are `tools`.
+export function fittingTools(
+    groups: number[],
+    tools: number[],
+    room: number,
+    menu: number,
+): { groups: number; tools: number } {
+    const visible = visibleGroups(groups, room, menu);
+    if (visible > 0) return { groups: visible, tools: 0 };
+    let used = menu + 6;
+    let fits = 0;
+    while (fits < tools.length && used + tools[fits] + 2 <= room) used += tools[fits++] + 2;
+    return { groups: 0, tools: fits };
+}
+
+// That the selection is in, or that it selects, such as an image, with its caption or without.
 export function floatingNode(editor: Editor, nodes: string[]): { name: string; at: number } | undefined {
     const { selection } = editor.state;
-    if (selection instanceof NodeSelection && nodes.includes(selection.node.type.name))
-        return { name: selection.node.type.name, at: selection.from };
+    if (selection instanceof NodeSelection) {
+        const { name } = selection.node.type;
+        const selected = name === 'figure' ? 'image' : name;
+        if (nodes.includes(selected)) return { name: selected, at: selection.from };
+    }
     const { $from } = selection;
     for (let depth = $from.depth; depth > 0; depth--) {
         const { name } = $from.node(depth).type;
@@ -330,23 +348,25 @@ const ROOM = 2 * GAP;
 
 // Where a floating toolbar goes: over its text, or under it where the space above, down from the window's top, is the main
 // toolbar's. A table's goes under it, where `editor-content` keeps its room, so that it covers no line of the text, or
-// beside it, and else at the window's end over its rows (`overRows`).
+// beside it, and else at the window's end over its rows (`overRows`). Each hides while what it's for is scrolled away,
+// and would otherwise follow it over the page's header, whose height the document's scroll padding holds.
 export function floatingOptions(editor: Editor, field: () => HTMLElement | null | undefined, node: string) {
     const isTable = node === 'table';
     const edges = () => {
         const box = field();
         const toolbar = box?.querySelector('[data-editor-toolbar]');
         const bar = box?.closest('form')?.querySelector('[data-sticky-action-bar]');
+        const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
         return {
             boundary: [],
             padding: {
-                top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0),
+                top: Math.max(header, toolbar?.getBoundingClientRect().bottom ?? 0),
                 bottom:
                     Math.max(0, bar ? window.innerHeight - bar.getBoundingClientRect().top : 0) + (isTable ? ROOM : 0),
             },
         };
     };
-    if (!isTable) return { placement: 'top-start' as const, offset: GAP, flip: edges };
+    if (!isTable) return { placement: 'top-start' as const, offset: GAP, flip: edges, hide: edges };
     return {
         placement: 'bottom-start' as const,
         offset: GAP,
@@ -358,6 +378,7 @@ export function floatingOptions(editor: Editor, field: () => HTMLElement | null 
             fallbackStrategy: 'initialPlacement' as const,
         }),
         shift: () => ({ ...edges(), crossAxis: true, limiter: { fn: overRows(editor) } }),
+        hide: edges,
     };
 }
 
@@ -440,7 +461,7 @@ export const ALT_TEXT_PROMPT: EditorPrompt = {
     write: setAltText,
 };
 
-// An image's toolbar shows without tools of the schema's, for its alternative text.
+// An image's toolbar shows without tools of the schema's, for its alternative text and its caption.
 export function floatingToolbars(
     toolbars: Record<string, RichEditorTool[]> | null | undefined,
 ): Record<string, RichEditorTool[]> {

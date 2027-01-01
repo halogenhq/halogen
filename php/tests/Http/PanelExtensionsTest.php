@@ -7,6 +7,7 @@ use Halogen\Http\AssetModules;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
 use Halogen\Panel;
+use Halogen\PanelInfo;
 use Halogen\Schema\RenderHook;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Models\Post;
@@ -112,13 +113,21 @@ it('tells the application of the panel once it boots', function () {
     expect(config('studio.annex'))->toBe(['annex', [StoryResource::class], true]);
 });
 
+it('tells a plugin the address and the languages of its panel', function () {
+    $info = fn (Panel $panel): PanelInfo => $panel->renderer(PlainRenderer::class)->accessFor('open-admin')->definition()->info();
+
+    expect($info(Panel::make('press')->domain('press.example')->locale('pt_BR')->contentLocale('pt_BR', 'Portuguese')))
+        ->toMatchObject(['domain' => 'press.example', 'locale' => 'pt-BR', 'locales' => ['en', 'vi', 'pt-BR'], 'contentLocales' => ['pt-BR' => 'Portuguese']])
+        ->and($info(Panel::make('press')))->toMatchObject(['domain' => null, 'locale' => 'en', 'locales' => ['en', 'vi']]);
+});
+
 it('reports a component that the panel can\'t render', function () {
     $panel = Panel::make('press')->renderer(PlainRenderer::class)->accessFor('open-admin')
         ->renderHooks([HookComponent::make(RenderHook::BodyEnd, 'Clock')->props(['at' => NAN])->visibleFor('see-clock')])->definition();
 
     expect(RenderHooks::problems($panel, new AssetModules($panel)))->toBe([
         "renderHooks(): [Clock] at [bodyEnd] is a component that no module of assetModules() lists: register it in one, and name it in the module's components().",
-        'renderHooks(): [Clock] at [bodyEnd] asks for the ability [see-clock], which no gate has.',
+        'renderHooks(): [Clock] at [bodyEnd] asks for the ability [see-clock], which no gate has. Define it with `Gate::define()`.',
         "renderHooks(): [Clock] at [bodyEnd] has props that JSON can't hold: Inf and NaN cannot be JSON encoded.",
     ]);
 });

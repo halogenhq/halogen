@@ -11,11 +11,13 @@ use serde_json::{Map, Value};
 use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
-use super::result::is_downloading;
+use super::files::makes_file;
+use super::result::Answers;
 use super::run::{
-    ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, throttle,
-    validated, validated_with_files,
+    ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, requires_file, throttle, validated,
+    validated_with_files,
 };
+use super::uploads::Taking;
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, PendingQueue, RateLimit};
 use crate::form::{FormSpec, UploadTarget};
@@ -97,7 +99,7 @@ pub struct RecordLessAction<U> {
     ability: Option<BoxAbility<U>>,
     destructive: bool,
     without_database_transactions: bool,
-    downloads: bool,
+    answers: Answers,
     run: super::queued::RunOptions,
 }
 
@@ -178,7 +180,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ability: parts.ability,
             destructive: false,
             without_database_transactions: false,
-            downloads: false,
+            answers: Answers::default(),
             run: super::queued::RunOptions::default(),
         }
     }
@@ -209,6 +211,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             schema,
             source: Cow::Borrowed(source),
             words: definition.words(),
+            answers: definition.answers(),
             visible: definition.visible,
             disabled: definition.disabled,
             authorization: definition.authorization,
@@ -220,7 +223,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ability: None,
             destructive: definition.destructive,
             without_database_transactions: definition.without_database_transactions,
-            downloads: definition.downloads,
             run: definition.run,
         }
     }
@@ -230,7 +232,19 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     pub(crate) fn is_download(&self) -> bool {
-        self.downloads
+        self.answers.downloads
+    }
+
+    pub(crate) fn reveals(&self) -> bool {
+        self.answers.reveals
+    }
+
+    pub(crate) fn is_queued(&self) -> bool {
+        self.schema.queued
+    }
+
+    fn waits_for_link(&self) -> bool {
+        self.answers.downloads && !self.schema.queued && !makes_file(self.answers.openable)
     }
 
     pub(super) fn with_runner(mut self, runner: Box<dyn Runner<U>>) -> Self {
@@ -272,6 +286,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
+    /// Whether its modal requires a file, which only the panel's pages upload.
+    pub(crate) async fn requires_file(&self, user: &U) -> laravel::Result<bool> {
+        requires_file(self.form.as_ref(), user).await
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn declared_input(&self) -> Option<Schema> {
         let runner = self.runner.as_ref()?;
@@ -296,11 +315,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     pub(super) async fn access(&self, user: &U) -> laravel::Result<ModalAccess> {
-        Ok(ModalAccess {
-            form: modal_access(self.form.as_ref(), user).await?,
-            content: None,
-            footers: Vec::new(),
-        })
+        ModalAccess::of(self.form.as_ref(), user).await
     }
 
     /// Its schema as `user` sees it, with the modal's fields that they may change.
@@ -310,7 +325,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
-        schema.schema = modal_with(self.form.as_ref(), &access.form);
+        access.apply(&mut schema, self.form.as_ref());
         schema
     }
 
@@ -406,7 +421,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// it into the action's input and runs the action. Call [`authorize`](Self::authorize) first. A
     /// queued action's run outside its job stops once the input is valid, with the
     /// [pending run](ActionResult::is_pending_queue) that the job runs with, and a download's outside
-    /// its link with the [pending download](ActionResult::is_pending_download).
+    /// its link with the [pending download](ActionResult::is_pending_download) unless the panel keeps its file.
     pub(crate) async fn run(
         &self,
         user: &U,
@@ -422,14 +437,15 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 options: self.run.clone(),
             }));
         }
-        if self.downloads && !is_downloading() {
+        if self.waits_for_link() {
             validated(self.form.as_ref(), user, input.clone()).await?;
             return Ok(ActionResult::pending_download(blank_passwords(
                 self.form.as_ref(),
                 input.values,
             )));
         }
-        let (values, files) = validated_with_files(self.form.as_ref(), user, input, uploads).await?;
+        let (values, mut files) = validated_with_files(self.form.as_ref(), user, input, uploads).await?;
+        let taking = Taking::of(self.form.as_ref(), uploads, &values);
         let run = match runner.run(user, values) {
             Ok(run) => run,
             Err(error) => {
@@ -437,7 +453,8 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 return Err(error);
             }
         };
-        let ran = run.await;
+        let ran = taking.during(&mut files, run).await;
+        let ran = ran.and_then(|result| result.declared(self.answers));
         files.settle(&ran).await;
         ran
     }
@@ -483,7 +500,7 @@ impl<U: PanelUser> RecordLessAction<U> {
         }
         crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         // The run of a download's link counts, which makes the file.
-        if self.downloads && !is_downloading() {
+        if self.waits_for_link() {
             return Ok(());
         }
         throttle(

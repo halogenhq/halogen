@@ -1,6 +1,9 @@
-import { colorClass, type FormAction, type FormStore, type RecordActionState } from '@halogenhq/core';
+import { colorClass, resetFailedParts, type FormAction, type FormStore, type RecordActionState } from '@halogenhq/core';
 import { actionLabel } from '@halogenhq/core/action-items';
+import { hasForm } from '@halogenhq/core/action-run';
 import { useId, useRef, useState } from 'react';
+import { startsAction } from '@/components/actions/action-chunks';
+import { ActionModal } from '@/components/actions/action-modal';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon } from '@/components/actions/builtin-actions';
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
@@ -12,6 +15,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { PendingLabel } from '@/components/patterns/button';
+import { InCard } from '@/components/patterns/section';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormSelector } from '@/hooks/use-form-store';
@@ -34,13 +38,19 @@ export function FormActionTrigger({
     place: Place;
 }) {
     const [confirming, setConfirming] = useState(false);
+    const [modal, setModal] = useState<{ trigger: HTMLElement; opening: number } | null>(null);
+    const [modalOpen, setModalOpen] = useState(false);
     const runningAction = useFormSelector(store, (form) => form.runningAction);
     const running = runningAction === action.name;
     const waiting = { ...state, disabled: state.disabled || (runningAction !== null && !running) };
-    const run = () => {
+    const run = (trigger: HTMLElement) => {
         if (state.authorizationNotification)
             return void toast({ status: 'danger', title: state.authorizationNotification });
-        if (action.requiresConfirmation) setConfirming(true);
+        if (hasForm(action)) {
+            resetFailedParts();
+            setModal((last) => ({ trigger, opening: (last?.opening ?? 0) + 1 }));
+            setModalOpen(true);
+        } else if (action.requiresConfirmation) setConfirming(true);
         else store.runAction(action);
     };
     const trigger =
@@ -59,7 +69,27 @@ export function FormActionTrigger({
     return (
         <>
             {trigger}
-            {action.requiresConfirmation && (
+            {modal && (
+                // React carries a click in the modal to the field around the trigger, which would take the focus.
+                <div role="presentation" className="contents" onClick={(event) => event.stopPropagation()}>
+                    <InCard value={false}>
+                        <ActionModal
+                            key={modal.opening}
+                            action={action}
+                            url=""
+                            name={action.name}
+                            resourceUrl=""
+                            slug=""
+                            options={{ form: store }}
+                            open={modalOpen}
+                            onOpenChange={setModalOpen}
+                            finalFocus={() => (modal.trigger.isConnected ? modal.trigger : null)}
+                            onClosed={() => setModal(null)}
+                        />
+                    </InCard>
+                </div>
+            )}
+            {action.requiresConfirmation && !hasForm(action) && (
                 <ConfirmationDialog
                     action={action}
                     open={confirming}
@@ -84,7 +114,7 @@ function AffixTrigger({
     action: FormAction;
     state: RecordActionState;
     running: boolean;
-    onRun: () => void;
+    onRun: (trigger: HTMLElement) => void;
 }) {
     const t = useTranslator();
     const label = actionLabel(action, t);
@@ -98,7 +128,8 @@ function AffixTrigger({
             focusableWhenDisabled
             aria-busy={running || undefined}
             className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
-            onClick={onRun}
+            {...(hasForm(action) && startsAction(action))}
+            onClick={(event) => onRun(event.currentTarget)}
         >
             <PendingLabel pending={running}>
                 <ActionIcon action={action} />

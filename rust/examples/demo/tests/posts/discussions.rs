@@ -5,7 +5,7 @@
 //! thread goes with its post.
 
 use app::admin::resources::PostResource;
-use app::models::{DatabaseNotification, DiscussionMessage, Post, Role, SavedView, User};
+use app::models::{DatabaseNotification, DiscussionMessage, DiscussionMute, Post, Role, SavedView, User};
 use halogen::discussions::SendDiscussionEmail;
 use halogen::form::{Form, TextInput};
 use halogen::macro_support::ResourceCapabilities;
@@ -21,6 +21,7 @@ use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::{mail, notification, queue, storage};
+use serde_json::json;
 
 use crate::support::{draft, forge, staff};
 
@@ -542,5 +543,120 @@ async fn a_ulid_names_its_record_to_a_discussion_in_either_case(_app: Applicatio
 
     let existing = SharedViewResource::new().reads().existing_keys(&keys).await?;
     assert_eq!(existing, [keys[0].clone(), keys[2].clone()]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reply_leaves_out_who_muted_the_thread_and_a_mention_still_tells_them(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (writer, reviewer, post) = in_review().await?;
+    let asked = app
+        .halogen()
+        .tenant(&forge)
+        .post_message::<PostResource>(post.id, MessageInput::new("Can I cut the benchmarks?"))
+        .acting_as_past_challenge(&writer)
+        .await;
+    let asked: DiscussionPosted = serde_json::from_value(asked.json())?;
+    assert_eq!(asked.message.is_muted, Some(false));
+    let thread = asked.message.id;
+    let mute = format!("/admin/forge/posts/{}/discussion/{thread}/mute", post.id);
+    let notifications = notification::fake();
+
+    // Muting twice keeps one row.
+    for _ in 0..2 {
+        app.post(&mute)
+            .acting_as_past_challenge(&writer)
+            .await
+            .assert_no_content();
+    }
+    let muted = app
+        .halogen()
+        .tenant(&forge)
+        .discussion::<PostResource>(post.id)
+        .acting_as_past_challenge(&writer)
+        .await;
+    let muted: DiscussionThread = serde_json::from_value(muted.json())?;
+    assert_eq!(muted.messages[0].is_muted, Some(true));
+
+    let reply = app
+        .halogen()
+        .tenant(&forge)
+        .post_message::<PostResource>(post.id, MessageInput::new("Keep them.").reply_to(&thread))
+        .acting_as_past_challenge(&reviewer)
+        .await;
+    let reply: DiscussionPosted = serde_json::from_value(reply.json())?;
+    assert_eq!(reply.message.is_muted, None);
+    notifications.assert_not_notified(&writer);
+    app.post(format!(
+        "/admin/forge/posts/{}/discussion/{}/mute",
+        post.id, reply.message.id
+    ))
+    .acting_as_past_challenge(&writer)
+    .await
+    .assert_not_found();
+
+    app.halogen()
+        .tenant(&forge)
+        .post_message::<PostResource>(
+            post.id,
+            MessageInput::new("@Bao, one more thing.")
+                .reply_to(&thread)
+                .mention(&writer),
+        )
+        .acting_as_past_challenge(&reviewer)
+        .await
+        .assert_status(201);
+    notifications.assert_discussion_notified(&writer);
+
+    app.delete(&mute)
+        .acting_as_past_challenge(&writer)
+        .await
+        .assert_no_content();
+    assert_eq!(DiscussionMute::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn who_turned_the_emails_off_still_finds_the_mention_in_the_bell(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (writer, reviewer, post) = in_review().await?;
+    app.put("/admin/forge/profile/discussion-mail")
+        .json(json!({ "enabled": false }))
+        .from("/admin/forge/profile")
+        .acting_as_past_challenge(&reviewer)
+        .await
+        .assert_redirect_to("/admin/forge/profile");
+    let profile = app
+        .get("/admin/forge/profile")
+        .acting_as_past_challenge(&reviewer)
+        .await;
+    assert_eq!(
+        profile.assert_inertia().page().props["discussionMail"]["enabled"],
+        json!(false)
+    );
+
+    let notifications = notification::fake();
+    let mails = mail::fake();
+    app.halogen()
+        .tenant(&forge)
+        .post_message::<PostResource>(
+            post.id,
+            MessageInput::new("@Reviewer, can I cut the intro?").mention(&reviewer),
+        )
+        .acting_as_past_challenge(&writer)
+        .await
+        .assert_status(201);
+    notifications.deliver_discussion_notification(&reviewer).await?;
+
+    mails.assert_discussion_not_mailed(&reviewer);
+    assert_eq!(
+        DatabaseNotification::query()
+            .filter(DatabaseNotification::user_id.eq(reviewer.id))
+            .count()
+            .await?,
+        1
+    );
     Ok(())
 }

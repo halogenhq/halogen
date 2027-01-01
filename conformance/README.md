@@ -40,12 +40,15 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `dashboard-layouts.json` | The widgets that a user's layout of a dashboard shows after the application changes them, and what a write stores |
 | `codes.json`, `code-cases.json` | The codes that a select of time zones, countries, currencies or languages offers, what such a select boots with, takes and refuses, and the day that each region starts its weeks on |
 | `phone-numbers.json` | What a phone input writes and refuses |
+| `merge-tags.json` | The merge tags of plain text, filled, and the first that a text input refuses |
 | `minor-amounts.json` | The amount of a value that counts the minor unit of its currency, as a message says it. Core reads and shows them too |
 | `file-types.json` | The files that a panel opens, by their first bytes |
 | `file-links.json` | When a signed link to a stored file ends |
 | `icon-search.json`, `icon-sets.json` | What an icon picker's search finds and in which order, and the rules of an icon set |
 | `package-scripts.json` | What the generators of a component and a theme write to the application's `package.json` |
 | `validation-messages.json` | The key of core's catalog that words each validation message |
+| `rich-text-lengths.json` | How many characters the content of a rich editor has. Core counts them too |
+| `rich-text-captions.json` | What a rich editor keeps of an image's caption, and the content's plain text |
 | `rule-cases.json` | What `same` and `different` say of two fields |
 
 ## Assistant

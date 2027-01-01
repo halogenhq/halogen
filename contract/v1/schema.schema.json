@@ -106,12 +106,16 @@
                     "description": "The values that each row the action runs on shows at once, by column name, until the server\nanswers: what the action writes, the same on every record, for a bulk action's selected rows\nand a record action's row alike. A record action whose state has its own `optimistic` shows\nthat instead. A refused run puts the rows back.",
                     "type": "object"
                 },
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the modal's selects start with by their defaults, which a field of\nthe modal's `fill` has no use for."
+                },
                 "outlined": {
                     "description": "Whether a button shows its color as an outline on the card, rather than filled.",
                     "type": "boolean"
                 },
                 "queued": {
-                    "description": "Whether the action runs on the queue rather than during the request: its run answers at once,\nand the shared `queuedRuns` prop reports its progress until a notification sums it up.",
+                    "description": "Whether the action runs on the queue rather than during the request: its run answers at once,\nand the shared `queuedRuns` prop reports its progress until a notification sums it up. A queued bulk action runs on up to\n100,000 records, whatever the table's `maxSelectableRecords` is.",
                     "type": "boolean"
                 },
                 "recordModal": {
@@ -135,7 +139,7 @@
                     "type": "boolean"
                 },
                 "runUrl": {
-                    "description": "The endpoint that a notification's action posts to, which runs a record action there under its\nauthorization and rate limit, instead of opening a URL.",
+                    "description": "The endpoint that a notification's action posts to, which runs a record action there under its\nauthorization and rate limit, or fetches the file that a queued run made, instead of opening a\nURL.",
                     "type": "string"
                 },
                 "schema": {
@@ -2335,7 +2339,7 @@
             "properties": {
                 "color": {
                     "$ref": "#/$defs/Color",
-                    "description": "The color of the records on the days, `primary` unless set."
+                    "description": "The color of the records on the days, `primary` unless set. A record with a `$layoutColor` has that one."
                 },
                 "defaultView": {
                     "$ref": "./query.schema.json#/$defs/CalendarView",
@@ -3712,7 +3716,7 @@
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
-                    "description": "The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`."
+                    "description": "The columns that the widgets lay out in, each spanning one unless it sets its `columnSpan`. An empty object leaves them to the renderer, which fills every row."
                 },
                 "filters": {
                     "$ref": "#/$defs/Form",
@@ -4446,6 +4450,10 @@
                         "$ref": "#/$defs/ExportFormat"
                     },
                     "type": "array"
+                },
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the options' selects start with by their defaults."
                 },
                 "options": {
                     "description": "The components of the options that the dialog asks for under the columns and the kinds of file,\nwhose values the request sends as `options`.",
@@ -5652,7 +5660,7 @@
             "additionalProperties": false
         },
         "FormAction": {
-            "description": "An action that a form shows beside a field or among its components. Without a `transform`, it runs\non the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and\nanswers with what it changed. With one, the browser runs the transform alone, without a request.",
+            "description": "An action that a form shows beside a field or among its components. Without a `transform`, it runs\non the server at `{form}/form-actions/{name}` with the form's state as the browser holds it and what\nits modal collected as `input`, and answers with what it changed. With one, the browser runs the\ntransform alone, without a request.",
             "type": "object",
             "allOf": [
                 {
@@ -6529,6 +6537,10 @@
                     "type": "integer",
                     "maximum": 9007199254740991
                 },
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the options' selects start with by their defaults."
+                },
                 "options": {
                     "description": "The components of the options that the dialog asks for under the file's columns. The request\nsends their values as `options`, a JSON object as text, since its body holds the file.",
                     "items": {
@@ -6933,14 +6945,14 @@
             ]
         },
         "MergeTag": {
-            "description": "A merge tag, which the content stores by its name and the application replaces as it renders it.",
+            "description": "A merge tag of a rich editor or a text input, which the value holds by its name and the application replaces\nwith the tag's own value.",
             "properties": {
                 "label": {
-                    "description": "What the editor shows for it, written `{{ label }}`.",
+                    "description": "What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.",
                     "type": "string"
                 },
                 "name": {
-                    "description": "The name that the content stores.",
+                    "description": "The name that the value holds.",
                     "type": "string"
                 }
             },
@@ -7403,7 +7415,7 @@
             "additionalProperties": {
                 "$ref": "#/$defs/OptionLabel"
             },
-            "description": "The labels of the records that a record's relationship fields have chosen, by field, or for a\nselect in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages\npreload.",
+            "description": "The labels of the records that a record's relationship fields have chosen, by field, or for a\nselect in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages\npreload. Those at such a path also name what an item that the user adds to the list starts with.",
             "type": "object"
         },
         "OptionModals": {
@@ -8734,7 +8746,7 @@
             "additionalProperties": false
         },
         "RichEditor": {
-            "description": "A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the\ncolumn takes it and the editor is empty. An image the user attaches uploads as a file upload's\ndoes, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON\nimage node) until the save stores the file under a path.\n\nA custom block is a `<div data-type=\"customBlock\" data-id=\"{id}\" data-config=\"{json}\">` (a\n`customBlock` node with `id` and `config`), whose form and preview the server gives under the\nfield's URL; a mention is TipTap's `<span data-type=\"mention\" data-id data-label>`; and a merge\ntag is a `<span data-type=\"mergeTag\" data-id=\"{name}\">` (a `mergeTag` node with `id`).",
+            "description": "A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the\ncolumn takes it and the editor is empty. An image the user attaches uploads as a file upload's\ndoes, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON\nimage node) until the save stores the file under a path.\n\nAn image with a caption is a `<figure><img><figcaption>` (a `figure` node that holds an `image`\nand a `figcaption` node of inline content). Neither element has an attribute, and an image without\na caption is stored alone. The caption is text of the content: the length limits count it, a search\nof the column finds it, and it has a line of its own in the content's plain text. The image's `alt`\nis none of that. The server cleans each element by itself, as\n`conformance/vectors/rich-text-captions.json` has it, and a figure goes with its image.\n\nA custom block is a `<div data-type=\"customBlock\" data-id=\"{id}\" data-config=\"{json}\">` (a\n`customBlock` node with `id` and `config`), whose form and preview the server gives under the\nfield's URL; a mention is TipTap's `<span data-type=\"mention\" data-id data-label>`; and a merge\ntag is a `<span data-type=\"mergeTag\" data-id=\"{name}\">` (a `mergeTag` node with `id`).",
             "type": "object",
             "allOf": [
                 {
@@ -8798,6 +8810,12 @@
                             "description": "The editor's greatest height, a CSS length, past which its content scrolls.",
                             "type": "string"
                         },
+                        "maxLength": {
+                            "description": "The most characters that the content's text may have. A caption counts. The markup,\nthe images and the line ends don't, as `conformance/vectors/rich-text-lengths.json` has it.",
+                            "minimum": 0,
+                            "type": "integer",
+                            "maximum": 9007199254740991
+                        },
                         "mentions": {
                             "description": "Whether the user mentions records by typing `@`, which the server searches at\n`{resource}/fields/{name}/mentions?search=..`.",
                             "type": "boolean"
@@ -8812,6 +8830,12 @@
                         "minHeight": {
                             "description": "The editor's least height, a CSS length, `10rem` unless set.",
                             "type": "string"
+                        },
+                        "minLength": {
+                            "description": "The fewest characters that the content's text may have.",
+                            "minimum": 0,
+                            "type": "integer",
+                            "maximum": 9007199254740991
                         },
                         "nullable": {
                             "description": "Whether the column takes `null`, which the renderer sends for an empty editor.",
@@ -9591,6 +9615,10 @@
                     "description": "The value of the option that this one sits under: in a tree, its parent's, or none at the tree's root,\nand among the option labels of a list's items, the type of a polymorphic relation's record, since\nrecords of two types may share a key.",
                     "type": "string"
                 },
+                "props": {
+                    "description": "What the option carries for a component of the host's own, such as a file's dimensions. No renderer draws it.",
+                    "tsType": "unknown"
+                },
                 "value": {
                     "description": "The value that the field submits.",
                     "type": "string"
@@ -10314,7 +10342,7 @@
                     "description": "The content locales of a table with translatable columns, which a switcher above it offers.\nThe query's `locale` names the one that the columns show."
                 },
                 "maxSelectableRecords": {
-                    "description": "The most records that a bulk action runs on. The list offers to select every matching\nrecord only when they are no more.",
+                    "description": "The most records that a bulk action runs on during the request. The list offers to select every\nmatching record only when one of its bulk actions runs on that many.",
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
@@ -11056,6 +11084,13 @@
                         "maxValue": {
                             "description": "The largest number a number input takes.",
                             "type": "number"
+                        },
+                        "mergeTags": {
+                            "description": "The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the text\n`{{ name }}`, which the application fills, and a value with a tag that isn't listed is invalid.",
+                            "items": {
+                                "$ref": "#/$defs/MergeTag"
+                            },
+                            "type": "array"
                         },
                         "minLength": {
                             "description": "The fewest characters the value may have.",

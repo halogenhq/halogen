@@ -567,6 +567,12 @@
                     "description": "The user attribute that the login form asks for, such as `email`.",
                     "type": "string"
                 },
+                "loginSecondsLeft": {
+                    "description": "The seconds until the panel ends the member's login, whatever they do. The renderer warns them a minute\nbefore. Absent on a panel without such a limit.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                },
                 "loginUrl": {
                     "description": "Where a guest logs in, which the error page links to. Only a guest receives it.",
                     "type": "string"
@@ -1167,7 +1173,7 @@
                     "description": "How it collapses, to its icons unless set."
                 },
                 "isCollapsed": {
-                    "description": "Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.",
+                    "description": "Whether the user keeps it collapsed or open, as the `sidebar_state` cookie holds it across their visits. Without it the user has chosen neither: a sidebar that collapses to its icons starts as them below `xl`, and any other starts open.",
                     "type": "boolean"
                 },
                 "width": {

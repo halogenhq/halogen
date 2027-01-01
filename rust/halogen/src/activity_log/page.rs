@@ -197,18 +197,10 @@ pub(crate) async fn table<U: PanelUser>(
     {
         events.push((REORDER.to_owned(), panel.trans("activity.event.reorder", &[])));
     }
-    let mut actions = Vec::new();
-    for resource in &resources {
-        let schema = resource.schema().declared();
-        let items = [
-            &schema.table.record_actions,
-            &schema.table.toolbar_actions,
-            &schema.table.header_actions,
-        ];
-        let items = items.into_iter().flatten().flat_map(schema::ActionItem::actions);
-        actions.extend(items.map(|action| RunLabel::of(action.clone())));
-        actions.extend(timeline::form_action_labels(resource.schema().form_actions()));
-    }
+    let mut actions: Vec<(String, RunLabel)> = resources
+        .iter()
+        .flat_map(|resource| timeline::action_labels(&***resource))
+        .collect();
     actions.extend(pages.iter().flat_map(|page| page.action_labels()));
     actions.extend(panel.own_action_labels());
     for (name, label) in actions {
@@ -230,6 +222,7 @@ pub(crate) async fn table<U: PanelUser>(
                 .card_description(),
             TextColumn::new(ActivityRow::actor)
                 .label(trans("activity.column.actor"))
+                .wrap()
                 .card_meta(),
             TextColumn::new(ActivityRow::created_at)
                 .label(trans("activity.column.time"))
@@ -730,6 +723,7 @@ mod tests {
             id: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
             actor: None,
             origin: crate::events::Origin::Panel,
+            impersonator: None,
             resource: Some("posts".into()),
             record_key: Some("7".into()),
             record_title: None,

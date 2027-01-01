@@ -4,7 +4,7 @@ This names React's files. Vue and Svelte have them at the same path, as [the ren
 
 The server saves the session for a write, a whole page and a visit that the user starts on the page, such as a filter's. The page's own reads go out side by side, take no toast and don't extend the session: polls, deferred props, live updates, JSON, uploads, channel authorizations.
 
-`visitOptions` decides it for every visit, as Inertia's global visit options. A synchronous visit with `only`, `except` or `reset` is the user's and carries `X-Halogen-Save-Session`. So a reload that runs by itself is async, as `router.reload` is, and a visit that the user picks is not. A whole page goes without the header, since Inertia matches a click with its prefetch by their headers.
+`visitOptions` decides it for every visit, as Inertia's global visit options. A synchronous visit with `only`, `except` or `reset` is the user's and carries `X-Halogen-Save-Session`. So a reload that runs by itself is async, as `router.reload` is, and a visit that the user picks is not. A whole page goes without the header, since Inertia matches a click with its prefetch by their headers. Every visit carries `X-Halogen-Tab`, the tab's name, by which the server gives a write's answer to the tab that asked.
 
 Three things still need an order, which `writes.ts` keeps for the router's visits:
 
@@ -15,7 +15,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | Function | Use |
 |---|---|
 | `trackVisits` | Once, before the app: counts the visits |
-| `visitOptions` | In `createInertiaApp`'s `defaults`: sends `X-Halogen-Save-Session` with the visits that save the session |
+| `visitOptions` | In `createInertiaApp`'s `defaults`: sends `X-Halogen-Save-Session` with the visits that save the session, and `X-Halogen-Tab` with each |
 | `isWriting`, `isVisiting`, `subscribeToVisits` | What is in flight |
 | `afterVisits` | Before a write. It gives one turn at a time. |
 | `afterWrites` | Before a reload of the page's props |
@@ -31,7 +31,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 `usePolling` is the one way to poll, in every renderer: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
 
 - **Back and Forward** draw the page that the history kept, with no request. Once the tab has written, `writes.ts` then reloads what the page shows: the props that it has loaded, but the schemas, the values of lazy columns and a list or a timeline that scrolled past its first page. An edit page's record reloads through `createLiveRecord`, which merges it into the form and its draft. A visit of the user cancels the reload, and a redirect takes the page's place in the history.
-- **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
+- **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed. A proxy's answer, such as a 502 as the server restarts, fails its request like a lost connection (`gateway.ts`).
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`postRun` in core's `action-run.ts`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
 - **Precognition** has its own client, which `form-session.ts` drives.
 - **The assistant's requests** are the panel's own, with its session and CSRF token, and none is an Inertia visit but a screen's page. A running answer holds no write's turn.

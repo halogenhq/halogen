@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Repeater } from './contract.gen';
-import { columnSize, listAbilities, blockType, itemsOf } from './list-fields';
+import { columnSize, foldsTogether, listAbilities, blockType, itemsOf } from './list-fields';
 
 describe('columnSize', () => {
     const action = { name: 'copy', label: 'Copy', requiresConfirmation: false };
@@ -30,4 +30,14 @@ it("reads a list field's items, and what each block is", () => {
     expect(itemsOf({ values }, 'sections')).toBe(values.sections);
     expect([itemsOf({ values }, 'title'), itemsOf({ values }, 'missing')]).toEqual([[], []]);
     expect(values.sections.map(blockType)).toEqual(['quote', '']);
+});
+
+describe('foldsTogether', () => {
+    it('takes two items or more that each fold', () => {
+        expect(foldsTogether({ collapsible: true }, 2)).toBe(true);
+        expect(foldsTogether({ collapsible: true }, 1)).toBe(false);
+        expect(foldsTogether({}, 2)).toBe(false);
+        expect(foldsTogether({ collapsible: true, simple: true }, 2)).toBe(false);
+        expect(foldsTogether({ collapsible: true, table: [{}] }, 2)).toBe(false);
+    });
 });

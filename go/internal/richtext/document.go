@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // As Filament's limit; deeper nodes are dropped.
@@ -16,7 +17,7 @@ const maxGridColumns = 12
 // The nodes that the editor writes without attributes.
 var blocks = []string{
 	"doc", "blockquote", "bulletList", "listItem", "codeBlock", "horizontalRule", "lead", "details",
-	"detailsSummary", "detailsContent", "tableRow", "gridColumn",
+	"detailsSummary", "detailsContent", "tableRow", "gridColumn", "figure", "figcaption",
 }
 
 // The marks that the editor writes without attributes.
@@ -158,14 +159,12 @@ func sanitizeNode(node map[string]any, depth int, rules *Rules) map[string]any {
 		}
 		attrs["id"] = id
 	default:
-		if slices.Contains(blocks, kind) {
-			break
-		}
 		allowed, ok := rules.extensionAttributes(kind, func(e Extension) map[string][]string { return e.Nodes })
-		if !ok {
+		if ok {
+			attrs = scalarAttributes(given, allowed)
+		} else if !slices.Contains(blocks, kind) {
 			return nil
 		}
-		attrs = scalarAttributes(given, allowed)
 	}
 	if len(attrs) > 0 {
 		clean["attrs"] = attrs
@@ -256,4 +255,35 @@ func IsBlankDocument(node map[string]any) bool {
 	}
 
 	return true
+}
+
+// DocumentLength is the number of characters in the text of node, a
+// document or one of its nodes that [SanitizeDocument] returned, as
+// conformance/vectors/rich-text-lengths.json counts it: a mention and a
+// merge tag count as the editor shows them, "@Ann" and "{{ first_name }}".
+func DocumentLength(node map[string]any) int {
+	attrs, _ := node["attrs"].(map[string]any)
+	switch node["type"] {
+	case "text":
+		text, _ := node["text"].(string)
+		return utf8.RuneCountInString(text)
+	case "mention":
+		name, ok := attrs["label"].(string)
+		if !ok {
+			name, _ = attrs["id"].(string)
+		}
+		return utf8.RuneCountInString("@" + name)
+	case "mergeTag":
+		id, _ := attrs["id"].(string)
+		return utf8.RuneCountInString("{{ " + id + " }}")
+	}
+	length := 0
+	content, _ := node["content"].([]any)
+	for _, child := range content {
+		if child, ok := child.(map[string]any); ok {
+			length += DocumentLength(child)
+		}
+	}
+
+	return length
 }

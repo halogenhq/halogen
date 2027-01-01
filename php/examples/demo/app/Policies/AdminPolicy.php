@@ -93,6 +93,39 @@ final class AdminPolicy
         return $user->role->canEdit();
     }
 
+    /** The editors deal with the syndication partners, and read which readers' mail came back. */
+    public function keepsTheWebhooks(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
+    /** The editors see who has what. The editor-in-chief changes it. */
+    public function viewFeatureFlags(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
+    public function manageFeatureFlags(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    /** The community team, who keep the subscribers, word the emails they get. */
+    public function wordsEmails(User $user): bool
+    {
+        return $user->role->canModerate();
+    }
+
+    public function viewRedirects(User $user): bool
+    {
+        return $user->role->canEdit() || $user->role === Role::Viewer;
+    }
+
+    public function manageRedirects(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     public function clearDrafts(User $user): Response
     {
         return $user->role->isWriter() ? Response::allow() : Response::deny(__('Only writers keep drafts here'));

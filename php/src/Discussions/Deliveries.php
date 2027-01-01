@@ -8,6 +8,7 @@ use Halogen\Http\Catalog;
 use Halogen\Notification;
 use Halogen\NotificationAction;
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Schema\Icon;
 use Halogen\Transfers\Origin;
@@ -49,8 +50,23 @@ final readonly class Deliveries
     public function mail(Delivery $delivery): void
     {
         $this->reach($delivery, function (Model&Authenticatable $user, string $title, DiscussionContext $context) use ($delivery): void {
-            Mail::to($user)->send(new DiscussionEmail($title, $delivery->excerpt, url($context->link)));
+            if (! $this->container->make(Mutes::class)->isMuted($user)) {
+                Mail::to($user)->send(new DiscussionEmail($title, $delivery->excerpt, url($context->link), $this->profileUrl()));
+            }
         });
+    }
+
+    /** Where the user turns the emails off. */
+    private function profileUrl(): ?string
+    {
+        $panel = $this->container->make(PanelDefinition::class);
+        $profile = $panel->accounts->profile;
+        if ($profile === null || ! $panel->collaboration->switchesMail()) {
+            return null;
+        }
+        $resources = $this->container->make(PanelResources::class);
+
+        return url($resources->url($resources->get($profile), 'index'));
     }
 
     /** @param callable(Model&Authenticatable, string, DiscussionContext): void $deliver Runs as the user, in their language. */

@@ -15,6 +15,7 @@ import {
     setLink,
     toolStates,
     toolsOf,
+    fittingTools,
     visibleGroups,
 } from './rich-editor-tools';
 
@@ -29,6 +30,7 @@ function open(content: string): Editor {
         extensions: editorExtensions(
             {
                 placeholder: '',
+                captionPlaceholder: 'Write a caption',
                 linkProtocols: [],
                 colors,
                 resizableImages: false,
@@ -109,7 +111,16 @@ describe('floatingOptions', () => {
         expect(table.placement).toBe('bottom-start');
         expect(table.flip()).toMatchObject({ fallbackPlacements: ['right-start'], padding });
         expect(table.shift?.()).toMatchObject({ crossAxis: true, padding });
-        expect(floatingOptions(editor, box, 'paragraph').placement).toBe('top-start');
+        expect(table.hide()).toMatchObject({ padding });
+        const text = floatingOptions(editor, box, 'paragraph');
+        expect(text.placement).toBe('top-start');
+        expect(text.hide()).toMatchObject({ padding: { top: 100, bottom: 90 } });
+
+        // A main toolbar that doesn't stick scrolls away, and the page's header stays.
+        place('[data-editor-toolbar]', new DOMRect(0, -200, 300, 40));
+        document.documentElement.style.scrollPaddingTop = '64px';
+        expect(text.hide()).toMatchObject({ padding: { top: 64, bottom: 90 } });
+        document.documentElement.style.scrollPaddingTop = '';
     });
 
     it("keeps a tall table's toolbar on its rows, clear of the one that holds the cursor", () => {
@@ -161,6 +172,14 @@ describe('what a menu inserts', () => {
         expect(editor.getHTML()).toBe(
             '<p><span data-type="mergeTag" data-id="first_name">{{ First name }}</span> </p>',
         );
+    });
+});
+
+describe('fittingTools', () => {
+    it('keeps the first tools of a group that has no room', () => {
+        expect(fittingTools([180, 80], [28, 28, 28, 28, 28, 28], 200, 28)).toEqual({ groups: 0, tools: 5 });
+        expect(fittingTools([180, 80], [28, 28, 28, 28, 28, 28], 270, 28)).toEqual({ groups: 2, tools: 0 });
+        expect(fittingTools([180, 80], [28, 28, 28, 28, 28, 28], 220, 28)).toEqual({ groups: 1, tools: 0 });
     });
 });
 

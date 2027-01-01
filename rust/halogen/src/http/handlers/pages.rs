@@ -9,7 +9,7 @@ use laravel::session::Session;
 use serde_json::{Map, Value};
 
 use super::resources::respond;
-use super::{form_action_runs, verification};
+use super::{discussion_mail, form_action_runs, verification};
 use crate::PanelId;
 use crate::accounts::{confirmation, devices};
 use crate::events::PageSaved;
@@ -141,6 +141,11 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         && let Some(state) = devices::state(&panel, &user, &request).await?
     {
         props.insert("devices", state);
+    }
+    if panel.is_profile(TypeId::of::<P>())
+        && let Some(state) = discussion_mail::state(&panel, &user, page.slug()).await?
+    {
+        props.insert("discussionMail", state);
     }
     if let Some(deletion) = &panel.auth.account_deletion
         && panel.is_profile(TypeId::of::<P>())

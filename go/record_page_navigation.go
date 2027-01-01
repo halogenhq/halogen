@@ -112,7 +112,7 @@ func (r *resource) subNavigationProblems() []error {
 			}
 			key = relationSlug(item.relation.name())
 			if names.IsRecordSegment(key) {
-				problems = append(problems, "its relation page uses a reserved slug: "+key)
+				problems = append(problems, fmt.Sprintf("its relation page %s takes one of the record's own routes: show it with RelationManagers instead", key))
 			}
 		case item.page != nil:
 			if err := item.page.bootFor(); err != nil {
@@ -125,7 +125,7 @@ func (r *resource) subNavigationProblems() []error {
 			}
 		}
 		if slices.Contains(seen, key) {
-			problems = append(problems, fmt.Sprintf("its sub-navigation lists %s twice", key))
+			problems = append(problems, fmt.Sprintf("its sub-navigation lists %s twice: keep one", key))
 		}
 		seen = append(seen, key)
 	}

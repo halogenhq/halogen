@@ -1,0 +1,99 @@
+/*
+ * The source of `dist/barcodes.css`, which `npm run build` compiles: Halogen's utilities that the elements name, which
+ * read the panel's tokens, and the sheets of labels, which are paper in every theme.
+ */
+@import '@halogenhq/core/plugin.css';
+@source '../src/*.js';
+
+/* Dims the page around the window of a scan, as the panel's dialogs do. */
+@utility window-scrim {
+    --window-scrim: rgb(0 0 0 / 0.3);
+    background-color: var(--window-scrim);
+}
+
+@utility window-scrim-dark {
+    --window-scrim: rgb(0 0 0 / 0.6);
+    background-color: var(--window-scrim);
+}
+
+barcodes-image {
+    display: block;
+    overflow-wrap: anywhere;
+
+    & svg {
+        max-width: 100%;
+        height: auto;
+        forced-color-adjust: none;
+    }
+}
+
+.halogen-barcodes-sheets {
+    width: max-content;
+
+    @media screen {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--spacing) * 6);
+    }
+}
+
+/* `sheetStyles` has the measures. */
+.halogen-barcodes-sheet {
+    --label-paper: #fff;
+    --label-ink: #000;
+    box-sizing: border-box;
+    display: grid;
+    align-content: start;
+    overflow: hidden;
+    background: var(--label-paper);
+    color: var(--label-ink);
+    forced-color-adjust: none;
+    print-color-adjust: exact;
+
+    @media screen {
+        flex: none;
+        box-shadow: 0 0 0 1px var(--border);
+    }
+
+    @media print {
+        break-after: page;
+        break-inside: avoid;
+
+        &:last-child {
+            break-after: auto;
+        }
+    }
+}
+
+.halogen-barcodes-label {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1mm;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 1.5mm;
+    line-height: 1.2;
+    text-align: center;
+
+    @media screen {
+        outline: 1px dashed var(--border);
+        outline-offset: -1px;
+    }
+
+    & > span {
+        display: -webkit-box;
+        flex: none;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    & > svg {
+        flex: 1;
+        width: 100%;
+        min-height: 0;
+    }
+}

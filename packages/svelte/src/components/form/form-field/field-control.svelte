@@ -6,6 +6,7 @@
     import TextInputField from '@/components/fields/text-input.svelte';
     import TextareaField from '@/components/fields/textarea.svelte';
     import { ToggleField } from '@/components/fields/toggle';
+    import ToggleButtonsField from '@/components/fields/toggle-buttons.svelte';
     import { chunks } from '@/components/form/form-chunks';
     import { lazyPart } from '@/lib/lazy';
     import type { BuiltinControl } from './context';
@@ -26,7 +27,7 @@
         TimePicker: lazyPart(chunks.TimePicker, 'TimePickerField'),
         CheckboxList: CheckboxListField,
         Radio: RadioField,
-        ToggleButtons: lazyPart(chunks.ToggleButtons, 'ToggleButtonsField'),
+        ToggleButtons: ToggleButtonsField,
         TagsInput: lazyPart(chunks.TagsInput, 'TagsInputField'),
         KeyValue: lazyPart(chunks.KeyValue, 'KeyValueField'),
         ColorPicker: lazyPart(chunks.ColorPicker, 'ColorPickerField'),

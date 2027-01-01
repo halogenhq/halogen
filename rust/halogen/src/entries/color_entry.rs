@@ -31,6 +31,7 @@ impl<M, V> std::fmt::Debug for ColorEntry<M, V> {
 
 impl<M, V: Colors> ColorEntry<M, V> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
             spec: ColorEntrySpec {

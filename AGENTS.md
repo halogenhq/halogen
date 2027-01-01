@@ -30,8 +30,9 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 |---|---|
 | `contract` | `v1/`, one JSON Schema 2020-12 file per area, and `README.md`, its rules: versions, the query string, wire names, and the steps of a change |
 | `conformance` | The cases that every backend and renderer passes: the corpus, the vectors, the HTTP cases, the assistant's, the previews and the browser suite. Its [README](conformance/README.md) says what each folder and file holds |
-| `examples/forge` | What every Forge shares: the [coverage map](examples/forge/coverage-map.md), the components and theme for each renderer (`frontend`), the props' schemas, the words, the media of the seed and the Redirects plugin's frontend |
+| `examples/forge` | What every Forge shares: the [coverage map](examples/forge/coverage-map.md), the components and theme for each renderer (`frontend`), the props' schemas, the words, the media of the seed and the Headline notice plugin's frontend |
 | `examples/shop` | What every Shop shares: the logos and the props' schemas |
+| `lang` | The community's languages, a file each in the form of a Laravel `lang` file, with the official plugins' texts, and `reviewers.json`, who has reviewed which. `halogen:lang` fills an application's file from them, and nothing embeds them |
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the catalogs |
 | `packages/react`, `packages/vue`, `packages/svelte` | The renderers, laid out alike: pages, layouts, components, hooks, the generators' stubs in `stubs/` and the docs' frontend samples in `samples/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes |
@@ -89,7 +90,7 @@ The only required check is `ci`, whose jobs follow the paths that a pull request
 
 ## The official plugins
 
-Backup, Feature flags, Health, Maps, Media library, Operations, Permissions, Settings, Tags and Translatable live in `plugins/<name>`, and a change to Halogen goes in with the change that a plugin needs (D99).
+Backup, Barcodes, Documents, Email texts, Feature flags, Health, Maps, Media library, Operations, Permissions, Redirects, Settings, Signature, Tags, Translatable and Webhooks live in `plugins/<name>`, and a change to Halogen goes in with the change that a plugin needs (D99).
 
 | Path in `plugins/` | Contents |
 |---|---|
@@ -149,6 +150,7 @@ Backup, Feature flags, Health, Maps, Media library, Operations, Permissions, Set
 
 - Use the contract's Inertia name for a page (`Halogen/Resources/Index`). Give pages and layouts PascalCase filenames and default exports. Use kebab-case filenames and named exports everywhere else.
 - Give every string the renderer displays a key in core's `lang/en.json` and `lang/vi.json` (D17, D82).
+- When you change or remove an English text, delete it from the files in `lang`, whose key it is. Core's tests name what is left behind.
 
 ### Docs and skills
 

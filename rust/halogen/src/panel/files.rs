@@ -1,11 +1,17 @@
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
 use laravel::time::ExactDuration;
 
+use super::notifications::declared_actions;
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
 use crate::import::Importer;
 use crate::panel_id::PanelId;
+use crate::resource::BoxFuture;
+use crate::schema::Action;
 
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
 
@@ -15,6 +21,13 @@ pub(crate) struct Files {
     pub(crate) disk: Option<String>,
     pub(crate) exports_retention: i64,
     pub(crate) allows_public_disk: bool,
+    pub(crate) prune: Vec<PrunePart>,
+}
+
+#[derive(Clone)]
+pub(crate) struct PrunePart {
+    pub(crate) name: Cow<'static, str>,
+    pub(crate) run: Arc<dyn Fn() -> BoxFuture<'static, u64> + Send + Sync>,
 }
 
 impl Default for Files {
@@ -24,7 +37,16 @@ impl Default for Files {
             disk: None,
             exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_disk: false,
+            prune: Vec::new(),
         }
+    }
+}
+
+impl<U> AnyPanel<U> {
+    // Why a link to a file that the panel kept for a while finds none.
+    pub(crate) fn expired_message(&self) -> String {
+        let days = (self.files.exports_retention + 86_399) / 86_400;
+        self.trans("exports.expired", &[("days", &days)])
     }
 }
 
@@ -39,13 +61,16 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// Keeps the panel's own files on the disk named `disk`, as `config/filesystems` configures it,
-    /// rather than on the default disk: the uploads that wait for a save, and the files of the exports
-    /// and imports whose `file_disk` names no other. The panel serves them only through its own
-    /// authorized downloads, so the disk must be private: the panel fails to boot when it isn't
-    /// configured, or when anyone may download its files, as from the `public` disk, a local disk
+    /// rather than on the default disk: the uploads that wait for a save, the files of the exports and
+    /// imports whose `file_disk` names no other, and those that actions make. The panel authorizes each
+    /// download. An action's file then opens with the disk's temporary URL, for about half an hour, and
+    /// the others through the panel alone, so the disk must be private: the panel fails to boot when it
+    /// isn't configured, or when anyone may download its files, as from the `public` disk, a local disk
     /// marked `public()` or a public Laravel Cloud bucket, unless
     /// [`allow_public_files_disk`](Self::allow_public_files_disk). An S3 bucket's policy, which the
-    /// panel can't read, decides whether its files are public.
+    /// panel can't read, decides whether its files are public. A panel that
+    /// [keeps the files of actions](crate::ActionDefinition::downloads) also fails to boot on a local
+    /// disk without a `mount`, which has no temporary URLs.
     ///
     /// `halogen:prune`, which the application schedules, deletes the stale files.
     pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
@@ -74,6 +99,27 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Adds a part to `halogen:prune`: `prune` deletes what is old and returns how many it deleted, and
+    /// `name` says what they are. A part that fails is reported and leaves the others to run. A plugin
+    /// prunes its own tables with it:
+    ///
+    /// ```ignore
+    /// panel.on_prune("webhook deliveries", || async {
+    ///     Delivery::query().filter(Delivery::created_at.lt(laravel::now() - 30.days())).delete().await
+    /// })
+    /// ```
+    pub fn on_prune<F, Fut>(mut self, name: impl Into<Cow<'static, str>>, prune: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<u64>> + Send + 'static,
+    {
+        self.files.prune.push(PrunePart {
+            name: name.into(),
+            run: Arc::new(move || Box::pin(prune())),
+        });
+        self
+    }
+
     /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
     /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
     /// the records they may list and the rows their imports failed on. Only for a disk whose public
@@ -86,11 +132,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-pub(crate) fn problems<U>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
+pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     config.map_or_else(Vec::new, |config| disk_problems(panel, &config.filesystems))
 }
 
-fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<String> {
+fn disk_problems<U: 'static>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<String> {
     let mut disks = vec![(
         "the panel's files disk".to_owned(),
         panel.files.disk.as_deref().unwrap_or(&filesystems.default),
@@ -114,6 +160,16 @@ fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<Strin
         }
     }
     let mut problems = Vec::new();
+    let files_disk = disks[0].1;
+    if panel.has_ui
+        && !signs_links(filesystems, files_disk, 0)
+        && let Some(action) = kept_file_action(panel)
+    {
+        problems.push(format!(
+            "the panel's files disk is `{files_disk}`, a local disk that the application doesn't serve, so no link \
+             opens the file of the `{action}` action: give the disk a `mount`, or name another with `Panel::files_disk`"
+        ));
+    }
     for (owner, name) in disks {
         if !filesystems.disks.contains_key(name) {
             problems.push(format!(
@@ -123,12 +179,56 @@ fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<Strin
         } else if !panel.files.allows_public_disk && is_public_disk(filesystems, name, 0) {
             problems.push(format!(
                 "{owner} is `{name}`, a public disk, from which anyone with a file's URL would download the users' \
-                 uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with \
+                 uploads, exports, failed import rows and actions' files: name a private disk, such as `local`, or allow it with \
                  `Panel::allow_public_files_disk`"
             ));
         }
     }
+    for name in panel.http.content_security_policy.disks() {
+        if !filesystems.disks.contains_key(name) {
+            problems.push(format!(
+                "the panel's `content_security_policy_disk` is `{name}`, which the `filesystems` configuration \
+                 doesn't have: add the disk, or name another"
+            ));
+        }
+    }
     problems
+}
+
+// The name of an action whose file the panel keeps.
+fn kept_file_action<U: 'static>(panel: &AnyPanel<U>) -> Option<String> {
+    fn kept(actions: Vec<Action>, in_manager: bool) -> Option<String> {
+        actions.into_iter().find_map(|action| {
+            let is_kept = action.downloads && (action.queued || action.openable || in_manager);
+            if is_kept {
+                return Some(action.name);
+            }
+            kept(action.extra_footer_actions, in_manager)
+        })
+    }
+
+    let of_pages = panel.pages.iter().find_map(|page| kept(page.declared_actions(), false));
+    of_pages.or_else(|| {
+        panel.resources.iter().find_map(|resource| {
+            kept(declared_actions(&**resource), false).or_else(|| {
+                let managers = resource.schema().relation_managers();
+                managers
+                    .iter()
+                    .find_map(|registered| kept(registered.manager().declared_actions(), true))
+            })
+        })
+    })
+}
+
+// A local disk without a mount has no temporary URLs. A read-through disk writes to its primary.
+fn signs_links(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
+    match filesystems.disks.get(name) {
+        Some(DiskConfig::Local(disk)) => disk.mount.is_some(),
+        Some(DiskConfig::ReadThrough(disk)) => {
+            depth > filesystems.disks.len() || signs_links(filesystems, &disk.primary, depth + 1)
+        }
+        _ => true,
+    }
 }
 
 // An S3 bucket's policy or a driver of the application's own, which the panel can't read, decides for its files.
@@ -150,9 +250,16 @@ fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use laravel::auth::Access;
+
     use super::*;
-    use crate::Panel;
+    use crate::action::{ActionName, PageAction, PageActions};
+    use crate::dashboard::Dashboard;
+    use crate::i18n::Label;
+    use crate::page::PanelPage;
     use crate::panel::tests::User;
+    use crate::widgets::Widgets;
+    use crate::{ActionDefinition, ActionResult, Panel};
 
     #[test]
     fn a_public_files_disk_fails_the_boot_without_its_opt_in() {
@@ -188,8 +295,115 @@ mod tests {
             "{problems:?}"
         );
 
+        let problems = disk_problems(
+            &panel()
+                .content_security_policy_disk("public")
+                .content_security_policy_disk("archive"),
+            &filesystems,
+        );
+        assert_eq!(problems.len(), 2, "the default disk and the unknown one: {problems:?}");
+        assert!(
+            problems[1].starts_with("the panel's `content_security_policy_disk` is `archive`"),
+            "{problems:?}"
+        );
+
         filesystems.add_disk("loop", ReadThroughDisk::new("loop", "loop"));
         assert!(disk_problems(&panel().files_disk("loop"), &filesystems).is_empty());
+    }
+
+    struct Statements;
+
+    impl PanelPage for Statements {
+        type User = User;
+        const SLUG: &'static str = "statements";
+
+        fn title() -> Label {
+            "Statements".into()
+        }
+    }
+
+    impl Dashboard for Statements {
+        type Filters = ();
+
+        fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets
+        }
+
+        fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+            actions.add::<Statement<true>>()
+        }
+    }
+
+    struct Receipts;
+
+    impl PanelPage for Receipts {
+        type User = User;
+        const SLUG: &'static str = "receipts";
+
+        fn title() -> Label {
+            "Receipts".into()
+        }
+    }
+
+    impl Dashboard for Receipts {
+        type Filters = ();
+
+        fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets
+        }
+
+        fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+            actions.add::<Statement<false>>()
+        }
+    }
+
+    struct Statement<const OPENS: bool>;
+
+    impl<const OPENS: bool> ActionName for Statement<OPENS> {
+        const NAME: &'static str = "statement";
+    }
+
+    impl<P: PanelPage<User = User>, const OPENS: bool> PageAction<P> for Statement<OPENS> {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            if OPENS {
+                definition.openable()
+            } else {
+                definition.downloads()
+            }
+        }
+
+        async fn authorize(_user: &User) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+
+    #[test]
+    fn a_kept_file_of_an_action_fails_the_boot_on_a_local_disk_without_a_mount() {
+        use laravel::config::filesystems::{LocalDisk, ReadThroughDisk};
+
+        let mut filesystems = Filesystems::default();
+        filesystems.add_disk("documents", LocalDisk::new("storage/app/documents"));
+        filesystems.add_disk("moving", ReadThroughDisk::new("documents", "local"));
+        let panel = || Panel::new(crate::any_user::<User>);
+
+        let kept = || panel().dashboard::<Statements>();
+        assert!(disk_problems(&kept(), &filesystems).is_empty(), "`local` has a mount");
+        for disk in ["documents", "moving"] {
+            let problems = disk_problems(&kept().files_disk(disk), &filesystems);
+            assert_eq!(problems.len(), 1, "{problems:?}");
+            assert!(
+                problems[0].contains("no link opens the file of the `statement` action"),
+                "{problems:?}"
+            );
+        }
+        let sent = panel().dashboard::<Receipts>().files_disk("documents");
+        assert!(disk_problems(&sent, &filesystems).is_empty(), "the panel keeps no file");
     }
 
     #[test]

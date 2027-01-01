@@ -145,7 +145,7 @@ export function CardBox({
 }
 
 const LINE =
-    'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-inset';
+    'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-ring focus-visible:ring-inset';
 
 // As a table's row does, a card renders again only when what it shows changes, and the selection renders the card's box
 // and its checkbox alone.
@@ -370,7 +370,7 @@ function Placed({
                 {(badge || facts.length > 0) && (
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                     // the row's controls can be right under it, on a line that stays as high as its text.
-                    <dl className="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6">
+                    <dl className="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:flex-wrap [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6">
                         {/* First, so that the badges of a list's cards line up. */}
                         {badge && (
                             <div className={FACT}>

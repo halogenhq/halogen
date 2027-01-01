@@ -28,10 +28,10 @@ final class Callout extends Layout
 
     private Color|CustomColor|Absent $color = Absent::Property;
 
-    /** @var list<Item|class-string<FormAction<*>>> */
+    /** @var list<Item|class-string<FormAction<*, *>>> */
     private array $controlActions = [];
 
-    /** @var list<Item|class-string<FormAction<*>>> */
+    /** @var list<Item|class-string<FormAction<*, *>>> */
     private array $footerActions = [];
 
     private function __construct(private readonly string $heading) {}
@@ -70,7 +70,7 @@ final class Callout extends Layout
         return $this;
     }
 
-    /** @param list<Item|class-string<FormAction<*>>> $actions At the end of the heading's row. */
+    /** @param list<Item|class-string<FormAction<*, *>>> $actions At the end of the heading's row. */
     public function controlActions(array $actions): self
     {
         $this->controlActions = $actions;
@@ -78,7 +78,7 @@ final class Callout extends Layout
         return $this;
     }
 
-    /** @param list<Item|class-string<FormAction<*>>> $actions Under the description. */
+    /** @param list<Item|class-string<FormAction<*, *>>> $actions Under the description. */
     public function footerActions(array $actions): self
     {
         $this->footerActions = $actions;

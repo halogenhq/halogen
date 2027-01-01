@@ -1,5 +1,5 @@
 {
-    "description": "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars and heights.",
+    "description": "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars, heights and lengths.",
     "cases": [
         {
             "name": "dropdowns, colors, tables and sections, with a floating toolbar in tables",
@@ -62,7 +62,10 @@
                             ]
                         },
                         "minHeight": "16rem",
-                        "maxHeight": "40rem"
+                        "maxHeight": "40rem",
+                        "minLength": 10,
+                        "maxLength": 300,
+                        "belowContent": [{ "type": "characterCount" }]
                     }
                 ]
             },

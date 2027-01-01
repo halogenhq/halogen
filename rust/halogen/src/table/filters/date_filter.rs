@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::time::civil::{Date, DateTime, Time};
 use laravel::time::tz::TimeZone;
-use laravel::time::{ToSpan, Weekday};
+use laravel::time::{Timestamp, ToSpan, Weekday};
 use schemars::Schema;
 use serde_json::{Value, json};
 
@@ -153,6 +153,16 @@ impl Moments {
         self.within(column, from.map(End::Day), until.map(End::Day))
     }
 
+    // What the `value` of a filter keeps of `column`.
+    fn asked(self, column: &'static str, value: &str, with_time: bool) -> Option<Constraint> {
+        if let Ok(range) = value.parse() {
+            return self.in_range(column, range);
+        }
+        let (from, until) = value.split_once("..")?;
+        let (from, until) = (End::parse(from, with_time).ok()?, End::parse(until, with_time).ok()?);
+        self.within(column, from, until)
+    }
+
     fn at(self, moment: DateTime) -> Option<Value> {
         let text = match (self.without_time, self.without_timezone) {
             (true, _) => moment.date().to_string(),
@@ -160,6 +170,17 @@ impl Moments {
             (false, false) => instant(moment, &i18n::timezone())?,
         };
         Some(Value::String(text))
+    }
+}
+
+/// The first and the last moment of a filter's `value` on a column of timestamps.
+pub(crate) fn period(value: &str) -> (Option<Timestamp>, Option<Timestamp>) {
+    let moment = |value: Value| value.as_str().and_then(|text| text.parse::<Timestamp>().ok());
+    match Moments::of::<Timestamp>().asked("", value, true) {
+        Some(Constraint::Between(_, from, until)) => (moment(from), moment(until)),
+        Some(Constraint::Gte(_, from)) => (moment(from), None),
+        Some(Constraint::Lte(_, until)) => (None, moment(until)),
+        _ => (None, None),
     }
 }
 
@@ -244,14 +265,7 @@ impl FilterSpec for DateFilterSpec {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        let column = self.filter.column()?;
-        let value = value.as_str()?;
-        if let Ok(range) = value.parse() {
-            return self.moments.in_range(column, range);
-        }
-        let (from, until) = value.split_once("..")?;
-        let (from, until) = (End::parse(from, self.time).ok()?, End::parse(until, self.time).ok()?);
-        self.moments.within(column, from, until)
+        self.moments.asked(self.filter.column()?, value.as_str()?, self.time)
     }
 }
 
@@ -299,7 +313,7 @@ fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use laravel::time::{Timestamp, civil};
+    use laravel::time::civil;
     use serde_json::json;
 
     use super::*;
@@ -358,6 +372,18 @@ mod tests {
                 json!("2026-01-02T23:59:59.999999Z")
             ))
         );
+    }
+
+    #[test]
+    fn a_source_reads_the_first_and_the_last_moment_that_a_filter_asks_for() {
+        let at = |text: &str| Some(text.parse::<Timestamp>().unwrap());
+        assert_eq!(
+            period("2026-01-01..2026-01-31"),
+            (at("2026-01-01T00:00:00Z"), at("2026-01-31T23:59:59.999999Z"))
+        );
+        assert_eq!(period("2026-01-01T09:00.."), (at("2026-01-01T09:00:00Z"), None));
+        assert_eq!(period("..2026-01-31"), (None, at("2026-01-31T23:59:59.999999Z")));
+        assert_eq!(period("whenever"), (None, None));
     }
 
     #[test]

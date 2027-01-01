@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Desk;
 
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -21,7 +20,8 @@ final class RoundFee extends FormAction
         return self::$asksForPassword ? $action->requiresPasswordConfirmation() : $action;
     }
 
-    public function handle(FormState $state, Columns $columns): ?ActionResult
+    /** @param Columns<Post> $columns */
+    public function handle(FormState $state, Columns $columns): null
     {
         $state->set($columns->fee, (string) round((float) $state->get($columns->fee)));
 

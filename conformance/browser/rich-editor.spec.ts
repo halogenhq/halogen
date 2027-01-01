@@ -1,15 +1,9 @@
 // The Post form's rich editor on its HTML `content`: formatting from the toolbar, a link, an attached image that
 // uploads to the private disk before the save, and the saved image shown again through its signed URL on the edit
-// page. It creates a draft named for the run. A second scenario attaches several images and saves nothing.
-import { expect, staff, test } from './support';
+// page. It creates a draft named for the run. The other scenarios save nothing.
+import { expect, giveImage, PNG, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
-
-// A 1×1 PNG.
-const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-    'base64',
-);
 
 test("a post's rich content", async ({ page, run }) => {
     const editor = page.getByRole('textbox', { name: 'Content' });
@@ -75,7 +69,7 @@ test("a post's rich content", async ({ page, run }) => {
     // The toolbar's last groups fold into its overflow menu on a desk's screen.
     await toolbar.getByRole('button', { name: 'More formatting', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Attach images', exact: true }).click();
-    await (await chooser).setFiles({ name: 'diagram.png', mimeType: 'image/png', buffer: png });
+    await (await chooser).setFiles({ name: 'diagram.png', mimeType: 'image/png', buffer: PNG });
     // It is decorative until its alternative text says what it shows.
     await expect(editor.getByRole('img'), 'the attached image starts as decoration').toHaveCount(0);
     await editor.locator('img[data-id]').click();
@@ -84,11 +78,28 @@ test("a post's rich content", async ({ page, run }) => {
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
     await expect(editor.getByRole('img', { name: 'The parts of the panel' }), 'and then shows its name').toBeVisible();
 
+    // Its caption goes below it. The arrow keys go back to the image and down again, and Enter goes to the next line.
+    await editor.locator('img[data-id]').click();
+    await page.getByRole('button', { name: 'Caption', exact: true }).click();
+    await expect(editor, 'the caret goes into the caption').toBeFocused();
+    await page.keyboard.type('at the desk');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowLeft');
+    await expect(editor.locator('figure'), 'the image is selected').toHaveClass(/ProseMirror-selectednode/);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('Drawn ');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('And so it goes.');
+    const figure = editor.getByRole('figure', { name: 'Drawn at the desk' });
+    await expect(figure, 'the caption holds its own words alone').toHaveText('Drawn at the desk');
+
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const image = editor.getByRole('img', { name: 'The parts of the panel' });
     await expect(image, 'the saved image is stored under the post').toHaveAttribute('data-id', /^posts\//);
     await expect(image, 'the saved image shows through a signed URL').toHaveAttribute('src', /signature=/);
+    await expect(figure.getByRole('img'), 'the saved image keeps its caption').toHaveCount(1);
     const link = editor.getByRole('link', { name: 'everyone', exact: true });
     await expect(link, 'the saved content keeps its link').toHaveAttribute('href', 'https://theforge.example/guides');
     await expect(link.getByRole('strong'), 'and its formatting').toHaveText('everyone');
@@ -107,7 +118,7 @@ test('images attached together and what is typed after them all stay', async ({ 
         const chooser = page.waitForEvent('filechooser');
         await toolbar.getByRole('button', { name: 'More formatting', exact: true }).click();
         await page.getByRole('menuitem', { name: 'Attach images', exact: true }).click();
-        await (await chooser).setFiles(names.map((name) => ({ name, mimeType: 'image/png', buffer: png })));
+        await (await chooser).setFiles(names.map((name) => ({ name, mimeType: 'image/png', buffer: PNG })));
     };
     await page.goto('/admin/forge/posts/create');
     await editor.click();
@@ -119,6 +130,53 @@ test('images attached together and what is typed after them all stay', async ({ 
     await page.keyboard.type('Caption');
     await expect(editor.getByText('Caption'), 'the text goes after them').toBeVisible();
     await expect(images, 'and replaces none').toHaveCount(3);
+});
+
+test('a pasted image goes at the caret, and a dropped one where the user lets it go', async ({ page }) => {
+    const editor = page.getByRole('textbox', { name: 'Content' });
+    const images = editor.locator('img[data-id]');
+    await page.goto('/admin/forge/posts/create');
+    await editor.click();
+    await page.keyboard.type('Before');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('After');
+
+    // The user writes on at the end while the dropped image uploads.
+    let upload = () => {};
+    const held = new Promise<void>((resolve) => (upload = resolve));
+    await page.route('**/admin/forge/uploads*', async (route) => {
+        await held;
+        await route.continue();
+    });
+    const line = (await editor.getByText('Before', { exact: true }).boundingBox())!;
+    await giveImage(editor, 'map.png', { place: { x: line.x + line.width - 2, y: line.y + line.height / 2 } });
+    await editor.getByText('After', { exact: true }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('wards');
+    upload();
+    await expect(images, 'the dropped image uploads and shows').toHaveCount(1);
+    // What stands in the editor, in its order.
+    const order = () =>
+        editor.evaluate((element) =>
+            [...element.children]
+                .map((child) => (child.matches('img') || child.querySelector('img') ? 'image' : child.textContent))
+                .filter(Boolean),
+        );
+    expect(await order(), 'between the lines that it was dropped between').toEqual(['Before', 'image', 'Afterwards']);
+    await expect(page.locator('[class*="prosemirror-dropcursor"]'), 'and its line is gone').toHaveCount(0);
+
+    await page.keyboard.type('!');
+    await giveImage(editor, 'shot.png');
+    await expect(images, 'the pasted image uploads and shows').toHaveCount(2);
+    expect(await order(), 'after the line with the caret').toEqual(['Before', 'image', 'Afterwards!', 'image']);
+
+    // A spreadsheet copies its cells as text, as HTML and as a picture.
+    await page.keyboard.type('Figures: ');
+    await giveImage(editor, 'cells.png', {
+        text: { 'text/plain': 'Q1', 'text/html': '<table><tr><td>Q1</td></tr></table>' },
+    });
+    await expect(editor.getByRole('cell', { name: 'Q1' }), 'cells paste as a table').toBeVisible();
+    await expect(images, 'without their picture').toHaveCount(2);
 });
 
 // ProseMirror scrolls the caret into view itself, so the editor keeps the line that it types on clear of the sticky

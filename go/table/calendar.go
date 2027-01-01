@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -31,6 +32,8 @@ type Calendar struct {
 	site              callsite.Site
 	start, end, title any
 	color             schema.Color
+	colorOf           func(record any) schema.Color
+	colorModel        reflect.Type
 	view              schema.CalendarView
 	withoutMoves      bool
 }
@@ -61,6 +64,20 @@ func (c *Calendar) Title[V any](title *V) *Calendar {
 // Color draws the records in color, in place of the panel's primary color.
 func (c *Calendar) Color(color schema.Color) *Calendar {
 	c.color = color
+
+	return c
+}
+
+// ColorFunc draws each record in the color that color returns for it, or in the
+// calendar's own for "":
+//
+//	table.NewCalendar(&m.StartsAt).ColorFunc(func(m *models.Meetup) schema.Color { return m.Kind.Color() })
+//
+// The list runs it on the server, for each record, and its rows keep their
+// look. Nobody reads a color alone, so the title says what it does.
+func (c *Calendar) ColorFunc[M any](color func(record *M) schema.Color) *Calendar {
+	c.colorModel = reflect.TypeFor[M]()
+	c.colorOf = func(record any) schema.Color { return color(rows.As[M](record)) }
 
 	return c
 }
@@ -104,7 +121,10 @@ func (c *Calendar) bind(probe *bind.Probe, table *bind.Table) error {
 	if err != nil {
 		return err
 	}
-	bound := &bind.Calendar{Start: start.Column, Days: days, View: c.view, Editable: map[string]bind.Editable{}}
+	if c.colorOf != nil && c.colorModel != probe.Type() {
+		return fmt.Errorf("its Calendar's ColorFunc reads a *%s, but the table lists %s: write it over *%s", c.colorModel.Name(), probe.Model(), probe.Model())
+	}
+	bound := &bind.Calendar{Start: start.Column, Days: days, View: c.view, Color: c.colorOf, Editable: map[string]bind.Editable{}}
 	shown := &schema.Calendar{Start: start.Column, Color: c.color, DefaultView: c.view}
 	if days {
 		shown.WithoutTime = new(true)

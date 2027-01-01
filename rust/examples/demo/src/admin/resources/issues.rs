@@ -4,8 +4,8 @@ use halogen::api::ApiAccess;
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
     Builder, Callout, Date, DateTimePicker, FileUpload, FileVisibility, Form, FormState, MorphToSelect,
-    MorphToSelectType, Operation, Radio, RichEditor, RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons,
-    Wizard, field,
+    MorphToSelectType, Operation, Radio, RichEditor, RichEditorTool, Select, Slot, Step, TextInput, Textarea,
+    ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, ProgressColumn, SortDirection, Table, TextColumn, UntranslatedFilter};
 use halogen::widgets::{WidgetPage, Widgets};
@@ -115,7 +115,10 @@ impl halogen::ResourceHooks for IssueResource {
                         .min_value(1)
                         .unique()
                         .disabled_on(Operation::Edit),
-                    TextInput::new(Issue::subject).required().max_length(150),
+                    TextInput::new(Issue::subject)
+                        .required()
+                        .max_length(150)
+                        .merge_tags([(SubscriberTag::FirstName, "First name")]),
                     TextInput::new(Issue::preheader)
                         .translatable()
                         .max_length(150)
@@ -146,7 +149,10 @@ impl halogen::ResourceHooks for IssueResource {
                         .merge_tags([
                             (SubscriberTag::FirstName, "First name"),
                             (SubscriberTag::Email, "Email"),
-                        ]),
+                        ])
+                        // The stories start on the first screen.
+                        .max_length(400)
+                        .below_content(Slot::character_count()),
                 )),
             )
             .step(

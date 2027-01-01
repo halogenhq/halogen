@@ -17,8 +17,7 @@ type {{.Name}} struct {
 
 // {{.Page}} returns the {{.Title}} page, a read-only schema page whose
 // entries show what its mount reads, which needs no Node. Add what the page
-// shows to {{.Name}} and the form, and read it in the mount. List it with
-// `.Pages({{.Page}}())` on the panel.
+// shows to {{.Name}} and the form, and read it in the mount.
 func {{.Page}}() *halogen.Page[{{.Name}}, models.User] {
 	return halogen.NewPage[{{.Name}}]("{{.Title}}", viewPanel).
 		Form(func(p *{{.Name}}) *form.Form {

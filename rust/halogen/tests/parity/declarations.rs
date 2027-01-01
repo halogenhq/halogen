@@ -294,7 +294,10 @@ struct Photo(String);
 
 impl From<Photo> for NamedImage {
     fn from(Photo(name): Photo) -> Self {
-        Self { name, url: None }
+        Self {
+            name,
+            ..Self::default()
+        }
     }
 }
 
@@ -1017,7 +1020,6 @@ fn phone_input() -> Vec<Built> {
         ),
         Built::infolist(
             Infolist::<Post>::new()
-                .columns(2)
                 .components((
                     TextEntry::new(Post::keywords)
                         .label("Phone")
@@ -1052,7 +1054,9 @@ fn text_details() -> Vec<Built> {
                     TextInput::new(Post::category)
                         .datalist(["Rust", "Laravel"])
                         .autocapitalize(Autocapitalize::Words),
-                    TextInput::new(Post::title).copyable(),
+                    TextInput::new(Post::title)
+                        .copyable()
+                        .merge_tags([(SubscriberTag::FirstName, "First name")]),
                 ))
                 .to_schema(),
         ),
@@ -1307,7 +1311,10 @@ fn rich_editor_tools() -> Vec<Built> {
                 .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDeleteRow][..])])
                 .without_sticky_toolbar()
                 .min_height("16rem")
-                .max_height("40rem"),))
+                .max_height("40rem")
+                .min_length(10)
+                .max_length(300)
+                .below_content(Slot::character_count()),))
             .to_schema(),
     )]
 }
@@ -1576,6 +1583,7 @@ macro_rules! form_action {
 
         impl FormAction<Post> for $name {
             type User = Editor;
+            type Input = ();
 
             fn definition($definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
                 $build
@@ -1585,7 +1593,7 @@ macro_rules! form_action {
                 Ok(Access::allow())
             }
 
-            async fn handle(_: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+            async fn handle(_: &mut FormState<Post>, _: &Editor, _: ()) -> laravel::Result<ActionResult> {
                 Ok(ActionResult::none())
             }
         }
@@ -1945,7 +1953,6 @@ fn text_entry() -> Vec<Built> {
     vec![
         Built::infolist(
             Infolist::<Post>::new()
-                .columns(2)
                 .components((
                     TextEntry::new(Post::title)
                         .copyable()
@@ -3537,7 +3544,6 @@ fn codes() -> Vec<Built> {
         ),
         Built::infolist(
             Infolist::<Post>::new()
-                .columns(2)
                 .components((
                     TextEntry::new(Post::keywords).label("Country").country_name(),
                     TextEntry::new(Post::slug).label("Time zone").time_zone_name(),
@@ -3763,6 +3769,7 @@ fn stat_progress() -> Vec<Built> {
                     .money("eur")
                     .target("2000")
                     .lower_is_better(),
+                Stat::new("Refunds", 1999).minor_units().money("USD").target(2500),
                 Stat::new("Delivered", 0).target(0),
             ],
         }),

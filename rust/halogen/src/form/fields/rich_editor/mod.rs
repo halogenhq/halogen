@@ -10,6 +10,7 @@ use std::marker::PhantomData;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use ammonia::url::{ParseError, Url};
+use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -17,9 +18,9 @@ pub(crate) use self::sanitize::{
     DEFAULT_RULES, Piece, escape, is_tag, node_type, opening_tag, pieces, rewrite_images, sanitize_html,
     sanitize_html_with, tag_attributes, text_of, unescape,
 };
-use self::sanitize::{attach, attachment_ids, detach, sanitize};
+use self::sanitize::{attach, attachment_ids, detach, sanitize, text_length};
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
-use crate::form::{Field, field, json_schema};
+use crate::form::{Field, RuleKind, field, json_schema, word};
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, RichContent};
 use crate::panel::css_length;
@@ -49,7 +50,7 @@ const ALIGNMENTS: [&str; 4] = ["start", "center", "end", "justify"];
 
 const MAX_GRID_COLUMNS: u64 = 12;
 
-const TAGS: [&str; 37] = [
+const TAGS: [&str; 39] = [
     "p",
     "br",
     "h1",
@@ -79,6 +80,8 @@ const TAGS: [&str; 37] = [
     "div",
     "details",
     "summary",
+    "figure",
+    "figcaption",
     "table",
     "colgroup",
     "col",
@@ -95,7 +98,7 @@ const DIV_TYPES: [&str; 3] = ["detailsContent", "grid", "gridColumn"];
 
 const NODE_ATTRIBUTES: [&str; 3] = ["data-id", "data-config", "data-label"];
 
-const BLOCKS: [&str; 12] = [
+const BLOCKS: [&str; 14] = [
     "doc",
     "blockquote",
     "bulletList",
@@ -108,6 +111,8 @@ const BLOCKS: [&str; 12] = [
     "detailsContent",
     "tableRow",
     "gridColumn",
+    "figure",
+    "figcaption",
 ];
 const MARKS: [&str; 9] = [
     "bold",
@@ -306,6 +311,14 @@ impl Content {
         }
     }
 
+    // Of what a save keeps, or none when that is blank.
+    fn length(&self, value: Value) -> Option<usize> {
+        match sanitize(self.format, &self.rules(), true, value) {
+            Value::Null => None,
+            kept => Some(text_length(&kept)),
+        }
+    }
+
     pub(crate) fn block(&self, id: &str) -> Option<Arc<dyn BlockType>> {
         self.rules().block(id).cloned()
     }
@@ -320,6 +333,28 @@ impl Content {
 
     fn rules(&self) -> std::sync::RwLockReadGuard<'_, Rules> {
         self.rules.read().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Debug, Clone)]
+enum TextLength {
+    Min(usize, Content),
+    Max(usize, Content),
+}
+
+impl ValidationRule for TextLength {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let (Self::Min(_, content) | Self::Max(_, content)) = self;
+        let sent = field.value.and_then(|value| value.deserialize::<Value>().ok());
+        let Some(length) = sent.and_then(|value| content.length(value)) else {
+            return Ok(());
+        };
+        let (key, name, limit) = match self {
+            Self::Min(min, _) if length < *min => ("validation.min.string", "min", min),
+            Self::Max(max, _) if length > *max => ("validation.max.string", "max", max),
+            _ => return Ok(()),
+        };
+        Err(field.reject(Message::new(word(key).await).with(name, limit.to_string())))
     }
 }
 
@@ -758,6 +793,28 @@ impl<M, V> RichEditor<M, V> {
         self
     }
 
+    /// Allows at most `max` characters of text. The markup, the images and the line ends don't count. The editor takes
+    /// a longer text and the save refuses it, so show the count with
+    /// `below_content(Slot::character_count())`.
+    pub fn max_length(mut self, max: usize) -> Self {
+        let rule = Rule::custom(TextLength::Max(max, self.spec.content()));
+        self.spec
+            .field
+            .rules_mut()
+            .content_length(RuleKind::MaxLength, max, rule);
+        self
+    }
+
+    /// Requires at least `min` characters of text, when the editor isn't empty.
+    pub fn min_length(mut self, min: usize) -> Self {
+        let rule = Rule::custom(TextLength::Min(min, self.spec.content()));
+        self.spec
+            .field
+            .rules_mut()
+            .content_length(RuleKind::MinLength, min, rule);
+        self
+    }
+
     /// Lets the user resize an image by its handles, which stores its width and height.
     pub fn resizable_images(mut self) -> Self {
         self.spec.resizable_images = true;
@@ -899,6 +956,13 @@ impl RichEditorSpec {
         self.rules.write().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn content(&self) -> Content {
+        Content {
+            format: self.format,
+            rules: Arc::clone(&self.rules),
+        }
+    }
+
     fn has_tool(&self, tool: RichEditorTool) -> bool {
         self.toolbar_buttons
             .iter()
@@ -934,6 +998,8 @@ impl RichEditorSpec {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             json: self.format == ContentFormat::Json,
+            max_length: self.field.field_rules().max_length_hint(),
+            min_length: self.field.field_rules().min_length_hint(),
             toolbar_buttons: self
                 .toolbar_buttons
                 .iter()
@@ -967,14 +1033,7 @@ impl RichEditorSpec {
                 })
                 .collect(),
             mentions: self.rules.read().unwrap_or_else(PoisonError::into_inner).mentions,
-            merge_tags: self
-                .merge_tags
-                .iter()
-                .map(|(name, label)| schema::MergeTag {
-                    name: name.clone(),
-                    label: label.text(),
-                })
-                .collect(),
+            merge_tags: merge_tags_schema(&self.merge_tags),
             collaborative: self.rules.read().unwrap_or_else(PoisonError::into_inner).collaborative,
         }
     }
@@ -988,4 +1047,13 @@ pub(crate) fn merge_tag_name<T: Serialize>(tag: &T) -> String {
         Ok(Value::String(name)) if !name.is_empty() => name,
         _ => panic!("a merge tag must serialize as a name, such as a unit variant of an enum"),
     }
+}
+
+pub(crate) fn merge_tags_schema(tags: &[(String, Label)]) -> Vec<schema::MergeTag> {
+    tags.iter()
+        .map(|(name, label)| schema::MergeTag {
+            name: name.clone(),
+            label: label.text(),
+        })
+        .collect()
 }

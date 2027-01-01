@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::expr::fields_read;
 use super::field::FieldAbility;
 use super::save_button::SaveButtonSpec;
-use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
+use super::{Field, FieldAccess, SchemaError, StepSpec, format_items, item_form_fields, json_schema};
 use crate::accounts::current_password::takes_password;
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
@@ -115,6 +115,29 @@ pub(crate) fn html_entry_problem(form: &FormSpec, owner: &str) -> Option<String>
 }
 
 impl FormSpec {
+    /// `problem` with the line in front of it that makes the field `name`, of the form or of its items.
+    pub(crate) fn placed(&self, name: &str, problem: String) -> String {
+        let of_items = || {
+            item_form_fields(self.fields())
+                .into_iter()
+                .find(|(path, field)| path == name || field.name() == name)
+                .map(|(_, field)| field)
+        };
+        match self.fields().find(|field| field.name() == name).or_else(of_items) {
+            Some(field) => field.site().of(problem),
+            None => problem,
+        }
+    }
+
+    /// `error` as `owner`'s, with the line that makes the field at fault in front.
+    pub(crate) fn problem(&self, owner: &str, error: &SchemaError) -> String {
+        let problem = format!("{owner}: {error}");
+        match error.fields().first() {
+            Some(field) => self.placed(field, problem),
+            None => problem,
+        }
+    }
+
     pub(crate) fn add(&mut self, components: Vec<Box<dyn FormComponentSpec>>) {
         self.components.extend(components);
     }
@@ -268,6 +291,16 @@ impl FormSpec {
             .collect()
     }
 
+    /// Whether the modal requires a file of a user with `access`, or an item of its lists does.
+    pub(crate) fn requires_file(&self, access: &FieldAccess) -> bool {
+        let fields: Vec<&Field> = self.fillable(Operation::Create, access).collect();
+        item_form_fields(fields.iter().copied())
+            .into_iter()
+            .map(|(_, field)| field)
+            .chain(fields)
+            .any(|field| field.is_file_upload() && field.is_required_on(Operation::Create))
+    }
+
     fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {
         fillable(self.fields(), operation, access)
     }
@@ -417,7 +450,7 @@ impl FormSpec {
     }
 
     /// Lists in `list` what the form's layouts, fields, entries and actions check: their `visible_for`
-    /// and `editable_for`, and each action's own `authorize`.
+    /// and `editable_for`, what their related values ask, and each action's own `authorize`.
     pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
         for component in &self.components {
             for restriction in component.restrictions() {
@@ -436,6 +469,9 @@ impl FormSpec {
         for field in self.fields() {
             for ability in field.own_abilities() {
                 list.field(Some(ability));
+            }
+            for (ability, decider) in field.related_value().into_iter().flat_map(|value| value.abilities()) {
+                list.record(Some(ability), Some(decider));
             }
             if let Some(items) = field.items() {
                 items.list_abilities(list);

@@ -79,6 +79,7 @@ final class InstallCommand extends Command
             'databaseNotifications' => $hasNotifications,
             'activityLog' => $this->option('activity-log'),
             'discussions' => $this->option('discussions'),
+            'discussionMutes' => $this->option('discussions'),
             'collaborationDrafts' => $this->option('collaboration'),
             'accessTokens' => $this->option('ai'),
             'savedViews' => $this->option('saved-views'),
@@ -133,21 +134,29 @@ final class InstallCommand extends Command
 
     private function publish(Filesystem $files, string $kept): void
     {
-        $tag = "halogen-{$kept}-migrations";
+        $tags = ["halogen-{$kept}-migrations", ...($kept === 'discussions' ? ['halogen-discussion-mutes-migrations'] : [])];
+        $missing = array_values(array_filter($tags, fn (string $tag): bool => ! $this->isPublished($files, $tag)));
+        if ($missing === []) {
+            $this->components->warn("The migrations for --{$kept} exist, and stay as they are.");
+
+            return;
+        }
+        $this->callSilently('vendor:publish', ['--tag' => $missing]);
+        $this->components->info("The migrations for --{$kept} published.");
+    }
+
+    // Published again a migration takes another date, and creates its table twice.
+    private function isPublished(Filesystem $files, string $tag): bool
+    {
         foreach (ServiceProvider::pathsToPublish(HalogenServiceProvider::class, $tag) as $from => $to) {
             /** @var list<string> $migrations */
             $migrations = $files->isDirectory($from) ? $files->glob("{$from}/*.php") : [$from];
-            foreach ($migrations as $migration) {
-                // Published again it takes another date, and creates the table twice.
-                if ($files->glob($this->laravel->databasePath('migrations/*_'.preg_replace('/^[\d_]+_/', '', basename($migration)))) !== []) {
-                    $this->components->warn("The migrations for --{$kept} exist, and stay as they are.");
-
-                    return;
-                }
+            if (array_any($migrations, fn (string $migration): bool => $files->glob($this->laravel->databasePath('migrations/*_'.preg_replace('/^[\d_]+_/', '', basename($migration)))) !== [])) {
+                return true;
             }
         }
-        $this->callSilently('vendor:publish', ['--tag' => $tag]);
-        $this->components->info("The migrations for --{$kept} published.");
+
+        return false;
     }
 
     private function hasTextKeys(string $id): bool

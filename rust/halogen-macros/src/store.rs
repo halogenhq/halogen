@@ -9,7 +9,7 @@ use crate::resource::{declared_user, generic_self_type, navigation};
 
 pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStream> {
     let (resource, parameters) =
-        generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource", false)?;
+        generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource", true)?;
     let resource = resource.clone();
     let user = &declared_user(args.user.as_ref(), parameters.as_ref())?;
     let function = |name: &str| {
@@ -40,9 +40,14 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     let form = quote!(::halogen::macro_support::FormSpec::from(
         <Self as ::halogen::StoreHooks>::form(::halogen::form::Form::new())
     ));
-    let table = built("table", quote!(::halogen::table::Table), true)?
-        .map(|table| quote!(::halogen::macro_support::TableSpec::from(#table)))
-        .expect("`table` is required");
+    built("table", quote!(::halogen::table::Table), true)?;
+    let (configuration, configured) = match &args.configuration {
+        Some(configuration) => (quote!(#configuration), quote!(&configuration)),
+        None => (quote!(()), quote!(&())),
+    };
+    let table = quote!(::halogen::macro_support::TableSpec::from(
+        <Self as ::halogen::StoreHooks>::configured_table(::halogen::table::Table::new(), #configured)
+    ));
     let optional = |value: Option<TokenStream>| match value {
         Some(value) => quote!(::core::option::Option::Some(#value)),
         None => quote!(::core::option::Option::None),
@@ -323,6 +328,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
         impl ::halogen::macro_support::StoreResource for #resource {
             type Store = #store;
+            type Configuration = #configuration;
 
             const SIMPLE: bool = #simple;
 
@@ -695,6 +701,35 @@ mod tests {
         .replace(' ', "");
         for hook in ["page_heading:", "record_heading:"] {
             assert!(expanded.contains(hook), "{hook}");
+        }
+    }
+
+    #[test]
+    fn a_store_resource_takes_a_parameter_after_the_user_through_what_reads_its_store() {
+        let expanded = crate::resource::expand(
+            quote!(store = Folder<F>, policy = MediaPolicy),
+            quote!(
+                impl<U: MediaUser, F: Files> halogen::StoreHooks for FolderResource<U, F> {
+                    fn form(form: Form<Media>) -> Form<Media> {
+                        form
+                    }
+
+                    fn table(table: Table<Media>) -> Table<Media> {
+                        table
+                    }
+                }
+            ),
+        )
+        .expect("two parameters")
+        .to_string()
+        .replace(' ', "");
+        for generated in [
+            "pubstructFolderResource<U:MediaUser,F:Files>",
+            "typeResourceModel<HalogenU,HalogenF>=<Folder<HalogenF>as::halogen::table::TableSource<HalogenU>>::Row;",
+            "typeStore=Folder<HalogenF>;",
+            "policy::<HalogenU,HalogenF>()",
+        ] {
+            assert!(expanded.contains(generated), "{generated} in {expanded}");
         }
     }
 

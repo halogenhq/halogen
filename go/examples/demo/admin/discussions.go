@@ -13,6 +13,10 @@ import (
 // its own.
 var Discussions = discussions.New[models.User]("halogen_discussion_messages")
 
+// DiscussionMutes is the threads that staff muted and who gets no email of a
+// mention, kept in the halogen_discussion_mutes table.
+var DiscussionMutes = discussions.NewMutes("halogen_discussion_mutes")
+
 // Drafts is the collaborative drafts of the posts' articles, kept in the
 // halogen_collaboration_drafts table: the writer and the editor of a post in
 // review write its article together, in a draft that reaches the post only

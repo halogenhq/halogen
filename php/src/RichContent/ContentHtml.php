@@ -7,6 +7,7 @@ namespace Halogen\RichContent;
 use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
+use Illuminate\Contracts\Support\Htmlable;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerAction;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
@@ -20,7 +21,7 @@ final class ContentHtml
 {
     private const array PLAIN = [
         'br', 'strong', 'em', 'u', 's', 'sub', 'sup', 'code', 'mark', 'small', 'pre', 'blockquote', 'ul', 'li', 'hr',
-        'details', 'summary', 'colgroup', 'thead', 'tbody', 'tr',
+        'details', 'summary', 'figure', 'figcaption', 'colgroup', 'thead', 'tbody', 'tr',
     ];
 
     private const array STYLED = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'col'];
@@ -52,6 +53,12 @@ final class ContentHtml
             && self::elements($document, 'img, hr, div[data-type="customBlock"]') === [];
     }
 
+    /** The characters of its text, as `conformance/vectors/rich-text-lengths.json` counts them. */
+    public static function length(string $html): int
+    {
+        return mb_strlen((string) self::parse($html)->body?->textContent);
+    }
+
     /** @return list<string> What each image names as its file: an upload's token, or a path. */
     public static function attachments(string $html): array
     {
@@ -65,7 +72,7 @@ final class ContentHtml
     /**
      * Gives each attached image another file and URL.
      *
-     * @param  Closure(string, string|null): (array{string, string|null}|null)  $file  Takes the file and the URL that the image has. Null takes the image away.
+     * @param  Closure(string, string|null): (array{string, string|null}|null)  $file  Takes the file and the URL that the image has. Null takes the image away, with the figure around it.
      */
     public static function attach(string $html, Closure $file): string
     {
@@ -74,9 +81,13 @@ final class ContentHtml
         }
         $document = self::parse($html);
         foreach (self::elements($document, 'img[data-id]') as $image) {
+            // It went with the figure of another.
+            if (! $image->isConnected) {
+                continue;
+            }
             $given = $file((string) $image->getAttribute('data-id'), $image->getAttribute('src'));
             if ($given === null) {
-                $image->remove();
+                ($image->closest('figure') ?? $image)->remove();
 
                 continue;
             }
@@ -88,10 +99,10 @@ final class ContentHtml
     }
 
     /**
-     * Puts HTML that the application trusts in the place of each block, and text in the place of each merge tag.
+     * Puts HTML that the application trusts in the place of each block, and the value of each merge tag in its own.
      *
      * @param  Closure(CustomBlock): string  $render
-     * @param  Closure(string): (string|null)  $value  Null leaves the tag's name.
+     * @param  Closure(string): (string|Htmlable|null)  $value  Text, or trusted HTML. Null leaves the tag's name.
      */
     public function replace(string $html, Closure $render, Closure $value): string
     {
@@ -100,16 +111,22 @@ final class ContentHtml
         foreach (self::elements($document, 'div[data-type="customBlock"], span[data-type="mergeTag"]') as $node) {
             $id = (string) $node->getAttribute('data-id');
             if ($node->localName === 'span') {
-                $node->replaceWith($value($id) ?? "{{ {$id} }}");
+                $given = $value($id) ?? "{{ {$id} }}";
+                if (is_string($given)) {
+                    $node->replaceWith($given);
 
-                continue;
+                    continue;
+                }
+                $trusted = $given->toHtml();
+            } else {
+                $block = $this->rules->block($id, json_decode((string) $node->getAttribute('data-config'), true));
+                $trusted = $block === null ? '' : $render($block);
             }
-            $block = $this->rules->block($id, json_decode((string) $node->getAttribute('data-config'), true));
-            // The block's own HTML goes in as it is, once the rest is written.
+            // Trusted HTML goes in as it is, once the rest is written.
             do {
                 $place = 'halogen'.bin2hex(random_bytes(16));
             } while (str_contains($html, $place));
-            $rendered[$place] = $block === null ? '' : $render($block);
+            $rendered[$place] = $trusted;
             $node->replaceWith($place);
         }
 

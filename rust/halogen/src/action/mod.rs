@@ -84,6 +84,7 @@ mod builtin;
 pub(crate) mod bulk;
 pub(crate) mod changes;
 mod definition;
+pub(crate) mod files;
 pub(crate) mod followed;
 mod force_delete;
 pub(crate) mod form_action;
@@ -100,11 +101,13 @@ mod record;
 mod record_less;
 mod restore;
 mod result;
+mod revealed;
 pub(crate) mod run;
 #[cfg(test)]
 mod tests;
 pub(crate) mod trigger;
 pub(crate) mod undo;
+pub(crate) mod uploads;
 mod url;
 
 use std::future::Future;
@@ -146,7 +149,8 @@ pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub use self::result::{ActionResult, ActionStep};
 pub(crate) use self::result::{PendingQueue, is_downloading, start_download};
-pub use self::run::ActionsAccess;
+pub use self::revealed::RevealedValues;
+pub use self::run::{ActionsAccess, ModalAccess};
 pub(crate) use self::url::UrlActionSpec;
 pub use self::url::{ResourceUrlAction, UrlAction};
 pub use crate::relation_manager::{

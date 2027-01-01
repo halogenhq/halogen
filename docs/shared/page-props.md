@@ -39,6 +39,7 @@ These parts of `panel` are always there:
 | `loginField` | The attribute that a user logs in with, such as `email`. |
 | `locale`, `catalogUrl` | The language of the text, and the file with its [messages](catalog-and-icons.md). |
 | `idleTimeout`, `reportsActivity` | The seconds before an [idle user](renderer-contract.md#when-the-user-is-idle) is logged out, and whether to report what the user does. |
+| `loginSecondsLeft` | The seconds before the [login ends](renderer-contract.md#when-the-user-is-idle), whatever the user does. |
 | `formattingLocale`, `timezone` | How to write numbers and dates. They may differ from the browser's. |
 | `sidebar` | How the sidebar collapses, how wide it is, and whether this user has collapsed it. |
 | `density` | `comfortable`, or `compact` for smaller rows and controls. |
@@ -61,7 +62,7 @@ These pages are for logging in and for confirming who the user is. Their names s
 
 | Component | What to draw |
 |---|---|
-| `Login` | The `form`, which posts to `url`. Both are missing if the panel takes no password. Add links to `registrationUrl` and `requestPasswordResetUrl`, a button for each of `socialProviders`, and a passkey button if there is a `passkeyLoginUrl`. With `idleTimeout`, say that the user [was idle](renderer-contract.md#when-the-user-is-idle) for that many seconds. |
+| `Login` | The `form`, which posts to `url`. Both are missing if the panel takes no password. Add links to `registrationUrl` and `requestPasswordResetUrl`, a button for each of `socialProviders`, and a passkey button if there is a `passkeyLoginUrl`. With `idleTimeout`, say that the user [was idle](renderer-contract.md#when-the-user-is-idle) for that many seconds. With `hasExpired`, say that the login reached its time limit. |
 | `Register`, `RequestPasswordReset` | The `form`, and a link back to `loginUrl`. |
 | `ResetPassword` | The `form`, sent with the `token`. If `isExpired` is `true`, offer `requestPasswordResetUrl` instead. |
 | `EmailVerificationPrompt` | A message that names the `email` address, with a button to send the link again. |

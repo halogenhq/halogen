@@ -10,7 +10,7 @@ What is particular to the Rust implementation. The [root guide](../AGENTS.md) ho
 | `halogen-schema` | The wire's serde types |
 | `halogen-macros` | `#[halogen::resource]`, `#[halogen::page]` and the derives |
 | `halogen-react`, `halogen-vue`, `halogen-svelte` | A crate for each renderer, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects one with `.renderer::<React>()` |
-| `examples/demo` | The Forge, the reference application, with its Redirects plugin and the benchmark. It reads what every Forge shares from [`examples/forge`](../examples/forge/README.md) |
+| `examples/demo` | The Forge, the reference application, with its Headline notice plugin and the benchmark. It reads what every Forge shares from [`examples/forge`](../examples/forge/README.md) |
 | `examples/shop` | Shop, the guide's application. `docs/*` are crates of their own that hold the samples of the docs, one for each section |
 | `../plugins/*/rust` | The [official plugins](../AGENTS.md#the-official-plugins)' crates, members of this workspace |
 

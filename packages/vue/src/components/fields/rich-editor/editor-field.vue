@@ -3,9 +3,6 @@ import { lazyPart } from '@/lib/lazy';
 
 // The modal loads the form renderer, so it loads as it first opens.
 const BlockDialog = lazyPart(() => import('./block-dialog.vue'));
-
-// File Input holds no file of its own: each goes to the upload as it is chosen.
-const NO_FILES: File[] = [];
 </script>
 
 <script setup lang="ts">
@@ -16,10 +13,10 @@ import {
     editorAdapter,
     editorExtensions,
     editorTriggers,
+    holdPlace,
     holds,
     floatingToolbars,
     imageSource,
-    insertUpload,
     placeBlock,
     toContent,
     toolsOf,
@@ -29,10 +26,11 @@ import {
 } from '@halogenhq/core/rich-editor';
 import type { AnyExtension } from '@tiptap/core';
 import { EditorContent, type Editor } from '@tiptap/vue-3';
-import { createFileInputController, FileInput } from '@ui-sdk/vue/file-input';
+import { createFileInputController } from '@ui-sdk/vue/file-input';
 import { TriggerMenu } from '@ui-sdk/vue/trigger-menu';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import AttachmentStatus from '@/components/fields/attachment-status.vue';
+import AttachmentZone from '@/components/fields/attachment-zone.vue';
 import type { ControlEmits } from '@/components/fields/props';
 import { useAttachments } from '@/components/fields/use-attachments';
 import MentionList from '@/components/patterns/mention-list.vue';
@@ -103,6 +101,7 @@ const shared = computed((): CollaborationTarget | null => {
 const settings = computed(() =>
     JSON.stringify({
         placeholder: component.placeholder ?? '',
+        captionPlaceholder: t('forms.fields.editor.caption_placeholder'),
         linkProtocols: component.linkProtocols ?? [],
         colors: component.textColors ?? [],
         resizableImages: !!component.resizableImages,
@@ -220,9 +219,9 @@ watch([editor, () => !locked.value && !waiting.value], ([current, editable]) => 
     flush: 'post',
 });
 
-const { attach, uploading, failure } = useAttachments(
+const { attach, refuse, uploading, failure } = useAttachments(
     () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),
-    (token, file) => editor.value && insertUpload(editor.value, token, file),
+    (dropped) => editor.value && holdPlace(editor.value, dropped),
 );
 
 const triggers = computed(() =>
@@ -235,10 +234,13 @@ const triggers = computed(() =>
 const adapter = computed(() => (editor.value && triggers.value.length > 0 ? editorAdapter(editor.value) : undefined));
 
 const floating = computed(() => floatingToolbars(component.floatingToolbars));
+const tools = computed(() => [
+    ...new Set([...toolsOf(component.toolbarButtons), ...Object.values(floating.value).flat()]),
+]);
 provideTools(
     () => ready.value,
     () => ({
-        tools: [...new Set([...toolsOf(component.toolbarButtons), ...Object.values(floating.value).flat()])],
+        tools: tools.value,
         colors: component.textColors ?? [],
         blocks: component.customBlocks ?? [],
         mergeTags: component.mergeTags ?? [],
@@ -257,30 +259,44 @@ function place(config: Record<string, unknown>) {
 </script>
 
 <template>
-    <div ref="box" :data-table-toolbar="floating.table && ''" class="relative">
-        <InputGroup
-            :aria-disabled="disabled || undefined"
-            :class="cn('h-auto flex-col items-stretch', disabled && 'opacity-50')"
-        >
-            <EditorTools
-                v-if="ready"
-                :groups="component.toolbarButtons"
-                :label="t('forms.fields.editor.toolbar', { label: component.label })"
-                :sticky="!component.withoutStickyToolbar"
-            />
-            <EditorContent :editor="editor" />
-            <template v-if="ready">
-                <FloatingToolbars :editor="ready" :toolbars="floating" :container="box" />
-                <PromptPopover ref="popover" :editor="ready" />
-            </template>
-        </InputGroup>
-        <TriggerMenu v-if="adapter && !locked" :editor="adapter" :triggers="triggers" @open-change="onMenu">
-            <MentionList
-                :label="t('forms.fields.editor.suggestions')"
-                :empty="t('forms.fields.editor.no_suggestions')"
-            />
-        </TriggerMenu>
-    </div>
+    <AttachmentZone
+        :id="id"
+        :types="component.fileAttachmentsAcceptedFileTypes"
+        :disabled="!ready || !target || !tools.includes('attachFiles')"
+        :controller="picker"
+        @files="attach"
+        @refuse="refuse"
+    >
+        <div ref="box" :data-table-toolbar="floating.table && ''" class="relative">
+            <InputGroup
+                :aria-disabled="disabled || undefined"
+                :class="
+                    cn(
+                        'h-auto flex-col items-stretch group-data-dragging/attachments:bg-muted',
+                        disabled && 'opacity-50',
+                    )
+                "
+            >
+                <EditorTools
+                    v-if="ready"
+                    :groups="component.toolbarButtons"
+                    :label="t('forms.fields.editor.toolbar', { label: component.label })"
+                    :sticky="!component.withoutStickyToolbar"
+                />
+                <EditorContent :editor="editor" />
+                <template v-if="ready">
+                    <FloatingToolbars :editor="ready" :toolbars="floating" :container="box" />
+                    <PromptPopover ref="popover" :editor="ready" />
+                </template>
+            </InputGroup>
+            <TriggerMenu v-if="adapter && !locked" :editor="adapter" :triggers="triggers" @open-change="onMenu">
+                <MentionList
+                    :label="t('forms.fields.editor.suggestions')"
+                    :empty="t('forms.fields.editor.no_suggestions')"
+                />
+            </TriggerMenu>
+        </div>
+    </AttachmentZone>
     <PartSuspense v-if="editor && blockEdit && resourceUrl">
         <BlockDialog
             :url="serverUrl"
@@ -290,21 +306,5 @@ function place(config: Record<string, unknown>) {
             @closed="blockEdit = null"
         />
     </PartSuspense>
-    <FileInput
-        :controller="picker"
-        :value="NO_FILES"
-        multiple
-        :accept="component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'"
-        :announcement="() => null"
-        class="hidden"
-        @value-change="(_, details) => attach(details.added)"
-        @reject="
-            (rejected) =>
-                (failure =
-                    rejected.length > 0
-                        ? t('forms.fields.file_upload.wrong_type', { label: rejected[0].file.name })
-                        : undefined)
-        "
-    />
     <AttachmentStatus :uploading="uploading" :failure="failure" />
 </template>

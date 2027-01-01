@@ -77,7 +77,7 @@ describe("a page's parts", () => {
     it("are the profile's own sections, of those that it has", () => {
         const page = { form: form(), submit: true };
         expect(start('Halogen/Pages/Show', { ...frame, page, isProfile: true })).toEqual([]);
-        const sections = { devices: {}, multiFactorAuthentication: {}, accountDeletion: {} };
+        const sections = { devices: {}, discussionMail: {}, multiFactorAuthentication: {}, accountDeletion: {} };
         expect(start('Halogen/Pages/Show', { ...frame, page, isProfile: true, ...sections })).toEqual(
             Object.keys(sections).sort(),
         );

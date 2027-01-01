@@ -72,6 +72,9 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
 
     private bool $offersExisting = false;
 
+    /** @var list<MediaProperty> */
+    private array $properties = [];
+
     /** @var class-string|null The model of the field's record. */
     private ?string $owner = null;
 
@@ -141,7 +144,19 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
     }
 
     /**
-     * The field that uploads, orders, renames, crops and deletes the media.
+     * The texts that the user gives each media, such as its alternative text and its credit.
+     *
+     * @param  list<MediaProperty>  $properties
+     */
+    public function properties(array $properties): self
+    {
+        $this->properties = $properties;
+
+        return $this;
+    }
+
+    /**
+     * The field that uploads, orders, renames, crops, describes and deletes the media.
      *
      * @param  Column<Model, mixed>  $column  An `input()`, since no column of the record holds them.
      */
@@ -178,6 +193,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
     public function load(Collection $records): iterable
     {
         $links = new Links($this->visibility);
+        $texts = $this->texts();
 
         return $this->held($records)->map(fn (Collection $media): array => array_values($media->map(fn (Media $one): array => array_filter([
             'uuid' => $one->uuid,
@@ -188,6 +204,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             'url' => $links->preview($one, $this->preview),
             'original' => $links->original($one),
             'crop' => Crop::of($one)?->toArray(),
+            ...$texts->of($one->custom_properties, $one->mime_type),
         ], fn (mixed $value): bool => $value !== null))->all()));
     }
 
@@ -198,6 +215,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             throw ValidationException::withMessages([$check->field => __('Choose at most :count existing files.', ['count' => self::MOST_COPIED])]);
         }
         $held = $record === null ? new Records : $this->of($record);
+        $texts = $this->texts();
         $sources = $this->sources($items);
         $kept = [];
         $chosen = [];
@@ -208,7 +226,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 $item->existing !== null => in_array($item->existing, $chosen, true) ? __('The file is chosen twice.') : $this->refusal($sources->get($item->existing)),
                 ! $held->has((string) $item->uuid) || in_array($item->uuid, $kept, true) => __('The media isn\'t one of this record\'s collection.'),
                 default => null,
-            };
+            } ?? ($texts->isEmpty() ? null : $this->refusalOfTexts($texts, $item, $held->get((string) $item->uuid) ?? $sources->get((string) $item->existing), $check));
             $kept[] = $item->uuid;
             $chosen[] = $item->existing;
             if ($refusal !== null) {
@@ -223,7 +241,9 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
     public function save(Model $record, mixed $value, Save $save): ?Change
     {
         $held = $this->of($record);
-        $before = array_values($held->map(fn (Media $media): string => $media->name)->all());
+        $texts = $this->texts();
+        $before = $held->map(fn (Media $media): string => $media->name)->all();
+        $after = [];
         $items = array_map(MediaItem::from(...), array_values($value));
         foreach ($items as $at => $item) {
             // Another request may have deleted it since the check.
@@ -241,22 +261,31 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
         foreach ($items as $at => $item) {
             if ($item->uuid === null) {
                 $item->upload === null ? $this->copy($record, $sources->get((string) $item->existing), $item, $at, $save) : $this->add($record, $item, $at, $save);
+                $after[] = $item->name;
                 $isChanged = true;
 
                 continue;
             }
             /** @var Media $media */
-            $media = $held->get((string) $item->uuid);
+            $media = $held->get($item->uuid);
+            [$old, $new] = [$media->custom_properties, $texts->into($media->custom_properties, $media->mime_type, $item->texts)];
+            [$crop, $cropped] = [Crop::of($media), $item->crop];
+            $isCropChanged = $crop?->toArray() !== $cropped?->toArray();
             $media->fill(['name' => $item->name, 'order_column' => $at + 1]);
-            if (Crop::of($media)?->toArray() !== $item->crop?->toArray()) {
-                $media->manipulations = Crop::into($media->manipulations, $item->crop);
+            if ($isCropChanged) {
+                $media->manipulations = Crop::into($media->manipulations, $cropped);
             }
+            if ($new !== $old) {
+                $media->custom_properties = $new;
+            }
+            $before[$item->uuid] = self::logged($before[$item->uuid], $texts->changed($old, $new, $media->mime_type), $isCropChanged ? $crop : null);
+            $after[] = self::logged($item->name, $texts->changed($new, $old, $media->mime_type), $isCropChanged ? $cropped : null);
             $isChanged = $media->isDirty() || $isChanged;
             $media->save();
         }
         $record->unsetRelation('media');
 
-        return $isChanged ? new Change($before, array_column($items, 'name')) : null;
+        return $isChanged ? new Change(array_values($before), $after) : null;
     }
 
     /** Copies the files, whose conversions are made again. */
@@ -286,6 +315,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             'url' => $schema->string(),
             'original' => $schema->string(),
             'crop' => $schema->object(array_fill_keys(['x', 'y', 'width', 'height'], $schema->integer()))->description('In pixels of the original.'),
+            ...$this->texts()->schema($schema),
         ]));
     }
 
@@ -295,12 +325,12 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             return [];
         }
 
-        return array_keys(array_filter([
+        return [...MediaProperty::problems($this->properties), ...array_keys(array_filter([
             "keeps media of {$this->owner}, which has none. Implement Spatie's HasMedia, with its InteractsWithMedia trait." => ! is_a($this->owner, HasMedia::class, true),
             "keeps the media collection [{$this->name}], which {$this->owner} doesn't add in registerMediaCollections()." => is_a($this->owner, HasMedia::class, true) && $this->definition() === null,
             'has maxFiles() below one.' => $this->maxFiles !== null && $this->maxFiles < 1,
             'has existingMedia() in a panel with tenants, and Spatie\'s table says of no media whose it is, so the field offers every tenant\'s. Call acrossTenants() of the MediaLibrary plugin where whoever may see the media may see them all.' => $this->offersExisting && self::plugin()?->sharesMedia() === false,
-        ]));
+        ]))];
     }
 
     public function abilities(): array
@@ -339,12 +369,16 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
         $narrow($found);
         // Not the field's own visibility, since these are the files of other collections.
         $links = new Links;
+        $texts = $this->texts();
 
         return array_values($found->latest((new (Files::model()))->getKeyName())->lazy(self::MOST_FOUND)->take(self::MOST_CHECKED)
             ->filter(fn (Media $media): bool => CurrentPanel::allows('view', $media))
             ->take(self::MOST_FOUND)
-            ->map(function (Media $media) use ($links): Option {
+            ->map(function (Media $media) use ($links, $texts): Option {
                 $option = Option::make($media->uuid, $media->name)->description($media->file_name);
+                if (! $texts->isEmpty()) {
+                    $option->props(['mimeType' => $media->mime_type, ...$texts->of($media->custom_properties, $media->mime_type)]);
+                }
                 $preview = $links->preview($media, $this->preview);
 
                 return $preview === null ? $option : $option->image($preview);
@@ -387,6 +421,31 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
         };
     }
 
+    /** The problem with the texts that the item, whose media or whose source is given, would have. */
+    private function refusalOfTexts(MediaTexts $texts, MediaItem $item, ?Media $media, Check $check): ?string
+    {
+        $type = $media === null ? $check->upload((string) $item->upload)?->file()->getMimeType() : $media->mime_type;
+
+        return $texts->problem($media->custom_properties ?? [], $type, $item->texts, $item->name);
+    }
+
+    /**
+     * The media in the activity log, with what the save changed of it.
+     *
+     * @param  list<string>  $changes
+     */
+    private static function logged(string $name, array $changes, ?Crop $crop): string
+    {
+        $changes = $crop === null ? $changes : [...$changes, __('Cropped').": {$crop->width} × {$crop->height}, {$crop->x}, {$crop->y}"];
+
+        return $changes === [] ? $name : "{$name} (".implode('; ', $changes).')';
+    }
+
+    private function texts(): MediaTexts
+    {
+        return new MediaTexts($this->properties, self::plugin()->contentLocales ?? []);
+    }
+
     private static function plugin(): ?MediaLibrary
     {
         return app()->bound(MediaLibrary::class) ? app(MediaLibrary::class) : null;
@@ -401,6 +460,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             ->usingFileName(Files::nameOf($upload->name, $file->getMimeType()))
             ->setOrder($at + 1)
             ->withManipulations(Crop::into([], $item->crop))
+            ->withCustomProperties($this->texts()->into([], $file->getMimeType(), $item->texts))
             ->withProperties(['uuid' => $uuid])
             ->toMediaCollection($this->name));
     }
@@ -421,6 +481,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 ->usingName($item->name)
                 ->setOrder($at + 1)
                 ->withManipulations($item->crop === null ? $source->manipulations : Crop::into($source->manipulations, $item->crop))
+                ->withCustomProperties($this->texts()->into($source->custom_properties, $source->mime_type, $item->texts))
                 ->withProperties(['uuid' => $uuid]),
         ));
     }
@@ -495,7 +556,13 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
     {
         $links = new Links($this->visibility);
 
-        return $this->held($records)->map(fn (Collection $media): array => array_values($media->map(fn (Media $one): NamedImage => new NamedImage($one->name, $links->preview($one, $this->preview)))->all()));
+        $texts = $this->texts();
+
+        return $this->held($records)->map(fn (Collection $media): array => array_values($media->map(function (Media $one) use ($links, $texts): NamedImage {
+            [$name, $caption] = $texts->shown($one);
+
+            return new NamedImage($name, $links->preview($one, $this->preview), $caption);
+        })->all()));
     }
 
     private static function owner(Model $record): Model&HasMedia
@@ -537,6 +604,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
             'reorderable' => $this->isReorderable,
             'editable' => $this->hasImageEditor && $isOfImages,
             'existing' => $this->mayChoose(),
+            ...$this->texts()->props(),
             'labels' => [
                 'drop' => $limit === 1 ? __('Drop a file here, or') : __('Drop files here, or'),
                 'browse' => __('browse'),
@@ -556,6 +624,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 'cropHeight' => __('Height'),
                 'cropApply' => __('Apply'),
                 'cropRemove' => __('Remove the crop'),
+                'close' => __('Close'),
                 'cropCancel' => __('Cancel'),
                 'cropLoading' => __('Loading the image'),
                 'cropFailed' => __('The image couldn\'t be read.'),
@@ -577,6 +646,18 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 'existingAdd' => __('Add'),
                 'existingCancel' => __('Cancel'),
                 'existingAdded' => __(':name added.'),
+                ...MediaTexts::labels(),
+                'details' => __('Edit details of :name'),
+                'detailsPlace' => __(':name, file :position of :count'),
+                'detailsPrevious' => __('Previous'),
+                'detailsNext' => __('Next'),
+                'detailsDone' => __('Done'),
+                'detailsCancel' => __('Cancel'),
+                'detailsName' => __('Name'),
+                'detailsForAll' => __('Use for all :count files'),
+                'detailsUsedForAll' => __(':property used for all :count files.'),
+                'noAlternativeText' => __('No alternative text'),
+                'textMissing' => __(':property is missing'),
             ],
         ];
     }

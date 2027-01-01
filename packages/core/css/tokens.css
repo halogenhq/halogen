@@ -48,7 +48,7 @@
     --border: #e5e5e2;
     --input: #bfc0ba;
     --control: #83857d;
-    --ring: #151713;
+    --ring: #62655d;
 
     --chart-1: #23261e;
     --chart-2: #1d9999;
@@ -75,14 +75,18 @@
     --background: #10110f;
     --foreground: #f1f2ec;
     --card: #1b1c19;
+    --card-foreground: var(--foreground);
     --popover: #212220;
+    --popover-foreground: var(--foreground);
     --primary: #c9f31d;
     --primary-foreground: #151902;
     --primary-text: #c9f31d;
     --secondary: #2b2c27;
+    --secondary-foreground: var(--foreground);
     --muted: #292a25;
     --muted-foreground: #a1a49a;
     --accent: #2b2c27;
+    --accent-foreground: var(--foreground);
     --destructive: #f89996;
     --success: #329d5a;
     --success-foreground: #051309;
@@ -111,9 +115,12 @@
 
     --sidebar: #080907;
     --sidebar-foreground: #c3c5bc;
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: #1b1c19;
     --sidebar-accent-foreground: #f5f6f0;
     --sidebar-border: #20211d;
+    --sidebar-ring: var(--ring);
 }
 
 /*
@@ -193,8 +200,8 @@
     --tone-text: var(--gray-text);
 }
 
-/* The panel's header takes no room in a panel without one: the shell marks its root then. */
-:root:has([data-halogen-layout][data-without-topbar]) {
+/* The panel's header takes no room on a page without one: the shell marks its root then, as the guests' pages do. */
+:root:has(:is([data-halogen-layout][data-without-topbar], [data-halogen-auth-page])) {
     --header-height: 0px;
 }
 

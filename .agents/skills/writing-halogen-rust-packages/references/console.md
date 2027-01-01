@@ -24,7 +24,8 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 | Command | Does |
 |---|---|
 | `halogen:doctor` | Reports what a panel's boot can't know, such as a missing index or an unused key |
-| `halogen:prune` | Deletes what the panel's retention settings let go, one run at a time on the servers that share a cache store |
+| `halogen:prune` | Deletes what the panel's retention settings let go and runs what each plugin passed to `Panel::on_prune`, one run at a time on the servers that share a cache store |
+| `halogen:forget-user` | Erases a user from every store of the panels of their type, as `accounts::forget_user` does, and exits with 1 where a store written by hand has no `forget_user` |
 | `halogen:ssr` | Writes the renderer's server module, the panels' messages and their versions to `bootstrap/ssr`, for the panels with `Panel::ssr` |
 | `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
 | `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
@@ -65,7 +66,7 @@ A component's generator writes three files and a registration:
 
 ## Stubs
 
-- **Halogen's** are in `console/stubs/`, listed by `NAMES` in `console/stub/mod.rs`. They hold Rust, migrations and custom elements. Those in `console/stubs/plugin/` are the files that a plugin's or a theme's repository has the same in every language, so `go/console/stubs/plugin/` holds the same bytes and `npm run copies:check` compares the two. What one implementation adds to such a file, its job of `release.yml` for one, is a part of its own, `plugin.crate.*` here and `plugin.module.*` in Go. Each language's generator writes its own entry into `readme_languages`, `advisory_languages`, `contributing_*`, `dependabot_languages` and `compatibility_languages`, and a repository of several languages holds one entry of each, so another language joins as an entry.
+- **Halogen's** are in `console/stubs/`, listed by `NAMES` in `console/stub/mod.rs`. They hold Rust, migrations and custom elements. Those in `console/stubs/plugin/` are the files that a plugin's repository has the same in every language, so `go/console/stubs/plugin/` holds the same bytes and `npm run copies:check` compares the two. What one implementation adds to such a file, its job of `release.yml` for one, is a part of its own, `plugin.crate.*` here and `plugin.module.*` in Go. Each language's generator writes its own entry into `readme_languages`, `advisory_languages`, `contributing_*`, `dependabot_languages` and `compatibility_languages`, and a repository of several languages holds one entry of each, so another language joins as an entry.
 - **A renderer's** are its `STUBS`, under the contract's names: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Their source is `packages/react/stubs`, where the renderer's own tests compile them.
 - **An application's copy** in `stubs/halogen/` wins over both.
 - A stub's placeholders are `{{ name }}`. A template that only one command fills belongs to that command's file.

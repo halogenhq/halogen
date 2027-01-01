@@ -247,7 +247,9 @@ impl<P: PanelPage> PageActions<P> {
         action.authorize(user).await?;
         let input = action.input_json_schema(user).await?.map(Schema::to_value);
         Ok(ExposedAction {
-            is_download: action.is_download(),
+            is_download: action.is_download() && !action.is_queued(),
+            reveals: action.reveals(),
+            requires_file: action.requires_file(user).await?,
             ..ExposedAction::of(
                 action.schema_for(user).await?,
                 ActionTarget::Resource,

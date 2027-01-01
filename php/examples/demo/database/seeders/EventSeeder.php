@@ -11,6 +11,8 @@ use App\Enums\MeetupKind;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Venue;
+use Halogen\Signature\Signed;
+use Halogen\Signature\SigningMethod;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 use Spatie\Tags\Tag;
@@ -184,10 +186,13 @@ final class EventSeeder extends Seeder
         'Community' => 'Cộng đồng',
     ];
 
-    // By the meetup's place above, in the order that its page shows them.
+    // By the meetup's place above, in the order that its page shows them. Nobody has described the one of the night itself yet.
     private const array PHOTOS = [
-        0 => ['stage.jpg' => 'Lan Phan on stage', 'audience.jpg' => 'A full house'],
-        1 => ['workshop.jpg' => 'Tuning at the tables'],
+        0 => [
+            'stage.jpg' => ['Lan Phan on stage', ['alt' => 'Lan Phan speaks beside a screen of slides', 'credit' => 'Chi Vo']],
+            'audience.jpg' => ['A full house', []],
+        ],
+        1 => ['workshop.jpg' => ['Tuning at the tables', ['alt' => 'Three people tune a database on their laptops', 'credit' => 'An Pham']]],
     ];
 
     // Vietnam keeps no summer time.
@@ -208,8 +213,11 @@ final class EventSeeder extends Seeder
         foreach (self::MEETUPS as $index => $meetup) {
             $created = $this->meetup($index, $meetup, $venues);
             $created->attachTags(array_map(fn (string $topic): Tag => $topics[$topic], $meetup['topics']));
-            foreach (self::PHOTOS[$index] ?? [] as $file => $name) {
-                $created->copyMedia(base_path("../../../examples/forge/media/meetups/{$file}"))->usingName($name)->toMediaCollection('photos');
+            foreach (self::PHOTOS[$index] ?? [] as $file => [$name, $texts]) {
+                $created->copyMedia(base_path("../../../examples/forge/media/meetups/{$file}"))->usingName($name)->withCustomProperties($texts)->toMediaCollection('photos');
+            }
+            if ($index === 0) {
+                $this->handBack($created);
             }
         }
 
@@ -218,6 +226,23 @@ final class EventSeeder extends Seeder
         $latest = Post::query()->latest()->firstOrFail();
         $latest->update([
             'content' => $latest->content."<div data-type=\"customBlock\" data-id=\"meetup-card\" data-config=\"{&quot;meetup_id&quot;:{$next->id}}\"></div>",
+        ]);
+    }
+
+    /** The caretaker of The Forge Loft signs at the end of the evening. MediaSeeder puts the picture on its disk. */
+    private function handBack(Meetup $meetup): void
+    {
+        Signed::query()->create([
+            'record_type' => $meetup->getMorphClass(),
+            'record_id' => $meetup->id,
+            'name' => 'room_return',
+            'signer' => 'Quang Dinh',
+            'method' => SigningMethod::Drawn,
+            'statement' => 'The room was returned in good order.',
+            'disk' => 'local',
+            'path' => 'signatures/quang-dinh.png',
+            'collected_by' => $this->member('moderator@example.com')->id,
+            'signed_at' => $meetup->ends_at,
         ]);
     }
 

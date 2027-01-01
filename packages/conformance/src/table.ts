@@ -320,6 +320,26 @@ export function runTable({ mount }: TableOptions): void {
                 },
             );
 
+            it('take Enter in a cell down the column, and Shift+Enter up it, saving each cell as it is left', async () => {
+                const minutes = column('minutes', 'Minutes', { component: 'TextInputColumn', type: 'number' });
+                const rows = records.map((record) => ({ ...record, minutes: 5 }));
+                await show({ columns: [title, minutes] }, { rows });
+                const inputs = await screen.findAllByRole<HTMLInputElement>('spinbutton', { name: 'Minutes' });
+                await focus(inputs[0]);
+                await type(inputs[0], '7');
+                await press(inputs[0], 'Enter');
+                expect(document.activeElement).toBe(inputs[1]);
+                await waitFor(() => expect(visits).toHaveLength(1));
+                expect([visits[0].path, visits[0].data]).toEqual(['/admin/posts/1/columns/minutes', { value: 7 }]);
+                await press(inputs[1], 'Enter');
+                expect(document.activeElement).toBe(inputs[2]);
+                await press(inputs[2], 'Enter');
+                expect(document.activeElement, 'the last row keeps the focus').toBe(inputs[2]);
+                await press(inputs[2], 'Enter', { shiftKey: true });
+                expect(document.activeElement).toBe(inputs[1]);
+                expect(visits, 'a cell left as it was writes nothing').toHaveLength(1);
+            });
+
             it('disable the control of a cell that their record disables', async () => {
                 const toggle = column('featured', 'Featured', { component: 'ToggleColumn' });
                 const rows = records.map((record, index) => ({
@@ -999,19 +1019,46 @@ export function runTable({ mount }: TableOptions): void {
                 { id: 1, title: 'Async Rust', starts_at: '2026-12-30T18:00:00Z', ends_at: '2026-12-30T21:00:00Z' },
                 { id: 2, title: 'WebAssembly', starts_at: '2026-12-30T22:00:00Z', ends_at: '2026-12-31T01:00:00Z' },
             ];
-            const calendar = async (view: 'month' | 'agenda' | undefined, width: number) => {
+            const calendar = async (
+                view: 'month' | 'agenda' | undefined,
+                width: number,
+                rows: ResourceRecord[] = meetups,
+            ) => {
                 vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
                 // The address has the view that the user chose, and none where the list opens on its default.
                 const url = `/admin/posts${view ? `?calendar=${view}` : ''}`;
                 const query = { layout: 'calendar', calendar: view ?? 'month', date: '2026-12-01' } as const;
                 const shown = { calendar: { start: 'starts_at', end: 'ends_at' }, toolbarActions: [remove] };
-                await show(shown, { rows: meetups, ...queried(query), page: { url } });
+                await show(shown, { rows, ...queried(query), page: { url } });
             };
 
             it("shows an event's hour where the month has the room", async () => {
                 await calendar('month', 1100);
                 await find({ text: '6:00pm' });
                 await scene.audit();
+            });
+
+            it('draws a record in the color that the calendar gives it, and marks it in the agenda', async () => {
+                const [workshop, talk] = meetups;
+                const colored: ResourceRecord[] = [{ ...workshop, $layoutColor: 'warning' }, talk];
+                const colorOf = (title: string) => {
+                    const event = screen.getAllByText(title)[0].closest('[data-event]')!;
+                    return ['warning', 'primary'].filter(
+                        (color) => event.matches(`.color-${color}`) || event.querySelector(`.color-${color}`),
+                    );
+                };
+                await calendar('month', 1100, colored);
+                await find({ text: 'Async Rust' });
+                expect([colorOf('Async Rust'), colorOf('WebAssembly')]).toEqual([['warning'], ['primary']]);
+                await scene.clear();
+                await calendar('agenda', 1100, colored);
+                await find({ text: 'Async Rust' });
+                expect([colorOf('Async Rust'), colorOf('WebAssembly')]).toEqual([['warning'], ['primary']]);
+                await scene.clear();
+                await calendar('month', 366, colored);
+                await get('link', 'Show December 30, 2026: Async Rust, WebAssembly');
+                const dots = [...document.querySelectorAll('[data-dot]')].slice(0, 2);
+                expect(dots.map((dot) => dot.matches('.color-warning'))).toEqual([true, false]);
             });
 
             it("names a narrow month's days by their events, and opens one in the agenda", async () => {
@@ -1297,6 +1344,26 @@ export function runTable({ mount }: TableOptions): void {
                 };
                 expect(await offered(['delete'])).toEqual(['Delete']);
                 expect(await offered(['restore', 'force-delete'])).toEqual(names);
+            });
+
+            it('offers as many records as a queued action takes, past which the others say why they wait', async () => {
+                const archive = { name: 'archive', label: 'Archive', requiresConfirmation: false, queued: true };
+                const names = ['delete', 'archive'];
+                await show(
+                    { toolbarActions: [remove, archive], maxSelectableRecords: 1000 },
+                    {
+                        paginator: page({ total: 1204, last_page: 121 }),
+                        page: { bulkActions: { '1': names, '2': names, '3': names } },
+                    },
+                );
+                await click(await get('checkbox', 'Select page'));
+                await push('Select all 1204');
+                const button = async (name: string) => within(await bar()).getByRole('button', { name });
+                const late = await button('Delete');
+                expect(late.getAttribute('aria-disabled')).toBe('true');
+                expect(described(late)).toContain('At most 1000 records at a time');
+                expect((await button('Archive')).getAttribute('aria-disabled')).not.toBe('true');
+                await scene.audit();
             });
 
             it('asks to type the count before a permanent delete of every matching record, and of no fewer', async () => {

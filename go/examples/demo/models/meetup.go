@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
+	signature "github.com/halogenhq/halogen-signature/go"
 )
 
 // MeetupKind is what happens at a meetup.
@@ -209,6 +210,9 @@ type Meetup struct {
 	// Photos are the night's photos, Spatie's media of the collection photos,
 	// which the Media library plugin writes.
 	Photos []medialibrary.MediaItem `json:"photos" db:"-"`
+	// RoomReturn is the signature of the venue's caretaker for the room, which
+	// the Signature plugin writes.
+	RoomReturn *signature.Value `json:"room_return" db:"-"`
 	// Slides are the paths of the speakers' decks on the public disk, as
 	// PDFs, after the meetup.
 	Slides db.JSON[[]string] `json:"slides"`
@@ -233,6 +237,12 @@ type Meetup struct {
 	AgendaItemsExists *bool `json:"agenda_items_exists,omitzero" model:"exists=agenda_items"`
 	// Issues are the newsletter's issues that lead with the meetup.
 	Issues []Issue `json:"issues,omitzero" model:"morph_many,name=lead"`
+}
+
+// HasUsedItsRoom reports whether the evening took place in a venue's room,
+// which the organisers hand back.
+func (m *Meetup) HasUsedItsRoom() bool {
+	return m.VenueID != nil && m.CancelledAt == nil && !m.StartsAt.After(time.Now())
 }
 
 // AgendaItem is a slot of a meetup's programme, which the meetup form writes

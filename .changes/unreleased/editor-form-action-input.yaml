@@ -1,0 +1,3 @@
+kind: Added
+body: A form action asks for input in a modal. Give it fields with `schema` (`Schema` in Go), and its handler receives the values beside the form's state.
+time: 2027-01-01T19:30:00+07:00

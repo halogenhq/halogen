@@ -23,10 +23,11 @@ use laravel::model::Model;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use self::advisories::{Advisories, Match};
+use self::advisories::{Advisories, HalogensAdvisories, Match};
 use super::default_order::DefaultOrder;
 use crate::PanelUser;
 use crate::assistant::Assistant;
+use crate::contrast;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::{AnyPanel, Panels, unnamed};
 use crate::plugin::{PluginSection, Target};
@@ -39,6 +40,8 @@ pub(crate) mod readiness;
 
 // How many rows a table holds before a page that counts, sorts or searches them all is slow.
 const LARGE_TABLE: u64 = 100_000;
+
+const HALOGEN: &str = env!("CARGO_PKG_VERSION");
 
 /// What `halogen:doctor` reads of a resource: its model's table as the database has it, and how the
 /// resource reads the table. `#[halogen::resource]` builds it.
@@ -398,6 +401,10 @@ pub(crate) struct Report {
     plugins: Vec<PluginReport>,
     themes: Vec<ThemeReport>,
     icon_sets: Vec<IconSetReport>,
+    /// The pairs of tokens that the panel's stylesheets and colors leave hard to read. It may mean to, so each counts as
+    /// no problem.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    contrast: Vec<String>,
     resources: Vec<ResourceReport>,
     /// What runs its `authorize` without the panel's `authorize_with` hooks, for want of an `OWNER`. It may mean to, so
     /// it counts as no problem.
@@ -455,6 +462,9 @@ impl PanelDoctor {
             let panel = Arc::clone(&panel);
             Box::pin(async move {
                 let mut report = checkup(&panel, Depth::Doctor).await?;
+                let misfilled = panel.localization.translator.misfilled();
+                report.panel.extend(misfilled.into_iter().map(Finding::Advice));
+                report.contrast = contrast::of_panel(&panel);
                 report.untranslated = panel
                     .untranslated()
                     .into_iter()
@@ -479,6 +489,7 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> laravel::Re
         plugins: plugins(panel),
         themes: themes(panel),
         icon_sets: icon_sets(panel),
+        contrast: Vec::new(),
         resources: Vec::new(),
         unnamed: unnamed(panel),
         untranslated: Vec::new(),
@@ -634,7 +645,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     }
     if panel.files.allows_public_disk {
         findings.push(Finding::Choice(
-            "`allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows."
+            "`allow_public_files_disk` lets anyone with a link download the uploads, exports, failed import rows and actions' files."
                 .to_owned(),
         ));
     }
@@ -776,6 +787,16 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
             Err(error) => findings.push(failed("The table of discussion messages can't be read", &error)),
         }
     }
+    if let Some(mutes) = crate::discussions::mutes::store(panel) {
+        match mutes.has_table().await {
+            Ok(true) => {}
+            Ok(false) => findings.push(Finding::Blocker(
+                "The database has no table of muted discussions, which every discussion reads: run its migration."
+                    .to_owned(),
+            )),
+            Err(error) => findings.push(failed("The table of muted discussions can't be read", &error)),
+        }
+    }
     findings.extend(import_findings(panel).await);
     if let Err(error) = probe(panel.files.disk.as_deref()).await {
         let disk = panel.files.disk.as_deref().unwrap_or(&config.filesystems.default);
@@ -911,13 +932,13 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
     TypeId::of::<F>() == type_of(crate::any_user::<U>)
 }
 
-/// Check each panel: each resource against its model's table, with the policy method of each
-/// ability, and the panel's defaults that are unsafe outside local development, and list its
-/// plugins, its themes and the words that each of its locales lacks a translation of. It reports and fails only with `--strict`.
+/// Check each panel: each resource against its model's table, with the policy method of each ability, and the panel's
+/// defaults that are unsafe outside local development, and list its plugins, its themes, the colors that are hard to
+/// read and the words that each of its locales lacks a translation of. It reports and fails only with `--strict`.
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
-    /// Fetch the plugin directory's advisories, and warn about each plugin whose version one names.
+    /// Fetch the advisories of Halogen and of the plugin directory, and warn about each that names an installed version.
     #[arg(long)]
     advisories: bool,
     /// Exit with a failure when there is a problem.
@@ -930,12 +951,21 @@ pub(crate) async fn doctor(
 ) -> laravel::Result<u8> {
     let mut checkups = checkups(&panels).await?;
     if advisories {
-        checkups.advise(&Advisories::fetch().await?);
+        checkups.advise(
+            HalogensAdvisories::fetch().await?.of(HALOGEN)?,
+            &Advisories::fetch().await?,
+        );
     }
     if json {
         console.line(serde_json::to_string_pretty(&checkups)?);
     } else {
         print(console, &checkups.panels);
+        for advisory in checkups.advisories.iter().flatten() {
+            console.warn(advisory.line(&format!("Halogen {HALOGEN}")));
+        }
+        if checkups.advisories.as_ref().is_some_and(Vec::is_empty) {
+            console.line("No advisories name Halogen's version.");
+        }
         match checkups.problems {
             0 => console.success("No problems found."),
             1 => console.warn("1 problem found."),
@@ -952,20 +982,24 @@ struct PanelReport {
     report: Report,
 }
 
-/// What `halogen:doctor --json` prints: each panel's report, and how many problems they have
-/// together.
+/// What `halogen:doctor --json` prints: each panel's report, and how many problems they and
+/// Halogen's version have together.
 #[derive(Serialize)]
 pub(crate) struct Checkups {
     panels: Vec<PanelReport>,
+    /// Halogen's advisories that name its version, with `--advisories`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    advisories: Option<Vec<Match>>,
     problems: usize,
 }
 
 impl Checkups {
-    fn advise(&mut self, advisories: &Advisories) {
+    fn advise(&mut self, halogens: Vec<Match>, plugins: &Advisories) {
         for plugin in self.panels.iter_mut().flat_map(|panel| &mut panel.report.plugins) {
-            plugin.advisories = Some(advisories.of(plugin.id, plugin.version));
+            plugin.advisories = Some(plugins.of(plugin.id, plugin.version));
         }
-        self.problems = self.panels.iter().map(|panel| panel.report.count()).sum();
+        self.problems = halogens.len() + self.panels.iter().map(|panel| panel.report.count()).sum::<usize>();
+        self.advisories = Some(halogens);
     }
 }
 
@@ -980,6 +1014,7 @@ pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
     Ok(Checkups {
         problems: reports.iter().map(|panel| panel.report.count()).sum(),
         panels: reports,
+        advisories: None,
     })
 }
 
@@ -1001,7 +1036,11 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
             );
             for plugin in &report.plugins {
                 for advisory in plugin.advisories.iter().flatten() {
-                    console.warn(advisory.line(plugin.id, plugin.version.unwrap_or_default()));
+                    console.warn(advisory.line(&format!(
+                        "The `{}` plugin {}",
+                        plugin.id,
+                        plugin.version.unwrap_or_default()
+                    )));
                 }
             }
             if report
@@ -1027,6 +1066,13 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
             console.new_line();
             console.info("Icon sets");
             console.table(["Icon set"], report.icon_sets.iter().map(|set| [set.id]));
+        }
+        if !report.contrast.is_empty() {
+            console.new_line();
+            console.info("Colors that are hard to read");
+            for pair in &report.contrast {
+                console.line(pair);
+            }
         }
         for resource in &report.resources {
             console.new_line();

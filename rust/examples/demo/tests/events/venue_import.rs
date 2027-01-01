@@ -3,6 +3,7 @@
 
 use app::models::{DatabaseNotification, Meetup, Role, User, Venue, VenuePolicy};
 use halogen::action::Actions;
+use halogen::events::{QueuedActionEnd, QueuedActionEnded, QueuedActionStarted};
 use halogen::form::{DateTimePicker, Form, TextInput};
 use halogen::import::{DurableImport, ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -11,7 +12,7 @@ use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, Notification, Status};
 use laravel::auth::Access;
-use laravel::foundation::Providers;
+use laravel::event;
 use laravel::model::create;
 use laravel::testing::TestRun;
 use laravel::testing::prelude::*;
@@ -90,7 +91,7 @@ impl Action for ConfirmBooking {
 fn with_seasons() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<SeasonVenueResource>());
             providers.add(app::write::panel());
         })
@@ -130,6 +131,40 @@ async fn a_queued_booking_runs_on_the_venues_meetup(app: Application) -> laravel
     notifications.assert_database_notification_sent::<Notification>(&organiser, |notification| {
         notification.title == "Booking confirmed." && notification.status == Status::Success
     });
+    Ok(())
+}
+
+#[laravel::test(app = with_seasons)]
+async fn a_queued_booking_of_a_venue_that_is_gone_ends_without_a_start(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let organiser = staff(Role::Moderator).await?;
+    let loft = Venue::factory().create().await?;
+    let night = create!(Meetup::factory() { venue: &loft }).await?;
+    let queue = queue::fake();
+    app.halogen()
+        .tenant(&forge)
+        .relation_manager::<SeasonVenueResource, SeasonRelationManager>(loft.id)
+        .call_action::<ConfirmBooking>(night.id, ())
+        .acting_as_past_challenge(&organiser)
+        .await
+        .assert_redirect();
+    let (jobs, finished) =
+        queue.queued_relation_manager_run::<SeasonVenueResource, SeasonRelationManager, DatabaseNotification, _>();
+    night.delete().await?;
+    loft.delete().await?;
+
+    let events = event::fake().only::<QueuedActionStarted>().only::<QueuedActionEnded>();
+    for job in jobs {
+        app.job(job).await.assert_failed();
+    }
+    app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
+    events.assert_not_dispatched::<QueuedActionStarted>();
+    let ended = events.dispatched::<QueuedActionEnded>();
+    assert_eq!(ended.len(), 1);
+    assert_eq!((ended[0].end, ended[0].succeeded), (QueuedActionEnd::Failed, 0));
     Ok(())
 }
 

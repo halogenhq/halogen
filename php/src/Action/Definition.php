@@ -69,9 +69,17 @@ final class Definition extends Modal
 
     public private(set) bool $isDownload = false;
 
+    /** @internal */
+    public private(set) bool $isOpenable = false;
+
+    public private(set) bool $isRevealing = false;
+
     public private(set) bool $isUndoable = false;
 
     public private(set) bool $isAtomic = false;
+
+    /** @internal */
+    public private(set) bool $leavesTransactions = false;
 
     public private(set) bool $isQueued = false;
 
@@ -129,7 +137,7 @@ final class Definition extends Modal
      */
     public function isOfForm(): bool
     {
-        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
+        return ! $this->isSlideOver && ! $this->isVersioned && ! $this->isDownload && ! $this->isRevealing && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
             && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
@@ -305,6 +313,30 @@ final class Definition extends Modal
         return $this;
     }
 
+    /**
+     * Opens the file that the action answers with over the page, which previews what it can and offers the download. It does
+     * what `downloads()` does.
+     */
+    public function openable(): static
+    {
+        $this->isOpenable = true;
+
+        return $this->downloads();
+    }
+
+    /**
+     * Lets an action on one record, on a selection as a whole or on none answer with `ActionResult::reveal()`. Only the
+     * panel's pages run it: the HTTP API, the MCP server and the assistant answer that it runs there, before it does
+     * anything. The panel refuses to serve when the action is also `queued()`, whose page is gone by the time it ends, or
+     * `downloads()`.
+     */
+    public function reveals(): static
+    {
+        $this->isRevealing = true;
+
+        return $this;
+    }
+
     /** Writes every record of a bulk action's run or none, once one of them fails. */
     public function atomic(): static
     {
@@ -314,8 +346,20 @@ final class Definition extends Modal
     }
 
     /**
+     * Runs a record's or a bulk action outside the transaction that it has otherwise, for one that calls a service, such as a
+     * payment gateway: a transaction holds its locks for the length of the call, and can't take the call back. The record is
+     * read and authorized again right before, but stays unlocked, and an exception undoes nothing that the action wrote.
+     */
+    public function withoutDatabaseTransactions(): static
+    {
+        $this->leavesTransactions = true;
+
+        return $this;
+    }
+
+    /**
      * Runs the action on the queue: the request answers at once, the pages show how far it is, and a message under the bell
-     * tells how it ended. A selection runs in jobs of 100 records.
+     * tells how it ended, with the file of an action that `downloads()`. A selection runs in jobs of 100 records.
      */
     public function queued(): static
     {

@@ -18,11 +18,11 @@ type Infolist struct {
 }
 
 // New returns an infolist of components, entries and layouts of them, laid
-// out in two columns from a medium container:
+// out in as many of four columns as keep 14rem each:
 //
 //	entries.New(entries.NewTextEntry(&p.Title), form.NewSection("Activity").Lazy().Schema(…))
 func New(components ...form.Component) *Infolist {
-	i := &Infolist{components: components, columns: grid.Columns(2)}
+	i := &Infolist{components: components, columns: grid.Columns(4)}
 	i.infolistBinding = bind.Placed(i.bindInfolist)
 
 	return i

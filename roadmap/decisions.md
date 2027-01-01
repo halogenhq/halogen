@@ -93,14 +93,15 @@ Why: people judge an admin panel by the first thing that they miss in it.
 
 ### D53: AI is in v1
 
-All of Halogen's AI is in 1.0: AI access, the MCP server, the assistant with its screens, and the development server. Every part is stable then. Only Go's provider layer may be experimental, until it moves onto Laravel Go's AI SDK (D51, D60).
+All of Halogen's AI is in 1.0: AI access, the MCP server, the assistant with its screens, and the development server. Every part is stable then (D60).
 
 Why: AI in core is one of the four things that Halogen competes on (D46).
 
 ### D60: What 1.0 promises
 
-- **Stable at 1.0:** AI access, both MCP servers, the assistant and its screens, and the HTTP API, on the same compatibility terms in every language.
-- **The one exception** is Go's provider layer. It may change in a minor until it is on Laravel Go's AI SDK, before or after 1.0.
+- **Everything,** on the same compatibility terms in every language: the panel, AI access, both MCP servers, the assistant and its screens, and the HTTP API. No part is experimental.
+- **A language that D91's review names** may still change after 1.0, and the support policy names it.
+- **The assistant's provider layer** may change in a minor until it is on Laravel's AI SDKs in Rust and Go. That happens before 1.0, so 1.0 waits for it (D51).
 - **The schema is frozen last,** after everything that writes to the wire.
 
 Why: a feature that 1.0 leaves out of its promise is one that a host can't build on.
@@ -143,6 +144,7 @@ Where conventions disagree, this order wins: the language's own guidelines, its 
 | Record attributes, the framework's JSON | As stored, or as the framework emits them | `created_at`, `current_page` |
 | Inertia pages | PascalCase under `Halogen/`, for every segment | `Halogen/Resources/Index` |
 | Other frontend files | kebab-case files with named exports | `app-sidebar.tsx`, `AppSidebar` |
+| A user's columns of second factors | The same in every language, except that PHP's `halogen_passkeys` is `passkeys` in Rust and Go: Laravel PHP's own passkeys give the user a relation `passkeys` | `app_authentication_secret` |
 | Environment variables | The `HALOGEN_` prefix | `HALOGEN_MCP_IDP_ISSUER` |
 | Markdown files | Lowercase kebab-case, except names such as `README`, `AGENTS` and `SKILL` | `phases/p21-launch.md` |
 | Roadmap IDs, branches, tags | Uppercase IDs, lowercase branches, `vX.Y.Z` with `go/vX.Y.Z` | `P1`, `T1.2`, `v1.0.0` |
@@ -315,7 +317,7 @@ Why: the URL stays the one source of a state that people send each other.
 ### D41: One search and sort semantics on every engine
 
 - **Search ignores case and accents by default,** so "pho" finds "Phở". Each engine gets there with its own tool, and a column opts out for exact text.
-- **Full-text search works on every engine,** on FTS5 in SQLite.
+- **Full-text search finds a word by its start,** and a quoted phrase by whole words. It works on every engine, on FTS5 in SQLite. In PHP, a list on SQLite searches as it does by default, since Laravel has no full-text search for that engine.
 - **Missing values sort last in both directions,** and a column overrides it.
 
 What a framework's public builder lacks for this, Halogen builds where it can (D38).
@@ -433,6 +435,15 @@ One closure for a resource's form and table in Go wasn't taken, since named func
 
 Why: each follows its language's own conventions, and what breaks a host lands together.
 
+### D106: A rich editor's text is the words that a reader sees
+
+- **The length limits count that text,** by Unicode code point: no markup, image or line end. `conformance/vectors/rich-text-lengths.json` has the rule.
+- **The editor takes a text past its limit,** and its count turns red. The save refuses it.
+- **An image's caption is text.** It counts, and it may have formatting and links. The alternative text doesn't count.
+- **A caption is saved in standard HTML,** a `<figure>` with a `<figcaption>`. An image without one stays a plain `<img>`.
+
+Why: a person can't see how long the HTML is, so a limit on it would make no sense to them. An editor that stops at the limit cuts off a pasted text without saying so. The alternative text stands in for the image, and a caption stands beside it for everyone.
+
 ## Security
 
 ### D12: Secure defaults, stricter than Filament
@@ -455,9 +466,18 @@ Why: a default that a host has to find and turn on protects nobody.
 
 ### D30: Strict script CSP and a theme set on the server
 
-The policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe-eval'`, and a browser test fails on any violation. A strict `style-src` is claimed only once it is measured. The theme comes from an `appearance` cookie that the server renders into `<html>`.
+The policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe-eval'`, and a browser test fails on any violation. A plugin's feature that needs WebAssembly adds `'wasm-unsafe-eval'` itself, only where the host turns that feature on, as with the camera of Barcodes. The panel serves the file. A strict `style-src` is claimed only once it is measured. The theme comes from an `appearance` cookie that the server renders into `<html>`.
 
-Why: a script that sets the theme before the first paint would need a place in the policy, and the server can set it without one.
+Why: a script that sets the theme before the first paint would need a place in the policy, and the server can set it without one. `'wasm-unsafe-eval'` lets WebAssembly compile, and `eval` stays refused. Most panels need neither.
+
+### D107: Halogen forgets a user with one call
+
+- **One call,** or `halogen:forget-user`, erases a user from every table that the panels keep, in one transaction. Deleting an account from the profile runs it. A delete through a resource doesn't, so the host calls it there.
+- **What others rely on stays.** The user's messages in a discussion are emptied and not deleted, so the replies keep their thread. The activity log keeps the entries of what they did, without their ID.
+- **A store that the host wrote** takes part through `forget_user` in Rust and `UserForgetter` in Go. One that doesn't is reported, and the command fails.
+- **The host's and a plugin's own tables** are the host's to clear.
+
+Why: each feature with a table of its own would be one more place for a host to know and to miss. A store that is passed over in silence would leave data behind a call that reported success.
 
 ## AI and MCP
 
@@ -526,7 +546,7 @@ The assistant is in core, free, and off until the host configures a provider, a 
 - **A standard stream, and a client of our own:** the AI SDK's UI message stream, read by a small client in core that every renderer shares.
 - **Limits:** a rate, a daily budget of tokens and a number of steps for each user, which the host changes.
 
-**The provider layer is Laravel's AI SDK where it has no bug that reaches a user, and Halogen's own elsewhere.** PHP's is `laravel/ai`. Rust and Go keep Halogen's adapters until a release of their SDK passes every provider case.
+**The provider layer is Laravel's AI SDK where it has no bug that reaches a user, and Halogen's own elsewhere.** PHP's is `laravel/ai`. Rust and Go keep Halogen's adapters until a release of their SDK passes every provider case, which has to come before 1.0.
 
 Why: one interface with the same recorded cases in both languages beats two libraries with a loop, messages and errors of their own, such as rig-core and the providers' Go SDKs. The approvals, the storage and the run stay Halogen's in every case, since the SDK asks for approval without reading the database and ends with the connection.
 
@@ -542,18 +562,25 @@ Why: they share the tools, the screens' data and the renderer's parts, so one wi
 
 Why: an agent that reads the installed version writes code that compiles. Laravel Boost works the same way.
 
-### D68: Both MCP servers use the official SDKs
+### D68: Both MCP servers run on a stable SDK of their language
 
-The panel's server and the development server run on the official SDK of their language, such as [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) and [`go-sdk`](https://github.com/modelcontextprotocol/go-sdk). The SDKs own the protocol and the transports. Halogen owns the tools, the policies and the integration. No implementation moves to a framework's own MCP server.
+The panel's server and the development server run on a maintained SDK in each language:
 
-Why: a framework's server would be a second API to follow.
+- **Rust and Go** use the protocol's official SDKs, [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) and [`go-sdk`](https://github.com/modelcontextprotocol/go-sdk). Neither moves to its framework's own MCP server.
+- **PHP** uses [`laravel/mcp`](https://github.com/laravel/mcp), Laravel's own package, for both servers. The protocol's SDK for PHP calls itself experimental until its first major version, and `laravel/mcp` is stable.
+
+The SDK owns the protocol and the transports. Halogen owns the tools, the policies and the integration.
+
+Why: 1.0 promises both servers, so what they run on has to be stable. In Rust and Go a framework's server would be a second API to follow.
 
 ## Plugins and themes
 
 ### D61: A plugin platform and free official plugins in v1
 
 - **The platform is part of 1.0:** plugins configured in code, a generator for a plugin's repository, a test harness, Tailwind for plugins, themes as packages, frozen CSS hooks and a directory (D65). Authors build on a contract that is frozen with 1.0.
-- **The official plugins are free,** in every language. Each builds on Spatie's package or port where one exists, else on Halogen's own code over Laravel's public API (D38). Its components run on every renderer.
+- **No generator for the repository of a theme or an icon set.** Such a package has two files, which the docs show.
+- **The official plugins are free,** in every language. Their components run on every renderer.
+- **The bar for one:** it does a whole, regular task of a back office, shown by products that ship it, by trackers or by installs, and not covered by the core, a docs recipe or the public site. It has a sound way in each of Rust, Go and PHP, on documented APIs: Spatie's package or port where that does the plugin's job, else Halogen's own code over Laravel's public API (D38), and never a workaround. Where Spatie's package is for PHP alone, the plugin may leave it out and run on Halogen's own code in all three, as Email texts does, so that they behave alike. Its first version finishes the task, with policies, tenants, the activity log, personal data, keyboard access, tests and translations.
 
 Why: core covers most of what Filament's popular plugins add. What is left is a short list, which Filament's users get for free.
 
@@ -582,7 +609,7 @@ Why: Flutter's federated plugins break where their versions differ, and Tauri fa
 
 - **A curated index.** `halogenhq/plugins` has a folder for each listing and each author, checked against JSON Schemas. A listing declares only what no registry or check can answer.
 - **Four types:** a plugin, a theme, an icon set and a kit, which is a starter application. Each may be free or paid.
-- **The author's own images,** to one spec, in light and dark. Nothing shoots a listing for its author.
+- **The author's own images:** at least one desktop screenshot, 1440 pixels wide or more. A cover and dark variants are optional, but a theme shows its screenshots in both modes. Nothing shoots a listing for its author.
 - **CI checks, and the maintainer merges.** The checks prove the files, the images, the packages, their owner, the versions, the licence and the public docs. The maintainer looks that a listing is truthful and no spam or impersonation. The look doesn't read the code, and nothing on the listing says that it did.
 - **Numbers come from the registries,** with the day that they were read.
 - **Compatibility comes from the directory's own runs,** never the plugin's CI, on each Halogen release that the listing allows. A paid listing whose packages aren't public shows "Not checked".
@@ -619,11 +646,26 @@ Why: a renderer's bundle and a backend must agree on the contract exactly, and p
 - **What a Laravel release covers goes from Halogen** in the first minor that requires it. Halogen keeps the part that Laravel's lacks and a person sees.
 - **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on a commit of its `0.x`. From the tag on, it builds on the release. A minor on a Laravel that `main` has left is cut from a release branch.
 
-Why: a range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
+**From 1.0 on** (the maintainer, 2027-01-01):
+
+- **Rust and Go** require a minor of Laravel's 1.x by a caret. A Halogen minor raises it, and a major of Laravel starts a Halogen major.
+- **PHP** may run on two majors of Laravel at once, as in `^13.49 || ^14.0`. A Halogen minor adds the later one, and a Halogen major drops the older one.
+
+Why: a range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both. From Laravel 1.0 that holds for majors alone. Laravel PHP has a major each year, which would otherwise be a major of Halogen in every language (D8).
+
+### D105: The support terms from 1.0
+
+- **The latest minor of the latest major** gets features, bug fixes and security fixes. An older minor of that major gets none: the next one only adds.
+- **The major before** gets bug fixes for 6 months and security fixes for 12 months after its successor came out.
+- **The dates** stand on the support page from the day that a major comes out, and never move forward.
+
+Why: one person maintains three languages and three renderers, so an old line needs an end. A year of security fixes is what the support policy has promised since before 1.0.
 
 ### D83: Halogen's number doesn't follow Laravel's
 
 Each Halogen minor names its Laravel minor, and the two numbers have nothing else in common.
+
+After 0.11, at most one minor a month breaks the public API. The minor before the latest gets security fixes for 30 days.
 
 Why: Halogen's features don't wait for a Laravel release that has no date.
 
@@ -638,8 +680,9 @@ Why: a minor of Laravel PHP doesn't break a host. Finished work doesn't wait for
 
 - **The Halogen minor on Laravel 1.0** ships as soon as Laravel tags it. It is a 0.x, whose number the [roadmap](README.md#order) has.
 - **Halogen 1.0 has its own date.** It follows a release candidate held for four weeks and an application by somebody else in each language.
+- **The maintainer reviews this on 2027-04-01.** A language that no outside application uses by then is named as one that may still change, and 1.0 ships.
 
-Why: a host on Laravel 1.0 needs a Halogen at once, which a 0.x can give. Laravel's 1.0 comes before Halogen has the users who could show that its API holds, and a 1.0 in haste would confirm what reviewers doubt first.
+Why: a host on Laravel 1.0 needs a Halogen at once, which a 0.x can give. Laravel's 1.0 comes before Halogen has the users who could show that its API holds, and a 1.0 in haste would confirm what reviewers doubt first. The review has a date because one language without a user would otherwise hold 1.0 back for all of them.
 
 ### D81: While a minor is in work, `main` is its development version
 
@@ -774,10 +817,11 @@ Why: a reader comes from one Laravel and reads one language. A second URL for th
 
 - **Each page is written once,** with blocks and spans where the languages differ, and rendered whole for each. A page that differs from end to end has a file for that language.
 - **Each kind of detail has one home:** the security reasons, the wire, and the signatures, which docs.rs and pkg.go.dev have.
+- **An error's message says how to fix it.** The docs have one page on reading the report of a panel that can't start, and no list of Halogen's messages. That page also explains what the compiler or PHPStan says in words of its own.
 - **One upgrade guide per minor,** for every language.
 - **No redirects.** An old URL ends at the site's 404 page. The upgrade guides keep their URLs, which the doctor and the boot errors link.
 
-Why: most of a page's prose is the same in each language, and copies drift. Tabs for each sample would show a reader languages that they don't use.
+Why: most of a page's prose is the same in each language, and copies drift. Tabs for each sample would show a reader languages that they don't use. A list of messages is one more copy, away from where the error shows.
 
 ### D90: The docs explain each method in Laravel's voice, with a demo beside it
 
@@ -926,4 +970,6 @@ Why: the catalog as a page prop weighed on each first document.
 
 Core and every official plugin ship complete catalogs in English and Vietnamese. A change to a message includes both, and CI checks that neither lacks a key. English is the fallback. `halogen:doctor` lists the words of an application or a plugin that a panel's locale leaves in English.
 
-Why: a locale that nobody checks falls behind.
+Other languages come from the community, in the files of `lang`. Halogen writes the first translation, and a language counts as not reviewed until somebody who reads it has reviewed it. None becomes official. A file may lack a message, and CI checks the ones it has: their English text exists, and no placeholder or plural form is lost. The packages carry the files without embedding them, and `halogen:lang` copies what an application needs into its own `lang` file.
+
+Why: a locale that nobody checks falls behind, so each says whether anybody has reviewed it. A start still saves a team the translation of every message.

@@ -70,6 +70,64 @@ pub mod outcomes {
     //#endregion actions/results-and-undo/outcomes
 }
 
+pub mod reveal {
+    //#region actions/results-and-undo/reveal
+    use halogen::{Action, ActionDefinition, ActionResult, RevealedValues};
+    use laravel::auth::Access;
+
+    use crate::models::{Customer, CustomerPolicy, User};
+
+    #[derive(Action)]
+    pub struct RotateApiKey;
+
+    impl Action for RotateApiKey {
+        type Model = Customer;
+        type User = User;
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Customer, ()>,
+        ) -> ActionDefinition<Customer, ()> {
+            definition
+                .label("Rotate API key")
+                .requires_confirmation()
+                .reveals()
+        }
+
+        async fn authorize(user: &User, customer: &Customer) -> laravel::Result<Access> {
+            Ok(CustomerPolicy::update(user, customer).into())
+        }
+
+        async fn handle(
+            customer: &mut Customer,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            let key = rotate_key(customer).await?;
+            Ok(ActionResult::reveal(
+                RevealedValues::new("API key rotated")
+                    .description("Copy the key now. The old one stopped working.")
+                    .value("Key ID", key.id)
+                    .value("API key", key.secret),
+            ))
+        }
+    }
+    //#endregion actions/results-and-undo/reveal
+
+    pub struct ApiKey {
+        pub id: String,
+        pub secret: String,
+    }
+
+    // Stands for the service that stores the key's hash.
+    async fn rotate_key(customer: &Customer) -> laravel::Result<ApiKey> {
+        Ok(ApiKey {
+            id: format!("customer-{}", customer.id),
+            secret: laravel::str::random(40),
+        })
+    }
+}
+
 pub mod redirects {
     //#region actions/results-and-undo/redirects
     use halogen::{ActionResult, ResourcePage};
@@ -201,6 +259,53 @@ pub mod hand_user_file {
         }
     }
     //#endregion actions/results/3
+}
+
+pub mod open_file {
+    //#region actions/results/open-file
+    use halogen::{Action, ActionDefinition, ActionResult, Icon};
+    use laravel::auth::Access;
+    use laravel::http::Download;
+    use laravel::storage;
+
+    use crate::models::{Order, User};
+
+    #[derive(Action)]
+    pub struct OpenInvoice;
+
+    impl Action for OpenInvoice {
+        type Model = Order;
+        type User = User;
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Order, ()>,
+        ) -> ActionDefinition<Order, ()> {
+            definition.label("Invoice").icon(Icon::FileText).openable()
+        }
+
+        async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(
+            order: &mut Order,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            let disk = storage::disk("local")?;
+            let path = format!("invoices/{}.pdf", order.number);
+            if disk.missing(&path).await? {
+                return Ok(ActionResult::danger("This order has no invoice yet."));
+            }
+            let name = format!("invoice-{}.pdf", order.number);
+            Ok(ActionResult::download(Download::new(
+                name,
+                disk.get(&path).await?,
+            )))
+        }
+    }
+    //#endregion actions/results/open-file
 }
 
 pub mod download_selection {

@@ -16,7 +16,7 @@
         type FormValues,
     } from '@halogenhq/core';
     import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
-    import { runBody, filledValues } from '@halogenhq/core/action-run';
+    import { runBody, filledValues, startingLabels } from '@halogenhq/core/action-run';
     import { uploadTarget } from '@halogenhq/core/upload';
     import { onMount, setContext, type Component as SvelteComponent, type Snippet } from 'svelte';
     import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
@@ -83,17 +83,21 @@
         const fill = loaded.modal?.fill;
         return fill ? filledValues(components, fill) : undefined;
     });
+    const optionLabels = $derived(startingLabels(action, loaded.modal));
     const store = useFormStore(() => ({
         components,
         operation: 'create',
         record,
-        endpoint: {
-            method: 'post',
-            url,
-            ...((options.selection || options.input) && {
-                wrap: (input: FormValues) => runBody(options.selection, { ...input, ...options.input }),
-            }),
-        },
+        // A form action's fields work in the browser alone.
+        endpoint: options.form
+            ? undefined
+            : {
+                  method: 'post',
+                  url,
+                  ...((options.selection || options.input) && {
+                      wrap: (input: FormValues) => runBody(options.selection, { ...input, ...options.input }),
+                  }),
+              },
         live: { url: `${url}/form-state` },
         runs: action,
         signal: loaded.signal,
@@ -102,7 +106,8 @@
     const processing = useFormSelector(store, (form) => form.processing);
     const busy = useFormSelector(store, (form) => form.processing || form.validating);
     const isDirty = useFormSelector(store, (form) => form.isDirty);
-    useUnsavedChanges(() => isDirty.current);
+    // The page that a form action leads to is no reason to keep what it has just run with.
+    useUnsavedChanges(() => isDirty.current && !(options.form && processing.current));
     const target = $derived(uploads && uploadTarget(uploads, name, options.key));
 
     let submitElement: HTMLElement | null = null;
@@ -127,6 +132,9 @@
 
     function send(event: SubmitEvent) {
         event.preventDefault();
+        if (options.form) {
+            return options.form.runAction(action, { form: store, signal: loaded.signal, onDone: succeeded });
+        }
         if (loaded.loading) return;
         if (options.optimistic) return optimistically({ action, url, slug, options, loaded }, onDone, t);
         store.submit(
@@ -256,7 +264,7 @@
                 {store}
                 {resourceUrl}
                 optionsUrl={url}
-                optionLabels={loaded.modal?.optionLabels}
+                {optionLabels}
                 columns={{}}
                 files={target && { target }}
             />

@@ -22,6 +22,8 @@ import {
     isInView,
     isUnfinished,
     mergeMessages,
+    muteOf,
+    muteThread,
     newestSeen,
     postMessage,
     reloadMessages,
@@ -39,6 +41,7 @@ import { Button } from '@/components/patterns/button';
 import EmptyState from '@/components/patterns/empty-state.vue';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
+import { toast } from '@/lib/toast';
 import { usePolling } from '@/lib/use-polling';
 import { useRememberedDraft } from '@/lib/use-remembered-draft';
 import { useSnapshot } from '@/lib/use-snapshot';
@@ -243,13 +246,31 @@ async function remove(message: Message) {
     announce(t('discussions.deleted'));
 }
 
-const itemOf = (message: Message, isReply: boolean) => ({
+async function mute(message: Message) {
+    status.value = '';
+    const isMuted = !message.isMuted;
+    try {
+        await muteThread(discussion.url, message.id, isMuted);
+        remember([{ ...message, isMuted }], false);
+        void toast({
+            status: 'success',
+            title: t(isMuted ? 'discussions.muted' : 'discussions.unmuted'),
+            body: isMuted ? t('discussions.muted.body') : undefined,
+        });
+    } catch (failure) {
+        status.value = errorMessage(failure) ?? t('network.write_failed');
+    }
+}
+
+const itemOf = (message: Message, isReply: boolean, isMuted?: boolean) => ({
     message,
     hasActions: true,
     canReply: !isReply && discussion.canPost,
     onReply: () => (replyTo.value = message.id),
     onEdit: () => (editing.value = { id: message.id, body: message.body ?? '' }),
     onDelete: () => void remove(message),
+    isMuted,
+    onMute: () => void mute(message),
     canAskAgain: assistant.value !== undefined,
     onAskAgain: () => void tryAgain(message),
 });
@@ -301,7 +322,7 @@ const editorOf = (message: Message) => ({
         </EmptyState>
         <ol v-else class="flex flex-col gap-5">
             <li v-for="{ message, replies } in drawn" :key="message.id">
-                <DiscussionMessage v-bind="itemOf(message, Boolean(message.parentId))">
+                <DiscussionMessage v-bind="itemOf(message, Boolean(message.parentId), muteOf({ message, replies }))">
                     <template v-if="isEditing(message)" #editor>
                         <DiscussionComposer v-bind="editorOf(message)" />
                     </template>

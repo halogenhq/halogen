@@ -51,7 +51,7 @@ const { current, follow } = useSectionInView(() => links.value.map(({ id }) => i
         :data-section-links="shown ? '' : undefined"
         :class="
             cn(
-                'sticky top-(--header-height) z-20 -mx-1 flex h-11 items-stretch overflow-x-auto bg-background px-1 text-sm',
+                'sticky top-(--header-height) z-20 -mx-1 flex h-11 items-stretch bg-background text-sm',
                 hiddenFrom && hidden[hiddenFrom],
             )
         "
@@ -59,8 +59,8 @@ const { current, follow } = useSectionInView(() => links.value.map(({ id }) => i
         <ul
             :class="
                 cn(
-                    'flex',
-                    isLine ? 'w-max min-w-full gap-x-6 shadow-[inset_0_-1px_var(--border)]' : 'items-center gap-x-1',
+                    'flex min-w-0 overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x',
+                    isLine ? 'mx-1 w-full gap-x-6 shadow-[inset_0_-1px_var(--border)]' : 'items-center gap-x-1 px-1',
                 )
             "
         >

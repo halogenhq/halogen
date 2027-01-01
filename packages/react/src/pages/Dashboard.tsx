@@ -110,6 +110,7 @@ Dashboard.layout = (props: Props & SharedProps): PageLayout => {
         AppLayout,
         {
             title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
+            isWide: true,
             breadcrumbs: breadcrumbItems(props.breadcrumbs),
             actions,
             headerFilters: filters && !dashboard.filtersInModal && (

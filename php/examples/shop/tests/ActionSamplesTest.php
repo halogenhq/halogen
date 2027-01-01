@@ -12,7 +12,6 @@ use App\Admin\TagResource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Enums\Role;
-use App\Jobs\RequestPickup;
 use App\Mail\Announcement;
 use App\Mail\OrderConfirmation;
 use App\Models\Category;
@@ -26,6 +25,7 @@ use Docs\BulkActions;
 use Docs\CommandPalette;
 use Docs\Modals;
 use Docs\Policies;
+use Docs\RelatedValues\SignForDelivery;
 use Docs\Results;
 use Docs\Users;
 use Halogen\Action\ActionResult;
@@ -46,8 +46,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\ActionSampleResource;
 
 use function Pest\Laravel\actingAs;
@@ -166,6 +167,7 @@ it('declares what a resource can place', function (string $action) {
     Actions\DownloadPackingSlip::class,
     Actions\DownloadPickingList::class,
     Actions\DownloadStockList::class,
+    Actions\OpenInvoice::class,
     Actions\ResendConfirmation::class,
     Actions\Shared\CancelOrder::class,
     Actions\ShipOrder::class,
@@ -256,7 +258,7 @@ it('copies a category to the products of the selection', function () {
 
 it('sends what a sample sends', function () {
     Mail::fake();
-    Queue::fake();
+    Http::fake(['carrier.example/pickups' => Http::response('PU-1')]);
     $order = Order::query()->whereHas('customer')->firstOrFail();
 
     (new Actions\ResendConfirmation)->handle($order);
@@ -265,7 +267,7 @@ it('sends what a sample sends', function () {
 
     Mail::assertQueued(OrderConfirmation::class);
     Mail::assertQueued(Announcement::class, fn (Announcement $mail): bool => count($mail->bcc) === 2);
-    Queue::assertPushed(RequestPickup::class);
+    expect($order->refresh()->notes)->toBe('Pickup PU-1');
 });
 
 it('writes the packing slip of an order', function () {
@@ -275,6 +277,15 @@ it('writes the packing slip of an order', function () {
     $download?->sendContent();
 
     expect((string) ob_get_clean())->toContain("Order,{$order->number}")->toContain('Quantity,SKU');
+});
+
+it('opens the invoice of an order, or says that there is none', function () {
+    Storage::fake('local');
+    $order = Order::query()->firstOrFail();
+    expect((new Actions\OpenInvoice)->handle($order)->notification?->toSchema()->title)->toBe('This order has no invoice yet.');
+
+    Storage::disk('local')->put("invoices/{$order->number}.pdf", '%PDF-1.7');
+    expect((new Actions\OpenInvoice)->handle($order)->download?->headers->get('Content-Disposition'))->toContain("invoice-{$order->number}.pdf");
 });
 
 it('writes one picking list of the selected orders, and the stock list of every product', function () {
@@ -305,3 +316,11 @@ it('cancels the stale orders and archives what sold out', function () {
         ->and(Product::query()->where('status', ProductStatus::Active)->where('stock', 0)->exists())->toBeFalse()
         ->and(User::query()->where('name', 'Olivia M.')->exists())->toBeTrue();
 });
+
+it('hands an action the file that its component uploads', function (string $action) {
+    /** @var class-string<HasDefinition<Model, *>> $action */
+    $resource = ActionSampleResource::of($action);
+    checkActions($resource);
+
+    expect(data_get(actionsOf($resource), '0.schema.0.upload'))->toEqual(['image' => true, 'maxSize' => 512]);
+})->with([SignForDelivery::class]);

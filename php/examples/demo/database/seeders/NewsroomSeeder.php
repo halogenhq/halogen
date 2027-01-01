@@ -15,8 +15,8 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Tag;
 use App\Models\User;
+use Halogen\Redirects\MissingPage;
 use Halogen\Redirects\Redirect;
-use Halogen\Redirects\Status;
 use Halogen\SavedViews\SavedView;
 use Halogen\Screens\StoredScreen;
 use Illuminate\Database\Seeder;
@@ -218,9 +218,16 @@ final class NewsroomSeeder extends Seeder
         // Three published posts were retitled once they ran, and the writers' guide became the style guide.
         foreach (array_slice($published, 0, 3) as $post) {
             $link = "/read/{$forge->slug}/{$post->slug}";
-            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "{$link}-first-look", 'to_path' => $link]);
+            Redirect::query()->create(['owner_type' => $post->getMorphClass(), 'owner_id' => (string) $post->id, 'from_path' => "{$link}-first-look", 'to_path' => $link]);
         }
-        Redirect::query()->create(['from_path' => '/writers-guide', 'to_path' => '/style-guide', 'status' => Status::PermanentRedirect]);
+        Redirect::query()->create(['from_path' => '/writers-guide', 'to_path' => '/style-guide']);
+        // Readers asked for these, and the website has neither: the home page links to the first, and an old newsletter to the second.
+        foreach ([
+            ['path' => '/read/forge/the-borrow-checker-in-practice', 'hits' => 42, 'linked_from' => '/', 'has_own_link' => true, 'first_seen_at' => now()->subDays(2)],
+            ['path' => '/events/2025', 'hits' => 17, 'linked_from' => 'https://news.example.com/issues/12', 'first_seen_at' => now()->subDays(5)],
+        ] as $page) {
+            MissingPage::query()->create([...$page, 'last_seen_at' => now()]);
+        }
 
         $this->views($forge, $editor, $sections['Tutorials']);
 
@@ -336,13 +343,15 @@ final class NewsroomSeeder extends Seeder
         };
         $daysAgo = 2 * (60 - $index) + 1;
 
-        return Post::query()->create([
+        // Without the post's events, so the partners hear of none of them.
+        return Post::withoutEvents(fn (): Post => Post::query()->create([
             'publication_id' => $publication->id,
             'user_id' => $writer->id,
             'reviewer_id' => $reviewer?->id,
             'category_id' => $sections[$section],
             'subcategory_id' => $subsection === null ? null : $sections[$subsection],
             'title' => $title,
+            'slug' => Str::slug($title),
             'seo_title' => $published ? $title : null,
             'excerpt' => $teaser,
             'content' => $this->content($index, $angle, $subject, $teaser, $tags, $stage === Stage::InReview ? $reviewer : null),
@@ -364,7 +373,7 @@ final class NewsroomSeeder extends Seeder
             'fee' => $writer->role === Role::Contributor ? 1_500_000 + $index % 3 * 500_000 : null,
             'canonical_url' => $index % 15 === 7 ? 'https://example.org/'.Str::slug($title) : null,
             'created_at' => $this->at(-$daysAgo, 3),
-        ]);
+        ]));
     }
 
     /** Bao, his reviewer and the editor-in-chief talk his draft over. */
@@ -415,6 +424,9 @@ final class NewsroomSeeder extends Seeder
     /** @param list<string> $tags */
     private function content(int $index, int $angle, string $subject, string $teaser, array $tags, ?User $reviewer): string
     {
+        // "A field guide to open-source funding" shows what a sponsor pays for, with the photographer's credit.
+        $photo = $index !== 23 ? '' : '<figure><img src="/storage/venues/saigon-1.jpg" alt="Lit office towers at dusk">'
+            .'<figcaption>Ho Chi Minh City, where sponsors pay for the hall of our meetups. Photo: Bao Le</figcaption></figure>';
         // A performance post measures before it claims, and a field guide answers its readers' questions.
         $benchmarks = ! in_array('Performance', $tags, true) ? '' : '<h2>Benchmarks</h2><table><tbody>'
             .'<tr><th><p>Measure</p></th><th><p>Before</p></th><th><p>After</p></th></tr>'
@@ -433,7 +445,7 @@ final class NewsroomSeeder extends Seeder
         $embed = $index === 22 ? '<script>window.planExplorer = true</script>' : '';
 
         return "<p>{$teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {$subject}.</p>"
-            .$benchmarks.$faq.$ask.$embed;
+            .$photo.$benchmarks.$faq.$ask.$embed;
     }
 
     /**
@@ -495,13 +507,14 @@ final class NewsroomSeeder extends Seeder
         foreach (self::ANVIL_POSTS as $index => [$title, $teaser, $section, $subsection, $names, $published]) {
             [$writer, $reviewer] = $index % 2 === 0 ? [$editor, $admin] : [$admin, $editor];
             $daysAgo = 5 * (count(self::ANVIL_POSTS) - $index);
-            $post = Post::query()->create([
+            $post = Post::withoutEvents(fn (): Post => Post::query()->create([
                 'publication_id' => $anvil->id,
                 'user_id' => $writer->id,
                 'reviewer_id' => $reviewer->id,
                 'category_id' => $sections[$section],
                 'subcategory_id' => $subsection === null ? null : $sections[$subsection],
                 'title' => $title,
+                'slug' => Str::slug($title),
                 'excerpt' => $teaser,
                 'content' => "<p>{$teaser}</p>",
                 'stage' => $published ? Stage::Ready : Stage::InReview,
@@ -510,7 +523,7 @@ final class NewsroomSeeder extends Seeder
                 'published_at' => $published ? $this->at(1 - $daysAgo, 2) : null,
                 'reading_time' => 6,
                 'created_at' => $this->at(-$daysAgo, 3),
-            ]);
+            ]));
             $this->attachTags($post, $tags, $names);
             if ($published) {
                 $running[] = $post;

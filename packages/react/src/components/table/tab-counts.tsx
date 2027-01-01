@@ -29,7 +29,7 @@ export function TabCounts({ tabs, active, countLimit, label, onTab }: Props) {
                     variant="ghost"
                     aria-current={tab.name === active ? 'true' : undefined}
                     onClick={() => onTab(tab.name)}
-                    className="h-14 min-w-0 flex-1 justify-between gap-3 rounded-none border-0 border-e border-border px-4 last:border-e-0 focus-visible:ring-inset @5xl/band:h-auto @5xl/band:max-h-24 @5xl/band:w-full @5xl/band:border-e-0 @5xl/band:border-b @5xl/band:last:border-b-0"
+                    className="h-14 min-w-0 flex-1 justify-between gap-3 rounded-none border-0 border-e border-border px-4 last:border-e-0 focus-visible:ring-ring focus-visible:ring-inset @5xl/band:h-auto @5xl/band:max-h-24 @5xl/band:w-full @5xl/band:border-e-0 @5xl/band:border-b @5xl/band:last:border-b-0"
                 >
                     <TabName tab={tab} />
                     <Count tab={tab} countLimit={countLimit} />
@@ -54,7 +54,7 @@ export function CountedPhoneTabs({ tabs, countLimit, label }: Omit<Props, 'activ
                     key={tab.name}
                     value={tab.name}
                     data-halogen-tab={tab.name}
-                    className="h-18 w-full min-w-28 flex-col-reverse items-start gap-1 rounded-none border-0 border-e border-e-border px-3 text-xs last:border-e-0 focus-visible:ring-inset after:inset-x-0 after:bottom-0 after:h-0.75"
+                    className="h-18 w-full min-w-28 flex-col-reverse items-start gap-1 rounded-none border-0 border-e border-e-border px-3 text-xs last:border-e-0 focus-visible:ring-ring focus-visible:ring-inset after:inset-x-0 after:bottom-0 after:h-0.75"
                 >
                     <TabName tab={tab} />
                     <Count tab={tab} countLimit={countLimit} />

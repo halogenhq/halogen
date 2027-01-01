@@ -14,15 +14,21 @@ members = [
     "examples/shop",
     "examples/shop/docs/*",
     "../plugins/backup/rust",
+    "../plugins/barcodes/rust",
+    "../plugins/documents/rust",
+    "../plugins/email-texts/rust",
     "../plugins/feature-flags/rust",
     "../plugins/health/rust",
     "../plugins/maps/rust",
     "../plugins/media-library/rust",
     "../plugins/operations/rust",
     "../plugins/permissions/rust",
+    "../plugins/redirects/rust",
     "../plugins/settings/rust",
+    "../plugins/signature/rust",
     "../plugins/tags/rust",
     "../plugins/translatable/rust",
+    "../plugins/webhooks/rust",
 ]
 
 [workspace.package]

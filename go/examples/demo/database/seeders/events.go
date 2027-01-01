@@ -3,6 +3,7 @@ package seeders
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 
+	signature "github.com/halogenhq/halogen-signature/go"
 	medialibrary "github.com/spatie/laravel-medialibrary-go"
 	spatie "github.com/spatie/laravel-tags-go"
 
@@ -247,7 +249,7 @@ var topics = [][2]string{
 
 // The meetups' topics, then five meetups past and three upcoming, the first two with their photos, and the newsroom's
 // latest post invites its readers to the next.
-func events(ctx context.Context) error {
+func gatherings(ctx context.Context) error {
 	if err := EventFiles(ctx); err != nil {
 		return err
 	}
@@ -305,26 +307,36 @@ func events(ctx context.Context) error {
 	return model.Update(ctx, &latest, db.Values{"content": content + card})
 }
 
-// photo is a photo of a meetup: its name, and its file's name under
-// media/meetups.
-type photo struct{ name, file string }
+// photo is a photo of a meetup: its name, its file's name under media/meetups
+// and its texts. Nobody has described the one of the night itself yet.
+type photo struct {
+	name, file string
+	texts      map[string]any
+}
 
 // meetupPhotos are the community team's photos of the first two meetups, by
 // the meetup's index in meetups, in their order.
 var meetupPhotos = map[int][]photo{
-	0: {{"Lan Phan on stage", "stage.jpg"}, {"A full house", "audience.jpg"}},
-	1: {{"Tuning at the tables", "workshop.jpg"}},
+	0: {
+		{"Lan Phan on stage", "stage.jpg", map[string]any{"alt": "Lan Phan speaks beside a screen of slides", "credit": "Chi Vo"}},
+		{"A full house", "audience.jpg", nil},
+	},
+	1: {{"Tuning at the tables", "workshop.jpg", map[string]any{"alt": "Three people tune a database on their laptops", "credit": "An Pham"}}},
 }
 
+// roomReturn is the signature of The Forge Loft's caretaker, Quang Dinh, on
+// the organiser's tablet.
+const roomReturn = "signatures/quang-dinh.png"
+
 // EventFiles puts the venues' photos and the past meetup's slides on the
-// public disk.
+// public disk, and its caretaker's signature on the private one.
 func EventFiles(ctx context.Context) error {
 	for _, p := range venues {
 		if err := store(ctx, "public", p.photos...); err != nil {
 			return err
 		}
 	}
-	return store(ctx, "public", slides)
+	return errors.Join(store(ctx, "public", slides), store(ctx, "local", roomReturn))
 }
 
 // MeetupPhotos puts the meetups' photos on their disk, where their rows
@@ -406,8 +418,14 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, top
 		if err != nil {
 			return err
 		}
-		adder := medialibrary.AddMediaFromStream(ctx, &meetup, p.file, bytes.NewReader(contents)).UsingName(p.name)
+		adder := medialibrary.AddMediaFromStream(ctx, &meetup, p.file, bytes.NewReader(contents)).
+			UsingName(p.name).WithCustomProperties(p.texts)
 		if _, err := adder.ToMediaCollection(ctx, "photos"); err != nil {
+			return err
+		}
+	}
+	if index == 0 {
+		if err := handBack(ctx, &meetup); err != nil {
 			return err
 		}
 	}
@@ -428,6 +446,28 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, top
 	}
 
 	return nil
+}
+
+// The caretaker signs at the end of the evening, as the Signature plugin
+// stores it. EventFiles puts the picture on its disk.
+func handBack(ctx context.Context, meetup *models.Meetup) error {
+	organiser, err := member(ctx, "moderator@example.com")
+	if err != nil {
+		return err
+	}
+
+	return model.Create(ctx, &signature.Signed{
+		RecordType:  model.MorphName[models.Meetup](),
+		RecordID:    fmt.Sprint(meetup.ID),
+		Name:        "room_return",
+		Signer:      "Quang Dinh",
+		Method:      signature.Drawn,
+		Statement:   new("The room was returned in good order."),
+		Disk:        "local",
+		Path:        roomReturn,
+		CollectedBy: new(organiser.AuthIdentifier()),
+		SignedAt:    *meetup.EndsAt,
+	})
 }
 
 // TipTap's JSON, as the meetup form's rich editor writes it.

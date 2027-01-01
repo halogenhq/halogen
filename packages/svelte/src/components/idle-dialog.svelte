@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-    import { followIdle, getIdleState, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle';
+    import { followIdle, getIdleState, goOn, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle';
     import { AlertDialogAction, AlertDialogContent } from '@/components/patterns/alert-dialog';
     import Spinner from '@/components/patterns/spinner.svelte';
     import {
@@ -26,6 +26,7 @@
     const idle = useSnapshot({ subscribe: subscribeToIdleState, getSnapshot: getIdleState }, (shown) => shown);
     const state = $derived(idle.current);
     const t = useTranslator();
+    const answer = () => (state.phase === 'warning' && state.endsAnyway ? goOn() : stayLoggedIn());
     $effect(() => followIdle());
 </script>
 
@@ -37,10 +38,10 @@
         </AlertDialogContent>
     </AlertDialog>
 {:else if state.phase === 'warning'}
-    <AlertDialog bind:open={() => true, (open) => open || stayLoggedIn()} container={body}>
+    <AlertDialog bind:open={() => true, (open) => open || answer()} container={body}>
         <AlertDialogContent initialFocus="[data-idle-stay]">
             <AlertDialogHeader>
-                <AlertDialogTitle>{t('auth.idle.title')}</AlertDialogTitle>
+                <AlertDialogTitle>{t(state.endsAnyway ? 'auth.idle.ending' : 'auth.idle.title')}</AlertDialogTitle>
                 <AlertDialogDescription class="tabular-nums">
                     {t('auth.idle.description', { count: state.secondsLeft })}
                     {#if state.unsaved}{t('auth.idle.unsaved')}{/if}
@@ -52,7 +53,9 @@
             </span>
             <AlertDialogFooter>
                 <AlertDialogAction variant="outline" onclick={logOut}>{t('layout.user_menu.logout')}</AlertDialogAction>
-                <AlertDialogAction data-idle-stay="" onclick={stayLoggedIn}>{t('auth.idle.stay')}</AlertDialogAction>
+                <AlertDialogAction data-idle-stay="" onclick={answer}>
+                    {t(state.endsAnyway ? 'layout.close' : 'auth.idle.stay')}
+                </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
