@@ -45,8 +45,6 @@ func readCSV(data []byte, legacy encoding.Encoding, headerOffset int, limits bin
 			return nil, err
 		}
 		switch {
-		case slices.ContainsFunc(row, func(cell string) bool { return len(cell) > limits.CellBytes }):
-			return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: len(rows) + 1}
 		case strings.TrimSpace(strings.Join(row, "")) == "":
 			continue
 		case len(rows) >= limits.Rows:

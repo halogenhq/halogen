@@ -110,7 +110,7 @@ it('renames an image from its edit page', function () {
     actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.*.record_key'))->toBe(['hanoi-meetup-hall.jpg', 'hanoi-meetup-blurred.jpg'])
-        ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null, null]);
+        ->and(array_values(data_get($log, 'recordUrls')))->toBe([null, null]);
 });
 
 it('refuses a rename from a page that a replaced image overtook', function () {
@@ -142,7 +142,7 @@ it('deletes an image that no article shows, and logs that it is gone', function 
     actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media&filter[event][]=deleted')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.*.record_key'))->toBe(['hanoi-meetup-room.jpg', 'hanoi-meetup-blurred.jpg'])
-        ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null, null]);
+        ->and(array_values(data_get($log, 'recordUrls')))->toBe([null, null]);
 });
 
 it('orders the images of one size by their name across the pages, and weighs one page', function () {

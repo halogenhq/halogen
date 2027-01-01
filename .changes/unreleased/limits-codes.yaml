@@ -1,0 +1,3 @@
+kind: Changed
+body: "A country, currency, language or time zone select and a phone input ignore a code that is named twice."
+time: 2027-01-01T12:14:00+07:00

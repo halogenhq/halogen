@@ -58,9 +58,9 @@ type contentLocale struct {
 	labelKey *i18n.Label
 }
 
-// ContentLocale adds locale, a BCP 47 tag such as vi, to the content locales
-// that a translatable field keeps a value in, after those that came before it,
-// labelled for the switcher at the top of the form with: an editor may write
+// ContentLocale adds locale, such as vi, to the content locales that a
+// translatable field keeps a value in, pt_BR's under pt-BR, after those that
+// came before it, labelled for the switcher at the top of the form with: an editor may write
 // Vietnamese in an English panel. The first is the one whose value an
 // expression reads, and the one that a required field needs unless it names
 // others. A form starts in the reader's own locale when the panel lists it,
@@ -73,7 +73,7 @@ type contentLocale struct {
 // names no content locale.
 func (p *Panel[U]) ContentLocale[T i18n.Words](locale string, label T) *Panel[U] {
 	words, key := messages.WordsOf(label)
-	p.engine.languages.contentLocales = append(p.engine.languages.contentLocales, contentLocale{code: locale, label: words, labelKey: key})
+	p.engine.languages.contentLocales = append(p.engine.languages.contentLocales, contentLocale{code: strings.ReplaceAll(locale, "_", "-"), label: words, labelKey: key})
 
 	return p
 }
@@ -153,7 +153,7 @@ func (p *panel) translationProblems(booted map[*resource]bool) []error {
 	var problems []error
 	locales := p.languages.contentLocales
 	for i, locale := range locales {
-		if err := localize.CheckTag(locale.code); err != nil {
+		if _, err := localize.Tag(locale.code); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's content locales: %w", p.id, err))
 		}
 		if slices.ContainsFunc(locales[:i], func(other contentLocale) bool { return strings.EqualFold(other.code, locale.code) }) {

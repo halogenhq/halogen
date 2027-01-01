@@ -46,12 +46,12 @@ type Importer struct {
 	Read func(data []byte, workbooks WorkbookReader) ([][]string, error)
 }
 
-// ImportLimits are what a file that an import reads holds at most: its
-// rows, a row's cells and a cell's bytes, and the bytes that a workbook's
-// files unpack to.
+// ImportLimits are what a file that an import reads holds at most: its rows
+// and a row's cells, and the bytes that a workbook's files unpack to, which
+// its cells' text keeps to as well.
 type ImportLimits struct {
-	Rows, Columns, CellBytes int
-	Unpacked                 int64
+	Rows, Columns int
+	Unpacked      int64
 }
 
 // WorkbookReader reads the first sheet of an Excel workbook into its rows of
@@ -148,11 +148,9 @@ type RelatedTitle struct {
 }
 
 // ImportRefusal is why an import refuses a file: unreadable, too_large,
-// too_large_unpacked, empty, too_many_rows, too_many_columns or
-// cell_too_long, with the row of a cell too long.
+// too_large_unpacked, empty, too_many_rows or too_many_columns.
 type ImportRefusal struct {
 	Reason string
-	Row    int
 }
 
 func (r *ImportRefusal) Error() string { return "halogen: the import refuses the file: " + r.Reason }

@@ -218,13 +218,14 @@ impl Stat {
     ///
     /// # Panics
     ///
-    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, or the value is [`Formatted`].
+    /// When `locale` isn't a BCP 47 language tag, or the value is [`Formatted`].
     #[track_caller]
     pub fn locale(mut self, locale: &str) -> Self {
-        if let Some(problem) = crate::i18n::tag_problem(locale) {
-            panic!("the locale of the `{}` stat: {problem}", self.0.label);
-        }
-        self.number_format("locale").locale = Some(locale.to_owned());
+        let tag = match crate::i18n::tag_of(locale) {
+            Ok(tag) => tag,
+            Err(problem) => panic!("the locale of the `{}` stat: {problem}", self.0.label),
+        };
+        self.number_format("locale").locale = Some(tag);
         self
     }
 
@@ -581,9 +582,9 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the locale of the `Fees` stat: \"vi_VN\" isn't a BCP 47 language tag")]
+    #[should_panic(expected = "the locale of the `Fees` stat: \"en_US_US\" isn't a BCP 47 language tag")]
     fn a_stats_locale_is_a_language_tag() {
-        let _ = Stat::new("Fees", 0).locale("vi_VN");
+        let _ = Stat::new("Fees", 0).locale("en_US_US");
     }
 
     #[test]

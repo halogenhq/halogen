@@ -92,7 +92,6 @@ it('tells a thread of a reply under the bell alone', function () {
     $post = inReview();
     actAs(Role::Contributor);
     $asked = posts($this)->postMessage($post, 'Can I cut the benchmarks?')->assertCreated()->json('message.id');
-    assert(is_string($asked));
     Bus::fake();
     actAs(Role::Editor);
     posts($this)->postMessage($post, 'Keep them. @Linh, shall we cut the intro instead?', [persona(Role::Admin)], $asked)->assertCreated();
@@ -162,8 +161,8 @@ it('tries again where the seed\'s answer failed', function () {
     actAs(Role::Editor);
     $failed = posts($this)->discussion($post)->assertJsonPath('messages.2.answer.status', 'failed')->json('messages.2.id');
     expect($failed)->toBeString();
-    posts($this)->askAgain($post, is_string($failed) ? $failed : '')->assertCreated()->assertJsonPath('message.answer.status', 'completed');
-    posts($this)->deleteMessage($post, is_string($failed) ? $failed : '')->assertNotFound();
+    posts($this)->askAgain($post, $failed)->assertCreated()->assertJsonPath('message.answer.status', 'completed');
+    posts($this)->deleteMessage($post, $failed)->assertNotFound();
 });
 
 describe('an article that two write', function () {
@@ -179,7 +178,6 @@ describe('an article that two write', function () {
         expect($post->refresh()->content)->toBe('<p>Begin small.</p>');
 
         $values = get("/admin/forge/posts/{$post->id}/edit")->inertiaProps('record');
-        assert(is_array($values));
         patchJson("/admin/forge/posts/{$post->id}", [...$values, 'content' => '<p>Measure first.</p><script>steal()</script>'])->assertRedirect();
         expect($post->refresh()->content)->toBe('<p>Measure first.</p>');
     });

@@ -15,6 +15,9 @@ type Finding struct {
 	// IsBlocker is whether the panel can't serve while it lasts, which the
 	// readiness route answers 503 for.
 	IsBlocker bool
+	// IsChoice is whether the application's code states it on purpose, which
+	// counts as no problem.
+	IsChoice bool
 }
 
 // Blocker returns a finding that keeps the panel from serving, such as a
@@ -27,6 +30,12 @@ func Blocker(text string) Finding {
 // index.
 func Advice(text string) Finding {
 	return Finding{Text: text}
+}
+
+// Choice returns a finding that the application's code states on purpose, such
+// as WithoutProjection.
+func Choice(text string) Finding {
+	return Finding{Text: text, IsChoice: true}
 }
 
 // MarshalText implements encoding.TextMarshaler.
@@ -141,12 +150,23 @@ type IconSet struct {
 // Count returns how many problems the report holds, the panel's, its
 // plugins' advisories and its resources' together.
 func (r Report) Count() int {
-	count := len(r.Findings)
+	count := problems(r.Findings)
 	for _, plugin := range r.Plugins {
 		count += len(plugin.Advisories)
 	}
 	for _, resource := range r.Resources {
-		count += len(resource.Findings)
+		count += problems(resource.Findings)
+	}
+
+	return count
+}
+
+func problems(findings []Finding) int {
+	count := 0
+	for _, finding := range findings {
+		if !finding.IsChoice {
+			count++
+		}
 	}
 
 	return count

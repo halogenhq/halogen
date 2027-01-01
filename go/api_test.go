@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -126,6 +127,19 @@ func TestAPanelWithoutUIAnswersItsAPIAloneAndNeverALoginPage(t *testing.T) {
 		client.Client.NewBrowser().Get(path).AssertNotFound()
 	}
 	halogentest.AssertProblemStatus(t, client.Client.NewBrowser().Get("/admin/api/openapi.json"), http.StatusUnauthorized)
+}
+
+func TestANetworkMakesAsManyCallsAsThePanelGivesAUser(t *testing.T) {
+	for want, panel := range map[string]*halogen.Panel[user]{
+		"600":  scripted().MCP(mcp.New()),
+		"1000": scripted().API(api.New().RateLimit(1_000)).MCP(mcp.New().RateLimit(1_000)),
+	} {
+		t.Run(want, func(t *testing.T) {
+			client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.WithoutUI()}})
+			client.Client.NewBrowser().Get("/admin/api/posts").AssertUnauthorized().AssertHeader("X-RateLimit-Limit", want)
+			client.Client.NewBrowser().PostJSON("/admin/mcp", listTools).AssertUnauthorized().AssertHeader("X-RateLimit-Limit", want)
+		})
+	}
 }
 
 func TestAnAPIServesBesideTheImpersonationLink(t *testing.T) {

@@ -40,9 +40,6 @@ final class ProductResource extends Imports\ProductResource
     #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
-        $name = $attributes['name'];
-        assert(is_string($name));
-
-        return [...$attributes, 'slug' => Str::slug($name), 'sku' => Str::upper(Str::random(8)), 'price' => '0.00'];
+        return [...$attributes, 'slug' => Str::slug($attributes['name']), 'sku' => Str::upper(Str::random(8)), 'price' => '0.00'];
     }
 }

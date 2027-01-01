@@ -44,7 +44,6 @@ it('shows a packer the order, with the packing slip above it', function () {
     actingAs(member(Role::Staff));
     $order = Order::query()->has('items')->firstOrFail();
     ServesPanel::serve(ServesPanel::panel()->resources([Pages\Packing\OrderResource::class]));
-    /** @var array{resource: array{infolist: mixed}} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene('resources/pages/view-page-1'))));
     $shown = $this->panel()->resource(Pages\Packing\OrderResource::class)->show($order);
     expect(decoded($shown->prop('resource.infolist')))->toEqual($scene['resource']['infolist']);
@@ -63,7 +62,6 @@ it('locks a delivered order', function () {
     $orders = $this->panel()->resource(Pages\Locked\OrderResource::class);
 
     $page = $orders->edit($order);
-    /** @var array{resource: array{form: mixed}} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene('resources/pages/edit-page-6'))));
     expect(decoded($page->prop('resource.form')))->toEqual($scene['resource']['form']);
     $orders->update($order, ['shipping_country' => 'France', 'notes' => ''])->assertNotified(Status::Danger, $reason);

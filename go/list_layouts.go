@@ -40,7 +40,11 @@ func (r *resource) lanes(ctx context.Context, board *bind.Board) ([]bind.Lane, e
 	} else if err != nil {
 		return nil, err
 	}
-	found, err := relationship.Page(ctx, related.offered(ctx, ""), pagination.Page{Number: 1, Size: optionsLimit})
+	first := pagination.Page{Number: 1, Size: optionsLimit}
+	if board.Limit != nil {
+		first.Size = *board.Limit
+	}
+	found, err := relationship.Page(ctx, related.offered(ctx, ""), first)
 	if err != nil {
 		return nil, err
 	}

@@ -646,7 +646,7 @@ func TestARepeatableEntrysItemsShowNoRelationship(t *testing.T) {
 
 func TestAnEntrysLocaleIsALanguageTag(t *testing.T) {
 	_, err := infolist(t, func(p *post) *entries.Infolist {
-		return entries.New(entries.NewTextEntry(&p.ID).Money("VND").Locale("vi_VN"))
+		return entries.New(entries.NewTextEntry(&p.ID).Money("VND").Locale("en_US_US"))
 	})
 
 	wantProblem(t, err, "locale")

@@ -72,14 +72,13 @@ pub mod key_bindings {
 pub mod limits {
     //#region integrations/assistant/limits
     use halogen::assistant::Assistant;
-    use laravel::rate_limit::Limit;
     use laravel::time::ToSpan;
 
     use crate::models::User;
 
     pub fn assistant() -> Assistant<User> {
         Assistant::new()
-            .rate_limit(Limit::per_minute(5))
+            .rate_limit(5)
             .daily_token_budget(200_000)
             .max_steps(6)
             .retention(30.days())

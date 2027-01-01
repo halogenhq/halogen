@@ -141,10 +141,10 @@ jobs:
           path: ${{ matrix.part == 'trace' && 'conformance/browser/test-results/trace-*.json' || 'conformance/browser/blob-report' }}
           retention-days: 14
 
-  # One HTML report of the shards of a failed run.
+  # One HTML report of the shards, once one has failed. A build that fails leaves none.
   report:
     needs: suite
-    if: failure()
+    if: failure() && needs.suite.result == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

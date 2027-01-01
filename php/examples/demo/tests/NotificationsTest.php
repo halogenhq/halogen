@@ -15,7 +15,7 @@ use function Pest\Laravel\patch;
 /** @return array<mixed> The latest message that a user's bell keeps. */
 function latestMessage(User $user): array
 {
-    return (array) $user->notifications()->firstOrFail()->getAttribute('data');
+    return $user->notifications()->firstOrFail()->getAttribute('data');
 }
 
 it('tells a writer in their language that an editor published their post, and nobody of their own', function () {

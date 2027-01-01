@@ -163,7 +163,6 @@ it('ships what the packer scans', function () {
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     $page = get('/admin/scan-to-ship')->assertOk();
     $url = $page->inertiaProps('props.shipUrl');
-    assert(is_string($url));
 
     expect($url)->toEndWith('/admin/scan-to-ship/ship');
     postJson($url, ['number' => ''])->assertUnprocessable();
@@ -178,7 +177,7 @@ it('reads how far back the list goes from the address', function () {
     ServesPanel::signIn(Role::Staff);
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     $order->forceFill(['status' => OrderStatus::Shipped, 'shipped_at' => now()->subHours(20)])->save();
-    $numbers = fn (string $query): array => array_column((array) get("/admin/scan-to-ship{$query}")->assertOk()->inertiaProps('props.shipped'), 'number');
+    $numbers = fn (string $query): array => array_column(get("/admin/scan-to-ship{$query}")->assertOk()->inertiaProps('props.shipped'), 'number');
 
     expect($numbers(''))->not->toContain($order->number)->and($numbers('?hours=24'))->toContain($order->number);
 });

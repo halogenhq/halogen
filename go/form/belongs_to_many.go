@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -23,30 +22,25 @@ type linked struct {
 	exists  validation.Rule
 }
 
-func linkTo[R any](relation *[]R, titleColumn string, problem error) func(probe *bind.Probe) (linked, error) {
-	return func(probe *bind.Probe) (linked, error) {
-		if problem != nil {
-			return linked{}, problem
-		}
-		found, err := probe.Relation(relation)
-		if err != nil {
-			return linked{}, err
-		}
-		if found.Kind != "belongs_to_many" {
-			return linked{}, fmt.Errorf("the %s relationship is a %s: a field of its records' keys takes a belongs_to_many", found.Name, found.Kind)
-		}
-		records, err := bind.NewRecords(bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn})
-		if err != nil {
-			return linked{}, err
-		}
-
-		return linked{
-			field:   bind.Field{Column: found.Name, Index: found.Index, Type: reflect.TypeFor[[]string]()},
-			related: reflect.TypeFor[R](),
-			records: records,
-			exists:  rule.Each(model.Exists[R]()),
-		}, nil
+func linkTo[R any](probe *bind.Probe, relation *[]R, choices bind.Choices) (linked, error) {
+	found, err := probe.Relation(relation)
+	if err != nil {
+		return linked{}, err
 	}
+	if found.Kind != "belongs_to_many" {
+		return linked{}, fmt.Errorf("the %s relationship is a %s: a field of its records' keys takes a belongs_to_many", found.Name, found.Kind)
+	}
+	records, err := bind.NewRecords(choices)
+	if err != nil {
+		return linked{}, err
+	}
+
+	return linked{
+		field:   bind.Field{Column: found.Name, Index: found.Index, Type: reflect.TypeFor[[]string]()},
+		related: reflect.TypeFor[R](),
+		records: records,
+		exists:  rule.Each(model.Exists[R]()),
+	}, nil
 }
 
 func (l linked) input(input bind.Input, maxItems int) bind.Input {

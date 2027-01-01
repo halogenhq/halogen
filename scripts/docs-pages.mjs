@@ -1,7 +1,6 @@
 // The docs' pages in each language. A page, `docs/<section>/<page>.md`, is written once and rendered for each language:
 // a block `:::rust` and a span `:rust[…]` show in Rust alone, an include shows in its file's language, a table with a
-// column for each language keeps the reader's, and `<page>.<language>.md` is one language's whole page. A page or a
-// section that `docs/known-missing.json` lists for a language isn't in that language's docs. An include of
+// column for each language keeps the reader's, and `<page>.<language>.md` is one language's whole page. An include of
 // `packages/{renderer}/samples` and a fence that names `{renderer}` show once for each renderer, as tabs. `docs/shared`
 // names no language. `writing-halogen-docs` describes the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev
 // read the pages through this module.
@@ -9,7 +8,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
 import { remarkGfm } from 'fumadocs-core/mdx-plugins/remark-gfm';
-import { remarkHeading } from 'fumadocs-core/mdx-plugins/remark-heading';
 import { toString } from 'mdast-util-to-string';
 import { remark } from 'remark';
 import remarkDirective from 'remark-directive';
@@ -33,13 +31,9 @@ export const renderers = readdirSync(packages)
     .filter((slug) => !JSON.parse(readFileSync(join(packages, slug, 'package.json'), 'utf8')).private)
     .map((slug) => ({ slug, title: capitalize(slug) }));
 
-// What a language doesn't render yet, `{ language, page, task }`: a page, or with `section` one heading of it by its ID.
-export const knownMissing = JSON.parse(readFileSync(join(docs, 'known-missing.json'), 'utf8')).missing;
-
 const slugs = languages.map(({ slug }) => slug);
 
 const parser = remark().use(remarkGfm).use(remarkDirective);
-const headings = remark().use(remarkGfm).use(remarkDirective).use(remarkHeading, { generateToc: false });
 
 export function parse(markdown) {
     return parser.parse(markdown);
@@ -98,10 +92,10 @@ const PREVIEW = /(?:^|\s)(preview="[^"]*")/;
 // no other language's, its tables without the other languages' columns, its includes of this language's files and of
 // files that every language shows, and its links to another language's page turned to this language's. A sample of the
 // renderers becomes a tab for each of `shown`. Another language's include of a region that has a preview gives this
-// language's include of that region the same preview, once, after the last file of the region. A section that `missing`
-// lists for this language goes, and a link to it or to a page that waits keeps its text alone.
-export function render(markdown, language, file, missing = knownMissing, shown = renderers) {
-    const { matter, body, edits } = plan(markdown, language, file, missing, shown);
+// language's include of that region the same preview, once, after the last file of the region. A link to a guide that
+// this language doesn't have keeps its text alone.
+export function render(markdown, language, file, shown = renderers) {
+    const { matter, body, edits } = plan(markdown, language, file, shown);
     let out = body;
     for (const { start, end, text } of edits.toReversed()) out = out.slice(0, start) + text + out.slice(end);
     return matter + out;
@@ -128,7 +122,7 @@ export function sourceLine(markdown, language, file, line) {
 }
 
 // The edits that make a language's rendering of `markdown`, in order.
-function plan(markdown, language, file, missing = knownMissing, shown = renderers) {
+function plan(markdown, language, file, shown = renderers) {
     const matter = FRONT_MATTER.exec(markdown)?.[0] ?? '';
     const body = markdown.slice(matter.length);
     const tree = parse(body);
@@ -145,16 +139,9 @@ function plan(markdown, language, file, missing = knownMissing, shown = renderer
         if (languageOfFile(path) === language) last.set(region, node);
     });
 
-    const absent = missingSections(tree, language, file, missing);
-    const cut = new Set(absent.flatMap(links));
-    for (const { from, until } of absent) {
-        const start = from.position.start.offset;
-        edits.push({ start, end: until?.position.start.offset ?? body.length, text: '' });
-    }
-
     const gone = new Set();
     walk(tree, (node) => {
-        if (gone.has(node) || absent.some(({ nodes }) => nodes.includes(node))) return 'skip';
+        if (gone.has(node)) return 'skip';
         if (node.type === 'table') {
             const table = ownColumn(node, language, lines);
             edits.push(...table.edits);
@@ -170,7 +157,7 @@ function plan(markdown, language, file, missing = knownMissing, shown = renderer
             edits.push(...(node.type === 'containerDirective' ? lines.unwrap(node) : unwrapSpan(node)));
             return;
         }
-        if (node.type === 'link' && (cut.has(node.url) || isMissing(node.url, file, language, missing))) {
+        if (node.type === 'link' && leadsToEarlierGuide(node.url, file, language)) {
             edits.push(...unwrapSpan(node));
             return;
         }
@@ -418,52 +405,15 @@ function pageOf(file) {
 }
 
 // Whether `page` is the guide to a release that `language` has no upgrade to: its first release, or one before it.
-export function isEarlierGuide(page, language) {
+function isEarlierGuide(page, language) {
     const minor = /^prologue\/upgrade\/0-(\d+)$/.exec(page ?? '')?.[1];
     return minor !== undefined && Number(minor) < (languages.find(({ slug }) => slug === language)?.guidesFrom ?? 0);
 }
 
-// Whether `language` has no `page` yet.
-function waits(page, language, missing) {
-    if (isEarlierGuide(page, language)) return true;
-    return missing.some((entry) => entry.language === language && entry.page === page && !entry.section);
-}
-
-// The sections of `tree`, the page at `file`, that `language` doesn't have: each from its heading to the next of its
-// level or a higher one, with the nodes between them.
-function missingSections(tree, language, file, missing) {
-    const page = pageOf(file);
-    const ids = missing.filter((entry) => entry.language === language && entry.page === page && entry.section);
-    if (ids.length === 0) return [];
-    headings.runSync(tree);
-    const sections = [];
-    for (const [at, node] of tree.children.entries()) {
-        const isListed = node.type === 'heading' && ids.some(({ section }) => section === node.data.hProperties.id);
-        if (!isListed || sections.some(({ nodes }) => nodes.includes(node))) continue;
-        const length = tree.children.slice(at + 1).findIndex((next) => next.type === 'heading' && next.depth <= node.depth);
-        const end = length === -1 ? tree.children.length : at + 1 + length;
-        sections.push({ from: node, until: tree.children[end], nodes: tree.children.slice(at, end) });
-    }
-    return sections;
-}
-
-// The links to the headings of a section, as its own page writes them.
-function links({ nodes }) {
-    return nodes.filter(({ type }) => type === 'heading').map((node) => `#${node.data.hProperties.id}`);
-}
-
-// Whether `url`, a link on the page at `file` to another page, leads to a page or a section that `language` doesn't
-// have.
-function isMissing(url, file, language, missing) {
+// Whether `url`, a link on the page at `file`, leads to such a guide.
+function leadsToEarlierGuide(url, file, language) {
     if (!file || !isRendered(file) || /^([a-z]+:|#|\/)/i.test(url)) return false;
-    const [path, id] = url.split('#');
-    const target = resolve(dirname(file), path);
-    const page = pageOf(target);
-    if (waits(page, language, missing)) return true;
-    const isCut = missing.some((entry) => entry.language === language && entry.page === page);
-    if (!id || !isCut || !isFile(target)) return false;
-    const tree = parse(readFileSync(target, 'utf8').replace(FRONT_MATTER, ''));
-    return missingSections(tree, language, target, missing).flatMap(links).includes(`#${id}`);
+    return isEarlierGuide(pageOf(resolve(dirname(file), url.split('#')[0])), language);
 }
 
 function span(from, to, text) {
@@ -563,7 +513,7 @@ function isFile(path) {
 // A page, as `widgets/stats`, `widgets/index`, `widgets` for its index or `shared/glossary`: the file that `language`
 // reads it from, or undefined when the language has no such page.
 function source(page, language) {
-    if (waits(page, language, knownMissing) || waits(`${page}/index`, language, knownMissing)) return;
+    if (isEarlierGuide(page, language)) return;
     return [`${page}.${language}.md`, `${page}.md`, `${page}/index.${language}.md`, `${page}/index.md`]
         .map((file) => join(docs, file))
         .find(isFile);

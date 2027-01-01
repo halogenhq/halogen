@@ -4,6 +4,7 @@ use std::sync::Arc;
 use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 use rlibphonenumber::{PHONE_NUMBER_UTIL, PhoneNumber, PhoneNumberFormat, Region};
 
+use crate::codes::unique;
 use crate::form::word;
 use crate::form::{DefaultWith, Field, FormValue, RuleKind, SchemaError, field};
 use crate::model_column::{ModelColumn, Text};
@@ -78,7 +79,7 @@ impl<M> PhoneInput<M> {
 
     /// Takes the numbers of `countries` alone, as ISO 3166-1 alpha-2 codes, in the order that the picker offers them.
     pub fn only<C: Into<String>>(mut self, countries: impl IntoIterator<Item = C>) -> Self {
-        self.spec.only = Some(countries.into_iter().map(Into::into).collect());
+        self.spec.only = Some(unique(countries));
         self.spec.settle();
         self
     }
@@ -156,14 +157,6 @@ impl PhoneInputSpec {
         }
         if self.only.as_ref().is_some_and(Vec::is_empty) {
             return Some(SchemaError::NoCountries { field });
-        }
-        let mut named = only.iter().enumerate();
-        if let Some((_, code)) = named.find(|(index, code)| only[..*index].contains(code)) {
-            return Some(SchemaError::RepeatedCode {
-                field,
-                code: code.clone(),
-                setter: "only",
-            });
         }
         let default = self.default_country.as_ref()?;
         (!only.is_empty() && !only.contains(default)).then(|| SchemaError::UnofferedCountry {
@@ -333,7 +326,7 @@ mod tests {
         );
         let local = PhoneInput::new(Post::BODY)
             .default_country("VN")
-            .only(["VN", "SG"])
+            .only(["VN", "SG", "VN"])
             .format(PhoneFormat::National)
             .autocomplete(Autocomplete::Off);
         assert_eq!(
@@ -367,7 +360,6 @@ mod tests {
             (input().only(["VN", "vn"]), "offers `vn`"),
             (input().default_country("001"), "offers `001`"),
             (input().only(Vec::<String>::new()), "takes no country"),
-            (input().only(["VN", "SG", "VN"]), "names `VN` twice in `only`"),
             (input().default_country("US").only(["VN"]), "`US`"),
             (input().only(["VN"]).default_country("US"), "`US`"),
         ] {

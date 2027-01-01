@@ -117,6 +117,17 @@ func TestAPanelWritesNumbersInItsFormattingLocale(t *testing.T) {
 		AssertProp("panel.formattingLocale", "en-GB")
 }
 
+func TestAPanelTakesALocaleAsALangFileSpellsIt(t *testing.T) {
+	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] {
+		return panel.Locale("pt_BR").Locales("pt_BR", "en").FormattingLocale("de_DE").Translations("pt_BR", []byte(`{"resources.saved": "Salvo"}`))
+	})
+
+	page := client.Get("/admin/login").AssertOK().AssertProp("panel.locale", "pt-BR").AssertProp("panel.formattingLocale", "de-DE")
+	if got := page.Prop[[]string]("panel.locales"); !slices.Equal(got, []string{"pt-BR", "en"}) {
+		t.Errorf("the user menu offers %v", got)
+	}
+}
+
 func TestAMembersNumberFormatOverridesThePanelsOnlyForAValidTag(t *testing.T) {
 	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] {
 		return panel.FormattingLocale("en-GB").FormattingLocaleFunc(func(_ *web.Request, user *member) (string, error) {
@@ -126,9 +137,9 @@ func TestAMembersNumberFormatOverridesThePanelsOnlyForAValidTag(t *testing.T) {
 			return user.NumberLocale, nil
 		})
 	})
-	client.ActingAs(&member{ID: 1, NumberLocale: "de-DE"}).WithHeader("Accept-Language", "vi").Get("/admin").AssertOK().
+	client.ActingAs(&member{ID: 1, NumberLocale: "de_DE"}).WithHeader("Accept-Language", "vi").Get("/admin").AssertOK().
 		AssertProp("panel.locale", "vi").AssertProp("panel.formattingLocale", "de-DE")
-	client.ActingAs(&member{ID: 2, NumberLocale: "de_DE"}).WithHeader("Accept-Language", "vi").Get("/admin").AssertOK().
+	client.ActingAs(&member{ID: 2, NumberLocale: "German"}).WithHeader("Accept-Language", "vi").Get("/admin").AssertOK().
 		AssertProp("panel.locale", "vi").AssertProp("panel.formattingLocale", "en-GB")
 }
 
@@ -150,13 +161,13 @@ func TestAPanelRefusesItsLanguagesProblemsAtOnce(t *testing.T) {
 		Translations("v i", []byte(`{}`)).
 		Translations("pt-BR", []byte(`{}`)).
 		Timezone("Mars/Olympus").
-		FormattingLocale("vi_VN"))
+		FormattingLocale("en_US_US"))
 	for _, want := range []string{
 		`halogen: the admin panel: the vi translations name messages that Halogen doesn't have: "resources.creatd"`,
 		`halogen: the admin panel: "v i" isn't a language tag, such as "vi" or "pt-BR"`,
 		`halogen: the admin panel: the panel's locale: "v i" isn't a BCP 47 language tag, such as "vi" or "vi-VN"`,
 		`halogen: the admin panel: the panel's time zone: "Mars/Olympus" isn't a time zone of the IANA database, such as "Asia/Ho_Chi_Minh"`,
-		`halogen: the admin panel: the panel's formatting locale: "vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"`,
+		`halogen: the admin panel: the panel's formatting locale: "en_US_US" isn't a BCP 47 language tag, such as "vi" or "vi-VN"`,
 	} {
 		if !strings.Contains(err, want) {
 			t.Errorf("the boot doesn't say %s:\n%s", want, err)
@@ -167,10 +178,10 @@ func TestAPanelRefusesItsLanguagesProblemsAtOnce(t *testing.T) {
 func TestAPanelRefusesLocalesThatItCantOffer(t *testing.T) {
 	err := boot(t, halogen.NewPanel("admin", everyone).
 		Locale("vi").
-		Locales("en", "fr", "vi_VN"))
+		Locales("en", "fr", "en_US_US"))
 	for _, want := range []string{
-		`halogen: the admin panel: the panel's locales: "vi_VN" isn't a BCP 47 language tag`,
-		`halogen: the admin panel: the panel's locales ["en" "fr" "vi_VN"] leave out its own locale "vi": add it to Locales`,
+		`halogen: the admin panel: the panel's locales: "en_US_US" isn't a BCP 47 language tag`,
+		`halogen: the admin panel: the panel's locales ["en" "fr" "en_US_US"] leave out its own locale "vi": add it to Locales`,
 	} {
 		if !strings.Contains(err, want) {
 			t.Errorf("the boot doesn't say %s:\n%s", want, err)

@@ -632,17 +632,17 @@ impl<M, V, S> TextEntry<M, V, S> {
     ///
     /// # Panics
     ///
-    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, so that the panel fails to
-    /// boot.
+    /// When `locale` isn't a BCP 47 language tag, so that the panel fails to boot.
     #[track_caller]
     pub fn locale(mut self, locale: &str) -> Self
     where
         V: Numeric,
     {
-        if let Some(problem) = crate::i18n::tag_problem(locale) {
-            panic!("the locale of the `{}` entry: {problem}", self.spec.entry.name());
-        }
-        self.spec.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
+        let tag = match crate::i18n::tag_of(locale) {
+            Ok(tag) => tag,
+            Err(problem) => panic!("the locale of the `{}` entry: {problem}", self.spec.entry.name()),
+        };
+        self.spec.builtin.numeric.get_or_insert_default().locale = Some(tag);
         self
     }
 
@@ -1300,9 +1300,9 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the locale of the `views` entry: \"vi_VN\" isn't a BCP 47 language tag")]
+    #[should_panic(expected = "the locale of the `views` entry: \"en_US_US\" isn't a BCP 47 language tag")]
     fn an_entrys_locale_is_a_language_tag() {
-        let _ = TextEntry::new(Post::VIEWS).locale("vi_VN");
+        let _ = TextEntry::new(Post::VIEWS).locale("en_US_US");
     }
 
     #[test]

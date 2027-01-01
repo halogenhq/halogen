@@ -322,13 +322,9 @@ pub mod redemptions {
 pub mod settings {
     //#region integrations/http-api/settings
     use halogen::api::Api;
-    use laravel::rate_limit::Limit;
 
     pub fn api() -> Api {
-        Api::new()
-            .search()
-            .rate_limit(Limit::per_minute(300))
-            .write_rate_limit(Limit::per_minute(60))
+        Api::new().search().rate_limit(300).write_rate_limit(60)
     }
     //#endregion integrations/http-api/settings
 }

@@ -241,8 +241,10 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 			"the summary column, whose type is interface {}, holds no text",
 		},
 		"a locale that isn't one": {
-			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Fee).Compact().Locale("vi_VN")) },
-			`"vi_VN" isn't a BCP 47 language tag`,
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.Fee).Compact().Locale("en_US_US"))
+			},
+			`"en_US_US" isn't a BCP 47 language tag`,
 		},
 	}
 	for name, test := range tests {

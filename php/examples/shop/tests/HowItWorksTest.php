@@ -37,7 +37,6 @@ it('puts the items of a cancelled order back on the shelf', function () {
     $product = Product::query()->findOrFail($item->product_id);
     $stock = $product->stock;
     $orders = $this->panel()->resource(OrderResource::class);
-    /** @var array<string, mixed> $input */
     $input = $orders->edit($order)->prop('record');
 
     $orders->update($order, [...$input, 'notes' => 'Call first'])->assertSaved();

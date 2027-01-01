@@ -380,10 +380,11 @@ func (f *Formatter[Self]) MinorUnits() Self {
 // one country's form. The panel fails to boot when locale isn't a BCP 47
 // language tag.
 func (f *Formatter[Self]) Locale(locale string) Self {
-	if err := localize.CheckTag(locale); err != nil {
+	tag, err := localize.Tag(locale)
+	if err != nil {
 		f.problems = append(f.problems, fmt.Errorf("locale: %w", err))
 	}
-	Number(f).Locale = new(locale)
+	Number(f).Locale = &tag
 
 	return f.self
 }

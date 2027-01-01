@@ -31,7 +31,6 @@ use function Pest\Laravel\post;
  */
 function activityOf(string $title, array $query = []): array
 {
-    /** @var array<string, mixed> */
     return get("/admin/{$title}/activity?".http_build_query($query))->assertOk()->inertiaProps();
 }
 
@@ -41,9 +40,8 @@ function historyOf(string $path): array
     $page = get($path)->assertOk();
     $version = data_get($page->inertiaPage(), 'version');
 
-    /** @var list<array<string, mixed>> */
     return get($path, [
-        'X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
+        'X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
     ])->assertOk()->json('props.activity.data');
 }
 
