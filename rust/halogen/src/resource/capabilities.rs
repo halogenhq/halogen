@@ -1264,6 +1264,12 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
+    /// Whether the policy has a `view` of its own, which `update` stands for otherwise. False by
+    /// default, as for a relation manager.
+    fn declares_view(&self) -> bool {
+        false
+    }
+
     /// The policy's type, which tells the abilities that [`abilities`](Self::abilities) lists apart
     /// from another policy's of the same name. None by default.
     fn policy_type(&self) -> Option<TypeId> {

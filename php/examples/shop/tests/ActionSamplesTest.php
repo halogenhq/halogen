@@ -318,9 +318,10 @@ it('cancels the stale orders and archives what sold out', function () {
         ->and(User::query()->where('name', 'Olivia M.')->exists())->toBeTrue();
 });
 
-it('hands an action the file that its component uploads', function () {
-    $resource = ActionSampleResource::of(SignForDelivery::class);
+it('hands an action the file that its component uploads', function (string $action) {
+    /** @var class-string<HasDefinition<Model, *>> $action */
+    $resource = ActionSampleResource::of($action);
     checkActions($resource);
 
     expect(data_get(actionsOf($resource), '0.schema.0.upload'))->toEqual(['image' => true, 'maxSize' => 512]);
-});
+})->with([SignForDelivery::class]);

@@ -283,21 +283,29 @@ A bucket also needs a package, which you add with `composer require league/flysy
 
 :rust[The panel won't start if the disk is public.]:go[The panel won't start if the disk is public.]:php[If the disk is public, `php artisan optimize` fails, and the panel refuses to write its files there.] Halogen can't read a bucket's own policy, so check in S3 that the bucket is private.
 
+:::rust
+If your panel keeps the files of actions, a local disk also needs a `mount`, which Laravel's own `local` disk has. The panel won't start without one, because nothing could open the links.
+:::
+
+:::go
+If your panel keeps the files of actions, a local disk also needs a `Mount`, which Laravel's own `local` disk has. The panel won't start without one, because nothing could open the links.
+:::
+
 ::::rust
 :::warning
-You may skip this check using `allow_public_files_disk`. Anyone who has a file's address can then download your exports and your team's uploads.
+You may skip this check using `allow_public_files_disk`. Anyone who has a file's address can then download your exports, your team's uploads and the files of your actions.
 :::
 ::::
 
 ::::go
 :::warning
-You may skip this check using `AllowPublicFilesDisk`. Anyone who has a file's address can then download your exports and your team's uploads.
+You may skip this check using `AllowPublicFilesDisk`. Anyone who has a file's address can then download your exports, your team's uploads and the files of your actions.
 :::
 ::::
 
 ::::php
 :::warning
-You may skip this check using `allowPublicFilesDisk`. Anyone who has a file's address can then download your exports and your team's uploads.
+You may skip this check using `allowPublicFilesDisk`. Anyone who has a file's address can then download your exports, your team's uploads and the files of your actions.
 :::
 ::::
 

@@ -128,6 +128,12 @@ pub struct Action {
     /// and the shared `queuedRuns` prop reports its progress until a notification sums it up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
+    /// Whether a run answers with a file. It stays on the server.
+    #[serde(skip)]
+    pub downloads: bool,
+    /// Whether that file opens over the page. It stays on the server.
+    #[serde(skip)]
+    pub openable: bool,
     /// The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
     /// takes them: `mod+s`, or `p mod+shift+p`.
     #[serde(

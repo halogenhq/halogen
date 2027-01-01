@@ -15,8 +15,10 @@ use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PrintLabel;
 use Halogen\Tests\Fixtures\Depot\PrintLabels;
+use Halogen\Tests\Fixtures\Depot\ReadOrderPolicy;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 
@@ -132,6 +134,24 @@ it('gives the file of a queued run to its user alone, while they reach the list'
     handed();
     $editor->forceFill(['role' => 'guest'])->save();
     send($url, [])->assertForbidden();
+});
+
+it('gives the file of a run on one record while its user may view the record', function () {
+    Gate::policy(Order::class, ReadOrderPolicy::class);
+    labelsWith(PrintLabel::using(fn (Definition $action): Definition => $action->queued()));
+    [$publication, $editor] = depot();
+    $order = order($publication, 'F-1');
+    send("/depot/forge/orders/{$order->id}/actions/print-label", []);
+    work();
+    $url = offered($editor);
+
+    $order->forceFill(['status' => OrderStatus::Sent])->save();
+    send($url, [])->assertRedirect();
+    handed();
+    $order->forceFill(['is_gift' => true])->save();
+    send($url, [])->assertForbidden();
+    $order->delete();
+    send($url, [])->assertNotFound();
 });
 
 it("keeps the file of a run for the panel's days alone", function () {

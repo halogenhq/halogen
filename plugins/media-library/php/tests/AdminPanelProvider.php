@@ -6,6 +6,7 @@ namespace Halogen\MediaLibrary\Tests;
 
 use Halogen\Mcp\Mcp;
 use Halogen\MediaLibrary\MediaLibrary;
+use Halogen\MediaLibrary\MediaProperty;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -32,7 +33,9 @@ final class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->accessTokens()
             ->mcp(Mcp::make())
-            ->resources([MeetupResource::class, TalkResource::class])
-            ->plugins([MediaLibrary::make()->preview('thumb')->navigationGroup('Content')]);
+            ->contentLocale('en', 'English')
+            ->contentLocale('vi', 'Vietnamese')
+            ->resources([MeetupResource::class, TalkResource::class, AlbumResource::class])
+            ->plugins([MediaLibrary::make()->preview('thumb')->navigationGroup('Content')->properties([MediaProperty::alternativeText()->translatable(), MediaProperty::credit()])]);
     }
 }

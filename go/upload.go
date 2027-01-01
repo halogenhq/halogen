@@ -36,14 +36,17 @@ var uploadLimit = rate.PerMinute(60)
 const quotaLock = 30 * time.Second
 
 // FilesDisk keeps the panel's files on the disk named disk, rather than the
-// default disk: the uploads that wait for a save, and the files of the
-// exports and imports whose FileDisk names no other. The panel serves them
-// only through its own authorized downloads, so the disk must be private:
-// the panel fails to boot when the configuration has no such disk, or when
-// anyone may download its files, as from the public disk, a LocalDisk that
-// is Public or a CloudDisk with a URL, unless AllowPublicFilesDisk. An S3
-// bucket's policy, which the panel can't read, decides whether its files
-// are public.
+// default disk: the uploads that wait for a save, the files of the exports
+// and imports whose FileDisk names no other, and those that actions make.
+// The panel authorizes each download. An action's file then opens with the
+// disk's temporary URL, for about half an hour, and the others through the
+// panel alone, so the disk must be private: the panel fails to boot when the
+// configuration has no such disk, or when anyone may download its files, as
+// from the public disk, a LocalDisk that is Public or a CloudDisk with a
+// URL, unless AllowPublicFilesDisk. An S3 bucket's policy, which the panel
+// can't read, decides whether its files are public. A panel that keeps the
+// files of actions, as action.Definition's Downloads tells, also fails to
+// boot on a LocalDisk without a Mount, which has no temporary URLs.
 func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
 	p.engine.checks.sets("FilesDisk")
 	p.engine.filesDisk = disk
@@ -53,10 +56,10 @@ func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
 
 // AllowPublicFilesDisk lets the panel's FilesDisk, and an export's or an
 // import's FileDisk, be a public disk, whose files anyone with their URL
-// downloads: the users' uploads, the exports of the records they may list
-// and the rows their imports failed on. Only for a disk whose public URLs
-// nobody can guess or list. Only the host sets it: the panel fails to boot
-// when a plugin does.
+// downloads: the users' uploads, the exports of the records they may list,
+// the rows their imports failed on and the files of their actions. Only for
+// a disk whose public URLs nobody can guess or list. Only the host sets it:
+// the panel fails to boot when a plugin does.
 func (p *Panel[U]) AllowPublicFilesDisk() *Panel[U] {
 	p.engine.checks.hostOnly("AllowPublicFilesDisk")
 	p.engine.allowsPublicFilesDisk = true
@@ -75,11 +78,28 @@ func (p *panel) filesDiskProblems(filesystems config.Filesystems) []error {
 		if _, ok := filesystems.Disks[name]; !ok {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s is %s, which the configuration's Filesystems.Disks doesn't have: add the disk, or name another", p.id, owner, name))
 		} else if !p.allowsPublicFilesDisk && isPublicDisk(filesystems, name, 0) {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s is %s, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as local, or allow it with AllowPublicFilesDisk", p.id, owner, name))
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s is %s, a public disk, from which anyone with a file's URL would download the users' uploads, exports, failed import rows and actions' files: name a private disk, such as local, or allow it with AllowPublicFilesDisk", p.id, owner, name))
+		}
+	}
+	if name := disks[0][1]; !p.withoutUI && !signsLinks(filesystems, name, 0) {
+		if action := p.keptFileAction(); action != "" {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: its files disk is %s, a local disk that the application doesn't serve, so no link opens the file of the %s action: give the disk a Mount, or name another with FilesDisk", p.id, name, action))
 		}
 	}
 
 	return problems
+}
+
+// A local disk without a mount has no temporary URLs. A read-through disk writes to its primary.
+func signsLinks(filesystems config.Filesystems, name string, depth int) bool {
+	switch disk := filesystems.Disks[name].(type) {
+	case config.LocalDisk:
+		return disk.Mount != ""
+	case config.ReadThroughDisk:
+		return depth > len(filesystems.Disks) || signsLinks(filesystems, disk.Primary, depth+1)
+	}
+
+	return true
 }
 
 func (r *resource) transferDisks() [][2]string {

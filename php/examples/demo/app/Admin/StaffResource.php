@@ -238,12 +238,12 @@ final class StaffResource extends Resource
             ->toolbarActions([OpenFeeStatements::class, DownloadFeeStatements::class, DeleteBulkAction::make()]);
     }
 
-    /** What a colleague changed, as the editor-in-chief reads it before their review. */
     public function indexHeaderActions(): array
     {
         return [DownloadAllFeeStatements::class];
     }
 
+    /** What a colleague changed, as the editor-in-chief reads it before their review. */
     public function viewHeaderActions(Columns $user): array
     {
         return [

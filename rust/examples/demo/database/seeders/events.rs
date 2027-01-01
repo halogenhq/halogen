@@ -7,7 +7,7 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::time::Timestamp;
 use laravel::time::{ToSpan, civil};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::at;
 use crate::models::{AgendaItem, Amenity, Audience, Level, Meetup, MeetupKind, Post, Speaker, Venue};
@@ -166,33 +166,45 @@ const SLIDES: (&str, &[u8]) = (
 /// The name that the first meetup's deck had on its speaker's computer.
 const SLIDES_NAME: &str = "Shipping Rust - Rust in production.pdf";
 
-/// A photo of a meetup: its name, its file's name and its contents.
-type Photo = (&'static str, &'static str, &'static [u8]);
+/// A photo of a meetup. Nobody has described the one of the night itself yet.
+struct Photo {
+    name: &'static str,
+    file: &'static str,
+    bytes: &'static [u8],
+    alternative_text: Option<&'static str>,
+    credit: Option<&'static str>,
+}
 
 /// The community team's photos of the first two meetups, by the meetup's index in `MEETUPS`, in their order.
 const PHOTOS: [(usize, &[Photo]); 2] = [
     (
         0,
         &[
-            (
-                "Lan Phan on stage",
-                "stage.jpg",
-                include_bytes!("../../../../../examples/forge/media/meetups/stage.jpg"),
-            ),
-            (
-                "A full house",
-                "audience.jpg",
-                include_bytes!("../../../../../examples/forge/media/meetups/audience.jpg"),
-            ),
+            Photo {
+                name: "Lan Phan on stage",
+                file: "stage.jpg",
+                bytes: include_bytes!("../../../../../examples/forge/media/meetups/stage.jpg"),
+                alternative_text: Some("Lan Phan speaks beside a screen of slides"),
+                credit: Some("Chi Vo"),
+            },
+            Photo {
+                name: "A full house",
+                file: "audience.jpg",
+                bytes: include_bytes!("../../../../../examples/forge/media/meetups/audience.jpg"),
+                alternative_text: None,
+                credit: None,
+            },
         ],
     ),
     (
         1,
-        &[(
-            "Tuning at the tables",
-            "workshop.jpg",
-            include_bytes!("../../../../../examples/forge/media/meetups/workshop.jpg"),
-        )],
+        &[Photo {
+            name: "Tuning at the tables",
+            file: "workshop.jpg",
+            bytes: include_bytes!("../../../../../examples/forge/media/meetups/workshop.jpg"),
+            alternative_text: Some("Three people tune a database on their laptops"),
+            credit: Some("An Pham"),
+        }],
     ),
 ];
 
@@ -518,14 +530,20 @@ pub async fn events() -> laravel::Result<()> {
         .await?;
         let assigned: Vec<i64> = event.topics.iter().map(|topic| topics[topic]).collect();
         meetup.taggable().attach(&assigned).await?;
-        for (name, file, bytes) in PHOTOS
+        for photo in PHOTOS
             .iter()
             .filter(|(at, _)| *at == index)
             .flat_map(|(_, photos)| *photos)
         {
+            let texts = [("alt", photo.alternative_text), ("credit", photo.credit)];
+            let texts: Map<String, Value> = texts
+                .into_iter()
+                .filter_map(|(key, text)| Some((key.to_owned(), text?.into())))
+                .collect();
             library
-                .add_media_from_bytes(&ModelRef::from_model(&meetup)?, *file, *bytes)
-                .using_name(*name)
+                .add_media_from_bytes(&ModelRef::from_model(&meetup)?, photo.file, photo.bytes)
+                .using_name(photo.name)
+                .with_custom_properties(texts.into())
                 .to_media_collection("photos", None)
                 .await?;
         }

@@ -54,7 +54,7 @@ Each job is tried once. If it fails, it doesn't start again by itself.
 
 A report over a whole year may take minutes to write. An action that [makes a file](results-and-undo.md#downloading-a-file) may run on the queue too. Call both :rust[`downloads`]:go[`Downloads`]:php[`downloads`] and :rust[`queued`]:go[`Queued`]:php[`queued`] in its definition.
 
-When the file is ready, the toast and the bell offer **Download**, or **Open** if the action [opens its file](results-and-undo.md#opening-a-file). The link works for the person who ran the action, for as long as they may open the page it's on. It stops working after [a week](results-and-undo.md#kept-files), and they're asked to run the action again.
+When the file is ready, the toast and the bell offer **Download**, or **Open** if the action [opens its file](results-and-undo.md#opening-a-file). The link works for the person who ran the action, as long as they may open the page it's on. If the action ran on one record and its [policy](../users/policies.md) has a :rust[`view`]:go[`View`]:php[`view`], they must also be allowed to view that record. After [a week](results-and-undo.md#kept-files), the link asks them to run the action again.
 
 For a selection, the action must [handle it in one call](bulk-actions.md#handling-the-selection-in-one-call), so that one job writes one file.
 

@@ -40,9 +40,14 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     let form = quote!(::halogen::macro_support::FormSpec::from(
         <Self as ::halogen::StoreHooks>::form(::halogen::form::Form::new())
     ));
-    let table = built("table", quote!(::halogen::table::Table), true)?
-        .map(|table| quote!(::halogen::macro_support::TableSpec::from(#table)))
-        .expect("`table` is required");
+    built("table", quote!(::halogen::table::Table), true)?;
+    let (configuration, configured) = match &args.configuration {
+        Some(configuration) => (quote!(#configuration), quote!(&configuration)),
+        None => (quote!(()), quote!(&())),
+    };
+    let table = quote!(::halogen::macro_support::TableSpec::from(
+        <Self as ::halogen::StoreHooks>::configured_table(::halogen::table::Table::new(), #configured)
+    ));
     let optional = |value: Option<TokenStream>| match value {
         Some(value) => quote!(::core::option::Option::Some(#value)),
         None => quote!(::core::option::Option::None),
@@ -323,6 +328,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
         impl ::halogen::macro_support::StoreResource for #resource {
             type Store = #store;
+            type Configuration = #configuration;
 
             const SIMPLE: bool = #simple;
 

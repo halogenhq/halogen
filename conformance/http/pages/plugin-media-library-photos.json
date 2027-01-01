@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Media library plugin's Photos page at the Events desk, over the seed's three photos of the first two meetups, which both titles share: the editor, who keeps them, lists them with the meetup that each belongs to, linked to its page, and their collection and finds one by its name, and reads them on the first meetup's page in the organiser's order. A moderator, who adds them on a meetup, reads the page too and renames none, as the editor does, and the others are refused it.",
+    "description": "The Media library plugin's Photos page at the Events desk, over the seed's three photos of the first two meetups, which both titles share: the editor, who keeps them, lists them with the meetup that each belongs to, linked to its page, and their collection and finds one by its name or by who took it, and reads them on the first meetup's page in the organiser's order, a described one by its alternative text, with its credit under it. The list keeps the photo that nobody has described, until the editor describes it, and a credit that is too long is refused. A moderator, who adds them on a meetup, reads the page too and edits none, and the others are refused it.",
     "persona": "editor",
     "steps": [
         {
@@ -86,6 +86,32 @@
             }
         },
         {
+            "request": { "method": "GET", "path": "/admin/forge/media-library", "query": { "search": "an pham" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "total": 1, "data": [{ "name": "Tuning at the tables", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/media-library",
+                "query": { "filter[has_alternative_text]": "0" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "total": 1, "data": [{ "name": "A full house", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
             "request": { "method": "GET", "path": "/admin/forge/meetups/1" },
             "response": {
                 "status": 200,
@@ -93,8 +119,8 @@
                 "props": {
                     "record": {
                         "photos": [
-                            { "name": "Lan Phan on stage", "$etc": true },
-                            { "name": "A full house", "$etc": true }
+                            { "name": "Lan Phan speaks beside a screen of slides", "caption": "Chi Vo", "$etc": true },
+                            { "name": "A full house", "caption": "$absent", "$etc": true }
                         ],
                         "$etc": true
                     },
@@ -129,7 +155,7 @@
         {
             "request": {
                 "method": "POST",
-                "path": "/admin/forge/media-library/1/actions/rename-media",
+                "path": "/admin/forge/media-library/1/actions/edit-media",
                 "persona": "moderator",
                 "json": { "name": "Lan Phan on the stage" }
             },
@@ -138,7 +164,7 @@
         {
             "request": {
                 "method": "POST",
-                "path": "/admin/forge/media-library/1/actions/rename-media",
+                "path": "/admin/forge/media-library/1/actions/edit-media",
                 "inertia": true,
                 "from": "/admin/forge/media-library",
                 "json": { "name": "Lan Phan on the stage" }
@@ -156,6 +182,69 @@
                 "component": "Halogen/Resources/Index",
                 "props": {
                     "records": { "data": [{ "id": 1, "name": "Lan Phan on the stage", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/media-library/2/actions/edit-media",
+                "json": {
+                    "name": "A full house",
+                    "texts": {
+                        "properties": {
+                            "credit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": { "texts": ["Ghi công của A full house dài hơn 255 ký tự."] }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/media-library/2/actions/edit-media",
+                "inertia": true,
+                "from": "/admin/forge/media-library",
+                "json": {
+                    "name": "A full house",
+                    "texts": { "properties": { "alt": "Rows of readers fill the loft", "credit": "Chi Vo" } }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/media-library" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/media-library",
+                "query": { "filter[has_alternative_text]": "0" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 0, "data": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "photos": [
+                            { "name": "Lan Phan speaks beside a screen of slides", "$etc": true },
+                            { "name": "Rows of readers fill the loft", "caption": "Chi Vo", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

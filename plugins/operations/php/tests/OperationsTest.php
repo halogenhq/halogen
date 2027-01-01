@@ -313,8 +313,8 @@ final class OperationsTest extends TestCase
         [$ofFailed, $ofSucceeded] = array_values((array) $page->prop('recordUrls'));
         $this->assertStringEndsWith("/admin/failed-jobs/{$failed}", $ofFailed);
         $this->assertNull($ofSucceeded);
-        $this->assertSame([RunKind::Job, 'database', 'default', 1], [$runs[0]?->kind, $runs[0]?->connection, $runs[0]?->queue, $runs[0]?->attempts]);
-        $this->assertNotNull($runs[0]?->duration_ms);
+        $this->assertSame([RunKind::Job, 'database', 'default', 1], [$runs[0]->kind, $runs[0]->connection, $runs[0]->queue, $runs[0]->attempts]);
+        $this->assertNotNull($runs[0]->duration_ms);
         $this->assertStringNotContainsString('grace@example.com', (string) json_encode($runs));
         $this->panel()->list('finished-jobs?filter[outcome]=succeeded')->assertProp('records.data.0.outcome', 'succeeded')->assertMissingProp('records.data.1');
         $this->panel()->list('finished-jobs?search=nothing')->assertMissingProp('records.data.0');
@@ -356,7 +356,7 @@ final class OperationsTest extends TestCase
             $this->ranFor($id, $kind, ['outcome' => RunOutcome::Succeeded, 'finished_at' => now()->subDays($days)]);
         }
 
-        $this->artisan('halogen:prune')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('halogen:prune'));
 
         $this->assertSame(['b', 'd'], FinishedJob::query()->orderBy('run_id')->pluck('run_id')->all());
     }
@@ -428,7 +428,7 @@ final class OperationsTest extends TestCase
         $this->travel(25)->hours();
 
         $this->tasks()->index()->assertProp('records.data.0.outcome', 'failed');
-        $this->artisan('halogen:prune')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('halogen:prune'));
 
         $run = FinishedJob::query()->sole();
         $this->assertSame(RunOutcome::Failed, $run->outcome);

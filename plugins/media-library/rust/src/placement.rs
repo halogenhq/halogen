@@ -5,12 +5,14 @@ use halogen::i18n::Label;
 pub(crate) const SLUG: &str = "media-library";
 
 /// Where the panel files the Media page: the application's cluster, or else a sidebar group, under its label. Its URL
-/// segment is `media-library`, since an application may have a resource of its own at `media`.
+/// segment is `media-library`, since an application may have a resource of its own at `media`. It also says whether the
+/// page's images have an alternative text.
 #[derive(Clone, Default)]
 pub struct Placement {
     pub(crate) cluster: Option<ClusterInfo>,
     pub(crate) group: Option<Label>,
     pub(crate) label: Option<Label>,
+    pub(crate) has_alternative_text: bool,
 }
 
 impl ResourceConfiguration for Placement {

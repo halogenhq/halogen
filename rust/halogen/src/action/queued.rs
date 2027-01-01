@@ -476,6 +476,7 @@ impl QueuedRun {
         match (&self.kind, &self.manager) {
             (QueuedKind::Page, _) => RanAt::page(&self.resource),
             (_, Some(manager)) => RanAt::manager(&self.resource, manager.clone()),
+            (QueuedKind::Record { .. }, None) => RanAt::record(&self.resource, &self.keys[0]),
             (_, None) => RanAt::resource(&self.resource),
         }
     }
@@ -493,16 +494,13 @@ fn ended_key(run: &str) -> String {
     format!("halogen.queued-run.{run}.outcome")
 }
 
-/// The names of the [queued](super::ActionDefinition::queued) actions of `places`, each a list's
-/// actions as the schema has them, whose runs tell their user how they went in a database
-/// notification.
-pub fn queued_actions(places: &[Vec<schema::ActionItem>]) -> Vec<String> {
+/// The actions of `places`, each a list's as the schema has them, for the boot to check.
+pub fn declared_actions(places: &[Vec<schema::ActionItem>]) -> Vec<schema::Action> {
     places
         .iter()
         .flatten()
         .flat_map(schema::ActionItem::actions)
-        .filter(|action| action.queued)
-        .map(|action| action.name.clone())
+        .cloned()
         .collect()
 }
 
@@ -954,7 +952,8 @@ pub async fn finish_run<U: PanelUser + Receives<Database> + Sync>(
             outcome.summary(&panel, &run.action, &run.label)
         }
     };
-    let notification = match file {
+    // A panel without a UI has no page to open the file on.
+    let notification = match file.filter(|_| panel.has_ui) {
         Some(file) => notification.action(file.action(&panel)?),
         None => notification,
     };

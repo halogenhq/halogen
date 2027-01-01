@@ -8,6 +8,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Files\FileLinks;
 use Halogen\Files\FileStorage;
 use Halogen\Http\Catalog;
+use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
 use Halogen\NotificationAction;
 use Halogen\PanelDefinition;
@@ -42,11 +43,11 @@ final readonly class ActionFiles
 
     public function __construct(private Application $app, private PanelDefinition $panel, private CurrentTenant $tenant, private StringEncrypter $encrypter) {}
 
-    public function keep(Origin $origin, BoundAction $action, Response $download): KeptFile
+    public function keep(Origin $origin, BoundAction $action, Response $download, ?string $record = null): KeptFile
     {
         $name = self::nameOf($download) ?? $action->name;
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        $kept = new KeptFile($origin, Str::ulid().'.'.(preg_match('/^[a-z0-9]{1,10}$/D', $extension) === 1 ? $extension : 'bin'), $name, $action->own()->isOpenable ?? false);
+        $kept = new KeptFile($origin, Str::ulid().'.'.(preg_match('/^[a-z0-9]{1,10}$/D', $extension) === 1 ? $extension : 'bin'), $name, $action->own()->isOpenable ?? false, $record);
         $contents = TransferFiles::temporary();
         ob_start(function (string $part) use ($contents): string {
             fwrite($contents, $part);
@@ -80,7 +81,7 @@ final readonly class ActionFiles
         if ($this->panel->renderer === null) {
             return null;
         }
-        $token = $this->encrypter->encryptString(json_encode(['purpose' => self::PURPOSE, 'origin' => get_object_vars($kept->origin), 'file' => $kept->file, 'name' => $kept->name, 'isOpenable' => $kept->isOpenable], JSON_THROW_ON_ERROR));
+        $token = $this->encrypter->encryptString(json_encode(['purpose' => self::PURPOSE, 'origin' => get_object_vars($kept->origin), 'file' => $kept->file, 'name' => $kept->name, 'isOpenable' => $kept->isOpenable, 'record' => $kept->record], JSON_THROW_ON_ERROR));
         $tenant = $kept->origin->tenant;
 
         return NotificationAction::make(Catalog::current()->message($kept->isOpenable ? 'actions.queued.open' : 'files.viewer.download'))
@@ -89,15 +90,20 @@ final readonly class ActionFiles
     }
 
     /**
-     * Opens the file of a token for the user whose run made it, or answers that the panel keeps it no longer. The user's
-     * access to the place where the action ran is asked again, and the action isn't: a run often leaves its record in a
-     * state that the action doesn't take.
+     * Opens the file of a token for the user whose run made it, or answers that the panel keeps it no longer. The user must
+     * still reach the place where the action ran, and the record of a run on one when the policy says who views it. The
+     * action isn't asked: a run often leaves its record in a state that the action doesn't take, and that `update` refuses.
      */
     public function open(string $token): bool
     {
         $kept = $this->read($token) ?? abort(404);
         $details = $this->app->make(PanelSession::class)->resume($kept->origin, function (Resource $resource) use ($kept): ?FileDetails {
-            $this->app->make(ResourceAccess::class)->authorize($resource, 'viewAny');
+            $access = $this->app->make(ResourceAccess::class);
+            if ($kept->record !== null && $access->declaresView($resource)) {
+                $access->authorize($resource, 'view', RecordQuery::ofRoute($resource, $kept->record)->firstOrFail());
+            } else {
+                $access->authorize($resource, 'viewAny');
+            }
 
             return TransferFiles::isExpired($this->panel, $kept->id()) ? null : $this->details($kept);
         });
@@ -119,13 +125,13 @@ final readonly class ActionFiles
         if (! is_array($read) || ($read['purpose'] ?? null) !== self::PURPOSE) {
             return null;
         }
-        /** @var array{origin: array{panel: string, user: int|string, resource: class-string<\Halogen\Resource<Model>>, tenant: string|null, parent: string|null, lens: string|null, relation: string|null, owner: string|null, locale: string, timezone: string}, file: string, name: string, isOpenable: bool} $read */
+        /** @var array{origin: array{panel: string, user: int|string, resource: class-string<\Halogen\Resource<Model>>, tenant: string|null, parent: string|null, lens: string|null, relation: string|null, owner: string|null, locale: string, timezone: string}, file: string, name: string, isOpenable: bool, record: string|null} $read */
         $origin = new Origin(...$read['origin']);
         $tenant = $this->tenant->get();
         $isOwn = $origin->panel === $this->panel->id && (string) $origin->user === (string) Auth::id()
             && $origin->tenant === ($tenant === null ? null : $this->panel->tenancy->keyOf($tenant));
 
-        return $isOwn ? new KeptFile($origin, $read['file'], $read['name'], $read['isOpenable']) : null;
+        return $isOwn ? new KeptFile($origin, $read['file'], $read['name'], $read['isOpenable'], $read['record']) : null;
     }
 
     private function details(KeptFile $kept): FileDetails
