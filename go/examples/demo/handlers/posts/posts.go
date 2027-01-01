@@ -15,7 +15,6 @@ import (
 
 	"demo/admin"
 	"demo/models"
-	"redirects"
 )
 
 type page struct {
@@ -58,14 +57,14 @@ func Preview(r *web.Request) *web.Response {
 func Show(r *web.Request) *web.Response {
 	publication, err := model.FromRoute[models.Publication](r)
 	if db.IsNotFound(err) {
-		return Missing(r)
+		return web.Abort(http.StatusNotFound)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	post, err := model.Query[models.Post]().WhereEq("publication_id", publication.ID).FromRoute(r)
 	if db.IsNotFound(err) || (err == nil && !post.IsPublic(date.Now(r))) {
-		return Missing(r)
+		return web.Abort(http.StatusNotFound)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -89,20 +88,6 @@ func Show(r *web.Request) *web.Response {
 		Title: post.Title, Excerpt: post.Excerpt, Author: author.Name, Publication: publication.Name, Content: template.HTML(content),
 		StructuredData: structuredData(publisher.StructuredData),
 	})
-}
-
-// Missing answers an address that the website has no page at: the redirect
-// that the Redirects plugin keeps of an old link, or a 404.
-func Missing(r *web.Request) *web.Response {
-	redirect, err := redirects.Answer(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if redirect == nil {
-		return web.Abort(http.StatusNotFound)
-	}
-
-	return redirect
 }
 
 // structuredData returns the publisher's JSON-LD as a value, or nil for none.

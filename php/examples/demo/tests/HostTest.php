@@ -44,8 +44,10 @@ it('opens the host\'s pages to those who keep it', function (string $page, array
     ['backups', [Role::Admin]],
     ['operations/queues', [Role::Admin, Role::Editor]],
     ['operations/failed-jobs', [Role::Admin, Role::Editor]],
+    ['operations/finished-jobs', [Role::Admin, Role::Editor]],
     ['operations/batches', [Role::Admin, Role::Editor]],
     ['operations/schedule', [Role::Admin, Role::Editor]],
+    ['operations/operations-tasks', [Role::Admin, Role::Editor]],
 ]);
 
 it('schedules what the plugins read of the host', function () {

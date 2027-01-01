@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`queued_run` in Rust''s test kit finds the run of a resource that `configure` files in a cluster.'
+time: 2027-01-01T20:42:00.000000+07:00

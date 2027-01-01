@@ -93,7 +93,7 @@ Writers work for one title. The editor, the moderator and the board work for bot
 | Newsroom | Posts, Categories, Archived posts, New post, Comments and Media. A post links to its Comments, Tags and SEO preview |
 | Events | Meetups and Venues, with the Tags plugin's Topics and the Media library plugin's Photos |
 | Audience | The community team's Overview, Subscribers and Issues |
-| Administration | Staff, Backups, Roles, Website, Health, Operations, Analytics, Activity and Search Console. Website holds Settings, Redirects and Check a link. Operations holds Queues, Failed jobs, Batches, Workflows and Schedule |
+| Administration | Staff, Backups, Roles, Website, Health, Operations, Analytics, Activity and Search Console. Website holds Settings, Redirects and Missing pages. Operations holds Queues, Failed jobs, Finished jobs, Batches, Workflows, Schedule and Tasks |
 
 You see only the pages that your role may open. On **Roles**, Linh narrows what a role may do. The seed has her take Activity from the viewers.
 
@@ -106,7 +106,7 @@ Writers pitch and draft at `/write`, in Vietnamese or English. A freelancer sign
 The seed writes the same records in the same order in every language. Dates count back from the day you run it, except for the readers of 2024, the launch year.
 
 - The Forge has 60 posts, half of them published, and 150 comments, 40 of them pending.
-- Its newsroom has a review discussion on a post and one on an issue, two saved views, redirects for three renamed posts and the writers' guide, and two unused photos in Media.
+- Its newsroom has a review discussion on a post and one on an issue, two saved views, redirects for three renamed posts and the writers' guide, two addresses that readers missed, and two unused photos in Media.
 - Four venues host eight meetups, three of them still to come.
 - The Forge has 500 subscribers and six issues. The Anvil has six posts, 60 subscribers and two issues.
 - The activity log holds what the staff did in the last week, 23 entries of four colleagues over both titles. The newest entry of a field says what its record holds.
@@ -123,7 +123,7 @@ The seed writes the same records in the same order in every language. Dates coun
 | `media` | The seed's pictures and slides | In place in PHP and Rust, a copy in Go |
 | `public` | The logos, the icons and the picture of a member without one | A link to each file |
 | `theme/theme.css` | The house style of both panels | A copy in `themes/forge/dist` |
-| `plugins/redirects` | The Redirects plugin's elements, stylesheet, props' schemas and words | Copies in `plugins/redirects` |
+| `plugins/headline-notice` | The Headline notice plugin's element, stylesheet, props' schema and words | Copies in `plugins/headline-notice` |
 
 [`scripts/copies.json`](../../scripts/copies.json) lists each copy. After you change the media, the house style or the plugin, write its copies from the repository's root, as in `node scripts/copies.mjs copy examples/forge/theme`.
 
