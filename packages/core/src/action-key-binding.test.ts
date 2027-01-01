@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { router } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { actionKeyBinding, type ActionRun, focusedRow } from './action-key-binding';
+import { actionKeyBinding, type ActionRun, focusedRow, headerKeyBindings } from './action-key-binding';
 import type { Action, RecordActionState } from './contract.gen';
 import type { MessageKey } from './i18n';
 
@@ -65,6 +65,27 @@ describe("an action's key binding", () => {
         expect(shown.run).toHaveBeenCalledOnce();
         expect(visit).toHaveBeenCalledOnce();
     });
+});
+
+it("binds each action that a header shows by its button's label, with a shortcut or without", () => {
+    const actions = [
+        publish,
+        { ...publish, name: 'sync', label: 'Sync', keyBindings: undefined },
+        { ...publish, name: 'archive' },
+    ];
+    const shown = { ...showing({ label: 'Publish now' }), states: { publish: { label: 'Publish now' }, sync: {} } };
+    const bindings = headerKeyBindings(
+        actions,
+        () => shown,
+        () => '/admin',
+        t,
+    );
+    expect(bindings.map(({ id, label, keys }) => [id, label, keys])).toEqual([
+        ['publish', 'Publish now', 'p'],
+        ['sync', 'Sync', ''],
+    ]);
+    bindings[1].run();
+    expect(shown.run.mock.calls[0][0].name).toBe('sync');
 });
 
 describe('focusedRow', () => {

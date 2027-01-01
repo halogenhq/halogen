@@ -832,9 +832,13 @@ export function runShell({ mount }: ShellOptions): void {
                     {},
                     {
                         resource: { table } as object,
-                        headerActions: [action('sync', 'Sync', 'mod+s'), action('archive', 'Archive', 'mod+e')],
+                        headerActions: [
+                            action('sync', 'Sync', 'mod+s'),
+                            action('archive', 'Archive', 'mod+e'),
+                            { ...action('review', 'Review', ''), keyBindings: undefined },
+                        ],
                         props: {
-                            actionStates: { sync: {}, archive: { disabled: true } },
+                            actionStates: { sync: {}, archive: { disabled: true }, review: {} },
                         },
                     },
                 );
@@ -847,6 +851,7 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(page).toMatch(/Sync.*Control\+S/);
                 expect(page).toMatch(/Approve.*On the row that has the focus/);
                 expect(page).not.toContain('Archive');
+                expect(page, 'the palette runs it without a shortcut').not.toContain('Review');
             });
 
             it('leaves out what is disabled, though another action runs by the same name and keys', async () => {

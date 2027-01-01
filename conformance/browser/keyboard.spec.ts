@@ -1,6 +1,6 @@
 // Keyboard-first work: the command palette that ⌘K or Ctrl+K opens, with the pages that a moderator may list and the
 // records that the staff member opened last, which their logout forgets, and Create post from the Comments queue, which
-// leads to the post form; `Approve` on the focused row of the Comments queue by its `A`, then Enter; the queue's rows,
+// leads to the post form, and Import from the posts' header; `Approve` on the focused row of the Comments queue by its `A`, then Enter; the queue's rows,
 // which the arrow keys move along and Space and `x` select; and the sheet that `?` opens, which lists them and whose
 // switch turns single-key shortcuts off; and the focused row's ring, which the Categories list draws above its pinned
 // cells. It files pending comments from readers named for the run, and approves one.
@@ -78,6 +78,22 @@ test('the palette starts a post from the comments queue', async ({ page }) => {
     await palette(page).getByRole('option', { name: 'Create post', exact: true }).click();
     await page.waitForURL('/admin/forge/posts/create');
     await expect(page.getByRole('heading', { level: 1, name: 'Create post' })).toBeVisible();
+});
+
+test("the palette runs the actions of the page's header, which the shortcut sheet leaves out", async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/posts');
+    await page.getByRole('button', { name: 'Import', exact: true }).waitFor();
+    await page.keyboard.press('ControlOrMeta+k');
+    await palette(page).getByRole('combobox').fill('import');
+    await palette(page).getByRole('option', { name: 'Import', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Import Posts' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Import Posts' })).toHaveCount(0);
+    await page.keyboard.press('Shift+Slash');
+    const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByText('Import', { exact: true })).toHaveCount(0);
 });
 
 test('a moderator approves the focused comment with A, until they turn single-key shortcuts off', async ({

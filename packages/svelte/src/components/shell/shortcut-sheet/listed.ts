@@ -39,6 +39,7 @@ export function runnable(bindings: KeyBinding[]): KeyBinding[] {
     return bindings.flatMap((binding) => {
         const keys = availableKeys(binding.keys);
         const runs =
+            keys !== '' &&
             binding.isEnabled?.() !== false &&
             running.some((shortcut) => shortcut.description === binding.label && shortcut.keys === keys);
         return runs ? [{ ...binding, keys }] : [];

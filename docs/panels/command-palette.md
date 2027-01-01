@@ -25,6 +25,7 @@ Type the name of a page or of its group in the sidebar, and press `Enter` to ope
 - **Saved views**, once the user types: the [views](../tables/tabs-and-saved-views.md#saved-views) that they saved, and those that the team shares. The palette finds a view by its name or by the name of its list, and opens the list as the view keeps it.
 - **Recent records**, the last five that the user opened in this panel and tenant. The browser remembers them, and choosing one opens it again. A panel [without a dashboard](../widgets/dashboards.md#the-page-you-get-without-a-dashboard) also lists them on its first page, if their resources are in the menu.
 - **Create**, for each resource where the user may create a record. This includes resources that aren't in the sidebar. A resource that [creates in a modal](../resources/listing-records.md#simple-resources) needs the user to be able to open its list too.
+- **The actions of the page**: those in its [header](../actions/index.md#adding-actions-to-a-header), such as Import on a list or Delete on a record's page. Each does what its button does, so an action that asks for a confirmation or has a form opens its dialog first.
 - **The user menu**: your links and actions, light or dark, the language and logging out. The palette finds these once the user types, such as "dark" or "log out".
 - **The tenant menu**, also once the user types: the user's other tenants, your links and actions, and the tenant's profile and billing.
 - **Help**, which opens the [list of keyboard shortcuts](#keyboard-shortcuts).
