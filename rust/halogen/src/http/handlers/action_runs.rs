@@ -88,9 +88,14 @@ async fn run<U: PanelUser, I: PanelId>(
     let input: Map<String, Value> = request.json()?;
     refuse_read_only(&**resource, user, &action, RunsOn::Record(&key)).await?;
     let related = panel.related_resources(&**resource);
-    let version = ExpectedVersion::of_request(request.headers(), &key);
     let input = RunInput::sent(input, Precognition::current());
     let checks = input.is_check();
+    // Validating isn't running, so a save since the page opened is no conflict yet.
+    let version = if checks {
+        ExpectedVersion::Any
+    } else {
+        ExpectedVersion::of_request(request.headers(), &key)
+    };
     let ran = resource
         .actions()
         .run_action(user, &key, &action, input, &version, &related)
