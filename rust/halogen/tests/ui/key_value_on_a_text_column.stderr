@@ -24,7 +24,7 @@ note: required by a bound in `halogen::form::KeyValue::<M, V>::new`
  --> src/form/fields/key_value.rs
   |
   | impl<M, V> KeyValue<M, V> {
-  |     /// A list of key-value pairs that writes `column`, labelled from the column's name unless `label` sets another.
+...
   |     pub fn new<C>(column: C) -> Self
 ...
   |         V: TextMap,

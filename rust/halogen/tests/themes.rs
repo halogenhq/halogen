@@ -190,7 +190,7 @@ async fn the_doctor_lists_the_colors_that_a_look_leaves_hard_to_read(app: Applic
     let faded = "`--muted-foreground` on `--background` is ";
     let doctor = app.command("halogen:doctor").await;
     doctor
-        .assert_output_contains("Colors that are hard to read")
+        .assert_error_output_contains("Colors that are hard to read")
         .assert_output_contains(faded);
     assert!(!doctor.output().contains("in dark mode"), "{}", doctor.output());
 
