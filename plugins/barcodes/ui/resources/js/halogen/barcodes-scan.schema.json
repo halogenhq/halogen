@@ -5,7 +5,7 @@
     "type": "object",
     "properties": {
         "url": {
-            "description": "Answers the records that have the code in its `code` parameter, as JSON with a `records` list.",
+            "description": "Takes a `code` by POST and answers the records that have it, as JSON with a `records` list.",
             "type": "string"
         },
         "labels": {

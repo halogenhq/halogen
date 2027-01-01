@@ -26,6 +26,7 @@
     "The :attribute field may hold only capital letters, digits, spaces and the signs - . $ / + %.": "Trường :attribute chỉ được có chữ cái in hoa, chữ số, dấu cách và các ký hiệu - . $ / + %.",
     "The :attribute field may hold only letters without accents, digits and signs.": "Trường :attribute chỉ được có chữ cái không dấu, chữ số và ký hiệu.",
     "The :attribute field must be :count digits.": "Trường :attribute phải có :count chữ số.",
+    "The :attribute field must start with 0 or 1.": "Trường :attribute phải bắt đầu bằng 0 hoặc 1.",
     "The browser prints at most :count labels at once. Choose fewer copies or records.": "Mỗi lần in được nhiều nhất :count nhãn. Hãy chọn ít bản hoặc ít bản ghi hơn.",
     "The check digit of the :attribute field is wrong. Compare each digit with the code.": "Chữ số kiểm tra của trường :attribute không đúng. Hãy so từng chữ số với mã.",
     "The search failed. Scan the code again.": "Không tìm được. Hãy quét lại mã."

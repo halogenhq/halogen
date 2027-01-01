@@ -1,4 +1,4 @@
-import { HALOGEN_VISIT } from '@halogenhq/core';
+import { HALOGEN_VISIT, requestJson } from '@halogenhq/core';
 import { html, LitElement, nothing } from 'lit';
 import { ScanBarcode } from 'lucide-static';
 import { icon } from './icons.js';
@@ -23,8 +23,8 @@ class BarcodesScan extends LitElement {
     };
 
     #id = `halogen-barcodes-scan-${++count}`;
-    /** @type {AbortController | undefined} */
-    #search;
+    // Counts the searches, so that the answer to an older one is dropped.
+    #searches = 0;
 
     constructor() {
         super();
@@ -45,7 +45,7 @@ class BarcodesScan extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
-        this.#search?.abort();
+        this.#searches += 1;
     }
 
     get #dialog() {
@@ -151,7 +151,7 @@ class BarcodesScan extends LitElement {
     }
 
     #clear() {
-        this.#search?.abort();
+        this.#searches += 1;
         this.#input.value = '';
         this._code = '';
         this._found = [];
@@ -166,38 +166,29 @@ class BarcodesScan extends LitElement {
 
     async #find(code) {
         if (code === '') return;
-        this.#search?.abort();
-        const search = (this.#search = new AbortController());
+        const search = ++this.#searches;
         // The next code starts from an empty input.
         this.#input.value = '';
         this._code = code;
         this._found = [];
         this._hasFailed = false;
         this._isBusy = true;
-        try {
-            const url = new URL(this.props.url, location.href);
-            url.searchParams.set('code', code);
-            const response = await fetch(url, {
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                signal: search.signal,
-            });
-            if (!response.ok) throw new Error(String(response.status));
-            const { records } = await response.json();
-            if (search !== this.#search || search.signal.aborted) return;
-            if (records.length === 1) {
-                this.#visit(records[0].url);
-                return;
-            }
-            this._found = records;
-        } catch {
-            if (search.signal.aborted) return;
-            this._hasFailed = true;
+        /** @type {ScannedRecord[] | undefined} */
+        const found = await requestJson({ method: 'post', url: this.props.url, data: { code } }).then(
+            ({ records }) => records,
+            () => undefined,
+        );
+        if (search !== this.#searches) return;
+        if (found?.length === 1) {
+            this.#visit(found[0].url);
+            return;
         }
+        this._found = found ?? [];
+        this._hasFailed = found === undefined;
         this._isBusy = false;
     }
 
     #visit(url) {
-        this._isBusy = false;
         this.#dialog.close();
         this.dispatchEvent(new CustomEvent(HALOGEN_VISIT, { bubbles: true, detail: { url } }));
     }

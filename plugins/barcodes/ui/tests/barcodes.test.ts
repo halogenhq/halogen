@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { HALOGEN_CHANGE, HALOGEN_VISIT } from '@halogenhq/core';
+import { HALOGEN_CHANGE, HALOGEN_VISIT, requestJson } from '@halogenhq/core';
 import { fireEvent, getAllByRole, getByLabelText, getByRole, queryByRole, waitFor } from '@testing-library/dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import '../src/barcodes-image.js';
@@ -9,6 +9,8 @@ import '../src/barcodes-scan.js';
 import { draw } from '../src/draw.js';
 import { sheetsOf, sheetStyles } from '../src/sheets.js';
 import { labels, roll, scan, sheet } from './fixtures';
+
+vi.mock('@halogenhq/core', async (original) => ({ ...(await original<object>()), requestJson: vi.fn() }));
 
 type Element = HTMLElement & { updateComplete: Promise<boolean> };
 
@@ -114,8 +116,7 @@ describe('BarcodesScan', () => {
     const product = { title: 'Linen shirt', label: 'Product', url: '/admin/products/3' };
 
     async function open(answer: () => Promise<unknown>) {
-        const fetch = vi.fn<(url: URL) => Promise<unknown>>(answer);
-        vi.stubGlobal('fetch', fetch);
+        const request = vi.mocked(requestJson).mockReset().mockImplementation(answer);
         const element = await mount('barcodes-scan', { props: scan });
         const visits: unknown[] = [];
         element.addEventListener(HALOGEN_VISIT, (event) => visits.push((event as CustomEvent).detail));
@@ -125,17 +126,17 @@ describe('BarcodesScan', () => {
             input.value = code;
             fireEvent.submit(input.form!);
         };
-        return { element, fetch, input, read, visits };
+        return { element, request, input, read, visits };
     }
 
-    const found = (...records: unknown[]) => Promise.resolve({ ok: true, json: () => Promise.resolve({ records }) });
+    const found = (...records: unknown[]) => Promise.resolve({ records });
 
     it('opens the one record that has the code', async () => {
-        const { element, fetch, input, read, visits } = await open(() => found(order));
+        const { element, request, input, read, visits } = await open(() => found(order));
         expect(document.activeElement).toBe(input);
         read(' 10&42 ');
         await waitFor(() => expect(visits).toEqual([{ url: order.url }]));
-        expect(String(fetch.mock.calls[0][0])).toBe(`${location.origin}/admin/barcodes/scan?code=10%2642`);
+        expect(request).toHaveBeenCalledWith({ method: 'post', url: scan.url, data: { code: '10&42' } });
         expect(element.querySelector('dialog')!.open).toBe(false);
     });
 
@@ -161,15 +162,15 @@ describe('BarcodesScan', () => {
     });
 
     it('says when the search fails', async () => {
-        const { element, read } = await open(() => Promise.resolve({ ok: false, status: 500 }));
+        const { element, read } = await open(() => Promise.reject(new Error('500')));
         read('1042');
         await waitFor(() => expect(getByRole(element, 'status').textContent).toContain('The search failed.'));
     });
 
     it('searches for no empty code', async () => {
-        const { fetch, read } = await open(() => found());
+        const { request, read } = await open(() => found());
         read('  ');
-        expect(fetch).not.toHaveBeenCalled();
+        expect(request).not.toHaveBeenCalled();
     });
 });
 
