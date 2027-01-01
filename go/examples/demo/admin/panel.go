@@ -250,9 +250,11 @@ func Panel() *halogen.Panel[models.User] {
 		// and the queued work is the Operations cluster's. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
 		// of the Events desk, and so are the photos that the community team
-		// adds to the meetups. The venues are on OpenStreetMap, where the
-		// organisers pin them. The editor-in-chief narrows what each persona
-		// may do on the Roles page, beside the staff.
+		// adds to the meetups. The community team words the email that
+		// confirms a reader's address for each title at the Audience desk. The
+		// venues are on OpenStreetMap, where the organisers pin them. The
+		// editor-in-chief narrows what each persona may do on the Roles page,
+		// beside the staff.
 		Plugins(
 			websiteRedirects(),
 			headlinenotice.New(posts).NavigationGroup(deskAdministration),
@@ -261,6 +263,7 @@ func Panel() *halogen.Panel[models.User] {
 			queuedWork(),
 			topicsPlugin(),
 			photosPlugin(),
+			emailsPlugin(),
 			maps.New[models.User](),
 			// The QR code on a meetup's page.
 			barcodes.New[models.User](),

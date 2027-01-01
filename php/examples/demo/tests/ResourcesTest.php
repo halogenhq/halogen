@@ -357,7 +357,7 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
     expect(array_map(fn (array $group): array => [$group['label'], ...array_column($group['items'], 'label')], $groups))->toBe([
         ['Newsroom', 'Posts', 'Archived posts', 'New post', 'Comments', 'Media'],
         ['Events', 'Meetups', 'Venues', 'Topics', 'Photos'],
-        ['Audience', 'Overview', 'Subscribers', 'Issues'],
+        ['Audience', 'Overview', 'Subscribers', 'Issues', 'Confirmation email'],
         ['Administration', 'Staff', 'Website', 'Operations', 'Analytics', 'Search Console'],
         ['Assistant', 'Screens'],
     ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories')

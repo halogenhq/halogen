@@ -40,6 +40,7 @@ use Halogen\Backup\Backup;
 use Halogen\Barcodes\Barcodes;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
+use Halogen\EmailTexts\EmailTexts;
 use Halogen\Form\FormDefaults;
 use Halogen\HeadlineNotice\HeadlineNotice;
 use Halogen\Health\Health;
@@ -214,6 +215,8 @@ final class AdminPanelProvider extends PanelProvider
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
+                // The community team words the email that confirms a reader's address, for each title.
+                EmailTexts::make()->tenantTexts()->navigationGroup(Desk::Audience->name),
                 Maps::make(),
                 // The QR code on a meetup's page.
                 Barcodes::make(),

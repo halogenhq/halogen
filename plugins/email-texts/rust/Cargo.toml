@@ -1,0 +1,41 @@
+[package]
+name = "halogen-email-texts"
+version.workspace = true
+description = "Lets your team word the emails that an application sends, in each language, from a Halogen panel."
+readme = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
+repository = "https://github.com/halogenhq/halogen-email-texts"
+homepage = "https://halogenhq.dev/plugins/email-texts"
+keywords = ["halogen", "halogen-plugin", "email"]
+categories = ["web-programming"]
+# What the crate publishes: its sources, the preview's bundle in `dist`, its translations in `lang`, `resources` with its
+# views and the element's props schema, and the migration in `database` with `build.rs`, which watches it.
+# `cargo package --list` shows them.
+include = ["/src", "/dist", "/lang", "/resources", "/database", "/build.rs", "/README.md", "/LICENSE"]
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.11.0-dev.0", default-features = false }
+laravel-rust = { version = "0.7.0", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+halogen-react = { path = "../../../rust/halogen-react", version = "0.11.0-dev.0" }
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names, and the engine of the
+# mail's views, which an application has.
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql", "minijinja"] }
+
+# The crate whose library takes another name than the package's, by which cargo-machete finds it used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]
