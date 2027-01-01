@@ -165,7 +165,7 @@ Halogen reads a cell the way your team writes it in the form:
 
 If a file writes a value in another way, you may convert the text of a cell using :rust[`cast_with`]:go[`CastFunc`]:php[`castUsing`]. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. :rust[Return `None` to treat the cell as blank.]:go[Return an empty string to treat the cell as blank.]:php[Return an empty string to treat the cell as blank.]
 
-If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma:php[ if the model casts the column to an array]. You may set another separator using :rust[`separator`]:go[`Separator`]:php[`separator`].
+If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma:php[ if the model casts the column to an array]. You may set another separator using :rust[`separator`]:go[`Separator`]:php[`separator`]. If an item contains the separator, put it in quotes, as in `"Tea, coffee", Milk`. An [export](exporting.md#calculating-a-value) writes such an item the same way.
 
 ### Finding a related record
 

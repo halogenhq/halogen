@@ -9,6 +9,7 @@ use crate::action::Input;
 use crate::dialog_options::{FromOptions, Options, Setting};
 use crate::form::FormValue;
 use crate::i18n::Label;
+use crate::list_cell;
 
 /// A column of the model `M` that an import writes from a column of the file, as in
 /// `ImportColumn::new(Subscriber::email).required_mapping()`.
@@ -150,7 +151,8 @@ impl<M> ImportColumn<M> {
         self
     }
 
-    /// Splits a list column's cell into its items at `separator` rather than at commas.
+    /// Splits a list column's cell into its items at `separator` rather than at commas. An item that holds the
+    /// separator goes in quotes.
     pub fn separator(mut self, separator: &'static str) -> Self {
         self.column.separator = separator;
         self
@@ -219,10 +221,8 @@ impl Column {
         if !self.is_list {
             return Ok((self.decode)(Value::String(cells.read(self.name, &cell)?)));
         }
-        let items: Result<Vec<Value>, Refusal> = cell
-            .split(self.separator)
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
+        let items: Result<Vec<Value>, Refusal> = list_cell::split(&cell, self.separator)
+            .iter()
             .map(|item| cells.read(self.name, item).map(Value::String))
             .collect();
         Ok((self.decode)(Value::Array(items?)))

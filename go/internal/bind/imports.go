@@ -280,10 +280,7 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 			separator = *c.Separator
 		}
 		items := []jsontext.Value{}
-		for item := range strings.SplitSeq(text, separator) {
-			if item = strings.TrimSpace(item); item == "" {
-				continue
-			}
+		for _, item := range splitList(text, separator) {
 			read, err := CellText(field, item, zone)
 			if err != nil {
 				return nil, false, err

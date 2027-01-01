@@ -19,6 +19,7 @@ use Halogen\Http\ResourceAccess;
 use Halogen\RelatedValues\Check;
 use Halogen\RelatedValues\ImportsValue;
 use Halogen\Resource;
+use Halogen\Support\ListCell;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -211,13 +212,8 @@ final readonly class RowImport
     {
         $source = $offered->column->column;
         $cast = $source instanceof RelatedColumn ? null : $source->cast();
-        if ($offered->column->separator === null && ModelCast::isJson($cast) && in_array($text[0], ['[', '{'], true)) {
-            return json_decode($text, true) ?? $text;
-        }
         if ($offered->column->separator !== null || ModelCast::isJson($cast)) {
-            $items = array_filter(array_map(trim(...), explode($offered->column->separator ?: ',', $text)), fn (string $item): bool => $item !== '');
-
-            return array_values(array_map($cell->read(...), $items));
+            return array_map($cell->read(...), ListCell::split($text, $offered->column->separator ?? ','));
         }
 
         return $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean ? FieldCell::boolean($text) : $cell->read($text);
