@@ -268,9 +268,10 @@ it('keeps what an action wrote before it failed, where it runs outside a transac
     work();
     expect(told($editor))->toMatchArray(['title' => 'Pack: done for 2, skipped 2', 'body' => 'F-2 failed: The box is broken. F-3 failed.'])->and(sentOrders())->toBe(4);
 
-    send("/depot/forge/orders/{$keys[0]}/actions/weigh", ['note' => 'fail']);
+    $open = order($publication, 'F-5');
+    send("/depot/forge/orders/{$open->id}/actions/weigh", ['note' => 'fail']);
     work();
-    expect(Order::query()->find($keys[0])?->note)->toBe('fail');
+    expect($open->refresh()->note)->toBe('fail');
 });
 
 it('refuses a record that changed, went away or left the user meanwhile', function (Closure $change, string $title) {
