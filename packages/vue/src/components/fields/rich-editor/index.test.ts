@@ -48,7 +48,7 @@ describe('RichEditorField', () => {
         room.mockRestore();
     });
 
-    it('keeps every group in the menu of a toolbar too narrow for one, however often it is measured', async () => {
+    it('keeps the first tools of a toolbar too narrow for a group, however often it is measured', async () => {
         const measures: (() => void)[] = [];
         vi.stubGlobal(
             'ResizeObserver',
@@ -67,12 +67,13 @@ describe('RichEditorField', () => {
             if (this.closest('[hidden]')) return { width: 0 } as DOMRect;
             return { width: this.dataset.group ? 100 : 32 } as DOMRect;
         });
-        const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(120);
+        const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(80);
         controlled('<p>Hello</p>', (props) => h(RichEditorField, { component: article, ...props }));
         await screen.findByRole('textbox', { name: 'Body' });
-        await waitFor(() => expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull());
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Heading' })).toBeNull());
         await act(() => measures.forEach((measure) => measure()));
-        expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Heading' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Bold' })).toBeTruthy();
         width.mockRestore();
         room.mockRestore();
         vi.unstubAllGlobals();

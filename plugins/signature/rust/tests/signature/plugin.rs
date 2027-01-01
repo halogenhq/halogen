@@ -11,7 +11,6 @@ use laravel::Application;
 use laravel::config::filesystems::LaravelCloudDisk;
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use serde_json::Value;
 
 use crate::{ADA, DeliveryResource, Member, application, configure, create, integer_signatures, panel, signatures};
 
@@ -126,7 +125,7 @@ async fn the_field_speaks_the_panels_language(app: Application) -> laravel::Resu
     assert_eq!(labels["useName"], "Dùng tên làm chữ ký");
     for (name, label) in labels {
         assert!(
-            words.values().any(|word| Value::from(word.as_str()) == *label),
+            words.values().any(|word| label == word.as_str()),
             "`{name}` reads {label}"
         );
     }

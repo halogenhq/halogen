@@ -25,7 +25,9 @@ export function useFittingTools(count: () => number) {
                 )) {
                     widths[Number(group.dataset.group)] = group.getBoundingClientRect().width;
                     if (group.dataset.group === '0')
-                        toolWidths = [...group.querySelectorAll('button')].map((tool) => tool.offsetWidth);
+                        toolWidths = [...group.querySelectorAll('button')].map(
+                            (tool) => tool.getBoundingClientRect().width,
+                        );
                 }
                 const style = getComputedStyle(toolbar);
                 const room =

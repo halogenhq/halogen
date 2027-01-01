@@ -304,9 +304,9 @@ fn the_sidebar_collapses_to_its_icons_unless_set() {
 
 #[test]
 fn the_sidebar_opens_over_the_page_below_the_renderers_breakpoint_unless_set() {
-    assert_eq!(Sidebar::new().to_schema(false).breakpoint, None);
+    assert_eq!(Sidebar::new().to_schema(None).breakpoint, None);
     assert_eq!(
-        Sidebar::new().breakpoint(ScreenSize::Md).to_schema(false).breakpoint,
+        Sidebar::new().breakpoint(ScreenSize::Md).to_schema(None).breakpoint,
         Some(ScreenSize::Md)
     );
 }

@@ -145,7 +145,9 @@ function useFittingTools(toolbar: RefObject<HTMLDivElement | null>, count: numbe
             )) {
                 widths.current[Number(group.dataset.group)] = group.getBoundingClientRect().width;
                 if (group.dataset.group === '0')
-                    toolWidths.current = [...group.querySelectorAll('button')].map((tool) => tool.offsetWidth);
+                    toolWidths.current = [...group.querySelectorAll('button')].map(
+                        (tool) => tool.getBoundingClientRect().width,
+                    );
             }
             const style = getComputedStyle(element);
             const room =
