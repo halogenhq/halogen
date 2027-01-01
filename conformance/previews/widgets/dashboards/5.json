@@ -3,10 +3,7 @@
         "v": 1,
         "title": "Reports",
         "url": "/admin/reports",
-        "columns": {
-            "default": 1,
-            "md": 2
-        },
+        "columns": {},
         "filters": {
             "columns": {
                 "default": 1,

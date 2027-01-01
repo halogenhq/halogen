@@ -78,10 +78,7 @@
                 "v": 1,
                 "title": "Desk",
                 "url": "/admin/desk",
-                "columns": {
-                    "default": 1,
-                    "md": 2
-                },
+                "columns": {},
                 "filters": {
                     "columns": {
                         "default": 1,
