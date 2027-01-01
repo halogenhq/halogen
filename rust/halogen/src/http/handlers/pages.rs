@@ -243,11 +243,13 @@ async fn submit<P: Page>(
         ExpectedVersion::Any => None,
         _ => P::version(user).await?.map(Value::from),
     };
-    if current.is_some() && expected == ExpectedVersion::Missing {
+    let data = P::mount(user).await?;
+    // A page without data showed no version to name.
+    if data.is_some() && current.is_some() && expected == ExpectedVersion::Missing {
         return Err(VersionMissing::error());
     }
     let overtaken = current.filter(|current| !expected.allows(current));
-    let mounted = match (P::mount(user).await?, overtaken) {
+    let mounted = match (data, overtaken) {
         (Some(data), Some(version)) => {
             let access = page.form().access(user).await?;
             let theirs = mounted_record(page.form(), Operation::Edit, data, &access)

@@ -37,7 +37,17 @@ final readonly class PageForm
      */
     public static function seen(PageResource $resource, FormPage $page, ?string $sent): ?string
     {
-        return $sent === null && ! $page instanceof OfRecord && $page->version() === null ? null : RecordVersion::named($sent, self::key($resource));
+        if (! self::isChecked($resource) || $sent === null && ! $page instanceof OfRecord && $page->version() === null) {
+            return null;
+        }
+
+        return RecordVersion::named($sent, self::key($resource));
+    }
+
+    /** Whether the page compares versions: that of a record does where the record's resource does. */
+    public static function isChecked(PageResource $resource): bool
+    {
+        return $resource->parentResource()?->hasVersionCheck() ?? true;
     }
 
     /** What the page's version goes with: the route key of its record, or its own slug. */
