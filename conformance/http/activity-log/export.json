@@ -57,13 +57,14 @@
             "request": { "method": "GET", "path": "{file}" },
             "response": {
                 "status": 200,
-                "headers": { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=activity.csv" },
+                "headers": { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=\"activity.csv\"" },
                 "body": "\ufeffUser,Event,Resource,Record,Record ID,Field,Before,After\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Title,Why open source needs funding,The case for open-source funding\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Excerpt,Maintainers can't live on stars.,Why The Forge thinks open-source funding deserves your next sprint.\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Reviewer,,Minh Nguyen (editor@example.com)\r\nMinh Nguyen (Editor),Updated,Posts,The case for open-source funding,60,Stage,In review,Ready\r\n",
                 "php": {
                     "replace": {
+                        "/headers/content-disposition": "attachment; filename=activity.csv",
                         "/body": "\ufeffUser,Event,Resource,Record,\"Record ID\",Field,Before,After\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Title,\"Why open source needs funding\",\"The case for open-source funding\"\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Excerpt,\"Maintainers can't live on stars.\",\"Why The Forge thinks open-source funding deserves your next sprint.\"\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Reviewer,,\"Minh Nguyen (editor@example.com)\"\r\n\"Minh Nguyen (Editor)\",Updated,Posts,\"The case for open-source funding\",60,Stage,\"In review\",Ready\r\n"
                     },
-                    "note": "`fputcsv` quotes a cell that holds a space."
+                    "note": "`fputcsv` quotes a cell that holds a space. Symfony quotes the file's name only when it must."
                 }
             }
         },
