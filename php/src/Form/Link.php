@@ -8,5 +8,5 @@ namespace Halogen\Form;
 final readonly class Link
 {
     /** @param array<string, mixed> $pivot What a write puts in each row of the join table. */
-    public function __construct(public string $relation, public array $pivot = []) {}
+    public function __construct(public string $relation, public int $maxItems, public array $pivot = []) {}
 }

@@ -179,6 +179,8 @@ A spreadsheet has the name of a category, but the product stores its key. :rust[
 
 The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, or several do, the row fails. In this example, :rust[`fallback`]:go[`Fallback`]:php[`fallback`] uses the "Uncategorized" category when none has it.
 
+A product may also have several tags. :rust[`ImportColumn::belongs_to_many`]:go[`imports.NewBelongsToManyColumn`]:php[`ImportColumn::belongsToMany`] reads their names from one cell, as in `Kitchen, Gifts`, and finds each of them the same way. The form needs a [select of several related records](../forms/relationship-select.md#many-to-many-relationships) for the tags. The product ends up with exactly the tags in the cell, and a blank cell removes them all unless you add :rust[`ignore_blank_state`]:go[`IgnoreBlankState`]:php[`ignoreBlankState`].
+
 ### Filling a field that stores its own value
 
 A plugin's field may keep its value outside the model, using a :rust[`RelatedValue`]:go[`form.RelatedValue`]:php[`RelatedValue`]. An import can fill it if the value knows how to read a cell.
@@ -310,14 +312,15 @@ These methods map a file to your records and control how it's written.
 | Other headers | `guess` | `Guess` | `guess` | List headers that mean the same. |
 | Required column | `required_mapping` | `RequiredMapping` | `requiredMapping` | Refuse to start until this field has a column. |
 | Example | `example` | `Example` | `example` | Add a value to the example file. |
+| Encoding | `csv_encoding` | `CSVEncoding` | `csvEncoding` | Name the encoding of CSV files that aren't UTF-8. |
 | Skipped rows | `header_offset` | `HeaderOffset` | `headerOffset` | Skip rows before the header. |
 | Match | `resolve_record` | `ResolveRecord` | `resolveRecord` | Find the record that a row updates. |
-| Encoding | `csv_encoding` | `CSVEncoding` | `csvEncoding` | Name the encoding of CSV files that aren't UTF-8. |
 | Updates only | `update_only` | `UpdateOnly` | `updateOnly` | Refuse rows that match nothing. |
 | Conversion | `cast_with`, `cast_with_options` | `CastFunc`, `CastOptionsFunc` | `castUsing` | Convert the text of a cell. |
 | Lists | `separator` | `Separator` | `separator` | Split a cell into items. |
 | Blank cells | `ignore_blank_state` | `IgnoreBlankState` | `ignoreBlankState` | Keep the stored value. |
 | Related record | `ImportColumn::relationship`, `fallback` | `NewColumn`, `Fallback` | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
+| Several related records | `ImportColumn::belongs_to_many` | `NewBelongsToManyColumn` | `ImportColumn::belongsToMany` | Find related records by their titles. |
 | Plugin's field | `ImportColumn::related_value` | `NewColumn`, `form.RelatedImporter` | `ImportsValue`, `input` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | `FillOnCreate`, `FillOnCreateFunc` | `fillOnCreate`, `fillOnCreateUsing` | Set a field on created records. |
 | Questions | `options` | `Options` | `options` | Add fields to the dialog. |

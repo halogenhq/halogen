@@ -420,7 +420,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
 
     public function link(): ?Link
     {
-        return $this->column instanceof RelatedColumn && $this->isLink ? new Link($this->column->relation(), $this->pivotData) : null;
+        return $this->column instanceof RelatedColumn && $this->isLink ? new Link($this->column->relation(), $this->maxItemsForProcessing, $this->pivotData) : null;
     }
 
     /** @internal Whether the other field's value needs one of this one's beside it. */

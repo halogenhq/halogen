@@ -8,8 +8,10 @@ use crate::ModelColumn;
 use crate::action::Input;
 use crate::dialog_options::{FromOptions, Options, Setting};
 use crate::form::FormValue;
+use crate::form::fields::relation::{RelatedKeys, relation_name};
 use crate::i18n::Label;
 use crate::list_cell;
+use crate::model_column::HasRelation;
 
 /// A column of the model `M` that an import writes from a column of the file, as in
 /// `ImportColumn::new(Subscriber::email).required_mapping()`.
@@ -83,6 +85,22 @@ impl<M> ImportColumn<M> {
         T: ModelColumn<R>,
     {
         Self::of::<K::Value>(key.name(), Some(title.name()))
+    }
+
+    /// An import column that links the records of `relation`, a `#[belongs_to_many]` relation such as `Post::tags`,
+    /// whose `title`s the cell holds, as tags by their names in
+    /// `ImportColumn::belongs_to_many(Post::tags, Tag::name)`. Commas separate them, or the
+    /// [`separator`](Self::separator). Each is found as [`relationship`](Self::relationship) finds its one record, and
+    /// the form's `belongs_to_many` select or checkbox list, which the column needs, checks and links them. A record
+    /// that the import updates keeps no other link, and a blank cell leaves it none, unless the column has
+    /// [`ignore_blank_state`](Self::ignore_blank_state).
+    pub fn belongs_to_many<Rel, Q, T>(_relation: Rel, title: T) -> Self
+    where
+        Rel: Fn(&M) -> Q + 'static,
+        M: HasRelation<Rel>,
+        T: ModelColumn<<M as HasRelation<Rel>>::Related>,
+    {
+        Self::of::<RelatedKeys>(relation_name::<Rel>(), Some(title.name()))
     }
 
     /// An import column that writes the related value of the form's field `name`, which no column of `M` holds, as
@@ -182,7 +200,7 @@ impl<M> ImportColumn<M> {
     /// Takes the related record whose title is `title` when a relationship column's cell matches no
     /// record, rather than failing the row, as a partner's section that the magazine lacks files the
     /// article under `"News"`. The panel fails to boot when the column isn't a
-    /// [`relationship`](Self::relationship).
+    /// [`relationship`](Self::relationship) or a [`belongs_to_many`](Self::belongs_to_many).
     pub fn fallback(mut self, title: impl Into<String>) -> Self {
         self.column.fallback = Some(title.into());
         self
@@ -213,7 +231,11 @@ impl Column {
             return Ok(Value::Null);
         };
         if self.related.is_some() {
-            return Ok(Value::String(cell));
+            return Ok(if self.is_list {
+                list_cell::split(&cell, self.separator).into()
+            } else {
+                Value::String(cell)
+            });
         }
         if (self.decode)(Value::String("true".to_owned())).is_boolean() {
             return cells.read(self.name, &cell).map(|text| boolean(&text));
@@ -234,7 +256,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::model_column::fixtures::{Post, User};
+    use crate::model_column::fixtures::{Post, Tag, User};
     use crate::schema::Form;
 
     fn value(column: ImportColumn<Post>, cell: &str) -> Value {
@@ -287,5 +309,16 @@ mod tests {
         let column = ImportColumn::relationship(Post::VIEWS, User::NAME);
         assert_eq!(column.column.related, Some("name"));
         assert_eq!(value(column, "42"), json!("42"));
+    }
+
+    #[test]
+    fn a_column_of_several_records_reads_their_titles() {
+        let tags = || ImportColumn::<Post>::belongs_to_many(Post::tags, Tag::NAME);
+        assert_eq!((tags().column.name, tags().column.related), ("tags", Some("name")));
+        assert_eq!(value(tags(), "rust, \"tea, coffee\""), json!(["rust", "tea, coffee"]));
+        assert_eq!(
+            value(tags().separator(";"), "rust; web, async"),
+            json!(["rust", "web, async"])
+        );
     }
 }

@@ -399,7 +399,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	switch {
 	case c.relationship != nil:
 		link, _ := c.relationship(probe)
-		input = link.input(input)
+		input = link.input(input, c.processing)
 		list.Relationship = relationshipOf(c.titleColumn)
 	case c.related != nil:
 		input.RelatedValue, input.RecordOptions = c.related, c.recordOptions

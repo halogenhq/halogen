@@ -63,6 +63,7 @@ final class BrokenOrderResource extends Resource
             ImportColumn::make($order->total),
             ImportColumn::make($order->email)->fallback('nobody'),
             ImportColumn::relationship($order->packer->name),
+            ImportColumn::belongsToMany($order->issue->title),
         ])->csvEncoding('latin1')->resolveRecord($order->note)->options(PasswordOptions::class, fn (Columns $options): array => [
             TextInput::make($options->password)->password()->currentPassword(),
         ]);

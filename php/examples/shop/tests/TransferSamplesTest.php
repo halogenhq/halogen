@@ -272,13 +272,16 @@ it('reads the price list of a supplier', function () {
         ->and(Product::query()->where('sku', 'NEW-1')->exists())->toBeFalse();
 });
 
-it('finds the category by its name', function () {
+it('finds the category and the tags by their names', function () {
     transfers(new Imports\Categories\ProductResource);
     $none = Category::query()->forceCreate(['name' => 'Uncategorized', 'slug' => 'uncategorized']);
     $category = Category::query()->whereKeyNot($none->id)->firstOrFail();
-    upload('products', "Name,Category\nCopper pan,{$category->name}\nTin pan,Tinware");
+    [$first, $second] = Tag::query()->orderBy('id')->limit(2)->get()->all();
+    upload('products', "Name,Category,Tags\nCopper pan,{$category->name},\"{$first->name}, {$second->name}\"\nTin pan,Tinware,");
 
-    expect(Product::query()->where('name', 'Copper pan')->sole()->category_id)->toBe($category->id)
+    $pan = Product::query()->where('name', 'Copper pan')->sole();
+    expect($pan->category_id)->toBe($category->id)
+        ->and($pan->tags()->allRelatedIds()->sort()->values()->all())->toBe([$first->id, $second->id])
         ->and(Product::query()->where('name', 'Tin pan')->sole()->category_id)->toBe($none->id);
 });
 

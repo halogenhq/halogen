@@ -95,6 +95,9 @@ func TestAnImportColumnReadsACellAsItsFieldsValue(t *testing.T) {
 		{ImportColumn{Type: reflect.TypeFor[[]int](), Separator: new(";")}, "1; 2", `[1,2]`, true},
 		{ImportColumn{Type: reflect.TypeFor[string](), Cast: func(text string) string { return text + "!" }}, "hi", `"hi!"`, true},
 		{ImportColumn{Type: reflect.TypeFor[*int64](), Related: &RelatedTitle{}}, "Rust", `"Rust"`, true},
+		{ImportColumn{Related: &RelatedTitle{Several: true}}, `Rust, "Tea, coffee"`, `["Rust","Tea, coffee"]`, true},
+		{ImportColumn{Related: &RelatedTitle{Several: true}}, " ", `[]`, true},
+		{ImportColumn{Related: &RelatedTitle{Several: true}, IgnoreBlank: true}, "", `[]`, false},
 		{ImportColumn{Type: reflect.TypeFor[*bool]()}, "Yes", `true`, true},
 	} {
 		value, writes, err := test.column.Value(test.cell, schema.Component{}, time.UTC)

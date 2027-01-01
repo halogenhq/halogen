@@ -189,7 +189,7 @@ final readonly class RowImport
             }
             if ($text === '') {
                 if (! $column->isBlankIgnored) {
-                    $values[$offered->name] = null;
+                    $values[$offered->name] = $column->isSeveral ? [] : null;
                 }
 
                 continue;
@@ -201,7 +201,7 @@ final readonly class RowImport
                 continue;
             }
             $values[$offered->name] = $column->column instanceof RelatedColumn
-                ? $this->relatedKey($offered, $column->column, $text, $run->header[$at]) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
+                ? $this->related($offered, $column->column, $text, $run->header[$at])
                 : self::value($offered, new FieldCell($offered->field->importedAs(), $run->origin->timezone, $run->header[$at]), $text);
         }
 
@@ -220,17 +220,34 @@ final readonly class RowImport
     }
 
     /**
+     * The key of the record that the text names, or those of several.
+     *
+     * @param  RelatedColumn<*, mixed>  $title
+     * @return string|list<string>
+     */
+    private function related(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): string|array
+    {
+        if (! $offered->column->isSeveral) {
+            return $this->relatedKey($offered, $title, $text, $header);
+        }
+        $names = ListCell::split($text, $offered->column->separator ?? ',');
+        $link = $offered->field instanceof ChoosesRecords ? $offered->field->link() : null;
+
+        // The form refuses more than its field takes, before a query looks for each.
+        return $link === null || count($names) > $link->maxItems
+            ? $names
+            : array_values(array_unique(array_map(fn (string $name): string => $this->relatedKey($offered, $title, $name, $header), $names)));
+    }
+
+    /**
      * The key of the record whose title the text is, of those that the form's field offers the user.
      *
      * @param  RelatedColumn<*, mixed>  $title
      */
-    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): ?string
+    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): string
     {
         $records = $offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null;
-        if ($records === null) {
-            return null;
-        }
-        foreach (array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
+        foreach ($records === null ? [] : array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
             $query = $this->related->offered($records, null);
             $found = $query->where($query->qualifyColumn($title->name()), $name)->limit(2)->get();
             if ($found->count() > 1) {
@@ -242,7 +259,7 @@ final readonly class RowImport
             }
         }
 
-        return null;
+        throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $header, 'value' => $text]));
     }
 
     /**

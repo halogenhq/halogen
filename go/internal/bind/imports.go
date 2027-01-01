@@ -142,6 +142,9 @@ func (i *Importer) InLocales(locales []schema.ContentLocale) *Importer {
 type RelatedTitle struct {
 	Model             reflect.Type
 	Table, Key, Title string
+	// Several is whether the cell holds the titles of several records, which
+	// the column links.
+	Several bool
 }
 
 // ImportRefusal is why an import refuses a file: unreadable, too_large,
@@ -185,11 +188,11 @@ func (i *Importer) Schema(labels []string) schema.Importer {
 		}
 		importer.Columns = append(importer.Columns, shown)
 	}
-	if i.HeaderOffset > 0 {
-		importer.HeaderOffset = new(int64(i.HeaderOffset))
-	}
 	if i.CSVEncoding != "" {
 		importer.CSVEncoding = &i.CSVEncoding
+	}
+	if i.HeaderOffset > 0 {
+		importer.HeaderOffset = new(int64(i.HeaderOffset))
 	}
 
 	return importer
@@ -249,7 +252,8 @@ func (i *Importer) Map(ctx context.Context, header []string, mapping map[string]
 // Value returns what the column writes of text, a cell of the file: the
 // cast text, trimmed, as CellText reads it in field, the column's in the
 // form, and zone, and as the JSON of the field's type, a list's items split by
-// its separator, a content locale's text as it is, and null for a blank cell.
+// its separator, a content locale's text as it is, and null for a blank cell,
+// or no titles for one of several records.
 // It reports false for a blank cell of a column that ignores blanks, and fails
 // with a *CellRefusal.
 func (c ImportColumn) Value(text string, field schema.Component, zone *time.Location) (jsontext.Value, bool, error) {
@@ -257,6 +261,14 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 		text = c.Cast(text)
 	}
 	text = strings.TrimSpace(text)
+	separator := ","
+	if c.Separator != nil {
+		separator = *c.Separator
+	}
+	if c.Related != nil && c.Related.Several {
+		encoded, _ := json.Marshal(splitList(text, separator))
+		return encoded, text != "" || !c.IgnoreBlank, nil
+	}
 	if text == "" {
 		return jsontext.Value("null"), !c.IgnoreBlank, nil
 	}
@@ -275,10 +287,6 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 		}
 	}
 	if column != nil && column.Kind() == reflect.Slice && column.Elem().Kind() != reflect.Uint8 {
-		separator := ","
-		if c.Separator != nil {
-			separator = *c.Separator
-		}
 		items := []jsontext.Value{}
 		for _, item := range splitList(text, separator) {
 			read, err := CellText(field, item, zone)

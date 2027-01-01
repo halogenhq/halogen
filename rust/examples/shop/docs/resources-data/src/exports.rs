@@ -582,7 +582,7 @@ pub mod map_cells {
     use halogen::import::{ImportAction, ImportColumn};
     use serde::{Deserialize, Serialize};
 
-    use crate::models::{Category, Customer, Product};
+    use crate::models::{Category, Customer, Product, Tag};
 
     pub mod relationship {
         use super::*;
@@ -594,6 +594,7 @@ pub mod map_cells {
                 ImportColumn::relationship(Product::category_id, Category::name)
                     .label("Category")
                     .fallback("Uncategorized"),
+                ImportColumn::belongs_to_many(Product::tags, Tag::name),
             ])
         }
         //#endregion resources/importing/relationship

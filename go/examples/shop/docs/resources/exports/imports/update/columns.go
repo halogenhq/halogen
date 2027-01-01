@@ -15,6 +15,7 @@ func productsImport(p *models.Product) *imports.Importer {
 	return imports.New(
 		imports.NewColumn(&p.Name).RequiredMapping(),
 		imports.NewColumn(&p.Category.Name).Label("Category").Fallback("Uncategorized"),
+		imports.NewBelongsToManyColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name }),
 	)
 }
 
