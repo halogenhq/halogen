@@ -12,7 +12,6 @@ use function Pest\Laravel\getJson;
 function paletteOf(Role $role, string $search, string $title = 'forge'): array
 {
     actingAs(persona($role));
-    /** @var list<array{resource: string, results: list<mixed>}> $groups */
     $groups = getJson("/admin/{$title}/global-search?".http_build_query(['search' => $search]))->assertOk()->json();
 
     return array_map(fn (array $results): mixed => $results[0], array_column($groups, 'results', 'resource'));

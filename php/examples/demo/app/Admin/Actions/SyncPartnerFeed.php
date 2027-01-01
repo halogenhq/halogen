@@ -37,7 +37,6 @@ final class SyncPartnerFeed extends ResourceAction
     public function handle(): ActionResult
     {
         try {
-            /** @var list<array{title: string, url: string, excerpt?: string|null}> $articles */
             $articles = Http::timeout(10)->get(config()->string('services.partner_feed.url'))->throw()->json();
         } catch (ConnectionException|RequestException $exception) {
             report($exception);

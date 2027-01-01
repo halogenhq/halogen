@@ -17,7 +17,6 @@ final class Tracking
      */
     public static function deliveries(Collection $orders): array
     {
-        /** @var array<string, string> $answers */
         $answers = Http::post('https://api.carrier.example/tracking', ['numbers' => $orders->pluck('number')])->throw()->json();
 
         return $orders->mapWithKeys(fn (Order $order): array => [$order->id => $answers[$order->number] ?? null])->all();

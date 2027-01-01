@@ -27,13 +27,11 @@ use function Pest\Laravel\actingAs;
 it('shows what the preview shows', function (Resource $resource, string $id) {
     Gate::policy(Order::class, OrderPolicy::class);
     actingAs(member(Role::Admin))->get('/admin/orders');
-    /** @var array{record: array<string, mixed>, infolist?: mixed} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
     $record = (new ($resource->model()))->forceFill(array_filter($scene['record'], is_scalar(...)));
     $infolist = $resource->resolveInfolist();
     expect($infolist)->toBeInstanceOf(Infolist::class);
 
-    /** @var Infolist $infolist */
     expect(decoded(app(RecordEntries::class)->infolist($resource, $infolist, $record)->infolist))->toEqual(data_get($scene, 'resource.infolist', $scene['infolist'] ?? null));
 })->with([
     [fn (): Resource => new Infolists\OrderResource, 'infolists/entry-basics/13'],

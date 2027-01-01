@@ -26,7 +26,6 @@ function roleNamed(string $name): SpatieRole
 /** @return list<string> The roles that the member holds in the title. */
 function rolesIn(User $member, Publication $title): array
 {
-    /** @var list<string> */
     return app(CurrentTenant::class)->run('admin', $title, fn () => $member->unsetRelation('roles')->getRoleNames()->sort()->values()->all());
 }
 
@@ -81,7 +80,7 @@ it('starts a persona\'s role with every ability but the plugin\'s own', function
 it('narrows with a role what the policies allow, and widens nothing', function (Role $role) {
     $chief = actAs(Role::Admin);
     $member = persona($role);
-    $answers = fn (): array => array_filter((array) get("/admin/forge/staff/{$member->id}/access")->assertOk()->inertiaProps('record.abilities'), fn (string $name): bool => ! str_contains($name, 'RolePolicy::'), ARRAY_FILTER_USE_KEY);
+    $answers = fn (): array => array_filter(get("/admin/forge/staff/{$member->id}/access")->assertOk()->inertiaProps('record.abilities'), fn (string $name): bool => ! str_contains($name, 'RolePolicy::'), ARRAY_FILTER_USE_KEY);
     if ($role === Role::Viewer) {
         roleNamed('viewer')->givePermissionTo('Gate::view_activity');
     }

@@ -31,7 +31,6 @@ use function Pest\Laravel\post;
  */
 function activityOf(string $title, array $query = []): array
 {
-    /** @var array<string, mixed> */
     return get("/admin/{$title}/activity?".http_build_query($query))->assertOk()->inertiaProps();
 }
 
@@ -41,9 +40,8 @@ function historyOf(string $path): array
     $page = get($path)->assertOk();
     $version = data_get($page->inertiaPage(), 'version');
 
-    /** @var list<array<string, mixed>> */
     return get($path, [
-        'X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
+        'X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
     ])->assertOk()->json('props.activity.data');
 }
 
@@ -188,7 +186,7 @@ it('names a deleted colleague to nobody, whom the staff list keeps from some', f
         $reviewer->publications()->attach(1);
         from('/admin/forge/posts/1/edit')->patch('/admin/forge/posts/1', formOf('/admin/forge/posts/1', ['reviewer_id' => $reviewer->id]))->assertSessionHasNoErrors();
     }
-    $titles = fn (): array => array_column((array) data_get(collect(historyOf('/admin/forge/posts/1'))->firstWhere('event', 'updated'), 'changes.0.optionLabels.reviewer_id'), 'label');
+    $titles = fn (): array => array_column(data_get(collect(historyOf('/admin/forge/posts/1'))->firstWhere('event', 'updated'), 'changes.0.optionLabels.reviewer_id'), 'label');
     expect($titles())->toBe(["Grace Hopper ({$one->email})", "Alan Turing ({$two->email})"]);
     // A writer lists nobody else.
     actingAs(persona(Role::Author));

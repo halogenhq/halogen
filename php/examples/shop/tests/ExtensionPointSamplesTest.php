@@ -119,7 +119,6 @@ it('searches the handbook', function () {
 });
 
 it('opens the palette with the keys of the panel', function (Panel $panel, ?array $search, array $others = []) {
-    /** @var list<class-string<Resource<*>>> $others */
     ServesPanel::serve($panel->resources([GlobalSearch\CustomerResource::class, ...$others]));
     ServesPanel::signIn(Role::Staff);
 

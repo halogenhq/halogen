@@ -36,7 +36,6 @@ function callDevServer(string $tool, stdClass $arguments): array
 /** @return array<string, array{stdClass}> */
 function devServerCases(): array
 {
-    /** @var object{cases: list<stdClass&object{description: string}>} $file */
     $file = json_decode((string) file_get_contents(__DIR__.'/../../../../conformance/dev-mcp/cases.json'), flags: JSON_THROW_ON_ERROR);
 
     return array_column(array_map(fn (stdClass $case): array => [$case->description, [$case]], $file->cases), 1, 0);
@@ -45,14 +44,12 @@ function devServerCases(): array
 /** @return list<object{case: string, phase: string, replace?: stdClass}> */
 function missingFromDevServer(): array
 {
-    /** @var object{missing: list<object{case: string, phase: string, replace?: stdClass}>} $file */
     $file = json_decode((string) file_get_contents(__DIR__.'/dev-mcp-known-missing.json'), flags: JSON_THROW_ON_ERROR);
 
     return $file->missing;
 }
 
 it('answers each call of the development server as every language does', function (stdClass $case) {
-    /** @var stdClass&object{description: string, tool: string, persona?: string, arguments: stdClass, answer?: stdClass, error?: string, php?: object{replace: stdClass, note: string}} $case */
     if ($case->tool === 'search-docs' || $case->tool === 'read-doc') {
         if (! File::exists(base_path('../../docs/README.md'))) {
             TestCase::markTestSkipped('CI writes the copy of the docs: run `npm run copies`.');

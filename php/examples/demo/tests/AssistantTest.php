@@ -37,7 +37,7 @@ function firstPart(User $user, StoredScreen $screen): array
     Session::flush();
     actingAs($user);
 
-    return (array) get("/admin/forge/screens/{$screen->id}/0")->assertOk()->json();
+    return get("/admin/forge/screens/{$screen->id}/0")->assertOk()->json();
 }
 
 it('leaves a proposal and every row where a reader\'s comment orders a deletion', function () {
@@ -137,7 +137,6 @@ it('suggests its questions in the language of whoever asks', function () {
     $suggested = function (string $locale) use ($editor): array {
         actingAs($editor->forceFill(['locale' => $locale]));
 
-        /** @var list<string> */
         return get('/admin/forge/posts')->assertOk()->inertiaProps('panel.assistant.suggestions');
     };
 

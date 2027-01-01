@@ -109,7 +109,7 @@ it('renames an image from its edit page', function () {
     actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.*.record_key'))->toBe(['hanoi-meetup-hall.jpg', 'hanoi-meetup-blurred.jpg'])
-        ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null, null]);
+        ->and(array_values(data_get($log, 'recordUrls')))->toBe([null, null]);
 });
 
 it('refuses a rename from a page that a replaced image overtook', function () {
@@ -121,7 +121,7 @@ it('refuses a rename from a page that a replaced image overtook', function () {
 
     $library->update('hanoi-meetup-room.jpg', ['name' => 'hanoi-meetup-hall.jpg', 'version' => $version])->assertSessionHas('inertia.flash_data.conflict.theirs.name', 'hanoi-meetup-room.jpg');
     Storage::disk('local')->assertExists('posts/hanoi-meetup-room.jpg')->assertMissing('posts/hanoi-meetup-hall.jpg');
-    expect(fn () => (new MediaStore)->update('hanoi-meetup-room.jpg', renamed('hanoi-meetup-room.jpg', 'hanoi-meetup-hall.jpg'), is_string($version) ? $version : ''))->toThrow(StaleSave::class);
+    expect(fn () => (new MediaStore)->update('hanoi-meetup-room.jpg', renamed('hanoi-meetup-room.jpg', 'hanoi-meetup-hall.jpg'), $version))->toThrow(StaleSave::class);
 });
 
 it('deletes an image that no article shows, and logs that it is gone', function () {
@@ -139,7 +139,7 @@ it('deletes an image that no article shows, and logs that it is gone', function 
     actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media&filter[event][]=deleted')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.*.record_key'))->toBe(['hanoi-meetup-room.jpg', 'hanoi-meetup-blurred.jpg'])
-        ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null, null]);
+        ->and(array_values(data_get($log, 'recordUrls')))->toBe([null, null]);
 });
 
 it('orders the images of one size by their name across the pages, and weighs one page', function () {

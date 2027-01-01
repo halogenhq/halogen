@@ -85,7 +85,7 @@ it('adds an action, a column and a filter to several lists', function () {
     $serve(new SeveralLists\AdminPanelProvider(app()));
     $customer = Customer::query()->firstOrFail();
     $page = get('/admin/customers')->assertOk();
-    expect(collect((array) $page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'changes', 'placeholder' => '0'])
+    expect(collect($page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'changes', 'placeholder' => '0'])
         ->and(data_get(get('/admin/tags')->inertiaProps('resource'), 'table.columns.*.name'))->not->toContain('changes');
     post("/admin/customers/{$customer->id}/actions/flag-for-admin", ['input' => []])->assertRedirect();
 

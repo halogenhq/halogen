@@ -52,7 +52,7 @@ it('keeps an old link as Check a link reads it', function () {
 
     patch('/admin/forge/website/check-link', ['link' => 'https://theforge.example/read/forge/Old#top'])->assertSessionHasNoErrors();
     $page = get('/admin/forge/website/check-link');
-    expect(array_keys((array) $page->inertiaProps('iconNodes')))->toContain('settings', 'arrow-right-left', 'search')
+    expect(array_keys($page->inertiaProps('iconNodes')))->toContain('settings', 'arrow-right-left', 'search')
         ->and($page->inertiaProps('record.answer'))->toBe('/read/forge/Old dẫn đến /read/forge/new, với mã 302');
 });
 
@@ -77,10 +77,10 @@ it('names the post that kept each link, whose title the application reads', func
     Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed']);
     $page = get('/admin/forge/website/redirects')->assertOk();
 
-    expect(collect((array) $page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'post', 'label' => 'Bài viết', 'placeholder' => 'Do biên tập viên thêm', 'toggledHiddenByDefault' => true]);
+    expect(collect($page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'post', 'label' => 'Bài viết', 'placeholder' => 'Do biên tập viên thêm', 'toggledHiddenByDefault' => true]);
     $states = lazyStates('/admin/forge/website/redirects');
     expect(data_get($states, "{$kept->id}.post"))->toBe($post->title)
-        ->and(array_filter((array) data_get($states, '*.post')))->toHaveCount(1);
+        ->and(array_filter(data_get($states, '*.post')))->toHaveCount(1);
 });
 
 it('leaves the links to those who keep them', function (Role $role, int $list, int $store) {
@@ -97,7 +97,7 @@ it('leaves the links to those who keep them', function (Role $role, int $list, i
 /** @return list<string> The components that the page's hooks show. */
 function hookedOn(string $path): array
 {
-    return array_values(array_filter(array_column((array) get($path)->assertOk()->inertiaProps('panel.renderHooks'), 'component'), is_string(...)));
+    return array_values(array_filter(array_column(get($path)->assertOk()->inertiaProps('panel.renderHooks'), 'component'), is_string(...)));
 }
 
 /** @return TestResponse<Response> */
@@ -105,7 +105,7 @@ function hooksOf(string $path, string $component): TestResponse
 {
     $version = get($path)->inertiaPage()['version'] ?? '';
 
-    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => $component, 'X-Inertia-Partial-Data' => 'renderHookProps'])->assertOk();
+    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Component' => $component, 'X-Inertia-Partial-Data' => 'renderHookProps'])->assertOk();
 }
 
 it("says under a post's heading which old links lead to it", function () {
@@ -129,7 +129,6 @@ it("says under a post's heading which old links lead to it", function () {
 it('counts the links that lead nowhere for the editors, who download them', function () {
     get('/admin/redirects/broken-links')->assertRedirect('/admin/login');
     $slug = Post::query()->where('publication_id', 1)->valueOrFail('slug');
-    assert(is_string($slug));
     Redirect::query()->create(['from_path' => '/read/forge/alive', 'to_path' => "/read/forge/{$slug}"]);
     Redirect::query()->create(['from_path' => '/read/forge/rust-weekly', 'to_path' => '/read/forge/rust-in-2027']);
 

@@ -20,7 +20,6 @@ it('keeps a new country in the order\'s history', function () {
     $order = Order::query()->firstOrFail();
 
     $orders = $this->panel()->resource(OrderResource::class);
-    /** @var array<string, mixed> $input */
     $input = $orders->edit($order)->prop('record');
 
     $orders->update($order, [...$input, 'shipping_country' => 'Canada'])->assertSaved();

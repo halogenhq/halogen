@@ -32,11 +32,9 @@ use Halogen\Action\ActionResult;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Fail;
 use Halogen\Action\HasDefinition;
-use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\Skip;
 use Halogen\Declarations;
-use Halogen\Entries\Infolist;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
@@ -70,7 +68,6 @@ function actionSamples(): array
 
 function actionSample(string $file, string $id): ActionSampleResource
 {
-    /** @var array<string, Table|Infolist|list<Item|class-string<HasDefinition<*, *>>>> $samples */
     $samples = require $file;
     $models = [
         'actions/built-in-actions/visibility' => Product::class,
@@ -105,7 +102,6 @@ function actionsOf(ActionSampleResource $resource, bool $isOfSelection = false):
 /** @return array{actions?: list<mixed>, resource: array{table: array{recordActions: list<mixed>, toolbarActions: list<mixed>}}} */
 function actionScene(string $id): array
 {
-    /** @var array{actions?: list<mixed>, resource: array{table: array{recordActions: list<mixed>, toolbarActions: list<mixed>}}} */
     return decoded(json_decode((string) file_get_contents(scene($id))));
 }
 

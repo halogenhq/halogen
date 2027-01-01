@@ -95,7 +95,7 @@ it('keeps old posts on a shelf that creates none', function () {
 it('leads with the issues that nobody scheduled', function () {
     actAs(Role::Editor);
     foreach (['send_at', '-send_at'] as $sort) {
-        $dates = collect((array) data_get(get("/admin/forge/issues?per_page=50&sort={$sort}")->assertOk()->inertiaProps('records'), 'data.*.send_at'));
+        $dates = collect(data_get(get("/admin/forge/issues?per_page=50&sort={$sort}")->assertOk()->inertiaProps('records'), 'data.*.send_at'));
         $first = $dates->takeUntil(fn (mixed $date): bool => $date !== null);
 
         expect($first)->not->toBeEmpty()
