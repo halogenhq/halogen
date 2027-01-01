@@ -823,7 +823,7 @@
     "It failed :failed. The log has the error.": ":failedに失敗しました。エラーはログに記録されています。",
     "It is the newest archive of its destination.": "この保存先で最も新しいアーカイブです。",
     "It reads :list.": "アシスタントは:listを読み取ります。",
-    "It sends the saved text, with made-up values.": "保存済みの文面をサンプルの値で送信します。",
+    "It sends the text that goes out, with made-up values. Unsaved changes aren't in it.": "実際に送信される文面をサンプルの値で送信します。保存していない変更は含まれません。",
     "It's deleted for everyone it's shared with": "共有相手全員のビューからも削除されます",
     "It's deleted for the team too. The conversation stays.": "チームの画面からも削除されます。会話は残ります。",
     "Italic": "斜体",
@@ -1590,6 +1590,7 @@
         "other": "回答は:countステップで停止しました。続けるには、もう一度質問してください。"
     },
     "The answer was cut off. Ask again.": "回答が途中で切れました。もう一度質問してください。",
+    "The application's log says why.": "理由はアプリケーションのログにあります。",
     "The application's store can't list who has a flag. You can still turn it on or off.": "アプリケーションのストアでは、フラグを持つ対象を一覧表示できません。オンとオフの切り替えは可能です。",
     "The archives take more room than the monitor allows.": "アーカイブの使用容量が監視の上限を超えています。",
     "The arrow keys move the map, plus and minus zoom it, and Enter places the pin in the middle.": "矢印キーで地図を移動し、+キーと-キーで拡大、縮小し、Enterキーで中央にピンを置きます。",

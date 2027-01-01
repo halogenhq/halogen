@@ -44,7 +44,7 @@ final class EmailTexts implements Plugin
         return new self;
     }
 
-    /** Adds a language, as in `locale('vi', 'Tiếng Việt')`. Without any, the texts are in those of the panel, each by its tag. */
+    /** Adds a language, as in `locale('vi', 'Tiếng Việt')`. Without any, the texts are in the panel's `contentLocale()`s, or in the languages that it speaks. */
     public function locale(string $tag, string $name): self
     {
         $this->locales[$tag] = $name;
@@ -107,9 +107,13 @@ final class EmailTexts implements Plugin
      */
     public function locales(): array
     {
+        if ($this->locales !== []) {
+            return $this->locales;
+        }
+        $content = $this->panel->contentLocales ?? [];
         $tags = $this->panel->locales ?? [app()->getLocale()];
 
-        return $this->locales !== [] ? $this->locales : array_combine($tags, $tags);
+        return $content !== [] ? $content : array_combine($tags, $tags);
     }
 
     /** @internal The tag as the plugin spells it. */

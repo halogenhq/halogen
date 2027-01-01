@@ -42,11 +42,12 @@ impl Scope {
 /// A text that the team wrote.
 #[derive(Clone, Debug, Serialize, Deserialize, FromRow)]
 pub(crate) struct StoredText {
+    id: i64,
     pub(crate) email: String,
     pub(crate) locale: String,
     subject: String,
     body: String,
-    pub(crate) revision: i64,
+    revision: i64,
     pub(crate) updated_at: Option<Timestamp>,
 }
 
@@ -56,6 +57,11 @@ impl StoredText {
             subject: self.subject.clone(),
             body: self.body.clone(),
         }
+    }
+
+    /// Names the row too, since the text after a reset starts at the first revision again.
+    pub(crate) fn version(&self) -> String {
+        format!("{}-{}", self.id, self.revision)
     }
 }
 
@@ -68,15 +74,8 @@ fn of_scope(scope: &Scope) -> Builder {
     db::table(TABLE).filter(col("tenant").eq(scope.0.clone()))
 }
 
-fn of_text(scope: &Scope, email: &str, locale: &str) -> Builder {
-    of_scope(scope)
-        .filter(col("email").eq(email.to_owned()))
-        .filter(col("locale").eq(locale.to_owned()))
-}
-
-async fn read(scope: &Scope) -> laravel::Result<Vec<StoredText>> {
-    of_scope(scope)
-        .select(["email", "locale", "subject", "body", "revision", "updated_at"])
+async fn read(rows: Builder) -> laravel::Result<Vec<StoredText>> {
+    rows.select(["id", "email", "locale", "subject", "body", "revision", "updated_at"])
         .order_by("id")
         .get::<StoredText>()
         .await
@@ -89,30 +88,38 @@ pub(crate) async fn texts(scope: &Scope) -> laravel::Result<Vec<StoredText>> {
     if let Some(texts) = cache.get::<Vec<StoredText>>(&key).await? {
         return Ok(texts);
     }
-    let texts = read(scope).await?;
+    let texts = read(of_scope(scope)).await?;
     // `add` keeps what a save put after this read began, where `put` would bring the old texts back.
     cache.add(&key, &texts, 1.hours()).await?;
     Ok(texts)
 }
 
-/// The text as the table has it, whatever the cache keeps.
-pub(crate) async fn find(scope: &Scope, email: &str, locale: &str) -> laravel::Result<Option<StoredText>> {
-    of_text(scope, email, locale)
-        .select(["email", "locale", "subject", "body", "revision", "updated_at"])
-        .first::<StoredText>()
-        .await
+/// The scope's texts of `email` as the table has them, whatever the cache keeps.
+pub(crate) async fn fresh(scope: &Scope, email: &str) -> laravel::Result<Vec<StoredText>> {
+    read(of_scope(scope).filter(col("email").eq(email.to_owned()))).await
 }
 
-/// Writes the text over the one whose revision is `revision`, or 0 for none yet, and says whether it did.
+/// Writes the text over `before`, or the language's first, and says whether it did.
 pub(crate) async fn save(
     scope: &Scope,
     email: &str,
     locale: &str,
     wording: &Wording,
-    revision: i64,
+    before: Option<&StoredText>,
 ) -> laravel::Result<bool> {
     let now = laravel::now().timestamp();
-    let written = if revision == 0 {
+    let written = if let Some(before) = before {
+        of_scope(scope)
+            .filter(col("id").eq(before.id))
+            .filter(col("revision").eq(before.revision))
+            .update(db::values! {
+                subject: wording.subject.clone(),
+                body: wording.body.clone(),
+                revision: before.revision + 1,
+                updated_at: now,
+            })
+            .await?
+    } else {
         db::table(TABLE)
             .insert_or_ignore(db::values! {
                 email: email,
@@ -125,16 +132,6 @@ pub(crate) async fn save(
                 updated_at: now,
             })
             .await?
-    } else {
-        of_text(scope, email, locale)
-            .filter(col("revision").eq(revision))
-            .update(db::values! {
-                subject: wording.subject.clone(),
-                body: wording.body.clone(),
-                revision: revision + 1,
-                updated_at: now,
-            })
-            .await?
     };
     if written > 0 {
         refresh(scope.clone()).await?;
@@ -143,8 +140,8 @@ pub(crate) async fn save(
 }
 
 /// Takes the team's text away, so that the default goes out.
-pub(crate) async fn reset(scope: &Scope, email: &str, locale: &str) -> laravel::Result<()> {
-    of_text(scope, email, locale).delete().await?;
+pub(crate) async fn reset(scope: &Scope, text: &StoredText) -> laravel::Result<()> {
+    of_scope(scope).filter(col("id").eq(text.id)).delete().await?;
     refresh(scope.clone()).await
 }
 
@@ -152,7 +149,7 @@ async fn refresh(scope: Scope) -> laravel::Result<()> {
     db::after_commit(move || async move {
         // The save has committed, so a cache that refuses the texts is reported rather than failing it.
         let put = async {
-            let texts = read(&scope).await?;
+            let texts = read(of_scope(&scope)).await?;
             cache::memo()?.put(&scope.cache_key(), &texts, 1.hours()).await
         };
         if let Err(error) = put.await {

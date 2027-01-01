@@ -114,7 +114,7 @@ impl Mailable for OrderShipped {
 | `value` | What a tag says in this email. The body escapes text, and takes `Html` as it is |
 | `sample` | An email with made-up values, for the preview and the test. Use no customer's data |
 
-The default text is in the language that `lang::locale()` names, so `lang::get!` translates it. Its body is HTML.
+The default text is in the language that `lang::locale()` names, so `lang::get!` translates it. Its body is HTML. `value` and `sample` run in the same language.
 
 `text.message(self)` returns Laravel's `Message`. Add attachments, tags or a reply address to it.
 
@@ -159,15 +159,15 @@ Each email has a page in **Email texts**, with a row for each language:
 
 | Text | What goes out |
 |---|---|
-| Default | Your code's text |
+| Default | The next text in the order above, which the row shows |
 | Changed | The team's text |
-| Needs attention | The default, because the team's text has a tag that is gone or lacks one that the email needs |
+| Needs attention | The next text too, because the team's has a tag that is gone or lacks one that the email needs |
 
-Open a language to change its subject and body. Type `{{` or use the menu to add a tag. The preview under the form follows what you type, and **Default text** shows the text that you started from.
+Open a language to change its subject and body. Type `{{` or use the menu to add a tag. The preview under the form follows what you type, and **Default text** shows what goes out without a text of this language.
 
 | Action | What it does |
 |---|---|
-| Send a test | Sends the saved text, with the sample's values and `[Test]` before the subject. It goes out at most ten times a minute |
+| Send a test | Sends the text that goes out, with the sample's values and `[Test]` before the subject, at most ten times a minute. Unsaved changes aren't in it. If it fails, the application's log says why |
 | Reset to default | Removes the team's text in this language |
 
 If two people save at the same time, the second save doesn't overwrite the first.
@@ -179,7 +179,7 @@ A mailable whose `build` adds a recipient of its own sends the test there too.
 | Setter | What it does |
 |---|---|
 | `email::<E>()` | Adds an email. Call it once for each |
-| `locale(tag, name)` | Adds a language. Without any, the texts are in the languages of the panel |
+| `locale(tag, name)` | Adds a language. Without any, the texts are in the panel's `content_locale`s, or in the languages that it speaks |
 | `tenant_texts()` | Gives each tenant texts of its own |
 | `navigation_group("Website")` | Puts the pages in this sidebar group, in place of their own cluster |
 | `cluster::<C>()` | Puts them in your cluster |

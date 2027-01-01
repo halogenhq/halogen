@@ -19,7 +19,7 @@ import (
 const confirmationPage = "/admin/forge/confirm-subscription/"
 
 func wordConfirmation(editor *webtest.Client, locale, subject, body string) *webtest.Response {
-	return editor.WithoutRedirects().WithHeader("If-Match", "0").
+	return editor.WithoutRedirects().WithHeader("If-Match", "*").
 		PatchJSON(confirmationPage+locale, map[string]any{"subject": subject, "body": body})
 }
 

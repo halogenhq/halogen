@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use halogen::action::ActionName;
 use halogen::i18n::Label;
 use halogen::rich_content::MergeTagValue;
+use halogen::schema::Status;
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_custom_props, assert_plugin_conforms, plugin_app};
-use halogen::{HasLabel, HasOptions, HasTenants, Panel, Tenant, any_user};
+use halogen::{HasLabel, HasOptions, HasTenants, Notification, Panel, Tenant, any_user};
 use halogen_email_texts::{DefaultText, EmailText, EmailTexts, EmailTextsUser, ResetText, SendTest, Text, button};
 use halogen_react::React;
 use laravel::Application;
@@ -188,6 +189,7 @@ fn emails() -> EmailTexts<Editor> {
         .email::<Broken>()
         .locale("en", "English")
         .locale("vi", "Tiếng Việt")
+        .locale("fr", "Français")
 }
 
 fn panel(plugin: EmailTexts<Editor>) -> Panel<Editor> {
@@ -204,6 +206,14 @@ fn create_with_teams() -> Application {
             .renderer::<React>()
             .tenant::<Team>()
             .plugin_with(emails().tenant_texts()),
+    )
+}
+
+fn create_with_content_locales() -> Application {
+    application(
+        panel(EmailTexts::default().email::<OrderShipped>())
+            .content_locale("en", "English")
+            .content_locale("fr", "French"),
     )
 }
 
@@ -229,6 +239,26 @@ async fn save(app: &Application, url: &str, version: &str, subject: &str, body: 
         .header("if-match", version)
         .json(json!({ "subject": subject, "body": body }))
         .acting_as(&ADA)
+        .await
+}
+
+/// The version of the text that `url`'s edit page shows.
+async fn version(app: &Application, url: &str) -> String {
+    let page = app.get(format!("{url}/edit")).acting_as(&ADA).await;
+    let version = page.assert_ok().assert_halogen().prop("record.$version").cloned();
+    version
+        .as_ref()
+        .and_then(Value::as_str)
+        .expect("the text's version")
+        .to_owned()
+}
+
+async fn reset(app: &Application, user: &Editor) -> TestResponse {
+    let name = <ResetText<Editor, OrderShipped> as ActionName>::NAME;
+    app.post(format!("{TEXT}/actions/{name}"))
+        .header("if-match", "*")
+        .json(json!({}))
+        .acting_as(user)
         .await
 }
 
@@ -298,7 +328,7 @@ async fn the_codes_text_goes_out_until_the_team_changes_it(app: Application) -> 
     save(
         &app,
         TEXT,
-        "0",
+        "*",
         "Off it goes: {{ customer_name }}",
         &body("On its way."),
     )
@@ -323,6 +353,44 @@ async fn a_language_without_a_text_reads_its_parents_then_the_fallbacks_where_th
     );
     leave("vi", "Tiếng Việt", &body("Tiếng Việt")).await?;
     assert_eq!(subjects(&["vi_VN", "vi"]).await?, ["Tiếng Việt", "Tiếng Việt"]);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_language_without_a_text_shows_the_one_that_goes_out(app: Application) -> laravel::Result<()> {
+    leave("en", "The team's", &body("The team's")).await?;
+    let sent = subjects(&["fr", "vi"]).await?;
+    assert_eq!(sent, ["The team's", "Đơn #7 đã đi"]);
+
+    app.get("/admin/email-texts/order-shipped")
+        .acting_as(&BAO)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("records.data.1.subject", "Đơn {{ order_number }} đã đi")
+        .equals("records.data.2.subject", "The team's")
+        .equals("records.data.2.state", "default");
+    app.get("/admin/email-texts/order-shipped/fr/edit")
+        .acting_as(&ADA)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.subject", "The team's")
+        .equals("record.preview.subject", "The team's")
+        .equals("record.default_subject", "The team's");
+    Ok(())
+}
+
+#[laravel::test(app = create_with_content_locales)]
+async fn the_languages_are_the_panels_content_locales(app: Application) -> laravel::Result<()> {
+    app.get("/admin/email-texts/order-shipped")
+        .acting_as(&BAO)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .has_count("records.data", 2)
+        .equals("records.data.1.locale", "fr")
+        .equals("records.data.1.language", "French");
     Ok(())
 }
 
@@ -356,25 +424,42 @@ async fn a_text_whose_tag_is_gone_is_marked_and_the_default_goes_out(app: Applic
 async fn a_save_refuses_a_tag_that_the_email_hasnt_and_keeps_the_ones_it_needs(
     app: Application,
 ) -> laravel::Result<()> {
-    save(&app, TEXT, "0", "Hi {{ nickname }}", &body("Hi"))
+    save(&app, TEXT, "*", "Hi {{ nickname }}", &body("Hi"))
         .await
         .assert_invalid(&["subject"]);
     // A subject is text, so it takes no tag of HTML.
-    save(&app, TEXT, "0", "{{ track_button }}", &body("Hi"))
+    save(&app, TEXT, "*", "{{ track_button }}", &body("Hi"))
         .await
         .assert_invalid(&["subject"]);
-    save(&app, TEXT, "0", "Hi", "<p>Hi</p>").await.assert_invalid(&["body"]);
+    save(&app, TEXT, "*", "Hi", "<p>Hi</p>").await.assert_invalid(&["body"]);
     assert_eq!(db::table("halogen_email_texts").count().await?, 0);
     Ok(())
 }
 
 #[laravel::test(app = create)]
 async fn a_save_over_an_older_version_writes_nothing(app: Application) -> laravel::Result<()> {
-    save(&app, TEXT, "0", "First", &body("First")).await.assert_redirect();
-    save(&app, TEXT, "0", "Late", &body("Late")).await;
+    let opened = version(&app, TEXT).await;
+    save(&app, TEXT, &opened, "First", &body("First"))
+        .await
+        .assert_redirect();
+    save(&app, TEXT, &opened, "Late", &body("Late")).await;
     assert_eq!(subjects(&["en"]).await?, ["First"]);
-    save(&app, TEXT, "1", "Second", &body("Second")).await.assert_redirect();
+    let opened = version(&app, TEXT).await;
+    save(&app, TEXT, &opened, "Second", &body("Second"))
+        .await
+        .assert_redirect();
     assert_eq!(subjects(&["en"]).await?, ["Second"]);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_save_from_before_a_reset_writes_nothing_over_the_text_after_it(app: Application) -> laravel::Result<()> {
+    save(&app, TEXT, "*", "Before", &body("Before")).await.assert_redirect();
+    let opened = version(&app, TEXT).await;
+    reset(&app, &ADA).await;
+    save(&app, TEXT, "*", "After", &body("After")).await.assert_redirect();
+    save(&app, TEXT, &opened, "Late", &body("Late")).await;
+    assert_eq!(subjects(&["en"]).await?, ["After"]);
     Ok(())
 }
 
@@ -409,7 +494,7 @@ async fn the_preview_draws_the_sample_around_the_draft(app: Application) -> lara
 
 #[laravel::test(app = create)]
 async fn a_test_sends_the_saved_text_over_the_samples_values(app: Application) -> laravel::Result<()> {
-    save(&app, TEXT, "0", "Hi {{ customer_name }}", &body("Hi"))
+    save(&app, TEXT, "*", "Hi {{ customer_name }}", &body("Hi"))
         .await
         .assert_redirect();
     let outbox = mail::fake();
@@ -437,24 +522,30 @@ async fn a_test_sends_the_saved_text_over_the_samples_values(app: Application) -
 }
 
 #[laravel::test(app = create)]
-async fn a_reset_takes_the_text_away(app: Application) -> laravel::Result<()> {
-    save(&app, TEXT, "0", "Ours", &body("Ours")).await.assert_redirect();
-    let reset = format!(
-        "{TEXT}/actions/{}",
-        <ResetText<Editor, OrderShipped> as ActionName>::NAME
-    );
-    app.post(&reset)
+async fn a_test_that_fails_points_to_the_log(app: Application) -> laravel::Result<()> {
+    let name = <SendTest<Editor, Broken> as ActionName>::NAME;
+    app.post(format!("/admin/email-texts/broken/en/actions/{name}"))
         .header("if-match", "*")
-        .json(json!({}))
-        .acting_as(&BAO)
-        .await
-        .assert_forbidden();
-    assert_eq!(subjects(&["en"]).await?, ["Ours"]);
-    app.post(&reset)
-        .header("if-match", "*")
-        .json(json!({}))
+        .json(json!({ "address": "ada@example.com" }))
         .acting_as(&ADA)
-        .await;
+        .from("/admin/email-texts/broken/en")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(
+            Notification::new("The test can't be sent.")
+                .body("The application's log says why.")
+                .status(Status::Danger),
+        );
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_reset_takes_the_text_away(app: Application) -> laravel::Result<()> {
+    save(&app, TEXT, "*", "Ours", &body("Ours")).await.assert_redirect();
+    reset(&app, &BAO).await.assert_forbidden();
+    assert_eq!(subjects(&["en"]).await?, ["Ours"]);
+    reset(&app, &ADA).await;
     assert_eq!(subjects(&["en"]).await?, ["Order #7 is on its way"]);
     Ok(())
 }
@@ -463,7 +554,7 @@ async fn a_reset_takes_the_text_away(app: Application) -> laravel::Result<()> {
 async fn those_who_only_read_change_nothing_and_others_see_nothing(app: Application) -> laravel::Result<()> {
     app.get(TEXT).acting_as(&CHI).await.assert_forbidden();
     app.get(format!("{TEXT}/edit")).acting_as(&BAO).await.assert_forbidden();
-    app.get("/admin/email-texts/order-shipped/fr")
+    app.get("/admin/email-texts/order-shipped/de")
         .acting_as(&ADA)
         .await
         .assert_not_found();
@@ -486,7 +577,7 @@ async fn each_tenant_has_texts_of_its_own_over_the_applications(app: Application
         .assert_halogen()
         .equals("record.subject", "Everyone's")
         .equals("record.state", "default");
-    save(&app, url, "0", "The Forge's", &body("The Forge's"))
+    save(&app, url, "*", "The Forge's", &body("The Forge's"))
         .await
         .assert_redirect();
 

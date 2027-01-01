@@ -80,7 +80,7 @@ func (d *declaration) message(ctx context.Context, scopes []string, email mail.M
 	if isPanels {
 		scopes = panels.scopes
 	}
-	text, err := d.wording(ctx, scopes)
+	text, err := d.worded(ctx, scopes)
 	if err != nil {
 		return d.messageOf(frame{err: err})
 	}
@@ -98,10 +98,9 @@ func (d *declaration) messageOf(f frame) mail.Message {
 	return mail.Message{Subject: f.Subject, View: d.view, Data: f}
 }
 
-// wording returns the words in the context's language: the team's in it or in
-// the language without its region, then the code's where the code has the
-// language, then the team's in the fallback language, then the code's.
-func (d *declaration) wording(ctx context.Context, scopes []string) (wording, error) {
+// worded returns the words that go out in the context's language, and reports
+// the texts that it passes over.
+func (d *declaration) worded(ctx context.Context, scopes []string) (wording, error) {
 	var changed []stored
 	for _, scope := range scopes {
 		texts, err := textsOf(ctx, scope, d.name)
@@ -110,9 +109,21 @@ func (d *declaration) wording(ctx context.Context, scopes []string) (wording, er
 		}
 		changed = append(changed, texts...)
 	}
+
+	return d.outgoing(ctx, changed, func(text stored, found faults) {
+		laravel.Report(ctx, fmt.Errorf("emailtexts: the text of the email %q in %q isn't sent: %s", d.name, text.Locale, found.reason()))
+	})
+}
+
+// outgoing returns the words that go out in the context's language, out of the
+// team's texts changed, the nearest scope's first: the team's in the language or
+// in the one without its region, then the code's where the code has the
+// language, then the team's in the fallback language, then the code's. refused
+// hears of each text that is passed over.
+func (d *declaration) outgoing(ctx context.Context, changed []stored, refused func(stored, faults)) (wording, error) {
 	locale := lang.Locale(ctx)
 	for _, tag := range chain(locale) {
-		if text, ok, err := d.changedIn(ctx, changed, tag); err != nil || ok {
+		if text, ok, err := d.changedIn(ctx, changed, tag, refused); err != nil || ok {
 			return text, err
 		}
 	}
@@ -121,28 +132,27 @@ func (d *declaration) wording(ctx context.Context, scopes []string) (wording, er
 	if isLocale(locale, fallback) || d.defaults(lang.WithLocale(ctx, fallback)) != byDefault {
 		return byDefault, nil
 	}
-	if text, ok, err := d.changedIn(ctx, changed, fallback); err != nil || ok {
+	if text, ok, err := d.changedIn(ctx, changed, fallback, refused); err != nil || ok {
 		return text, err
 	}
 
 	return byDefault, nil
 }
 
-// changedIn returns the nearest scope's text in locale that may go out, and
-// reports those that may not.
-func (d *declaration) changedIn(ctx context.Context, changed []stored, locale string) (wording, bool, error) {
+// changedIn returns the nearest scope's text in locale that may go out.
+func (d *declaration) changedIn(ctx context.Context, changed []stored, locale string, refused func(stored, faults)) (wording, bool, error) {
 	for _, text := range changed {
 		if !isLocale(text.Locale, locale) {
 			continue
 		}
-		faults, err := d.faults(ctx, text.wording())
+		found, err := d.faults(ctx, text.wording())
 		if err != nil {
 			return wording{}, false, err
 		}
-		if faults.isEmpty() {
+		if found.isEmpty() {
 			return text.wording(), true, nil
 		}
-		laravel.Report(ctx, fmt.Errorf("emailtexts: the text of the email %q in %q isn't sent: %s", d.name, text.Locale, faults.reason()))
+		refused(text, found)
 	}
 
 	return wording{}, false, nil

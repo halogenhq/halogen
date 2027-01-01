@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, HasOptions, HasLabel, HasColor)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
-    /// The code's text, or the application's under a tenant.
+    /// The language has no text of its own, so the next one goes out, in the end the code's.
     #[label("Default")]
     #[color(Gray)]
     Default,

@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use halogen::HasOptions;
 use halogen::form::FormData;
+use halogen::i18n::Label;
 use halogen::rich_content::{self, fill_merge_tags};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, TableSource};
@@ -17,7 +18,7 @@ use crate::preview::Preview;
 use crate::settings::{Settings, settings};
 use crate::state::State;
 use crate::stored::{self, Scope, StoredText, is_locale};
-use crate::text::in_locale;
+use crate::text::{in_locale, outgoing};
 use crate::{EmailText, EmailTextsUser};
 
 /// An email's text in one language, as the panel lists and edits it.
@@ -41,12 +42,22 @@ pub struct LanguageText {
 /// What the pages of a [`LanguageText`] show beside it, which no list, API or tool reads.
 #[derive(Clone, Debug, Default)]
 pub struct Details {
-    pub(crate) revision: i64,
+    /// The team's text of the language, none for the default.
+    pub(crate) own: Option<StoredText>,
     /// Why the text isn't sent.
     pub(crate) notice: Option<String>,
     pub(crate) default_subject: String,
     pub(crate) default_body: String,
     pub(crate) preview: Option<Preview>,
+}
+
+impl LanguageText {
+    fn version(&self) -> String {
+        self.details
+            .own
+            .as_ref()
+            .map_or_else(|| "0".to_owned(), StoredText::version)
+    }
 }
 
 /// The texts of the email `E`, one for each language of the panel.
@@ -91,11 +102,16 @@ impl<U: EmailTextsUser, E: EmailText> RecordStore<U> for Texts<E> {
     const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Update, Capability::Exists];
 
     fn version(&self, text: &LanguageText) -> Option<String> {
-        Some(text.details.revision.to_string())
+        Some(text.version())
     }
 
     async fn find(&self, key: &str, _user: &U) -> laravel::Result<Option<LanguageText>> {
-        read::<U, E>(key).await
+        let Some(mut text) = read::<U, E>(key).await? else {
+            return Ok(None);
+        };
+        let preview = Preview::of::<E>(&text.locale, text.subject.clone(), text.body.clone()).await;
+        text.details.preview = Some(preview);
+        Ok(Some(text))
     }
 
     async fn update(
@@ -106,7 +122,7 @@ impl<U: EmailTextsUser, E: EmailText> RecordStore<U> for Texts<E> {
         _user: &U,
     ) -> laravel::Result<Stored<LanguageText>> {
         let current = read::<U, E>(key).await?.or_abort(404)?;
-        if version.is_some_and(|version| version != current.details.revision.to_string()) {
+        if version.is_some_and(|version| version != current.version()) {
             return Ok(Stored::Stale(current));
         }
         let wording = Wording {
@@ -117,7 +133,8 @@ impl<U: EmailTextsUser, E: EmailText> RecordStore<U> for Texts<E> {
         };
         refuse(&faults::<E>(&wording)?)?;
         let scope = settings::<U>().await?.scope()?;
-        let saved = stored::save(&scope, E::NAME, &current.locale, &wording, current.details.revision).await?;
+        let own = current.details.own.as_ref();
+        let saved = stored::save(&scope, E::NAME, &current.locale, &wording, own).await?;
         let text = read::<U, E>(key).await?.or_abort(404)?;
         Ok(if saved {
             Stored::Saved(text)
@@ -133,28 +150,37 @@ impl<U: EmailTextsUser, E: EmailText> RecordStore<U> for Texts<E> {
 
 // The form's rules refuse an unknown tag of the subject, and the editor drops one of the body.
 fn refuse(faults: &Faults) -> laravel::Result<()> {
-    let message = if !faults.missing.is_empty() {
-        lang::get!(
-            "Keep :tags in the text, since the email needs it.",
-            tags = listed(&faults.missing)
-        )
-    } else if !faults.unknown.is_empty() {
-        lang::get!("The email has no :tags.", tags = listed(&faults.unknown))
-    } else {
+    if faults.is_empty() {
         return Ok(());
-    };
-    Err(InvalidInput::new().with("body", message).into())
+    }
+    let mut invalid = InvalidInput::new();
+    for (field, unknown) in [
+        ("subject", &faults.unknown_in_subject),
+        ("body", &faults.unknown_in_body),
+    ] {
+        if !unknown.is_empty() {
+            invalid.add(field, lang::get!("The email has no :tags.", tags = listed(unknown)));
+        }
+    }
+    if !faults.missing.is_empty() {
+        invalid.add(
+            "body",
+            lang::get!(
+                "Keep :tags in the text, since the email needs it.",
+                tags = listed(&faults.missing)
+            ),
+        );
+    }
+    Err(invalid.into())
 }
 
-/// The text of the language `key` from the table, with its preview.
-pub(crate) async fn read<U: EmailTextsUser, E: EmailText>(key: &str) -> laravel::Result<Option<LanguageText>> {
+/// The text of the language `key` from the table.
+async fn read<U: EmailTextsUser, E: EmailText>(key: &str) -> laravel::Result<Option<LanguageText>> {
     let settings = settings::<U>().await?;
     let Some((locale, language)) = settings.locale(key) else {
         return Ok(None);
     };
-    let mut text = row::<E>(locale, language, &Both::stored::<E>(&settings, locale).await?)?;
-    text.details.preview = Some(Preview::of::<E>(locale, text.subject.clone(), text.body.clone()).await);
-    Ok(Some(text))
+    row::<E>(locale, language, &Both::fresh::<E>(&settings).await?).map(Some)
 }
 
 /// How many of the email's texts aren't sent.
@@ -187,16 +213,14 @@ impl Both {
         })
     }
 
-    async fn stored<E: EmailText>(settings: &Settings, locale: &str) -> laravel::Result<Self> {
-        let own = stored::find(&settings.scope()?, E::NAME, locale).await?;
-        let application = if settings.tenant_texts {
-            stored::find(&Scope::application(), E::NAME, locale).await?
-        } else {
-            None
-        };
+    async fn fresh<E: EmailText>(settings: &Settings) -> laravel::Result<Self> {
         Ok(Self {
-            own: own.into_iter().collect(),
-            application: application.into_iter().collect(),
+            own: stored::fresh(&settings.scope()?, E::NAME).await?,
+            application: if settings.tenant_texts {
+                stored::fresh(&Scope::application(), E::NAME).await?
+            } else {
+                Vec::new()
+            },
         })
     }
 }
@@ -207,13 +231,13 @@ async fn cached<E: EmailText>(scope: Scope) -> laravel::Result<Vec<StoredText>> 
     Ok(texts)
 }
 
-fn row<E: EmailText>(locale: &str, language: &str, texts: &Both) -> laravel::Result<LanguageText> {
-    let of = |texts: &[StoredText]| texts.iter().find(|text| is_locale(&text.locale, locale)).cloned();
-    let default = match of(&texts.application).map(|text| text.wording()) {
-        Some(wording) if faults::<E>(&wording)?.is_empty() => wording,
-        _ => in_locale(locale, E::default_text).into_stored(),
-    };
-    let own = of(&texts.own);
+fn row<E: EmailText>(locale: &str, language: &Label, texts: &Both) -> laravel::Result<LanguageText> {
+    let all = texts.own.iter().cloned();
+    let (own, mut others): (Vec<_>, Vec<_>) = all.partition(|text| is_locale(&text.locale, locale));
+    others.extend(texts.application.iter().cloned());
+    let own = own.into_iter().next();
+    // What goes out without a text of this language, as a send finds it.
+    let default = in_locale(locale, || outgoing::<E>(&others, |_, _| {}))?;
     let faults = match &own {
         Some(text) => faults::<E>(&text.wording())?,
         None => Faults::default(),
@@ -222,7 +246,7 @@ fn row<E: EmailText>(locale: &str, language: &str, texts: &Both) -> laravel::Res
     let wording = own.as_ref().map_or_else(|| default.clone(), StoredText::wording);
     Ok(LanguageText {
         locale: locale.to_owned(),
-        language: language.to_owned(),
+        language: language.text(),
         subject: wording.subject,
         body: wording.body,
         state: match &own {
@@ -232,7 +256,6 @@ fn row<E: EmailText>(locale: &str, language: &str, texts: &Both) -> laravel::Res
         },
         updated_at: own.as_ref().and_then(|text| text.updated_at),
         details: Details {
-            revision: own.as_ref().map_or(0, |text| text.revision),
             notice: faults.notice(),
             default_subject: fill_merge_tags(&default.subject, |name: String| shown(&labels, &name)),
             default_body: rich_content::render(&default.body)
@@ -240,6 +263,7 @@ fn row<E: EmailText>(locale: &str, language: &str, texts: &Both) -> laravel::Res
                 .to_html_sync()?
                 .into_string(),
             preview: None,
+            own,
         },
     })
 }

@@ -33,6 +33,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	halogenschema "halogenhq.dev/halogen/schema"
 
 	emailtexts "github.com/halogenhq/halogen-email-texts/go"
 )
@@ -146,7 +147,8 @@ func everyone() auth.Ability[user] {
 }
 
 func plugin() *emailtexts.Plugin[user] {
-	return emailtexts.New[user]().Emails(orderShippedText, brokenText).Locale("en", "English").Locale("vi", "Tiếng Việt")
+	return emailtexts.New[user]().Emails(orderShippedText, brokenText).
+		Locale("en", "English").Locale("vi", "Tiếng Việt").Locale("fr", "Français")
 }
 
 func panel(plugin *emailtexts.Plugin[user]) *halogen.Panel[user] {
@@ -188,6 +190,19 @@ func (a *app) save(url, version, subject, body string) *webtest.Response {
 	a.t.Helper()
 
 	return a.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", version).PatchJSON(url, map[string]any{"subject": subject, "body": body})
+}
+
+// version returns the version of the text that its edit page shows.
+func (a *app) version() string {
+	a.t.Helper()
+
+	return a.ActingAs(&ada).Get(text + "/edit").AssertOK().Prop[string]("record.$version")
+}
+
+func (a *app) reset(editor *user) *webtest.Response {
+	a.t.Helper()
+
+	return halogentest.CallAction(a.ActingAs(editor).WithoutRedirects().Client, text, "reset-text", nil)
 }
 
 // sent returns email as it goes out in locale.
@@ -234,8 +249,8 @@ func TestTheStoreConforms(t *testing.T) {
 	data.Set(&data.Record().Subject, "Ours")
 	data.Set(&data.Record().Body, body("Ours"))
 	halogentest.AssertStoreConforms(t, a.Context(), emailtexts.TextsOf(bound, orderShippedText),
-		halogentest.NewStoreFixtures(&ada, func(t *emailtexts.LanguageText) *string { return &t.Locale }, "en", "vi").
-			Outside("fr").Update("en", data))
+		halogentest.NewStoreFixtures(&ada, func(t *emailtexts.LanguageText) *string { return &t.Locale }, "en", "vi", "fr").
+			Outside("de").Update("en", data))
 }
 
 func TestThePluginRefusesAnEmailThatLacksAPart(t *testing.T) {
@@ -271,7 +286,7 @@ func TestTheCodesTextGoesOutUntilTheTeamChangesIt(t *testing.T) {
 		}
 	}
 
-	a.save(text, "0", "Off it goes: {{ customer_name }}", body("On its way.")).AssertFound()
+	a.save(text, "*", "Off it goes: {{ customer_name }}", body("On its way.")).AssertFound()
 	email = a.sent(orderShipped{customer: "Ada & <Co>"}, "en")
 	if email.Subject != "Off it goes: Ada & <Co>" || !strings.Contains(email.HTML, "On its way.") {
 		t.Errorf("the email is %q: %s", email.Subject, email.HTML)
@@ -293,6 +308,30 @@ func TestALanguageWithoutATextReadsItsParentsThenTheFallbacksWhereTheCodeHasNone
 	}
 }
 
+func TestALanguageWithoutATextShowsTheOneThatGoesOut(t *testing.T) {
+	a := newApp(t, panel(plugin()))
+	a.leave("en", "The team's", body("The team's"))
+	a.assertSubject(orderShipped{}, "fr", "The team's")
+	a.assertSubject(orderShipped{}, "vi", "Đơn #7 đã đi")
+
+	a.ActingAs(&bao).Get("/admin/email-texts/order-shipped").AssertOK().
+		AssertProp("records.data.1.subject", "Đơn {{ order_number }} đã đi").
+		AssertProp("records.data.2.subject", "The team's").
+		AssertProp("records.data.2.state", "default")
+	a.ActingAs(&ada).Get("/admin/email-texts/order-shipped/fr/edit").AssertOK().
+		AssertProp("record.subject", "The team's").
+		AssertProp("record.preview.subject", "The team's").
+		AssertProp("record.default_subject", "The team's")
+}
+
+func TestTheLanguagesAreThePanelsContentLocales(t *testing.T) {
+	a := newApp(t, panel(emailtexts.New[user]().Emails(orderShippedText)).ContentLocale("en", "English").ContentLocale("fr", "French"))
+	a.ActingAs(&bao).Get("/admin/email-texts/order-shipped").AssertOK().
+		AssertProp("records.total", 2).
+		AssertProp("records.data.1.locale", "fr").
+		AssertProp("records.data.1.language", "French")
+}
+
 func TestATextWhoseTagIsGoneIsMarkedAndTheDefaultGoesOut(t *testing.T) {
 	a := newApp(t, panel(plugin()))
 	a.leave("en", "Hi {{ nickname }}", body("Hi"))
@@ -310,20 +349,31 @@ func TestATextWhoseTagIsGoneIsMarkedAndTheDefaultGoesOut(t *testing.T) {
 
 func TestASaveRefusesATagThatTheEmailHasntAndKeepsTheOnesItNeeds(t *testing.T) {
 	a := newApp(t, panel(plugin()))
-	a.save(text, "0", "Hi {{ nickname }}", body("Hi")).AssertInvalid("subject")
+	a.save(text, "*", "Hi {{ nickname }}", body("Hi")).AssertInvalid("subject")
 	// A subject is text, so it takes no tag of HTML.
-	a.save(text, "0", "{{ track_button }}", body("Hi")).AssertInvalid("subject")
-	a.save(text, "0", "Hi", "<p>Hi</p>").AssertInvalid("body")
+	a.save(text, "*", "{{ track_button }}", body("Hi")).AssertInvalid("subject")
+	a.save(text, "*", "Hi", "<p>Hi</p>").AssertInvalid("body")
 	a.AssertDatabaseCount("halogen_email_texts", 0)
 }
 
 func TestASaveOverAnOlderVersionWritesNothing(t *testing.T) {
 	a := newApp(t, panel(plugin()))
-	a.save(text, "0", "First", body("First")).AssertFound()
-	a.save(text, "0", "Late", body("Late"))
+	opened := a.version()
+	a.save(text, opened, "First", body("First")).AssertFound()
+	a.save(text, opened, "Late", body("Late"))
 	a.assertSubject(orderShipped{}, "en", "First")
-	a.save(text, "1", "Second", body("Second")).AssertFound()
+	a.save(text, a.version(), "Second", body("Second")).AssertFound()
 	a.assertSubject(orderShipped{}, "en", "Second")
+}
+
+func TestASaveFromBeforeAResetWritesNothingOverTheTextAfterIt(t *testing.T) {
+	a := newApp(t, panel(plugin()))
+	a.save(text, "*", "Before", body("Before")).AssertFound()
+	opened := a.version()
+	a.reset(&ada).AssertFound()
+	a.save(text, "*", "After", body("After")).AssertFound()
+	a.save(text, opened, "Late", body("Late"))
+	a.assertSubject(orderShipped{}, "en", "After")
 }
 
 func TestThePreviewDrawsTheSampleAroundTheDraft(t *testing.T) {
@@ -346,7 +396,7 @@ func TestThePreviewDrawsTheSampleAroundTheDraft(t *testing.T) {
 
 func TestATestSendsTheSavedTextOverTheSamplesValues(t *testing.T) {
 	a := newApp(t, panel(plugin()))
-	a.save(text, "0", "Hi {{ customer_name }}", body("Hi")).AssertFound()
+	a.save(text, "*", "Hi {{ customer_name }}", body("Hi")).AssertFound()
 	outbox := mailtest.New(a)
 	halogentest.CallAction(a.ActingAs(&bao).WithoutRedirects().Client, text, "send-test", map[string]any{"address": "bao@example.com"}).AssertForbidden()
 	halogentest.CallAction(a.ActingAs(&ada).WithoutRedirects().Client, text, "send-test", map[string]any{"address": "ada@example.com"}).AssertFound()
@@ -356,12 +406,20 @@ func TestATestSendsTheSavedTextOverTheSamplesValues(t *testing.T) {
 	})
 }
 
+func TestATestThatFailsPointsToTheLog(t *testing.T) {
+	a := newApp(t, panel(plugin()))
+	page, editor := "/admin/email-texts/broken/en", a.ActingAs(&ada)
+	halogentest.CallAction(editor.WithoutRedirects().Client, page, "send-test", map[string]any{"address": "ada@example.com"}).AssertFound()
+	halogentest.AssertNotification(t, editor.Get(page).AssertOK(),
+		halogen.NewNotification("The test can't be sent.").Body("The application's log says why.").Status(halogenschema.StatusDanger))
+}
+
 func TestAResetTakesTheTextAway(t *testing.T) {
 	a := newApp(t, panel(plugin()))
-	a.save(text, "0", "Ours", body("Ours")).AssertFound()
-	halogentest.CallAction(a.ActingAs(&bao).WithoutRedirects().Client, text, "reset-text", nil).AssertForbidden()
+	a.save(text, "*", "Ours", body("Ours")).AssertFound()
+	a.reset(&bao).AssertForbidden()
 	a.assertSubject(orderShipped{}, "en", "Ours")
-	halogentest.CallAction(a.ActingAs(&ada).WithoutRedirects().Client, text, "reset-text", nil).AssertFound()
+	a.reset(&ada).AssertFound()
 	a.assertSubject(orderShipped{}, "en", "Order #7 is on its way")
 }
 
@@ -369,7 +427,7 @@ func TestThoseWhoOnlyReadChangeNothingAndOthersSeeNothing(t *testing.T) {
 	a := newApp(t, panel(plugin()))
 	a.ActingAs(&chi).Get(text).AssertForbidden()
 	a.ActingAs(&bao).Get(text + "/edit").AssertForbidden()
-	a.ActingAs(&ada).Get("/admin/email-texts/order-shipped/fr").AssertNotFound()
+	a.ActingAs(&ada).Get("/admin/email-texts/order-shipped/de").AssertNotFound()
 }
 
 func TestEachTenantHasTextsOfItsOwnOverTheApplications(t *testing.T) {
@@ -380,7 +438,7 @@ func TestEachTenantHasTextsOfItsOwnOverTheApplications(t *testing.T) {
 	a.leave("en", "Everyone's", body("Everyone's"))
 	url := "/admin/forge/email-texts/order-shipped/en"
 	a.ActingAs(&ada).Get(url).AssertOK().AssertProp("record.subject", "Everyone's").AssertProp("record.state", "default")
-	a.save(url, "0", "The Forge's", body("The Forge's")).AssertFound()
+	a.save(url, "*", "The Forge's", body("The Forge's")).AssertFound()
 
 	a.assertSubject(orderShipped{team: 1}, "en", "The Forge's")
 	a.assertSubject(orderShipped{team: 2}, "en", "Everyone's")

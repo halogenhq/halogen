@@ -11,7 +11,8 @@ type State string
 
 // The states of a text.
 const (
-	// StateDefault is the code's text, or the application's under a tenant.
+	// StateDefault is a language without a text of its own, where the next one
+	// goes out, in the end the code's.
 	StateDefault State = "default"
 	// StateChanged is the team's.
 	StateChanged State = "changed"

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::settings::settings;
 use crate::state::State;
+use crate::text::within;
 use crate::texts::LanguageText;
 use crate::{EmailText, EmailTextsPolicy, EmailTextsUser, Text, stored};
 
@@ -19,7 +20,7 @@ pub struct TestInput {
     pub address: String,
 }
 
-/// Sends the saved text of a language over the sample's values, with a mark before its subject.
+/// Sends what goes out in a language, over the sample's values and with a mark before its subject.
 #[derive(Action)]
 pub struct SendTest<U, E>(PhantomData<fn() -> (U, E)>);
 
@@ -35,7 +36,7 @@ impl<U: EmailTextsUser, E: EmailText> Action for SendTest<U, E> {
             .icon(Icon::Send)
             .schema((TextInput::new(TestInput::address)
                 .label("Send to")
-                .helper_text("It sends the saved text, with made-up values.")
+                .helper_text("It sends the text that goes out, with made-up values. Unsaved changes aren't in it.")
                 .email()
                 .required(),))
             .fill_with(|_, user: &U| TestInput {
@@ -51,20 +52,25 @@ impl<U: EmailTextsUser, E: EmailText> Action for SendTest<U, E> {
 
     async fn handle(text: &mut LanguageText, _user: &U, input: TestInput) -> laravel::Result<ActionResult> {
         let words = Text::<E>::of(&settings::<U>().await?.scopes()?).await?.for_test();
-        let sample = E::sample(words).await?;
-        let sent = mail::to(input.address.as_str())
-            .locale(text.locale.as_str())
-            .send(sample)
-            .await;
+        let sent = match within(&text.locale, E::sample(words)).await {
+            Ok(sample) => {
+                mail::to(input.address.as_str())
+                    .locale(text.locale.as_str())
+                    .send(sample)
+                    .await
+            }
+            Err(error) => Err(error),
+        };
         Ok(match sent {
             Ok(_) => ActionResult::success(lang::get!(
                 "The test is on its way to :address.",
                 address = input.address
             )),
             Err(error) => {
-                let refusal = Notification::new("The test can't be sent.").body(error.to_string());
                 laravel::report(error);
-                ActionResult::danger(refusal)
+                ActionResult::danger(
+                    Notification::new("The test can't be sent.").body("The application's log says why."),
+                )
             }
         })
     }
@@ -94,7 +100,9 @@ impl<U: EmailTextsUser, E: EmailText> Action for ResetText<U, E> {
     }
 
     async fn handle(text: &mut LanguageText, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
-        stored::reset(&settings::<U>().await?.scope()?, E::NAME, &text.locale).await?;
+        if let Some(own) = &text.details.own {
+            stored::reset(&settings::<U>().await?.scope()?, own).await?;
+        }
         Ok(ActionResult::success("The default text goes out again."))
     }
 }

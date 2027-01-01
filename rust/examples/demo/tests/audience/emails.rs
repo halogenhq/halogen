@@ -28,7 +28,7 @@ async fn pending(title: &Publication, email: &str, locale: &str) -> laravel::Res
 
 async fn save(app: &Application, editor: &User, locale: &str, subject: &str, body: &str) -> TestResponse {
     app.patch(format!("/admin/forge/confirm-subscription/{locale}"))
-        .header("if-match", "0")
+        .header("if-match", "*")
         .json(json!({ "subject": subject, "body": body }))
         .acting_as_past_challenge(editor)
         .await

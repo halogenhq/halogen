@@ -39,7 +39,7 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
     protected string $model = LanguageText::class;
 
     /** @param class-string<Mailable&HasEmailText> $email */
-    public function __construct(private readonly string $email, private readonly EmailTexts $plugin, private readonly StoredTexts $texts) {}
+    public function __construct(private readonly string $email, private readonly EmailTexts $plugin, private readonly StoredTexts $texts, private readonly Composer $composer) {}
 
     /** In the order that the plugin names the languages in, unless the user sorts them. */
     public function records(SourceQuery $query): SourcePage
@@ -50,8 +50,7 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
         $applications = $scope === StoredTexts::APPLICATION ? [] : $this->texts->of(StoredTexts::APPLICATION, $email->name);
         $rows = [];
         foreach ($this->plugin->locales() as $locale => $language) {
-            $isOfLocale = fn (StoredText $text): bool => $text->isIn($locale);
-            $rows[] = $this->text($email, $locale, $language, array_find($own, $isOfLocale), array_find($applications, $isOfLocale));
+            $rows[] = $this->text($email, $locale, $language, $own, $applications);
         }
         $direction = $query->sort['locale'] ?? null;
         if ($direction !== null) {
@@ -80,8 +79,8 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
             $email,
             $locale,
             $this->plugin->locales()[$locale],
-            $this->texts->find($scope, $email->name, $locale),
-            $scope === StoredTexts::APPLICATION ? null : $this->texts->find(StoredTexts::APPLICATION, $email->name, $locale),
+            $this->texts->fresh($scope, $email->name),
+            $scope === StoredTexts::APPLICATION ? [] : $this->texts->fresh(StoredTexts::APPLICATION, $email->name),
         );
     }
 
@@ -92,7 +91,7 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
 
     public function version(Model $text): string
     {
-        return (string) $text->revision;
+        return $text->own?->version() ?? '0';
     }
 
     public function update(string $key, Model $text, ?string $version): LanguageText
@@ -104,11 +103,11 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
         $email = EmailText::of($this->email);
         $wording = new Wording($text->subject, $text->body);
         // The form's rules refuse an unknown tag of the subject, and the editor drops one of the body.
-        $refusal = Faults::of($email, $wording)->refusal();
-        if ($refusal !== null) {
-            throw ValidationException::withMessages(['body' => $refusal]);
+        $refusals = Faults::of($email, $wording)->refusals();
+        if ($refusals !== []) {
+            throw ValidationException::withMessages($refusals);
         }
-        $isSaved = $this->texts->save($this->plugin->scope(), $email->name, $current->locale, $wording, $current->revision);
+        $isSaved = $this->texts->save($this->plugin->scope(), $email->name, $current->locale, $wording, $current->own);
         $kept = $this->find($key) ?? abort(404);
 
         return $isSaved ? $kept : throw new StaleSave($kept);
@@ -125,17 +124,22 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
         ));
     }
 
-    private function text(EmailText $email, string $locale, string $language, ?StoredText $own, ?StoredText $application): LanguageText
+    /**
+     * @param  list<StoredText>  $texts  The ones that the panel writes.
+     * @param  list<StoredText>  $applications
+     */
+    private function text(EmailText $email, string $locale, string $language, array $texts, array $applications): LanguageText
     {
-        $default = $application !== null && Faults::of($email, $application->wording)->isEmpty()
-            ? $application->wording
-            : $this->withLocale($locale, fn (): Wording => $email->default());
+        $own = array_find($texts, fn (StoredText $text): bool => $text->isIn($locale));
+        $others = array_values(array_filter($texts, fn (StoredText $text): bool => ! $text->isIn($locale)));
+        // What goes out without a text of this language, as a send finds it.
+        $default = $this->withLocale($locale, fn (): Wording => $this->composer->outgoing($email, [...$others, ...$applications]));
         $faults = $own === null ? null : Faults::of($email, $own->wording);
         $shown = fn (string $tag): string => '{{ '.($email->tags[$tag] ?? $tag).' }}';
 
-        return new LanguageText([
+        $text = new LanguageText([
             'locale' => $locale,
-            'language' => $language,
+            'language' => __($language),
             'subject' => $own->wording->subject ?? $default->subject,
             'body' => $own->wording->body ?? $default->body,
             'state' => match (true) {
@@ -145,10 +149,12 @@ final class LanguageTexts extends RecordStore implements ChecksExistence, FindsR
             },
             'updated_at' => $own?->updatedAt,
             'email' => $this->email,
-            'revision' => $own->revision ?? 0,
             'notice' => $faults?->notice(),
             'default_subject' => MergeTags::fill($default->subject, $shown),
             'default_body' => RichContentRenderer::make()->mergeTagsUsing($shown)->toHtml($default->body)->toHtml(),
         ]);
+        $text->own = $own;
+
+        return $text;
     }
 }

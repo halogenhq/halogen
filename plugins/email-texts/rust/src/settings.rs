@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use halogen::PanelUser;
+use halogen::i18n::Label;
 
 use crate::stored::{Scope, is_locale};
 
@@ -10,13 +11,13 @@ use crate::stored::{Scope, is_locale};
 #[derive(Debug)]
 pub(crate) struct Settings {
     /// Each language's tag and name, in the list's order.
-    pub(crate) locales: Vec<(String, String)>,
+    pub(crate) locales: Vec<(String, Label)>,
     pub(crate) tenant_texts: bool,
 }
 
 impl Settings {
     /// The language's tag as the plugin names it, and its name.
-    pub(crate) fn locale(&self, tag: &str) -> Option<&(String, String)> {
+    pub(crate) fn locale(&self, tag: &str) -> Option<&(String, Label)> {
         self.locales.iter().find(|(declared, _)| is_locale(declared, tag))
     }
 

@@ -62,7 +62,10 @@ type Plugin[U User] struct {
 }
 
 // language is one that the emails go out in, by its tag and its own name.
-type language struct{ tag, name string }
+type language struct {
+	tag  string
+	name i18n.Label
+}
 
 // New returns the plugin, which has no page until Emails names an email.
 func New[U User]() *Plugin[U] {
@@ -83,9 +86,10 @@ func (p *Plugin[U]) Emails(emails ...Declared) *Plugin[U] {
 
 // Locale adds a language that the emails go out in, by its tag and its own
 // name, as in Locale("vi", "Tiếng Việt"). Without any, the texts are in the
-// languages that the panel speaks, each by its tag.
-func (p *Plugin[U]) Locale(tag, name string) *Plugin[U] {
-	p.locales = append(p.locales, language{tag, name})
+// panel's ContentLocales, or in the languages that the panel speaks, each by its
+// tag.
+func (p *Plugin[U]) Locale[T i18n.Words](tag string, name T) *Plugin[U] {
+	p.locales = append(p.locales, language{tag, i18n.LabelOf(name)})
 
 	return p
 }
@@ -169,8 +173,13 @@ func (p *Plugin[U]) Boot(_ *laravel.Registrar, panel halogen.PanelInfo) error {
 		return fmt.Errorf("its TenantTexts needs the %s panel to have tenants: add Tenant to the panel, or leave TenantTexts out", panel.ID)
 	}
 	if len(p.locales) == 0 {
+		for _, locale := range panel.ContentLocales {
+			p.locales = append(p.locales, language{locale.Code, locale.Label})
+		}
+	}
+	if len(p.locales) == 0 {
 		for _, tag := range panel.Locales {
-			p.locales = append(p.locales, language{tag, tag})
+			p.locales = append(p.locales, language{tag, i18n.LabelOf(tag)})
 		}
 	}
 

@@ -259,9 +259,14 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .collect();
     assert!(
         mapped.iter().all(|url| {
-            ["barcodes-panel", "email-texts-panel", "maps-panel", "media-library-panel"]
-                .iter()
-                .any(|module| url.starts_with(&format!("http://localhost/vendor/{module}/")))
+            [
+                "barcodes-panel",
+                "email-texts-panel",
+                "maps-panel",
+                "media-library-panel",
+            ]
+            .iter()
+            .any(|module| url.starts_with(&format!("http://localhost/vendor/{module}/")))
         }),
         "{mapped:?}"
     );

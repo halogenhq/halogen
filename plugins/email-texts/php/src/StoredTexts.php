@@ -41,21 +41,23 @@ final class StoredTexts
         return array_values(array_filter(array_map(self::text(...), $rows), fn (StoredText $text): bool => $text->email === $email));
     }
 
-    /** The text as the table has it, whatever the cache keeps. */
-    public function find(string $scope, string $email, string $locale): ?StoredText
+    /**
+     * As the table has them, whatever the cache keeps.
+     *
+     * @return list<StoredText>
+     */
+    public function fresh(string $scope, string $email): array
     {
-        $row = self::rows($this->row($scope, $email, $locale))[0] ?? null;
-
-        return $row === null ? null : self::text($row);
+        return array_map(self::text(...), self::rows($this->scope($scope)->where('email', $email)));
     }
 
-    /** Writes over the text of the revision, which is 0 where there is none yet. False where another save came first. */
-    public function save(string $scope, string $email, string $locale, Wording $wording, int $revision): bool
+    /** Writes over `$before`, or the language's first text. False where another save came first. */
+    public function save(string $scope, string $email, string $locale, Wording $wording, ?StoredText $before): bool
     {
-        $values = ['subject' => $wording->subject, 'body' => $wording->body, 'revision' => $revision + 1, 'updated_at' => now()];
-        $written = $revision === 0
+        $values = ['subject' => $wording->subject, 'body' => $wording->body, 'revision' => ($before->revision ?? 0) + 1, 'updated_at' => now()];
+        $written = $before === null
             ? DB::table('halogen_email_texts')->insertOrIgnore([...$values, 'tenant' => $scope, 'email' => $email, 'locale' => $locale, 'created_at' => now()])
-            : $this->row($scope, $email, $locale)->where('revision', $revision)->update($values);
+            : $this->scope($scope)->where('id', $before->id)->where('revision', $before->revision)->update($values);
         if ($written === 0) {
             return false;
         }
@@ -64,9 +66,9 @@ final class StoredTexts
         return true;
     }
 
-    public function reset(string $scope, string $email, string $locale): void
+    public function reset(string $scope, StoredText $text): void
     {
-        $this->row($scope, $email, $locale)->delete();
+        $this->scope($scope)->where('id', $text->id)->delete();
         $this->refresh($scope);
     }
 
@@ -81,15 +83,10 @@ final class StoredTexts
         return DB::table('halogen_email_texts')->where('tenant', $scope);
     }
 
-    private function row(string $scope, string $email, string $locale): Builder
-    {
-        return $this->scope($scope)->where('email', $email)->where('locale', $locale);
-    }
-
     /** @return list<array<string, mixed>> */
     private static function rows(Builder $query): array
     {
-        return array_values($query->orderBy('id')->get(['email', 'locale', 'subject', 'body', 'revision', 'updated_at'])
+        return array_values($query->orderBy('id')->get(['id', 'email', 'locale', 'subject', 'body', 'revision', 'updated_at'])
             ->map(fn (stdClass $row): array => (array) $row)->all());
     }
 
@@ -98,7 +95,7 @@ final class StoredTexts
     {
         $text = fn (string $column): string => is_scalar($row[$column]) ? (string) $row[$column] : '';
 
-        return new StoredText($text('email'), $text('locale'), new Wording($text('subject'), $text('body')), (int) $text('revision'), $row['updated_at'] === null ? null : $text('updated_at'));
+        return new StoredText((int) $text('id'), $text('email'), $text('locale'), new Wording($text('subject'), $text('body')), (int) $text('revision'), $row['updated_at'] === null ? null : $text('updated_at'));
     }
 
     private static function cache(): Repository

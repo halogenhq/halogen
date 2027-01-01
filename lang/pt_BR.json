@@ -905,7 +905,7 @@
     "It failed :failed. The log has the error.": "Falhou :failed. O erro está no log.",
     "It is the newest archive of its destination.": "É o arquivo de backup mais recente do destino.",
     "It reads :list.": "O assistente lê :list.",
-    "It sends the saved text, with made-up values.": "Envia o texto salvo, com valores de exemplo.",
+    "It sends the text that goes out, with made-up values. Unsaved changes aren't in it.": "Envia o texto em uso, com valores de exemplo. Não inclui alterações não salvas.",
     "It's deleted for everyone it's shared with": "Será excluída para todas as pessoas com quem foi compartilhada",
     "It's deleted for the team too. The conversation stays.": "Será excluída para a equipe também. A conversa continua salva.",
     "Italic": "Itálico",
@@ -1688,6 +1688,7 @@
         "other": "A resposta parou após :count etapas. Pergunte novamente para continuar."
     },
     "The answer was cut off. Ask again.": "A resposta foi interrompida. Pergunte novamente.",
+    "The application's log says why.": "O log da aplicação informa o motivo.",
     "The application's store can't list who has a flag. You can still turn it on or off.": "O armazenamento da aplicação não consegue listar quem tem uma flag. Você ainda pode ativá-la ou desativá-la.",
     "The archives take more room than the monitor allows.": "Os arquivos de backup ocupam mais espaço do que o monitor permite.",
     "The arrow keys move the map, plus and minus zoom it, and Enter places the pin in the middle.": "As setas movem o mapa, as teclas de mais e menos mudam o zoom, e Enter coloca o marcador no centro.",

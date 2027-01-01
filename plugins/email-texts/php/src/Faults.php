@@ -14,11 +14,18 @@ use Halogen\RichContent\RichContentRenderer;
  */
 final readonly class Faults
 {
+    /** @var list<string> */
+    private array $unknown;
+
     /**
-     * @param  list<string>  $unknown
+     * @param  list<string>  $unknownInSubject
+     * @param  list<string>  $unknownInBody
      * @param  list<string>  $missing
      */
-    private function __construct(public array $unknown, public array $missing) {}
+    private function __construct(private array $unknownInSubject, private array $unknownInBody, private array $missing)
+    {
+        $this->unknown = array_values(array_unique([...$unknownInSubject, ...$unknownInBody]));
+    }
 
     public static function of(EmailText $email, Wording $wording): self
     {
@@ -36,7 +43,8 @@ final readonly class Faults
         })->toHtml($wording->body);
 
         return new self(
-            array_values(array_unique([...array_diff($subject, array_keys($email->subjectTags())), ...array_diff($body, array_keys($email->tags))])),
+            array_values(array_unique(array_diff($subject, array_keys($email->subjectTags())))),
+            array_values(array_unique(array_diff($body, array_keys($email->tags)))),
             array_values(array_diff($email->required, $subject, $body)),
         );
     }
@@ -65,14 +73,25 @@ final readonly class Faults
         };
     }
 
-    /** For whoever saves the text. */
-    public function refusal(): ?string
+    /**
+     * For whoever saves the text.
+     *
+     * @return array<string, list<string>> The messages of each input that has some.
+     */
+    public function refusals(): array
     {
-        return match (true) {
-            $this->missing !== [] => __('Keep :tags in the text, since the email needs it.', ['tags' => self::listed($this->missing)]),
-            $this->unknown !== [] => __('The email has no :tags.', ['tags' => self::listed($this->unknown)]),
-            default => null,
-        };
+        $refusals = [];
+        if ($this->unknownInSubject !== []) {
+            $refusals['subject'][] = __('The email has no :tags.', ['tags' => self::listed($this->unknownInSubject)]);
+        }
+        if ($this->unknownInBody !== []) {
+            $refusals['body'][] = __('The email has no :tags.', ['tags' => self::listed($this->unknownInBody)]);
+        }
+        if ($this->missing !== []) {
+            $refusals['body'][] = __('Keep :tags in the text, since the email needs it.', ['tags' => self::listed($this->missing)]);
+        }
+
+        return $refusals;
     }
 
     /** @param list<string> $tags */

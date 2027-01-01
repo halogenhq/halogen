@@ -27,6 +27,7 @@ const (
 // stored is a text that the team wrote, as its row holds it and as the cache
 // keeps it.
 type stored struct {
+	ID        int64      `json:"id"`
 	Email     string     `json:"email"`
 	Locale    string     `json:"locale"`
 	Subject   string     `json:"subject"`
@@ -36,6 +37,10 @@ type stored struct {
 }
 
 func (s stored) wording() wording { return wording{subject: s.Subject, body: s.Body} }
+
+// version names the row too, since the text after a reset starts at the first
+// revision again.
+func (s stored) version() string { return fmt.Sprintf("%d-%d", s.ID, s.Revision) }
 
 // tenantScope is the scope of the tenant of the panel's request.
 func tenantScope(ctx context.Context) (string, error) {
@@ -57,12 +62,8 @@ func cacheKey(scope string) string { return "halogen-email-texts:" + scope }
 
 func ofScope(scope string) *db.Query { return db.Table(textsTable).WhereEq("tenant", scope) }
 
-func ofText(scope, email, locale string) *db.Query {
-	return ofScope(scope).WhereEq("email", email).WhereEq("locale", locale)
-}
-
 func read(ctx context.Context, rows *db.Query) ([]stored, error) {
-	return rows.Select("email", "locale", "subject", "body", "revision", "updated_at").OrderBy("id").Get[stored](ctx)
+	return rows.Select("id", "email", "locale", "subject", "body", "revision", "updated_at").OrderBy("id").Get[stored](ctx)
 }
 
 // textsOf returns the scope's texts of email. The cache keeps those of every
@@ -87,25 +88,26 @@ func textsOf(ctx context.Context, scope, email string) ([]stored, error) {
 	return slices.DeleteFunc(texts, func(text stored) bool { return text.Email != email }), nil
 }
 
-// find returns the text as the table has it, whatever the cache keeps, or none.
-func find(ctx context.Context, scope, email, locale string) ([]stored, error) {
-	return read(ctx, ofText(scope, email, locale))
+// fresh returns the scope's texts of email as the table has them, whatever the
+// cache keeps.
+func fresh(ctx context.Context, scope, email string) ([]stored, error) {
+	return read(ctx, ofScope(scope).WhereEq("email", email))
 }
 
-// save writes the text over the one whose revision is revision, or 0 for none
-// yet, and says whether it did.
-func save(ctx context.Context, scope, email, locale string, text wording, revision int64) (bool, error) {
+// save writes the text over before, or the language's first where before is nil,
+// and says whether it did.
+func save(ctx context.Context, scope, email, locale string, text wording, before *stored) (bool, error) {
 	now := date.Now(ctx)
 	var written int64
 	var err error
-	if revision == 0 {
+	if before == nil {
 		written, err = db.Table(textsTable).InsertOrIgnore(ctx, db.Values{
 			"email": email, "tenant": scope, "locale": locale, "subject": text.subject, "body": text.body,
 			"revision": 1, "created_at": now, "updated_at": now,
 		})
 	} else {
-		written, err = ofText(scope, email, locale).WhereEq("revision", revision).
-			Update(ctx, db.Values{"subject": text.subject, "body": text.body, "revision": revision + 1, "updated_at": now})
+		written, err = ofScope(scope).WhereEq("id", before.ID).WhereEq("revision", before.Revision).
+			Update(ctx, db.Values{"subject": text.subject, "body": text.body, "revision": before.Revision + 1, "updated_at": now})
 	}
 	if err != nil || written == 0 {
 		return false, err
@@ -115,8 +117,8 @@ func save(ctx context.Context, scope, email, locale string, text wording, revisi
 }
 
 // reset takes the team's text away, so that the default goes out.
-func reset(ctx context.Context, scope, email, locale string) error {
-	if _, err := ofText(scope, email, locale).Delete(ctx); err != nil {
+func reset(ctx context.Context, scope string, text *stored) error {
+	if _, err := ofScope(scope).WhereEq("id", text.ID).Delete(ctx); err != nil {
 		return err
 	}
 

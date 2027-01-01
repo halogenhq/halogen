@@ -11,7 +11,7 @@ use Halogen\Schema\Color;
 /** Which text of a language goes out. */
 enum TextState: string implements HasColor, HasLabel
 {
-    /** The code's, or the application's under a tenant. */
+    /** The language has no text of its own, so the next one goes out, in the end the code's. */
     case Default = 'default';
     /** The team's. */
     case Changed = 'changed';

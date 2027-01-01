@@ -110,10 +110,7 @@ final class Composer
         return strtr($filled, [...$alone, ...$blocks]);
     }
 
-    /**
-     * The words in the current language: the team's in it or in the language without its region, then the code's where the
-     * code has the language, then the team's in the fallback language, then the code's.
-     */
+    /** The words that go out in the current language, after a report of each text that is passed over. */
     private function wording(HasEmailText $email): Wording
     {
         $text = EmailText::of($email::class);
@@ -121,9 +118,29 @@ final class Composer
         foreach ($this->purpose === Purpose::Test ? $this->scopes : $this->scopesOf($email) as $scope) {
             $changed = [...$changed, ...$this->texts->of($scope, $text->name)];
         }
+
+        return $this->outgoing($text, $changed, function (StoredText $refused, Faults $faults) use ($text): void {
+            $problem = "The text of the email [{$text->name}] in [{$refused->locale}] isn't sent: {$faults->reason()}.";
+            // The subject and the body each ask.
+            if (! isset($this->reported[$problem])) {
+                $this->reported[$problem] = true;
+                report(new LogicException($problem));
+            }
+        });
+    }
+
+    /**
+     * The words that go out in the current language: the team's in it or in the language without its region, then the
+     * code's where the code has the language, then the team's in the fallback language, then the code's.
+     *
+     * @param  list<StoredText>  $changed  The team's texts of the email, the nearest scope's first.
+     * @param  (Closure(StoredText, Faults): void)|null  $refused  Hears of each text that is passed over.
+     */
+    public function outgoing(EmailText $text, array $changed, ?Closure $refused = null): Wording
+    {
         $locale = app()->getLocale();
         foreach (self::chain($locale) as $tag) {
-            $wording = $this->changedIn($text, $changed, $tag);
+            $wording = self::changedIn($text, $changed, $tag, $refused);
             if ($wording !== null) {
                 return $wording;
             }
@@ -134,11 +151,14 @@ final class Composer
             return $default;
         }
 
-        return $this->changedIn($text, $changed, $fallback) ?? $default;
+        return self::changedIn($text, $changed, $fallback, $refused) ?? $default;
     }
 
-    /** @param list<StoredText> $changed The nearest scope's first. */
-    private function changedIn(EmailText $email, array $changed, string $locale): ?Wording
+    /**
+     * @param  list<StoredText>  $changed
+     * @param  (Closure(StoredText, Faults): void)|null  $refused
+     */
+    private static function changedIn(EmailText $email, array $changed, string $locale, ?Closure $refused): ?Wording
     {
         foreach ($changed as $text) {
             if (! $text->isIn($locale)) {
@@ -148,11 +168,8 @@ final class Composer
             if ($faults->isEmpty()) {
                 return $text->wording;
             }
-            $problem = "The text of the email [{$email->name}] in [{$text->locale}] isn't sent: {$faults->reason()}.";
-            // The subject and the body each ask.
-            if (! isset($this->reported[$problem])) {
-                $this->reported[$problem] = true;
-                report(new LogicException($problem));
+            if ($refused !== null) {
+                $refused($text, $faults);
             }
         }
 

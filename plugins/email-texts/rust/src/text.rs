@@ -1,5 +1,7 @@
 use std::fmt::Display;
+use std::future::poll_fn;
 use std::marker::PhantomData;
+use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use halogen::rich_content::{self, MergeTagValue, fill_merge_tags};
@@ -9,7 +11,7 @@ use laravel::view::{data, view};
 
 use crate::EmailText;
 use crate::email::Wording;
-use crate::faults::faults;
+use crate::faults::{Faults, faults};
 use crate::stored::{self, Scope, StoredText, is_locale};
 
 /// Where the preview's element writes the draft into the email.
@@ -119,7 +121,7 @@ impl<E: EmailText> Text<E> {
         let (subject, body) = match self.mode {
             Mode::Preview => (SUBJECT_SLOT.to_owned(), BODY_SLOT.to_owned()),
             Mode::Send | Mode::Test => {
-                let wording = self.wording()?;
+                let wording = outgoing::<E>(&self.changed, report_refused::<E>)?;
                 (subject_of(email, &wording.subject)?, body_of(email, &wording.body)?)
             }
         };
@@ -131,43 +133,55 @@ impl<E: EmailText> Text<E> {
             .subject(subject.as_str())
             .view(view(E::VIEW, data! { subject, body })))
     }
+}
 
-    /// The words in the current language: the team's in it or in the language without its region, then the code's where
-    /// the code has the language, then the team's in the fallback language, then the code's.
-    fn wording(&self) -> laravel::Result<Wording> {
-        let locale = lang::locale();
-        for tag in chain(&locale) {
-            if let Some(wording) = self.changed_in(&tag)? {
-                return Ok(wording);
-            }
-        }
-        let default = E::default_text();
-        let fallback = laravel::config().app.fallback_locale.clone();
-        if !is_locale(&locale, &fallback)
-            && let Some(wording) = self.changed_in(&fallback)?
-            && in_locale(&fallback, E::default_text) == default
-        {
+/// The words that go out in the current language, out of the team's texts `changed`, the nearest scope's first: the
+/// team's in the language or in the one without its region, then the code's where the code has the language, then the
+/// team's in the fallback language, then the code's. `refused` hears of each text that is passed over.
+pub(crate) fn outgoing<E: EmailText>(
+    changed: &[StoredText],
+    refused: fn(&StoredText, &Faults),
+) -> laravel::Result<Wording> {
+    let locale = lang::locale();
+    for tag in chain(&locale) {
+        if let Some(wording) = changed_in::<E>(changed, &tag, refused)? {
             return Ok(wording);
         }
-        Ok(default.into_stored())
     }
+    let default = E::default_text();
+    let fallback = laravel::config().app.fallback_locale.clone();
+    if !is_locale(&locale, &fallback)
+        && in_locale(&fallback, E::default_text) == default
+        && let Some(wording) = changed_in::<E>(changed, &fallback, refused)?
+    {
+        return Ok(wording);
+    }
+    Ok(default.into_stored())
+}
 
-    fn changed_in(&self, locale: &str) -> laravel::Result<Option<Wording>> {
-        for text in self.changed.iter().filter(|text| is_locale(&text.locale, locale)) {
-            let wording = text.wording();
-            let faults = faults::<E>(&wording)?;
-            if faults.is_empty() {
-                return Ok(Some(wording));
-            }
-            laravel::report(laravel::Error::msg(format!(
-                "the text of the email `{}` in `{}` isn't sent: {}",
-                E::NAME,
-                text.locale,
-                faults.reason()
-            )));
+fn changed_in<E: EmailText>(
+    changed: &[StoredText],
+    locale: &str,
+    refused: fn(&StoredText, &Faults),
+) -> laravel::Result<Option<Wording>> {
+    for text in changed.iter().filter(|text| is_locale(&text.locale, locale)) {
+        let wording = text.wording();
+        let faults = faults::<E>(&wording)?;
+        if faults.is_empty() {
+            return Ok(Some(wording));
         }
-        Ok(None)
+        refused(text, &faults);
     }
+    Ok(None)
+}
+
+fn report_refused<E: EmailText>(text: &StoredText, faults: &Faults) {
+    laravel::report(laravel::Error::msg(format!(
+        "the text of the email `{}` in `{}` isn't sent: {}",
+        E::NAME,
+        text.locale,
+        faults.reason()
+    )));
 }
 
 /// `locale`, and the language without its region, but for Chinese, whose regions write two scripts.
@@ -188,6 +202,12 @@ pub(crate) fn in_locale<T>(locale: &str, read: impl FnOnce() -> T) -> T {
     let read = read();
     lang::set_locale(before);
     read
+}
+
+/// What `work` gives in `locale`. Each poll puts the request's language back, which the rest of the request reads.
+pub(crate) async fn within<T>(locale: &str, work: impl Future<Output = T>) -> T {
+    let mut work = pin!(work);
+    poll_fn(|context| in_locale(locale, || work.as_mut().poll(context))).await
 }
 
 fn subject_of<E: EmailText>(email: &E, subject: &str) -> laravel::Result<String> {

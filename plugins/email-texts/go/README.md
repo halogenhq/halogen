@@ -88,12 +88,12 @@ func (m OrderShipped) Build(ctx context.Context) mail.Message {
 | `Tags(options...)` | The tags that a text may use, with their labels |
 | `RequiredTags(names...)` | The tags that a text must keep |
 | `HTMLTags(names...)` | The tags whose value is HTML, such as a button. Only the body takes them |
-| `View(name)` | The view around the body, which shows it with `{{.Body}}`. Laravel's mail layout, unless you name one of yours |
+| `View(name)` | The view around the body, which shows it with `{{.Body}}`. Laravel's mail layout, unless you name one of yours. An error of `ValueFunc` fails the email only in a view that shows `{{.Body}}` |
 | `DefaultFunc(text)` | The text that goes out until the team writes one |
 | `ValueFunc(value)` | What a tag says in this email. The body escapes `emailtexts.Text`, and takes `emailtexts.HTML` as it is |
 | `SampleFunc(sample)` | An email with made-up values, for the preview and the test. Use no customer's data |
 
-The default text is in the language of `ctx`, so `lang.Get` translates it. Its body is HTML.
+The default text is in the language of `ctx`, so `lang.Get` translates it. Its body is HTML. `ValueFunc` and `SampleFunc` get the same language.
 
 `Message` returns Laravel's `mail.Message`. Add attachments, tags or a reply address to it.
 
@@ -136,15 +136,15 @@ Each email has a page in **Email texts**, with a row for each language:
 
 | Text | What goes out |
 |---|---|
-| Default | Your code's text |
+| Default | The next text in the order above, which the row shows |
 | Changed | The team's text |
-| Needs attention | The default, because the team's text has a tag that is gone or lacks one that the email needs |
+| Needs attention | The next text too, because the team's has a tag that is gone or lacks one that the email needs |
 
-Open a language to change its subject and body. Type `{{` or use the menu to add a tag. The preview under the form follows what you type, and **Default text** shows the text that you started from.
+Open a language to change its subject and body. Type `{{` or use the menu to add a tag. The preview under the form follows what you type, and **Default text** shows what goes out without a text of this language.
 
 | Action | What it does |
 |---|---|
-| Send a test | Sends the saved text, with the sample's values and `[Test]` before the subject. It goes out at most ten times a minute |
+| Send a test | Sends the text that goes out, with the sample's values and `[Test]` before the subject, at most ten times a minute. Unsaved changes aren't in it. If it fails, the application's log says why |
 | Reset to default | Removes the team's text in this language |
 
 If two people save at the same time, the second save doesn't overwrite the first.
@@ -156,7 +156,7 @@ A mailable whose `Build` adds a recipient of its own sends the test there too.
 | Setter | What it does |
 |---|---|
 | `Emails(emails...)` | Adds emails, each by the variable that declares it |
-| `Locale(tag, name)` | Adds a language. Without any, the texts are in the languages of the panel |
+| `Locale(tag, name)` | Adds a language. Without any, the texts are in the panel's `ContentLocale`s, or in the languages that it speaks |
 | `TenantTexts()` | Gives each tenant texts of its own |
 | `NavigationGroup("Website")` | Puts the pages in this sidebar group, in place of their own cluster |
 | `Cluster(cluster)` | Puts them in your cluster |

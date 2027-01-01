@@ -8,7 +8,7 @@ use laravel::mail;
 use serde::Serialize;
 
 use crate::email::name_of;
-use crate::text::{BODY_SLOT, SUBJECT_SLOT, in_locale};
+use crate::text::{BODY_SLOT, SUBJECT_SLOT, within};
 use crate::{EmailText, PREVIEW, Text};
 
 /// The sample email, which the element fills with the words of the open form.
@@ -31,11 +31,8 @@ enum TagPreview {
 impl Preview {
     /// The sample of `E` in the language `locale`, around the saved `subject` and `body`.
     pub(crate) async fn of<E: EmailText>(locale: &str, subject: String, body: String) -> Self {
-        let drawn = match E::sample(Text::preview()).await {
-            Ok(sample) => in_locale(locale, || draw(sample)),
-            Err(error) => Err(error),
-        };
-        let (frame, values) = match drawn {
+        let drawn = within(locale, async { draw(E::sample(Text::preview()).await?) });
+        let (frame, values) = match drawn.await {
             Ok((frame, values)) => (Some(frame), values),
             Err(error) => {
                 laravel::report(error);

@@ -36,7 +36,9 @@ final class ResetText extends Action
 
     public function handle(LanguageText $text): ActionResult
     {
-        $this->texts->reset($this->plugin->scope(), EmailText::of($text->email)->name, $text->locale);
+        if ($text->own !== null) {
+            $this->texts->reset($this->plugin->scope(), $text->own);
+        }
 
         return ActionResult::success(__('The default text goes out again.'));
     }

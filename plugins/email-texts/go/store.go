@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -31,7 +30,8 @@ type LanguageText struct {
 	UpdatedAt *time.Time `json:"updated_at"`
 
 	// What its pages show beside it, which no list, API or tool reads.
-	revision int64
+	// own is the team's text of the language, nil for the default.
+	own *stored
 	// notice is why the text isn't sent.
 	notice   string
 	defaults wording
@@ -99,7 +99,18 @@ func (s texts[U]) Find(ctx context.Context, key string, _ *U) (*LanguageText, er
 	if !ok {
 		return nil, nil
 	}
-	own, applications, err := s.both(ctx, func(scope string) ([]stored, error) { return find(ctx, scope, s.email.name, locale.tag) })
+	text, err := s.fresh(ctx, locale)
+	if err != nil {
+		return nil, err
+	}
+	text.preview = s.email.preview(ctx, text.Locale, wording{text.Subject, text.Body})
+
+	return text, nil
+}
+
+// fresh returns the text of locale as the table has it, without its preview.
+func (s texts[U]) fresh(ctx context.Context, locale language) (*LanguageText, error) {
+	own, applications, err := s.both(ctx, func(scope string) ([]stored, error) { return fresh(ctx, scope, s.email.name) })
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +118,6 @@ func (s texts[U]) Find(ctx context.Context, key string, _ *U) (*LanguageText, er
 	if err != nil {
 		return nil, err
 	}
-	text.preview = s.email.preview(ctx, text.Locale, wording{text.Subject, text.Body})
 
 	return &text, nil
 }
@@ -119,13 +129,23 @@ func (s texts[U]) Exists(_ context.Context, key string) (bool, error) {
 	return ok, nil
 }
 
-// Version returns how many saves the text has, 0 for the default.
-func (texts[U]) Version(text *LanguageText) string { return strconv.FormatInt(text.revision, 10) }
+// Version returns the version of the team's text, or 0 for the default.
+func (texts[U]) Version(text *LanguageText) string {
+	if text.own == nil {
+		return "0"
+	}
+
+	return text.own.version()
+}
 
 // Update writes the team's text of the language key, and refuses one that names
 // a tag that the email hasn't or lacks one that it needs.
-func (s texts[U]) Update(ctx context.Context, key, version string, data *form.FormData[LanguageText], user *U) (halogen.Stored[LanguageText], error) {
-	current, err := s.found(ctx, key, user)
+func (s texts[U]) Update(ctx context.Context, key, version string, data *form.FormData[LanguageText], _ *U) (halogen.Stored[LanguageText], error) {
+	locale, ok := s.plugin.locale(key)
+	if !ok {
+		return halogen.Stored[LanguageText]{}, web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	current, err := s.fresh(ctx, locale)
 	if err != nil {
 		return halogen.Stored[LanguageText]{}, err
 	}
@@ -150,35 +170,30 @@ func (s texts[U]) Update(ctx context.Context, key, version string, data *form.Fo
 	if err != nil {
 		return halogen.Stored[LanguageText]{}, err
 	}
-	saved, err := save(ctx, scope, s.email.name, current.Locale, text, current.revision)
+	saved, err := save(ctx, scope, s.email.name, current.Locale, text, current.own)
 	if err != nil {
 		return halogen.Stored[LanguageText]{}, err
 	}
-	record, err := s.found(ctx, key, user)
+	record, err := s.fresh(ctx, locale)
 
 	return halogen.Stored[LanguageText]{Record: record, Stale: !saved}, err
-}
-
-func (s texts[U]) found(ctx context.Context, key string, user *U) (*LanguageText, error) {
-	text, err := s.Find(ctx, key, user)
-	if err == nil && text == nil {
-		err = web.Errorf(http.StatusNotFound, "Not Found")
-	}
-
-	return text, err
 }
 
 // The form's rules refuse an unknown tag of the subject, and the editor drops
 // one of the body.
 func refused(ctx context.Context, found faults) error {
-	var invalid validation.Errors
-	switch {
-	case len(found.missing) > 0:
-		invalid.Add("body", lang.Get(ctx, "Keep :tags in the text, since the email needs it.", "tags", listed(found.missing)))
-	case len(found.unknown) > 0:
-		invalid.Add("body", lang.Get(ctx, "The email has no :tags.", "tags", listed(found.unknown)))
-	default:
+	if found.isEmpty() {
 		return nil
+	}
+	var invalid validation.Errors
+	if len(found.unknownInSubject) > 0 {
+		invalid.Add("subject", lang.Get(ctx, "The email has no :tags.", "tags", listed(found.unknownInSubject)))
+	}
+	if len(found.unknownInBody) > 0 {
+		invalid.Add("body", lang.Get(ctx, "The email has no :tags.", "tags", listed(found.unknownInBody)))
+	}
+	if len(found.missing) > 0 {
+		invalid.Add("body", lang.Get(ctx, "Keep :tags in the text, since the email needs it.", "tags", listed(found.missing)))
 	}
 
 	return &web.InputError{Fields: invalid}
@@ -200,27 +215,27 @@ func (s texts[U]) both(ctx context.Context, of func(scope string) ([]stored, err
 }
 
 func (s texts[U]) row(ctx context.Context, locale language, own, applications []stored) (LanguageText, error) {
-	text := LanguageText{Locale: locale.tag, Language: locale.name, State: StateDefault, defaults: s.email.defaults(lang.WithLocale(ctx, locale.tag))}
 	isOfLocale := func(text stored) bool { return isLocale(text.Locale, locale.tag) }
-	if at := slices.IndexFunc(applications, isOfLocale); at >= 0 {
-		found, err := s.email.faults(ctx, applications[at].wording())
-		if err != nil {
-			return LanguageText{}, err
-		}
-		if found.isEmpty() {
-			text.defaults = applications[at].wording()
-		}
+	// What goes out without a text of this language, as a send finds it.
+	others := append(slices.DeleteFunc(slices.Clone(own), isOfLocale), applications...)
+	defaults, err := s.email.outgoing(lang.WithLocale(ctx, locale.tag), others, func(stored, faults) {})
+	if err != nil {
+		return LanguageText{}, err
 	}
-	text.Subject, text.Body = text.defaults.subject, text.defaults.body
+	text := LanguageText{
+		Locale: locale.tag, Language: locale.name.Message(ctx), State: StateDefault, defaults: defaults,
+		Subject: defaults.subject, Body: defaults.body,
+	}
 	at := slices.IndexFunc(own, isOfLocale)
 	if at < 0 {
 		return text, nil
 	}
-	found, err := s.email.faults(ctx, own[at].wording())
+	text.own = &own[at]
+	found, err := s.email.faults(ctx, text.own.wording())
 	if err != nil {
 		return LanguageText{}, err
 	}
-	text.Subject, text.Body, text.UpdatedAt, text.revision = own[at].Subject, own[at].Body, own[at].UpdatedAt, own[at].Revision
+	text.Subject, text.Body, text.UpdatedAt = text.own.Subject, text.own.Body, text.own.UpdatedAt
 	text.State, text.notice = StateChanged, found.notice(ctx)
 	if !found.isEmpty() {
 		text.State = StateNeedsAttention

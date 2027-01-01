@@ -20,8 +20,8 @@ type TestInput struct {
 	Address string `json:"address"`
 }
 
-// SendTest sends the saved text of a language over the sample's values, with a
-// mark before its subject.
+// SendTest sends what goes out in a language, over the sample's values and with
+// a mark before its subject.
 type SendTest[U User] struct {
 	plugin *Plugin[U]
 	email  *declaration
@@ -32,7 +32,7 @@ func (SendTest[U]) Definition(d *action.Definition[LanguageText, TestInput]) *ac
 	return d.Label("Send a test").PastLabel("Sent a test").Icon(schema.IconSend).
 		Schema(func(in *TestInput) []form.Component {
 			return []form.Component{
-				form.NewTextInput(&in.Address).Label("Send to").HelperText("It sends the saved text, with made-up values.").Email().Required(),
+				form.NewTextInput(&in.Address).Label("Send to").HelperText("It sends the text that goes out, with made-up values. Unsaved changes aren't in it.").Email().Required(),
 			}
 		}).
 		FillFunc(func(ctx context.Context, _ *LanguageText) (TestInput, error) {
@@ -54,14 +54,14 @@ func (s SendTest[U]) Handle(ctx context.Context, text *LanguageText, _ *U, input
 	if err != nil {
 		return nil, err
 	}
-	sample, err := s.email.sample(ctx)
-	if err != nil {
-		return nil, err
+	sample, err := s.email.sample(lang.WithLocale(ctx, text.Locale))
+	if err == nil {
+		err = mail.To(mail.Addr(input.Address)).Locale(text.Locale).Send(withPurpose(ctx, purpose{scopes: scopes}), sample)
 	}
-	if err := mail.To(mail.Addr(input.Address)).Locale(text.Locale).Send(withPurpose(ctx, purpose{scopes: scopes}), sample); err != nil {
+	if err != nil {
 		laravel.Report(ctx, err)
 
-		return action.Notify(halogen.NewNotification("The test can't be sent.").Body(err.Error()).Status(schema.StatusDanger)), nil
+		return action.Notify(halogen.NewNotification("The test can't be sent.").Body("The application's log says why.").Status(schema.StatusDanger)), nil
 	}
 
 	return action.Success(lang.Get(ctx, "The test is on its way to :address.", "address", input.Address)), nil
@@ -90,10 +90,10 @@ func (ResetText[U]) Authorize(ctx context.Context, user *U, _ *LanguageText) err
 // Handle removes the text.
 func (r ResetText[U]) Handle(ctx context.Context, text *LanguageText, _ *U, _ struct{}) (*action.Result, error) {
 	scope, err := r.plugin.scope(ctx)
-	if err != nil {
-		return nil, err
+	if err == nil && text.own != nil {
+		err = reset(ctx, scope, text.own)
 	}
-	if err := reset(ctx, scope, r.email.name, text.Locale); err != nil {
+	if err != nil {
 		return nil, err
 	}
 

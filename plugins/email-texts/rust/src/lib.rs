@@ -59,7 +59,7 @@ const PREVIEW: &str = "EmailTextsPreview";
 /// its texts, in the plugin's cluster unless the application names a place.
 pub struct EmailTexts<U, P: PanelId = Admin> {
     emails: Vec<Email<U, P>>,
-    locales: Vec<(String, String)>,
+    locales: Vec<(String, Label)>,
     tenant_texts: bool,
     placement: Placement,
 }
@@ -97,8 +97,9 @@ impl<U: EmailTextsUser, P: PanelId> EmailTexts<U, P> {
     }
 
     /// Adds a language that the emails go out in, by its tag and its own name, as in `locale("vi", "Tiếng Việt")`.
-    /// Without any, the texts are in the languages that the panel speaks, each by its tag.
-    pub fn locale(mut self, tag: impl Into<String>, name: impl Into<String>) -> Self {
+    /// Without any, the texts are in the panel's [`content_locale`](Panel::content_locale)s, or in the languages that
+    /// the panel speaks, each by its tag.
+    pub fn locale(mut self, tag: impl Into<String>, name: impl Into<Label>) -> Self {
         self.locales.push((tag.into(), name.into()));
         self
     }
@@ -167,15 +168,15 @@ impl<U: EmailTextsUser, P: PanelId> Plugin<U, P> for EmailTexts<U, P> {
                 panel.id()
             ));
         }
-        let locales = if self.locales.is_empty() {
-            panel
-                .locales()
-                .into_iter()
-                .map(|locale| (locale.to_owned(), locale.to_owned()))
-                .collect()
-        } else {
-            self.locales.clone()
-        };
+        let mut locales = self.locales.clone();
+        if locales.is_empty() {
+            let content = panel.content_locales().into_iter();
+            locales = content.map(|(tag, name)| (tag.to_owned(), name.clone())).collect();
+        }
+        if locales.is_empty() {
+            let spoken = panel.locales().into_iter();
+            locales = spoken.map(|tag| (tag.to_owned(), tag.into())).collect();
+        }
         laravel::resolve::<Panels>().await?.insert::<U>(
             panel.id(),
             Settings {

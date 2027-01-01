@@ -14,9 +14,11 @@ use Halogen\EmailTexts\LanguageText;
 use Halogen\EmailTexts\LanguageTexts;
 use Halogen\EmailTexts\ResetText;
 use Halogen\EmailTexts\SendTest;
+use Halogen\Notification;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Schema\Status;
 use Halogen\Testing\PanelResponse;
 use Halogen\Testing\ResourceTester;
 use Halogen\Testing\StoreFixtures;
@@ -136,7 +138,7 @@ final class EmailTextsTest extends TestCase
         $this->assertStringContainsString('Hi Ada & <Co>,', $text);
         $this->assertStringContainsString('Track: https://example.com/track?a=1&b=2', $text);
 
-        $this->save('0', 'Off it goes: {{ customer_name }}', self::body('On its way.'))->assertSaved();
+        $this->save('*', 'Off it goes: {{ customer_name }}', self::body('On its way.'))->assertSaved();
         $email = $this->sent(new OrderShipped('Ada & <Co>'), 'en');
         $this->assertSame('Off it goes: Ada & <Co>', $email->getSubject());
         $this->assertStringContainsString('On its way.', (string) $email->getHtmlBody());
@@ -156,6 +158,31 @@ final class EmailTextsTest extends TestCase
         $this->assertSubject('Tiếng Việt', 'vi');
     }
 
+    public function test_a_language_without_a_text_shows_the_one_that_goes_out(): void
+    {
+        $this->leave('en', 'The team\'s', self::body('The team\'s'));
+        $this->assertSubject('The team\'s', 'ja');
+        $this->assertSubject('Đơn #7 đã đi', 'vi');
+
+        $this->texts()->index()
+            ->assertTableColumnState('subject', 'Đơn {{ order_number }} đã đi', 'vi')
+            ->assertTableColumnState('subject', 'The team\'s', 'ja')
+            ->assertTableColumnState('state', 'default', 'ja');
+        $this->texts()->edit('ja')
+            ->assertProp('record.subject', 'The team\'s')
+            ->assertProp('record.preview.subject', 'The team\'s')
+            ->assertProp('record.default_subject', 'The team\'s');
+    }
+
+    public function test_the_languages_are_the_panels_content_locales(): void
+    {
+        $plugin = EmailTexts::make();
+        $this->boot(fn (): EmailTexts => $plugin, fn (Panel $panel): Panel => $panel->contentLocale('en', 'English')->contentLocale('fr', 'French'));
+        $this->assertPanelBoots('print');
+
+        $this->assertSame(['en' => 'English', 'fr' => 'French'], $plugin->locales());
+    }
+
     public function test_a_text_whose_tag_is_gone_is_marked_and_the_default_goes_out(): void
     {
         $this->leave('en', 'Hi {{ nickname }}', self::body('Hi'));
@@ -173,22 +200,35 @@ final class EmailTextsTest extends TestCase
 
     public function test_a_save_refuses_a_tag_that_the_email_hasnt_and_keeps_the_ones_it_needs(): void
     {
-        $this->save('0', 'Hi {{ nickname }}', self::body('Hi'))->assertInvalid(['subject']);
+        $this->save('*', 'Hi {{ nickname }}', self::body('Hi'))->assertInvalid(['subject']);
         // A subject is text, so it takes no tag of HTML.
-        $this->save('0', '{{ track_button }}', self::body('Hi'))->assertInvalid(['subject']);
-        $this->save('0', 'Hi', '<p>Hi</p>')->assertInvalid(['body']);
+        $this->save('*', '{{ track_button }}', self::body('Hi'))->assertInvalid(['subject']);
+        $this->save('*', 'Hi', '<p>Hi</p>')->assertInvalid(['body']);
 
         $this->assertDatabaseCount('halogen_email_texts', 0);
     }
 
     public function test_a_save_over_an_older_version_writes_nothing(): void
     {
-        $this->save('0', 'First', self::body('First'))->assertSaved();
-        $this->save('0', 'Late', self::body('Late'));
+        $opened = $this->version();
+        $this->save($opened, 'First', self::body('First'))->assertSaved();
+        $this->save($opened, 'Late', self::body('Late'));
         $this->assertSubject('First', 'en');
 
-        $this->save('1', 'Second', self::body('Second'))->assertSaved();
+        $this->save($this->version(), 'Second', self::body('Second'))->assertSaved();
         $this->assertSubject('Second', 'en');
+    }
+
+    public function test_a_save_from_before_a_reset_writes_nothing_over_the_text_after_it(): void
+    {
+        $this->save('*', 'Before', self::body('Before'))->assertSaved();
+        $opened = $this->version();
+        $this->texts()->callAction(ResetText::class, 'en')->assertRedirect();
+        $this->save('*', 'After', self::body('After'))->assertSaved();
+
+        $this->save($opened, 'Late', self::body('Late'));
+
+        $this->assertSubject('After', 'en');
     }
 
     public function test_the_preview_draws_the_sample_around_the_draft(): void
@@ -211,7 +251,7 @@ final class EmailTextsTest extends TestCase
 
     public function test_a_test_sends_the_saved_text_over_the_samples_values(): void
     {
-        $this->save('0', 'Hi {{ customer_name }}', self::body('Hi'))->assertSaved();
+        $this->save('*', 'Hi {{ customer_name }}', self::body('Hi'))->assertSaved();
         $before = count($this->outbox());
         $this->actingAs(Member::named('Bao'));
         $this->texts()->callAction(SendTest::class, 'en', ['address' => 'bao@example.com'])->assertForbidden();
@@ -224,9 +264,15 @@ final class EmailTextsTest extends TestCase
         $this->assertSame('ada@example.com', $sent[0]->getTo()[0]->getAddress());
     }
 
+    public function test_a_test_that_fails_points_to_the_log(): void
+    {
+        $this->panel()->resource(BrokenTextResource::class)->callAction(SendTest::class, 'en', ['address' => 'ada@example.com'])
+            ->assertNotification(Notification::make('The test can\'t be sent.')->body('The application\'s log says why.')->status(Status::Danger));
+    }
+
     public function test_a_reset_takes_the_text_away(): void
     {
-        $this->save('0', 'Ours', self::body('Ours'))->assertSaved();
+        $this->save('*', 'Ours', self::body('Ours'))->assertSaved();
         $this->actingAs(Member::named('Bao'));
         $this->texts()->callAction(ResetText::class, 'en')->assertForbidden();
         $this->assertSubject('Ours', 'en');
@@ -251,7 +297,7 @@ final class EmailTextsTest extends TestCase
         $texts = $this->panel('teams', $forge)->resource(OrderShippedTextResource::class);
         $texts->show('en')->assertProp('record.subject', 'Everyone\'s')->assertProp('record.state', 'default');
 
-        $texts->update('en', ['subject' => 'The Forge\'s', 'body' => self::body('The Forge\'s')], '0')->assertSaved();
+        $texts->update('en', ['subject' => 'The Forge\'s', 'body' => self::body('The Forge\'s')])->assertSaved();
 
         $this->assertSame('The Forge\'s', $this->sent(new OrderShipped(team: $forge), 'en')->getSubject());
         $this->assertSame('Everyone\'s', $this->sent(new OrderShipped(team: $anvil), 'en')->getSubject());
@@ -259,20 +305,26 @@ final class EmailTextsTest extends TestCase
         $this->assertDatabaseHas('halogen_email_texts', ['tenant' => (string) $forge->id, 'subject' => 'The Forge\'s']);
     }
 
-    /** @param Closure(): EmailTexts $plugin */
-    private function boot(Closure $plugin): void
+    /**
+     * @param  Closure(): EmailTexts  $plugin
+     * @param  (Closure(Panel): Panel)|null  $configure
+     */
+    private function boot(Closure $plugin, ?Closure $configure = null): void
     {
-        app()->register(new class(app(), $plugin) extends PanelProvider
+        app()->register(new class(app(), $plugin, $configure ?? fn (Panel $panel): Panel => $panel) extends PanelProvider
         {
-            /** @param Closure(): EmailTexts $plugin */
-            public function __construct(Application $app, private readonly Closure $plugin)
+            /**
+             * @param  Closure(): EmailTexts  $plugin
+             * @param  Closure(Panel): Panel  $configure
+             */
+            public function __construct(Application $app, private readonly Closure $plugin, private readonly Closure $configure)
             {
                 parent::__construct($app);
             }
 
             public function panel(): Panel
             {
-                return Panel::make('print')->renderer(React::class)->accessFor('open-admin')->plugins([($this->plugin)()]);
+                return ($this->configure)(Panel::make('print')->renderer(React::class)->accessFor('open-admin')->plugins([($this->plugin)()]));
             }
         });
     }
@@ -285,6 +337,15 @@ final class EmailTextsTest extends TestCase
     private function texts(): ResourceTester
     {
         return $this->panel()->resource(OrderShippedTextResource::class);
+    }
+
+    /** The version of the text that its edit page shows. */
+    private function version(): string
+    {
+        $version = $this->texts()->edit('en')->prop('record.$version');
+        $this->assertIsString($version);
+
+        return $version;
     }
 
     private function save(string $version, string $subject, string $body): PanelResponse
