@@ -367,6 +367,7 @@ impl<U> Clone for NavigationItem<U> {
             visible: self.visible.clone(),
             new_tab: self.new_tab,
             badge: self.badge.clone(),
+            site: self.site,
         }
     }
 }

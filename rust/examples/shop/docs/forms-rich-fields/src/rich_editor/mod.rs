@@ -96,6 +96,16 @@ pub mod options {
         ])
     }
 
+    pub fn max_length(form: Form<Product>) -> Form<Product> {
+        form.components([
+            //#region forms/rich-editor/max-length
+            RichEditor::new(Product::description)
+                .max_length(300)
+                .below_content(Slot::character_count()),
+            //#endregion forms/rich-editor/max-length
+        ])
+    }
+
     pub fn floating_toolbars(form: Form<Product>) -> Form<Product> {
         form.components([
             //#region forms/rich-editor/6

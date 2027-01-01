@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // As Filament's limit; deeper nodes are dropped.
@@ -256,4 +257,35 @@ func IsBlankDocument(node map[string]any) bool {
 	}
 
 	return true
+}
+
+// DocumentLength is the number of characters in the text of node, a
+// document or one of its nodes that [SanitizeDocument] returned, as
+// conformance/vectors/rich-text-lengths.json counts it: a mention and a
+// merge tag count as the editor shows them, "@Ann" and "{{ first_name }}".
+func DocumentLength(node map[string]any) int {
+	attrs, _ := node["attrs"].(map[string]any)
+	switch node["type"] {
+	case "text":
+		text, _ := node["text"].(string)
+		return utf8.RuneCountInString(text)
+	case "mention":
+		name, ok := attrs["label"].(string)
+		if !ok {
+			name, _ = attrs["id"].(string)
+		}
+		return utf8.RuneCountInString("@" + name)
+	case "mergeTag":
+		id, _ := attrs["id"].(string)
+		return utf8.RuneCountInString("{{ " + id + " }}")
+	}
+	length := 0
+	content, _ := node["content"].([]any)
+	for _, child := range content {
+		if child, ok := child.(map[string]any); ok {
+			length += DocumentLength(child)
+		}
+	}
+
+	return length
 }

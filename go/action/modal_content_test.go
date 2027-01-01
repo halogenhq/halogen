@@ -84,7 +84,7 @@ func (quote) Definition(d *action.Definition[comment, struct{}]) *action.Definit
 
 func (quote) Authorize(context.Context, *writer, *comment) error { return nil }
 
-func (quote) Handle(context.Context, *form.State, *comment, *writer) (*action.Result, error) {
+func (quote) Handle(context.Context, *form.State, *comment, *writer, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 

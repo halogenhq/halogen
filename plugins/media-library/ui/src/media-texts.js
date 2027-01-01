@@ -54,7 +54,7 @@ export class MediaTexts extends LitElement {
                     languages: props.languages,
                     t: translator(props.labels),
                     disabled: this.disabled,
-                    onChange: (texts) => this.#change(texts),
+                    onChange: (change) => this.#change(change(textsOf(fields, this.value ?? {}))),
                 })}
             </div>
         `;

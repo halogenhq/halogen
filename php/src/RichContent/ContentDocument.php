@@ -58,6 +58,25 @@ final readonly class ContentDocument
         };
     }
 
+    /**
+     * The characters of a clean document's text, as `conformance/vectors/rich-text-lengths.json` counts them. A mention
+     * and a merge tag count as the editor shows them, `@Ann` and `{{ first_name }}`.
+     *
+     * @param  Node  $node
+     */
+    public static function length(array $node): int
+    {
+        $attributes = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+        $characters = fn (mixed $text): int => is_string($text) ? mb_strlen($text) : 0;
+
+        return match ($node['type'] ?? null) {
+            'text' => $characters($node['text'] ?? null),
+            'mention' => 1 + $characters($attributes['label'] ?? $attributes['id'] ?? null),
+            'mergeTag' => 6 + $characters($attributes['id'] ?? null),
+            default => array_sum(array_map(self::length(...), self::children($node))),
+        };
+    }
+
     /** @return list<string> What each image names as its file: an upload's token, or a path. */
     public static function attachments(mixed $node): array
     {

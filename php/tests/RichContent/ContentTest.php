@@ -111,6 +111,20 @@ it('tells content that shows nothing', function (string $content, bool $isBlank)
     ['<div data-type="customBlock" data-id="poll" data-config="{}"></div>', true],
 ]);
 
+it('measures the text of content alone', function (string $html, ?array $document, int $length) {
+    $rules = new ContentRules(hasMentions: true, mergeTags: ['first_name']);
+    expect(ContentHtml::length((new ContentHtml($rules))->sanitize($html)))->toBe($length);
+    if ($document !== null) {
+        expect(ContentDocument::length((new ContentDocument($rules))->sanitize($document)))->toBe($length);
+    }
+})->with(function (): iterable {
+    /** @var array{cases: list<array{name: string, html: string, document?: array<string, mixed>, length: int}>} $vector */
+    $vector = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/conformance/vectors/rich-text-lengths.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($vector['cases'] as $case) {
+        yield $case['name'] => [$case['html'], $case['document'] ?? null, $case['length']];
+    }
+});
+
 it('takes deep content without a limit of its length', function () {
     $content = str_repeat('<blockquote>', 5000).'<p>'.str_repeat('word ', 10000).'</p>';
     expect(strlen((new ContentHtml(new ContentRules))->sanitize($content)))->toBeGreaterThan(100_000);

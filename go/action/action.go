@@ -24,6 +24,7 @@ package action
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 
@@ -209,37 +210,38 @@ func (a *BulkAction[M, U, I]) bindAction(target bind.ActionTarget) (bind.ActionI
 // Form is an action of a resource's form on the model M, for the user U,
 // beside a field, in a section or among the form's components, which runs
 // on the form's state as the browser holds it and writes nothing of the
-// form itself.
-type Form[M, U any] interface {
-	// Definition sets how the action shows.
-	Definition(d *Definition[M, struct{}]) *Definition[M, struct{}]
+// form itself. I is the input that its modal collects, struct{} without one.
+type Form[M, U, I any] interface {
+	// Definition sets how the action shows and what its modal collects, with
+	// fields that work in the browser alone.
+	Definition(d *Definition[M, I]) *Definition[M, I]
 	// Authorize says whether user may run the action on the form of record,
 	// nil on the create page.
 	Authorize(ctx context.Context, user *U, record *M) error
 	// Handle runs the action on the form's state, which it may change: p
 	// is the model whose fields' pointers name the form's fields, as in
 	// state.Set(&p.Published, true).
-	Handle(ctx context.Context, state *form.State, p *M, user *U) (*Result, error)
+	Handle(ctx context.Context, state *form.State, p *M, user *U, input I) (*Result, error)
 }
 
 // FormAction is a form action that a form shows.
-type FormAction[M, U any] struct {
+type FormAction[M, U, I any] struct {
 	formActionBinding
 
-	action Form[M, U]
+	action Form[M, U, I]
 }
 
 // NewFormAction returns the form action that action declares.
-func NewFormAction[M, U any](action Form[M, U]) *FormAction[M, U] {
-	a := &FormAction[M, U]{action: action}
+func NewFormAction[M, U, I any](action Form[M, U, I]) *FormAction[M, U, I] {
+	a := &FormAction[M, U, I]{action: action}
 	a.formActionBinding = bind.PlacedWith(a.bindFormAction)
 
 	return a
 }
 
-func (a *FormAction[M, U]) bindFormAction(probe *bind.Probe, run bind.StateRun[*form.State]) (bind.FormAction, error) {
+func (a *FormAction[M, U, I]) bindFormAction(probe *bind.Probe, run bind.StateRun[*form.State]) (bind.FormAction, error) {
 	name := nameOf(a.action)
-	definition := a.action.Definition(newDefinition[M, struct{}]())
+	definition := a.action.Definition(newDefinition[M, I]())
 	bound, err := definition.bind(name)
 	if err != nil {
 		return bind.FormAction{}, err
@@ -252,6 +254,12 @@ func (a *FormAction[M, U]) bindFormAction(probe *bind.Probe, run bind.StateRun[*
 	}
 	if problem := definition.formActionProblem(); problem != "" {
 		return bind.FormAction{}, fmt.Errorf("the %s form action %s", name, problem)
+	}
+	if len(bound.StepHooks) > 0 {
+		return bind.FormAction{}, fmt.Errorf("the %s form action validates its modal as it runs: remove the AfterValidation of its steps", name)
+	}
+	if problems := bind.BrowserProblems(bound.Inputs, fmt.Sprintf("the %s form action's modal", name)); len(problems) > 0 {
+		return bind.FormAction{}, errors.Join(problems...)
 	}
 	bound.Type = bind.TypeOf(a.action)
 	bound.Authorizes(true, func(ctx context.Context, user *U, record any) error {
@@ -268,13 +276,14 @@ func (a *FormAction[M, U]) bindFormAction(probe *bind.Probe, run bind.StateRun[*
 			return bound.Text(ctx, "deniedMessage", bound.DeniedMessage)
 		},
 		Words:     bound.Wording(),
+		Modal:     bound,
 		Authorize: bound.Authorize,
 		Check:     bound.Check,
-		Handle: func(ctx context.Context, held bind.FormState) (schema.FormStatePatch, *bind.Result, error) {
+		Handle: func(ctx context.Context, held bind.FormState, input any) (schema.FormStatePatch, *bind.Result, error) {
 			var result *Result
 			patch, err := run(ctx, probe, held, func(ctx context.Context, state *form.State) error {
 				var err error
-				result, err = a.action.Handle(ctx, state, rows.As[M](probe.Value()), auth.User[U](ctx))
+				result, err = a.action.Handle(ctx, state, rows.As[M](probe.Value()), auth.User[U](ctx), input.(I))
 				return err
 			})
 

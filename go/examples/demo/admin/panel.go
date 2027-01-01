@@ -254,7 +254,8 @@ func Panel() *halogen.Panel[models.User] {
 		// confirms a reader's address for each title at the Audience desk. The
 		// venues are on OpenStreetMap, where the organisers pin them. The
 		// editor-in-chief narrows what each persona may do on the Roles page,
-		// beside the staff.
+		// beside the staff. The writers' fee statements that the admins opened
+		// or sent are on the Documents page.
 		Plugins(
 			websiteRedirects(),
 			headlinenotice.New(posts).NavigationGroup(deskAdministration),
@@ -272,6 +273,7 @@ func Panel() *halogen.Panel[models.User] {
 			// as the rest of the newsroom's code reads them.
 			translatable.New[models.User](),
 			staffRoles(),
+			statements(),
 		).
 		// The editor-in-chief's assistant and AI clients say who may do what.
 		// Every other plugin's records stay closed to AI.

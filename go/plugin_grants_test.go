@@ -274,6 +274,50 @@ func TestThePanelListsItsSecondFactorsActions(t *testing.T) {
 	}
 }
 
+// mark is an action of a generic type, which every instance would share one grant by.
+type mark[D any] struct{ owner string }
+
+func (m mark[D]) Definition(d *action.Definition[post, struct{}]) *action.Definition[post, struct{}] {
+	return d.Name("mark-" + strings.ToLower(m.owner)).AbilityOwner(m.owner)
+}
+
+func (mark[D]) Authorize(context.Context, *staffer, *post) error { return auth.Deny("No.") }
+
+func (mark[D]) Handle(context.Context, *post, *staffer, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+func markedPanel(actions ...action.Item) *halogen.Panel[staffer] {
+	posts := halogen.For[staffer]().NewResource[post]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: staffersOnly, Create: writePosts, Update: editPost, Delete: editPost}).
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+		RecordActions(actions...)
+
+	return halogen.NewPanel("admin", viewStaff).Renderer(halogentest.NewFixtureRenderer()).Resources(posts)
+}
+
+func TestEachActionOfAGenericTypeIsGrantedByTheOwnerThatItNames(t *testing.T) {
+	panel := markedPanel(action.NewRecordAction(mark[int]{"Approved"}), action.NewRecordAction(mark[string]{"Paid"}))
+	halogentest.AssertPanelBoots(t, panel)
+	var listed []string
+	for _, ability := range panel.Abilities(t.Context()) {
+		if strings.HasSuffix(ability.Name, "::authorize") {
+			listed = append(listed, ability.Name)
+		}
+	}
+	if !slices.Equal(listed, []string{"Approved::authorize", "Paid::authorize"}) {
+		t.Errorf("the inventory lists %v", listed)
+	}
+}
+
+func TestAnAbilityOwnerIsAnIdentifier(t *testing.T) {
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{markedPanel(action.NewRecordAction(mark[int]{"paid-invoice"}))}})
+	if err == nil || !strings.Contains(err.Error(), `AbilityOwner "paid-invoice" names nothing`) {
+		t.Errorf("the panel boots with %v", err)
+	}
+}
+
 // A relation manager's export and import are its records' policy's, listed under the manager's resource, whose
 // own resource here neither exports nor imports.
 func TestThePanelListsARelationManagersExportAndImport(t *testing.T) {

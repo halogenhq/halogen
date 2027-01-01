@@ -78,9 +78,30 @@ func (shout) Definition(d *action.Definition[greeting, struct{}]) *action.Defini
 
 func (shout) Authorize(context.Context, *staffer, *greeting) error { return nil }
 
-func (shout) Handle(_ context.Context, state *form.State, p *greeting, _ *staffer) (*action.Result, error) {
+func (shout) Handle(_ context.Context, state *form.State, p *greeting, _ *staffer, _ struct{}) (*action.Result, error) {
 	message, _ := state.Get(&p.Message)
 	state.Set(&p.Message, strings.ToUpper(message))
+
+	return nil, nil
+}
+
+type signature struct {
+	Name string `json:"name"`
+}
+
+type sign struct{}
+
+func (sign) Definition(d *action.Definition[greeting, signature]) *action.Definition[greeting, signature] {
+	return d.Label("Sign").Schema(func(in *signature) []form.Component {
+		return []form.Component{form.NewTextInput(&in.Name).Required()}
+	})
+}
+
+func (sign) Authorize(context.Context, *staffer, *greeting) error { return nil }
+
+func (sign) Handle(_ context.Context, state *form.State, p *greeting, _ *staffer, by signature) (*action.Result, error) {
+	message, _ := state.Get(&p.Message)
+	state.Set(&p.Message, message+" From "+by.Name)
 
 	return nil, nil
 }
@@ -108,7 +129,7 @@ func greetingsClient(t *testing.T, waves *int) func(who staffer) *webtest.Client
 		Form(func(p *greeting) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).AfterStateUpdated(greet(p)),
-				form.NewTextInput(&p.Message).SuffixAction(action.NewFormAction(shout{})),
+				form.NewTextInput(&p.Message).SuffixAction(action.NewFormAction(shout{})).HintAction(action.NewFormAction(sign{})),
 			)
 		}).
 		SubmitFunc(func(context.Context, *staffer, greeting) (*halogen.Notification, error) { return nil, nil }).
@@ -161,7 +182,7 @@ func TestAPageHasItsUsersHeadingItsActionsAndItsWidgets(t *testing.T) {
 		AssertProp("page.submitLabel", "Greet").
 		AssertProp("page.headerActions.0.name", "wave").
 		AssertProp("actionStates", map[string]any{"wave": map[string]any{}}).
-		AssertProp("formActions", map[string]any{"shout": map[string]any{}}).
+		AssertProp("formActions", map[string]any{"shout": map[string]any{}, "sign": map[string]any{}}).
 		AssertProp("headerWidgets.0.name", "sent").
 		AssertProp("footerWidgets.0.name", "received")
 	halogentest.AssertPageActionEnabled(t, page, "wave")
@@ -242,6 +263,15 @@ func TestAFormActionOfThePagesFormRunsOnItsState(t *testing.T) {
 		AssertJSONPath("state.message", "HELLO, ADA")
 	as(staffer{ID: 7}).PostJSON("/admin/greetings/form-actions/whisper", run).AssertNotFound()
 	as(staffer{ID: 8}).PostJSON("/admin/greetings/form-actions/shout", run).AssertForbidden()
+}
+
+func TestAFormActionTakesWhatItsModalCollects(t *testing.T) {
+	sign := func(input map[string]any) *webtest.Response {
+		run := map[string]any{"state": map[string]any{"message": "Hello."}, "input": input}
+		return greetingsClient(t, new(int))(staffer{ID: 7}).PostJSON("/admin/greetings/form-actions/sign", run)
+	}
+	sign(map[string]any{"name": "Ada"}).AssertOK().AssertJSONPath("state.message", "Hello. From Ada")
+	sign(map[string]any{"name": ""}).AssertUnprocessable().AssertJSONPath("errors.name.0", "The name field is required.")
 }
 
 func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {

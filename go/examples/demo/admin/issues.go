@@ -108,7 +108,10 @@ func Issues() *Resource[models.Issue] {
 							MergeTags(
 								form.Option(string(models.SubscriberTagFirstName), "First name"),
 								form.Option(string(models.SubscriberTagEmail), "Email"),
-							),
+							).
+							// The stories start on the first screen.
+							MaxLength(400).
+							BelowContent(form.NewCharacterCountSlot()),
 					)).
 				Step(form.NewStep("Sections").
 					Icon(schema.IconLayoutList).

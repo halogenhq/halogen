@@ -253,13 +253,13 @@ mod tests {
     use laravel::auth::Access;
 
     use super::*;
-    use crate::action::{PageAction, PageActions};
+    use crate::action::{ActionName, PageAction, PageActions};
     use crate::dashboard::Dashboard;
     use crate::i18n::Label;
     use crate::page::PanelPage;
     use crate::panel::tests::User;
     use crate::widgets::Widgets;
-    use crate::{ActionDefinition, ActionName, ActionResult, Panel};
+    use crate::{ActionDefinition, ActionResult, Panel};
 
     #[test]
     fn a_public_files_disk_fails_the_boot_without_its_opt_in() {

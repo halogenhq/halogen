@@ -335,7 +335,7 @@ final class TextInput extends Field
     /**
      * Adds an action inside the input's box, before the text.
      *
-     * @param  Item|class-string<FormAction<*>>  $action
+     * @param  Item|class-string<FormAction<*, *>>  $action
      */
     public function prefixAction(Item|string $action): self
     {
@@ -347,7 +347,7 @@ final class TextInput extends Field
     /**
      * Adds an action inside the input's box, after the text.
      *
-     * @param  Item|class-string<FormAction<*>>  $action
+     * @param  Item|class-string<FormAction<*, *>>  $action
      */
     public function suffixAction(Item|string $action): self
     {

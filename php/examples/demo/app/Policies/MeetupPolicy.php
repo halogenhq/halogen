@@ -43,6 +43,11 @@ final class MeetupPolicy
         };
     }
 
+    public function setProgramme(User $user): Response
+    {
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('The editors set the programme'));
+    }
+
     private function organises(User $user): Response
     {
         return $user->role->canModerate()

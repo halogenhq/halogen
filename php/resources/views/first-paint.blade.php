@@ -34,8 +34,14 @@
             @unless ($paint->has('withoutTopbar'))
                 <div class="header"></div>
             @endunless
-            <div class="content" @style(["max-width: var(--container-{$paint->width}, none)" => $paint->width !== ''])>
-                @if ($paint->title !== '')
+            <div class="content" @style([
+                "max-width: calc(var(--container-{$paint->formWidth}) + 3rem)" => $paint->formWidth !== '',
+                "max-width: var(--container-{$paint->width}, none)" => $paint->formWidth === '' && $paint->width !== '',
+            ])>
+                @if ($paint->hangsOnForm && $paint->title !== '')
+                    <div class="title of-form"><bdi>{{ $paint->title }}</bdi></div>
+                    <div class="bar title beside-form"></div>
+                @elseif ($paint->title !== '')
                     <div class="title"><bdi>{{ $paint->title }}</bdi></div>
                 @else
                     <div class="bar title"></div>

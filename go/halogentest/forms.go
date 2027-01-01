@@ -1101,6 +1101,14 @@ type FormAction struct {
 	url   string
 	key   string
 	state map[string]any
+	input map[string]any
+}
+
+// Input fills in the action's modal, by field.
+func (a *FormAction) Input(input map[string]any) *FormAction {
+	a.input = maps.Clone(input)
+
+	return a
 }
 
 // Record runs the action on the edit page of the record whose route key is key, which the policy
@@ -1118,6 +1126,9 @@ func (a *FormAction) Send(t testing.TB, browser *webtest.Client) *FormActionResp
 	body := map[string]any{"action": "create", "state": a.state}
 	if a.key != "" {
 		body["action"], body["key"] = "update", a.key
+	}
+	if a.input != nil {
+		body["input"] = a.input
 	}
 
 	return &FormActionResponse{t: t, Response: browser.PostJSON(a.url, body)}

@@ -51,7 +51,7 @@ impl Action for DownloadFeeStatement {
     }
 }
 
-pub(super) fn access(user: &User) -> Access {
+pub fn access(user: &User) -> Access {
     if PostPolicy::view_fee(user) {
         Access::allow()
     } else {

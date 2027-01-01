@@ -1,0 +1,31 @@
+{
+    "name": "halogen/documents",
+    "description": "PDF documents of an application's records in a Halogen panel, over spatie/laravel-pdf.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "pdf", "documents", "invoices"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-documents"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.11",
+        "setasign/fpdf": "^1.9",
+        "setasign/fpdi": "^2.6.12",
+        "spatie/laravel-pdf": "^2.14.1"
+    },
+    "suggest": {
+        "chrome-php/chrome": "Prints with a Chromium on the server."
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Documents\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Documents\\DocumentsServiceProvider"]
+        }
+    }
+}

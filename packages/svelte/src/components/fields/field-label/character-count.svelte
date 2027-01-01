@@ -4,10 +4,12 @@
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
 
-    // Turns red past `max`.
-    let { value, max }: { value?: unknown; max?: number | null } = $props();
+    // Turns red past the field's length.
+    let { component, value }: { component: { component?: string; maxLength?: number | null }; value?: unknown } =
+        $props();
     const t = useTranslator();
-    const count = $derived(characterCount(value as FormDataConvertible));
+    const max = $derived(component.maxLength);
+    const count = $derived(characterCount(component, value as FormDataConvertible));
 </script>
 
 <span

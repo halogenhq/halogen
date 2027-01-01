@@ -38,6 +38,7 @@ pub struct LocateOnMap;
 
 impl FormAction<Venue> for LocateOnMap {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition.label("Locate on map").rate_limit(Limit::per_minute(10))
@@ -50,7 +51,7 @@ impl FormAction<Venue> for LocateOnMap {
         })
     }
 
-    async fn handle(state: &mut FormState<Venue>, _user: &User) -> laravel::Result<ActionResult> {
+    async fn handle(state: &mut FormState<Venue>, _user: &User, _: ()) -> laravel::Result<ActionResult> {
         let (Some(street), Some(city)) = (
             state.get(Venue::address).filter(|street| !street.trim().is_empty()),
             state.get(Venue::city).filter(|city| !city.trim().is_empty()),

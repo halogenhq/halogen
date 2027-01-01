@@ -30,8 +30,37 @@ export function withoutRequiredMarks(components: Component[]): Component[] {
 
 // By Unicode code point, as the server's length rule counts, so that an emoji counts once.
 /** @internal */
-export function characterCount(value: FormDataConvertible | undefined): number {
-    return typeof value === 'string' ? Array.from(value).length : 0;
+export function characterCount(field: { component?: string }, value: FormDataConvertible | undefined): number {
+    if (field.component === 'RichEditor') return contentLength(value);
+    return typeof value === 'string' ? codePoints(value) : 0;
+}
+
+const codePoints = (text: string) => Array.from(text).length;
+
+// As `conformance/vectors/rich-text-lengths.json` has it. The editor's HTML escapes a quote in an attribute and every `<`
+// in the text, so a tag ends at the first `>` outside its quotes, on the server too, which has no document to read it.
+function contentLength(content: unknown): number {
+    if (typeof content === 'string') {
+        return codePoints(content.replace(/<(?:"[^"]*"|[^">])*>/g, '').replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, ' '));
+    }
+    const { type, text, attrs, content: children } = (content ?? {}) as ContentNode;
+    switch (type) {
+        case 'text':
+            return codePoints(text ?? '');
+        case 'mention':
+            return codePoints(`@${attrs?.label ?? attrs?.id ?? ''}`);
+        case 'mergeTag':
+            return codePoints(`{{ ${attrs?.id ?? ''} }}`);
+        default:
+            return (children ?? []).reduce((length, child) => length + contentLength(child), 0);
+    }
+}
+
+interface ContentNode {
+    type?: string;
+    text?: string;
+    attrs?: { id?: string; label?: string | null };
+    content?: ContentNode[];
 }
 
 // A View page validates nothing.

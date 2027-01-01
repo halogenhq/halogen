@@ -14,6 +14,7 @@ import {
 import SheetContent from '@/components/patterns/sheet.vue';
 import { DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle, SheetFooter } from '@/components/ui/sheet';
+import { body } from '@/lib/body';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -82,6 +83,8 @@ const root = computed(() => ({
         if (!next) emit('closed');
     },
     closeOnOutsidePress: props.action.withoutClosingByClickingAway !== true,
+    // A dialog renders in place, so the page's form would hold a form action's: the body holds it instead.
+    ...(props.options.form && { container: body }),
 }));
 const content = computed(() => ({
     ...props,

@@ -151,7 +151,7 @@ final readonly class ActionProblems
                     default => "{$at} runs on a {$handler->model()}, but the resource's model is {$resource->model()}.",
                 };
             }
-            $problem = $handler instanceof FormAction ? null : HandleMethod::problem($handler, $action->own()?->input);
+            $problem = HandleMethod::problem($handler, $action->own()?->input);
             if ($problem !== null) {
                 $this->check->problems[] = "{$at} {$problem}";
             }

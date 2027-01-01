@@ -41,7 +41,7 @@ func (TestStream) Authorize(ctx context.Context, user *models.User, meetup *mode
 
 // Handle asks the stream's address for its headers, and refuses a form that
 // holds no HTTPS address.
-func (TestStream) Handle(ctx context.Context, state *form.State, m *models.Meetup, _ *models.User) (*action.Result, error) {
+func (TestStream) Handle(ctx context.Context, state *form.State, m *models.Meetup, _ *models.User, _ struct{}) (*action.Result, error) {
 	url, _ := state.Get(&m.StreamURL)
 	if url == nil || !strings.HasPrefix(*url, "https://") {
 		return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", lang.Get(ctx, "Enter the stream's https:// address first"))

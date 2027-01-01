@@ -178,7 +178,9 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.
 		described["default"] = raw
 	}
 	for prop, keyword := range map[string]string{"maxLength": "maxLength", "minLength": "minLength", "maxValue": "maximum", "minValue": "minimum", "maxItems": "maxItems", "minItems": "minItems"} {
-		if value, ok := number(prop); ok {
+		// A rich editor's lengths count its text, which the markup makes longer.
+		isOfText := input.Content != nil && (prop == "maxLength" || prop == "minLength")
+		if value, ok := number(prop); ok && !isOfText {
 			described[keyword] = value
 		}
 	}

@@ -11,7 +11,8 @@
         component,
         id,
         value,
-    }: { component: FieldBase & { maxLength?: number | null }; id: string; value?: unknown } = $props();
+    }: { component: FieldBase & { component?: string; maxLength?: number | null }; id: string; value?: unknown } =
+        $props();
     const hasHelper = $derived(hasHelperText(component));
     const counts = $derived(hasHelper && component.belowContent?.some(({ type }) => type === 'characterCount'));
     const below = $derived(
@@ -32,7 +33,7 @@
 {#if counts}
     <div class="flex items-baseline gap-3 text-sm text-muted-foreground">
         {@render helper()}
-        <CharacterCount {value} max={component.maxLength} />
+        <CharacterCount {component} {value} />
     </div>
 {:else if hasHelper}
     {@render helper()}
@@ -41,7 +42,7 @@
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         {#each below as content, index (index)}
             {#if content.type === 'characterCount'}
-                <CharacterCount {value} max={component.maxLength} />
+                <CharacterCount {component} {value} />
             {:else}
                 <LabelSlot {content} />
             {/if}
