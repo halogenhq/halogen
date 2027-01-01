@@ -184,10 +184,13 @@ final class EventSeeder extends Seeder
         'Community' => 'Cộng đồng',
     ];
 
-    // By the meetup's place above, in the order that its page shows them.
+    // By the meetup's place above, in the order that its page shows them. Nobody has described the one of the night itself yet.
     private const array PHOTOS = [
-        0 => ['stage.jpg' => 'Lan Phan on stage', 'audience.jpg' => 'A full house'],
-        1 => ['workshop.jpg' => 'Tuning at the tables'],
+        0 => [
+            'stage.jpg' => ['Lan Phan on stage', ['alt' => 'Lan Phan speaks beside a screen of slides', 'credit' => 'Chi Vo']],
+            'audience.jpg' => ['A full house', []],
+        ],
+        1 => ['workshop.jpg' => ['Tuning at the tables', ['alt' => 'Three people tune a database on their laptops', 'credit' => 'An Pham']]],
     ];
 
     // Vietnam keeps no summer time.
@@ -208,8 +211,8 @@ final class EventSeeder extends Seeder
         foreach (self::MEETUPS as $index => $meetup) {
             $created = $this->meetup($index, $meetup, $venues);
             $created->attachTags(array_map(fn (string $topic): Tag => $topics[$topic], $meetup['topics']));
-            foreach (self::PHOTOS[$index] ?? [] as $file => $name) {
-                $created->copyMedia(base_path("../../../examples/forge/media/meetups/{$file}"))->usingName($name)->toMediaCollection('photos');
+            foreach (self::PHOTOS[$index] ?? [] as $file => [$name, $texts]) {
+                $created->copyMedia(base_path("../../../examples/forge/media/meetups/{$file}"))->usingName($name)->withCustomProperties($texts)->toMediaCollection('photos');
             }
         }
 

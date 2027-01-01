@@ -20,7 +20,7 @@ type MediaUser interface {
 	// an original from it, and chooses among its files in a field with
 	// ExistingMedia.
 	CanViewMedia() bool
-	// CanManageMedia reports whether the user renames media, regenerates
+	// CanManageMedia reports whether the user edits media, regenerates
 	// their conversions and deletes them on the Media page.
 	CanManageMedia() bool
 }
@@ -31,7 +31,7 @@ func View[U MediaUser]() auth.Ability[U] {
 	return ability(func(user U) bool { return user.CanViewMedia() }, "You can't see the media library.")
 }
 
-// Manage lets the users who change the media library rename, regenerate and
+// Manage lets the users who change the media library edit, regenerate and
 // delete a media.
 func Manage[U MediaUser]() auth.Ability[U] {
 	return ability(func(user U) bool { return user.CanManageMedia() }, "You can't change the media library.")
@@ -53,7 +53,7 @@ func nobody[U MediaUser]() auth.Ability[U] {
 
 const policyOwner = "MediaPolicy"
 
-// A record's form adds media, never the Media page, which renames through
+// A record's form adds media, never the Media page, which edits through
 // its action and has no form. The abilities go by the Rust crate's policy
 // type, so a role's grant of MediaPolicy::delete holds in Rust and Go.
 func policy[U MediaUser]() halogen.Policy[MediaFile, U] {

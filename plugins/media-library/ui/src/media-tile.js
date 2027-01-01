@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { ArrowDown, ArrowUp, Crop, GripVertical, X } from 'lucide-static';
+import { ArrowDown, ArrowUp, Crop, GripVertical, Pencil, X } from 'lucide-static';
 import { icon } from './icons.js';
 import { thumbnail } from './parts.js';
 import { formatSize } from './words.js';
@@ -17,16 +17,18 @@ const ICON_BUTTON =
  *     disabled: boolean,
  *     isMovable: boolean,
  *     isCroppable: boolean,
+ *     line?: { facts: string[], problems: string[] },
  *     isFirst: boolean,
  *     isLast: boolean,
  *     onGrab: (isHeld: boolean) => void,
  *     onRename: (name: string) => void,
  *     onStep: (by: -1 | 1) => void,
  *     onCrop: () => void,
+ *     onDescribe: () => void,
  *     onRemove: () => void,
  * }} options
  */
-export function mediaTile({ entry, t, preview, disabled, isMovable, isCroppable, isFirst, isLast, ...on }) {
+export function mediaTile({ entry, t, preview, disabled, isMovable, isCroppable, line, isFirst, isLast, ...on }) {
     const name = entry.name || entry.label;
     const bytes = entry.file?.size ?? entry.source?.size;
     const button = (action, label, drawing, isDisabled, onClick) => html`
@@ -35,7 +37,7 @@ export function mediaTile({ entry, t, preview, disabled, isMovable, isCroppable,
             class=${ICON_BUTTON}
             data-action=${action}
             aria-label=${label}
-            aria-haspopup=${action === 'crop' ? 'dialog' : nothing}
+            aria-haspopup=${action === 'crop' || action === 'details' ? 'dialog' : nothing}
             title=${label}
             ?disabled=${disabled || isDisabled}
             @click=${onClick}
@@ -70,6 +72,14 @@ export function mediaTile({ entry, t, preview, disabled, isMovable, isCroppable,
                     ? html`<span class="inline-flex items-center gap-1">${icon(Crop, 'size-3')}${t('cropped')}</span>`
                     : nothing}
             </p>
+            ${line && line.facts.length + line.problems.length > 0
+                ? html`<p class="flex flex-wrap gap-x-2 px-1.5 text-xs text-muted-foreground">
+                      ${line.facts.length > 0
+                          ? html`<span class="min-w-0 wrap-anywhere">${line.facts.join(' · ')}</span>`
+                          : nothing}
+                      ${line.problems.map((problem) => html`<span class="text-destructive">${problem}</span>`)}
+                  </p>`
+                : nothing}
             ${entry.controller
                 ? html`<progress
                       class="mx-1.5 my-1 h-1.5 accent-primary"
@@ -87,6 +97,7 @@ export function mediaTile({ entry, t, preview, disabled, isMovable, isCroppable,
                       button('down', t('moveDown', { name }), ArrowDown, isLast, () => on.onStep(1)),
                   ]
                 : nothing}
+            ${line ? button('details', t('details', { name }), Pencil, false, on.onDescribe) : nothing}
             ${isCroppable ? button('crop', t('crop', { name }), Crop, false, on.onCrop) : nothing}
             ${button('remove', t('remove', { name }), X, false, on.onRemove)}
         </div>

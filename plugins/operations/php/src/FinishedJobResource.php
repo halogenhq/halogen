@@ -91,7 +91,7 @@ final class FinishedJobResource extends Resource
             TextColumn::enum($job->outcome)->label(__('Outcome'))->badge(),
             TextColumn::make($job->finished_at)->label(__('Finished'))->since()->dateTooltip(),
             TextColumn::computed('took', fn (FinishedJob $job): ?string => $job->duration_ms === null ? null : Took::of($job->duration_ms))->label(__('Took')),
-            TextColumn::loaded('started_by', fn (Collection $jobs): array => app(Starters::class)->of($jobs))->label(__('Started by')),
+            TextColumn::loaded('started_by', /** @param Collection<int, FinishedJob> $jobs */ fn (Collection $jobs): array => app(Starters::class)->of($jobs))->label(__('Started by')),
             TextColumn::enum($job->kind)->label(__('Kind'))->toggleableHiddenByDefault(),
             TextColumn::make($job->queue)->label(__('Queue'))->searchable()->toggleableHiddenByDefault(),
             TextColumn::make($job->connection)->label(__('Connection'))->toggleableHiddenByDefault(),

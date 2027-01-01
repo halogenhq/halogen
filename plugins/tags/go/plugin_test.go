@@ -391,7 +391,7 @@ func TestEachPublicationKeepsItsOwnTopicsAndSharesTheLanguages(t *testing.T) {
 		"languages": []string{"Vietnamese"},
 	}).AssertFound()
 	client.ActingAs(&ada).WithoutRedirects().PostJSON("/admin/anvil/topic-tags", map[string]any{"tag_name": "Rust"}).AssertFound()
-	if deleted, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic:publication:" + key(anvil.ID))}).Delete(ctx); err != nil || deleted != 1 {
+	if deleted, err := db.Table("tags").WhereEq("type", "topic:publication:"+key(anvil.ID)).Delete(ctx); err != nil || deleted != 1 {
 		t.Errorf("The Anvil had %d topics: %v", deleted, err)
 	}
 	rust, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic:publication:" + key(forge.ID))}).Get(ctx)

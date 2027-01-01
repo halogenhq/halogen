@@ -69,7 +69,7 @@ func namedImages[I schema.Pictured](state entryState) entryState {
 			return nil, err
 		}
 
-		return files.NamedImages(items), nil
+		return files.NamedImages(ctx, items), nil
 	}
 }
 
