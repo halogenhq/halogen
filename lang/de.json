@@ -69,6 +69,14 @@
         "one": ":count Datei hinzugefügt",
         "other": ":count Dateien hinzugefügt"
     },
+    ":count items added to :label": {
+        "one": ":count Element zu :label hinzugefügt",
+        "other": ":count Elemente zu :label hinzugefügt"
+    },
+    ":count items removed from :label": {
+        "one": ":count Element aus :label entfernt",
+        "other": ":count Elemente aus :label entfernt"
+    },
     ":count messages": {
         "one": ":count Nachricht",
         "other": ":count Nachrichten"
@@ -243,8 +251,9 @@
     ":type Tags": ":type-Schlagwörter",
     ":type tags": ":type-Schlagwörter",
     ":value of :max": ":value von :max",
+    ":width by :height pixels": ":width mal :height Pixel",
+    ":width by :height pixels, :x from the left and :y from the top": ":width mal :height Pixel, :x von links und :y von oben",
     "`:language` isn't a language tag, such as `en` or `pt-BR`.": "`:language` ist kein gültiges Sprachkürzel wie `en` oder `pt-BR`.",
-    "A field creates the tags, and the page renames them.": "Die Schlagwörter entstehen über ein Feld und werden auf dieser Seite umbenannt.",
     "A flag shows here once the application defines it.": "Ein Flag erscheint hier, sobald die Anwendung es definiert.",
     "a former user": "einem ehemaligen Benutzer",
     "A job comes here once it has used up its tries.": "Ein Job erscheint hier, sobald alle seine Versuche aufgebraucht sind.",
@@ -528,6 +537,7 @@
     "Crop": "Zuschnitt",
     "Crop :label": ":label zuschneiden",
     "Crop :name": ":name zuschneiden",
+    "crop area": "Zuschnittbereich",
     "Cropped": "Zugeschnitten",
     "Cropping :label": ":label wird zugeschnitten",
     "CSV or Excel (.xlsx), up to :max rows": "CSV oder Excel (.xlsx), bis zu :max Zeilen",
@@ -1259,6 +1269,7 @@
     "Reset their password": "Passwort zurückgesetzt",
     "Reset this dashboard?": "Dieses Dashboard zurücksetzen?",
     "Reset your password": "Passwort zurücksetzen",
+    "resize handle": "Ziehpunkt zum Ändern der Größe",
     "Resize the side panel": "Breite des Seitenbereichs ändern",
     "Resource": "Ressource",
     "Restore": "Wiederherstellen",
@@ -1686,6 +1697,7 @@
     "The notifications couldn't be updated. Try again.": "Die Benachrichtigungen konnten nicht aktualisiert werden. Versuchen Sie es erneut.",
     "The oldest backup is too recent.": "Das älteste Backup ist zu neu.",
     "The oldest was queued :oldest.": "Der älteste wurde :oldest eingereiht.",
+    "The page changes a tag's names alone.": "Diese Seite ändert nur die Namen eines Schlagworts.",
     "The page couldn't load. Check your connection and try again.": "Die Seite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "The page expired, so nothing was saved. Try again.": "Die Seite ist abgelaufen, daher wurde nichts gespeichert. Versuchen Sie es erneut.",
     "The panel couldn't read the app's details at :host. Ask the people who make the app.": "Das Adminpanel konnte die Angaben der App unter :host nicht lesen. Wenden Sie sich an den Hersteller der App.",
@@ -1711,6 +1723,7 @@
     "The selected :attribute is invalid.": "Der gewählte Wert für :attribute ist ungültig.",
     "The selected record is invalid.": "Der gewählte Datensatz ist ungültig.",
     "The server didn't answer. Check whether it was saved before you try again.": "Der Server hat nicht geantwortet. Prüfen Sie, ob gespeichert wurde, bevor Sie es erneut versuchen.",
+    "The server didn't answer. Try again in a moment.": "Der Server hat nicht geantwortet. Versuchen Sie es gleich noch einmal.",
     "The setup key didn't load. Try again.": "Der Einrichtungsschlüssel wurde nicht geladen. Versuchen Sie es erneut.",
     "The token couldn't be created. Try again.": "Das Token konnte nicht erstellt werden. Versuchen Sie es erneut.",
     "The user stopped it": "Vom Benutzer gestoppt",
@@ -1757,6 +1770,7 @@
     "This page": "Diese Seite",
     "This page didn't load": "Diese Seite wurde nicht geladen",
     "This page is hidden from you.": "Diese Seite ist für Sie ausgeblendet.",
+    "This page is out of date, so nothing was changed. Reload it and try again.": "Diese Seite ist veraltet, daher wurde nichts geändert. Laden Sie sie neu und versuchen Sie es erneut.",
     "This page stopped working": "Diese Seite funktioniert nicht mehr",
     "This part didn't load. Check your connection and try again.": "Dieser Teil wurde nicht geladen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "This part didn't load. Reload the page.": "Dieser Teil wurde nicht geladen. Laden Sie die Seite neu.",

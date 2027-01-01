@@ -73,7 +73,7 @@ You may calculate a value that no column holds using :rust[`state_with`]:go[`Sta
 
 ::include[../../php/examples/shop/docs/app/Exports/State/ProductResource.php#resources/exporting/state]{meta='title="app/Admin/ProductResource.php"'}
 
-By default, the items are separated by a comma and a space. An item that contains the separator, or that starts with a quote, is written in quotes, as in `"Tea, coffee", Milk`.
+By default, the items are separated by a comma and a space. An item that contains the separator, or that starts with a quote, is written in quotes, as in `"Tea, coffee", Milk`. The pairs of a [key-value field](../forms/key-value.md) are written as JSON, which an [import](importing.md) reads.
 
 :::php
 If the value doesn't belong to any column of the model, use `ExportColumn::computed` to give it a name and a function.

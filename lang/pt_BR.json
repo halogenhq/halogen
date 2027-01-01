@@ -81,6 +81,16 @@
         "many": ":count de arquivos adicionados",
         "other": ":count arquivos adicionados"
     },
+    ":count items added to :label": {
+        "one": ":count item adicionado a :label",
+        "many": ":count de itens adicionados a :label",
+        "other": ":count itens adicionados a :label"
+    },
+    ":count items removed from :label": {
+        "one": ":count item removido de :label",
+        "many": ":count de itens removidos de :label",
+        "other": ":count itens removidos de :label"
+    },
     ":count messages": {
         "one": ":count mensagem",
         "many": ":count de mensagens",
@@ -275,8 +285,9 @@
     ":type Tags": "Tags de :type",
     ":type tags": "tags de :type",
     ":value of :max": ":value de :max",
+    ":width by :height pixels": ":width por :height pixels",
+    ":width by :height pixels, :x from the left and :y from the top": ":width por :height pixels, a :x da esquerda e a :y do topo",
     "`:language` isn't a language tag, such as `en` or `pt-BR`.": "`:language` não é um código de idioma, como `en` ou `pt-BR`.",
-    "A field creates the tags, and the page renames them.": "Um campo cria as tags, e a página as renomeia.",
     "A flag shows here once the application defines it.": "Uma flag aparece aqui depois que a aplicação a define.",
     "a former user": "um ex-usuário",
     "A job comes here once it has used up its tries.": "Um job vem para cá depois de usar todas as tentativas.",
@@ -565,6 +576,7 @@
     "Crop": "Recortar",
     "Crop :label": "Recortar :label",
     "Crop :name": "Recortar :name",
+    "crop area": "área de recorte",
     "Cropped": "Recortado",
     "Cropping :label": "Recortando :label",
     "CSV or Excel (.xlsx), up to :max rows": "CSV ou Excel (.xlsx), até :max linhas",
@@ -1302,6 +1314,7 @@
     "Reset their password": "Redefiniu a senha",
     "Reset this dashboard?": "Redefinir este dashboard?",
     "Reset your password": "Redefina sua senha",
+    "resize handle": "alça de redimensionamento",
     "Resize the side panel": "Redimensionar o painel lateral",
     "Resource": "Recurso",
     "Restore": "Restaurar",
@@ -1737,6 +1750,7 @@
     "The notifications couldn't be updated. Try again.": "Não foi possível atualizar as notificações. Tente novamente.",
     "The oldest backup is too recent.": "O backup mais antigo é recente demais.",
     "The oldest was queued :oldest.": "O mais antigo entrou na fila :oldest.",
+    "The page changes a tag's names alone.": "Esta página altera apenas os nomes de uma tag.",
     "The page couldn't load. Check your connection and try again.": "Não foi possível carregar a página. Verifique sua conexão e tente novamente.",
     "The page expired, so nothing was saved. Try again.": "A página expirou, então nada foi salvo. Tente novamente.",
     "The panel couldn't read the app's details at :host. Ask the people who make the app.": "O painel não conseguiu ler os dados do app em :host. Fale com quem desenvolve o app.",
@@ -1762,6 +1776,7 @@
     "The selected :attribute is invalid.": "O valor selecionado para o campo :attribute é inválido.",
     "The selected record is invalid.": "O registro selecionado é inválido.",
     "The server didn't answer. Check whether it was saved before you try again.": "O servidor não respondeu. Verifique se foi salvo antes de tentar novamente.",
+    "The server didn't answer. Try again in a moment.": "O servidor não respondeu. Tente novamente em instantes.",
     "The setup key didn't load. Try again.": "Não foi possível carregar a chave de configuração. Tente novamente.",
     "The token couldn't be created. Try again.": "Não foi possível criar o token. Tente novamente.",
     "The user stopped it": "O usuário interrompeu",
@@ -1811,6 +1826,7 @@
     "This page": "Esta página",
     "This page didn't load": "Esta página não carregou",
     "This page is hidden from you.": "Esta página não aparece para você.",
+    "This page is out of date, so nothing was changed. Reload it and try again.": "Esta página está desatualizada, então nada foi alterado. Recarregue-a e tente novamente.",
     "This page stopped working": "Esta página parou de funcionar",
     "This part didn't load. Check your connection and try again.": "Esta parte não carregou. Verifique sua conexão e tente novamente.",
     "This part didn't load. Reload the page.": "Esta parte não carregou. Recarregue a página.",
