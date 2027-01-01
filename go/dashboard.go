@@ -623,7 +623,7 @@ func (d *dashboard) filtersFor(ctx context.Context, values map[string]jsontext.V
 	}
 	shown := maps.Clone(values)
 	access.Hide(shown)
-	labels, err := formLabels(ctx, d.form.Inputs, schema.OperationCreate, shown)
+	labels, err := formLabels(ctx, d.form.Inputs, schema.OperationCreate, access, shown)
 
 	return form, labels, err
 }

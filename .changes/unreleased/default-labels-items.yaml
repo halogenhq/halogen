@@ -1,0 +1,3 @@
+kind: Fixed
+body: An item added to a repeater or a builder shows the label of a select's default, and not the bare value.
+time: 2027-01-02T02:50:01.000000+07:00

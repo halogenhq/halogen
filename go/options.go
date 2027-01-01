@@ -171,7 +171,7 @@ func (r *resource) optionLabels(ctx context.Context, operation schema.Operation,
 	}
 	access.Hide(attributes)
 
-	return formLabels(ctx, recordInputs(r.resolved.inputs), operation, attributes)
+	return formLabels(ctx, recordInputs(r.resolved.inputs), operation, access, attributes)
 }
 
 // The create form starts on fill, from the URL, or else on each field's default.
@@ -186,20 +186,25 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 	}
 	inputs := recordInputs(r.resolved.inputs)
 
-	return formLabels(ctx, inputs, schema.OperationCreate, startingValues(inputs, schema.OperationCreate, access, fill, defaults))
+	return formLabels(ctx, inputs, schema.OperationCreate, access, startingValues(inputs, schema.OperationCreate, access, fill, defaults))
 }
 
-// modalLabels names the choices that the modal of an action, whose fields are inputs, starts with by its defaults.
-func modalLabels(ctx context.Context, inputs []bind.Input, access bind.Access) (schema.OptionLabels, error) {
+// modalStart returns the computed defaults that the modal of an action, whose fields are inputs, starts with, and the
+// labels of the choices that it starts with by any default.
+func modalStart(ctx context.Context, inputs []bind.Input, access bind.Access) (map[string]jsontext.Value, schema.OptionLabels, error) {
 	if ctx.Value(panelKey{}) == nil || ctx.Value(declaredKey{}) != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	defaults, err := bind.ResolveDefaults(ctx, inputs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	labels, err := formLabels(ctx, inputs, schema.OperationCreate, access, startingValues(inputs, schema.OperationCreate, access, defaults))
+	if err != nil || len(labels) == 0 {
+		return defaults, nil, err
 	}
 
-	return formLabels(ctx, inputs, schema.OperationCreate, startingValues(inputs, schema.OperationCreate, access, defaults))
+	return defaults, labels, nil
 }
 
 // startingValues are what the form of inputs starts with on operation's page, short of what access hides: the first of
@@ -224,10 +229,83 @@ func startingValues(inputs []bind.Input, operation schema.Operation, access bind
 	return start
 }
 
-// formLabels names the choices that values, those by column of a form of inputs on operation's page, make.
-func formLabels(ctx context.Context, inputs []bind.Input, operation schema.Operation, values schema.ResourceRecord) (schema.OptionLabels, error) {
+// heldValues are the values of a form of inputs, and what each item that the user adds to one of its lists starts with,
+// by the path of the list and, in a builder, of the block.
+type heldValues struct {
+	inputs []bind.Input
+	values schema.ResourceRecord
+	added  map[string]schema.ResourceRecord
+}
+
+// The items that hold the field at path, or the form's own values for a field of no list.
+func (h heldValues) items(path string) []schema.ResourceRecord {
+	items := itemsHolding(h.inputs, h.values, path)
+	if at := strings.LastIndex(path, "."); at > 0 {
+		if start, ok := h.added[path[:at]]; ok {
+			items = append(items, start)
+		}
+	}
+
+	return items
+}
+
+func (h heldValues) add(operation schema.Operation, access bind.Access, defaults map[string]jsontext.Value) {
+	for _, list := range h.inputs {
+		// The one record of a layout that is there already starts nothing but the items of its own lists.
+		isHeld := list.Items != nil && list.Items.One && h.values[list.Field.Column].Kind() == '{'
+		h.addTo(list, operation, access, defaults, "", isHeld)
+	}
+}
+
+func (h heldValues) addTo(list bind.Input, operation schema.Operation, access bind.Access, defaults map[string]jsontext.Value, prefix string, isHeld bool) {
+	column := list.Field.Column
+	if list.Items == nil || access.IsHidden(column) {
+		return
+	}
+	for _, kind := range list.Items.Kinds {
+		path := prefix + column
+		if kind.Block != "" {
+			path += "." + kind.Block
+		}
+		access, defaults := access.Items(column, kind.Block), bind.ItemDefaults(defaults, column, kind.Block)
+		if !isHeld {
+			h.added[path] = startingValues(kind.Inputs, operation, access, defaults)
+		}
+		for _, nested := range kind.Inputs {
+			h.addTo(nested, operation, access, defaults, path+".", false)
+		}
+	}
+}
+
+// Whether an item that the user adds to list starts with a choice that has a label, or an icon that has a drawing.
+func addsChoices(list bind.Input) bool {
+	if list.Items == nil {
+		return false
+	}
+	for path, field := range bind.FieldsOf([]bind.Input{list}, "") {
+		isStarted := len(field.Default) > 0 || field.DefaultFunc != nil
+		if isStarted && strings.Contains(path, ".") && (field.Options != nil || field.Icons != nil) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// formLabels names the choices that values, those by column of a form of inputs on operation's page, make, and those
+// that an item that the user of access adds starts with.
+func formLabels(ctx context.Context, inputs []bind.Input, operation schema.Operation, access bind.Access, values schema.ResourceRecord) (schema.OptionLabels, error) {
 	inputs = bind.On(inputs, operation)
-	labels, err := itemOptionLabels(ctx, inputs, values)
+	held := heldValues{inputs: inputs, values: values, added: map[string]schema.ResourceRecord{}}
+	lists := slices.DeleteFunc(slices.Clone(inputs), func(input bind.Input) bool { return !addsChoices(input) })
+	if operation != schema.OperationView && len(lists) > 0 {
+		defaults, err := bind.ResolveDefaults(ctx, lists)
+		if err != nil {
+			return nil, err
+		}
+		held.add(operation, access, defaults)
+	}
+	labels, err := itemOptionLabels(ctx, held)
 	if err != nil {
 		return nil, err
 	}
@@ -247,11 +325,11 @@ func formLabels(ctx context.Context, inputs []bind.Input, operation schema.Opera
 		if input.Icons == nil {
 			continue
 		}
-		var held []schema.Icon
-		for _, icon := range itemOptionValues(inputs, values, path) {
-			held = append(held, schema.Icon(icon))
+		var chosen []schema.Icon
+		for _, icon := range keysAt(held.items(path), path) {
+			chosen = append(chosen, schema.Icon(icon))
 		}
-		if drawings := icons.Named(held...); drawings != nil {
+		if drawings := icons.Named(chosen...); drawings != nil {
 			labels[path] = schema.OptionLabel{IconNodes: drawings}
 		}
 	}
@@ -306,18 +384,18 @@ func chosenLabel(ctx context.Context, input bind.Input, raw jsontext.Value) (sch
 	return schema.OptionLabel{Label: found[0].Label}, true, nil
 }
 
-func itemOptionLabels(ctx context.Context, inputs []bind.Input, record schema.ResourceRecord) (schema.OptionLabels, error) {
+func itemOptionLabels(ctx context.Context, held heldValues) (schema.OptionLabels, error) {
 	labels := schema.OptionLabels{}
-	for path, input := range optionFields(inputs) {
+	for path, input := range optionFields(held.inputs) {
 		if !strings.Contains(path, ".") {
 			continue
 		}
 		var found []schema.SelectOption
 		var err error
 		if input.Morph != nil {
-			found, err = itemMorphOptions(ctx, input, itemsHolding(inputs, record, path))
+			found, err = itemMorphOptions(ctx, input, held.items(path))
 		} else {
-			found, err = optionsOf(ctx, input, itemOptionValues(inputs, record, path))
+			found, err = optionsOf(ctx, input, keysAt(held.items(path), path))
 		}
 		if err != nil {
 			return nil, err
@@ -365,11 +443,16 @@ func itemMorphOptions(ctx context.Context, input bind.Input, items []schema.Reso
 }
 
 func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path string) []string {
+	return keysAt(itemsHolding(inputs, record, path), path)
+}
+
+// The keys that the field at path chooses in items, those that hold it, each once.
+func keysAt(items []schema.ResourceRecord, path string) []string {
 	column := path[strings.LastIndex(path, ".")+1:]
 	var keys []string
-	for _, item := range itemsHolding(inputs, record, path) {
+	for _, item := range items {
 		if raw := item[column]; len(raw) > 0 {
-			if key := keyOf(raw); key != "" {
+			if key := keyOf(raw); key != "" && !slices.Contains(keys, key) {
 				keys = append(keys, key)
 			}
 		}

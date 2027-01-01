@@ -5,9 +5,16 @@ declare(strict_types=1);
 use Halogen\Action\ExportBulkAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ExportDownloaded;
+use Halogen\Export\ExportColumn;
+use Halogen\Export\Exporter;
 use Halogen\Export\FinishExport;
 use Halogen\Export\PlanExport;
 use Halogen\Export\WriteExportPart;
+use Halogen\Form\Field;
+use Halogen\Form\Select;
+use Halogen\Form\TextInput;
+use Halogen\Imports\ImportColumn;
+use Halogen\Imports\Importer;
 use Halogen\Panel;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -17,6 +24,7 @@ use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
+use Halogen\Tests\Fixtures\Festival\Speaker;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Events\QueryExecuted;
@@ -65,6 +73,39 @@ it('offers the columns that the user sees, and those of its own', function () {
     depot('freelancer');
     $schema = wire(propsOf(get('/depot/forge/orders'), 'ResourcesIndexProps'));
     expect(data_get($schema, 'resource.table.exporter'))->toBeNull()->and(array_column((array) data_get($schema, 'headerActions'), 'name'))->not->toContain('export');
+});
+
+it('labels the choices that the options of the dialogs start with', function () {
+    app()->bind(OrderResource::class, fn (): OrderResource => new class extends OrderResource
+    {
+        public function export(Columns $order): Exporter
+        {
+            return Exporter::make([ExportColumn::make($order->email)])->options(Speaker::class, $this->startsOnSteel(...));
+        }
+
+        public function import(Columns $order): Importer
+        {
+            return Importer::make([ImportColumn::make($order->reference)->requiredMapping()])->options(Speaker::class, $this->startsOnSteel(...));
+        }
+
+        /**
+         * @param  Columns<Speaker>  $options
+         * @return list<Field>
+         */
+        private function startsOnSteel(Columns $options): array
+        {
+            return [
+                TextInput::make($options->name)->required(),
+                Select::make($options->topic)->searchResultsUsing(fn (string $search): array => ['steel' => 'Steel'])
+                    ->optionLabelsUsing(fn (array $topics): array => ['steel' => 'Steel'])->default('steel'),
+            ];
+        }
+    });
+    depot('editor');
+    $schema = wire(propsOf(get('/depot/forge/orders'), 'ResourcesIndexProps'));
+
+    expect(data_get($schema, 'resource.table.exporter.optionLabels'))->toBe(['topic' => 'Steel'])
+        ->and(data_get($schema, 'resource.table.importer.optionLabels'))->toBe(['topic' => 'Steel']);
 });
 
 it('lists and exports an amount in the currency of its record', function () {

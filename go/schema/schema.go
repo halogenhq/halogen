@@ -671,6 +671,9 @@ type Exporter struct {
 	// user picks another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's
 	// own.
 	Formats []ExportFormat `json:"formats"`
+	// OptionLabels is the labels of the choices that the options' selects start with by their
+	// defaults.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Options is the components of the options that the dialog asks for under the columns and the
 	// kinds of file, whose values the request sends as `options`.
 	Options []Component `json:"options,omitzero"`
@@ -1109,6 +1112,9 @@ type Importer struct {
 	HeaderOffset *int64 `json:"headerOffset,omitzero"`
 	// MaxRows is the most rows that a file may hold.
 	MaxRows int64 `json:"maxRows"`
+	// OptionLabels is the labels of the choices that the options' selects start with by their
+	// defaults.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Options is the components of the options that the dialog asks for under the file's columns.
 	// The request sends their values as `options`, a JSON object as text, since its body holds the
 	// file.
@@ -1291,7 +1297,8 @@ type OptionForm struct {
 
 // OptionLabels is the labels of the records that a record's relationship fields have chosen, by
 // field, or for a select in a list's items, by its path, as `sections.story.post_id`, which the
-// edit and View pages preload.
+// edit and View pages preload. Those at such a path also name what an item that the user adds to
+// the list starts with.
 type OptionLabels map[string]OptionLabel
 
 // Page is a page of the panel besides the resources', such as its settings: a form of fields,

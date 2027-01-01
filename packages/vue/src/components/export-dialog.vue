@@ -180,6 +180,7 @@ function submit() {
                 <PartSuspense v-if="exporter.options">
                     <TransferOptions
                         :components="exporter.options"
+                        :option-labels="exporter.optionLabels"
                         :url="url"
                         :resource-url="resourceUrl"
                         @store="(store) => (options = store)"
