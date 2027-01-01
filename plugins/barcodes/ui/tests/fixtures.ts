@@ -78,7 +78,7 @@ export const labels: BarcodesLabelsProps = {
         tooMany: 'The browser prints at most :count labels at once. Choose fewer copies or records.',
         skipped:
             ':count record has no code that fits, so it has no label.|:count records have no code that fits, so they have no labels.',
-        scale: 'In the print window, keep the scale at 100%.',
+        scale: 'In the print window, choose the same paper and keep the scale at 100%.',
         preview: 'Preview of the sheets',
     },
 };

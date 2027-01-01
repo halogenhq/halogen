@@ -179,7 +179,7 @@ fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
 
 It opens a page that previews the sheets, where the user chooses the paper, the copies and the first free label of a used sheet.
 
-- Keep the scale of the print window at 100%, or the labels miss the paper.
+- In the print window, choose the same paper and keep the scale at 100%, or the labels miss the paper. Chrome chooses the paper itself.
 - A record without a code that fits its format gets no label. The page says how many it left out.
 - One run takes 1,000 records, and the page prints 2,000 labels.
 - The page keeps the labels for an hour in the application's [cache](https://laravel.com/rust/docs/0.x/cache), for that user alone.

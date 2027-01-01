@@ -861,7 +861,7 @@
     "Import finished": "インポートが完了しました",
     "Import stopped": "インポートが停止しました",
     "In": "対象テナント",
-    "In the print window, keep the scale at 100%.": "印刷画面では倍率を100%のままにしてください。",
+    "In the print window, choose the same paper and keep the scale at 100%.": "印刷画面で同じ用紙を選び、倍率を100%のままにしてください。",
     "Insert a block": "ブロックを挿入",
     "Insert a merge tag": "差し込みタグを挿入",
     "Insert after :label": ":labelの後に挿入",
