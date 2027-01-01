@@ -33,7 +33,8 @@ The Go Forge's areas are packages under `go/examples/demo/tests/`: `posts`, `com
 
 `DATABASE_URL` names a server on which each test gets a database of its own, or a SQLite file. In Rust, MySQL and MariaDB take `--no-default-features --features mysql`, and SQLite `--no-default-features --features sqlite` and a URL that ends in `?mode=rwc`. The Go Forge's tests run on SQLite in memory unless `DATABASE_URL` names a server. The Forges' READMEs have the commands.
 
-- The posts' full-text search tests skip MySQL and MariaDB, whose index reads committed rows alone (U49).
+- The posts' full-text search tests skip MySQL and MariaDB, whose index reads committed rows alone (U49). An HTTP case finds a post that it wrote by its place in the list, as with `sort=-id`.
+- MySQL and MariaDB commit the test's transaction as a table changes, and what the application then saves in a transaction fails. In Go, `tests.Alter` changes a table and skips the test there. In Rust, the test takes `cfg_attr(feature = "mysql", ignore = "..")`.
 - Engines differ in `NULL`'s order, accents and case (D41). Test a list's order on each kind that the query branches on.
 
 ## Requests and assertions
