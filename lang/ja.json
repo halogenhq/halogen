@@ -1445,6 +1445,7 @@
     "The :attribute field and :other must be different.": ":attributeと:otherには異なる値を指定してください。",
     "The :attribute field can't be worked out. Tell an admin.": ":attributeの状態を判定できません。管理者に連絡してください。",
     "The :attribute field confirmation does not match.": ":attributeと確認用の入力が一致しません。",
+    "The :attribute field doesn't take the merge tag :tag.": ":attributeには差し込みタグ:tagを使用できません。",
     "The :attribute field doesn't take phone numbers from this country.": ":attributeにはこの国の電話番号を使用できません。",
     "The :attribute field format is invalid.": ":attributeの形式が正しくありません。",
     "The :attribute field has a duplicate value.": ":attributeの値が重複しています。",

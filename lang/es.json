@@ -1539,6 +1539,7 @@
     "The :attribute field and :other must be different.": "El campo :attribute y :other deben ser diferentes.",
     "The :attribute field can't be worked out. Tell an admin.": "No se puede calcular el campo :attribute. Avisa a un administrador.",
     "The :attribute field confirmation does not match.": "La confirmación del campo :attribute no coincide.",
+    "The :attribute field doesn't take the merge tag :tag.": "El campo :attribute no admite la variable :tag.",
     "The :attribute field doesn't take phone numbers from this country.": "El campo :attribute no admite números de teléfono de este país.",
     "The :attribute field format is invalid.": "El formato del campo :attribute no es válido.",
     "The :attribute field has a duplicate value.": "El campo :attribute tiene un valor duplicado.",
