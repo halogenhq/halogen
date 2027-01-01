@@ -182,6 +182,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             actor: serde_json::to_value(user.auth_id())?,
             factor: factor.to_owned(),
             ip: request.ip().to_string(),
+            repeated: mfa::note_failed(session, user)?,
         })
         .await;
         // The framework reads an empty recovery code as null: a wrong one, whose error shows where the user types it.

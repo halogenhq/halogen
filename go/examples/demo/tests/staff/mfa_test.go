@@ -68,6 +68,25 @@ func TestAuthenticatorStepsPassOnceAndOnlyInsideTheWindow(t *testing.T) {
 	answer(0).AssertStatus(429)
 }
 
+func TestALoginTellsItsFirstWrongAnswerFromTheNext(t *testing.T) {
+	client := tests.New(t)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
+	events := eventtest.New(client)
+	for range 2 {
+		browser := passwordStep(client, admin)
+		for range 2 {
+			browser.PostJSON(challenge, map[string]string{"recovery_code": "another-code"}).AssertUnprocessable()
+		}
+	}
+	var repeated []bool
+	for _, e := range events.Dispatched[halogen.SecondFactorFailed]() {
+		repeated = append(repeated, e.Repeated)
+	}
+	if want := []bool{false, true, false, true}; !slices.Equal(repeated, want) {
+		t.Errorf("the wrong answers say that they repeat as %v, not %v", repeated, want)
+	}
+}
+
 func TestConcurrentChallengesSpendEachCodeOnce(t *testing.T) {
 	client := tests.New(t).Freeze()
 	admin := tests.Staff(t, client.Context(), models.RoleAdmin)

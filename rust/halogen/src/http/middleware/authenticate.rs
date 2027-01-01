@@ -3,6 +3,7 @@ use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
 use super::{detour, is_session_read_only, request_user, unauthenticated};
+use crate::accounts::impersonation::impersonator_of;
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
 use crate::http::memo;
 use crate::macro_support::boxed;
@@ -54,6 +55,11 @@ impl<U: PanelUser, P: PanelId> Authenticate<U, P> {
             let login = self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND)?;
             return detour(&request, login);
         };
+        if let Ok(session) = request.session()
+            && let Some(impersonator) = impersonator_of(session, &user)?
+        {
+            Origin::Impersonation { impersonator }.enter();
+        }
         let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
             Ok(AuthorizationDenied {
                 panel: self.0.path.to_string(),
