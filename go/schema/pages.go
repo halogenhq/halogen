@@ -1254,6 +1254,9 @@ type ResourcesIndexProps struct {
 	// values: none for a table without any, and for a list with one page or one that scrolls on
 	// without pages.
 	PageSummaries Nullable[ColumnSummaries] `json:"pageSummaries,omitzero"`
+	// PlannerRows is the rows of the table's planner, in order, when the query lays the list out as
+	// one.
+	PlannerRows Nullable[[]PlannerRow] `json:"plannerRows,omitzero"`
 	// Query is the table's search, sort, group, filters, tab and page, absent where Records is.
 	Query *TableQuery `json:"query,omitzero"`
 	// RecordActions is what each record action is on each record of the page.

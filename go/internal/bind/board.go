@@ -13,15 +13,21 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Board is the layout that groups a list's records into columns by the
-// value of one of theirs, which a card's move writes as Editable's cell does.
-type Board struct {
+// LaneColumn is the column whose values are the columns of a board, or the rows of a planner, which a move writes as
+// Editable's cell does.
+type LaneColumn struct {
 	Column   string
 	Editable Editable
-	// Nullable is whether the board starts with the records without a value.
+	// Nullable is whether the lanes start with the records without a value.
 	Nullable bool
-	// Limit is the most related records that the board shows, or nil for 50.
+	// Limit is the most related records that have a lane, or nil for 50.
 	Limit *int
+}
+
+// Board is the layout that groups a list's records into columns by the
+// value of one of theirs, which a card's move writes.
+type Board struct {
+	LaneColumn
 	// CanMove, when set, returns the refusal of a move of record to the
 	// encoded value for the user on ctx, and Callback the model and the user
 	// that it takes.
@@ -29,9 +35,8 @@ type Board struct {
 	Callback *Callback
 }
 
-// Lane is a column of a board as a list's query reads it: a value of the
-// board's column, or nil for the records without one, and the title of the
-// related record that it is the key of.
+// Lane is a column of a board or a row of a planner as a list's query reads it: a value of the layout's column, or nil
+// for the records without one, and the title of the related record that it is the key of.
 type Lane struct {
 	Value *string
 	Label *string
@@ -46,18 +51,17 @@ func (l Lane) Key() string {
 	return *l.Value
 }
 
-// Lanes returns the board's columns, whose related records are related on a
-// board by a relationship.
-func (b *Board) Lanes(related []schema.SelectOption) []Lane {
+// Lanes returns the lanes of the column's values, whose related records are related for a relationship's.
+func (c *LaneColumn) Lanes(related []schema.SelectOption) []Lane {
 	var lanes []Lane
-	if b.Nullable {
+	if c.Nullable {
 		lanes = append(lanes, Lane{})
 	}
 	for _, option := range related {
 		lanes = append(lanes, Lane{Value: &option.Value, Label: &option.Label})
 	}
-	if b.Editable.Relationship == nil {
-		for _, value := range b.Editable.Options {
+	if c.Editable.Relationship == nil {
+		for _, value := range c.Editable.Options {
 			lanes = append(lanes, Lane{Value: &value})
 		}
 	}
@@ -66,22 +70,22 @@ func (b *Board) Lanes(related []schema.SelectOption) []Lane {
 }
 
 // Constraint is what keeps the records of lane alone.
-func (b *Board) Constraint(lane Lane) Constraint {
+func (c *LaneColumn) Constraint(lane Lane) Constraint {
 	if lane.Value == nil {
-		return Constraint{Column: b.Column, Op: ConstraintNull}
+		return Constraint{Column: c.Column, Op: ConstraintNull}
 	}
 
-	return Constraint{Column: b.Column, Op: ConstraintEq, Values: []any{*lane.Value}}
+	return Constraint{Column: c.Column, Op: ConstraintEq, Values: []any{*lane.Value}}
 }
 
 // On keeps q's records to those of lanes.
-func (b *Board) On(ctx context.Context, q rows.Rows, lanes []Lane) rows.Rows {
+func (c *LaneColumn) On(ctx context.Context, q rows.Rows, lanes []Lane) rows.Rows {
 	if len(lanes) == 0 {
-		return Constrain(ctx, q, []Constraint{{Column: b.Column, Op: ConstraintIn, Values: []any{}}})
+		return Constrain(ctx, q, []Constraint{{Column: c.Column, Op: ConstraintIn, Values: []any{}}})
 	}
 	groups := make([][]Constraint, len(lanes))
 	for i, lane := range lanes {
-		groups[i] = []Constraint{b.Constraint(lane)}
+		groups[i] = []Constraint{c.Constraint(lane)}
 	}
 
 	return Constrain(ctx, q, []Constraint{{Op: ConstraintAny, Groups: groups}})

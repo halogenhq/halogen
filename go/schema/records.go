@@ -27,6 +27,26 @@ type BulkSelection struct {
 	Versions RecordVersions `json:"versions,omitzero"`
 }
 
+// PlannerRow is a row of a planner for the user.
+type PlannerRow struct {
+	// Label is the title of the related record that the row is of.
+	Label *string `json:"label,omitzero"`
+	// Unavailable is the time that the row isn't free, which the planner shades and which refuses
+	// nothing. Absent when there is none.
+	Unavailable []UnavailableTime `json:"unavailable,omitzero"`
+	// Value is the key of the related record as text, or none for the row of the records without one.
+	Value *string `json:"value"`
+}
+
+// UnavailableTime is a stretch of time in a row of a planner, whose moments are as its columns hold
+// them: instants in UTC, wall times, or dates.
+type UnavailableTime struct {
+	// End is when it ends: the moment itself, or the last day for a planner of dates.
+	End string `json:"end"`
+	// Start is when it starts.
+	Start string `json:"start"`
+}
+
 // BoardColumnRecords is a column of a board as the list's query fills it.
 type BoardColumnRecords struct {
 	// Label is the title of the related record that a board by a relation has as the column.

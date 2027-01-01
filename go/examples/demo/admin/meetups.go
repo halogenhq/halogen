@@ -438,6 +438,10 @@ func meetupTable(m *models.Meetup) *table.Table {
 		// Organisers spread the nights over the month, and drag one to the
 		// day that the venue has free.
 		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title).Color(schema.CustomColor("chlorine"))).
+		// Before they book a venue, they look at which nights of the month it is
+		// taken.
+		Planner(table.NewPlanner(&m.StartsAt).End(&m.EndsAt).Relationship(&m.Venue, &m.Venue.Name).Title(&m.Title).
+			Color(schema.CustomColor("chlorine")).DefaultView(schema.PlannerViewMonth)).
 		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).OrderFunc(nextOccurrence))
 }
 

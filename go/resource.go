@@ -1303,6 +1303,13 @@ func indexColumns(routeKey, title string, table schema.Table) []string {
 			}
 		}
 	}
+	if planner := table.Planner; planner != nil {
+		for _, column := range []string{planner.Start, planner.End, planner.Row, planner.Title} {
+			if column != "" && !slices.Contains(columns, column) {
+				columns = append(columns, column)
+			}
+		}
+	}
 	if title != "" && !slices.Contains(columns, title) {
 		columns = append(columns, title)
 	}
@@ -1577,8 +1584,19 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	list := seen.list
 	query = seen.sorted(query)
 	totals := r.totals(req, list.Aggregates)
-	if query.Layout == schema.ListLayoutCalendar {
+	var plannerRows []schema.PlannerRow
+	switch query.Layout {
+	case schema.ListLayoutCalendar:
 		scoped = list.Calendar.On(req, scoped, query)
+	case schema.ListLayoutPlanner:
+		lanes, err := r.lanes(req, &list.Planner.Rows)
+		if err != nil {
+			return recordList{}, err
+		}
+		if plannerRows, err = list.Planner.Read(req, lanes, query); err != nil {
+			return recordList{}, err
+		}
+		scoped = list.Planner.On(req, scoped, lanes, query)
 	}
 	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, totals)
 	if err != nil {
@@ -1618,9 +1636,9 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 			total += int(column.Total)
 		}
 		paginator = pagination.New(items, total, pagination.Page{Number: 1, Size: max(total, 1)}).Map(bind.BlankRow)
-	case query.Layout == schema.ListLayoutCalendar:
+	case query.Layout == schema.ListLayoutCalendar, query.Layout == schema.ListLayoutPlanner:
 		var total int
-		if items, total, err = r.calendarRecords(req, list, listing); err != nil {
+		if items, total, err = r.recordsOfDays(req, list, listing); err != nil {
 			return recordList{}, err
 		}
 		paginator = pagination.New(items, total, pagination.Page{Number: 1, Size: max(total, 1)}).Map(bind.BlankRow)
@@ -1690,7 +1708,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		}
 	}
 
-	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Parents: parents, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
+	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, PlannerRows: plannerRows, Parents: parents, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
 func (r *resource) paginate(ctx context.Context, listing bind.Listing, page pagination.Page, counted *int64) (*pagination.Paginator[any], error) {

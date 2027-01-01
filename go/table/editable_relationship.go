@@ -16,8 +16,15 @@ import (
 // Relationship offers the records of a belongs-to relationship by title, a
 // pointer to a column of its record, as in Relationship(&p.Author, &p.Author.Name).
 func (c *SelectColumn) Relationship[R, V any](relation **R, title *V) *SelectColumn {
+	c.relationship = cellRelationship(relation, title)
+
+	return c
+}
+
+func cellRelationship[R, V any](relation **R, title *V) func(probe *bind.Probe, column bind.Field) (*bind.CellRelationship, error) {
 	name, problem := bind.ColumnIn(*relation, title)
-	c.relationship = func(probe *bind.Probe, column bind.Field) (*bind.CellRelationship, error) {
+
+	return func(probe *bind.Probe, column bind.Field) (*bind.CellRelationship, error) {
 		if problem != nil {
 			return nil, problem
 		}
@@ -75,5 +82,4 @@ func (c *SelectColumn) Relationship[R, V any](relation **R, title *V) *SelectCol
 			},
 		}, nil
 	}
-	return c
 }

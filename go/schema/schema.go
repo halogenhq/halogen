@@ -1636,6 +1636,47 @@ type Calendar struct {
 	WithoutTimezone *bool `json:"withoutTimezone,omitzero"`
 }
 
+// Planner is a layout that shows a table's records in a row for each related record, over the hours of
+// a day or the days of a week or a month. A record that the user moves writes its columns through
+// `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and the key
+// of its new row, or null for the row without one, as the `row` when that changes. One that they
+// resize goes through `PATCH {panel}/{resource}/{key}/columns/{end}`. The page's PlannerRows holds the
+// rows.
+type Planner struct {
+	// Color is the color of the records in the rows, primary unless set.
+	Color Color `json:"color,omitzero"`
+	// DefaultView is the view that opens when the query names none: unless set, the day, or the week
+	// for columns of dates, which have no day.
+	DefaultView PlannerView `json:"defaultView,omitzero"`
+	// End is the model's column that holds when a record ends, which may be null: the moment itself,
+	// or the last day for a column of dates.
+	End string `json:"end,omitzero"`
+	// Hours is the hours that the day shows, which widen for a record outside them: the whole day
+	// unless set.
+	Hours *PlannerHours `json:"hours,omitzero"`
+	// Row is the model's column that holds the key of the related record whose row a record is in,
+	// whose value each record carries.
+	Row string `json:"row"`
+	// Start is the model's column that holds when a record starts, whose value each record carries.
+	Start string `json:"start"`
+	// Title is the model's column that names a record, in place of the resource's record title.
+	Title string `json:"title,omitzero"`
+	// WithoutMoves is whether the records keep their place.
+	WithoutMoves *bool `json:"withoutMoves,omitzero"`
+	// WithoutTime is whether the columns hold dates, which take whole days.
+	WithoutTime *bool `json:"withoutTime,omitzero"`
+	// WithoutTimezone is whether the columns hold wall times, which no time zone shifts.
+	WithoutTimezone *bool `json:"withoutTimezone,omitzero"`
+}
+
+// PlannerHours is the hours of a day that a planner shows.
+type PlannerHours struct {
+	// From is the time of the day that they start at, as in `08:00`.
+	From string `json:"from"`
+	// Until is the time of the day that they end at, as in `18:00`, or `24:00` for the end of the day.
+	Until string `json:"until"`
+}
+
 // Table is the list page of a resource.
 type Table struct {
 	// AllPaginationPageOption is whether the per-page selector offers "All", the page size of
@@ -1756,6 +1797,8 @@ type Table struct {
 	// PaginationPageOptions is the page sizes that the per-page selector offers, the only ones a
 	// request may ask for.
 	PaginationPageOptions []int64 `json:"paginationPageOptions"`
+	// Planner is the planner that the list offers beside its rows, which `?layout=planner` shows.
+	Planner *Planner `json:"planner,omitzero"`
 	// PollingInterval is how often the list reloads its records, in milliseconds.
 	PollingInterval *int64 `json:"pollingInterval,omitzero"`
 	// PollingToggle is whether the list offers its viewer to pause and resume the polling, which the
@@ -1866,9 +1909,10 @@ type TableTree struct {
 	MaxDepth *int64 `json:"maxDepth,omitzero"`
 }
 
-// TableWidgetData is the data of a `TableWidget`: its resource's schema and a page of its records,
-// as a relation manager's tab receives them, with the record actions that the widget offers,
-// whether the table has a pager, and its columns' summaries.
+// TableWidgetData is the data of a `TableWidget`, and of a `CalendarWidget` or a `PlannerWidget`, whose
+// Query lays the records out on the table's calendar or planner: its resource's schema and a page of
+// its records, as a relation manager's tab receives them, with the record actions that the widget
+// offers, whether the table has a pager, and its columns' summaries.
 type TableWidgetData struct {
 	// Can is what the user may do to each record of the page.
 	Can RecordAbilities `json:"can"`
@@ -1878,6 +1922,8 @@ type TableWidgetData struct {
 	ListURL *string `json:"listUrl,omitzero"`
 	// Paginated is whether the table pages its records, rather than showing the first of them alone.
 	Paginated bool `json:"paginated"`
+	// PlannerRows is the rows of the planner that a `PlannerWidget` shows, in order.
+	PlannerRows []PlannerRow `json:"plannerRows,omitzero"`
 	// Query is the table's search, sort, filters, tab and page.
 	Query TableQuery `json:"query"`
 	// RecordActions is what each record action is on each record of the page, when the widget offers

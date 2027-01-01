@@ -123,6 +123,7 @@ func (t *sourceTable) check(c SourceCapabilities) error {
 		{len(list.Groups) > 0, "groups, which order a model's query"},
 		{list.Board != nil, "a Board, which groups a model's query"},
 		{list.Calendar != nil, "a Calendar, which narrows a model's query"},
+		{list.Planner != nil, "a Planner, which narrows a model's query"},
 		{list.Tree != nil, "a Tree, which reads a relationship of a model"},
 		{list.Reorder != nil, "Reorderable, which writes the positions through a model's query"},
 	} {

@@ -193,7 +193,7 @@ func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 		}
 		shown.Columns = append(shown.Columns, lane)
 	}
-	bound := &bind.Board{Column: field.Column, Editable: *column.editable, Nullable: field.Type.Kind() == reflect.Pointer, Limit: b.limit}
+	bound := &bind.Board{LaneColumn: bind.LaneColumn{Column: field.Column, Editable: *column.editable, Nullable: field.Type.Kind() == reflect.Pointer, Limit: b.limit}}
 	bound.Editable.Label, bound.Editable.Message = column.base.Label, bind.MessageOf(column.label)
 	if b.canMove != nil {
 		if b.moves != field.Type {

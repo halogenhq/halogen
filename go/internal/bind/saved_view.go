@@ -20,7 +20,7 @@ const (
 // ViewQuery returns what a saved view keeps of raw, a list's query string,
 // as table reads it: the search, the column searches, the sort, the group,
 // the page size, the tab, the content locale among locales, the panel's, of
-// a table with translatable columns, the layout with its calendar's view, and
+// a table with translatable columns, the layout with its calendar's or its planner's view, and
 // the filters that the query string
 // sets and the table offers, without its page. An empty group= and an empty
 // filter[] stay, since they open the list past its default group and
@@ -72,6 +72,9 @@ func ViewQuery(raw string, table *Table, locales []string) string {
 	}
 	if query.Calendar != "" && query.Calendar != table.Calendar.View {
 		add("calendar", string(query.Calendar))
+	}
+	if query.Planner != "" && query.Planner != table.Planner.View {
+		add("planner", string(query.Planner))
 	}
 	if query.PerPage != nil {
 		add("per_page", strconv.FormatInt(*query.PerPage, 10))

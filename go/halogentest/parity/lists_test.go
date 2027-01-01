@@ -29,6 +29,7 @@ func init() {
 		"v1/tree.json":           tree,
 		"v1/board.json":          board,
 		"v1/calendar.json":       calendar,
+		"v1/planner.json":        planner,
 		"v1/table-query.json":    tableQuery,
 		"v1/summaries.json":      summaries,
 		"v1/icon-counts.json":    iconCounts,
@@ -258,6 +259,19 @@ func calendar(t testing.TB) []conformance.Parts {
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Calendar(table.NewCalendar(&p.PublishedAt).Title(&p.Title).Color(schema.ColorSuccess))
+		}))},
+	}
+}
+
+func planner(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).
+				Planner(table.NewPlanner(&p.PublishedAt).Relationship(&p.Author, &p.Author.Name).Title(&p.Title).Hours("08:00", "18:00"))
+		}))},
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).
+				Planner(table.NewPlanner(&p.EmbargoOn).Relationship(&p.Author, &p.Author.Name).Color(schema.ColorSuccess).DefaultView(schema.PlannerViewMonth).WithoutMoves())
 		}))},
 	}
 }
