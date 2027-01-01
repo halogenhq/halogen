@@ -128,18 +128,14 @@ func Attach(format Format, content any, rules *Rules, base string, resolve Resol
 }
 
 // Detach returns content without its attached images, which Attachments
-// lists. The images that hold no file stay.
+// lists, each with the figure around it and its caption. The images that
+// hold no file stay.
 func Detach(format Format, content any, base string) any {
 	switch content := content.(type) {
 	case string:
 		switch format {
 		case FormatHTML:
-			return replaceImages(content, func(image html.Token) string {
-				if Attribute(image, "data-id") != "" {
-					return ""
-				}
-				return OpeningTag(image.Data, image.Attr)
-			})
+			return detachHTML(content)
 		case FormatMarkdown:
 			for _, destination := range markdownImages(content) {
 				if _, ok := markdownAttachment(destination, base); ok {
@@ -158,6 +154,46 @@ func Detach(format Format, content any, base string) any {
 	return content
 }
 
+func detachHTML(content string) string {
+	var kept []string
+	// Where each open figure starts in kept.
+	var figures []int
+	// How deep the reader is in a dropped figure.
+	dropped := 0
+	tokens := html.NewTokenizer(strings.NewReader(content))
+	for {
+		kind := tokens.Next()
+		if kind == html.ErrorToken {
+			return strings.Join(kept, "")
+		}
+		raw := string(tokens.Raw())
+		token := tokens.Token()
+		opens := kind == html.StartTagToken && token.DataAtom == atom.Figure
+		closes := kind == html.EndTagToken && token.DataAtom == atom.Figure
+		if dropped > 0 {
+			if opens {
+				dropped++
+			} else if closes {
+				dropped--
+			}
+			continue
+		}
+		last := len(figures) - 1
+		switch {
+		case token.DataAtom == atom.Img && Attribute(token, "data-id") != "":
+			if last >= 0 {
+				kept, figures, dropped = kept[:figures[last]], figures[:last], 1
+			}
+			continue
+		case opens:
+			figures = append(figures, len(kept))
+		case closes && last >= 0:
+			figures = figures[:last]
+		}
+		kept = append(kept, raw)
+	}
+}
+
 func detachNodes(node map[string]any, depth int) {
 	children, ok := node["content"].([]any)
 	if !ok || depth > maxDepth {
@@ -168,14 +204,23 @@ func detachNodes(node map[string]any, depth int) {
 		if !ok {
 			return false
 		}
-		if child["type"] == "image" {
-			attrs, _ := child["attrs"].(map[string]any)
-			_, attached := attrs["id"].(string)
-			return attached
+		if isAttached(child) {
+			return true
+		}
+		if held, _ := child["content"].([]any); child["type"] == "figure" && slices.ContainsFunc(held, isAttached) {
+			return true
 		}
 		detachNodes(child, depth+1)
 		return false
 	})
+}
+
+func isAttached(node any) bool {
+	image, _ := node.(map[string]any)
+	attrs, _ := image["attrs"].(map[string]any)
+	_, attached := attrs["id"].(string)
+
+	return attached && image["type"] == "image"
 }
 
 func attachHTML(content string, rules *Rules, resolve Resolve) string {
@@ -250,13 +295,6 @@ func eachImage(content string, visit func(token *html.Token)) {
 }
 
 func rewriteImages(content string, change func(token *html.Token)) string {
-	return replaceImages(content, func(image html.Token) string {
-		change(&image)
-		return OpeningTag(image.Data, image.Attr)
-	})
-}
-
-func replaceImages(content string, replace func(image html.Token) string) string {
 	var rewritten strings.Builder
 	tokens := html.NewTokenizer(strings.NewReader(content))
 	for {
@@ -274,7 +312,8 @@ func replaceImages(content string, replace func(image html.Token) string) string
 			rewritten.WriteString(raw)
 			continue
 		}
-		rewritten.WriteString(replace(token))
+		change(&token)
+		rewritten.WriteString(OpeningTag(token.Data, token.Attr))
 	}
 }
 

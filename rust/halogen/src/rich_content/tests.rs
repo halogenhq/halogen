@@ -130,6 +130,10 @@ async fn a_json_document_renders_as_its_html() {
         ] },
         { "type": "customBlock", "attrs": { "id": "quote", "config": { "source": "Ada", "year": 1843 } } },
         { "type": "bulletList", "content": [{ "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "one" }] }] }] },
+        { "type": "figure", "content": [
+            { "type": "image", "attrs": { "src": "/a.png", "alt": "Chairs" } },
+            { "type": "figcaption", "content": [{ "type": "text", "text": "The room" }] },
+        ] },
     ] });
     let html = render(&document).custom_block::<Quote>().to_html().await.unwrap();
     assert_eq!(
@@ -140,6 +144,7 @@ async fn a_json_document_renders_as_its_html() {
             r#"<span data-type="mention" data-id="7" data-label="Ann" data-mention-suggestion-char="@">@Ann</span></p>"#,
             r#"<aside>Ada</aside>"#,
             r#"<ul><li><p>one</p></li></ul>"#,
+            r#"<figure><img src="/a.png" alt="Chairs"><figcaption>The room</figcaption></figure>"#,
         )
     );
 }

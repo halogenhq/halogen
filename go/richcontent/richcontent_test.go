@@ -55,12 +55,15 @@ func TestARendererReplacesBlocksAndMergeTags(t *testing.T) {
 	}
 	document := map[string]any{"type": "doc", "content": []any{map[string]any{"type": "paragraph", "content": []any{
 		map[string]any{"type": "text", "text": "red", "marks": []any{map[string]any{"type": "textColor", "attrs": map[string]any{"data-color": "red"}}}},
+	}}, map[string]any{"type": "figure", "content": []any{
+		map[string]any{"type": "image", "attrs": map[string]any{"src": "/a.png", "alt": "Chairs"}},
+		map[string]any{"type": "figcaption", "content": []any{map[string]any{"type": "text", "text": "The room"}}},
 	}}}}
 	got, err = NewRenderer().Document(context.Background(), document)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `<p><span data-color="red" style="color:light-dark(#dc2626, #f87171)">red</span></p>`; got != want {
+	if want := `<p><span data-color="red" style="color:light-dark(#dc2626, #f87171)">red</span></p><figure><img src="/a.png" alt="Chairs"><figcaption>The room</figcaption></figure>`; got != want {
 		t.Errorf("got %s\nwant %s", got, want)
 	}
 }

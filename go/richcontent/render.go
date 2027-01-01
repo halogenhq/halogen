@@ -220,6 +220,8 @@ func writeNode(node map[string]any, colors []*TextColor, out *strings.Builder) {
 		wrap("details", nil)
 	case "detailsSummary":
 		wrap("summary", nil)
+	case "figure", "figcaption":
+		wrap(kind, nil)
 	case "detailsContent":
 		wrap("div", []html.Attribute{{Key: "data-type", Val: "detailsContent"}})
 	case "table":

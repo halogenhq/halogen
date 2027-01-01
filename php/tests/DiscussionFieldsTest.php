@@ -160,12 +160,12 @@ it('refuses to ask an assistant that the panel lacks', function () {
 it('gives the words of rich text, without the addresses in it', function () {
     noted(fn (Columns $dispatch): AiAccess => AiAccess::none()->discussionFields([$dispatch->headline, $dispatch->memo]))();
     $definition = Panel::make('noted')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([NotedResource::class])->definition();
-    $dispatch = dispatched(publication('forge'), ['memo' => '<p>Ask <a href="https://desk.example.com/x">the desk</a> &amp; wait.</p><ul><li>One</li></ul><img src="https://x.example.com/a.png">']);
+    $dispatch = dispatched(publication('forge'), ['memo' => '<p>Ask <a href="https://desk.example.com/x">the desk</a> &amp; wait.</p><ul><li>One</li></ul><figure><img src="https://x.example.com/a.png"><figcaption>The desk</figcaption></figure><p>Bye.</p>']);
 
     $texts = app(PanelSession::class)->within($definition, 'en', fn (): array => app(DiscussionFields::class)->of(PanelResources::build($definition, app())[NotedResource::class], $dispatch));
 
     expect($texts)
-        ->toBe([['Headline', 'Night train'], ['Memo', "Ask the desk & wait.\nOne"]]);
+        ->toBe([['Headline', 'Night train'], ['Memo', "Ask the desk & wait.\nOne\nThe desk\nBye."]]);
 });
 
 it('tells of a messages table without the columns of an answer', function () {
