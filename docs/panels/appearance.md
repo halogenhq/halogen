@@ -295,7 +295,7 @@ If the set replaces all of the panel's icons, test it with :rust[`assert_icon_se
 
 ### Limiting the width of pages
 
-On a wide screen, long lines are hard to read, so pages stop at `80rem`. You may change that using :rust[`max_content_width`]:go[`MaxContentWidth`]:php[`maxContentWidth`]. The login page and other small pages stop at `24rem`, which you change using :rust[`simple_page_max_content_width`]:go[`SimplePageMaxContentWidth`]:php[`simplePageMaxContentWidth`]:
+On a wide screen, long lines are hard to read, so pages stop at `80rem`. Dashboards and lists hold charts and tables instead of long lines, so they go on to `96rem`. You may set one width for all of them using :rust[`max_content_width`]:go[`MaxContentWidth`]:php[`maxContentWidth`]. The login page and other small pages stop at `24rem`, which you change using :rust[`simple_page_max_content_width`]:go[`SimplePageMaxContentWidth`]:php[`simplePageMaxContentWidth`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/layout-1]{meta='title="src/admin/mod.rs"'}
 
@@ -325,7 +325,7 @@ The sidebar is `16rem` wide, and `3rem` when collapsed. You may change this usin
 
 Users may collapse the sidebar with the button at the top, or with `Ctrl+B` (`Cmd+B` on a Mac). Only the icons remain, and the panel remembers this on their next visit.
 
-On a window narrower than `80rem`, the sidebar also collapses while the assistant or a discussion is open beside the page. It opens again when that closes. If a user opens the sidebar meanwhile, it stays open.
+On a window narrower than `80rem`, the sidebar starts as its icons, which leaves more room for the page. A user who opens it finds it open on the next visit too. It also collapses while the assistant or a discussion is open beside the page. It opens again when that closes. If a user opens the sidebar meanwhile, it stays open.
 
 If you want to hide the whole sidebar instead of keeping its icons, use :rust[`fully_collapsible`]:go[`FullyCollapsible`]:php[`fullyCollapsible`]:
 

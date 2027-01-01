@@ -450,7 +450,7 @@ impl FormSpec {
     }
 
     /// Lists in `list` what the form's layouts, fields, entries and actions check: their `visible_for`
-    /// and `editable_for`, and each action's own `authorize`.
+    /// and `editable_for`, what their related values ask, and each action's own `authorize`.
     pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
         for component in &self.components {
             for restriction in component.restrictions() {
@@ -469,6 +469,9 @@ impl FormSpec {
         for field in self.fields() {
             for ability in field.own_abilities() {
                 list.field(Some(ability));
+            }
+            for (ability, decider) in field.related_value().into_iter().flat_map(|value| value.abilities()) {
+                list.record(Some(ability), Some(decider));
             }
             if let Some(items) = field.items() {
                 items.list_abilities(list);

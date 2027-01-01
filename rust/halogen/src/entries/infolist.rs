@@ -481,7 +481,7 @@ impl<M: 'static> Infolist<M> {
     pub fn new() -> Self {
         Self {
             spec: InfolistSpec {
-                columns: schema::Columns::from(2).into_responsive(),
+                columns: schema::Columns::from(4).into_responsive(),
                 relations: Vec::new(),
                 components: Vec::new(),
             },

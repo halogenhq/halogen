@@ -106,6 +106,10 @@
                     "description": "The values that each row the action runs on shows at once, by column name, until the server\nanswers: what the action writes, the same on every record, for a bulk action's selected rows\nand a record action's row alike. A record action whose state has its own `optimistic` shows\nthat instead. A refused run puts the rows back.",
                     "type": "object"
                 },
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the modal's selects start with by their defaults, which a field of\nthe modal's `fill` has no use for."
+                },
                 "outlined": {
                     "description": "Whether a button shows its color as an outline on the card, rather than filled.",
                     "type": "boolean"
@@ -3712,7 +3716,7 @@
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
-                    "description": "The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`."
+                    "description": "The columns that the widgets lay out in, each spanning one unless it sets its `columnSpan`. An empty object leaves them to the renderer, which fills every row."
                 },
                 "filters": {
                     "$ref": "#/$defs/Form",
@@ -4446,6 +4450,10 @@
                         "$ref": "#/$defs/ExportFormat"
                     },
                     "type": "array"
+                },
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the options' selects start with by their defaults."
                 },
                 "options": {
                     "description": "The components of the options that the dialog asks for under the columns and the kinds of file,\nwhose values the request sends as `options`.",
@@ -6529,6 +6537,10 @@
                     "type": "integer",
                     "maximum": 9007199254740991
                 },
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the options' selects start with by their defaults."
+                },
                 "options": {
                     "description": "The components of the options that the dialog asks for under the file's columns. The request\nsends their values as `options`, a JSON object as text, since its body holds the file.",
                     "items": {
@@ -7403,7 +7415,7 @@
             "additionalProperties": {
                 "$ref": "#/$defs/OptionLabel"
             },
-            "description": "The labels of the records that a record's relationship fields have chosen, by field, or for a\nselect in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages\npreload.",
+            "description": "The labels of the records that a record's relationship fields have chosen, by field, or for a\nselect in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages\npreload. Those at such a path also name what an item that the user adds to the list starts with.",
             "type": "object"
         },
         "OptionModals": {

@@ -119,9 +119,9 @@ If a policy hides a resource from you, its card is missing. In debug mode, the p
 
 ## Arranging the widgets [#grid]
 
-Widgets sit in a grid of two columns. Stats and tables take the whole row, and a chart or a custom widget takes one column. If a chart is alone in its row, it fills the row.
+Stats and tables take the whole row. Charts and custom widgets share a row: two from `42rem`, and up to three from `64rem`. Halogen divides them so that every row is full. Of five charts, two share the first row and three the second, and four make two rows of two. The widths are those of the page beside the sidebar, not of the window.
 
-You may set the number of columns using the :rust[`columns`]:go[`Columns` or `ResponsiveColumns`]:php[`columns`] method, and the width of a widget using :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`]. In this example, the revenue takes two of three columns:
+You may set the number of columns yourself using the :rust[`columns`]:go[`Columns` or `ResponsiveColumns`]:php[`columns`] method, and the width of a widget using :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`]. In this example, the revenue takes two of three columns:
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/2]{meta='title="src/admin/dashboard.rs" preview="A dashboard whose revenue chart is twice as wide as the doughnut of orders by status beside it."'}
 
@@ -130,6 +130,8 @@ You may set the number of columns using the :rust[`columns`]:go[`Columns` or `Re
 ::include[../../php/examples/shop/docs/app/Widgets/Columns/ShopDashboard.php#widgets/dashboards/2]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
 
 :rust[Pass a number to `columns`, such as `3`, for the most columns that the grid may have.]:go[Pass a number to `Columns`, such as `3`, for the most columns that the grid may have.]:php[Return a number from `columns`, such as `3`, for the most columns that the grid may have.] Halogen uses fewer when they don't fit, because each column stays at least 14rem wide.
+
+With a number of your own, each widget keeps its column, and only a widget alone in its row fills it.
 
 For exact control, give a number for each size, as in this example, which has one column until there is room for three. The sizes measure the grid itself, not the screen.
 

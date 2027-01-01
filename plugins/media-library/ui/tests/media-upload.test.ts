@@ -361,14 +361,14 @@ describe('MediaUpload', () => {
         expect(screen.queryByRole('button', { name: 'Crop stage.jpg' })).toBeNull();
     });
 
-    it('leaves the crop as it was when the editor is cancelled', async () => {
+    it.each(['Cancel', 'Close'])("leaves the crop as it was on the editor's %s", async (name) => {
         await mount();
 
         fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
         const editor = await screen.findByRole('dialog', { name: 'Crop stage.jpg' });
         await loadImage(editor, 1200, 800);
         fireEvent.input(within(editor).getByLabelText('Left'), { target: { value: '100' } });
-        fireEvent.click(within(editor).getByRole('button', { name: 'Cancel' }));
+        fireEvent.click(within(editor).getByRole('button', { name }));
 
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(changes).toEqual([]);

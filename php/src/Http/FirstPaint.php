@@ -143,6 +143,18 @@ final readonly class FirstPaint
         return data_get($this->panel, 'tenant.menu') === null ? '' : $this->text('tenant.name');
     }
 
+    /** Whether the sidebar starts as its icons on a narrow window, since the user has chosen neither. */
+    public function collapses(): bool
+    {
+        return data_get($this->panel, 'sidebar.isCollapsed') === null && ($this->text('sidebar.collapsible') ?: 'icon') === 'icon';
+    }
+
+    /** Whether the page goes on to 96rem without a width of its own, as a dashboard and a list do. */
+    public function isWide(): bool
+    {
+        return in_array($this->component, ['Halogen/Dashboard', 'Halogen/Resources/Index'], true);
+    }
+
     public function breakpoint(): string
     {
         return $this->text('sidebar.breakpoint') ?: 'lg';

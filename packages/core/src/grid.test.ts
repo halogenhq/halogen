@@ -9,22 +9,53 @@ import {
     statPlaces,
     tracks,
     rowColumns,
+    widgetPlaces,
 } from './grid';
 
 describe('statPlaces', () => {
-    it('fits three figures from 42rem and four from 56rem, and leaves none alone where one column fewer fills the rows', () => {
-        const columns = (count: number) => {
-            const places = statPlaces(Array.from({ length: count }, () => ({}))).columns;
-            return [places.default, places['2xl'], places['4xl']];
-        };
-        expect([1, 2, 3, 4, 5, 6].map(columns)).toEqual([
-            [1, 1, 1],
-            [2, 2, 2],
-            [2, 3, 3],
-            [2, 2, 4],
-            [2, 3, 3],
-            [2, 3, 4],
+    // How many figures each row holds.
+    const rows = (stats: Parameters<typeof statPlaces>[0], size: '2xl' | '4xl' | '7xl') => {
+        const { columns, spans } = statPlaces(stats);
+        const held: number[] = [];
+        let used = columns[size];
+        for (const span of spans) {
+            const width = Number(span[size]);
+            if (used + width > columns[size]) {
+                held.push(0);
+                used = 0;
+            }
+            held[held.length - 1]++;
+            used += width;
+            expect(used).toBeLessThanOrEqual(columns[size]);
+        }
+        expect(used).toBe(columns[size]);
+        return held;
+    };
+    const figures = (count: number) => Array.from({ length: count }, () => ({}));
+
+    it('fills every row of figures, the fuller rows first', () => {
+        expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => rows(figures(count), '4xl'))).toEqual([
+            [1],
+            [2],
+            [3],
+            [4],
+            [3, 2],
+            [3, 3],
+            [4, 3],
+            [4, 4],
+            [3, 3, 3],
+            [4, 3, 3],
         ]);
+        expect([4, 5, 7].map((count) => rows(figures(count), '2xl'))).toEqual([
+            [2, 2],
+            [3, 2],
+            [3, 2, 2],
+        ]);
+    });
+
+    it('fits five figures from 80rem where none is wide', () => {
+        expect([5, 10].map((count) => rows(figures(count), '7xl'))).toEqual([[5], [5, 5]]);
+        expect(rows([{ isWide: true }, ...figures(4)], '7xl')).toEqual([3, 2]);
     });
 
     it('gives a wide figure the row of a phone, more room than the others from 42rem and as much from 56rem', () => {
@@ -147,6 +178,58 @@ describe('fillingSpans', () => {
     it('keeps the spans of items that a start or an order places', () => {
         const [first, second, third] = fillingSpans(two, [{}, {}, { columnOrder: { default: -1 } }], 1);
         expect([first.md, second.md, third.md]).toEqual([1, 1, 1]);
+    });
+});
+
+describe('widgetPlaces', () => {
+    // The widgets' shares of their rows, a row a list.
+    const rows = (widgets: Parameters<typeof widgetPlaces>[1], size: 'xl' | '2xl' | '5xl') => {
+        const { columns, spans } = widgetPlaces({}, widgets);
+        const held: number[][] = [];
+        for (const span of spans) {
+            const share = Number(span[size]) / columns[size];
+            const last = held.at(-1);
+            if (!last || last.reduce((sum, each) => sum + each, 0) + share > 1.001) held.push([share]);
+            else last.push(share);
+        }
+        for (const row of held) expect(row.reduce((sum, each) => sum + each, 0)).toBeCloseTo(1);
+        return held.map((row) => row.length);
+    };
+    const widgets = (count: number) => Array.from({ length: count }, () => ({}));
+
+    it('fills every row, the wider widgets first', () => {
+        expect([1, 2, 3, 4, 5, 7, 8].map((count) => rows(widgets(count), '5xl'))).toEqual([
+            [1],
+            [2],
+            [3],
+            [2, 2],
+            [2, 3],
+            [2, 2, 3],
+            [2, 3, 3],
+        ]);
+        expect(rows(widgets(5), '2xl')).toEqual([1, 2, 2]);
+        expect(rows(widgets(2), 'xl')).toEqual([1, 1]);
+    });
+
+    it('gives a widget of every column its row, between rows that fill', () => {
+        const full = { columnSpan: { default: 'full' as const } };
+        expect(rows([full, ...widgets(4), full, {}], '5xl')).toEqual([1, 2, 2, 1, 1]);
+    });
+
+    it('keeps the widths of widgets beside each other in proportion', () => {
+        const { columns, spans } = widgetPlaces(undefined, [{ columnSpan: { default: 2 } }, {}, {}]);
+        expect([columns['5xl'], ...spans.map((span) => span['5xl'])]).toEqual([3, 2, 1, 3]);
+    });
+
+    it('leaves out the widgets that a size hides', () => {
+        const { columns, spans } = widgetPlaces({}, [{}, { visibleFrom: '5xl' }, {}]);
+        expect([columns['2xl'], spans[0]['2xl'], spans[2]['2xl']]).toEqual([2, 1, 1]);
+        expect(columns['5xl']).toBe(3);
+    });
+
+    it('keeps the columns that the dashboard sets', () => {
+        const { columns, spans } = widgetPlaces({ default: 1, md: 2 }, widgets(3));
+        expect([columns.md, columns['7xl'], ...spans.map((span) => span.md)]).toEqual([2, 2, 1, 1, 'full']);
     });
 });
 

@@ -13,7 +13,6 @@ use app::models::{Post, Role, User};
 use halogen::PolicyAbility;
 use halogen::testing::SavedViewChoice;
 use halogen::testing::prelude::*;
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 
 use crate::support::{draft, forge, staff};
@@ -56,7 +55,7 @@ fn assert_asked_once_of_user() {
 fn counting() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().authorize_with(count));
             providers.add(app::write::panel());
         })

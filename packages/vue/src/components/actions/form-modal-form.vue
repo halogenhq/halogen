@@ -15,7 +15,7 @@ import {
     type FormValues,
 } from '@halogenhq/core';
 import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
-import { runBody, filledValues } from '@halogenhq/core/action-run';
+import { runBody, filledValues, startingLabels } from '@halogenhq/core/action-run';
 import { uploadTarget } from '@halogenhq/core/upload';
 import {
     computed,
@@ -80,6 +80,7 @@ const record = computed(() => {
     const fill = loaded.modal?.fill;
     return fill ? filledValues(components.value, fill) : undefined;
 });
+const optionLabels = computed(() => startingLabels(action, loaded.modal));
 const store = useFormStore(() => ({
     components: components.value,
     operation: 'create',
@@ -251,7 +252,7 @@ const primaryLabel = computed(() => (wizard.value ? t('forms.wizard.next') : und
                 :store="store"
                 :resource-url="resourceUrl"
                 :options-url="url"
-                :option-labels="loaded.modal?.optionLabels"
+                :option-labels="optionLabels"
                 :columns="{}"
                 :files="target && { target }"
             />

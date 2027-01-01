@@ -13,7 +13,6 @@ use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, Notification, Status};
 use laravel::auth::Access;
 use laravel::event;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::TestRun;
 use laravel::testing::prelude::*;
@@ -92,7 +91,7 @@ impl Action for ConfirmBooking {
 fn with_seasons() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<SeasonVenueResource>());
             providers.add(app::write::panel());
         })

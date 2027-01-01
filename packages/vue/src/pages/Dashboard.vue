@@ -56,6 +56,7 @@ defineOptions({
             AppLayout,
             {
                 title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
+                isWide: true,
                 breadcrumbs: breadcrumbItems(props.breadcrumbs),
                 actions: headerActions?.length
                     ? suspended(() =>

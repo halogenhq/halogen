@@ -215,9 +215,8 @@ export function runDiscussions({ mount }: DiscussionsOptions): void {
             await click(button);
             await waitFor(() => expect(button.textContent).toContain('Unmute thread'));
             expect(requests.at(-1)).toMatchObject({ method: 'post', url: `${url}/${id(1)}/mute` });
-            await waitFor(() =>
-                expect(announced()).toContain("Thread muted. You're still notified when someone mentions you."),
-            );
+            await find({ text: 'Thread muted' });
+            await find({ text: "You're still notified when someone mentions you." });
             expect(document.activeElement).toBe(button);
             await click(button);
             await waitFor(() => expect(button.textContent).not.toContain('Unmute'));

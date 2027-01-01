@@ -969,7 +969,7 @@ async fn the_finished_jobs_are_what_the_worker_ended(app: Application) -> larave
     app.command("halogen:prune")
         .await
         .assert_successful()
-        .assert_output_contains("finished jobs");
+        .assert_error_output_contains("Deleted 4 finished jobs of the panel at `/admin`.");
     let left = FinishedJob::query()
         .first()
         .await?

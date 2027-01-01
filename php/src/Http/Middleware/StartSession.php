@@ -6,6 +6,7 @@ namespace Halogen\Http\Middleware;
 
 use Closure;
 use Halogen\Http\SessionUse;
+use Halogen\Http\TabAnswers;
 use Halogen\PanelDefinition;
 use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -54,7 +55,7 @@ final class StartSession extends Middleware
     protected function handleStatefulRequest(Request $request, $session, Closure $next): mixed
     {
         if (! SessionUse::isReadOnly($request)) {
-            return parent::handleStatefulRequest($request, $session, $next);
+            return parent::handleStatefulRequest($request, $session, $session instanceof Store ? self::answerTab($session, $next) : $next);
         }
 
         $request->setLaravelSession($this->startSession($request, $session));
@@ -72,5 +73,17 @@ final class StartSession extends Middleware
         }
 
         return $response;
+    }
+
+    private static function answerTab(Store $session, Closure $next): Closure
+    {
+        return static function (Request $request) use ($session, $next): Response {
+            TabAnswers::take($request, $session);
+            /** @var Response $response */
+            $response = $next($request);
+            TabAnswers::leave($request, $session, $response);
+
+            return $response;
+        };
     }
 }

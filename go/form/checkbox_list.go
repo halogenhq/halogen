@@ -118,9 +118,7 @@ func NewRelatedCheckboxList[M, V any](field *V, value RelatedValue[M, V]) *Check
 			return optioner.Options(ctx, model)
 		}
 	}
-	if checked, ok := value.(interface{ Problems() []string }); ok {
-		c.relatedProblems = checked.Problems
-	}
+	c.relatedProblems = relatedOf[M, V]{value}.problems
 
 	return c
 }

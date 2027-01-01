@@ -22,7 +22,7 @@
                         "title": "Dashboard",
                         "url": "/admin/forge",
                         "persistFilters": true,
-                        "columns": { "default": 1, "md": 2 },
+                        "columns": {},
                         "widgets": [
                             {
                                 "name": "audience-overview",

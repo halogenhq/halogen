@@ -321,7 +321,7 @@ impl LabelWords {
             skipped: lang::get!(
                 ":count record has no code that fits, so it has no label.|:count records have no code that fits, so they have no labels."
             ),
-            scale: lang::get!("In the print window, keep the scale at 100%."),
+            scale: lang::get!("In the print window, choose the same paper and keep the scale at 100%."),
             preview: lang::get!("Preview of the sheets"),
         }
     }

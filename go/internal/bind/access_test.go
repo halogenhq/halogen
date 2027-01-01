@@ -255,6 +255,40 @@ func TestAFormStartsWithTheDefaultsThatTheRequestGives(t *testing.T) {
 	}
 }
 
+func TestAListsItemsStartWithTheDefaultsThatTheRequestGives(t *testing.T) {
+	starts := func(value string) func(context.Context) (jsontext.Value, error) {
+		return func(context.Context) (jsontext.Value, error) { return jsontext.Value(value), nil }
+	}
+	name := bind.Input{Field: bind.Field{Column: "name"}, DefaultFunc: starts(`"Ann"`)}
+	inputs := []bind.Input{
+		{Field: bind.Field{Column: "teams"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{
+			{Field: bind.Field{Column: "members"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{name}}}}},
+		}}}}},
+		{Field: bind.Field{Column: "sections"}, Items: &bind.Items{Blocks: true, Kinds: []bind.ItemKind{{Block: "story", Inputs: []bind.Input{name}}, {Block: "note"}}}},
+	}
+	form := func(start string) string {
+		field := `{"component":"TextInput","name":"name"` + start + `}`
+		return `[{"component":"Repeater","name":"teams","children":[{"component":"Section","children":[{"component":"Repeater","name":"members","children":[` + field + `]}]}]},` +
+			`{"component":"Builder","name":"sections","blocks":[{"name":"story","children":[` + field + `]},{"name":"note","children":[{"component":"TextInput","name":"name"}]}]}]`
+	}
+	var declared schema.Form
+	if err := json.Unmarshal([]byte(`{"components":`+form("")+`}`), &declared); err != nil {
+		t.Fatal(err)
+	}
+	defaults, err := bind.ResolveDefaults(t.Context(), inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(bind.Fill(declared, defaults).Components)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a, b any
+	if json.Unmarshal(got, &a) != nil || json.Unmarshal([]byte(form(`,"default":"Ann"`)), &b) != nil || !equal(a, b) {
+		t.Errorf("the form is %s", got)
+	}
+}
+
 func equal(a, b any) bool {
 	x, err := json.Marshal(a, json.Deterministic(true))
 	if err != nil {

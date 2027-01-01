@@ -134,7 +134,12 @@ Follow these rules when you draw on the server:
 
 Core has functions that keep the session and the order of requests right. You need to connect them to Inertia, and to use them for your own requests.
 
-Give Inertia `visitOptions` as its default options. This function only adds a header, `X-Halogen-Save-Session`. It goes on every request that writes, and on a visit of the user that loads a part of the page, such as a filter. The server then keeps the session and its [messages](routes.md#flash-and-errors). A reload in the background has no such header, so an unused session can end. If a request is redirected, keep the header.
+Give Inertia `visitOptions` as its default options. This function adds two headers:
+
+- **`X-Halogen-Save-Session`** goes on every request that writes, and on a visit of the user that loads a part of the page, such as a filter. The server then keeps the session and its [messages](routes.md#flash-and-errors). A reload in the background has no such header, so an unused session can end.
+- **`X-Halogen-Tab`** names the browser tab on every visit. Two tabs may save at the same time, and the server uses the name to give each its own messages and errors.
+
+If a request is redirected, keep both headers.
 
 ### Confirming the user
 

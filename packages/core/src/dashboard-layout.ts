@@ -2,7 +2,7 @@
 
 import { router, type VisitOptions } from '@inertiajs/core';
 import type { ColumnSpan, Dashboard, DashboardLayoutWrite, ResponsiveCount, Widget } from './contract.gen';
-import { fillingSpans, spanAt, type PerSize } from './grid';
+import { spanAt, widgetPlaces } from './grid';
 import type { Translator } from './i18n';
 import { afterVisits } from './writes';
 
@@ -167,13 +167,12 @@ export function widthChoices(
     };
 }
 
-// How wide each widget is while the user customizes them, as the page draws them. The widths follow the saved order, since
-// a row that its last widget fills would otherwise move the others under a pointer that drags one.
-export function customizedSpans(tracks: PerSize<number>, widgets: Widget[]) {
-    return fillingSpans(
-        tracks,
+// The places of the widgets while the user customizes them, as the page draws them. They follow the saved order, since a
+// row that its last widget fills would otherwise move the others under a pointer that drags one.
+export function customizedPlaces({ columns, widgets }: Dashboard) {
+    return widgetPlaces(
+        columns,
         widgets.map((widget) => ({ ...widget, visibleFrom: undefined })),
-        1,
     );
 }
 

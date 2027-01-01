@@ -20,7 +20,9 @@ test('an editor pastes a running order into the agenda', async ({ page, errors }
     errors.allow(/status of 422/);
     await lines.fill('18:30 Doors open\nThen the awards');
     await add.click();
-    await expect(page.getByText('Bắt đầu mỗi dòng bằng giờ, ví dụ 18:30 Đón khách')).toBeVisible();
+    await expect(lines, 'the field says what is wrong').toHaveAccessibleDescription(
+        /Bắt đầu mỗi dòng bằng giờ, ví dụ 18:30 Đón khách/,
+    );
     await expect(lines, 'the modal keeps what the editor pasted').toHaveValue('18:30 Doors open\nThen the awards');
 
     await lines.fill('18:30 Doors open\n19:00 Awards');

@@ -9,9 +9,11 @@ import { shownFields } from './components';
 import type {
     Action,
     ActionItem,
+    ActionModal,
     BulkSelection,
     Component,
     Notification,
+    OptionLabels,
     RecordActionState,
     RecordVersion,
     ActionGroup,
@@ -287,4 +289,11 @@ export function filledValues(components: Component[], fill: Record<string, unkno
             field.name in fill ? fill[field.name] : field.default,
         ]),
     );
+}
+
+// The labels of the choices among those values: the modal's for what its `fill` holds, and the action's for a default.
+export function startingLabels(action: Action, modal?: ActionModal): OptionLabels {
+    const filled = modal?.fill ?? {};
+    const defaults = Object.entries(action.optionLabels ?? {}).filter(([path]) => !(path.split('.', 1)[0] in filled));
+    return { ...Object.fromEntries(defaults), ...modal?.optionLabels };
 }

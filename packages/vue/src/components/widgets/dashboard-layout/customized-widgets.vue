@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { Dashboard, Widget } from '@halogenhq/core';
 import {
-    customizedSpans,
+    customizedPlaces,
     glide,
     moveWidget,
     orderWidgets,
     showLastWidget,
     widgetLabel,
 } from '@halogenhq/core/dashboard-layout';
-import { gridColumns, gridItem } from '@halogenhq/core/grid';
+import { gridItem } from '@halogenhq/core/grid';
 import { announce } from '@ui-sdk/core';
 import { computed, nextTick, useId, useTemplateRef, watch } from 'vue';
 import NoWidgets from './no-widgets.vue';
@@ -27,13 +27,13 @@ const t = useTranslator();
 const { arrange } = useArranging(() => dashboard);
 const instructions = useId();
 const root = useTemplateRef('root');
-const tracks = computed(() => gridColumns(dashboard.columns));
+const places = computed(() => customizedPlaces(dashboard));
 const placed = computed(() => {
-    const spans = customizedSpans(tracks.value, dashboard.widgets);
+    const { columns, spans } = places.value;
     return new Map(
         dashboard.widgets.map((widget, index) => [
             widget.name,
-            { widget, index, span: gridItem(tracks.value, { columnSpan: spans[index] }, 1) },
+            { widget, index, span: gridItem(columns, { columnSpan: spans[index] }, 1) },
         ]),
     );
 });
@@ -84,7 +84,7 @@ watch(
             :step="step"
             @reorder="(names) => arrange(orderWidgets(names))"
         >
-            <GridLayout :columns="tracks" class="gap-4">
+            <GridLayout :columns="places.columns" class="gap-4">
                 <SortableItem
                     v-for="{ widget, index, span } in inOrder(order)"
                     :key="widget.name"

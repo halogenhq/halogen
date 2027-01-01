@@ -1,0 +1,3 @@
+kind: Changed
+body: "The sidebar starts as its icons on a window between `64rem` and `80rem`, until the user opens it."
+time: 2027-01-02T00:40:00+07:00

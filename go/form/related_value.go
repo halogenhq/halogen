@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -12,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -116,6 +118,46 @@ type RelatedImporter[V any] interface {
 	// cell too, unless the column ignores blank ones. A web.InputError fails
 	// the row with its messages, and any other error as the save's would.
 	Import(ctx context.Context, cell string) (V, error)
+}
+
+// RelatedAuthorizer is a [RelatedValue] over records of the model M that
+// asks abilities over the record, such as who may clear a signature. The
+// panel lists those that package ability declares among its resource's.
+type RelatedAuthorizer[M any] interface {
+	// Abilities returns the abilities that the value asks.
+	Abilities() []*RelatedAbility[M]
+}
+
+// RelatedAbility is an ability over a record of the model M that a
+// [RelatedAuthorizer] asks, which a plugin's setter takes as a field's
+// VisibleFor takes one without a record.
+type RelatedAbility[M any] struct {
+	check func(ctx context.Context, record *M) error
+	named *users.Named
+}
+
+// NewRelatedAbility returns the ability that ability, a policy's function
+// over a record, decides:
+//
+//	func (s *Signature[M]) ClearableFor[U any, A ~func(*M) auth.Ability[U]](ability A) *Signature[M] {
+//		s.clearableFor = form.NewRelatedAbility(ability)
+//
+//		return s
+//	}
+//
+// The panel's AuthorizeFunc hooks answer one that ability.NewRecord
+// declares. A plain function has no name, and runs as it is written.
+func NewRelatedAbility[M, U any, A ~func(record *M) auth.Ability[U]](ability A) *RelatedAbility[M] {
+	check, named := users.RecordOf(ability)
+
+	return &RelatedAbility[M]{check: check, named: named}
+}
+
+// Allows reports whether the user on ctx has the ability over record, as the
+// panel checks its own: the hooks answer first, then the policy. A guest has
+// none.
+func (a *RelatedAbility[M]) Allows(ctx context.Context, record *M) (bool, error) {
+	return users.Check(func(ctx context.Context) error { return a.check(ctx, record) }).Allows(ctx)
 }
 
 // A RelatedValue may also have a Problems() []string method, which says what
@@ -263,9 +305,7 @@ func NewRelatedCustomField[M, V any](field *V, component string, value RelatedVa
 	if searcher, ok := value.(RelatedSearcher); ok {
 		c.search = searcher
 	}
-	if checked, ok := value.(interface{ Problems() []string }); ok {
-		c.relatedProblems = checked.Problems
-	}
+	c.relatedProblems = relatedOf[M, V]{value}.problems
 
 	return c
 }
@@ -285,6 +325,34 @@ func searchedBy(searcher RelatedSearcher) (func(ctx context.Context, query bind.
 // relatedOf erases a RelatedValue over the model M for the engine.
 type relatedOf[M, V any] struct {
 	value RelatedValue[M, V]
+}
+
+// problems returns what the value can't work with, a nil ability among it.
+func (r relatedOf[M, V]) problems() []string {
+	var problems []string
+	if checked, ok := r.value.(interface{ Problems() []string }); ok {
+		problems = checked.Problems()
+	}
+	for _, ability := range r.Abilities() {
+		if err := ability.Problem("its related value"); err != nil {
+			problems = append(problems, err.Error())
+		}
+	}
+
+	return problems
+}
+
+func (r relatedOf[M, V]) Abilities() []*users.Named {
+	authorizer, ok := r.value.(RelatedAuthorizer[M])
+	if !ok {
+		return nil
+	}
+	var named []*users.Named
+	for _, ability := range authorizer.Abilities() {
+		named = append(named, ability.named)
+	}
+
+	return named
 }
 
 func (r relatedOf[M, V]) Load(ctx context.Context, records []any) ([]any, error) {

@@ -18,7 +18,6 @@ use halogen::testing::prelude::*;
 use halogen::{Action, Notification, Status};
 use laravel::broadcast;
 use laravel::db::Json;
-use laravel::foundation::Providers;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};
 use laravel::model::{MorphType, create};
@@ -887,7 +886,7 @@ impl halogen::ResourceHooks for ContestedIssueResource {
 fn with_contested_issues() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<ContestedIssueResource>());
             providers.add(app::write::panel());
         })

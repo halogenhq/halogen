@@ -18,7 +18,6 @@ use halogen_settings::Group;
 use laravel::auth::ResetPasswordEmail;
 use laravel::cache;
 use laravel::db::Json;
-use laravel::foundation::Providers;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -503,7 +502,7 @@ async fn grants(user: &User, ability: PolicyAbility) -> laravel::Result<Option<b
 fn granting() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().authorize_with(grants));
             providers.add(app::write::panel());
         })

@@ -114,12 +114,12 @@ pub trait Dashboard: PanelPage {
         async { Ok(Access::allow()) }
     }
 
-    /// The columns that the widgets lay out in: unless set, two, which sit side by side once each
-    /// keeps 14rem in the dashboard's width (see [`Columns`]). A dashboard that wants other steps
-    /// returns them as a [`Responsive`](crate::schema::Responsive), as in
+    /// The columns that the widgets lay out in. Unless set, the widgets of each row fill it: one to a
+    /// row, two from 42rem and up to three from 64rem. `3.into()` sets as many of three as keep 14rem
+    /// each (see [`Columns`]), and a [`Responsive`](crate::schema::Responsive) sets its own steps, as in
     /// `Responsive::new(1).from(ContainerSize::Xl3, 3).into()`.
     fn columns() -> Columns {
-        2.into()
+        schema::Responsive::default().into()
     }
 
     /// The form of the filters, built on `form`. None by default.

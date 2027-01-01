@@ -197,8 +197,12 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             }
             _ => None,
         };
-        // The browser writes the cookie, `false` once the user collapses the sidebar.
-        let is_collapsed = request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false");
+        // The browser writes the cookie once the user opens or collapses the sidebar.
+        let is_collapsed = match request.cookie(navigation::SIDEBAR_COOKIE).as_deref() {
+            Some("false") => Some(true),
+            Some("true") => Some(false),
+            _ => None,
+        };
         let mut panel = self
             .fixed_props()
             .with("locale", i18n::locale())

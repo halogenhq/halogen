@@ -427,8 +427,9 @@ final class Table
      * How the search finds its words in the searchable text columns. Each needs the indexes of a migration:
      *
      * - `Trigram` finds what `Contains` does. On PostgreSQL it reads a `gin_trgm_ops` index of `immutable_unaccent(column)`.
-     * - `FullText` finds whole words by one full-text index over all those columns, in their order, and sorts by relevance
-     *   while the user sorts by nothing. On SQLite, which Laravel has no full-text search for, it finds what `Contains` does.
+     * - `FullText` finds a word by its start, and a quoted phrase by whole words, by one full-text index over all those
+     *   columns, in their order, and sorts by relevance while the user sorts by nothing. On SQLite, which Laravel has no
+     *   full-text search for, it finds what `Contains` does.
      *
      * A user from whom the table withholds one of the columns searches the others as `Contains` does.
      */
