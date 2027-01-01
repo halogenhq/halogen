@@ -21,6 +21,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/venues/1/relations/meetups/1",
+                "headers": { "if-match": "*" },
                 "from": "/admin/forge/venues/1/edit",
                 "json": {
                     "title": "Rust in production",

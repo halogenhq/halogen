@@ -14,7 +14,7 @@ use laravel::auth::{Access, policy};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::{forge, staff};
+use crate::support::{forge, staff, version_tag};
 
 pub struct MenuPolicy;
 
@@ -339,7 +339,7 @@ async fn a_move_of_a_section_that_changed_since_writes_nothing(app: Application)
             .is_some()
     );
 
-    menu.versions([("opinion", json!("2001-01-01T00:00:00Z"))])
+    menu.versions([("opinion", version_tag("opinion", "2001-01-01T00:00:00Z"))])
         .move_record::<AnyDepthResource>("opinion", Some("news"), None)
         .acting_as(&editor)
         .from("/menu/forge/sections")

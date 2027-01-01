@@ -8,6 +8,7 @@
     import {
         colorClass,
         failed,
+        ifMatch,
         resetFailedParts,
         resourceCacheTag,
         type Action,
@@ -15,7 +16,7 @@
         type FormValues,
     } from '@halogenhq/core';
     import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
-    import { runBody, runUrl, filledValues } from '@halogenhq/core/action-run';
+    import { runBody, filledValues } from '@halogenhq/core/action-run';
     import { uploadTarget } from '@halogenhq/core/upload';
     import { onMount, setContext, type Component as SvelteComponent, type Snippet } from 'svelte';
     import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
@@ -130,8 +131,9 @@
         if (options.optimistic) return optimistically({ action, url, slug, options, loaded }, onDone, t);
         store.submit(
             'post',
-            runUrl(url, options.version),
+            url,
             {
+                headers: ifMatch(options.version),
                 ...(options.only && { only: options.only }),
                 preserveScroll: true,
                 invalidateCacheTags: resourceCacheTag(slug),

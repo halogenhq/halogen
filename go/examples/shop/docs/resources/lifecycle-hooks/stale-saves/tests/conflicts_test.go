@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/database/factories"
 	"shop/tests"
@@ -22,9 +23,9 @@ func TestASaveAnotherSaveOvertookWritesNothing(t *testing.T) {
 	const list = "/admin/orders"
 	edit := list + "/" + order.Number + "/edit"
 	opened := client.ActingAs(&sam).Get(edit).AssertOK()
-	orders := halogentest.ResourceAt(list).SubmittedFrom(t, opened)
+	orders := halogentest.ResourceAt(list).SubmittedFrom(t, opened).
+		AtVersion(opened.Prop[schema.RecordVersion]("record.$version"))
 	input := halogentest.ReadFormPage(t, opened).Submitted()
-	input["version"] = opened.Prop[any]("record.version")
 
 	input["notes"] = "Gift wrap"
 	orders.Update(t, client.ActingAs(&olivia).Client.From(edit), order.Number, input).AssertRedirect(edit)

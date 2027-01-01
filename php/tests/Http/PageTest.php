@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\TextEntry;
 use Halogen\Events\PageActionRan;
 use Halogen\Events\PageSaved;
 use Halogen\Form\Form;
@@ -54,7 +55,7 @@ it('shows widgets around the form to those who may see them', function () {
 /**
  * Binds a page of the settings that offers a tagline by the field of each operation, which names it.
  *
- * @param  Closure(Closure(string): Select): list<Select>  $taglines
+ * @param  Closure(Closure(string): Select): list<Select|TextInput|TextEntry>  $taglines
  */
 function settingsOf(?SettingsData $mounted, Closure $taglines): void
 {
@@ -62,7 +63,7 @@ function settingsOf(?SettingsData $mounted, Closure $taglines): void
     {
         protected string $data = SettingsData::class;
 
-        /** @param Closure(Closure(string): Select): list<Select> $taglines */
+        /** @param Closure(Closure(string): Select): list<Select|TextInput|TextEntry> $taglines */
         public function __construct(private readonly ?SettingsData $mounted, private readonly Closure $taglines) {}
 
         public function ability(): string
@@ -112,6 +113,19 @@ it('searches the field that a page shows, of two on one column, by whether it mo
     'its data' => [new SettingsData('The Forge', 'iron'), 'Iron, since'],
 ]);
 
+it('renders an entry with Markdown beside the field that holds its text', function () {
+    $tagline = (new Columns(SettingsData::class))->tagline;
+    settingsOf(new SettingsData('The Forge', 'Written *well*'), fn (): array => [TextInput::make($tagline), TextEntry::make($tagline)->markdown()]);
+
+    actingAs(user('admin'));
+    expect(get('/studio/site/settings')->assertOk()->inertiaProps('record'))->toMatchArray(['tagline' => 'Written *well*', '$html' => ['tagline' => 'Written <em>well</em>']]);
+
+    Session::flush();
+    actingAs(user('editor', 'editor@example.com'));
+    $read = (array) get('/studio/site/settings')->assertOk()->inertiaProps('record');
+    expect($read)->toMatchArray(['tagline' => 'Written <em>well</em>'])->and($read)->not->toHaveKey('$html');
+});
+
 it('labels what a page holds by the field that it shows, of two on one column, by whether the user may save it', function (string $role, string $label) {
     settingsOf(new SettingsData('The Forge', 'iron'), fn (Closure $tagline): array => [$tagline('Iron, to change')->hiddenOn(Operation::View), $tagline('Iron, to read')->visibleOn(Operation::View)]);
     actingAs(user($role));
@@ -127,7 +141,7 @@ it('shows what a page mounts to those who may read it, and why they can\'t save 
     expect($page->inertiaProps('page'))->toMatchArray(['slug' => 'site/settings', 'title' => 'Settings', 'submit' => true])
         ->and($page->inertiaProps('page.headerActions.0.name'))->toBe('purge-cache')
         ->and($page->inertiaProps('record'))->toBe([
-            'length' => '9 letters', 'name' => 'The Forge', 'tagline' => 'Written well', 'opens_on' => null, 'status' => 'draft', 'is_open' => true, 'version' => app(SettingsPage::class)->version(),
+            'length' => '9 letters', 'name' => 'The Forge', 'tagline' => 'Written well', 'opens_on' => null, 'status' => 'draft', 'is_open' => true, '$version' => etag('site/settings', app(SettingsPage::class)->version()),
         ])
         ->and($page->inertiaProps('formActions'))->toBe(['shout' => []])
         ->and($page->inertiaProps('breadcrumbs'))->toBe([['title' => 'Site', 'url' => '/studio/site'], ['title' => 'Settings']])
@@ -139,7 +153,7 @@ it('shows what a page mounts to those who may read it, and why they can\'t save 
     propsOf($read, 'PagesShowProps');
     expect($read->inertiaProps('page.submitDenial'))->toBe('Only admins change the settings.')
         ->and((array) $read->inertiaProps('page'))->not->toHaveKey('submit')
-        ->and((array) $read->inertiaProps('record'))->not->toHaveKeys(['version', 'fee', 'api_key'])
+        ->and((array) $read->inertiaProps('record'))->not->toHaveKeys(['$version', 'fee', 'api_key'])
         ->and($read->inertiaProps('formActions'))->toBe([]);
     patchJson('/studio/site/settings', ['name' => 'Mine'])->assertForbidden();
     postJson('/studio/site/settings/form-state', ['field' => 'name', 'state' => ['name' => 'x']])->assertForbidden();
@@ -178,7 +192,7 @@ it('runs the actions of a page through the test kit', function () {
 it('saves what the user changed of a page, and keeps the rest', function () {
     Event::fake([PageSaved::class]);
     actingAs(user('admin'));
-    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => '  Anvil ', 'is_open' => false, 'tagline' => 'Ignored', 'opens_on' => '2027-01-02', 'status' => 'published', 'fee' => 9, 'version' => app(SettingsPage::class)->version()])
+    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => '  Anvil ', 'is_open' => false, 'tagline' => 'Ignored', 'opens_on' => '2027-01-02', 'status' => 'published', 'fee' => 9], ['If-Match' => etag('site/settings', app(SettingsPage::class)->version())])
         ->assertRedirect('/studio/site/settings')->assertInertiaFlash('toasts.0.title', 'Saved');
 
     /** @var SettingsData $saved */
@@ -198,12 +212,12 @@ it('refuses what a page\'s form doesn\'t take', function () {
 
 it('writes nothing over another save, and tells what that one wrote', function () {
     actingAs(user('admin'));
-    $version = app(SettingsPage::class)->version();
+    $version = etag('site/settings', app(SettingsPage::class)->version());
     Cache::forever('settings', new SettingsData('Theirs'));
-    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => 'Mine', 'version' => $version])
+    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => 'Mine'], ['If-Match' => $version])
         ->assertRedirect('/studio/site/settings')
         ->assertInertiaFlash('conflict.theirs.name', 'Theirs')
-        ->assertInertiaFlash('conflict.version', app(SettingsPage::class)->version())
+        ->assertInertiaFlash('conflict.version', etag('site/settings', app(SettingsPage::class)->version()))
         ->assertInertiaFlashMissing('toasts');
     expect(app(SettingsPage::class)->mount()->name)->toBe('Theirs');
 });

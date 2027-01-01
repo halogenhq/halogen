@@ -30,6 +30,7 @@ Each rule names the one class that does a job. Go through it from every page, pr
 ## Writes
 
 - **Run a host's own write inside `RecordWriter`,** which asks the policy on the locked row before it, and counts the version and checks the tenant after it. Never call `saveRecord()`, `deleteRecord()` or a button's write from a controller.
+- **Read the version that a write goes over through `RecordVersion::seen()`,** which refuses a request that names none. `RecordWriter` compares it on the locked row. `EntityTag` writes and reads the tag for the pages and the HTTP API.
 - **Write a cell, a card's move or an order through `RecordWriter`,** with what `CellWrite` says of the column. The answers come from the locked row and the form's field, never from what the list showed.
 - **Validate and authorize a write in `RecordSave`, in `OptionSave` for an option form, or in `ActionRequest` and `BulkActionRequest` for an action,** which the container resolves before the controller. A Precognition request ends there, so whatever writes or counts stays out of it.
 - **Refuse a locked record's save through `authorizeSave()`,** which every write, upload and live field of a record asks. A relation manager's record is locked as its own resource locks it.

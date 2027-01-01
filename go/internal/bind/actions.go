@@ -434,9 +434,9 @@ type FormAction struct {
 	Authorize func(ctx context.Context, record any) error
 	// Check is Authorize as the panel lists it.
 	Check *users.Named
-	// Handle runs the action on the form's state, by column, and returns
-	// what it changed of the state and its result.
-	Handle func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *Result, error)
+	// Handle runs the action on the form's state and returns what it changed
+	// of it and its result.
+	Handle func(ctx context.Context, state FormState) (schema.FormStatePatch, *Result, error)
 	// Modal, when set, returns what the action's modal shows of record for
 	// the user on ctx, which the modal reads as it opens.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)

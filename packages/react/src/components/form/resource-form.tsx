@@ -83,7 +83,7 @@ export function ResourceForm(props: Props) {
     const draftKey = formDraftKey(resource.slug, record && recordKey(resource, record));
     const [draft, setDraft] = useBrowserState(
         () => undefined,
-        () => restoreDraft(draftKey, record?.version),
+        () => restoreDraft(draftKey, record?.$version),
     );
     // The form starts over from the record's values as its draft goes, and from the draft as it comes, once the server's
     // page has hydrated.
@@ -349,7 +349,7 @@ function DraftedForm({
                                 variant="outline"
                                 size="sm"
                                 onClick={() => {
-                                    rememberDraft(draftKey, fields, null, record?.version);
+                                    rememberDraft(draftKey, fields, null, record?.$version);
                                     onDiscard();
                                 }}
                             >

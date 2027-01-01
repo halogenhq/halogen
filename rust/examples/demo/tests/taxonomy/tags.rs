@@ -70,7 +70,7 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
         .assert_halogen()
         .equals("recordModal.record.name", "Rust")
         .equals("recordModal.record.handle", "rust")
-        .has("recordModal.record.version");
+        .has("recordModal.record.$version");
 
     // A save goes back to the list, which reloads its records.
     app.halogen()

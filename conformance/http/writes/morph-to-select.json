@@ -53,6 +53,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/issues/6",
+                "headers": { "if-match": "*" },
                 "json": {
                     "subject": "The year in review",
                     "status": "draft",
@@ -70,6 +71,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/issues/6",
+                "headers": { "if-match": "*" },
                 "json": {
                     "subject": "The year in review",
                     "status": "draft",
@@ -90,6 +92,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/issues/6",
+                "headers": { "if-match": "*" },
                 "json": {
                     "subject": "The year in review",
                     "status": "draft",
@@ -107,6 +110,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/issues/6",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/issues/6/edit",
                 "json": {

@@ -15,7 +15,6 @@ use super::saved_views::changes_body;
 use super::{ExportChoice, FormData, ImportMapping, IntoFieldPath, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
     ActionName, ActionOf, BulkActionOf, BulkCollectionAction, FooterAction, FormAction, PageAction, ResourceAction,
-    version_text,
 };
 use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
@@ -48,7 +47,7 @@ pub struct TestPanel<'a, U, T = ()> {
     panel: &'static str,
     path: String,
     query: String,
-    versions: BTreeMap<String, Value>,
+    versions: BTreeMap<String, String>,
     parent: String,
     cluster: Option<ClusterInfo>,
     lens: Option<String>,
@@ -293,13 +292,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// Sends the records' versions as the page or the list showed them, by route key, with the runs
     /// of the actions that [require them](crate::ActionDefinition::requires_version): a record
     /// action's run sends its record's, and a bulk action's those of its selected records. A
-    /// version is the `version` of the record's action state, or the edit page's `record.version`:
-    /// `versions([(post.id, page.prop("record.version").cloned().unwrap())])`. A run without one
-    /// isn't checked, as a save without its version isn't.
-    pub fn versions<K: Display>(mut self, versions: impl IntoIterator<Item = (K, Value)>) -> Self {
-        self.versions
-            .extend(versions.into_iter().map(|(key, version)| (key.to_string(), version)));
+    /// version is the `version` of the record's action state, or the edit page's `record.$version`:
+    /// `versions([(post.id, page.prop("record.$version").and_then(Value::as_str).unwrap())])`. A run
+    /// without one is over any version, and so is a save.
+    pub fn versions<K: Display, V: Into<String>>(mut self, versions: impl IntoIterator<Item = (K, V)>) -> Self {
+        self.versions.extend(
+            versions
+                .into_iter()
+                .map(|(key, version)| (key.to_string(), version.into())),
+        );
         self
+    }
+
+    fn version_of(&self, key: &str) -> &str {
+        self.versions.get(key).map_or(ANY_VERSION, String::as_str)
     }
 
     pub(super) fn query_string(&self) -> &str {
@@ -528,14 +534,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        self.update_raw::<R>(key, input.into_values())
+        save(self.app.patch(self.record_url::<R>(key, "")), input)
     }
 
     /// Updates the record whose route key is `key` from `input`, as JSON, which needn't be what the
-    /// form sends.
+    /// form sends, over the record's version from [`versions`](Self::versions), or any.
     #[track_caller]
     pub fn update_raw<R: Resource<U> + Default>(&self, key: impl Display, input: impl Serialize) -> TestRequest {
-        self.app.patch(self.record_url::<R>(key, "")).json(input)
+        let key = key.to_string();
+        self.app
+            .patch(self.record_url::<R>(&key, ""))
+            .header(IF_MATCH, self.version_of(&key))
+            .json(input)
     }
 
     /// Writes `value` to the column `column` of the record whose route key is `key`, as the cell of
@@ -550,11 +560,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let key = key.to_string();
         let url = self.list_url::<R>(&format!("/{}/columns/{}", key_segment(&key), column.name()));
-        let mut body = json!({ "value": value });
-        if let Some(version) = self.versions.get(&key) {
-            body["version"] = version.clone();
-        }
-        self.app.patch(url).json(body)
+        self.app
+            .patch(url)
+            .header(IF_MATCH, self.version_of(&key))
+            .json(json!({ "value": value }))
     }
 
     /// Puts the records of a reorderable list in the order of `keys`, their route keys, as the list
@@ -580,10 +589,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         R: Resource<U> + ModelResource + Default,
     {
         let key = key.to_string();
-        let mut body = json!({ "key": key, "parent": parent, "before": before });
-        if let Some(version) = self.versions.get(&key) {
-            body["version"] = version.clone();
-        }
+        let version = self.version_of(&key);
+        let body = json!({ "key": key, "parent": parent, "before": before, "version": version });
         self.app.post(self.url::<R>("/reorderings")).json(body)
     }
 
@@ -596,9 +603,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let url = self.record_url::<R>(key, "");
         let separator = if url.contains('?') { '&' } else { '?' };
-        self.app
-            .patch(format!("{url}{separator}_autosave=1"))
-            .json(input.into_values())
+        save(self.app.patch(format!("{url}{separator}_autosave=1")), input)
     }
 
     /// Fetches the options of the select on `field`, filtered by the [`search`](Self::search), which
@@ -680,12 +685,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         R: Resource<U> + ModelResource + Default,
     {
         let field = field.into_field_path();
-        self.app
-            .patch(self.url::<R>(&format!(
-                "/fields/{field}/option-form/{}",
-                key_segment(&key.to_string())
-            )))
-            .json(input.into_values())
+        let path = format!("/fields/{field}/option-form/{}", key_segment(&key.to_string()));
+        save(self.app.patch(self.url::<R>(&path)), input)
     }
 
     /// Fetches the options of the relationship filter named `filter`, filtered by the
@@ -828,15 +829,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         A: ActionOf<R, Model = R::Model, User = R::User>,
     {
         let key = key.to_string();
-        let mut url = self.record_url::<R>(&key, &format!("/actions/{}", A::NAME));
-        if let Some(version) = self.versions.get(&key) {
-            let pair = form_urlencoded::Serializer::new(String::new())
-                .append_pair("version", &version_text(version))
-                .finish();
-            url.push(if url.contains('?') { '&' } else { '?' });
-            url.push_str(&pair);
-        }
-        self.app.post(url).json(input_map(A::NAME, input))
+        self.app
+            .post(self.record_url::<R>(&key, &format!("/actions/{}", A::NAME)))
+            .header(IF_MATCH, self.version_of(&key))
+            .json(input_map(A::NAME, input))
     }
 
     /// Reads what the modal of the record action `A` shows of the record whose route key is `key`, as
@@ -883,8 +879,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         F: FooterAction<A::Input, Model = R::Model, User = R::User>,
     {
         let name = format!("{}.{}", A::NAME, F::NAME);
-        let url = self.record_url::<R>(key, &format!("/actions/{name}"));
-        self.app.post(url).json(input_map(&name, input))
+        let key = key.to_string();
+        self.app
+            .post(self.record_url::<R>(&key, &format!("/actions/{name}")))
+            .header(IF_MATCH, self.version_of(&key))
+            .json(input_map(&name, input))
     }
 
     /// Changes a live field of the modal of the record action `A` on the record whose route key is
@@ -1097,9 +1096,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         P: RecordPage,
         P::Resource: Resource<U> + Default,
     {
-        self.app
-            .patch(self.record_page_url::<P::Resource>(key, P::SLUG))
-            .json(input.into_values())
+        save(self.app.patch(self.record_page_url::<P::Resource>(key, P::SLUG)), input)
     }
 
     /// Fetches the options of the select on `field` of the record page `P`'s form on the record whose
@@ -1191,7 +1188,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// Submits the form of the schema page `P` with `input`, as JSON.
     #[track_caller]
     pub fn submit<P: Page<User = U>>(&self, input: FormData<P::Data>) -> TestRequest {
-        self.app.patch(self.page_url::<P>()).json(input.into_values())
+        save(self.app.patch(self.page_url::<P>()), input)
     }
 
     /// Changes a live field of the schema page `P`'s form, whose state before the change is `input`,
@@ -1254,10 +1251,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     fn selection(&self, keys: Vec<String>, input: Map<String, Value>) -> Value {
-        let versions: BTreeMap<&String, String> = keys
-            .iter()
-            .filter_map(|key| self.versions.get(key).map(|version| (key, version_text(version))))
-            .collect();
+        let versions: BTreeMap<&String, &str> = keys.iter().map(|key| (key, self.version_of(key))).collect();
         json!({ "keys": keys, "versions": versions, "input": input })
     }
 
@@ -1383,6 +1377,18 @@ fn nested_pairs(key: String, value: &Value, pairs: &mut Vec<(String, String)>) {
         }
         Value::Null => {}
     }
+}
+
+// What a write over whichever version the record has sends.
+const ANY_VERSION: &str = "*";
+const IF_MATCH: &str = "if-match";
+
+// A save of `input` over the version that it names, or any.
+fn save<M>(request: TestRequest, mut input: FormData<M>) -> TestRequest {
+    let version = input.take_version();
+    request
+        .header(IF_MATCH, version.as_deref().unwrap_or(ANY_VERSION))
+        .json(input.into_values())
 }
 
 /// Requests to a relation manager of a record, such as
@@ -1535,9 +1541,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Updates the related record whose route key is `key` from the form's `input`.
     #[track_caller]
     pub fn update(&self, key: impl Display, input: FormData<M::Model>) -> TestRequest {
-        self.app
-            .patch(self.url(&format!("/{}", key_segment(&key.to_string()))))
-            .json(input.into_values())
+        save(
+            self.app.patch(self.url(&format!("/{}", key_segment(&key.to_string())))),
+            input,
+        )
     }
 
     /// Updates the related record whose route key is `key` from `input`, as JSON, which needn't be what the form
@@ -1546,6 +1553,7 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     pub fn update_raw(&self, key: impl Display, input: impl Serialize) -> TestRequest {
         self.app
             .patch(self.url(&format!("/{}", key_segment(&key.to_string()))))
+            .header(IF_MATCH, ANY_VERSION)
             .json(input)
     }
 
@@ -1565,7 +1573,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         input: A::Input,
     ) -> TestRequest {
         let path = format!("/{}/actions/{}", key_segment(&key.to_string()), A::NAME);
-        self.app.post(self.url(&path)).json(input_map(A::NAME, input))
+        self.app
+            .post(self.url(&path))
+            .header(IF_MATCH, ANY_VERSION)
+            .json(input_map(A::NAME, input))
     }
 
     /// Changes a live field of the modal of the row action `A` on the related record whose route key
@@ -1633,9 +1644,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         input: A::Input,
     ) -> TestRequest {
         let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        let versions: BTreeMap<&String, &str> = keys.iter().map(|key| (key, ANY_VERSION)).collect();
         self.app
             .post(self.url(&format!("/bulk-actions/{}", A::NAME)))
-            .json(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
+            .json(json!({ "keys": keys, "versions": versions, "input": input_map(A::NAME, input) }))
     }
 
     /// Runs the header action `A`, `AttachAction` or `AssociateAction`, on the records whose keys are

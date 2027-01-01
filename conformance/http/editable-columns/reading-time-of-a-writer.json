@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": 12 },
                 "inertia": true,
                 "from": "/admin/forge/posts"
@@ -29,6 +30,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": 0 }
             },
             "response": {
@@ -40,6 +42,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": 601 }
             },
             "response": { "status": 422, "json": { "errors": { "reading_time": "$any" }, "$etc": true } }
@@ -48,6 +51,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": "12a" }
             },
             "response": { "status": 422, "json": { "errors": { "reading_time": "$any" }, "$etc": true } }
@@ -84,6 +88,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": null },
                 "inertia": true,
                 "from": "/admin/forge/posts"

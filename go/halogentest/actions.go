@@ -28,21 +28,20 @@ func CallAction(browser *webtest.Client, record, name string, input any) *webtes
 		input = map[string]any{}
 	}
 
-	return browser.PostJSON(record+"/actions/"+url.PathEscape(name), input)
+	return browser.WithHeader("If-Match", anyVersion).PostJSON(record+"/actions/"+url.PathEscape(name), input)
 }
 
 // CallActionAsShown runs the action named name on the record whose page is
 // at record, as CallAction does, from the record's version as the page
 // showed it, which an action that requires the version compares with the
 // record's: the version of the action's state that
-// AssertRecordActionVisible returns.
+// AssertRecordActionVisible returns. CallAction runs it at any version.
 func CallActionAsShown(browser *webtest.Client, record, name string, version schema.RecordVersion, input any) *webtest.Response {
 	if input == nil {
 		input = map[string]any{}
 	}
-	query := url.Values{"version": {version.String()}}
 
-	return browser.PostJSON(record+"/actions/"+url.PathEscape(name)+"?"+query.Encode(), input)
+	return browser.WithHeader("If-Match", string(version)).PostJSON(record+"/actions/"+url.PathEscape(name), input)
 }
 
 // CallResourceAction runs the action named name that runs on no record, of
@@ -79,14 +78,15 @@ func getActionModal(browser *webtest.Client, resource string, key any, query url
 
 // CallBulkAction runs the toolbar action named name of the resource whose
 // list is at resource, such as /admin/posts, on the records whose route
-// keys are keys, with input as the modal's values. The page that the run
-// goes back to shows its toast, which AssertNotified and Toasts read.
+// keys are keys, at any version, with input as the modal's values. The page
+// that the run goes back to shows its toast, which AssertNotified and Toasts
+// read.
 func CallBulkAction(browser *webtest.Client, resource, name string, keys []any, input any) *webtest.Response {
 	if input == nil {
 		input = map[string]any{}
 	}
 
-	return browser.PostJSON(resource+"/bulk-actions/"+url.PathEscape(name), map[string]any{"keys": keyTexts(keys), "input": input})
+	return browser.PostJSON(resource+"/bulk-actions/"+url.PathEscape(name), bulkRun(keys, input))
 }
 
 // AssertRecordActionVisible fails t unless page, an edit or View page,
@@ -158,6 +158,19 @@ func AssertRecordActionHasURL(t testing.TB, page *webtest.Response, name, want s
 func AssertActionEvent[E ActionEvent](t testing.TB, events *eventtest.Fake, match func(E) bool) {
 	t.Helper()
 	assertDispatched(t, "action", events, match)
+}
+
+// What a request names to write at whichever version the record has.
+const anyVersion = "*"
+
+func bulkRun(keys []any, input any) map[string]any {
+	texts := keyTexts(keys)
+	versions := make(map[string]string, len(texts))
+	for _, key := range texts {
+		versions[key] = anyVersion
+	}
+
+	return map[string]any{"keys": texts, "versions": versions, "input": input}
 }
 
 func keyTexts(keys []any) []string {

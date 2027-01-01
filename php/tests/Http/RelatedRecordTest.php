@@ -58,9 +58,9 @@ function layoutsOf(Gig $gig): array
  * @param  array<string, mixed>  $input
  * @return TestResponse<Response>
  */
-function saveGig(Gig $gig, array $input): TestResponse
+function saveGig(Gig $gig, array $input, string $version = '*'): TestResponse
 {
-    return patchJson("/festival/gigs/{$gig->id}", ['title' => $gig->title, ...$input]);
+    return patchJson("/festival/gigs/{$gig->id}", ['title' => $gig->title, ...$input], ['If-Match' => $version]);
 }
 
 describe('the form', function () {
@@ -200,9 +200,10 @@ describe('an update', function () {
 
     it('tells of a change of the related record since the page opened', function () {
         $gig = gig();
-        $version = data_get(gigPage($gig), 'record.version');
+        $version = data_get(gigPage($gig), 'record.$version');
+        assert(is_string($version));
         $gig->hall?->update(['name' => 'Theirs']);
-        saveGig($gig, ['version' => $version, 'hall' => ['id' => $gig->hall_id, 'name' => 'Mine', 'email' => 'desk@roundhouse.test']])
+        saveGig($gig, ['hall' => ['id' => $gig->hall_id, 'name' => 'Mine', 'email' => 'desk@roundhouse.test']], $version)
             ->assertRedirect()->assertSessionHas('inertia.flash_data.conflict.theirs.hall.name', 'Theirs');
 
         expect(Hall::query()->sole()->name)->toBe('Theirs');

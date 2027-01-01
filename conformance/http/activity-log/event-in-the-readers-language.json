@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/comments_enabled",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts",
                 "json": { "value": false }

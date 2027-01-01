@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -118,22 +119,35 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	if len(value) == 0 {
 		value = jsontext.Value("null")
 	}
-	if column.Choice && !isChoice(r, column, value) {
-		var invalid validation.Errors
-		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
-		return web.Fail(&web.InputError{Fields: invalid})
-	}
-	version, _, err := versionIn(cell)
-	if err != nil {
-		return web.Fail(err)
-	}
-	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}, version: version}
+	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}}
 	// A record that moves on the calendar takes its end along.
 	if end, ok := cell["end"]; ok && column.End != "" {
 		if access.IsLocked(column.End) {
 			return web.Abort(http.StatusForbidden)
 		}
 		sent.values[column.End] = end
+	}
+	offered := !column.Choice || isChoice(r, column, value)
+	// The board's rule answers before the version does.
+	authorizeMove := func(r *web.Request, record any) error {
+		if board := pg.resource.resolved.list.Board; offered && board != nil && board.Column == name && board.CanMove != nil {
+			return board.CanMove(r, record, value)
+		}
+		return nil
+	}
+	if err := authorizeMove(r, record); err != nil {
+		return web.Fail(err)
+	}
+	if sent, err = writes.atVersion(r, record, sent); err != nil {
+		return web.Fail(err)
+	}
+	checkCell := func(r *web.Request, record any) error {
+		if !offered {
+			var invalid validation.Errors
+			invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
+			return &web.InputError{Fields: invalid}
+		}
+		return pg.resource.checkSpan(r, record, sent.values)
 	}
 	// The record stays locked from the cell's check to its save, so that a
 	// save that came first and disabled the cell stops this one.
@@ -145,13 +159,17 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		if column.Disabled != nil && column.Disabled(current) {
 			return web.Errorf(http.StatusForbidden, "Forbidden")
 		}
-		if board := pg.resource.resolved.list.Board; board != nil && board.Column == name && board.CanMove != nil {
-			if err := board.CanMove(r, current, value); err != nil {
-				return err
-			}
-		}
-		if err := pg.resource.checkSpan(r, current, sent.values); err != nil {
+		if err := authorizeMove(r, current); err != nil {
 			return err
+		}
+		if invalid := checkCell(r, current); invalid != nil {
+			if sent.version == "" {
+				return invalid
+			}
+			if _, same, err := writes.sameVersion(r, current, sent); err != nil || same {
+				return cmp.Or(err, invalid)
+			}
+			return &conflictError{}
 		}
 		return writes.update(r, current, sent)
 	}

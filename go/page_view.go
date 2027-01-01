@@ -219,9 +219,8 @@ func (r *resource) formStates(ctx context.Context, record any, operation schema.
 		return states, err
 	}
 	access.HideEntries(states)
-	bind.KeepFields(states.Values, all, r.resolved.inputs, access, operation)
 
-	return states, nil
+	return states, bind.KeepFields(states.Values, all, r.resolved.inputs, access, operation)
 }
 
 // The relationships and the aggregates that the entries show are loaded first.

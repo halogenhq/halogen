@@ -445,7 +445,7 @@ final class RecordList
     /**
      * What each record's version is, where its cells or its place in a tree write or it allows a bulk action that refuses one that changed since.
      *
-     * @return Map<int|string>|null
+     * @return Map<string>|null
      */
     public function versions(): ?Map
     {
@@ -453,7 +453,7 @@ final class RecordList
             return null;
         }
 
-        $versions = fn (): Map => $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record));
+        $versions = fn (): Map => $this->each(fn (Model $record): string => RecordVersion::tag($this->resource, $record));
         if (! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || $this->table->tree !== null && $this->table->isReorderable || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))) {
             return $versions();
         }

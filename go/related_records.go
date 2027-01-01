@@ -229,7 +229,7 @@ func (r *resource) relatedProblems() []error {
 	return problems
 }
 
-func (r *resource) conflict(ctx context.Context, record any, version schema.RecordVersion) error {
+func (r *resource) conflict(ctx context.Context, record any, version schema.StoredVersion) error {
 	theirs, err := r.editAttributes(ctx, record)
 	if err != nil {
 		return err
@@ -248,8 +248,12 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 		return err
 	}
 	access.Hide(theirs)
+	tag, err := r.tagged(record, version)
+	if err != nil {
+		return err
+	}
 
-	return &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+	return &conflictError{schema.Conflict{Theirs: theirs, Version: tag}, version}
 }
 
 // A form that a relation manager's modal shows follows no record's policy.

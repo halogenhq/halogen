@@ -126,10 +126,10 @@ func TestADependentSelectInAnItemTakesTheOptionsOfItsOwnItem(t *testing.T) {
 
 	edit := func(stays ...any) map[string]any { return map[string]any{"stays": stays} }
 	save := editor.From("/admin/journeys/north/edit")
-	save.PatchJSON("/admin/journeys/north", edit(at("jp", "atlantis"))).
+	save.WithHeader("If-Match", "*").PatchJSON("/admin/journeys/north", edit(at("jp", "atlantis"))).
 		AssertInvalidMessage("stays.0.city", "The selected city is invalid.")
 	// An item that moved keeps its choice, which the options no longer have.
-	save.PatchJSON("/admin/journeys/north", edit(at("vn", "atlantis"), at("jp", "kyo"))).AssertOK()
+	save.WithHeader("If-Match", "*").PatchJSON("/admin/journeys/north", edit(at("vn", "atlantis"), at("jp", "kyo"))).AssertOK()
 	if stays := store.rows[0].Stays.V; len(stays) != 2 || stays[0].City != "atlantis" || stays[1].City != "kyo" {
 		t.Errorf("the save wrote %v", stays)
 	}

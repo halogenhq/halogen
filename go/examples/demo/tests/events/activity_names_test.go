@@ -96,8 +96,8 @@ func TestTheActivityLogNamesAResourceByItsWholePath(t *testing.T) {
 	venue := hall(t, client, "Han River Loft")
 	under := "/programmes/forge/meetups/" + itoa(slot.MeetupID) + "/agenda-items/" + itoa(slot.ID)
 
-	admins.WithoutRedirects().PatchJSON(under, map[string]any{"title": "Welcome"}).AssertFound()
-	admins.WithoutRedirects().PatchJSON("/programmes/forge/town/venues/"+itoa(venue.ID), map[string]any{"name": "Han River Hall"}).AssertFound()
+	admins.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(under, map[string]any{"title": "Welcome"}).AssertFound()
+	admins.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/programmes/forge/town/venues/"+itoa(venue.ID), map[string]any{"name": "Han River Hall"}).AssertFound()
 
 	updated := func(e halogen.StoredActivity[models.User]) bool { return e.Event == "updated" }
 	halogentest.AssertActivityLogged(t, client.Context(), admin.Activity, "/programmes", "meetups/agenda-items", slot.ID, updated)

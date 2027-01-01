@@ -159,6 +159,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/{post}",
+                "headers": { "if-match": "*" },
                 "query": {
                     "_button": "submit-for-review"
                 },
@@ -167,8 +168,7 @@
                     "excerpt": "A draft that is ready for an editor.",
                     "content": "<p>Written on the train.</p>",
                     "stage": "draft",
-                    "visibility": "public",
-                    "version": 0
+                    "visibility": "public"
                 },
                 "inertia": true,
                 "from": "/admin/forge/posts"

@@ -20,6 +20,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::workflow::Status;
 use laravel::{notification, queue, workflow};
+use serde_json::Value;
 
 laravel::db::migrations!(fn migrations = "tests/keys/migrations");
 
@@ -415,8 +416,9 @@ async fn a_save_of_the_genres_alone_moves_the_hash_that_versions_a_collection(ap
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version");
     let save = |genre: Uuid| {
         FormData::new()

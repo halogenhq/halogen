@@ -34,7 +34,7 @@
 
     const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(blockType));
     const count = $derived(types.current.length);
-    const keys = useItemKeys(() => count);
+    const keys = useItemKeys(store, () => component.name);
     let editing = $state.raw<ReadonlySet<string>>(new Set());
     const blockAt = (index: number) => component.blocks.find(({ name }) => name === types.current[index]);
     const offered = (block: BuilderBlock) =>
@@ -47,7 +47,7 @@
         instructions,
         store,
         () => component,
-        keys,
+        () => keys.current,
         () => root,
     );
     const showForm = (key: string) => (editing = new Set([...editing, key]));

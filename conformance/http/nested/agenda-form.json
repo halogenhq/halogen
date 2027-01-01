@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "*" },
                 "json": {
                     "title": "WebAssembly beyond the browser",
                     "starts_at": "2027-03-04T11:00:00Z",
@@ -28,6 +29,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/agenda-items/19",
+                "headers": { "if-match": "*" },
                 "json": { "title": "Q&A", "starts_at": "20:02", "minutes": 30 }
             },
             "response": { "status": 422, "json": { "errors": { "starts_at": "$any" }, "$etc": true } }
@@ -99,6 +101,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/meetups/6/agenda-items/19",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/meetups/6/agenda-items",
                 "json": { "title": "Lightning talks", "starts_at": "19:05", "minutes": 30 }

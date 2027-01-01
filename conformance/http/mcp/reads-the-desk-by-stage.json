@@ -247,6 +247,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/2",
+                "headers": { "if-match": "*" },
                 "persona": "editor",
                 "inertia": true,
                 "from": "/admin/forge/posts/2/edit",

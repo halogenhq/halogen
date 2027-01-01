@@ -13,7 +13,7 @@
                 },
                 "version": {
                     "$ref": "./records.schema.json#/$defs/RecordVersion",
-                    "description": "The current version, which the next save sends back."
+                    "description": "The current version, which the next save sends in `If-Match`."
                 }
             },
             "required": [

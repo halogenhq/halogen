@@ -112,6 +112,7 @@ pub mod testing;
 mod theme;
 mod trace;
 mod url;
+mod version;
 pub mod widgets;
 mod workplace;
 

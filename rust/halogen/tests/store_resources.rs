@@ -1,5 +1,5 @@
 //! A resource over a record store, which the reference app's Media library stands on: its list and
-//! pages under its policy, the columns that a policy shows, the version check's opt-out, a
+//! pages under its policy, the columns that a policy shows, a field named `version`, a
 //! collection's run on the records as the list showed them, the files that a save keeps once the store
 //! holds it, and the boot's refusal of a page or an action that its store can't serve, of an action
 //! that its HTTP API opens and it doesn't run, or of an `ImpersonateAction` in a panel without
@@ -38,13 +38,13 @@ use laravel::storage;
 use laravel::stream;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 pub mod support;
 
 use support::access_tokens::AccessTokens;
 use support::renderer::Fixture;
-use support::{EDITOR, User, WRITER, boot_report};
+use support::{EDITOR, User, WRITER, boot_report, version_tag};
 
 impl HasImpersonation for User {
     async fn find_for_impersonation(_id: i64) -> laravel::Result<Option<User>> {
@@ -289,7 +289,7 @@ impl BulkCollectionAction for Shortlist {
     }
 }
 
-/// A release, whose form names its version, which the store keeps as it is told.
+/// A release, whose form has a field named `version`, a value like any other.
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
 pub struct Release {
     #[row(key)]
@@ -382,8 +382,7 @@ impl ReleasePolicy {
     store = Releases,
     policy = ReleasePolicy,
     user = User,
-    without_create_page,
-    without_version_check
+    without_create_page
 )]
 impl halogen::StoreHooks for ReleaseResource {
     fn form(form: Form<Release>) -> Form<Release> {
@@ -399,6 +398,10 @@ impl halogen::StoreHooks for ReleaseResource {
             .add::<EditAction>()
             .add_with::<DeleteAction>(DeleteAction::delete_with(Self::withdraw))
             .add::<SignRelease>()
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
     }
 }
 
@@ -1112,7 +1115,7 @@ async fn the_list_pages_the_stores_records_with_what_each_user_may_do(app: Appli
         .missing("records.data.0.size")
         .equals("can.saigon", json!([]))
         .equals("bulkActions.saigon", json!(["shortlist", "archive"]))
-        .equals("recordVersions", json!({ "saigon": "1" }));
+        .equals("recordVersions", json!({ "saigon": version_tag("saigon", "1") }));
 }
 
 // One context checks, saves and reads through the door as often as it likes, each call with its own values.
@@ -1221,7 +1224,7 @@ async fn a_collections_run_leaves_out_the_images_changed_since_the_list_showed_t
     hold(&app, &["cover.jpg", "hanoi.png"]).await;
     app.resolve::<Library>().await.images.lock().unwrap()[1].revision = 2;
     app.halogen()
-        .versions([("cover.jpg", json!("1")), ("hanoi.png", json!("1"))])
+        .versions(["cover.jpg", "hanoi.png"].map(|name| (name, version_tag(name, "1"))))
         .call_bulk_collection_action::<ImageResource, Shortlist>(["cover.jpg", "hanoi.png"], ())
         .acting_as(&EDITOR)
         .from("/admin/media")
@@ -1233,12 +1236,31 @@ async fn a_collections_run_leaves_out_the_images_changed_since_the_list_showed_t
 }
 
 #[laravel::test(app = create)]
-async fn a_form_without_the_version_check_keeps_its_own_version_field(app: Application) {
-    app.halogen()
-        .update_raw::<ReleaseResource>("halogen", json!({ "version": "0.2.0" }))
+async fn a_field_named_version_saves_beside_the_version_of_its_record(app: Application) {
+    let edit = app
+        .halogen()
+        .edit::<ReleaseResource>("halogen")
         .acting_as(&WRITER)
         .await
-        .assert_redirect();
+        .assert_halogen();
+    edit.equals("record.version", "0.1.0");
+    let opened = edit
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .expect("the record's version");
+    let save = |version: &str| {
+        app.halogen()
+            .versions([("halogen", opened)])
+            .update_raw::<ReleaseResource>("halogen", json!({ "version": version }))
+            .acting_as(&WRITER)
+            .from("/admin/releases/halogen/edit")
+            .follow_redirects()
+    };
+    save("0.2.0").await.assert_halogen().missing_flash("conflict");
+    save("0.3.0")
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.version", "0.2.0");
     let releases = app.resolve::<Releases>().await;
     assert_eq!(releases.releases.lock().unwrap()[0].version, "0.2.0");
 }
@@ -1308,10 +1330,7 @@ async fn an_image_whose_listener_fails_is_saved_with_its_files(app: Application)
         .to_owned();
 
     app.halogen()
-        .update_raw::<ImageResource>(
-            "cover.jpg",
-            json!({ "name": "broken.jpg", "original": token, "version": "1" }),
-        )
+        .update_raw::<ImageResource>("cover.jpg", json!({ "name": "broken.jpg", "original": token }))
         .acting_as(&EDITOR)
         .with_cookies_from(&uploaded)
         .follow_redirects()
@@ -1383,13 +1402,24 @@ fn printing() -> Application {
     let panel = Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<PrintResource>()
+        .resource::<ReleaseResource>()
         .access_tokens::<AccessTokens>()
         .api(Api::new());
     support::configure(panel)
         .with_services(|app| {
             app.instance(Library::default());
+            app.instance(Releases::default());
         })
         .create()
+}
+
+#[laravel::test(app = printing)]
+async fn the_api_shows_a_field_named_version_beside_the_records_tag(app: Application) {
+    let api = app.halogen::<User>().api(&WRITER).scopes([Scope::Read]);
+    let read = api.get::<ReleaseResource>("halogen").await;
+    read.assert_ok();
+    assert_eq!(read.json()["version"], "0.1.0");
+    assert!(read.header("etag").is_some());
 }
 
 #[laravel::test(app = printing)]

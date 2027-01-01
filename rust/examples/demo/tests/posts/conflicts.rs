@@ -15,10 +15,10 @@ use laravel::task;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{edit_of, forge, staff};
+use crate::support::{edit_of, forge, staff, version_tag};
 
 /// The version of the post that the edit page shows.
-async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {
+async fn version_on_edit(app: &Application, user: &User, post: &Post) -> String {
     let forge = forge().await.expect("The Forge");
     let page = app
         .halogen()
@@ -27,8 +27,9 @@ async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {
         .acting_as_past_challenge(user)
         .await
         .assert_halogen();
-    page.prop("record.version")
-        .cloned()
+    page.prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version")
 }
 
@@ -42,7 +43,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
         .await?;
     let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     let opened = version_on_edit(&app, &author, &post).await;
-    assert_eq!(opened, json!(0), "the version is the save counter");
+    assert_eq!(opened, version_tag(post.id, 0), "the version is the save counter");
     // What the writer's form submits as it opened, with that version.
     let writers_form = app
         .halogen()
@@ -66,7 +67,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
         .await
         .assert_redirect_to(&edit);
     let current = version_on_edit(&app, &author, &post).await;
-    assert_eq!(current, json!(1), "a save counts in the version");
+    assert_eq!(current, version_tag(post.id, 1), "a save counts in the version");
     assert_eq!(Post::find_or_fail(post.id).await?.lock_version, 1);
 
     // The writer's save from the version it opened writes nothing: `writes/conflict` shows where it
@@ -315,7 +316,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
         .component("Halogen/Resources/Edit")
         .assert_not_notified();
     let saved = version_on_edit(&app, &author, &post).await;
-    assert_eq!(saved, json!(1));
+    assert_eq!(saved, version_tag(post.id, 1));
     assert_write_event::<RecordUpdated>(&events, |event| {
         event.change("excerpt").is_some_and(|change| change.new == "Half")
     });

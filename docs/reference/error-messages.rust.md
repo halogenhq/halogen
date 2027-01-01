@@ -232,7 +232,6 @@ These messages are about saving related records in the same form:
 | `unique` … `rule needs a table` | Name the table and column to check, with `unique_in`. |
 | `record page` … `can't show` | Do the same for a page of one record. |
 | `an action's input has no table` | Do the same for a field in a modal. |
-| `under the name of its field` … `version` | Rename the field. The page uses this name to notice other people's changes. |
 | `has no` … `submit` … `to save` | Add the function that saves the page, or remove the version. |
 | `a page serves no option form` | Remove `create_option_form` and `edit_option_form`. A page can't open them. |
 | `modal opens no option form` | Do the same for an action of a page, a dashboard or the user menu. |
@@ -303,7 +302,7 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 | `has an invalid regex` … `unclosed character class` | Close the bracket, as in `.regex("[A-Z]")`. |
 | `keeps its files' names in` | Add a `Hidden` field for the column that you gave to `store_file_names_in`. |
 | `rules` … `the form has no field for` | Add the field to the form, or remove its rule. |
-| `can't show a field named` `version` | Rename the field. The form uses this name to [notice conflicts](../resources/editing-records.md#stale-saves). |
+| `can't show a field of` … `the version column` | Remove the field from the form. Halogen [counts the saves](../resources/editing-records.md#counting-saves) in this column. |
 | `is collaborative, whose drafts the panel keeps` | Run `halogen:install --collaboration`, then add `collaboration_drafts` to the panel. |
 | `the save button` … `sets nothing` | Give the [save button](../resources/drafts-and-publishing.md) a field with `set`. |
 | `the save button` … `which the form has no field for` | Add the field to the form. If your team shouldn't see it, use `Hidden`. |

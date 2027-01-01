@@ -392,14 +392,14 @@ func (k *tenantKit[M, U, T]) writes(record otherRecord) {
 	index := k.route("index")
 	refused := func(status int) bool { return status >= 300 && status < 500 }
 	update := k.route("update", "record", record.key)
-	k.expect(k.browser.From(index).WithoutRedirects().PatchJSON(update, record.forged), "update", refused)
+	k.expect(k.browser.From(index).WithoutRedirects().WithHeader("If-Match", anyVersion).PatchJSON(update, record.forged), "update", refused)
 	k.unchanged(record, "update")
 	k.expect(k.browser.From(index).WithoutRedirects().WithPrecognition().PatchJSON(update, record.forged), "Precognition update", refused)
 	k.unchanged(record, "Precognition update")
 	deleted := k.browser.From(index).WithoutRedirects().PostJSON(k.route("actions", "record", record.key, "action", "delete"), map[string]any{})
 	k.expect(deleted, "Delete action", refused)
 	k.unchanged(record, "Delete action")
-	bulk := k.browser.From(index).WithoutRedirects().PostJSON(k.route("bulk-actions", "action", "delete"), map[string]any{"keys": []string{record.key}, "input": map[string]any{}})
+	bulk := k.browser.From(index).WithoutRedirects().PostJSON(k.route("bulk-actions", "action", "delete"), bulkRun([]any{record.key}, map[string]any{}))
 	k.expect(bulk, "Delete bulk action", func(status int) bool { return status < 500 })
 	k.unchanged(record, "Delete bulk action")
 }

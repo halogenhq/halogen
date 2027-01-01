@@ -70,9 +70,9 @@ function page(Article $article): array
  * @param  array<string, mixed>  $values
  * @return TestResponse<Response>
  */
-function change(Article $article, array $values): TestResponse
+function change(Article $article, array $values, string $version = '*'): TestResponse
 {
-    return from(GAZETTE."/{$article->id}/edit")->patch(GAZETTE."/{$article->id}", [...$article->only('title', 'issue_id', 'author_id'), ...$values]);
+    return from(GAZETTE."/{$article->id}/edit")->patch(GAZETTE."/{$article->id}", [...$article->only('title', 'issue_id', 'author_id'), ...$values], ['If-Match' => $version]);
 }
 
 /** @return list<string> */
@@ -148,15 +148,16 @@ it('refuses a save over what another user saved, whose values it shows', functio
     Event::fake([RecordUpdated::class]);
     [, , $article] = gazette();
     Extra::put($article, 'sticker', ['star', 'moon']);
-    $version = data_get(page($article), 'version') ?? data_get(page($article), 'record.version');
+    $version = data_get(page($article), 'record.$version');
+    assert(is_string($version));
 
     // The same stickers in another order are the same version.
     Extra::put($article, 'sticker', ['moon', 'star']);
-    change($article, ['version' => $version, 'stickers' => ['moon']])->assertSessionHasNoErrors()->assertSessionMissing('inertia.flash_data.conflict');
+    change($article, ['stickers' => ['moon']], $version)->assertSessionHasNoErrors()->assertSessionMissing('inertia.flash_data.conflict');
     expect(extras($article, 'sticker'))->toBe(['moon']);
     Event::assertDispatched(fn (RecordUpdated $event): bool => $event->changes === ['stickers' => ['moon']]);
 
-    change($article, ['version' => $version, 'stickers' => ['7']])->assertRedirect()->assertSessionHas('inertia.flash_data.conflict.theirs.stickers', ['moon']);
+    change($article, ['stickers' => ['7']], $version)->assertRedirect()->assertSessionHas('inertia.flash_data.conflict.theirs.stickers', ['moon']);
     expect(extras($article, 'sticker'))->toBe(['moon']);
 });
 

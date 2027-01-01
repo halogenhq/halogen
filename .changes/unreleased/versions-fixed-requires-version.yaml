@@ -1,0 +1,3 @@
+kind: Fixed
+body: "An action that requires a version refuses a run without one."
+time: 2027-01-01T14:12:00+07:00

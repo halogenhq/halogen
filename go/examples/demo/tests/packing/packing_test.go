@@ -223,7 +223,7 @@ func TestAShipmentKeepsTheKeysAndPositionsOfItsParcelsAndLines(t *testing.T) {
 		}}
 	}
 	saved = nil
-	admin.PatchJSON(url, repack("Recalled")).AssertConflict()
+	admin.WithHeader("If-Match", "*").PatchJSON(url, repack("Recalled")).AssertConflict()
 	if !slices.Equal(saved, []item{{pen.ID, "Pencil", 1}, {lamp.ID, "Recalled", 2}}) {
 		t.Fatalf("the failing save reached %v", saved)
 	}
@@ -233,14 +233,14 @@ func TestAShipmentKeepsTheKeysAndPositionsOfItsParcelsAndLines(t *testing.T) {
 	client.AssertDatabaseHas("lines", db.Values{"id": lamp.ID, "product": "Lamp", "position": 1})
 
 	// Removing Spare would delete Ink, the only line the editor must keep.
-	tests.As(t, client, models.RoleEditor).WithoutRedirects().PatchJSON(url, repack("Lamp")).AssertForbidden()
+	tests.As(t, client, models.RoleEditor).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, repack("Lamp")).AssertForbidden()
 	client.AssertDatabaseHas("parcels", db.Values{"id": spare.ID})
 	client.AssertDatabaseHas("lines", db.Values{"id": ink.ID})
 	client.AssertDatabaseHas("lines", db.Values{"id": pad.ID})
 	client.AssertDatabaseHas("shipments", db.Values{"id": order.ID, "destination": "Hanoi"})
 
 	saved = nil
-	admin.PatchJSON(url, repack("Lamp")).AssertFound()
+	admin.WithHeader("If-Match", "*").PatchJSON(url, repack("Lamp")).AssertFound()
 	if !slices.Equal(saved, []item{{pen.ID, "Pencil", 1}, {lamp.ID, "Lamp", 2}}) {
 		t.Errorf("after save saw %v", saved)
 	}

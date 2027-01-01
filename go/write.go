@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"net/http"
 	"slices"
 
@@ -20,7 +19,7 @@ type write struct {
 	kind writeKind
 	// The input by field, as JSON, so that a number keeps every digit.
 	values map[string]jsontext.Value
-	// The version that the writer read, or nothing to compare none.
+	// The record's own version that the writer read, or nothing to compare none.
 	version string
 	// The button beside the form's own save that sent it, or nil.
 	button *bind.SaveButton
@@ -81,11 +80,8 @@ func sentWrite(r *web.Request, kind writeKind) (write, error) {
 	if err != nil {
 		return write{}, err
 	}
-	version, _, err := versionIn(values)
-	if err != nil {
-		return write{}, err
-	}
-	return write{kind: kind, values: values, version: version, check: precognitionOf(r), session: upload.SessionOf(r)}, nil
+
+	return write{kind: kind, values: values, check: precognitionOf(r), session: upload.SessionOf(r)}, nil
 }
 
 // sentForm returns the write that the request of the resource's form sends, with the button that sent it.
@@ -102,19 +98,6 @@ func (r *resource) sentForm(q *web.Request, kind writeKind) (write, error) {
 	sent.button = button
 
 	return sent, err
-}
-
-// versionIn returns the version that a page sends beside its fields, as it showed it, and whether it sends one.
-func versionIn(values map[string]jsontext.Value) (version string, sent bool, err error) {
-	switch held := values["version"]; held.Kind() {
-	case 0, 'n':
-		return "", false, nil
-	case '"':
-		err := json.Unmarshal(held, &version)
-		return version, true, err
-	default:
-		return string(held), true, nil
-	}
 }
 
 // inputs returns fields as the write takes them: an import writes its columns even where the page locks their fields, as

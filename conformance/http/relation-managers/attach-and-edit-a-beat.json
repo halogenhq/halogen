@@ -117,7 +117,7 @@
                     "record": {
                         "name": "Tutorials",
                         "join_row": { "lead_editor": false, "since": "2023-09-01" },
-                        "version": { "$capture": "version" },
+                        "$version": { "$capture": "version" },
                         "$etc": true
                     },
                     "$etc": true
@@ -128,13 +128,13 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/2/relations/categories/tutorials",
+                "headers": { "if-match": "{version}" },
                 "inertia": true,
                 "from": "/admin/forge/staff/2/edit?relation=categories",
                 "json": {
                     "name": "Tutorials",
                     "slug": "tutorials",
-                    "join_row": { "lead_editor": true, "since": "2025-01-06" },
-                    "version": "{version}"
+                    "join_row": { "lead_editor": true, "since": "2025-01-06" }
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/staff/2/edit?relation=categories" }

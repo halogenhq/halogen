@@ -7,9 +7,10 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 in practise!!", "excerpt": "Read this now.", "version": 0 }
+                "json": { "title": "TypeScript 6 in practise!!", "excerpt": "Read this now." }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -17,9 +18,10 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 in practise!!", "seo_title": "TypeScript 6: a field guide", "version": 1 }
+                "json": { "title": "TypeScript 6 in practise!!", "seo_title": "TypeScript 6: a field guide" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -82,9 +84,10 @@
             "request": {
                 "method": "POST",
                 "path": "{restore}",
+                "headers": { "if-match": "{read}" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5",
-                "json": { "fields": ["title", "excerpt"], "version": "{read}" }
+                "json": { "fields": ["title", "excerpt"] }
             },
             "response": { "status": 302, "redirect": "/admin/forge/posts/5" }
         },
@@ -99,7 +102,6 @@
                         "id": 5,
                         "title": "TypeScript 6 in practice",
                         "seo_title": "TypeScript 6: a field guide",
-                        "version": 3,
                         "$etc": true
                     },
                     "$etc": true

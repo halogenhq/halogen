@@ -14,6 +14,7 @@ use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordQuery;
+use Halogen\Http\RecordVersion;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
@@ -72,7 +73,7 @@ final readonly class ListController
         abort_if($table->declared->isReadOnly, 403);
         $found = RecordQuery::ofRoute($this->resource, $record)->firstOrFail();
         try {
-            $saved->saved($this->resource, $writer->update($this->resource, $found, $request->request->all(), $cell));
+            $saved->saved($this->resource, $writer->update($this->resource, $found, $request->request->all(), fn (Model $record): ?string => RecordVersion::seen($this->resource, $record, $request->headers->get('If-Match')), $cell));
         } catch (StaleRecord) {
             $this->tellChanged();
         }
@@ -110,7 +111,7 @@ final readonly class ListController
         } else {
             /** @var array{key: string, parent: string|null, before: string|null, version?: mixed} $move */
             $move = $request->validate(['key' => ['required', 'string'], 'parent' => ['present', 'nullable', 'string'], 'before' => ['present', 'nullable', 'string'], 'version' => ['nullable']]);
-            $write = fn (): bool => $writer->move($this->resource, $tree, $position->name(), $move['key'], $move['parent'], $move['before'], $move['version'] ?? null, $isDescending, $table->declared->maxSelectableRecords);
+            $write = fn (): bool => $writer->move($this->resource, $tree, $position->name(), $move['key'], $move['parent'], $move['before'], fn (Model $record): ?string => RecordVersion::seen($this->resource, $record, $move['version'] ?? null), $isDescending, $table->declared->maxSelectableRecords);
         }
         try {
             if (! $announcer->gather($write)) {

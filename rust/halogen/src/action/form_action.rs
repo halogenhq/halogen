@@ -279,8 +279,7 @@ impl FormActionEntry {
                 handle: Box::new(|state, user| {
                     Box::pin(async move {
                         let user = user_of::<A, M>(user)?;
-                        let mut typed =
-                            std::mem::replace(state, FormState::new(Operation::Create, Map::new())).of::<M>();
+                        let mut typed = std::mem::replace(state, FormState::empty()).of::<M>();
                         let result = A::handle(&mut typed, user).await;
                         *state = typed.of();
                         result
@@ -460,7 +459,7 @@ impl<'a> FormActionRunner<'a> {
         // A form action's route takes no Precognition request.
         crate::accounts::confirmation::require::<U>(action, None, None).await?;
         super::run::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}"), None).await?;
-        let mut state = self.reach.state(input);
+        let mut state = self.reach.state(input, erased).await?;
         let panel = crate::panel::current::<U>().await?;
         let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit(&*panel)?;
         Ok(FormActionResult {

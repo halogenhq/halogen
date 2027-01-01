@@ -1,4 +1,5 @@
 import {
+    entryValue,
     hasError,
     isBuiltin,
     isContent,
@@ -466,9 +467,10 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
             <Suspense fallback={<Skeleton className="h-8" />}>
                 <EntryView
                     component={component}
-                    value={record?.[component.name]}
+                    value={entryValue(record, component)}
                     values={record}
                     url={context.entryUrls[component.name]}
+                    idPrefix={context.idPrefix}
                 />
             </Suspense>
         </div>

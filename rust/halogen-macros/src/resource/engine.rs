@@ -272,12 +272,12 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                     let records = records.of::<ResourceModel>()?;
                     let mut answers = ::std::vec::Vec::with_capacity(records.len());
                     for model in records {
+                        let record = &::halogen::ErasedRecord::new(self.slug, model);
                         let version = if shows_versions {
-                            current_version(resource, model).await?
+                            resource.edit_form().current_version(record).await?
                         } else {
                             ::core::option::Option::None
                         };
-                        let record = &::halogen::ErasedRecord::new(self.slug, model);
                         let row = ::halogen::macro_support::reading(user, model, resource.row_answers(user, record, version.as_ref()))
                             .await?;
                         answers.push(::halogen::macro_support::RowAnswers { version, ..row });

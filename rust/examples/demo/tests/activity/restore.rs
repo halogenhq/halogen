@@ -84,7 +84,8 @@ async fn an_editor_restores_the_headline_and_teaser_and_keeps_a_later_change(app
     assert_eq!(preview["changes"][0]["new"], post.title);
 
     app.post(&restore)
-        .json(json!({ "fields": ["title", "excerpt"], "version": preview["version"] }))
+        .header("if-match", preview["version"].as_str().expect("the post's version"))
+        .json(json!({ "fields": ["title", "excerpt"] }))
         .acting_as_past_challenge(&editor)
         .from(&format!("/admin/forge/posts/{}", post.id))
         .await
@@ -129,6 +130,7 @@ async fn a_panel_that_shares_its_path_restores_its_own_change(app: Application) 
     let post = draft(&editor, "Ownership, explained").await?;
     let url = format!("{DESK}/forge/posts/{}", post.id);
     app.patch(&url)
+        .header("if-match", "*")
         .json(json!({ "title": "Ownership, explaned!!" }))
         .acting_as_past_challenge(&editor)
         .await
@@ -153,7 +155,8 @@ async fn a_panel_that_shares_its_path_restores_its_own_change(app: Application) 
         .assert_ok()
         .json();
     app.post(&restore)
-        .json(json!({ "fields": ["title"], "version": preview["version"] }))
+        .header("if-match", preview["version"].as_str().expect("the post's version"))
+        .json(json!({ "fields": ["title"] }))
         .acting_as_past_challenge(&editor)
         .from(&url)
         .await

@@ -21,6 +21,7 @@
         optionLabel,
         resourceUrl,
         recordKey,
+        idPrefix,
     }: {
         component: PresentedField;
         value: unknown;
@@ -28,6 +29,7 @@
         // Of the resource whose form holds the field, which previews an editor's custom blocks.
         resourceUrl?: string;
         recordKey?: string;
+        idPrefix?: string;
     } = $props();
 
     const shown = $derived(entryOf(component, value, optionLabel));
@@ -47,10 +49,14 @@
 {#if editor}
     <BrowserSuspense>
         <RichText {...editor}>
-            {#snippet children(html: string)}<EntryView component={shown.component} value={html || null} />{/snippet}
+            {#snippet children(html: string)}<EntryView
+                    component={shown.component}
+                    value={html || null}
+                    {idPrefix}
+                />{/snippet}
         </RichText>
         {#snippet fallback()}<Skeleton aria-hidden="true" class="h-16 w-full" />{/snippet}
     </BrowserSuspense>
 {:else}
-    <EntryView {...shown} />
+    <EntryView {...shown} {idPrefix} />
 {/if}

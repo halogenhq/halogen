@@ -2,7 +2,6 @@ package posts
 
 import (
 	"context"
-	"strconv"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -14,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/models"
@@ -29,9 +29,9 @@ func TestAPrecognitiveRunValidatesTheModalAndRunsNothing(t *testing.T) {
 		AssertSuccessfulPrecognition()
 	client.Find[models.Post](5)
 
-	editor.PostJSON("/admin/forge/posts/5/actions/publish?version=0", map[string]any{}).
+	editor.PostJSON("/admin/forge/posts/5/actions/publish", map[string]any{}).
 		AssertSuccessfulPrecognition()
-	editor.PostJSON("/admin/forge/posts/5/actions/publish?version=0", map[string]any{"published_at": "2018-01-01T00:00:00Z"}).
+	editor.PostJSON("/admin/forge/posts/5/actions/publish", map[string]any{"published_at": "2018-01-01T00:00:00Z"}).
 		AssertUnprocessable().
 		AssertInvalid("published_at")
 	editor.PostJSON("/admin/forge/posts/bulk-actions/publish-selected", map[string]any{"keys": []string{"4"}, "input": map[string]any{}}).
@@ -46,7 +46,8 @@ func TestPublishingMovesThePostsVersion(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 	before := client.Find[models.Post](5).LockVersion
 
-	state := halogentest.AssertRecordActionVisible(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "publish")
+	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
+	state := halogentest.AssertRecordActionVisible(t, page, "publish")
 	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
 	if after := client.Find[models.Post](5).LockVersion; after != before+1 {
 		t.Fatalf("the publish left the version at %d, from %d", after, before)
@@ -54,7 +55,7 @@ func TestPublishingMovesThePostsVersion(t *testing.T) {
 
 	// An edit form opened before the publish is stale.
 	editor.WithoutRedirects().From("/admin/forge/posts/5/edit").
-		PatchJSON("/admin/forge/posts/5", map[string]any{"title": "Overwritten", "version": strconv.FormatInt(before, 10)}).
+		WithHeader("If-Match", page.Prop[string]("record.$version")).PatchJSON("/admin/forge/posts/5", map[string]any{"title": "Overwritten"}).
 		AssertFound()
 	if post := client.Find[models.Post](5); post.Title == "Overwritten" || !post.Published {
 		t.Fatalf("a save from before the publish left %+v", post)
@@ -89,10 +90,8 @@ func TestARunThatComparesVersionsHoldsEachRecordInATransactionOfItsOwn(t *testin
 		options.Packages = append(options.Packages, wire(&runs))
 	}))
 	editor := tests.As(t, client, models.RoleEditor)
-	versions := map[string]string{}
-	for _, key := range []int64{4, 5} {
-		versions[strconv.FormatInt(key, 10)] = strconv.FormatInt(client.Find[models.Post](key).LockVersion, 10)
-	}
+	list := editor.Get("/wire/forge/posts?filter[]=").AssertOK()
+	versions := map[string]*schema.RecordVersion{"4": halogentest.TableRecordVersion(t, list, 4), "5": halogentest.TableRecordVersion(t, list, 5)}
 
 	// The wire panel runs no transaction of its own, and the selection names
 	// a post twice.
@@ -183,7 +182,7 @@ func TestAPostPublishedWithoutADateGoesOutAtOnce(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.WithoutRedirects().
-		PatchJSON("/admin/forge/posts/5", map[string]any{"title": "TypeScript 6", "published": true, "published_at": nil}).
+		WithHeader("If-Match", "*").PatchJSON("/admin/forge/posts/5", map[string]any{"title": "TypeScript 6", "published": true, "published_at": nil}).
 		AssertFound()
 	if post := client.Find[models.Post](5); !post.Published || post.PublishedAt == nil {
 		t.Fatalf("the post was saved published at %v", post.PublishedAt)

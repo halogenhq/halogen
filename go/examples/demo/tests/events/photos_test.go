@@ -150,7 +150,7 @@ func TestAVenueWhoseListenerFailsIsSavedWithItsPhotos(t *testing.T) {
 			created := saved(admin.PostJSON(venues, venue("Hue Hall", "Huế", map[string]any{"photos": []string{first}})), "Venue created")
 
 			second := uploadPhoto(admin, in.panel, in.resource)
-			updated := saved(admin.PatchJSON(venues+"/"+itoa(created.ID), venue("Hue Hall", "Huế", map[string]any{"photos": []string{second}})), "Venue saved")
+			updated := saved(admin.WithHeader("If-Match", "*").PatchJSON(venues+"/"+itoa(created.ID), venue("Hue Hall", "Huế", map[string]any{"photos": []string{second}})), "Venue saved")
 			if updated.Photos.V[0] == created.Photos.V[0] {
 				t.Errorf("the venue kept the photo %v", created.Photos.V)
 			}
@@ -202,7 +202,7 @@ func TestASaveWithPhotosThatAHookRefusesKeepsTheRecordAndItsPhotos(t *testing.T)
 
 			hall := "/gallery/halls/" + itoa(loft.ID)
 			refused := admin.From(hall+"/edit").
-				PatchJSON(hall, venue("Refused", "Hanoi", map[string]any{"photos": []string{photo}})).
+				WithHeader("If-Match", "*").PatchJSON(hall, venue("Refused", "Hanoi", map[string]any{"photos": []string{photo}})).
 				AssertOK()
 			halogentest.AssertNotified(t, refused, schema.StatusDanger, "Refused.")
 

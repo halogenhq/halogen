@@ -46,6 +46,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/venues/1",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/venues/1/edit",
                 "json": {
@@ -102,6 +103,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/venues/1",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/venues/1/edit",
                 "json": {

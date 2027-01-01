@@ -1,0 +1,116 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin and a moderator edit one venue from a meetup's form. The moderator's save comes first, so the admin's, from the version that both read, writes nothing and goes back with the conflict, which holds the venue as it stands. The same save from that version is written.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/1",
+                "headers": { "accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "record": { "$version": { "$capture": "read" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create", "persona": "moderator" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/1",
+                "persona": "moderator",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "name": "Toong Hub",
+                    "capacity": 80,
+                    "address": "12 Lý Thái Tổ",
+                    "city": "Ha Noi",
+                    "country_code": "VN",
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/create" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/1",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "name": "Toong Tower",
+                    "capacity": 80,
+                    "address": "12 Lý Thái Tổ",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/create" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "flash": {
+                    "conflict": {
+                        "version": { "$capture": "current" },
+                        "theirs": { "name": "Toong Hub", "city": "Ha Noi", "$etc": true }
+                    },
+                    "$etc": true
+                },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/1",
+                "headers": { "if-match": "{current}" },
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": {
+                    "name": "Toong Tower",
+                    "capacity": 80,
+                    "address": "12 Lý Thái Tổ",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "latitude": 21.0245,
+                    "longitude": 105.8532
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/create" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "flash": { "option": { "value": "1", "label": "Toong Tower (Hanoi)", "$etc": true }, "$etc": true },
+                "props": { "$etc": true }
+            }
+        }
+    ]
+}
