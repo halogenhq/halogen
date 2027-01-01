@@ -4,9 +4,9 @@
 // says so, a click in the sidebar toasts with Retry, and a save keeps the form, says beside its buttons that nothing was
 // saved, and goes once the browser is back online. A create whose answer the network loses after the server saved it
 // doesn't go again by itself. Where a proxy answers in the server's place, a click and a save say the same as when no
-// answer comes, and the proxy's page shows nowhere. An optimistic write that the network drops, an editable cell's or an action's, rolls its
-// row back under a toast. It creates a staff member and a pending comment named for the run, and four posts, which it
-// deletes, as no writer holds more than 20 drafts.
+// answer comes, and the proxy's page shows nowhere. An optimistic write that the network drops, an editable cell's or an
+// action's, rolls its row back under a toast. It creates a staff member and a pending comment named for the run, and
+// four posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
 import { expect, filePending, hold, navigation, records, staff, test, toast } from './support';
