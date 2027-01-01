@@ -216,6 +216,9 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		laravel.Listen(func(ctx context.Context, e LoggedOutForInactivity) error {
 			return security(ctx, e.Panel, "", e.Actor, "logged_out_for_inactivity", detail("ip", e.IP))
 		}),
+		laravel.Listen(func(ctx context.Context, e LoginExpired) error {
+			return security(ctx, e.Panel, "", e.Actor, "login_expired", detail("ip", e.IP))
+		}),
 		laravel.Listen(func(ctx context.Context, e PasswordReset) error {
 			return security(ctx, e.Panel, "", e.Actor, "password_reset", detail("ip", e.IP))
 		}),
@@ -224,6 +227,13 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		}),
 		laravel.Listen(func(ctx context.Context, e OtherDevicesLoggedOut) error {
 			return security(ctx, e.Panel, "", e.Actor, "other_devices_logged_out", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e SecondFactorFailed) error {
+			if e.Repeated {
+				return nil
+			}
+
+			return security(ctx, e.Panel, "", e.Actor, "second_factor_failed", present(detail("factor", e.Factor), detail("ip", e.IP))...)
 		}),
 		laravel.Listen(func(ctx context.Context, e SecondFactorChanged) error {
 			if e.Factor == passkeyFactor {

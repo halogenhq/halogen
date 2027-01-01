@@ -23,6 +23,7 @@ package backup
 import (
 	"embed"
 	"io/fs"
+	"time"
 
 	spatie "github.com/spatie/laravel-backup-go"
 	laravel "go.laravel.com"
@@ -41,11 +42,12 @@ var translations, _ = fs.Sub(langFiles, "lang")
 type Plugin[U User] struct {
 	backup    *spatie.Package
 	placement halogen.Placement
+	timeout   time.Duration
 }
 
 // New returns the plugin over Spatie's package, configured as configure says.
 func New[U User](configure ...func(*spatie.Config)) *Plugin[U] {
-	return &Plugin[U]{backup: spatie.New(configure...)}
+	return &Plugin[U]{backup: spatie.New(configure...), timeout: defaultTimeout}
 }
 
 // Cluster files the page in the application's cluster, under its path and in
@@ -60,6 +62,14 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 // label.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	p.placement.NavigationGroup(label)
+
+	return p
+}
+
+// Timeout stops a BackUpNow that takes longer than length, in place of six
+// hours. The panel takes from a second to a day.
+func (p *Plugin[U]) Timeout(length time.Duration) *Plugin[U] {
+	p.timeout = length
 
 	return p
 }
@@ -82,5 +92,5 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the page where the application files it, for the users who see
 // the backups.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.Resources(backupsResource[U]().Placement(&p.placement))
+	panel.Resources(backupsResource[U](p.timeout).Placement(&p.placement))
 }

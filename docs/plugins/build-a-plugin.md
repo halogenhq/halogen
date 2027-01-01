@@ -13,7 +13,7 @@ This page builds Stock alerts. It counts the products that are running low, show
 
 ## Creating the plugin
 
-This command writes a plugin into your application:rust[ and adds it to your panel]:
+This command writes a plugin into your application:rust[ and adds it to your panel]:go[ and adds it to your panel]:
 
 :::rust
 ```shell
@@ -34,14 +34,6 @@ php artisan make:halogen-plugin StockAlerts --element
 :::
 
 With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer, in React, Vue or Svelte.
-
-:::go
-Then add the plugin to the panel yourself, with the line that the command prints:
-
-```text
-.Plugins(plugins.StockAlerts{})
-```
-:::
 
 :::php
 Then add the plugin to the panel yourself, with the line that the command prints:

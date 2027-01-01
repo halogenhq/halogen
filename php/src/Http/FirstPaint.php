@@ -163,7 +163,11 @@ final readonly class FirstPaint
             'error' => is_string($error) ? $error : '',
             'password' => $of('password', 'default', ''),
             'isRemembered' => isset($kept['remember']),
-            'idle' => is_int($this->props['idleTimeout'] ?? null) ? $this->catalog->choice('auth.login.idle', intdiv($this->props['idleTimeout'], 60)) : '',
+            'idle' => match (true) {
+                isset($this->props['hasExpired']) => $this->catalog->message('auth.login.expired'),
+                is_int($this->props['idleTimeout'] ?? null) => $this->catalog->choice('auth.login.idle', intdiv($this->props['idleTimeout'], 60)),
+                default => '',
+            },
             'labels' => [
                 'login' => $of($field, 'label', $isEmail ? $this->catalog->message('auth.login.fields.email') : Str::ucfirst(str_replace('_', ' ', $field))),
                 'password' => $of('password', 'label', $this->catalog->message('auth.login.fields.password')),

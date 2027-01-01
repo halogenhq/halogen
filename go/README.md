@@ -4,7 +4,7 @@
 
 **Open-source admin panels for Laravel.** This module is for Laravel Go.
 
-Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them.
+Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them. There is no frontend to build.
 
 [Documentation](https://halogenhq.dev/go/docs) · [Demo](https://demo.halogenhq.dev) · [Plugins](https://halogenhq.dev/plugins)
 

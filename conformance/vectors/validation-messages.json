@@ -84,6 +84,7 @@
         "validation.invalid",
         "validation.item",
         "validation.max_blocks",
+        "validation.merge_tag",
         "validation.phone",
         "validation.phone_country",
         "validation.phone_extension",

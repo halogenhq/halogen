@@ -17,9 +17,11 @@ The log covers these events:
 - starting and finishing an import, and downloading an export
 - failing to delete the files of a record that's gone
 - being refused access, if the user is signed in
-- signing in and out, and every [change to how a user signs in](#changes-to-an-account)
+- signing in and out, a failed second step, and every [change to how a user signs in](#changes-to-an-account)
 
 An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
+
+While an admin [acts as a colleague](../users/impersonation.md), each entry names both: "Sam Rivera, by Minh Nguyen".
 
 An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
 
@@ -54,6 +56,7 @@ Someone who takes over an account often changes its password or adds a passkey o
 | Changed their password | A user sets a new password on their [profile](../users/profile.md). | |
 | Reset their password | A user sets one through a [reset link](../users/password-reset.md). | |
 | Turned on two-factor authentication, Turned off two-factor authentication | A user changes their [second factors](../users/multi-factor-authentication.md). | Which factor |
+| Failed the second step of a login | Someone gives the right password and then a wrong code or passkey. Further wrong answers in the same login add no entry. | Which factor |
 | Replaced their recovery codes | A user asks for a fresh set. | |
 | Added a passkey, Removed a passkey | A user changes their passkeys. | |
 | Asked to change their email address | The new address gets its link. | |
@@ -361,7 +364,7 @@ If you read the table yourself, each entry has these parts:
 | Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
 | Record title | What the record was called when the entry was written. It is empty for an entry without a record, and for a title that is secret. |
 | Actor | The person who made the change. While an admin acts as a colleague, it is the colleague. |
-| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. |
+| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. While an admin acts as a colleague, it has the admin's ID. |
 | Batch | A key shared by the entries of one bulk action. |
 | Tenant | The tenant in which the change was made. |
 | Changes | Each field with its value before and after, and the titles of the related records that it names. In a list of related records, a record that the save didn't change is only its key. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |

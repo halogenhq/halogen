@@ -130,7 +130,8 @@ pub struct LoginFields<D> {
     /// [`without_revealable_passwords`](crate::Panel::without_revealable_passwords).
     pub password: TextInput<D, String, Masked>,
     /// "Remember me", which keeps the user logged in after the browser closes. A panel with an
-    /// [`idle_timeout`](crate::Panel::idle_timeout) hides it.
+    /// [`idle_timeout`](crate::Panel::idle_timeout) or a
+    /// [`login_lifetime`](crate::Panel::login_lifetime) hides it.
     pub remember: Checkbox<D>,
 }
 

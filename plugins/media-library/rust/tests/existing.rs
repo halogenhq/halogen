@@ -11,6 +11,7 @@ use laravel::container::Inject;
 use laravel::storage;
 use laravel::stream::TryStreamExt;
 use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 pub mod support;
@@ -168,6 +169,24 @@ async fn who_may_not_open_the_media_page_chooses_none(app: Application) -> larav
         .await
         .assert_invalid_messages(&[("photos.0", GONE)]);
     assert!(media(&pier, "photos").await?.is_empty());
+    Ok(())
+}
+
+fn without_the_page() -> Application {
+    configure(panel(MediaLibraryPlugin::default().without_media_page())).create()
+}
+
+#[laravel::test(app = without_the_page)]
+async fn a_panel_without_the_media_page_keeps_the_field_alone(app: Application) -> laravel::Result<()> {
+    let harbour = meetup("Harbour night").await?;
+    photo(&app, &harbour, "Boat").await?;
+    assert_eq!(media(&harbour, "photos").await?.len(), 1);
+    app.get("/admin/media-library")
+        .acting_as(&ada())
+        .await
+        .assert_not_found();
+    assert_eq!(may_choose(&app, &ada(), "photos").await, json!(false));
+    assert!(found(&app, &ada(), "photos", "").await.is_empty());
     Ok(())
 }
 

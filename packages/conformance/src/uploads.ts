@@ -3,7 +3,7 @@ import type { HttpRequestConfig } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formPage } from './form-page';
-import { chooseFiles, chooser, click, find, focus, get, press, said, settle } from './harness';
+import { chooseFiles, chooser, click, find, focus, get, inVietnamese, press, said, settle } from './harness';
 import type { Mount } from './scene';
 
 const upload = { component: 'FileUpload' };
@@ -433,6 +433,33 @@ export function runUploads({ mount }: UploadsOptions): void {
             await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
             await find({ text: 'browse' });
             expect(sent()).toEqual([]);
+        });
+
+        it("reads the crop out in the panel's language", async () => {
+            await form.field({ ...upload, image: true, imageEditor: true }, undefined, {
+                props: { page: inVietnamese },
+            });
+            await chooseFiles(image('me.png'));
+            const dialog = await get('dialog');
+            const photo = dialog.querySelector('img')!;
+            Object.defineProperties(photo, { naturalWidth: { value: 400 }, naturalHeight: { value: 300 } });
+            fireEvent.load(photo);
+            const read = (name: string) => {
+                const part = within(dialog).getByLabelText(name);
+                return ['aria-roledescription', 'aria-valuetext'].map((attribute) => part.getAttribute(attribute));
+            };
+            // It starts at four fifths of the image, in its middle.
+            await waitFor(() =>
+                expect(read('Vùng cắt')).toEqual([
+                    'vùng cắt',
+                    'rộng 320 và cao 240 điểm ảnh, cách trái 40 và cách trên 30',
+                ]),
+            );
+            expect(read('Góc dưới bên phải')).toEqual(['tay kéo đổi cỡ', 'rộng 320 và cao 240 điểm ảnh']);
+            fireEvent.keyDown(within(dialog).getByLabelText('Vùng cắt'), { key: 'ArrowRight' });
+            await waitFor(() =>
+                expect(read('Vùng cắt')[1]).toBe('rộng 320 và cao 240 điểm ảnh, cách trái 41 và cách trên 30'),
+            );
         });
     });
 }

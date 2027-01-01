@@ -196,3 +196,24 @@ func configureGateway(value string, configure func(string)) {
 }
 
 //#endregion forms/text-input/secret
+
+//#region forms/text-input/merge-tags
+
+// CustomerTags are what the shop fills in for each customer a newsletter goes
+// to.
+var CustomerTags = []form.SelectOption{
+	form.Option("first_name", "First name"),
+	form.Option("country", "Country"),
+}
+
+// Newsletter is an email to the shop's customers, written in the panel.
+type Newsletter struct {
+	Subject string `json:"subject"`
+}
+
+// NewsletterFields ask for the newsletter's subject.
+func NewsletterFields(n *Newsletter) []form.Component {
+	return []form.Component{form.NewTextInput(&n.Subject).Required().MergeTags(CustomerTags...)}
+}
+
+//#endregion forms/text-input/merge-tags

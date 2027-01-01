@@ -91,6 +91,11 @@ func holdsFiles(input bind.Input) bool {
 	return input.Upload != nil && input.Content == nil
 }
 
+// Whether the field is a custom one of an action's modal, whose value names the files that it uploaded.
+func handsFiles(input bind.Input) bool {
+	return input.RelatedUploads != nil && input.RelatedValue == nil
+}
+
 // A fileField is a field or an entry that holds files, among the values of a record or of an item.
 type fileField struct {
 	// at is where the field is in the record, as in speakers.0.headshot, and field whatever the item.

@@ -299,6 +299,27 @@ describe('MediaUpload', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('takes back a drag of the selection on Escape, and keeps the dialog', async () => {
+        await mount();
+        fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
+        const editor = await screen.findByRole('dialog', { name: 'Crop stage.jpg' });
+        const image = await loadImage(editor, 1200, 800);
+        vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 400));
+        const width = within(editor).getByLabelText<HTMLInputElement>('Width');
+        const corner = editor.querySelector<HTMLElement>('[data-corner="se"]')!;
+        corner.setPointerCapture = vi.fn();
+
+        fireEvent.pointerDown(corner, { button: 0, clientX: 600, clientY: 400 });
+        fireEvent.pointerMove(corner, { clientX: 500, clientY: 400 });
+        await waitFor(() => expect(width.value).toBe('1000'));
+        // The browser closes a dialog on an Escape that nobody cancels.
+        expect(fireEvent.keyDown(editor, { key: 'Escape' })).toBe(false);
+        await waitFor(() => expect(width.value).toBe('1200'));
+        fireEvent.pointerMove(corner, { clientX: 400, clientY: 400 });
+        expect(fireEvent.keyDown(editor, { key: 'Escape' })).toBe(true);
+        expect(width.value).toBe('1200');
+    });
+
     it('keeps a crop inside the image', async () => {
         await mount();
 
@@ -396,6 +417,7 @@ async function loadImage(editor: HTMLElement, width: number, height: number) {
     Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: height } });
     fireEvent.load(image);
     await waitFor(() => expect(within(editor).getByLabelText<HTMLInputElement>('Left').disabled).toBe(false));
+    return image;
 }
 
 describe('the window of existing files', () => {

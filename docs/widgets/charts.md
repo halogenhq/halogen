@@ -308,7 +308,8 @@ The format has these settings, and you may leave any of them out:
 
 - :rust[`currency`]:go[`Currency`]:php[`currency`] shows amounts in a currency, such as `USD`.
 - :rust[`decimal_places`]:go[`DecimalPlaces`]:php[`decimalPlaces`] sets the number of decimals.
-- :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`] divides each value first, for example by 100 if you store cents.
+- :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`] divides each value first, for example by 1000 to count in thousands.
+- :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`] reads amounts that you store in cents, or in the smallest unit of their currency. It replaces the divisor.
 - :rust[`compact`]:go[`Compact`]:php[`compact`] shortens large numbers, such as "10K".
 - :rust[`locale`]:go[`Locale`]:php[`locale`] writes the numbers by the rules of one place, such as `de-DE`.
 

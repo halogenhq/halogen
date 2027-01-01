@@ -45,7 +45,7 @@ const { overPage, collapsed } = useShellSidebar();
                         class="max-w-full object-contain object-left rtl:object-right"
                     />
                     <template v-else>
-                        <BrandMonogram :panel="panel" />
+                        <BrandMonogram :panel="panel" class="bg-sidebar-accent-foreground text-sidebar-accent" />
                         <span class="truncate font-semibold">{{ panel.brandName }}</span>
                     </template>
                 </SidebarMenuButton>

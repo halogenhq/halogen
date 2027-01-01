@@ -9,11 +9,13 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use app::models::{
-    Customer, CustomerPolicy, DatabaseNotification, Order, Product, Store, Supplier, Tag,
-    User,
+    AccessToken, Customer, CustomerPolicy, DatabaseNotification, Order, Product, Store,
+    Supplier, Tag, User,
 };
 use app::policies::AdminPolicy;
 use halogen::action::Actions;
+use halogen::ai::Scope;
+use halogen::api::{Api, ApiAccess};
 use halogen::custom::{CustomEntry, CustomField};
 use halogen::entries::Infolist;
 use halogen::events::{RecordCreated, RecordUpdated};
@@ -266,6 +268,10 @@ impl halogen::ResourceHooks for CustomerResource {
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<FileReceipts>()
     }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().action::<FileReceipts>()
+    }
 }
 
 /// Files the receipts that the modal of a customer's action uploads, unless the month is
@@ -289,7 +295,8 @@ impl Action for FileReceipts {
     ) -> ActionDefinition<Customer, FileReceiptsInput> {
         definition.schema((
             ActionReceiptsInput::new(FileReceiptsInput::receipts, ())
-                .uploads(FileRules::new().image()),
+                .uploads(FileRules::new().image())
+                .required(),
             Toggle::new(FileReceiptsInput::closed),
         ))
     }
@@ -636,6 +643,8 @@ fn customers() -> Application {
             .resource::<ContactResource>()
             .resource::<LabelledProductResource>()
             .resource::<DeliveryResource>()
+            .access_tokens::<AccessToken>()
+            .api(Api::new())
             .database_notifications::<DatabaseNotification>()
             .asset_module(
                 AssetModule::embedded(
@@ -788,6 +797,29 @@ async fn an_action_takes_the_files_of_its_modals_custom_field(
     local
         .assert_exists(&format!("receipts/{}/receipt.png", customer.id))
         .await;
+    Ok(())
+}
+
+#[laravel::test(app = customers)]
+async fn no_program_runs_an_action_whose_custom_field_requires_a_file(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let customer = Customer::factory().create().await?;
+    for input in [
+        json!({}),
+        json!({ "receipts": ["a token"], "closed": false }),
+    ] {
+        app.halogen()
+            .api(&admin)
+            .scopes([Scope::Actions])
+            .action::<FileReceipts>(json!({
+                "selection": { "keys": [customer.id.to_string()] },
+                "input": input,
+            }))
+            .await
+            .assert_problem_status(406);
+    }
     Ok(())
 }
 

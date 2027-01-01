@@ -3,4 +3,4 @@
     with:
       language: go
       package: {{ module }}
-      plugin: {{ package }}.New{{ renderers }}{{ mode }}
+      plugin: {{ package }}.New{{ renderers }}

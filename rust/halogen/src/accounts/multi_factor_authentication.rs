@@ -32,6 +32,9 @@ const PENDING: &str = "halogen.multi_factor_challenge";
 // A reload doesn't send another code.
 const PREPARED: &str = "halogen.multi_factor_challenge.prepared";
 
+// Of whom the panel refused an answer.
+const FAILED: &str = "halogen.multi_factor_challenge.failed";
+
 const PENDING_MINUTES: i64 = 10;
 
 /// A panel's multi-factor authentication, which [`Panel::multi_factor_authentication`] adds: the
@@ -503,6 +506,7 @@ pub(crate) fn begin<U: Authenticatable>(
         },
     );
     session.forget(PREPARED);
+    session.forget(FAILED);
     marks::forget::<U>(session, PASSED);
     Ok(())
 }
@@ -533,6 +537,15 @@ impl PendingChallenge {
 pub(crate) fn forget(session: &Session) {
     session.forget(PENDING);
     session.forget(PREPARED);
+    session.forget(FAILED);
+}
+
+// Whether the challenge under way had a failed answer before this one.
+pub(crate) fn note_failed<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<bool> {
+    let user = marks::typed(user)?;
+    let repeated = session.get::<Value>(FAILED).as_ref() == Some(&user);
+    session.put(FAILED, user);
+    Ok(repeated)
 }
 
 pub(crate) async fn pass<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
