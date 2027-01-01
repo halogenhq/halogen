@@ -268,80 +268,14 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	client.Command("make:halogen-plugin Feeds --module").AssertFailed().AssertErrorOutputContains("--module needs --repository")
 }
 
-func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.T) {
+func TestMakeThemeCompilesTheRenderersStylesheet(t *testing.T) {
 	client, base := application(t)
 
 	client.Command("make:halogen-theme").AssertSuccessful().
 		AssertErrorOutputContains("`npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/fixture`").
-		AssertErrorOutputContains("Load it with `.Theme(\"/build/halogen/theme.css\")` on the panel.")
+		AssertErrorOutputContains("Set it with `.Theme(\"/build/halogen/theme.css\")` on the panel.")
 	assertHolds(t, read(t, base, "resources/css/halogen/theme.css"), "@import '@halogenhq/fixture/app.css';", "npm run build:halogen-theme")
 	client.Command("make:halogen-theme").AssertFailed().AssertErrorOutputContains("is there already")
-
-	client.Command("make:halogen-theme Soft --module --repository https://github.com/halogenhq/halogen-soft-theme").AssertSuccessful()
-	root := "packages/halogen-soft-theme/"
-	assertHolds(t, read(t, base, root+"go/theme.go"), "package softtheme", "func New() *halogen.Theme {", `return halogen.NewTheme("soft-theme", 3, files)`)
-	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`, "ThemePreset(softtheme.New())",
-		"halogentest.AssertThemeConforms(t, softtheme.New(), ")
-	assertHolds(t, read(t, base, root+"go/dist/theme.css"), "The Soft theme", ":root {")
-	if source, embedded := read(t, base, root+"ui/src/theme.css"), read(t, base, root+"go/dist/theme.css"); source != embedded {
-		t.Errorf("the module's copy of ui/src/theme.css is\n%s\nnot\n%s", embedded, source)
-	}
-	assertHolds(t, read(t, base, root+"ui/package.json"), `"./theme.css": "./src/theme.css"`, `"repository": "https://github.com/halogenhq/halogen-soft-theme"`, `"copy:go": "rm -rf ../go/dist && cp -R src ../go/dist"`)
-	assertHolds(t, read(t, base, root+"ui/README.md"), "@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';")
-	assertHolds(t, read(t, base, root+"go/README.md"), "ThemePreset(softtheme.New())")
-	assertHolds(t, read(t, base, root+"CONTRIBUTING.md"), "The build copies `ui/src/` into `go/dist/`.", "**npm:** set the version in `ui/package.json`", "npm publish --access public")
-	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"), "run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n")
-	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "package-manager-cache: false", "ui/package.json is at $version")
-	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
-	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
-		"      language: go\n      package: github.com/halogenhq/halogen-soft-theme/go\n      plugin: softtheme.New\n      mode: theme\n",
-		"checks the theme as the directory's own runs do")
-	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
-	compiles(t, filepath.Join(base, root, "go"))
-
-	client.Command("make:halogen-theme Soft").AssertFailed().AssertErrorOutputContains("with --module")
-	client.Command("make:halogen-theme --module").AssertFailed().AssertErrorOutputContains("name it")
-}
-
-func TestMakeIconSetWritesAnIconSetModule(t *testing.T) {
-	client, base := application(t)
-
-	client.Command("make:halogen-icon-set PhosphorIcons --repository https://github.com/halogenhq/halogen-phosphor-icons").AssertSuccessful().
-		AssertErrorOutputContains("Add it with `.IconSet(phosphoricons.New())` on the panel.")
-	root := "packages/halogen-phosphor-icons/"
-	assertHolds(t, read(t, base, root+"go/icon_set.go"), "package phosphoricons", "func New() *halogen.IconSet {",
-		`halogen.NewIconSet("phosphor-icons", drawings)`,
-		`Bell      schema.Icon = "custom:phosphor-icons-bell"`,
-		"schema.IconAliasTopbarOpenDatabaseNotificationsButton: Bell,")
-	assertHolds(t, read(t, base, root+"go/icon_set_test.go"), `phosphoricons "github.com/halogenhq/halogen-phosphor-icons/go"`,
-		"halogentest.AssertIconSetConforms(t, phosphoricons.New())", "IconSet(phosphoricons.New())")
-	assertHolds(t, read(t, base, root+"go/icons.json"), `"phosphor-icons-dashboard": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],`)
-	assertHolds(t, read(t, base, root+"go/README.md"), "IconSet(phosphoricons.New())", "phosphoricons.Bell")
-	assertHolds(t, read(t, base, root+"README.md"), "The Phosphor icon set for your [Halogen]")
-	assertHolds(t, read(t, base, root+"CONTRIBUTING.md"), "## Draw the icons", "starts with `phosphor-icons-`")
-	assertHolds(t, read(t, base, root+"CHANGELOG.md"), "- The Phosphor icon set.")
-	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
-		"      language: go\n      package: github.com/halogenhq/halogen-phosphor-icons/go\n      plugin: phosphoricons.New\n      mode: icon-set\n",
-		"checks the icon set as the directory's own runs do")
-	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n")
-	dependabot := read(t, base, root+".github/dependabot.yml")
-	assertHolds(t, dependabot, "directory: /go")
-	for _, file := range []string{"stylelint.config.mjs", "ui/.gitignore", ".github/workflows/ui.yml"} {
-		if _, err := os.Stat(filepath.Join(base, root, file)); err == nil {
-			t.Errorf("the icon set, which has no frontend, has %s", file)
-		}
-	}
-	if strings.Contains(dependabot, "npm") {
-		t.Errorf("dependabot updates an npm package that the set doesn't have:\n%s", dependabot)
-	}
-	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-phosphor-icons/go")
-	compiles(t, filepath.Join(base, root, "go"))
-
-	client.Command("make:halogen-icon-set Lucent --vendor Acme --repository https://github.com/acme/acme-halogen-lucent-icons").AssertSuccessful()
-	assertHolds(t, read(t, base, "packages/acme-halogen-lucent-icons/go/icon_set.go"), `halogen.NewIconSet("acme-halogen-lucent-icons", drawings)`)
-	client.Command("make:halogen-icon-set PhosphorIcons --repository https://github.com/halogenhq/halogen-phosphor-icons").AssertFailed().AssertErrorOutputContains("is there already")
-	client.Command("make:halogen-icon-set Other").AssertFailed().AssertErrorOutputContains("needs --repository")
-	client.Command("make:halogen-icon-set").AssertFailed().AssertErrorOutputContains("name it")
 }
 
 func TestMakePageWritesEachKindOfPage(t *testing.T) {
@@ -365,9 +299,9 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	assertHolds(t, read(t, base, "admin/status.go"), "form.New(entries.NewTextEntry(&p.Title))")
 	assertHolds(t, read(t, base, "admin/status_test.go"), `AssertProp("page.form.components.0.name", "title")`)
 
-	client.Command("make:halogen-page Profile --profile").AssertSuccessful().AssertErrorOutputContains("List it with `.Profile(ProfilePage())` on the panel.")
+	client.Command("make:halogen-page Profile --profile").AssertSuccessful().AssertErrorOutputContains("Set it with `.Profile(ProfilePage())` on the panel.")
 	assertHolds(t, read(t, base, "admin/profile.go"), "form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword()", "form.NewAIAccess()", `values["email"], values["email_verified_at"] = profile.Email, nil`)
-	client.Command("make:halogen-page SignUp --registration").AssertSuccessful().AssertErrorOutputContains("List it with `.Registration(SignUpPage())` on the panel.")
+	client.Command("make:halogen-page SignUp --registration").AssertSuccessful().AssertErrorOutputContains("Set it with `.Registration(SignUpPage())` on the panel.")
 	assertHolds(t, read(t, base, "admin/sign_up.go"), "return accounts.NewRegistration(signUpForm, signUpAccount)", "UniqueIn(func(u *models.User) *string { return &u.Email })")
 
 	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
@@ -377,7 +311,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful().
-		AssertErrorOutputContains("List it with `.TenantRegistration(RegisterTeamPage())` on the panel.")
+		AssertErrorOutputContains("Set it with `.TenantRegistration(RegisterTeamPage())` on the panel.")
 	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, user)`)
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/team.go"), `Slug("team")`, "tenancy.Key[uint64](ctx)", "policies.UpdateTeam(&tenant)(ctx, user)")
@@ -441,13 +375,15 @@ func hostOf(t *testing.T, base string) func(path, source string) {
 			t.Fatal(err)
 		}
 	}
-	requireHalogen(t, base, "app")
+	requireHalogen(t, base)
 	write("models/user.go", `package models
 
 import "strconv"
 
 type User struct {
-	ID int64
+	ID    int64
+	Name  string
+	Email string
 }
 
 func (u User) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
@@ -464,7 +400,7 @@ func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
 	write("models/tag.go", "package models\n\ntype TagID uint64\n\ntype Tag struct {\n\tID TagID\n\tTitle string\n}\n")
 	write("policies/tag.go", "package policies\n\nimport \"app/models\"\n\nfunc IsPinned(tag *models.Tag) bool { return tag.ID == 1 }\n")
 	write("models/experiment.go", "package models\n\ntype ABTest struct {\n\tID uint64\n}\n\ntype PostMeta struct {\n\tID uint64\n}\n\ntype Post_Meta struct {\n\tID uint64\n}\n")
-	write("models/blog_post.go", "package models\n\nimport \"time\"\n\ntype BlogPost struct {\n\tID uint64\n\tTitle string\n\tCreatedAt time.Time\n}\n")
+	write("models/blog_post.go", "package models\n\nimport \"time\"\n\ntype BlogPost struct {\n\tID uint64\n\tTitle string\n\tCreatedAt time.Time\n\tTags []Tag `model:\"belongs_to_many\"`\n}\n")
 
 	client.Command("halogen:install --renderer react").AssertSuccessful()
 	client.Command("make:halogen-action Publish --model BlogPost").AssertSuccessful().
@@ -486,20 +422,27 @@ func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
 	}
 	client.Command("make:halogen-widget PostsPerDay --chart --model BlogPost").AssertSuccessful()
 	client.Command("make:halogen-widget Both --chart --model BlogPost --model Tag").AssertFailed()
+	for _, registered := range []string{
+		"relation-manager BlogPost Tags", "exporter BlogPost --xlsx", "importer BlogPost", "page Newsletter --form", "page Profile --profile",
+		"page Calendar --custom --element", "component Rating --element", "plugin Redirects --element", "theme",
+	} {
+		client.Command("make:halogen-" + registered).AssertSuccessful().
+			AssertErrorOutputMissing("List it with").AssertErrorOutputMissing("Set it with").AssertErrorOutputMissing("Load the module with")
+	}
 
 	compiles(t, base)
 }
 
-// requireHalogen writes the go.mod of the module name at dir, which requires what this module does, where the test's
+// requireHalogen writes the go.mod of the application at dir, which requires what this module does, where the test's
 // build found it, and this module's source.
-func requireHalogen(t *testing.T, dir, name string) {
+func requireHalogen(t *testing.T, dir string) {
 	t.Helper()
 	module, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for file, source := range map[string]string{
-		"go.mod": strings.Replace(read(t, module, "go.mod"), "module halogenhq.dev/halogen\n", "module "+name+"\n", 1) +
+		"go.mod": strings.Replace(read(t, module, "go.mod"), "module halogenhq.dev/halogen\n", "module app\n", 1) +
 			"\nrequire halogenhq.dev/halogen v0.0.0\n\nreplace halogenhq.dev/halogen => " + module + "\n",
 		"go.sum": read(t, module, "go.sum"),
 	} {

@@ -83,9 +83,8 @@ func (m *makeImporterCommand) Run(ctx context.Context, c *console.Console) error
 		return err
 	}
 	c.Successf("Import created at `%s`.", display)
-	c.Infof("Give it to the %s resource with `.Import(%s)`: its list's header shows the import.", data["Label"], function)
 
-	return nil
+	return line{method: "Import", item: function, isSingle: true}.addToResource(c, base, m.dir, model)
 }
 
 func importerData(models map[string]modelStruct, model, dir string) (map[string]any, error) {

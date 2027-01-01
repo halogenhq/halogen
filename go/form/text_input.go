@@ -493,6 +493,8 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is a number, which Password can't mask: use it on a text column", column.Column)
 	case numeric && len(t.mergeTags) > 0:
 		return fmt.Errorf("the %s field is a number, which MergeTags can't fill: use a text column", column.Column)
+	case t.inputType == schema.TextInputTypeEmail && len(t.mergeTags) > 0:
+		return fmt.Errorf("the %s field takes an email address, which no merge tag is: drop Email or MergeTags", column.Column)
 	case numeric && len(t.textOnly) > 0:
 		return fmt.Errorf("the %s field is a number, which %s can't check: use a text column", column.Column, strings.Join(t.textOnly, " and "))
 	case t.minorUnits && t.currency == "":
@@ -505,7 +507,7 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is text, which %s compares as a number: use it on a number's column", column.Column, strings.Join(t.numbersOnly, " and "))
 	}
 
-	return nil
+	return unnamedMergeTag(column.Column, t.mergeTags)
 }
 
 // amountRule says the bound of an amount in minor units as the amount that

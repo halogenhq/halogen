@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Accounts;
 
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Events\Origin;
 use Halogen\Http\Answers;
 use Halogen\Http\Catalog;
 use Halogen\Http\PanelAccess;
@@ -113,6 +114,7 @@ final readonly class Impersonation
         $this->switchTo($user);
         $request->session()->forget(self::name($this->panel->guard));
         $held['passed'] ? $this->factors->pass($request, $user) : $this->factors->forgetPassed($request);
+        Origin::end();
 
         return $user;
     }
@@ -131,7 +133,7 @@ final readonly class Impersonation
         return $held !== null && $held['panel'] === $this->panel->id && $held['user'] === self::key($user);
     }
 
-    /** The key of the user who acts as the one logged in, for a test. */
+    /** The key of the user who acts as the one logged in. */
     public static function by(string $guard, Session $session): ?string
     {
         return self::holds($session->get(self::name($guard)), Auth::guard($guard)->user())['by'] ?? null;

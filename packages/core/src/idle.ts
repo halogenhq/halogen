@@ -1,7 +1,7 @@
 /** @module @internal */
 
-// `@halogenhq/core/idle`: keeps the member of a panel logged in while they are active, and warns them before the panel's
-// limit logs them out. The server alone keeps the time. What a tab knows of it is the last answer, so before the warning
+// `@halogenhq/core/idle`: keeps the member of a panel logged in while they are active, and warns them before one of the
+// panel's limits logs them out. The server alone keeps the time. What a tab knows of it is the last answer, so before the warning
 // and at the end it asks again, which finds what the member did in another tab or panel.
 import { HttpResponseError, router, type PendingVisit } from '@inertiajs/core';
 import type { IdleStatus, Panel } from './contract.gen';
@@ -20,8 +20,9 @@ const ACTIVITIES = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchmove
 
 type IdleState =
     | { phase: 'active' }
-    // `unsaved` tells whether the logout loses what a form on the page holds.
-    | { phase: 'warning'; secondsLeft: number; unsaved: boolean }
+    // `unsaved` tells whether the logout loses what a form on the page holds, and `endsAnyway` whether the login has
+    // lasted as long as it may, which staying doesn't change.
+    | { phase: 'warning'; secondsLeft: number; unsaved: boolean; endsAnyway: boolean }
     // The page may be out of date or no longer theirs, so nothing of it shows until the server answers.
     | { phase: 'checking' };
 
@@ -31,7 +32,10 @@ const ACTIVE: IdleState = { phase: 'active' };
 
 let state: IdleState = ACTIVE;
 let panel: Panel | undefined;
-let deadline = 0;
+let deadline = Infinity;
+let loginDeadline = Infinity;
+// The member read that the login ends, and goes on for the time that is left.
+let isWarned = false;
 // The last activity that the server counted, of this tab or another.
 let countedAt = 0;
 let reportedAt = 0;
@@ -55,26 +59,40 @@ export function subscribeToIdleState(listener: () => void): () => void {
 function show(next: IdleState) {
     const isSame =
         next.phase === state.phase &&
-        (next.phase !== 'warning' || (state.phase === 'warning' && next.secondsLeft === state.secondsLeft));
+        (next.phase !== 'warning' ||
+            (state.phase === 'warning' &&
+                next.secondsLeft === state.secondsLeft &&
+                next.endsAnyway === state.endsAnyway));
     if (isSame) return;
     state = next;
     for (const listener of listeners) listener();
 }
 
 const tell = (message: Message) => tabs?.postMessage(message);
-const secondsLeft = () => Math.ceil((deadline - Date.now()) / 1000);
+const secondsLeft = () => Math.ceil((Math.min(deadline, loginDeadline) - Date.now()) / 1000);
+const endsAnyway = () => loginDeadline <= deadline;
+const isLimited = () => Boolean(panel?.idleTimeout || panel?.loginSecondsLeft);
 
 function showTimeLeft() {
     const left = secondsLeft();
-    show(left > WARNING ? ACTIVE : { phase: 'warning', secondsLeft: left, unsaved: hasUnsavedForm() });
+    if (left > WARNING) isWarned = false;
+    const isQuiet = left > WARNING || (isWarned && endsAnyway());
+    show(
+        isQuiet ? ACTIVE : { phase: 'warning', secondsLeft: left, unsaved: hasUnsavedForm(), endsAnyway: endsAnyway() },
+    );
 }
 
 function follow(shown: Panel | undefined) {
     const before = panel;
-    panel = shown?.reportsActivity ? shown : undefined;
-    if (!panel?.idleTimeout) return show(ACTIVE);
+    panel = shown?.reportsActivity || shown?.loginSecondsLeft ? shown : undefined;
+    // A page from the history, or one that a partial reload leaves the panel to, counts from an earlier time.
+    loginDeadline = panel?.loginSecondsLeft
+        ? Math.min(loginDeadline, Date.now() + panel.loginSecondsLeft * 1000)
+        : Infinity;
+    if (!panel?.idleTimeout) deadline = Infinity;
     // The page that opened it was an activity.
-    if (before?.idleTimeout !== panel.idleTimeout) deadline = Date.now() + panel.idleTimeout * 1000;
+    else if (before?.idleTimeout !== panel.idleTimeout) deadline = Date.now() + panel.idleTimeout * 1000;
+    if (!isLimited()) show(ACTIVE);
 }
 
 function leave() {
@@ -87,7 +105,7 @@ function leave() {
 // on, and at its end any `401` leaves, as another tab's visit may have ended the login.
 function refuse(failure: unknown) {
     if (!isUnauthenticated(failure)) return false;
-    if (isIdleLogout(failure) || state.phase === 'checking' || (panel?.idleTimeout && secondsLeft() <= 0)) leave();
+    if (isIdleLogout(failure) || state.phase === 'checking' || secondsLeft() <= 0) leave();
     else endSession(failure, state.phase === 'warning');
     return true;
 }
@@ -104,7 +122,7 @@ function goOnWithout(failure: unknown) {
 }
 
 async function report() {
-    if (!panel || isReporting) return;
+    if (!panel?.reportsActivity || isReporting) return;
     const { path, idleTimeout } = panel;
     const at = Date.now();
     isReporting = true;
@@ -146,10 +164,13 @@ async function ask() {
             url: `${path}/idle`,
             signal: AbortSignal.timeout(ANSWER_WITHIN),
         });
+        loginDeadline = status.loginSecondsLeft ? at + status.loginSecondsLeft * 1000 : Infinity;
         // Another tab's activity may have come since.
-        deadline = Math.max(countedAt + (panel?.idleTimeout ?? 0) * 1000, at + status.secondsLeft * 1000);
+        deadline = status.secondsLeft
+            ? Math.max(countedAt + (panel?.idleTimeout ?? 0) * 1000, at + status.secondsLeft * 1000)
+            : Infinity;
         // The end comes within the next tick, so the page doesn't show once more before it.
-        if (state.phase === 'checking' && secondsLeft() <= 1) askAgainAt = deadline;
+        if (state.phase === 'checking' && secondsLeft() <= 1) askAgainAt = Math.min(deadline, loginDeadline);
         else showTimeLeft();
     } catch (failure) {
         if (!refuse(failure)) goOnWithout(failure);
@@ -171,16 +192,17 @@ function tick() {
     // What the member did before that is too long ago to count now.
     if (hasSlept) hasActed = false;
     reportActivity();
-    if (!panel?.idleTimeout) return;
+    if (!isLimited()) return;
     if (state.phase === 'checking') {
         if (now >= askAgainAt) void ask();
     } else if (hasSlept || secondsLeft() <= 0) check();
     else if (state.phase === 'warning') showTimeLeft();
-    else if (secondsLeft() <= WARNING) void (hasActed ? report() : ask());
+    else if (secondsLeft() <= WARNING && !(isWarned && endsAnyway()))
+        void (hasActed && !endsAnyway() ? report() : ask());
 }
 
 function act() {
-    if (!panel || state.phase !== 'active') return;
+    if (!panel?.reportsActivity || state.phase !== 'active') return;
     hasActed = true;
     reportActivity();
 }
@@ -194,7 +216,7 @@ function reportActivity() {
 function hear({ data }: MessageEvent<Message>) {
     if (!panel) return;
     if (data.type === 'ended') {
-        if (panel.idleTimeout) leaveForLogin();
+        if (isLimited()) leaveForLogin();
         return;
     }
     countedAt = Math.max(countedAt, data.at);
@@ -216,12 +238,19 @@ export function stayLoggedIn(): void {
     void report();
 }
 
+// Closes the warning of a login that ends anyway, for what the member has left to do.
+export function goOn(): void {
+    isWarned = true;
+    showTimeLeft();
+}
+
 export function logOut(): void {
     if (!panel) return;
     router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() });
 }
 
-// The renderer follows a panel that `reportsActivity`, and a second call returns the first one's stop.
+// The renderer follows a panel that `reportsActivity` or has a `loginSecondsLeft`, and a second call returns the first
+// one's stop.
 export function followIdle(): () => void {
     if (stopFollowing) return stopFollowing;
     tickedAt = reportedAt = Date.now();
@@ -235,7 +264,7 @@ export function followIdle(): () => void {
     for (const name of ACTIVITIES) window.addEventListener(name, act, { capture: true, passive: true, signal });
     // A page that wakes may paint before its timer's next turn.
     window.addEventListener('focus', tick, { signal });
-    window.addEventListener('pageshow', (event) => event.persisted && panel?.idleTimeout && check(), { signal });
+    window.addEventListener('pageshow', (event) => event.persisted && isLimited() && check(), { signal });
     for (const name of ['visibilitychange', 'resume']) document.addEventListener(name, tick, { signal });
     const stops = [
         router.on('navigate', ({ detail: { page } }) => follow((page.props as { panel?: Panel }).panel)),
@@ -256,8 +285,9 @@ export function followIdle(): () => void {
         for (const each of stops) each();
         tabs?.close();
         tabs = panel = stopFollowing = undefined;
-        hasActed = isAsking = isReporting = false;
+        hasActed = isAsking = isReporting = isWarned = false;
         countedAt = 0;
+        deadline = loginDeadline = Infinity;
         show(ACTIVE);
     };
     stopFollowing = stop;

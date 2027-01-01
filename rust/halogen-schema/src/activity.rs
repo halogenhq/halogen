@@ -36,19 +36,23 @@ pub enum ActivityOriginKind {
     Api,
     /// The panel's assistant.
     Assistant,
+    /// Another user, on the panel's own pages.
+    Impersonation,
 }
 
-/// Where an entry comes from, when it isn't the panel's own pages.
+/// Where an entry comes from, when it isn't the actor on the panel's own pages.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityOrigin {
-    /// What the client is.
+    /// What acted as the actor.
     pub kind: ActivityOriginKind,
     /// The client's name, such as `Claude`, for an MCP or an API client.
     pub client: Option<String>,
     /// The ID of the conversation in which the user approved the write, for the assistant.
     pub conversation: Option<String>,
+    /// The name of the user who acted as the actor, when the account still exists, for an impersonation.
+    pub impersonator: Option<String>,
 }
 
 /// A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what
@@ -103,8 +107,8 @@ pub struct ActivityEntry {
     pub label: String,
     /// The user who wrote, ran or did it, when the account still exists.
     pub actor: Option<PanelUser>,
-    /// Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
-    /// actor.
+    /// Where the entry comes from, when it isn't the actor on the panel's own pages: a client, or a user, that
+    /// acted as them.
     pub origin: Option<ActivityOrigin>,
     /// The slug of the resource or of the page that the entry happened on, when it has one: a record's
     /// resource, a saved page, or the resource or page whose action ran on no record.

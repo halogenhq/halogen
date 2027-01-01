@@ -1,0 +1,3 @@
+kind: Changed
+body: "**Laravel Go:** `make:halogen-page`, `make:halogen-component`, `make:halogen-plugin` and `make:halogen-theme` add what they write to the panel, and the commands for a relation manager, an export and an import add it to the resource."
+time: 2027-01-01T19:44:00+07:00

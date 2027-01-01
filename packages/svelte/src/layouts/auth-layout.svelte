@@ -5,6 +5,7 @@
     import Content from '@/components/content.svelte';
     import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
     import ErrorBoundary from '@/components/error-boundary.svelte';
+    import NetworkStatus from '@/components/network-status.svelte';
     import PageFailed from '@/components/page-failed.svelte';
     import { RenderHook } from '@/components/render-hook';
     import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,6 +23,7 @@
 
 <svelte:head><title>{title} · {panel.brandName}</title></svelte:head>
 
+<NetworkStatus writeFailed="network.request_failed" />
 <main
     data-halogen-density={panel.density}
     data-halogen-auth-page=""

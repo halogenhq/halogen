@@ -514,6 +514,9 @@ func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separa
 	case '[':
 		var items []jsontext.Value
 		_ = json.Unmarshal(value, &items)
+		if isNested(items) {
+			break
+		}
 		texts := make([]string, len(items))
 		for i, item := range items {
 			texts[i] = c.item(item, zone, separator, currency)
@@ -602,19 +605,28 @@ func rawText(value jsontext.Value, separator string) string {
 	case '[':
 		var items []jsontext.Value
 		_ = json.Unmarshal(value, &items)
+		if isNested(items) {
+			return compacted(value)
+		}
 		texts := make([]string, len(items))
 		for i, item := range items {
 			texts[i] = rawText(item, separator)
 		}
 		return joinList(texts, separator)
 	case '{':
-		compact := jsontext.Value(bytes.Clone(value))
-		if compact.Compact() == nil {
-			return string(compact)
-		}
+		return compacted(value)
 	}
 
 	return string(value)
+}
+
+func compacted(value jsontext.Value) string {
+	compact := jsontext.Value(bytes.Clone(value))
+	if compact.Compact() != nil {
+		return string(value)
+	}
+
+	return string(compact)
 }
 
 func numberOf(value jsontext.Value) (float64, bool) {

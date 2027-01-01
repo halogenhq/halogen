@@ -18,20 +18,23 @@ import (
 	"halogenhq.dev/halogen/widgets"
 )
 
+const defaultTimeout = 6 * time.Hour
+
 // BackUpNow makes a whole backup on the backups queue, as backup:run
-// --isolated makes it, one at a time and for six hours at most. The page
-// follows it, and its notification says how it went.
-type BackUpNow[U User] struct{}
+// --isolated makes it, one at a time and for as long as Plugin.Timeout says,
+// six hours by default. The page follows it, and its notification says how it
+// went.
+type BackUpNow[U User] struct{ timeout time.Duration }
 
 // Definition queues the action on the backups queue, one run at a time.
-func (BackUpNow[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+func (b BackUpNow[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Back up now").
 		Icon(schema.IconDatabaseBackup).
 		RateLimit(rate.PerHour(5)).
 		RequiresConfirmation().
 		ModalDescription("The databases and the files are backed up in the background. You may leave this page.").
 		Queue("backups").
-		Timeout(6 * time.Hour).
+		Timeout(b.timeout).
 		WithoutOverlapping()
 }
 
@@ -84,7 +87,7 @@ func (DownloadArchive[U]) Handle(ctx context.Context, archive *Archive, _ *U, _ 
 	}), nil
 }
 
-func backupsResource[U User]() *halogen.StoreResource[Archive, U] {
+func backupsResource[U User](timeout time.Duration) *halogen.StoreResource[Archive, U] {
 	return halogen.NewStoreResource(Archives[U]{}, func(a *Archive) *string { return &a.ID }).
 		Slug("backups").
 		Policy(policy[U]()).
@@ -123,7 +126,7 @@ func backupsResource[U User]() *halogen.StoreResource[Archive, U] {
 			widgets.New(LastRun[U]{}).Poll(10*time.Second),
 			widgets.New(DestinationCards[U]{}).Poll(10*time.Second),
 		).
-		IndexHeaderActions(action.NewResourceAction(BackUpNow[U]{})).
+		IndexHeaderActions(action.NewResourceAction(BackUpNow[U]{timeout: timeout})).
 		RecordActions(action.NewRecordAction(DownloadArchive[U]{}), action.NewDeleteAction()).
 		// Each deletion reads the disks, and a selection could take all but one archive at a press.
 		ToolbarActions()

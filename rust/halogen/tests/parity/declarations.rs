@@ -3768,6 +3768,7 @@ fn stat_progress() -> Vec<Built> {
                     .money("eur")
                     .target("2000")
                     .lower_is_better(),
+                Stat::new("Refunds", 1999).minor_units().money("USD").target(2500),
                 Stat::new("Delivered", 0).target(0),
             ],
         }),

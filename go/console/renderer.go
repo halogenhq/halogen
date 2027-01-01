@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/console"
@@ -187,40 +188,93 @@ type registration struct {
 	page            bool
 }
 
-func (m assetModule) register(c *console.Console, base string, entry registration) (string, error) {
+func (m assetModule) register(c *console.Console, base, dir string, entry registration) error {
 	source, err := os.ReadFile(filepath.Join(base, m.entry()))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		header, err := m.create(c, base)
 		if err != nil {
-			return "", err
+			return err
 		}
 		source = []byte(header)
 	case err != nil:
-		return "", err
+		return err
 	case m.renderer != nil:
 		if err := (packageScripts{scripts: [][2]string{{"types:halogen", typesCommand}}, packages: []string{typesPackage}}).write(c, base); err != nil {
-			return "", err
+			return err
 		}
 	}
 	call := m.call(entry)
 	if !bytes.Contains(source, []byte(call)) {
 		text := registerIn(string(source), m.function(entry), call)
 		if err := os.WriteFile(filepath.Join(base, m.entry()), []byte(text), 0o644); err != nil {
-			return "", err
+			return err
 		}
 		c.Successf("Registered %s in `%s`.", entry.name, m.entry())
 	}
-	list := "Components"
+
+	return m.load(c, base, dir, entry)
+}
+
+// load adds the module to the panel in dir with the component or page, or the component or page to the module that the
+// panel loads.
+func (m assetModule) load(c *console.Console, base, dir string, entry registration) error {
+	kind := "Components"
 	if entry.page {
-		list = "Pages"
+		kind = "Pages"
 	}
 	target, url := "halogen.CustomElements{}", elementsURL
+	var imports []string
 	if m.renderer != nil {
-		target, url = rendererExpression(m.renderer), extensionsURL
+		target, url, imports = rendererExpression(m.renderer), extensionsURL, []string{rendererImport(m.renderer)}
+	}
+	holds := line{method: kind, item: strconv.Quote(entry.name)}
+	module := line{method: "AssetModules", item: fmt.Sprintf("halogen.NewAssetModule(%s, %q)%s", target, url, holds.call()), imports: imports}
+	file, isLoaded, err := moduleFile(base, dir, url)
+	if err != nil {
+		return err
+	}
+	listed, err := register(base, file, func(l *listing) bool {
+		if isLoaded {
+			return l.listInModule(url, kind, entry.name)
+		}
+
+		return l.list(isNewPanel, module)
+	})
+	switch {
+	case err != nil:
+		return err
+	case listed:
+		c.Successf("Listed %s in the %s of the panel's asset module in `%s`.", entry.name, kind, file)
+	case isLoaded:
+		c.Infof("List it with `%s` on the asset module `%s` in `%s`.", holds.call(), url, file)
+	default:
+		c.Infof("Load the module with `%s` on the panel.", module.call())
 	}
 
-	return fmt.Sprintf(`.AssetModules(halogen.NewAssetModule(%s, %q).%s(%q))`, target, url, list, entry.name), nil
+	return nil
+}
+
+// moduleFile returns the file of the panel's package in dir that loads the asset module at url, or else the panel's.
+func moduleFile(base, dir, url string) (file string, isLoaded bool, err error) {
+	paths, err := filepath.Glob(filepath.Join(base, dir, "*.go"))
+	if err != nil {
+		return "", false, err
+	}
+	for _, name := range paths {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		source, err := os.ReadFile(name)
+		if err != nil {
+			return "", false, err
+		}
+		if bytes.Contains(source, []byte(strconv.Quote(url))) {
+			return path.Join(filepath.ToSlash(dir), filepath.Base(name)), true, nil
+		}
+	}
+
+	return panelFile(dir), false, nil
 }
 
 const coreRegistry = "@halogenhq/core/registry"

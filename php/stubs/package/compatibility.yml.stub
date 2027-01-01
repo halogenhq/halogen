@@ -23,4 +23,4 @@
     with:
       language: php
       package: {{ package }}
-      plugin: {{ namespace }}\{{ class }}::make{{ renderers }}{{ mode }}
+      plugin: {{ namespace }}\{{ class }}::make{{ renderers }}

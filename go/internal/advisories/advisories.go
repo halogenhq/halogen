@@ -1,5 +1,6 @@
-// Package advisories reads the plugin directory's advisories, which
-// halogen:doctor --advisories checks the installed plugins' versions against.
+// Package advisories reads the advisories of Halogen and of the plugin
+// directory, which halogen:doctor --advisories checks the installed versions
+// against.
 package advisories
 
 import (

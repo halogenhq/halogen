@@ -31,7 +31,7 @@ You may [generate the action](../reference/commands.md) and its test:
 
 :::rust
 ```shell
-laravel make:halogen-action CancelOrder --resource OrderResource
+laravel make:halogen-action CancelOrder --model Order
 ```
 :::
 
@@ -51,7 +51,7 @@ php artisan make:halogen-action CancelOrder --model=Order --test
 The file goes in `app/Admin/Actions`. In a panel with another ID, name it with `--panel`.
 :::
 
-Add `--input` if the action has [fields to fill in](modals.md), or `--bulk` if it runs on [selected records](bulk-actions.md). For an action on a page, use :rust[`--page Reports` instead of `--resource OrderResource`]:go[`--page Reports` instead of `--model Order`]:php[`--page` instead of `--model=Order`].
+Add `--input` if the action has [fields to fill in](modals.md), or `--bulk` if it runs on [selected records](bulk-actions.md). For an action on a page, use :rust[`--page Reports` instead of `--model Order`]:go[`--page Reports` instead of `--model Order`]:php[`--page` instead of `--model=Order`].
 
 :::rust
 Export the type from `crate::admin::actions` so your resources can use it. An action without fields uses `()` as its `Input`.

@@ -75,6 +75,7 @@ pub struct MediaLibraryPlugin {
     navigation_group: Option<Label>,
     navigation_label: Option<Label>,
     preview: Option<String>,
+    without_media_page: bool,
     across_tenants: bool,
     // Whether the request's user may open the Media page, by the panel's user type, which a field doesn't know.
     opens_media_page: OnceLock<fn() -> policy::Answer>,
@@ -102,6 +103,14 @@ impl MediaLibraryPlugin {
     /// Previews each media of the Media page with its `conversion` once it exists, in place of the original.
     pub fn preview(mut self, conversion: impl Into<String>) -> Self {
         self.preview = Some(conversion.into());
+        self
+    }
+
+    /// Keeps the field, the image column and the entry alone, as for a panel whose users see only their own records'
+    /// media. A field with [`existing_media`](MediaCollection::existing_media) then offers no files, which are the
+    /// page's.
+    pub fn without_media_page(mut self) -> Self {
+        self.without_media_page = true;
         self
     }
 
@@ -149,23 +158,25 @@ impl<U: MediaUser, P: PanelId> Plugin<U, P> for MediaLibraryPlugin {
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let _ = self.opens_media_page.set(policy::opens_media_page::<U>);
-        panel
-            .asset_module(
-                AssetModule::embedded(CustomElements, NAMESPACE, BUNDLE, "media-library.js")
-                    .components([MediaUpload::COMPONENT])
-                    .stylesheets(["media-library.css"])
-                    .schema(1),
-            )
-            .configured_resource(MediaResource::<U>::with_configuration(self.placement()))
+        let panel = panel.asset_module(
+            AssetModule::embedded(CustomElements, NAMESPACE, BUNDLE, "media-library.js")
+                .components([MediaUpload::COMPONENT])
+                .stylesheets(["media-library.css"])
+                .schema(1),
+        );
+        if self.without_media_page {
+            return panel;
+        }
+        panel.configured_resource(MediaResource::<U>::with_configuration(self.placement()))
     }
 
     // Spatie's `media` table keeps no tenant, so the Media page would show one tenant's media to another's staff.
     async fn boot(&self, panel: &AnyPanel<U>, _config: &()) -> laravel::Result<()> {
-        if panel.has_tenancy() && !self.across_tenants {
+        if panel.has_tenancy() && !self.without_media_page && !self.across_tenants {
             return Err(laravel::Error::msg(format!(
                 "the panel `{}` has tenants, and the Media page lists every tenant's media, since Spatie's `media` \
                  table keeps no tenant: add the plugin with `MediaLibraryPlugin::default().across_tenants()` where \
-                 whoever sees the page may see them all, or leave it off this panel",
+                 whoever sees the page may see them all, or with `.without_media_page()`",
                 panel.id()
             )));
         }

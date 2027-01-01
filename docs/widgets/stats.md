@@ -97,6 +97,8 @@ If a figure should always follow the rules of one place, :rust[set it using the 
 
 :rust[Both methods]:go[Both methods]:php[The method] also :rust[accept]:go[accept]:php[accepts] a number written as text, such as `"1250.50"`. :rust[A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If you pass something else, the widget fails when it loads.]:go[A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If you pass something else, the widget fails when it loads.]:php[A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If the currency doesn't exist, the widget fails when it loads.]
 
+If your column stores amounts in cents, or in the smallest unit of another currency, add :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`]. A sum of `1999` is then $19.99 in dollars and ¥1,999 in yen. The [goal](#targets) is read the same way, so write it in cents too.
+
 ### Dates
 
 You may show a date or a time. Halogen writes it in the language and time zone of the user:
@@ -350,6 +352,7 @@ These methods change what a card shows.
 |---|---|---|---|---|
 | Value | `Stat::new` | `NewStat` | `Stat::make` | Shows a value you already have. |
 | Money | `money` | `Money` | `money` | Shows an amount in a currency. |
+| Minor units | `minor_units` | `MinorUnits` | `minorUnits` | Reads an amount and its goal in cents. |
 | Locale | `locale` | `Locale` | `money`, `numeric` | Formats the number for one place. |
 | Moments | `Formatted::date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `Formatted::date`, `dateTime`, `time`, `since` | Show a date, a time or how long ago. |
 | Size and duration | `Formatted::bytes`, `duration` | `Bytes`, `Duration` | `Formatted::bytes`, `duration` | Show a size or a length of time. |

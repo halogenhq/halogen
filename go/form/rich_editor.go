@@ -438,6 +438,14 @@ func mergeTagsOf(options []SelectOption) ([]schema.MergeTag, messages.Labels) {
 	return tags, keys
 }
 
+func unnamedMergeTag(column string, tags []schema.MergeTag) error {
+	if !slices.ContainsFunc(tags, func(tag schema.MergeTag) bool { return tag.Name == "" }) {
+		return nil
+	}
+
+	return fmt.Errorf("the %s field has a merge tag without a name", column)
+}
+
 func wordedMergeTags(ctx context.Context, tags []schema.MergeTag, keys messages.Labels) []schema.MergeTag {
 	labels, worded := keys.In(ctx), slices.Clone(tags)
 	for i, tag := range worded {
@@ -607,6 +615,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	default:
 		problems = append(problems, fmt.Errorf("the %s editor writes HTML or a JSON document, which its column, of type %s, can't hold: use a string or a db.JSON[map[string]any]", column.Column, column.Type))
 	}
+	problems = append(problems, unnamedMergeTag(column.Column, e.mergeTags))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}

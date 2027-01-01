@@ -2,7 +2,7 @@
 
 **Open-source admin panels for Laravel.** This package is for Laravel PHP.
 
-Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them.
+Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them. They are drawn by Inertia with React, Vue or Svelte, and there is nothing to build.
 
 [Documentation](https://halogenhq.dev/php/docs) · [Demo](https://demo.halogenhq.dev) · [Plugins](https://halogenhq.dev/plugins)
 

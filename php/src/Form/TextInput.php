@@ -505,6 +505,7 @@ final class TextInput extends Field
             'compares numbers with '.Arr::join(array_keys($this->compared), ', ', ' and ').', and isn\'t one: make it `numeric()`.' => $this->compared !== [] && ! $this->isNumber(),
             'takes the current password without masking it: call `password()` too.' => $this->isCurrentPassword && ! $this->isPassword,
             'is a number, which `mergeTags()` can\'t fill.' => $this->mergeTags !== [] && $isNumber,
+            'takes an email address, which no merge tag is: drop `email()` or `mergeTags()`.' => $this->mergeTags !== [] && $this->isEmail,
             'has a merge tag without a name.' => array_key_exists('', $this->mergeTags),
             'is a number, which `mask()` can\'t shape: use `moneyMask()`.' => $this->mask !== null && $this->isNumber(),
             'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),

@@ -87,10 +87,60 @@ func TestAColleagueWhomATestActsAsIsNeverIdle(t *testing.T) {
 	client.Get("/admin").AssertOK().AssertProp("auth.user.name", "sam")
 }
 
+func forAnHour(admin *halogen.Panel[colleague]) { admin.LoginLifetime(time.Hour) }
+
+func TestALoginEndsAfterItsLifetimeHoweverActiveTheUserIs(t *testing.T) {
+	client := bootDevices(t, forAnHour, false)
+	client.Freeze()
+	events := eventtest.New(client)
+	browser := loggedInBrowser(t, client, "admin", "ada")
+	for range 2 {
+		client.Travel(29 * time.Minute)
+		browser.Get("/admin").AssertOK()
+	}
+	client.Travel(time.Minute)
+	browser.GetJSON("/admin/idle").AssertOK().AssertExactJSON(map[string]any{"loginSecondsLeft": 60})
+	browser.Get("/admin").AssertOK().AssertProp("panel.loginSecondsLeft", 60).AssertPropMissing("panel.reportsActivity")
+
+	client.Travel(time.Minute)
+	browser.GetJSON("/admin/idle").AssertUnauthorized().AssertExactJSON(map[string]any{"message": "Unauthenticated.", "reason": "idle"})
+	events.AssertNotDispatched[halogen.LoginExpired]()
+
+	browser.Get("/admin").AssertRedirect("/admin/login")
+	events.AssertDispatchedTimes[halogen.LoginExpired](1)
+	events.AssertNotDispatched[halogen.LoggedOutForInactivity]()
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoginExpired) bool {
+		return e.Panel == "/admin" && e.Actor == "1"
+	})
+
+	page := browser.Get("/admin/login").AssertOK().AssertProp("hasExpired", true).AssertPropMissing("idleTimeout")
+	if html := page.Body; !strings.Contains(html, "your login reached its time limit.</p>") || strings.Contains(html, `name="remember"`) {
+		t.Errorf("the plain form is %s", html)
+	}
+	logIn(browser, "admin", "ada", "password", false).AssertRedirect("/admin")
+	browser.Post("/admin/logout", nil).AssertRedirect("/admin/login")
+	browser.Get("/admin/login").AssertOK().AssertPropMissing("hasExpired")
+}
+
+func TestALoginLifetimeRefusesARememberedLoginAndLeavesATestAlone(t *testing.T) {
+	client := twoPanels(t, forAnHour)
+	comesBack(t, client, "ada").Get("/admin").AssertRedirect("/admin/login")
+
+	ada := client.ActingAs(newColleague(1, "ada"))
+	ada.Get("/admin").AssertOK()
+	client.Travel(90 * time.Minute)
+	ada.Get("/admin").AssertOK()
+}
+
 func TestAnIdleTimeoutThatCannotHoldFailsTheBoot(t *testing.T) {
 	short := halogen.NewPanel("admin", letIn[colleague]).Renderer(halogentest.NewFixtureRenderer()).IdleTimeout(time.Minute)
 	if err := short.Check(); err == nil || !strings.Contains(err.Error(), "IdleTimeout(1m0s) is under two minutes") {
 		t.Errorf("a limit of a minute boots: %v", err)
+	}
+
+	brief := halogen.NewPanel("admin", letIn[colleague]).Renderer(halogentest.NewFixtureRenderer()).LoginLifetime(time.Minute)
+	if err := brief.Check(); err == nil || !strings.Contains(err.Error(), "LoginLifetime(1m0s) is under two minutes") {
+		t.Errorf("a login of a minute boots: %v", err)
 	}
 
 	long := halogen.NewPanel("admin", letIn[colleague]).Renderer(halogentest.NewFixtureRenderer()).LoginField("username").IdleTimeout(3 * time.Hour)

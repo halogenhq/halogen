@@ -3195,6 +3195,7 @@ name = "halogen-shop-docs-tables-columns"
 version = "0.11.0-dev.0"
 dependencies = [
  "halogen",
+ "halogen-react",
  "halogen-shop",
  "laravel-rust",
 ]

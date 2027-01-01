@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin who acts as a writer is the one whom the activity log names for it, when they start and when they stop, with the writer's key.",
+    "description": "An admin who acts as a writer is the one whom the activity log names for it, when they start and when they stop, with the writer's key. What they do in between, a change as much as a page that the writer's role refuses, is the writer's, and names the admin beside them.",
     "steps": [
         {
             "request": {
@@ -40,6 +40,33 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Dashboard"
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": {
+                    "if-match": "*"
+                },
+                "json": {
+                    "value": 12
+                },
+                "inertia": true,
+                "from": "/admin/forge/posts"
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/posts"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity"
+            },
+            "response": {
+                "status": 403
             }
         },
         {
@@ -90,6 +117,43 @@
                                                 "new": "192.0.2.7"
                                             }
                                         ],
+                                        "origin": "$absent",
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "actor": "An Pham (Author), by Linh Tran (Admin)",
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "authorization_denied",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "origin": {
+                                            "kind": "impersonation",
+                                            "impersonator": "Linh Tran (Admin)"
+                                        },
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "actor": "An Pham (Author), by Linh Tran (Admin)",
+                                    "entry": {
+                                        "kind": "updated",
+                                        "event": "updated",
+                                        "resource": "posts",
+                                        "recordKey": "5",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "origin": {
+                                            "kind": "impersonation",
+                                            "impersonator": "Linh Tran (Admin)"
+                                        },
                                         "$etc": true
                                     },
                                     "$etc": true
@@ -119,6 +183,7 @@
                                                 "new": "192.0.2.7"
                                             }
                                         ],
+                                        "origin": "$absent",
                                         "$etc": true
                                     },
                                     "$etc": true

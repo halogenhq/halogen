@@ -701,10 +701,25 @@ func TestATextInputRefusesAMergeTagThatItDoesNotOffer(t *testing.T) {
 			t.Errorf("%s: the input answers %v, not %v", text, got, want)
 		}
 	}
-	probe, d := bind.NewProbe[device]()
-	_, err := form.New(form.NewTextInput(&d.Serial).MergeTags(form.Option("first_name", "First name"))).BindForm(probe)
-	if err == nil || !strings.Contains(err.Error(), "the serial field is a number, which MergeTags can't fill") {
-		t.Errorf("a number's merge tags boot with %v", err)
+}
+
+func TestMergeTagsThatAnInputCannotHoldFailTheBoot(t *testing.T) {
+	type contact struct {
+		ID     int64  `json:"id"`
+		Serial int64  `json:"serial"`
+		Email  string `json:"email"`
+	}
+	firstName, unnamed := form.Option("first_name", "First name"), form.Option("", "First name")
+	for want, build := range map[string]func(c *contact) form.Component{
+		"the serial field is a number, which MergeTags can't fill":      func(c *contact) form.Component { return form.NewTextInput(&c.Serial).MergeTags(firstName) },
+		"the email field takes an email address, which no merge tag is": func(c *contact) form.Component { return form.NewTextInput(&c.Email).Email().MergeTags(firstName) },
+		"the email field has a merge tag without a name":                func(c *contact) form.Component { return form.NewTextInput(&c.Email).MergeTags(unnamed) },
+	} {
+		probe, c := bind.NewProbe[contact]()
+		_, err := form.New(build(c)).BindForm(probe)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the merge tags boot with %v, not %q", err, want)
+		}
 	}
 }
 
