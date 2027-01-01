@@ -26,6 +26,7 @@
 </script>
 
 {#snippet control()}
+    <!-- A card has the ring. -->
     <RadioGroupItem
         {id}
         value={option.value}
@@ -33,6 +34,7 @@
         aria-invalid={invalid}
         aria-labelledby={card ? titleId(id) : undefined}
         aria-describedby={description ? descriptionId(id) : undefined}
+        class={cn(card && 'focus-visible:ring-0')}
     />
 {/snippet}
 

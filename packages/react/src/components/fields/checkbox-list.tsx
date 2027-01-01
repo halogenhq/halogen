@@ -87,6 +87,8 @@ export function CheckboxListField(props: Props) {
                         aria-invalid={!!error}
                         aria-labelledby={cards ? titleId(optionId) : undefined}
                         aria-describedby={description ? descriptionId(optionId) : undefined}
+                        // The card has the ring.
+                        className={cn(cards && 'focus-visible:ring-0')}
                     />
                 );
                 if (cards) {
