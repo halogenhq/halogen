@@ -515,8 +515,11 @@ async fn a_user_adds_a_webhook_whose_secret_the_plugin_makes(app: Application) -
     };
     store("https://partner.example/hooks")
         .acting_as(&BAO)
+        .from("/admin/webhooks")
+        .follow_redirects()
         .await
-        .assert_forbidden();
+        .assert_halogen()
+        .assert_notified(Status::Danger, "You can't change the webhooks.");
     for refused in [
         "http://partner.example",
         "https://10.0.0.8",

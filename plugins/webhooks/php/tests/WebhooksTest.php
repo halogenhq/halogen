@@ -299,7 +299,8 @@ final class WebhooksTest extends TestCase
         $webhook = Endpoint::query()->sole();
         $this->assertSame([['post.published'], 40, null], [$webhook->events, strlen($webhook->secret), $webhook->tenant]);
         $this->actingAs(Member::who(sees: true, manages: false));
-        $this->webhooks()->store($fields)->assertForbidden();
+        $this->webhooks()->store($fields)->assertNotified(Status::Danger);
+        $this->assertDatabaseCount('halogen_webhook_endpoints', 1);
     }
 
     public function test_the_secret_shows_to_who_confirms_their_password_alone(): void

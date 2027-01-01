@@ -101,6 +101,7 @@ final class DeliveryResource extends Resource
                 SelectFilter::enum($delivery->status)->label(__('Status')),
                 DateFilter::make($delivery->created_at)->label(__('Time')),
             ])
+            ->searchable([$delivery->id])
             // Text that isn't an ID finds nothing.
             ->searchUsing(fn (Builder $deliveries, string $search): Builder => Str::isUuid($search) ? $deliveries->whereKey($search) : $deliveries->whereRaw('1 = 0'))
             ->searchPlaceholder(__('Search by delivery ID'))

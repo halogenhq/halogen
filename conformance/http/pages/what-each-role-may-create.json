@@ -23,6 +23,7 @@
                             { "modelLabel": "người đăng ký", "url": "/admin/forge/subscribers/create" },
                             { "modelLabel": "số bản tin", "url": "/admin/forge/issues/create" },
                             { "modelLabel": "chuyển hướng", "url": "/admin/forge/website/redirects/create" },
+                            { "modelLabel": "webhook", "url": "/admin/forge/operations/webhooks/create" },
                             { "modelLabel": "chủ đề", "url": "/admin/forge/topics?create=1" }
                         ],
                         "$etc": true
@@ -34,6 +35,7 @@
                         "/props/panel/creatableResources": [
                             { "modelLabel": "bài viết", "url": "/admin/forge/posts/create" },
                             { "modelLabel": "chuyển hướng", "url": "/admin/forge/website/redirects/create" },
+                            { "modelLabel": "webhook", "url": "/admin/forge/operations/webhooks/create" },
                             { "modelLabel": "chuyên mục", "url": "/admin/forge/categories?create=1" },
                             { "modelLabel": "bình luận", "url": "/admin/forge/comments/create" },
                             { "modelLabel": "số bản tin", "url": "/admin/forge/issues/create" },

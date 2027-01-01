@@ -361,9 +361,18 @@ func TestACallThatTheQueueGivesUpOnEndsItsDelivery(t *testing.T) {
 	}
 }
 
+// queueDown is a queue that takes no job.
+type queueDown struct{ queue.Driver }
+
+func (queueDown) Push(context.Context, string, []byte, time.Duration) error {
+	return errors.New("the queue is down")
+}
+
 func TestADeliveryThatIsntQueuedKeepsItsOutcome(t *testing.T) {
-	// The webhook server names a queue connection that isn't there, which refuses each call.
-	client := newApp(t, panel(plugin()), laraveltest.Env(map[string]string{"WEBHOOK_SERVER_CONNECTION": "gone"}))
+	client := newApp(t, panel(plugin()), laraveltest.Env(map[string]string{"WEBHOOK_SERVER_CONNECTION": "down"}),
+		laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+			options.QueueConnections = map[string]queue.Connection{"down": {Driver: queueDown{}}}
+		}))
 	ctx := client.Context()
 	stored := endpoint(t, ctx, nil, partner, "post.published")
 	again := webhooks.Delivery{
@@ -488,7 +497,8 @@ func TestAUserAddsAWebhookWhoseSecretThePluginMakes(t *testing.T) {
 	fields := func(url string) map[string]any {
 		return map[string]any{"name": "Partner", "url": url, "event_names": []string{"post.published"}, "is_active": true}
 	}
-	client.ActingAs(&bao).PostJSON("/admin/webhooks", fields(partner)).AssertForbidden()
+	client.ActingAs(&bao).WithoutRedirects().PostJSON("/admin/webhooks", fields(partner))
+	client.AssertDatabaseEmpty("halogen_webhook_endpoints")
 	for _, refused := range []string{"http://partner.example", "https://10.0.0.8", "https://ada:pw@partner.example"} {
 		client.ActingAs(&ada).From("/admin/webhooks/create").PostJSON("/admin/webhooks", fields(refused)).AssertInvalid("url")
 	}
