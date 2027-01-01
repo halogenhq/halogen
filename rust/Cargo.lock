@@ -3273,6 +3273,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "halogen-webhooks"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "spatie-laravel-webhook-client",
+ "spatie-laravel-webhook-server",
+ "tokio",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7429,6 +7443,43 @@ dependencies = [
  "serde_json",
  "spatie-laravel-package-tools",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "spatie-laravel-webhook-client"
+version = "0.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a5c480080ccd0a86297448cdf7cd971dcb61081916ecba6ff95b88d98f2c0b4"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "clap",
+ "hex",
+ "hmac",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "spatie-laravel-package-tools",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "spatie-laravel-webhook-server"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc85a77a31d41f9d29f488bb15044068d560a5cfe4f3858fd0843b9adc956d2c"
+dependencies = [
+ "hmac",
+ "httpdate",
+ "laravel-rust",
+ "rand 0.10.4",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "spatie-laravel-package-tools",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

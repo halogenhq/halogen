@@ -23,6 +23,7 @@ members = [
     "../plugins/settings/rust",
     "../plugins/tags/rust",
     "../plugins/translatable/rust",
+    "../plugins/webhooks/rust",
 ]
 
 [workspace.package]
