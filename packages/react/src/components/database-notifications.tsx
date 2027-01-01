@@ -155,7 +155,13 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
     });
 
     return (
-        <li className="flex gap-3 border-b px-4 pt-3 pb-2">
+        <li className="relative flex gap-3 border-b px-4 pt-3 pb-2">
+            {!readAt && (
+                <span
+                    aria-hidden="true"
+                    className="absolute start-1 top-4.5 size-2 rounded-full bg-primary forced-colors:bg-[CanvasText]"
+                />
+            )}
             <NotificationIcon notification={notification} />
             <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-3">
@@ -166,12 +172,6 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                     >
                         {!readAt && <span className="sr-only">{t('notifications.unread_label')} </span>}
                         {notification.title}
-                        {!readAt && (
-                            <span
-                                aria-hidden="true"
-                                className="ms-2 inline-block size-2 rounded-full bg-primary align-middle forced-colors:bg-[CanvasText]"
-                            />
-                        )}
                     </p>
                     {date && (
                         <Tip
