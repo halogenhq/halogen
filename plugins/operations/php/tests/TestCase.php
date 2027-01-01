@@ -15,7 +15,7 @@ use Orchestra\Testbench\Attributes\WithMigration;
 use Orchestra\Testbench\TestCase as Testbench;
 use Spatie\ScheduleMonitor\ScheduleMonitorServiceProvider;
 
-#[WithMigration('laravel', 'queue')]
+#[WithMigration('laravel', 'queue', 'notifications')]
 abstract class TestCase extends Testbench
 {
     use InteractsWithPanels, RefreshDatabase;
@@ -45,6 +45,7 @@ abstract class TestCase extends Testbench
     protected function defineEnvironment($app): void
     {
         $config = $app->make('config');
+        $config->set('auth.providers.users.model', Member::class);
         $config->set('queue.default', 'database');
         $config->set('queue.batching.database', $config->get('database.default'));
         $config->set('queue.failed.database', $config->get('database.default'));
