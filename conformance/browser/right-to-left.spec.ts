@@ -54,9 +54,9 @@ test('the sidebar, the pager, a modal and a menu take the other side', async ({ 
     await expect(modal).toBeHidden();
 
     await page.getByRole('button', { name: /^Linh Tran/ }).click();
-    const english = page.getByRole('menuitemradio', { name: 'English', exact: true });
-    await expect(english).toBeChecked();
-    expect(await middle(english.locator('svg')), "the menu's check is at its item's left").toBeLessThan(
-        await middle(english),
-    );
+    const theme = page.getByRole('menuitemradio', { name: 'System', exact: true });
+    await expect(theme).toBeChecked();
+    // The check comes before the theme's own icon, which is at the right.
+    const check = theme.locator('svg').first();
+    expect(await middle(check), "the menu's check is at its item's left").toBeLessThan(await middle(theme));
 });

@@ -9,6 +9,9 @@ import { expect, hold, records, staff, test, withPage } from './support';
 
 test.use({ storageState: staff('admin') });
 
+// A page may still load its deferred props through `changeProps` as its test ends.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 const PHONE = { width: 390, height: 844 };
 
 type Props = Record<string, unknown>;
