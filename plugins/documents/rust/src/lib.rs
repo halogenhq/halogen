@@ -171,7 +171,7 @@ impl<U: DocumentsUser, P: PanelId> Plugin<U, P> for Documents {
             async move {
                 let mut deleted = 0;
                 for (document, retention) in expiring {
-                    deleted += kept::prune(document, laravel::now() - *retention).await?;
+                    deleted += kept::prune(document, (laravel::now() - *retention).timestamp()).await?;
                 }
                 Ok(deleted)
             }
