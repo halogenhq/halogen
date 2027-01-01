@@ -27,16 +27,16 @@ use SortDirection;
 /** @internal */
 final class WidgetMakeCommand extends GeneratorCommand
 {
-    use NamesModel, WritesComponents;
+    use NamesModel, NamesResources, WritesComponents;
 
     protected $signature = 'make:halogen-widget
     {name : The widget, such as PostsOverview}
     {--stats : Show figures side by side, as it does unless you choose another}
     {--chart : Draw a chart}
-    {--table : List the records of the resource that --resource names}
+    {--table : List the records of the model}
     {--element : Write a custom element of your own that draws the widget}
-    {--model=* : The model whose records the figures or the chart count, such as Post. The figures count several: repeat it for each}
-    {--resource= : The resource of a table, such as PostResource}
+    {--model=* : The model whose records the widget counts or lists, such as Post. The figures count several: repeat it for each}
+    {--resource= : The resource of a table, such as PostResource, where the model has several}
     {--panel=admin : The ID of the panel whose directory the widget goes to}
     {--f|force : Replace the widget if it exists}';
 
@@ -60,7 +60,7 @@ final class WidgetMakeCommand extends GeneratorCommand
         }
         // Artisan keeps the command for its next call.
         [$this->models, $this->resource] = [[], null];
-        $names = $this->isOf('table', 'element') ? [] : array_unique(array_filter((array) $this->option('model'), is_string(...)));
+        $names = $this->isOf('element') ? [] : array_unique(array_filter((array) $this->option('model'), is_string(...)));
         foreach ($names as $name) {
             $found = $this->modelOf($name);
             if ($found === null) {
@@ -68,24 +68,26 @@ final class WidgetMakeCommand extends GeneratorCommand
             }
             $this->models[] = $found;
         }
-        if ($this->isOf('chart')) {
-            if (count($this->models) > 1) {
-                $this->components->error('A chart counts the records of one model.');
+        if ($this->isOf('chart', 'table') && count($this->models) > 1) {
+            $this->components->error('A chart and a table read the records of one model.');
 
-                return false;
-            }
-            if ($this->models !== [] && $this->newest($this->models[0]) === null) {
-                $this->components->error('['.$this->models[0]::class.'] keeps no time of creation to chart its records by.');
+            return false;
+        }
+        if ($this->isOf('chart') && $this->models !== [] && $this->newest($this->models[0]) === null) {
+            $this->components->error('['.$this->models[0]::class.'] keeps no time of creation to chart its records by.');
 
-                return false;
-            }
+            return false;
         }
         if ($this->isOf('table')) {
-            $this->resource = $this->resourceOf((string) $this->textOption('resource'));
+            if ($this->models === []) {
+                $this->components->error('A table lists the records of a model: name it with --model.');
+
+                return false;
+            }
+            $this->resource = $this->resourceOf($this->models[0]);
             if ($this->resource === null) {
                 return false;
             }
-            $this->models = [new ($this->resource->model())];
         }
         $name = class_basename($this->qualifyClass($this->getNameInput()));
         if ($this->isOf('element') && $this->refusesExisting($this->componentFiles($name)) || parent::handle() === false) {
@@ -250,18 +252,24 @@ final class WidgetMakeCommand extends GeneratorCommand
         return Str::ucfirst($this->plural($model));
     }
 
-    /** @return \Halogen\Resource<Model>|null */
-    private function resourceOf(string $name): ?Resource
+    /** @return \Halogen\Resource<Model>|null The panel's resource of the model, or the one of --resource. */
+    private function resourceOf(Model $model): ?Resource
     {
-        $class = str_replace('/', '\\', $name);
-        $class = class_exists($class) ? ltrim($class, '\\') : $this->inPanel(rtrim($this->rootNamespace(), '\\'), $class);
-        if ($name === '' || ! is_a($class, Resource::class, true)) {
-            $this->components->error($name === '' ? 'A table lists the records of a resource: name it with --resource.' : "[{$class}] is no resource.");
-
-            return null;
+        $resources = $this->resourcesOf($model);
+        $name = $this->textOption('resource');
+        if ($name !== null) {
+            $resources = array_values(array_filter($resources, fn (Resource $resource): bool => in_array($name, [$resource::class, class_basename($resource)], true)));
         }
+        if (count($resources) === 1) {
+            return $resources[0];
+        }
+        $of = '['.$model::class.']';
+        $this->components->error(match (true) {
+            $resources !== [] => "{$of} has several resources: name one with --resource, ".implode(' or ', array_map(fn (Resource $resource): string => '['.class_basename($resource).']', $resources)).'.',
+            $name !== null => "The panel has no resource [{$name}] of {$of}.",
+            default => "The panel has no resource of {$of}. {$this->listing($model)} first.",
+        });
 
-        /** @var \Halogen\Resource<Model> */
-        return $this->laravel->make($class);
+        return null;
     }
 }

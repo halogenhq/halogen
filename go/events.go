@@ -346,6 +346,66 @@ type ImportEnded struct {
 	Refused int
 }
 
+// QueuedActionStarted is an action on the queue whose first job began, once
+// the panel let its user in again. What its modal took stays out, since it
+// may hold a secret.
+type QueuedActionStarted struct {
+	// Run is the run's ID, a ULID, which its [QueuedActionEnded] and each
+	// [BulkActionRan] of it hold too, the latter as its Batch.
+	Run string
+	// Panel is the panel's path, such as /admin.
+	Panel string
+	// Tenant is the tenant that the action runs under, as tenancy.ID names
+	// it, such as Publication:3, or "".
+	Tenant string
+	// Resource is the resource's slug, or the path of a relation manager's
+	// list, such as orders/7/relations/items. It is empty for an action of a
+	// page.
+	Resource string
+	// Page is the page's path under the panel's, for an action of a page.
+	Page   string
+	Action string
+	// Label is the action's label, in the words of who ran it.
+	Label string
+	// Actor is the key of the user who ran it.
+	Actor string
+	// Origin is where the run was asked for.
+	Origin Origin
+	// Records is how many records it runs on, and 0 for an action on none.
+	Records int
+}
+
+// QueuedActionEnd is how the run of a queued action ended.
+type QueuedActionEnd string
+
+// The values of QueuedActionEnd. A run that failed or was cancelled keeps
+// what it wrote.
+const (
+	QueuedActionEndFinished  QueuedActionEnd = "finished"
+	QueuedActionEndFailed    QueuedActionEnd = "failed"
+	QueuedActionEndCancelled QueuedActionEnd = "cancelled"
+)
+
+// QueuedActionEnded is an action on the queue whose jobs ran, or that its
+// user cancelled. It has no [QueuedActionStarted] when none of them began.
+// Its fields read as those of that event.
+type QueuedActionEnded struct {
+	Run      string
+	Panel    string
+	Tenant   string
+	Resource string
+	Page     string
+	Action   string
+	Label    string
+	Actor    string
+	Origin   Origin
+	Records  int
+	// Succeeded is how many of Records the action ran on, without those
+	// that it skipped or failed on.
+	Succeeded int
+	End       QueuedActionEnd
+}
+
 type writeEvent interface{ from(origin Origin) any }
 
 func (e RecordCreated) from(origin Origin) any     { e.Origin = origin; return e }

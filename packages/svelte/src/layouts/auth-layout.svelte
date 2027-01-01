@@ -23,7 +23,7 @@
 
 <svelte:head><title>{title} · {panel.brandName}</title></svelte:head>
 
-<NetworkStatus />
+<NetworkStatus writeFailed="network.request_failed" />
 <main
     data-halogen-density={panel.density}
     data-halogen-auth-page=""

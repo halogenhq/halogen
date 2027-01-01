@@ -122,7 +122,7 @@ The whole job stops in these cases:
 If your code runs in several panels, call `is_panel` inside the job to find out which panel started it.
 :::
 
-A queued action sends the same [events](../reference/events.md) as one that runs right away.
+A queued action sends the same [events](../reference/events.md) as one that runs right away. Two more tell you [when it starts and how it ended](../reference/events.md#queued-action-events).
 
 ## Following and cancelling a run
 

@@ -1,0 +1,3 @@
+kind: Changed
+body: In PHP, the column of a user's passkeys is `halogen_passkeys`, so the `passkeys` relation of Laravel's own package keeps its name. The upgrade guide renames yours.
+time: 2027-01-01T18:57:00+07:00

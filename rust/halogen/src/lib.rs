@@ -91,6 +91,7 @@ mod placement;
 mod plugin;
 mod progress;
 mod public_file;
+pub mod public_network;
 #[cfg(test)]
 mod ready;
 mod record_links;

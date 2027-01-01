@@ -31,6 +31,7 @@
     "network.offline": "Bạn đang ngoại tuyến. Chỉ lưu được khi có mạng lại.",
     "network.visit_failed": "Không tải được trang. Kiểm tra kết nối rồi thử lại.",
     "network.write_failed": "Máy chủ không trả lời. Kiểm tra xem đã lưu chưa rồi hãy thử lại.",
+    "network.request_failed": "Máy chủ không trả lời. Hãy thử lại sau giây lát.",
     "network.retry": "Thử lại",
     "controls.pending": "Đang tải",
     "controls.results.one": ":count kết quả",

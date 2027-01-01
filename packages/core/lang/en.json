@@ -31,6 +31,7 @@
     "network.offline": "You're offline. Nothing can be saved until the connection is back.",
     "network.visit_failed": "The page couldn't load. Check your connection and try again.",
     "network.write_failed": "The server didn't answer. Check whether it was saved before you try again.",
+    "network.request_failed": "The server didn't answer. Try again in a moment.",
     "network.retry": "Try again",
     "controls.pending": "Loading",
     "controls.results.one": ":count result",

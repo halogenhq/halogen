@@ -151,6 +151,24 @@ final class TagsTest extends TestCase
         $this->assertSame([], $this->carried($meetup));
     }
 
+    public function test_a_page_adds_a_tag_of_its_type(): void
+    {
+        $this->tag('Rust', 'role');
+        $this->actingAs(Member::named('Ada'));
+
+        $this->topics()->store(['tag_name' => ' Rust '])->assertNotified(Status::Success);
+        $rust = Tag::query()->where('type', 'topic')->sole();
+        $this->assertSame([['en' => 'Rust'], 'rust'], [$rust->getTranslations('name'), $rust->getTranslation('slug', 'en')]);
+        $this->topics()->store(['tag_name' => 'Rust'])->assertInvalid('tag_name');
+        $this->topics()->store(['tag_name' => ''])->assertInvalid('tag_name');
+        $this->panel()->resource(LabelResource::class)->store(['tag_name' => 'Rust'])->assertNotified(Status::Success);
+        $this->assertSame(1, Tag::query()->whereNull('type')->count());
+
+        app()->setLocale('vi');
+        $this->topics()->store(['tag_name' => 'Cộng đồng'])->assertNotified(Status::Success);
+        $this->assertSame(['vi' => 'Cộng đồng'], Tag::query()->where('type', 'topic')->whereKeyNot($rust->id)->sole()->getTranslations('name'));
+    }
+
     public function test_the_policy_of_the_tags_decides_who_opens_a_page(): void
     {
         $rust = $this->topic('Rust');
@@ -159,6 +177,8 @@ final class TagsTest extends TestCase
         $this->get('/admin/topics')->assertForbidden();
         $this->topics()->callAction('rename-tag', $rust, ['names' => ['en' => 'Rust lang']])->assertForbidden();
         $this->topics()->callAction('delete', $rust)->assertForbidden();
+        $this->topics()->store(['tag_name' => 'Go'])->assertNotified(Status::Danger);
+        $this->assertSame(1, Tag::query()->count());
         $this->assertSame('Rust', TagNames::of($rust->refresh()));
     }
 
@@ -175,6 +195,8 @@ final class TagsTest extends TestCase
         $of($anvil, TopicResource::class)->index()->assertCountTableRecords(0);
         $of($anvil, TopicResource::class)->callAction('rename-tag', $rust, ['names' => ['en' => 'Taken']])->assertNotFound();
         $of($anvil, MeetupResource::class)->options('topics', 'Rust')->assertExactJson([]);
+        $of($anvil, TopicResource::class)->store(['tag_name' => 'Go'])->assertNotified(Status::Success);
+        $this->assertSame(1, Tag::query()->where('type', 'topic:'.Publication::class.':'.$anvil->id)->delete());
         $of($anvil, MeetupResource::class)->options('languages', 'Viet')->assertExactJson([['value' => 'Vietnamese', 'label' => 'Vietnamese']]);
         $of($anvil, MeetupResource::class)->store(['title' => 'Go Hanoi', 'topics' => ['Rust']])->assertNotified(Status::Success);
         $this->assertSame(1, Tag::query()->where('type', 'topic:'.Publication::class.':'.$anvil->id)->count());

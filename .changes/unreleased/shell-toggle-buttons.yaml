@@ -1,3 +1,3 @@
 kind: Fixed
-body: Toggle buttons and the actions of a section's header show with their form, so the fields under them stay in place as the page opens.
+body: Toggle buttons show with their form, and a section's header keeps its height while its buttons load, so the fields under them stay in place as the page opens.
 time: 2027-01-01T18:47:00+07:00

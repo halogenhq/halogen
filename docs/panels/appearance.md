@@ -252,7 +252,44 @@ You may add several sets with :rust[`icon_set`]:go[`IconSet`]:php[`iconSet`]. If
 
 If only your own frontend components use a drawing, you may register it in the browser with `registerHalogenIcon` from `@halogenhq/core/registry`. It appears once your frontend code has loaded.
 
-If you plan to publish a set that replaces all of the panel's icons, the :rust[`laravel make:halogen-icon-set`]:go[`laravel make:halogen-icon-set`]:php[`php artisan make:halogen-icon-set`] command writes a repository for it. Its test uses :rust[`assert_icon_set_conforms`]:go[`halogentest.AssertIconSetConforms`]:php[`assertIconSetConforms`], which fails if a place has no icon.
+:rust[To use a set in several applications, put it in a crate of its own:]:go[To use a set in several applications, put it in a module of its own:]:php[To use a set in several applications, put it in a package of its own:]
+
+:::rust
+```text
+acme-halogen-phosphor-icons/
+├── Cargo.toml
+├── icons.json
+└── src/
+    └── lib.rs
+```
+
+`lib.rs` holds a public type that implements `IconSet`, as `ShopIcons` does, with `include_str!("../icons.json")` as its drawings. An application adds the type to its panel with `icon_set`.
+:::
+
+:::go
+```text
+acme-halogen-phosphor-icons/
+├── go.mod
+├── icons.go
+└── icons.json
+```
+
+`icons.go` holds a public function that returns the set, which `NewIconSet` makes as in the sample. An application passes what the function returns to `IconSet`.
+:::
+
+:::php
+```text
+acme-halogen-phosphor-icons/
+├── composer.json
+├── icons.json
+└── src/
+    └── PhosphorIcons.php
+```
+
+`PhosphorIcons` has a static `make` method that returns the set, with `__DIR__.'/../icons.json'` as its drawings. An application passes `PhosphorIcons::make()` to `iconSet`.
+:::
+
+If the set replaces all of the panel's icons, test it with :rust[`assert_icon_set_conforms`]:go[`halogentest.AssertIconSetConforms`]:php[`assertIconSetConforms`], which fails if a place has no icon.
 
 ## Changing the layout [#layout]
 
