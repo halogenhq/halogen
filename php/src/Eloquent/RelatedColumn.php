@@ -92,7 +92,7 @@ final readonly class RelatedColumn
     /**
      * @internal
      *
-     * @return BelongsTo<Model, Model>
+     * @return BelongsTo<*, *>
      */
     public function belongsTo(): BelongsTo
     {
