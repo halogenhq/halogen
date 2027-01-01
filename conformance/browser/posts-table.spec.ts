@@ -1,6 +1,7 @@
 // The Posts table on the seeded newsroom: the persistent layout, number pages and per-page switching, search, sort, the
 // ternary and select filters in the filters' modal, which applies them together, the cells, row actions and selection
-// gated by the policy, the keys that go along a column of inputs, and bulk delete. It creates two drafts and deletes them.
+// gated by the policy, the keys that go along a column of inputs, and bulk delete. It creates two drafts and deletes
+// them.
 import type { Locator, Page } from '@playwright/test';
 
 import {

@@ -1,9 +1,10 @@
 // Keyboard-first work: the command palette that ⌘K or Ctrl+K opens, with the pages that a moderator may list and the
 // records that the staff member opened last, which their logout forgets, and Create post from the Comments queue, which
-// leads to the post form, and Import from the posts' header; `Approve` on the focused row of the Comments queue by its `A`, then Enter; the queue's rows,
-// which the arrow keys move along and Space and `x` select; and the sheet that `?` opens, which lists them and whose
-// switch turns single-key shortcuts off; and the focused row's ring, which the Categories list draws above its pinned
-// cells. It files pending comments from readers named for the run, and approves one.
+// leads to the post form, and Import from the posts' header; `Approve` on the focused row of the Comments queue by its
+// `A`, then Enter; the queue's rows, which the arrow keys move along and Space and `x` select; and the sheet that `?`
+// opens, which lists them and whose switch turns single-key shortcuts off; and the focused row's ring, which the
+// Categories list draws above its pinned cells. It files pending comments from readers named for the run, and approves
+// one.
 import type { Page } from '@playwright/test';
 
 import { expect, filePending, logInThroughForm, openDashboard, records, signIn, test, toast } from './support';
