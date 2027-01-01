@@ -1,5 +1,5 @@
 use super::{Importer, Row};
-use crate::list_cell;
+use crate::list_cell::split_list;
 
 const MARK: &str = "•••";
 
@@ -15,7 +15,7 @@ pub(super) fn conceal(reason: String, importer: &Importer, row: &Row<'_>) -> Str
         let cast = column.text(cell, row.options);
         let cast = cast.as_str().unwrap_or_default();
         let items = if column.is_list {
-            list_cell::split(cast, column.separator)
+            split_list(cast, column.separator)
         } else {
             Vec::new()
         };

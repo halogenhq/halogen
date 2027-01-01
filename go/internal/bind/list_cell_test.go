@@ -33,7 +33,7 @@ func TestAListIsOneCellInEveryLanguage(t *testing.T) {
 		}
 	}
 	for _, c := range append(cases.Written, cases.Read...) {
-		if items := splitList(c.Cell, c.Separator); !slices.Equal(items, c.Items) {
+		if items := SplitList(c.Cell, c.Separator); !slices.Equal(items, c.Items) {
 			t.Errorf("the cell %q reads as %q, want %q", c.Cell, items, c.Items)
 		}
 	}

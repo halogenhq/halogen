@@ -353,6 +353,7 @@ pub mod related_tags {
     use halogen::form::{
         Change, Check, Form, Read, RelatedOption, RelatedValue, Save, TextInput,
     };
+    use halogen::import::split_list;
     use laravel::validation::InvalidInput;
     use serde_json::Value;
 
@@ -513,11 +514,7 @@ pub mod related_tags {
             cell: &str,
             _check: &Check<'_>,
         ) -> laravel::Result<Vec<String>> {
-            let slugs = cell.split(',').map(str::trim);
-            Ok(slugs
-                .filter(|slug| !slug.is_empty())
-                .map(str::to_owned)
-                .collect())
+            Ok(split_list(cell, ","))
         }
         //#endregion extending/custom-components/related-import
     }

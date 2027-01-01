@@ -1,5 +1,5 @@
-// RFC 4180, as spreadsheets in any locale save it: other separators, UTF-16 and a legacy encoding. The csv crate always finds
-// some parse, and an import can't write a guess, so this reads the file itself, by the cases of
+// RFC 4180, as spreadsheets in any locale save it: other separators, UTF-16 and a legacy encoding. The csv crate always
+// finds some parse, and an import can't write a guess, so this reads the file itself, by the cases of
 // `conformance/vectors/csv-files.json`.
 
 use std::borrow::Cow;

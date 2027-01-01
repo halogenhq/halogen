@@ -34,6 +34,10 @@ final readonly class CsvEncoding
     /** Null for bytes that the encoding has no character for. */
     public static function decode(string $name, string $bytes): ?string
     {
+        // iconv's EUC-JP lacks the characters that Windows adds, such as ①, and the standard has them.
+        if ($name === 'euc-jp' && mb_check_encoding($bytes, 'CP51932')) {
+            return mb_convert_encoding($bytes, 'UTF-8', 'CP51932');
+        }
         $text = @iconv(self::ICONV[$name] ?? $name, 'UTF-8', $bytes);
         if ($text === false) {
             return null;

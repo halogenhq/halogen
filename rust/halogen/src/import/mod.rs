@@ -42,6 +42,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use crate::list_cell::split_list;
 pub(crate) use cell::Cells;
 use column::Column;
 pub use column::ImportColumn;

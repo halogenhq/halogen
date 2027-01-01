@@ -11,6 +11,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
+use Halogen\Form\KeyValue;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordWriter;
@@ -231,12 +232,17 @@ final readonly class RowImport
 
     private static function value(OfferedColumn $offered, FieldCell $cell, string $text): mixed
     {
+        $cast = self::castOf($offered);
+        // An export writes pairs as JSON, and any other object.
+        $holdsPairs = $offered->field instanceof KeyValue;
+        $json = ModelCast::isJson($cast) && ($holdsPairs || $text[0] === '{') ? json_decode($text, true) : null;
+        if ($json !== null || $holdsPairs) {
+            return $json ?? $text;
+        }
         $items = self::items($offered, $text);
         if ($items !== null) {
             return array_map($cell->read(...), $items);
         }
-
-        $cast = self::castOf($offered);
 
         return $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean ? FieldCell::boolean($text) : $cell->read($text);
     }

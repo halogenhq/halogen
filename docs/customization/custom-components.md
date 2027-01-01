@@ -594,6 +594,8 @@ An [import](../resources/importing.md) reads the value from one cell of a file. 
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-import]{meta='title="app/Admin/TagSlugs.php"'}
 
+In this example, :rust[`split_list`]:go[`imports.SplitList`]:php[`ListCell::split`] splits the cell at each comma. An item in quotes may contain commas, as in `"Tea, coffee", Milk`.
+
 ### Checking your settings at startup
 
 If your type has settings that may be wrong, return a message for each problem from :rust[`problems`]:go[a method named `Problems`]:php[`problems`]. :rust[The application then doesn't start, and prints the messages:]:go[The application then doesn't start, and prints the messages:]:php[The panel then shows the messages as an error while `APP_DEBUG` is on, and `assertPanelBoots` fails:]

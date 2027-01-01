@@ -198,7 +198,7 @@ final class TagsTest extends TestCase
     public function test_an_import_reads_the_names_of_a_cell(): void
     {
         $this->topic('Rust');
-        $file = "Title,Topics\nRust Hanoi,\"rust, Go,, Go\"\nQuiet night,\n";
+        $file = "Title,Topics\nRust Hanoi,\"rust, Go,, Go, \"\"Tea, coffee\"\"\"\nQuiet night,\n";
         $this->actingAs(Member::named('Bao'));
         $this->meetups()->import($file);
         // Bao names no new topic, so the row that does is refused.
@@ -206,7 +206,7 @@ final class TagsTest extends TestCase
 
         $this->actingAs(Member::named('Ada'));
         $this->meetups()->import($file);
-        $this->assertSame(['Rust', 'Go'], $this->carried(Meetup::query()->where('title', 'Rust Hanoi')->sole()));
+        $this->assertSame(['Rust', 'Go', 'Tea, coffee'], $this->carried(Meetup::query()->where('title', 'Rust Hanoi')->sole()));
     }
 
     public function test_an_ai_client_writes_the_tags_as_the_user_may(): void

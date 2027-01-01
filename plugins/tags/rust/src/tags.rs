@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::marker::PhantomData;
 
 use halogen::form::{Change, Check, Read, RelatedOption, RelatedValue, Save};
+use halogen::import::split_list;
 use laravel::db::{self, Builder, col};
 use laravel::model::Model;
 use serde_json::Value;
@@ -239,8 +240,9 @@ impl<M: HasTags + Send + Sync + 'static> RelatedValue<M> for Tags<M> {
     /// A cell of names separated by commas, `Rust, WebAssembly`: each the name of the type's tag of that name or slug in
     /// the importing user's locale, or a new one.
     async fn import(&self, cell: &str, check: &Check<'_>) -> laravel::Result<Vec<String>> {
+        let items = split_list(cell, ",");
         let mut names: Vec<&str> = Vec::new();
-        for name in cell.split(',').map(str::trim).filter(|name| !name.is_empty()) {
+        for name in items.iter().map(String::as_str) {
             if !names.contains(&name) {
                 names.push(name);
             }

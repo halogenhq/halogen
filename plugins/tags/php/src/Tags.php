@@ -14,6 +14,7 @@ use Halogen\RelatedValues\Option;
 use Halogen\RelatedValues\RelatedValue;
 use Halogen\RelatedValues\Save;
 use Halogen\RelatedValues\SearchesOptions;
+use Halogen\Support\ListCell;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\TextColumn;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -139,7 +140,7 @@ final class Tags extends RelatedValue implements ImportsValue, SearchesOptions
 
     public function import(string $cell, Check $check): array
     {
-        $names = array_values(array_unique(array_filter(array_map(trim(...), explode(',', $cell)), fn (string $name): bool => $name !== '')));
+        $names = array_values(array_unique(ListCell::split($cell, ',')));
         $existing = $this->matching($names);
 
         return array_map(function (string $name) use ($existing): string {
