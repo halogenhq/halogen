@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, type FormField } from './components';
-import type { Component, DateTimePicker, FieldBase, TextEntry, TextInput } from './contract.gen';
+import type { Component, DateTimePicker, FieldBase, MergeTag, TextEntry, TextInput } from './contract.gen';
 import { nativeText } from './date-time';
 import { formatNumber } from './format';
 import { formatDate } from './formatted-date';
@@ -110,6 +110,15 @@ function dateText(
     // Two times of one minute read apart.
     const timeStyle = /:\d{2}:(?!00)\d{2}/.test(wall) ? 'medium' : 'short';
     return formatDate(wall, { format, locale, timeStyle })?.text;
+}
+
+// Writes the tag at the caret of a text input, over what is selected, and leaves the caret after it. The renderer hears
+// it as typed text.
+/** @internal */
+export function typeMergeTag(input: HTMLInputElement, tag: MergeTag) {
+    const end = input.value.length;
+    input.setRangeText(`{{ ${tag.name} }}`, input.selectionStart ?? end, input.selectionEnd ?? end, 'end');
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
 }
 
 // The ID of the title that names an option's control on its card.

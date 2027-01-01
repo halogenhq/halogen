@@ -105,6 +105,7 @@ pub fn panel() -> Panel<User> {
         Some(_) => panel.without_devices(),
         None => panel
             .idle_timeout(30.minutes())
+            .login_lifetime(12.hours())
             .multi_factor_authentication(
                 MultiFactorAuthentication::new()
                     .app(AppAuthentication::new().recoverable())

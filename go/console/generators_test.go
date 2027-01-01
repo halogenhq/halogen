@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -165,7 +166,8 @@ func TestMakePageWritesACustomPageAndItsPropsSchema(t *testing.T) {
 	client.Command("make:halogen-page ReportsPage --custom").AssertSuccessful().
 		AssertErrorOutputContains("Page created at `admin/reports.go`.").
 		AssertErrorOutputContains("Its props' schema created at `resources/js/halogen/reports.schema.json`.").
-		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel, and load the module with `.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Pages(\"Reports\"))`.").
+		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel.").
+		AssertErrorOutputContains("Load the module with `.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Pages(\"Reports\"))` on the panel.").
 		AssertErrorOutputContains("Registered Reports in `resources/js/halogen-extensions.ts`.")
 	assertHolds(t, read(t, base, "admin/reports.go"),
 		"type ReportsProps struct{}",
@@ -614,5 +616,40 @@ func TestLangAddsHalogensMessagesAndKeepsTheTranslations(t *testing.T) {
 	client.Command("halogen:lang ru").AssertSuccessful().AssertErrorOutputContains("No messages to add to `lang/ru.json`.")
 	if got := read(t, base, "lang/ru.json"); got != translated {
 		t.Errorf("the file was rewritten:\n%s", got)
+	}
+}
+
+func TestLangFillsInTheCommunitysTranslations(t *testing.T) {
+	client, base := application(t)
+	if err := os.Mkdir(filepath.Join(base, "lang"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "lang/es_MX.json"), []byte(`{"Save": "Grabar", "Cancel": ""}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("halogen:lang es-mx").AssertSuccessful().
+		AssertErrorOutputContains("messages added to `lang/es_MX.json`.").
+		AssertErrorOutputContains("Nobody who reads the language has reviewed them.")
+	assertHolds(t, read(t, base, "lang/es_MX.json"), `"Save": "Grabar"`, `"Cancel": "Cancelar"`, `"other": ":count registros"`)
+}
+
+// A plugin's texts, one of which Vietnamese writes as English does.
+type album struct{}
+
+func (album) Register(app *laravel.Registrar) error {
+	app.Translations(fstest.MapFS{"vi.json": {Data: []byte(`{"Video": "Video"}`)}})
+
+	return nil
+}
+
+func TestLangFillsInThePluginsOfTheApplication(t *testing.T) {
+	client, base := applicationOf(t, New[operator](), album{})
+
+	client.Command("halogen:lang es").AssertSuccessful()
+	written := read(t, base, "lang/es.json")
+	assertHolds(t, written, `"Video": "Vídeo"`)
+	if strings.Contains(written, `"No archives"`) {
+		t.Error("the file holds a text of a plugin that the application lacks")
 	}
 }

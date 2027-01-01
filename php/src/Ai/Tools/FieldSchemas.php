@@ -8,7 +8,6 @@ use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormRules;
@@ -84,7 +83,7 @@ final readonly class FieldSchemas
      */
     public function action(Resource $resource, BoundAction $action): array
     {
-        $fields = array_values(array_filter($this->actionForm->fields($resource, $action), fn (Field $field): bool => ! $field instanceof FileUpload && ! RecordForm::isCurrentPassword($field)));
+        $fields = array_values(array_filter($this->actionForm->fields($resource, $action), fn (Field $field): bool => ! ProgramRecords::isOfPages($field)));
         $components = $this->actions->one($resource, $action)->schema;
 
         return $this->object($fields, ShownComponents::in($components, self::names($fields)), true, Operation::Create);

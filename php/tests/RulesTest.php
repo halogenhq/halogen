@@ -101,6 +101,7 @@ it('checks a text', function (Closure $rule, string $valid, string $invalid, str
     [fn (TextInput $field) => $field->ipv6(), '::1', '1.2.3.4', 'The title field must be a valid IPv6 address.'],
     [fn (TextInput $field) => $field->macAddress(), '00:1A:2B:3C:4D:5E', '00:1A', 'The title field must be a valid MAC address.'],
     [fn (TextInput $field) => $field->json(), '{"a": 1}', '{a}', 'The title field must be a valid JSON string.'],
+    [fn (TextInput $field) => $field->mergeTags(['first_name' => 'First name']), 'Hi {{first_name}}', '{{ first_name }}, {{old}}', 'The title field doesn\'t take the merge tag {{ old }}.'],
     [fn (TextInput $field) => $field->hexColor(), '#fa0', '#fa', 'The title field must be a valid hexadecimal color.'],
     [fn (TextInput $field) => $field->endsWith('.md', 'a,b'), 'xa,b', 'x.txt', 'The title field must end with one of the following: .md, a,b.'],
     [fn (TextInput $field) => $field->doesntStartWith('/'), 'a/', '/a', 'The title field must not start with one of the following: /.'],

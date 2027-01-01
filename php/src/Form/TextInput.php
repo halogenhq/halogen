@@ -10,6 +10,8 @@ use Halogen\Action\Input;
 use Halogen\Action\Item;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Http\Catalog;
+use Halogen\RichContent\MergeTags;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
@@ -18,6 +20,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\InputMode;
 use Halogen\Schema\MaskMoney;
 use Halogen\Schema\MaskPattern;
+use Halogen\Schema\MergeTag;
 use Halogen\Schema\MoneyMask;
 use Halogen\Schema\TextInput as Schema;
 use Halogen\Schema\TextInputType;
@@ -72,6 +75,9 @@ final class TextInput extends Field
     private ?MoneyMask $moneyMask = null;
 
     private bool $isCopyable = false;
+
+    /** @var array<string, string> */
+    private array $mergeTags = [];
 
     private ?Autocomplete $autocomplete = null;
 
@@ -172,6 +178,19 @@ final class TextInput extends Field
     public function copyable(): self
     {
         $this->isCopyable = true;
+
+        return $this;
+    }
+
+    /**
+     * Adds a menu that inserts these, each tag's label by its name, as the subject of an email takes them. The column
+     * holds a tag as the text `{{ name }}`, which `MergeTags::fill()` fills. The form refuses any other tag.
+     *
+     * @param  array<string, string>  $tags
+     */
+    public function mergeTags(array $tags): self
+    {
+        $this->mergeTags = $tags;
 
         return $this;
     }
@@ -378,6 +397,7 @@ final class TextInput extends Field
             },
             maxLength: $this->maxLength ?? Absent::Property,
             maxValue: $this->maxValue ?? Absent::Property,
+            mergeTags: array_map(fn (string $label, string|int $name): MergeTag => new MergeTag($label, (string) $name), array_values($this->mergeTags), array_keys($this->mergeTags)) ?: Absent::Property,
             minLength: $this->minLength ?? Absent::Property,
             minValue: $this->minValue ?? Absent::Property,
             minorUnits: $this->isInMinorUnits ? true : Absent::Property,
@@ -421,6 +441,7 @@ final class TextInput extends Field
             },
             ...($this->mask === null ? [] : ['regex:/^'.$this->maskPattern('\x').'$/uD']),
             ...$this->lengthRules($this->isNumber()),
+            ...($this->mergeTags === [] ? [] : [$this->refuseUnknownMergeTags(...)]),
             ...($this->minValue === null ? [] : ["min:{$this->minValue}"]),
             ...($this->maxValue === null ? [] : ["max:{$this->maxValue}"]),
             ...($this->multipleOf === null ? [] : ["multiple_of:{$this->multipleOf}"]),
@@ -483,6 +504,9 @@ final class TextInput extends Field
             'is a number, which '.Arr::join($this->textRules, ', ', ' and ')." can't read." => $this->textRules !== [] && $isNumber,
             'compares numbers with '.Arr::join(array_keys($this->compared), ', ', ' and ').', and isn\'t one: make it `numeric()`.' => $this->compared !== [] && ! $this->isNumber(),
             'takes the current password without masking it: call `password()` too.' => $this->isCurrentPassword && ! $this->isPassword,
+            'is a number, which `mergeTags()` can\'t fill.' => $this->mergeTags !== [] && $isNumber,
+            'takes an email address, which no merge tag is: drop `email()` or `mergeTags()`.' => $this->mergeTags !== [] && $this->isEmail,
+            'has a merge tag without a name.' => array_key_exists('', $this->mergeTags),
             'is a number, which `mask()` can\'t shape: use `moneyMask()`.' => $this->mask !== null && $this->isNumber(),
             'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),
             "has the currency [{$this->currency}], which isn't an ISO 4217 code. Use its three letters, such as EUR." => $this->currency !== null && ! Codes::isCurrency($this->currency),
@@ -537,6 +561,14 @@ final class TextInput extends Field
             Str::startsWith((string) $this->cast(), 'int') => InputMode::Numeric,
             default => InputMode::Decimal,
         };
+    }
+
+    private function refuseUnknownMergeTags(string $attribute, mixed $value, Closure $fail): void
+    {
+        $unknown = is_string($value) ? MergeTags::firstUnknown($value, array_map(strval(...), array_keys($this->mergeTags))) : null;
+        if ($unknown !== null) {
+            $fail(Catalog::current()->message('validation.merge_tag', ['tag' => "{{ {$unknown} }}"]));
+        }
     }
 
     private function refuseOtherThanDigits(string $attribute, mixed $value, Closure $fail): void

@@ -34,7 +34,8 @@ final readonly class LoginController
         $form = $accounts->hasPasswordLogin ? $this->form->schema($this->form->page($accounts->login)) : null;
         $icons = IconDrawings::in($form, $buttons);
         $idle = IdleLogin::endedAfter($request);
-        if ($idle !== null) {
+        $hasExpired = IdleLogin::hasExpired($request);
+        if ($idle !== null || $hasExpired) {
             // Each tab keeps a history of its own.
             Inertia::clearHistory();
         }
@@ -43,6 +44,7 @@ final readonly class LoginController
             ...($form === null ? [] : ['form' => $form, 'url' => $this->panel->url('login')]),
             ...($icons === null ? [] : ['iconNodes' => $icons]),
             ...($idle === null ? [] : ['idleTimeout' => $idle]),
+            ...($hasExpired ? ['hasExpired' => true] : []),
             ...($buttons === [] ? [] : ['socialProviders' => $buttons]),
             ...($accounts->registration === null ? [] : ['registrationUrl' => $this->panel->url('register')]),
             ...($accounts->hasPasskeyLogin ? ['passkeyLoginUrl' => $this->panel->url('login/passkey')] : []),

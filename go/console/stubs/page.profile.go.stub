@@ -28,8 +28,7 @@ type Profile struct {
 // menu, with the form that changes their password below it, and their AI
 // access: the personal access tokens and the AI clients that act as them,
 // once the panel keeps tokens with AccessTokens. Add any other column of the
-// user to Profile, the form and the update. List it with
-// `.Profile({{.Page}}())` on the panel.
+// user to Profile, the form and the update.
 func {{.Page}}() *halogen.Page[Profile, models.User] {
 	return halogen.NewPage[Profile]("Profile", viewPanel).
 		Form(func(p *Profile) *form.Form {

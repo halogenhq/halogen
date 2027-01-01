@@ -558,10 +558,12 @@ impl Field {
         }))
     }
 
-    /// Whether the field uploads files, which a client that writes without the panel's pages can't
-    /// send: a [`FileUpload`](crate::form::FileUpload), but not an editor, whose content it can.
+    /// Whether the field's value is a file, which a client that writes without the panel's pages can't
+    /// send: a [`FileUpload`](crate::form::FileUpload), or a custom field that hands its uploads to an
+    /// action, but not an editor, whose content it can.
     pub(crate) fn is_file_upload(&self) -> bool {
         self.upload.as_ref().is_some_and(|upload| upload.content().is_none())
+            || (self.related_uploads.is_some() && self.related.is_none())
     }
 
     /// The related value that the field keeps in rows of its own, which `CustomField::related` gives it.

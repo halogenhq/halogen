@@ -730,6 +730,7 @@ mod tests {
             id: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
             actor: None,
             origin: crate::events::Origin::Panel,
+            impersonator: None,
             resource: Some("posts".into()),
             record_key: Some("7".into()),
             record_title: None,

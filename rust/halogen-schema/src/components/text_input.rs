@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-use super::{FieldBase, is_false};
+use super::{FieldBase, MergeTag, is_false};
 use crate::Icon;
 
 /// A single-line input of text or a number. A number input's value is a JSON number, or `null` for
@@ -50,6 +50,11 @@ pub struct TextInput {
     pub max_length: Option<usize>,
     /// The fewest characters the value may have.
     pub min_length: Option<usize>,
+    /// The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the
+    /// text `{{ name }}`, which the application fills, and a value with a tag that isn't listed is
+    /// invalid.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub merge_tags: Vec<MergeTag>,
     /// A regex that the whole value must match, as the input's `pattern` checks it.
     pub pattern: Option<String>,
     /// The keyboard that the browser shows. A number input whose mode is `numeric` steps by 1.

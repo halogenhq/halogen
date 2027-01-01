@@ -64,6 +64,8 @@ final class Stat
 
     private ?NumberFormat $numeric = null;
 
+    private bool $isInMinorUnits = false;
+
     private int|float|string|null $target = null;
 
     /** @var array<int, Color|CustomColor> */
@@ -281,6 +283,19 @@ final class Stat
         return $this->format(new NumberFormat(currency: $currency, locale: $locale === null ? Absent::Property : Catalogs::tag($locale)));
     }
 
+    /**
+     * Reads the figure and its target in the minor unit of the currency, as a sum of a column stored in cents: 500 shows
+     * as $5.00 in US dollars and as ¥500 in yen. A figure without a currency shows as it is.
+     *
+     * @return $this
+     */
+    public function minorUnits(): self
+    {
+        $this->isInMinorUnits = true;
+
+        return $this->format($this->numeric ?? new NumberFormat);
+    }
+
     /** @return $this */
     public function numeric(?int $decimalPlaces = null, ?string $locale = null): self
     {
@@ -344,7 +359,12 @@ final class Stat
             descriptionIcon: $this->descriptionIcon ?? Absent::Property,
             descriptionValues: $this->descriptionValues === [] ? Absent::Property : new Map($this->descriptionValues),
             icon: $this->icon ?? Absent::Property,
-            numeric: $this->numeric ?? Absent::Property,
+            numeric: $this->numeric === null ? Absent::Property : new NumberFormat(
+                currency: $this->numeric->currency,
+                decimalPlaces: $this->numeric->decimalPlaces,
+                locale: $this->numeric->locale,
+                minorUnits: $this->isInMinorUnits ?: Absent::Property,
+            ),
             progress: $this->target === null ? Absent::Property : new StatProgress(
                 $this->target,
                 array_map(fn (Color|CustomColor $color, int $from): ProgressThreshold => new ProgressThreshold($color, $from), $this->thresholds, array_keys($this->thresholds)) ?: Absent::Property,

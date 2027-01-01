@@ -1,0 +1,3 @@
+kind: Added
+body: A stat's `minor_units` shows an amount that you store in cents, and its target, in the currency's own unit.
+time: 2027-01-01T18:55:00+07:00

@@ -76,6 +76,12 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 await scene.audit();
             });
 
+            it('says that the login reached its limit', async () => {
+                await login({ hasExpired: true });
+                await find({ text: 'You were logged out because your login reached its time limit.' });
+                await scene.audit();
+            });
+
             it('takes the error of wrong details away as the user types the password again', async () => {
                 const wrong = 'Your login details are wrong. Check them and try again.';
                 await login();
@@ -907,6 +913,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
         let secondsLeft: number;
         let isOnline: boolean;
         let isFollowed: boolean;
+        let status: () => object;
         let stop: () => void;
 
         beforeEach(() => {
@@ -923,9 +930,10 @@ export function runAccounts({ mount }: AccountsOptions): void {
             };
             vi.stubGlobal('BroadcastChannel', quiet);
             [secondsLeft, isOnline] = [58, true];
+            status = () => ({ secondsLeft });
             answers(({ method }) => {
                 if (!isOnline) throw new HttpNetworkError('offline');
-                return method === 'get' ? { secondsLeft } : undefined;
+                return method === 'get' ? status() : undefined;
             });
             stop = followPage();
         });
@@ -942,7 +950,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
             document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: scenePage(shown) } }));
             await scene.show(shown);
             await settle();
-            if ('idleTimeout' in limit) await waitFor(() => expect(isFollowed).toBe(true), { timeout: 5000 });
+            if (Object.keys(limit).length) await waitFor(() => expect(isFollowed).toBe(true), { timeout: 5000 });
         };
         const pass = async (seconds: number) => {
             await vi.advanceTimersByTimeAsync(seconds * 1000);
@@ -985,6 +993,21 @@ export function runAccounts({ mount }: AccountsOptions): void {
             release();
             await click(await get('button', 'Log out'));
             expect(visits.map(({ method, path }) => [method, path])).toEqual([['post', '/admin/logout']]);
+        });
+
+        it('tells of a login that ends anyway, and leaves the last minute to the user', async () => {
+            status = () => ({ loginSecondsLeft: secondsLeft });
+            await show({ loginSecondsLeft: LIMIT });
+            await pass(LIMIT - 58);
+            const dialog = await get('alertdialog', 'Your login is about to end');
+            expect(said(dialog)).toMatch(/You'll be logged out in 5\d seconds\./);
+            expect(within(dialog).queryByRole('button', { name: 'Stay logged in' })).toBeNull();
+            await scene.audit();
+            await click(await get('button', 'Close'));
+            await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+            await pass(30);
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual(['get /admin/idle']);
         });
 
         it('covers the page of a computer that slept until the server answers', async () => {

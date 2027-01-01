@@ -14,7 +14,7 @@ It sets one rule: every figure in a table or a stat has the same width, so count
 
 The file is a copy of [`examples/forge/theme/theme.css`](../../../../../examples/forge/theme/theme.css). Change it there, then run `node scripts/copies.mjs copy examples/forge/theme` at the repository's root to write every Forge's copy.
 
-The crate has the layout that `make:halogen-theme --crate` writes. It isn't on crates.io.
+The crate isn't on crates.io.
 
 ## Tests
 

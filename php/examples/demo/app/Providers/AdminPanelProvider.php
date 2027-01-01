@@ -116,6 +116,7 @@ final class AdminPanelProvider extends PanelProvider
             ->passkeyLogin()
             // Staff work in shared newsrooms, and leave their desks for interviews.
             ->idleTimeout(1800)
+            ->loginLifetime(12 * 3600)
             ->formDefaults(FormDefaults::make()->withoutSeconds())
             // The newsroom's zone. A colleague elsewhere reads their own.
             ->timezone('Asia/Ho_Chi_Minh')

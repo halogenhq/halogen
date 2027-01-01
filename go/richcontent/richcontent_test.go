@@ -43,6 +43,16 @@ func TestARendererReplacesBlocksAndMergeTags(t *testing.T) {
 	if want := `<p>Hi Ann &lt;3 {{ email }}</p><aside>{"meetup_id":7}</aside>`; got != want {
 		t.Errorf("got %s\nwant %s", got, want)
 	}
+	renderer.MergeTagsHTMLFunc(func(name string) (string, bool) {
+		return "<strong>2 &times; Hat</strong>", name == "items"
+	})
+	got, err = renderer.HTML(context.Background(), `<p><span data-type="mergeTag" data-id="items">x</span> <span data-type="mergeTag" data-id="first_name">x</span> <span data-type="mergeTag" data-id="email">x</span></p>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `<p><strong>2 &times; Hat</strong> Ann &lt;3 {{ email }}</p>`; got != want {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
 	document := map[string]any{"type": "doc", "content": []any{map[string]any{"type": "paragraph", "content": []any{
 		map[string]any{"type": "text", "text": "red", "marks": []any{map[string]any{"type": "textColor", "attrs": map[string]any{"data-color": "red"}}}},
 	}}}}

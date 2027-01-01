@@ -145,6 +145,7 @@ export {
     titleId,
     hintId,
     errorId,
+    typeMergeTag,
 } from './field-text';
 export { richTextLines } from './rich-text-lines';
 export { localeMarks, requiredLocales } from './form-locales';

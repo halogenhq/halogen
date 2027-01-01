@@ -291,6 +291,16 @@ impl FormSpec {
             .collect()
     }
 
+    /// Whether the modal requires a file of a user with `access`, or an item of its lists does.
+    pub(crate) fn requires_file(&self, access: &FieldAccess) -> bool {
+        let fields: Vec<&Field> = self.fillable(Operation::Create, access).collect();
+        item_form_fields(fields.iter().copied())
+            .into_iter()
+            .map(|(_, field)| field)
+            .chain(fields)
+            .any(|field| field.is_file_upload() && field.is_required_on(Operation::Create))
+    }
+
     fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {
         fillable(self.fields(), operation, access)
     }

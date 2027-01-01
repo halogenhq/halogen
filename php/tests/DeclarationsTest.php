@@ -565,7 +565,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
                 PhoneInput::make($meetup->phone)->nullable()->only('VN', 'XX')->defaultCountry('SG'),
                 TimePicker::make($meetup->opens_at)->minTime('7:00')->minutesStep(60),
                 DateTimePicker::make($meetup->party_at)->withoutTimezone()->timezone('Asia/Tokyo'),
-                TextInput::make($meetup->id)->mask('99')->money('XXX'),
+                TextInput::make($meetup->id)->mergeTags(['first_name' => 'First name'])->mask('99')->money('XXX'),
             ]);
         }
 
@@ -598,6 +598,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "TimePicker [opens_at] has the time [7:00], which isn't one of day, such as `07:00`.",
         'TimePicker [opens_at] steps by 60 minutes: take from 1 to 59.',
         'DateTimePicker [party_at] picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.',
+        "TextInput [id] is a number, which `mergeTags()` can't fill.",
         "TextInput [id] is a number, which `mask()` can't shape: use `moneyMask()`.",
         "TextInput [id] has the currency [XXX], which isn't an ISO 4217 code. Use its three letters, such as EUR.",
         'TextInput [id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',

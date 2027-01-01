@@ -7,6 +7,7 @@ mod doctor;
 mod index;
 mod performance;
 mod personal_data;
+mod security;
 mod set_up_tests;
 mod test_actions;
 mod test_extensions;

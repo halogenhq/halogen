@@ -44,8 +44,8 @@ These examples show how a few common lines look:
 | `make:filament-importer`, `make:filament-exporter` | `make:halogen-importer`, `make:halogen-exporter` |
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` for the last two |
 | `make:filament-theme` | `make:halogen-theme` |
-| The plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module --repository https://github.com/acme/halogen-stock-alerts`]:php[`make:halogen-plugin StockAlerts --package`] |
-| A package of icons | :rust[`make:halogen-icon-set Phosphor`]:go[`make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons`]:php[`make:halogen-icon-set Phosphor`] |
+| The plugin skeleton | :rust[`make:halogen-plugin StockAlerts --crate`]:go[`make:halogen-plugin StockAlerts --module --repository https://github.com/acme/halogen-stock-alerts`]:php[`make:halogen-plugin StockAlerts --package --repository https://github.com/acme/halogen-stock-alerts`] |
+| A package of icons | [An icon set](../panels/appearance.md#icon-sets), in a package that you write |
 | Publishing the stubs | :rust[`halogen:stubs`]:go[`halogen:stubs`]:php[`vendor:publish --tag=halogen-stubs`] |
 | `filament:check-translations` | :rust[Nothing to run. Halogen checks your translations when the application starts.]:go[Nothing to run. Halogen checks your translations when the application starts.]:php[`halogen:doctor`, which lists the labels that a language leaves in English] |
 | `filament:optimize`, `filament:optimize-clear` | :rust[Nothing to run. The panel is part of your binary.]:go[Nothing to run. The panel is part of your binary.]:php[`halogen:cache`, `halogen:clear`. Laravel's `optimize` and `optimize:clear` run them too.] |

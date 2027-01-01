@@ -17,12 +17,12 @@ it('adds, renames and deletes a customer', function () {
     /** @var TestCase $this */
     actingAs(User::query()->where('role', Role::Admin)->firstOrFail());
     $customers = $this->panel()->resource(CustomerResource::class);
-    $input = ['name' => 'Mai Pham', 'email' => 'mai@example.com', 'country' => 'Vietnam', 'discount' => 0];
 
-    $customers->store($input)->assertSaved();
+    $customers->store(['name' => 'Mai Pham', 'email' => 'mai@example.com', 'country' => 'Vietnam', 'discount' => 0])->assertSaved();
     $mai = Customer::query()->where('email', 'mai@example.com')->firstOrFail();
 
-    $customers->update($mai, [...$input, 'name' => 'Mai Pham Thi'])->assertSaved();
+    $opened = $customers->edit($mai)->submitted();
+    $customers->update($mai, [...$opened, 'name' => 'Mai Pham Thi'])->assertSaved();
     expect($mai->refresh()->name)->toBe('Mai Pham Thi');
 
     $customers->callAction(DeleteAction::class, $mai)->assertSaved();

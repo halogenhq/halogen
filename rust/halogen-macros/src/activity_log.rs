@@ -176,7 +176,17 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         async fn stored(
             entries: ::std::vec::Vec<#ident>,
         ) -> ::laravel::Result<::std::vec::Vec<#store::StoredActivity<#user>>> {
-            let keys: ::std::vec::Vec<#user_key> = entries.iter().filter_map(|entry| entry.user_id.clone()).collect();
+            let impersonator_of = |entry: &#ident| match &entry.origin {
+                ::core::option::Option::Some(::laravel::db::Json(::halogen::events::Origin::Impersonation { impersonator })) => {
+                    ::halogen::json::from_value::<#user_key>(impersonator.clone()).ok()
+                }
+                _ => ::core::option::Option::None,
+            };
+            let keys: ::std::vec::Vec<#user_key> = entries
+                .iter()
+                .flat_map(|entry| [entry.user_id.clone(), impersonator_of(entry)])
+                .flatten()
+                .collect();
             let users = if keys.is_empty() {
                 ::std::vec::Vec::new()
             } else {
@@ -201,15 +211,17 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 entries
                     .into_iter()
                     .map(|entry| {
+                        let user_of = |key: ::core::option::Option<&#user_key>| {
+                            users.iter().find(|user| ::core::option::Option::Some(#user_meta.key.get(user)) == key).cloned()
+                        };
+                        let impersonator = user_of(impersonator_of(&entry).as_ref());
                         let mut stored = #store::StoredActivity::new(
                             ::std::string::ToString::to_string(&entry.id),
                             entry.event,
                             ::std::string::ToString::to_string(&entry.created_at),
                         );
-                        stored.actor = users
-                            .iter()
-                            .find(|user| ::core::option::Option::Some(#user_meta.key.get(user)) == entry.user_id.as_ref())
-                            .cloned();
+                        stored.actor = user_of(entry.user_id.as_ref());
+                        stored.impersonator = impersonator;
                         stored.batch_size = sizes.get(&entry.batch).and_then(|size| u64::try_from(*size).ok());
                         stored.origin = entry.origin.map(|origin| origin.0).unwrap_or_default();
                         stored.resource = entry.resource;

@@ -87,8 +87,8 @@ type ActivityEntry struct {
 	Kind ActivityKind `json:"kind"`
 	// Label is what happened, in the panel's words: "Created", or an action's label.
 	Label string `json:"label"`
-	// Origin is where the entry comes from, when it isn't the panel's own pages: a client that acted
-	// as the actor.
+	// Origin is where the entry comes from, when it isn't the actor on the panel's own pages: a
+	// client, or a user, that acted as them.
 	Origin *ActivityOrigin `json:"origin,omitzero"`
 	// RecordKey is the record's key, when the entry has a record.
 	RecordKey *string `json:"recordKey,omitzero"`
@@ -147,15 +147,18 @@ const (
 	ActivityKindSecurity ActivityKind = "security"
 )
 
-// ActivityOrigin is where an entry of the activity log comes from, when it isn't the panel's own
-// pages.
+// ActivityOrigin is where an entry of the activity log comes from, when it isn't the actor on the
+// panel's own pages.
 type ActivityOrigin struct {
 	// Client is the client's name, such as `Claude`, for an MCP or an API client.
 	Client *string `json:"client,omitzero"`
 	// Conversation is the ID of the conversation in which the user approved the write, for the
 	// assistant.
 	Conversation *string `json:"conversation,omitzero"`
-	// Kind is what the client is.
+	// Impersonator is the name of the user who acted as the actor, when the account still exists, for
+	// an impersonation.
+	Impersonator *string `json:"impersonator,omitzero"`
+	// Kind is what acted as the actor.
 	Kind ActivityOriginKind `json:"kind"`
 }
 
@@ -170,6 +173,8 @@ const (
 	ActivityOriginKindAPI ActivityOriginKind = "api"
 	// The panel's assistant.
 	ActivityOriginKindAssistant ActivityOriginKind = "assistant"
+	// Another user, on the panel's own pages.
+	ActivityOriginKindImpersonation ActivityOriginKind = "impersonation"
 )
 
 // ActivityPage is a page of a record's timeline, newest first: an infinite scroll prop, whose
@@ -330,6 +335,9 @@ type AuthLoginProps struct {
 	// the page sets others. Absent with URL on a panel without a password login, which shows its other
 	// buttons alone.
 	Form *Form `json:"form,omitzero"`
+	// HasExpired is whether the user's login reached the panel's limit on how long one lasts. Only
+	// until the next login.
+	HasExpired *bool `json:"hasExpired,omitzero"`
 	// IdleTimeout is the panel's limit in seconds, which logged the user out because they weren't
 	// active for as long. Only until the next login.
 	IdleTimeout *int64 `json:"idleTimeout,omitzero"`
@@ -699,11 +707,15 @@ type HiddenResource struct {
 	PolicyMethod *string `json:"policyMethod,omitzero"`
 }
 
-// IdleStatus is how long the user stays logged in without doing anything, from `GET {path}/idle` on
-// a panel with an `idleTimeout`. Asking isn't an activity.
+// IdleStatus is how long the user stays logged in, from `GET {path}/idle` on a panel with an
+// `idleTimeout` or a `loginSecondsLeft`. Asking isn't an activity.
 type IdleStatus struct {
-	// SecondsLeft is the whole seconds until the limit.
-	SecondsLeft int64 `json:"secondsLeft"`
+	// LoginSecondsLeft is the whole seconds until the login ends, whatever the user does. Absent on a
+	// panel without such a limit.
+	LoginSecondsLeft *int64 `json:"loginSecondsLeft,omitzero"`
+	// SecondsLeft is the whole seconds until the login ends if the user does nothing. Absent on a
+	// panel without an `idleTimeout`.
+	SecondsLeft *int64 `json:"secondsLeft,omitzero"`
 }
 
 // HomeGuide is the first steps in an empty panel, in the words of the backend's language.

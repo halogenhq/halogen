@@ -114,6 +114,7 @@ it('refuses settings that need another', function (Closure $panel) {
     [fn (): Panel => lounge()->profile(ProfilePage::class)->onAccountDeletion(fn (Patron $patron) => null)],
     [fn (): Panel => lounge()->passwordConfirmation(0)],
     [fn (): Panel => lounge()->idleTimeout(119)],
+    [fn (): Panel => lounge()->loginLifetime(119)],
     [fn (): Panel => lounge()->socialLogin([SocialProvider::make('github')])->withoutLogin()],
 ])->throws(LogicException::class);
 
